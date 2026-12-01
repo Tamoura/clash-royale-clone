@@ -6,6 +6,9 @@
 // cap, heartbeats, expiry sweeps, a health endpoint and graceful shutdown.
 // Online play is friends-only: rooms are met by code, and the stranger
 // queue (Quick match) stays off unless QUICK_MATCH=on (developers only).
+// Someone who types a code waits at the door until the player who made the
+// room says "Let them in?" yes. Players are shown as a nickname id and a
+// crest: the relay never receives, stores or logs a typed name.
 //
 // When a built game is next to it (dist/, see STATIC_DIR) it also serves the
 // game itself (server/static.ts), so one process at one address is the whole
@@ -82,7 +85,11 @@ const WS_PATHS = new Set(["/", "/ws"]);
 
 type Level = "debug" | "info" | "warn" | "error";
 
-/** One-line JSON logs. IPs only ever appear at debug level. */
+/**
+ * One-line JSON logs. IPs only ever appear at debug level. Nothing a player
+ * chose to be called is ever logged: messages carry a nickname id at most,
+ * and no log line includes a loadout.
+ */
 function log(level: Level, event: string, fields: Record<string, unknown> = {}): void {
   if (level === "debug" && LOG_LEVEL !== "debug") return;
   const line = JSON.stringify({ ts: new Date().toISOString(), level, event, ...fields });
@@ -242,6 +249,21 @@ function handle(conn: Conn, data: RawData, isBinary: boolean): void {
     case "cancel":
       deliver(hub.cancel(id));
       break;
+    case "let-in": {
+      log("info", "let-in", { conn: id, yes: msg.yes });
+      const out = hub.letIn(id, msg.id, msg.yes);
+      // "Not now" counts like a wrong code for the address that knocked, so
+      // the same home cannot keep asking a host who said no.
+      for (const o of out) {
+        if (o.msg.t !== "error" || o.msg.reason !== "not-now") continue;
+        const knocker = conns.get(o.to);
+        if (knocker && joinGuard.miss([...addressKeys(knocker.ip), `conn:${knocker.id}`], now)) {
+          log("info", "join-blocked", { conn: knocker.id });
+        }
+      }
+      deliver(out);
+      break;
+    }
     case "frame":
       deliver(hub.relayFrame(id, msg.frame));
       break;

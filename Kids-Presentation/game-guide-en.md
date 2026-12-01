@@ -245,6 +245,9 @@ Want to play a friend on the same Wi-Fi? Run:
 npm run play     # prints a link to share with a friend's device
 ```
 
+In a friend game you show up as a nickname like **Brave Lion 12**, and the
+friend who made the game taps **Let them in** before the battle starts.
+
 ---
 
 ## Slide 11 — Coding with an AI helper 🤖

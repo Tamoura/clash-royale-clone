@@ -51,8 +51,9 @@ if the name is taken). `https://<your-address>/healthz` should say
 **4. Play.** Both kids open the same address, on any network, and tap the
 sliders row under **Battle** → **Play online** → **Play a friend**. One taps
 **Create a game** and reads the code aloud (or sends the invite link, which
-joins by itself). The other types the code and taps **Join**. If **Play
-online** is greyed out, take the Champion out of the deck (bot battles only).
+joins by itself). The other types the code and taps **Join**, and the one who
+made the game taps **Let them in**. If **Play online** is greyed out, take the
+Champion out of the deck (bot battles only).
 
 Good to know about the free plan:
 
@@ -431,7 +432,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
 * **Additive changes** (a new optional field or a new message the other side
   can ignore) keep the version. Old pages keep working.
 * **Breaking changes** bump the version. The relay then answers older pages
-  with `update-required`, and the page asks players to refresh.
+  with `update-required`, and the page asks players to refresh. (A page that
+  still sends a typed name gets it too, so nicknames kept the version at 3.)
 * **Always deploy the relay first, then Pages.** A new relay accepts older
   messages; an old relay does not understand new ones. `/healthz` shows the
   relay's `v`. (On Render the game and the relay always ship together.)
@@ -476,8 +478,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   after 30). Unjoined rooms expire after 10 minutes, matches after 12.
 * **No chat.** Players can only send one of 8 built-in emotes. The relay
   rejects anything else.
-* **Names are cleaned** on the relay. Only letters, digits, spaces, `_` and
-  `-` are kept, up to 12 characters, so links and markup cannot get through.
+* **Nicknames, not names:** the typed name never leaves the tablet. A joiner
+  waits for the host's **Let them in** ("Not now" counts as a wrong code).
 * **No accounts and no storage.** The relay keeps nothing on disk and logs
   no IP addresses by default. Resume tokens are random, sent only to their
   owner, and forgotten with the room.

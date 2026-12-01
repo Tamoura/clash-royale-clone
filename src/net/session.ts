@@ -15,6 +15,9 @@
  *   fast-forwards headless;
  * - drift checks: a checksum every second, a mismatch ends the match as
  *   "no contest" for both players;
+ * - "Let them in?": a joiner waits at the door until the host answers
+ *   ({@link OnlineSession.answer}); "Not now" sends them away and the room
+ *   keeps its code;
  * - rematch (including the peer's offer), pause relaying and RTT;
  * - honest endings: a forfeit closes the room at once but keeps the match
  *   on screen (so the app settles it as an online loss), and an opponent
@@ -27,7 +30,7 @@ import { crazyCards, setCardOverrides, type CardId } from "../game/cards";
 import { tick } from "../game/sim";
 import { stateChecksum } from "./checksum";
 import { Lockstep, type DeployCommand, type InputFrame } from "./lockstep";
-import { sideForRole, type ErrorReason, type Loadout, type MatchMode, type Role } from "./protocol";
+import { sideForRole, type ErrorReason, type Loadout, type MatchMode, type Role, type Visitor } from "./protocol";
 import { RoomClient, type NetSocket, type StartPayload } from "./roomClient";
 
 export const SIM_DT = 1 / 30;
@@ -88,11 +91,25 @@ export type OpponentExit = "gave-up" | "left";
 /** Lobby-stage failures: relay errors plus "unreachable" (socket never worked). */
 export type FailReason = ErrorReason | "unreachable";
 
+/**
+ * What just happened at the door of a waiting room (host): we let someone
+ * in (the start is on its way), we said "Not now", or they left before an
+ * answer. Absent while nobody has come.
+ */
+export type DoorNote = "letting-in" | "not-now" | "left";
+
+type LobbyView =
+  | { t: "connecting" }
+  | { t: "waiting"; code: string; after?: DoorNote }
+  /** Host: someone typed the code; "Let them in?" (answer with {@link OnlineSession.answer}). */
+  | { t: "asked"; code: string; id: number; guest: Visitor | null }
+  /** Guest: at the door, waiting for the host's answer. */
+  | { t: "knocking" }
+  | { t: "queued"; position: number };
+
 export type SessionView =
   | { t: "idle" }
-  | { t: "connecting" }
-  | { t: "waiting"; code: string }
-  | { t: "queued"; position: number }
+  | LobbyView
   | { t: "failed"; reason: FailReason }
   | { t: "playing" }
   | { t: "stalled"; ms: number }
@@ -182,9 +199,7 @@ export class OnlineSession {
 
   private client: RoomClient | null = null;
   private phase: "idle" | "lobby" | "match" | "rematchWait" | "ended" | "failed" = "idle";
-  private lobby: { t: "connecting" } | { t: "waiting"; code: string } | { t: "queued"; position: number } = {
-    t: "connecting",
-  };
+  private lobby: LobbyView = { t: "connecting" };
   private failReason: FailReason = "unreachable";
   private endReason: EndReason = "finished";
   private leaving = false;
@@ -262,6 +277,21 @@ export class OnlineSession {
   quick(deck: CardId[], mode: MatchMode): void {
     this.quickPairing = true;
     this.dial().quick(deck, this.loadout, mode);
+  }
+
+  /**
+   * Host: answer "Let them in?" for the knock on screen. Yes lets them in
+   * (the relay then starts the match for both); no ("Not now") sends them
+   * away kindly, and the room keeps waiting with the same code. False when
+   * nobody is asking.
+   */
+  answer(yes: boolean): boolean {
+    const asked = this.lobby;
+    if (this.phase !== "lobby" || asked.t !== "asked" || !this.client) return false;
+    this.client.letIn(asked.id, yes);
+    this.lobby = { t: "waiting", code: asked.code, after: yes ? "letting-in" : "not-now" };
+    this.changed();
+    return true;
   }
 
   /** Leave on purpose, from any state. Safe to call twice. */
@@ -566,6 +596,24 @@ export class OnlineSession {
         this.code = code;
         this.token = token;
         this.lobby = { t: "waiting", code };
+        this.changed();
+      });
+    c.onKnock = (id, guest) =>
+      mine(() => {
+        if (this.phase !== "lobby" || (this.lobby.t !== "waiting" && this.lobby.t !== "asked")) return;
+        this.lobby = { t: "asked", code: this.lobby.code, id, guest };
+        this.changed();
+      });
+    c.onKnockGone = () =>
+      mine(() => {
+        if (this.phase !== "lobby" || (this.lobby.t !== "waiting" && this.lobby.t !== "asked")) return;
+        this.lobby = { t: "waiting", code: this.lobby.code, after: "left" };
+        this.changed();
+      });
+    c.onKnockWait = () =>
+      mine(() => {
+        if (this.phase !== "lobby") return;
+        this.lobby = { t: "knocking" };
         this.changed();
       });
     c.onQueued = (position) =>

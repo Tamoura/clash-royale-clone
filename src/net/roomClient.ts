@@ -1,11 +1,20 @@
 import type { CardId } from "../game/cards";
 import type { InputFrame } from "./lockstep";
-import { PROTOCOL_VERSION, type ClientMsg, type ErrorReason, type Loadout, type MatchMode, type Role } from "./protocol";
+import {
+  PROTOCOL_VERSION,
+  type ClientMsg,
+  type ErrorReason,
+  type Loadout,
+  type MatchMode,
+  type Role,
+  type Visitor,
+} from "./protocol";
 import {
   MAX_RTT_MS,
   cleanErrorReason,
   cleanFrame,
   cleanGraceSec,
+  cleanKnock,
   cleanRoomCode,
   cleanStartMsg,
   cleanSync,
@@ -83,6 +92,12 @@ function isMsg(v: unknown): v is RawMsg {
  */
 export class RoomClient {
   onCreated: ((code: string, token: string) => void) | null = null;
+  /** Host: someone typed the code and waits to be let in (answer with {@link letIn}). */
+  onKnock: ((id: number, guest: Visitor | null) => void) | null = null;
+  /** Host: they left before an answer; the room waits again. */
+  onKnockGone: (() => void) | null = null;
+  /** Guest: the room is there and its host is being asked. */
+  onKnockWait: (() => void) | null = null;
   onStart: ((p: StartPayload) => void) | null = null;
   onFrame: ((frame: InputFrame) => void) | null = null;
   onSync: ((tick: number, checksum: number) => void) | null = null;
@@ -209,6 +224,11 @@ export class RoomClient {
     this.send({ t: "quick", v: PROTOCOL_VERSION, deck, loadout, mode });
   }
 
+  /** Host: answer knock `id` (from {@link onKnock}): let them in, or not now. */
+  letIn(id: number, yes: boolean): void {
+    this.send({ t: "let-in", id, yes });
+  }
+
   /** Leave the quick-match queue (or close a room nobody joined yet). */
   cancel(): void {
     this.send({ t: "cancel" });
@@ -330,6 +350,17 @@ export class RoomClient {
         this.onCreated?.(code, cleanToken(msg.token));
         break;
       }
+      case "knock": {
+        const knock = cleanKnock(msg.id, msg.guest);
+        if (knock) this.onKnock?.(knock.id, knock.guest);
+        break;
+      }
+      case "knock-gone":
+        this.onKnockGone?.();
+        break;
+      case "knock-wait":
+        this.onKnockWait?.();
+        break;
       case "start": {
         const start = cleanStartMsg(msg, this.cardIds);
         if (!start) return this.broken();

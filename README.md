@@ -80,10 +80,15 @@ npm run play     # starts the game + a small relay, prints a link to share
 Open the printed `http://<your-ip>:3101` link on each device (same Wi-Fi),
 then tap the sliders row under **Battle** → **Play online** → **Play a friend**.
 One player taps **Create a game** and reads the code aloud; the other types it
-in and taps **Join**. If **Play online** is greyed out, take the Champion out
-of your deck (it is for bot battles only). Online play is friends-only: there
-is no matching with strangers, only room codes (a word plus three digits,
-like `LION042`) shared with people you know.
+in and taps **Join**. The player who made the game then sees "Someone joined:
+Brave Lion 12. Let them in?" and taps **Let them in** (or **Not now**); the
+match starts only on a yes. If **Play online** is greyed out, take the Champion
+out of your deck (it is for bot battles only). Online play is friends-only:
+there is no matching with strangers, only room codes (a word plus three
+digits, like `LION042`) shared with people you know. In friend games each
+player shows as their crest and a nickname from a list ("Brave Lion 12", or
+its Arabic twin in the Golden Age); the name typed in Profile never leaves
+the tablet.
 
 Both devices run the identical, fully-deterministic simulation in lockstep —
 the relay (`server/relay.ts`) only forwards each player's deploys, never the

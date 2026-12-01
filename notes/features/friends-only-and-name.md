@@ -203,8 +203,9 @@ screenshots in `/tmp/claude-0/r1/online/shots/`.
   would pause every join for ten minutes. The deploy guide's "check the
   per-player limits" step covers it. Siblings at home share one count.
 - **Many networks can still guess,** about 1 in 2,000 per address (1 in 670
-  per IPv6 /56) per waiting room. Fine at family scale; a confirm step for
-  the host would close it fully (not built).
+  per IPv6 /56) per waiting room. Fine at family scale. Round 3 added the
+  host's "Let them in?" (below): a right guess now only reaches the
+  question, never the match.
 - **Installed icons** may keep their old label until re-added to the
   home screen. The boot splash is "Banner Lanes" in Latin letters until the
   game's script runs, then Arabic in the Golden Age edition.
@@ -213,3 +214,165 @@ screenshots in `/tmp/claude-0/r1/online/shots/`.
 - Not tested on a real phone or on Render itself; everything above ran on
   the local production build.
 - C38's later parts (grown-ups corner, emote mute, break reminder) are round 3.
+
+## Round 3: nicknames and "Let them in?" (S52)
+
+Built on `r3/online-names` from bd8a194. The battle rules did not change
+(`git diff bd8a194 -- src/game` is empty, SIM_VERSION is 3).
+
+### What a kid and a parent see
+
+- **Friend games show a nickname, not the typed name.** Each player is
+  their crest and a nickname from a list: "Brave Lion 12" in Classic,
+  "أسد شجاع ١٢" in the Golden Age. The name typed in Profile stays on the
+  tablet: the child still sees it on their own screens (Profile, the top
+  bar, their own side in battle), and nothing else receives it.
+- **Play a friend** shows "Friends see you as Brave Lion 12" under the
+  name, with a dice button for a new nickname (off while a game is being
+  set up). Each tablet keeps its nickname.
+- **"Let them in?"** When someone types the code, the child who made the
+  room sees their crest and nickname and "Someone joined: Brave Lion 12.
+  Let them in?", a short "Only let in a friend you know.", and two buttons
+  of the same size side by side: **Let them in** and **Not now**. Nothing
+  starts until the host answers.
+- **Not now:** the other tablet reads "The other player said not now.
+  Check the code with your friend, then try again." The host reads "OK,
+  not now. Your code still works for your friend." and keeps the same code.
+- **The joiner** sees "Waiting for your friend to let you in…" and "Friends
+  see you as …", so they can tell their friend which nickname to expect.
+- If the joiner leaves first, the host reads "They left. Waiting for your
+  friend to join…". If the host leaves, the joiner reads "That game was
+  closed. Ask your friend to make a new one."
+- **No clock.** Nothing counts while anyone waits. The elapsed-time counter
+  this screen used to show while waiting for a friend is gone too (the
+  round's rule: no ticking clocks in menus).
+
+### How it works
+
+- `src/net/nicknames.ts`: 16 adjectives, 16 animals and 1..99, each entry
+  an [English, Arabic] pair, so the same id reads the same in both
+  editions. Every Arabic word is masculine, so the adjective always agrees.
+  The id is (adjective × 16 + animal) × 99 + number − 1, 25,344 in all.
+  The lists' sizes and order are part of the wire format (a test pins
+  them); a better spelling of a word keeps the layout.
+- `src/ui/nickname.ts` turns an id into words in one edition, with
+  Arabic-Indic digits in the Golden Age (the adjective follows the animal).
+- `prefs.nick` holds the id in the settings blob (`cr-clone-settings`, a
+  device setting; no new storage key, and save codes are unchanged). It is
+  picked at random the first time it is needed.
+- **The wire.** `Loadout` is `{ nick, crest, tower, ability }`; the `name`
+  field is gone. The relay (`validate.ts`) refuses a loadout with any other
+  field, a name included, and checks `nick` is a whole number in range.
+  The page keeps only the four fields from whatever the relay sends and
+  shows "Friend" for an id that is not one. Relay logs never contain a
+  loadout (a relay test runs at debug level and checks).
+- **The door.** `rooms.ts`: a join puts the joiner on `room.knock`, not in
+  the guest seat. The host gets `knock` (an id, the joiner's nickname id
+  and crest, nothing else) and the joiner `knock-wait`. Nothing passes
+  between them: no frames, syncs, pauses, decks or tokens. The host answers
+  `let-in` with the knock's id: yes starts the match as before; no sends
+  the joiner `error: not-now` and frees the door, and the room keeps its
+  code. One knock at a time (a second joiner meanwhile gets `room-full`).
+  The joiner leaving gives the host `knock-gone`; the host leaving (or the
+  room expiring) gives the joiner `error: room-closed`. The id makes sure a
+  late tap never lets in someone the host has not seen.
+- `server/relay.ts`: a "Not now" counts like a wrong code for the address
+  that knocked (server/joinGuard.ts), so the same home cannot keep asking.
+- `session.ts`: new views `asked` (host) and `knocking` (guest), a note on
+  `waiting` for what just happened at the door, and `answer(yes)`.
+- **Older pages.** Every page from before this change sends a typed name
+  in its loadout; the relay answers such a create or join
+  `update-required`, the existing "New version — reload" path. So an old
+  page never meets a new one (it would show the wrong name and skip the
+  question).
+
+### Why PROTOCOL_VERSION stays 3
+
+The plan allowed a bump to 4 for this track, but `src/game/golden.test.ts`
+pins PROTOCOL_VERSION to 3 next to SIM_VERSION, and `src/game` must not
+change. `src/game/cardwave.test.ts` also sends a `create` with no loadout
+and expects it to parse, which rules out a new required handshake field.
+So the old pages are turned away by the shape of their loadout instead,
+which every one of them sends. The effect for players is the same as a
+bump: an old page reloads to the new version. A current page that meets an
+older relay is refused "bad-message" (its loadout has no name), so it can
+never be paired without the question either. Relay and game ship together
+on Render; for the Pages copy, deploy the relay first, as before.
+
+### Tests
+
+`src/net/nicknames.test.ts` (sizes, round trips, left-out animals, words
+and digits per edition), `src/net/validate.test.ts` (nickname ids, no name
+or extra field, old pages asked to update, `let-in`),
+`src/net/cleanStart.test.ts` and `roomClient.hostile.test.ts` (no relay text
+kept, knocks cleaned), `src/net/rooms.test.ts` ("Let them in?": knock, yes,
+not now and the same code, stale answers, one knock at a time, guest
+leaves/drops/cancels, host leaves/drops/cancels, expiry),
+`src/net/session.letIn.test.ts` (whole flow on the in-memory relay, and
+only a nickname id travels), `server/relay.test.ts` (the real relay
+process: accept, decline then a friend, guest leaves, host leaves, ten
+refusals pause a home, typed names refused, logs), `src/ui/prefs.test.ts`
+(nickname kept and changed), `src/ui/screens/lobby.test.ts` (the screen
+with a real session, both editions, equal buttons, no clock),
+`src/ui/lobbyCode.test.ts` (how an opponent's nickname shows). Tests that
+pinned the old name field and "a join starts at once" now pin the new
+behaviour (`pair()` in `memRelay.testkit.ts` answers yes).
+
+### Verification (production build on the relay, port 4411, phone 390x844)
+
+Script: `friend.cjs` in this track's scratch folder; two pages with typed
+names "Quokkaz"/"Wombatz" (Classic) and "ريحانة"/"سلمان" (Golden Age).
+
+- Both editions: the host is asked "Someone joined: Kind Camel 69. Let
+  them in?" / "انضمّ أحدهم: سنجاب محظوظ ٨٩. هل تسمح له بالدخول؟"; the two
+  buttons measure 163×56 each; no clock on either screen; after 4 s the
+  question is still there. Let them in: "Get ready!", then both battles
+  start; the HUD names the opponent by nickname, our own side keeps the
+  typed name.
+- Not now: the joiner reads the kind line; the host keeps the same code
+  and reads "OK, not now. Your code still works for your friend."
+- WebSocket frames (171 to 180 per run, both pages): no typed name, no
+  `name` field anywhere; every loadout is `ability, crest, nick, tower` and
+  every knock `crest, nick`. No page errors.
+
+### Known gaps
+
+- **Arabic nickname list and wording** are best effort and need the
+  family's native reader (checklist below). Fox, parrot, peacock and owl
+  are out of both lists on purpose.
+- One person waits at the door at a time; someone else typing the code
+  meanwhile reads "That game already has two players." The host's answer
+  (either one) frees the door.
+- Room codes can still be animal words that are rude in Arabic (GOAT,
+  for example); that is the room-code track's job (S46).
+
+### Arabic checklist (for the native reader)
+
+Adjectives (English, Arabic): Brave شجاع, Happy سعيد, Swift سريع, Clever
+ذكيّ, Kind لطيف, Calm هادئ, Lucky محظوظ, Strong قويّ, Jolly مرح, Lively
+نشيط, Noble نبيل, Shiny لامع, Wise حكيم, Cheerful بشوش, Friendly ودود,
+Golden ذهبيّ.
+
+Animals: Lion أسد, Tiger نمر, Cheetah فهد, Falcon صقر, Eagle نسر, Camel
+جمل, Horse حصان, Gazelle غزال, Elephant فيل, Dolphin دلفين, Whale حوت,
+Penguin بطريق, Squirrel سنجاب, Hedgehog قنفذ, Octopus أخطبوط, Kangaroo كنغر.
+
+Lines:
+- "Friends see you as …" يراك أصدقاؤك باسم …
+- "New nickname" (button label for screen readers) لقب جديد
+- "Someone joined: …. Let them in?" انضمّ أحدهم: …. هل تسمح له بالدخول؟
+- "Someone joined. Let them in?" انضمّ أحدهم. هل تسمح له بالدخول؟
+- "Only let in a friend you know." أدخِل فقط صديقًا تعرفه.
+- "Let them in" (button) أدخِله
+- "Not now" (button) ليس الآن
+- "Letting them in…" جارٍ إدخاله…
+- "OK, not now. Your code still works for your friend." حسنًا، ليس الآن. رمزك ما زال يعمل لصديقك.
+- "They left. Waiting for your friend to join…" غادر. بانتظار انضمام صديقك…
+- "Waiting for your friend to let you in…" بانتظار أن يُدخلك صديقك…
+- "The other player said not now. Check the code with your friend, then
+  try again." قال اللاعب الآخر: ليس الآن. تأكّد من الرمز مع صديقك، ثم حاول مجددًا.
+- "That game was closed. Ask your friend to make a new one." أُغلقت تلك
+  المباراة. اطلب من صديقك أن ينشئ واحدة جديدة.
+
+The Arabic uses the masculine "him" (له، أدخِله، غادر) as the general form;
+the reader may prefer another wording.
