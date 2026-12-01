@@ -22,6 +22,7 @@
     "play": "node scripts/play-lan.mjs",
     "visual-sheet": "node tools/visual-sheet.mjs",
     "arabic-marks": "node tools/arabic-marks.mjs",
+    "tile-names": "node tools/tile-names.mjs",
     "perf:budget": "node tools/perf-budget.mjs --matrix"
   },
   "devDependencies": {

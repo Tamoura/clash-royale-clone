@@ -2,6 +2,7 @@
 import type { CardId } from "../../game/cards";
 import { cardDisplayName } from "../../render/cardNames";
 import { makeCardCanvas } from "../cardFrame";
+import { queueNameFit } from "./nameFit";
 
 /** Card tile canvas reused in the deck tray and collection grid. */
 export function cardTileCanvas(id: CardId): HTMLCanvasElement {
@@ -28,8 +29,9 @@ export function nameFitChars(name: string): number {
 
 /**
  * The name ribbon under a card tile: the edition's own card name, on at
- * most two lines. CSS shrinks it to fit the tile (styles/home.css
- * .v2-tile-name reads --fit-ch), never below the smallest text size.
+ * most two lines. CSS makes a first guess at its size from its letters
+ * (styles/home.css .v2-tile-name reads --fit-ch); once on screen it is
+ * measured and fitted to its real width (nameFit.ts), never below 12 px.
  */
 export function tileName(id: CardId, extraClass = ""): HTMLSpanElement {
   const name = cardDisplayName(id);
@@ -38,5 +40,6 @@ export function tileName(id: CardId, extraClass = ""): HTMLSpanElement {
   s.dir = "auto";
   s.textContent = name;
   s.style.setProperty("--fit-ch", String(nameFitChars(name)));
+  queueNameFit(s);
   return s;
 }

@@ -1775,6 +1775,9 @@ body.v2-splash-hold.v2-splash-out #boot {
 @media (max-width: 420px) {
   :root[data-text-scale="larger"] .v2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* The narrowest phones (320 px) take three a row at every text size: four
+   tiles there leave about 50 px for a name, and "Firecracker" needs 57 px
+   at the 12 px floor. */
 @media (max-width: 350px) {
-  :root[data-text-scale="large"] .v2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .v2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
