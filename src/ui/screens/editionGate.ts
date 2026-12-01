@@ -14,6 +14,7 @@ import { on } from "../../app/hooks";
 import { saveMode, type GameMode as GameVariant } from "../../launcher/mode";
 import { cleanCode } from "../../match/online";
 import { button } from "../components";
+import { isArabicLanguage, tabletLanguage } from "../i18n";
 import { icon } from "../icons";
 import { applyMotion } from "./frame";
 
@@ -249,11 +250,21 @@ function editionCard(v: GameVariant, selected: boolean, onPick: () => void): HTM
 }
 
 function preferredEdition(): GameVariant {
-  try {
-    return (navigator.language || "").toLowerCase().startsWith("ar") ? "islamic" : "clash";
-  } catch {
-    return "clash";
-  }
+  return isArabicLanguage(tabletLanguage()) ? "islamic" : "clash";
+}
+
+/**
+ * Which language leads on the first screen: Arabic, first and at least as
+ * large, on an Arabic tablet or while the Golden Age card is picked;
+ * English otherwise.
+ */
+export function gateLead(lang: string, choice: GameVariant): "ar" | "en" {
+  return isArabicLanguage(lang) || choice === "islamic" ? "ar" : "en";
+}
+
+/** The Continue button's words, the leading language first. */
+export function gateCtaLabel(lead: "ar" | "en"): string {
+  return lead === "ar" ? "متابعة · Continue" : "Continue · متابعة";
 }
 
 /** The friend's room code a ?join= invite carries (null: none, or malformed). */
@@ -304,6 +315,8 @@ export function buildEditionGate(ctx: AppCtx): void {
   gate.appendChild(head);
 
   let choice: GameVariant = preferredEdition();
+  const lang = tabletLanguage();
+  gate.dataset.lead = gateLead(lang, choice);
   const group = document.createElement("div");
   group.className = "v2-gate-cards";
   group.setAttribute("role", "radiogroup");
@@ -315,6 +328,10 @@ export function buildEditionGate(ctx: AppCtx): void {
         const on = c.dataset.edition === v;
         c.setAttribute("aria-checked", String(on));
       }
+      const lead = gateLead(lang, choice);
+      gate.dataset.lead = lead;
+      const label = cta.querySelector(".ui-btn__label");
+      if (label) label.textContent = gateCtaLabel(lead);
     }),
   );
   group.append(...cards);
@@ -330,7 +347,7 @@ export function buildEditionGate(ctx: AppCtx): void {
   const cta = button({
     variant: "cta",
     size: "lg",
-    label: "Continue · متابعة",
+    label: gateCtaLabel(gate.dataset.lead === "ar" ? "ar" : "en"),
     onClick: () => {
       cta.disabled = true;
       switchEdition(choice);

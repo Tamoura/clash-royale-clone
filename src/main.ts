@@ -23,9 +23,11 @@ import { showNoWebgl } from "./app/noWebgl";
 // on a menu screen (never over a battle's cards). It runs before the boot
 // shows its first screen, so the note's gate sees every screen.
 startOfflineSupport({
-  ...browserOfflineDeps(import.meta.env.BASE_URL, () =>
-    toast(tr("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!"), "success", 4000),
-  ),
+  ...browserOfflineDeps(import.meta.env.BASE_URL, () => {
+    // Before an edition is picked, the note speaks the tablet's language.
+    const note = toast(trFirstVisit("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!"), "success", 4000);
+    note.dir = "auto";
+  }),
   ...(import.meta.env.PROD ? {} : { container: null }),
 });
 import { SoundEngine } from "./audio/sound";
@@ -129,7 +131,7 @@ import {
   startCountdown,
   tickCountdown,
 } from "./ui/banner";
-import { fmtNum, tr } from "./ui/i18n";
+import { fmtNum, tr, trFirstVisit } from "./ui/i18n";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { isChestReady } from "./meta/chests";

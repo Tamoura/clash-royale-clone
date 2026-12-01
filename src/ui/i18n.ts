@@ -2,9 +2,38 @@
  * Edition-aware UI strings for modules outside main.ts: English in the
  * Classic edition (id 'clash'), Arabic in the Golden Age edition.
  */
-import { ARABIC } from "../render3d/theme";
+import { ARABIC, EDITION_CHOSEN } from "../render3d/theme";
 
 export const tr = (en: string, ar: string): string => (ARABIC ? ar : en);
+
+/** True when a language tag is Arabic ("ar", "ar-SA", "AR-ae"...). */
+export function isArabicLanguage(lang: string): boolean {
+  return /^ar(?:-|$)/i.test(lang);
+}
+
+/** The tablet's language (navigator.language), or "" when it cannot be read. */
+export function tabletLanguage(): string {
+  try {
+    return (typeof navigator !== "undefined" && navigator.language) || "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * tr() for words that can show before an edition is picked (the
+ * ready-offline note over the first screen): the edition's language once it
+ * is chosen, the tablet's language before that.
+ */
+export function trFirstVisit(
+  en: string,
+  ar: string,
+  chosen: boolean = EDITION_CHOSEN,
+  arabic: boolean = ARABIC,
+  lang: string = tabletLanguage(),
+): string {
+  return (chosen ? arabic : isArabicLanguage(lang)) ? ar : en;
+}
 
 // Formatters are built once per locale (Intl construction is not free).
 const numFmt = new Map<string, Intl.NumberFormat>();

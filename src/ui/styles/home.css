@@ -1587,14 +1587,30 @@
 }
 .v2-edition-card--islamic .v2-edition-text { background: var(--ar-khatam, none), linear-gradient(180deg, #0a3a44, #06232c); }
 .v2-edition-title { font-size: var(--fs-lg); line-height: 1.15; text-shadow: var(--cr-outline); }
-.v2-edition-title.v2-ar { color: #ffe08a; font-size: var(--fs-md); }
+.v2-edition-title.v2-ar { order: 2; color: #ffe08a; font-size: var(--fs-md); }
+/* Descriptions at 16 px in both languages: a first screen every child can read. */
 .v2-edition-tag {
   color: rgba(255, 255, 255, 0.8);
   font-family: system-ui, sans-serif;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--fs-md);
+  line-height: 1.3;
 }
-.v2-edition-tag:first-of-type { margin-top: var(--sp-1); }
+.v2-edition-tag[lang="en"] { order: 3; margin-top: var(--sp-1); }
+.v2-edition-tag.v2-ar { order: 4; }
+/*
+ * Arabic leads (editionGate.ts gateLead): on an Arabic tablet, or while the
+ * Golden Age card is picked, every Arabic line comes first and at least as
+ * large as its English twin.
+ */
+.v2-gate[data-lead="ar"] .v2-gate-title { font-size: var(--fs-lg); }
+.v2-gate[data-lead="ar"] .v2-gate-title .v2-ar { order: -1; font-size: var(--fs-xl); }
+.v2-gate[data-lead="ar"] .v2-gate-sub .v2-ar { order: -1; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.v2-gate[data-lead="ar"] .v2-gate-join .v2-ar { order: -1; }
+.v2-gate[data-lead="ar"] .v2-gate-join .ui-icon { order: -2; }
+.v2-gate[data-lead="ar"] .v2-edition-title { order: 1; font-size: var(--fs-md); }
+.v2-gate[data-lead="ar"] .v2-edition-title.v2-ar { order: 0; font-size: var(--fs-lg); }
+.v2-gate[data-lead="ar"] .v2-edition-tag.v2-ar { order: 3; margin-top: var(--sp-1); }
+.v2-gate[data-lead="ar"] .v2-edition-tag[lang="en"] { order: 4; margin-top: 0; }
 .v2-edition-tick {
   position: absolute;
   top: var(--sp-2);
