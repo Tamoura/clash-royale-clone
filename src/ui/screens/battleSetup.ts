@@ -126,7 +126,7 @@ export function unlockGoal(f: Feature, num: (n: number) => string = String): [st
   if (gate === "tutorial") return ["Finish your first battle", "أنهِ معركتك الأولى"];
   if (gate === "trophyWin") return ["Win a trophy battle", "انتصر في معركة كؤوس"];
   const a = lockArena(f);
-  return [`Reach ${a.name} · ${num(a.trophies)}`, `بلوغ ${a.ar} · ${num(a.trophies)}`];
+  return [`Reach ${a.name} · ${num(a.trophies)}`, `ابلغ ${a.ar} · ${num(a.trophies)}`];
 }
 
 /**
