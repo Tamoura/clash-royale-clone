@@ -14,10 +14,13 @@ import { ownedSet, tryUpgradeCard } from "../../meta/progress";
 import { cardStatLines, cardStatsAtLevel, type CardLevelStats } from "../../render/cardinfo";
 import { cardDisplayName } from "../../render/cardNames";
 import { cardBlurb } from "../../render/cardBlurbs";
+import { makeCardCanvas } from "../cardFrame";
+import { cardRefRow } from "../cardRefs";
 import { badge, button, progressBar, toast } from "../components";
 import { fmtNum, sparks } from "../i18n";
 import { icon } from "../icons";
-import { cardTileCanvas } from "./common";
+import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
+import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
 
 /** Upgrades at or above this many gold ask before spending. */
@@ -58,55 +61,141 @@ export function cardProgress(ctx: AppCtx, id: CardId): {
   };
 }
 
-/** The arena (index and def) where a card becomes findable. */
-export function unlockArena(id: CardId): { index: number; name: string; ar: string } {
+/** The arena (index, names and trophies) where a card becomes findable. */
+export function unlockArena(id: CardId): { index: number; name: string; ar: string; trophies: number } {
   const need = unlockTrophiesFor(id);
   const index = Math.max(0, ARENAS.findIndex((a) => a.trophies === need));
-  return { index, name: ARENAS[index].name, ar: ARENAS[index].ar };
+  return { index, name: ARENAS[index].name, ar: ARENAS[index].ar, trophies: ARENAS[index].trophies };
 }
 
-type StatRow = [label: string, now: string, next: string | null, better: boolean];
+const SPEED_WORD: Record<string, [string, string]> = { slow: ["Slow", "بطيء"], medium: ["Medium", "متوسط"], fast: ["Fast", "سريع"] };
+const TARGET_WORD: Record<CardLevelStats["targets"], [string, string]> = {
+  ground: ["Ground", "الأرض"],
+  "air-ground": ["Air and ground", "الجو والأرض"],
+  buildings: ["Buildings", "المباني"],
+  area: ["Everything in the area", "كل ما في المنطقة"],
+};
 
-function statRows(ctx: AppCtx, a: CardLevelStats, b: CardLevelStats | null): StatRow[] {
-  const { tr } = ctx;
-  const n = (v: number | null): string => (v === null ? "–" : fmtNum(Math.round(v)));
-  const sec = (v: number | null): string => (v === null ? "–" : tr(`${fmtNum(v)}s`, `${fmtNum(v)}\u00a0ث`));
-  const rows: StatRow[] = [];
-  const num = (label: string, x: number | null, y: number | null | undefined): void => {
-    if (x === null) return;
-    const delta = y != null ? Math.round(y) - Math.round(x) : 0;
-    rows.push([label, n(x), y != null && delta > 0 ? `+${fmtNum(delta)}` : null, delta > 0]);
-  };
-  num(tr("Hitpoints", "نقاط الصحة"), a.hp, b?.hp);
-  num(a.kind === "spell" ? tr("Damage", "الضرر") : tr("Damage per hit", "الضرر لكل ضربة"), a.damage, b?.damage);
-  num(tr("Damage per second", "الضرر في الثانية"), a.dps, b?.dps);
-  if (a.hitSpeed !== null) rows.push([tr("Hit speed", "سرعة الضرب"), sec(a.hitSpeed), null, false]);
-  if (a.range !== null) {
-    const r =
-      a.kind === "spell"
-        ? tr(`${fmtNum(a.range)} tiles`, `${fmtNum(a.range)} مربعات`)
-        : a.range <= 1
-          ? tr("Melee", "قريب")
+/** One stat picture: what it shows, its bar step and its exact number(s). */
+export interface StatCell {
+  key: StatKey;
+  label: string;
+  step: number;
+  /** The exact value, small under the bar ("1,200", "Melee", "Medium"). */
+  value: string;
+  /** What one more level adds ("+120"), or null. */
+  up: string | null;
+}
+
+/**
+ * The stat pictures for card info: health, damage, speed and range (a
+ * spell's area), each with its bar step against its kind and its number
+ * at this level, plus what the next level adds.
+ */
+export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | null, tr: (en: string, ar: string) => string): StatCell[] {
+  const sec = (v: number): string => tr(`${fmtNum(v)}\u00a0s`, `${fmtNum(v)}\u00a0ث`);
+  const out: StatCell[] = [];
+  for (const key of statKeysFor(id)) {
+    const step = statStep(id, key) ?? 1;
+    if (key === "hp" || key === "damage") {
+      const x = key === "hp" ? a.hp : a.damage;
+      const y = b ? (key === "hp" ? b.hp : b.damage) : null;
+      if (x === null) continue;
+      const delta = y !== null ? Math.round(y) - Math.round(x) : 0;
+      let value = fmtNum(Math.round(x));
+      // A fighter's damage says how often it lands: "220 · every 1.8 s".
+      if (key === "damage" && a.hitSpeed !== null) value += tr(` · every ${sec(a.hitSpeed)}`, ` · كل ${sec(a.hitSpeed)}`);
+      out.push({
+        key,
+        label: key === "hp" ? tr("Health", "الصحة") : tr("Damage", "الضرر"),
+        step,
+        value,
+        up: delta > 0 ? `+${fmtNum(delta)}` : null,
+      });
+    } else if (key === "speed" && a.speed) {
+      out.push({ key, label: tr("Speed", "السرعة"), step, value: tr(...SPEED_WORD[a.speed]), up: null });
+    } else if (key === "range" && a.range !== null) {
+      const value =
+        a.kind !== "spell" && a.range <= 1
+          ? tr("Close up", "قريب")
           : tr(`${fmtNum(a.range)} tiles`, `${fmtNum(a.range)} مربعات`);
-    rows.push([a.kind === "spell" ? tr("Radius", "نصف القطر") : tr("Range", "المدى"), r, null, false]);
+      out.push({ key, label: a.kind === "spell" ? tr("Area", "المساحة") : tr("Range", "المدى"), step, value, up: null });
+    }
   }
-  if (a.speed) {
-    const sp: Record<string, [string, string]> = { slow: ["Slow", "بطيء"], medium: ["Medium", "متوسط"], fast: ["Fast", "سريع"] };
-    rows.push([tr("Speed", "السرعة"), tr(...sp[a.speed]), null, false]);
+  return out;
+}
+
+/** The five-step bar: `step` lit segments of STAT_STEPS. */
+function statBar(step: number, spoken: string): HTMLElement {
+  const bar = document.createElement("span");
+  bar.className = "v2-ci-bar";
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", spoken);
+  bar.dataset.step = String(step);
+  for (let i = 1; i <= STAT_STEPS; i++) {
+    const seg = document.createElement("i");
+    if (i <= step) seg.className = "is-on";
+    bar.appendChild(seg);
   }
-  const tg: Record<CardLevelStats["targets"], [string, string]> = {
-    ground: ["Ground", "الأرض"],
-    "air-ground": ["Air and ground", "الجو والأرض"],
-    buildings: ["Buildings", "المباني"],
-    area: ["Everything in the area", "كل ما في المنطقة"],
-  };
-  if (a.kind !== "spell" && a.damage === null) {
-    // Collectors and other non-attackers: no target line.
-  } else {
-    rows.push([tr("Targets", "الأهداف"), tr(...tg[a.targets]), null, false]);
+  return bar;
+}
+
+/** The pictures block: one cell per stat, then who it hits. */
+function statGrid(ctx: AppCtx, id: CardId, a: CardLevelStats, b: CardLevelStats | null): HTMLElement {
+  const { tr } = ctx;
+  const grid = document.createElement("div");
+  grid.className = "v2-ci-statgrid";
+  for (const c of statCells(id, a, b, tr)) {
+    const cell = document.createElement("div");
+    cell.className = "v2-ci-stat";
+    cell.dataset.stat = c.key;
+    const head = document.createElement("span");
+    head.className = "v2-ci-stat__head";
+    head.innerHTML = icon(statIcon(c.key, a.kind));
+    const label = document.createElement("span");
+    label.textContent = c.label;
+    head.appendChild(label);
+    const num = document.createElement("span");
+    num.className = "v2-ci-stat__num";
+    num.dir = "auto";
+    num.textContent = c.value;
+    if (c.up) {
+      const up = document.createElement("b");
+      up.className = "is-up";
+      up.textContent = c.up;
+      up.setAttribute("aria-label", tr(`${c.up} at the next level`, `${c.up} في المستوى التالي`));
+      num.append(" ", up);
+    }
+    cell.append(
+      head,
+      statBar(c.step, tr(`${c.label}: ${c.step} of ${STAT_STEPS}`, `${c.label}: ${fmtNum(c.step)} من ${fmtNum(STAT_STEPS)}`)),
+      num,
+    );
+    grid.appendChild(cell);
   }
-  if (a.count > 1) rows.push([tr("Count", "العدد"), `×${fmtNum(a.count)}`, null, false]);
-  return rows;
+  // Who it hits: small pictures (feet for ground, a wing for air, a tower
+  // for buildings), with the words beside them.
+  if (!(a.kind !== "spell" && a.damage === null)) {
+    const cell = document.createElement("div");
+    cell.className = "v2-ci-stat v2-ci-stat--targets";
+    cell.dataset.stat = "targets";
+    const head = document.createElement("span");
+    head.className = "v2-ci-stat__head";
+    head.innerHTML = icon("target");
+    const label = document.createElement("span");
+    label.textContent = tr("Hits", "يضرب");
+    head.appendChild(label);
+    const pics = document.createElement("span");
+    pics.className = "v2-ci-targets";
+    pics.setAttribute("aria-hidden", "true");
+    pics.innerHTML = TARGET_ICONS[a.targets].map((n) => icon(n)).join("");
+    const num = document.createElement("span");
+    num.className = "v2-ci-stat__num";
+    num.textContent = tr(...TARGET_WORD[a.targets]);
+    cell.append(head, pics, num);
+    grid.appendChild(cell);
+  }
+  return grid;
 }
 
 export interface CardInfoOpts {
@@ -252,48 +341,43 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
       line.dir = "auto";
       line.textContent = tr(blurb.en, blurb.ar);
       what.appendChild(line);
-      const refs = (label: string, ids: CardId[], cls: string): void => {
-        if (!ids.length) return;
-        const row = document.createElement("p");
-        row.className = `v2-ci-refs ${cls}`;
-        row.dir = "auto";
-        const b = document.createElement("b");
-        b.textContent = label;
-        row.append(b, document.createTextNode(` ${ids.map(cardDisplayName).join(tr(", ", "، "))}`));
-        what.appendChild(row);
+      // Good vs / Watch out: small card pictures, the same row the battle's
+      // long-press bubble shows. Tapping one opens that card.
+      const openRef = (ref: CardId): void => {
+        sfx(ctx, "uiTap");
+        sheetRef.close();
+        openCardInfo(ctx, ref, opts);
       };
-      refs(tr("Good vs:", "قوية ضد:"), blurb.good, "is-good");
-      refs(tr("Watch out:", "احذر من:"), blurb.watch, "is-watch");
+      const refs = (label: string, ids: CardId[], cls: string): void => {
+        const row = cardRefRow({
+          label,
+          ids,
+          cls: `v2-ci-refs ${cls}`,
+          canvas: (ref) => makeCardCanvas(ref, { style: "tile", size: 64 }),
+          onTap: openRef,
+          tapLabel: (name) => tr(`${name}: open card`, `${name}: افتح البطاقة`),
+        });
+        if (row) what.appendChild(row);
+      };
+      refs(tr("Good vs", "قوية ضد"), blurb.good, "is-good");
+      refs(tr("Watch out", "احذر من"), blurb.watch, "is-watch");
       content.appendChild(what);
     }
 
-    // ---- Stats now vs next level
+    // ---- Stats as pictures: a bar against cards of the same kind, the
+    // exact number small underneath, and what the next level adds.
     const now = cardStatsAtLevel(id, p.level);
     const next = p.owned && p.need !== null ? cardStatsAtLevel(id, p.level + 1) : null;
-    const table = document.createElement("table");
-    table.className = "v2-ci-stats";
-    const thead = document.createElement("thead");
-    thead.innerHTML = "<tr><th></th><th></th><th></th></tr>";
-    const ths = thead.querySelectorAll("th");
-    ths[1].textContent = tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`);
-    ths[2].textContent = next ? tr(`Level ${fmtNum(p.level + 1)}`, `المستوى ${fmtNum(p.level + 1)}`) : "";
-    table.appendChild(thead);
-    const tbody = document.createElement("tbody");
-    for (const [label, a, b, better] of statRows(ctx, now, next)) {
-      const tr_ = document.createElement("tr");
-      const c0 = document.createElement("th");
-      c0.scope = "row";
-      c0.textContent = label;
-      const c1 = document.createElement("td");
-      c1.textContent = a;
-      const c2 = document.createElement("td");
-      c2.textContent = b ?? "";
-      if (better) c2.className = "is-up";
-      tr_.append(c0, c1, c2);
-      tbody.appendChild(tr_);
+    content.appendChild(statGrid(ctx, id, now, next));
+    if (now.count > 1) {
+      const count = document.createElement("p");
+      count.className = "v2-ci-count";
+      count.innerHTML = icon("users");
+      const t = document.createElement("span");
+      t.textContent = tr(`${fmtNum(now.count)} in each card`, `${fmtNum(now.count)} في كل بطاقة`);
+      count.appendChild(t);
+      content.appendChild(count);
     }
-    table.appendChild(tbody);
-    content.appendChild(table);
 
     // Traits (flies, splash, summons...) from the battle tooltip lines.
     // Drop the parts the stats table already shows (speed, range).
@@ -400,9 +484,12 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         for (const other of deck) {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = `v2-tile v2-tile--mini rarity-${getCard(other).rarity}`;
+          b.className = `v2-tile rarity-${getCard(other).rarity}`;
           b.setAttribute("aria-label", tr(`Swap out ${cardDisplayName(other)}`, `أخرج ${cardDisplayName(other)}`));
-          b.appendChild(cardTileCanvas(other));
+          const art = document.createElement("div");
+          art.className = "v2-tile-art";
+          art.appendChild(cardTileCanvas(other));
+          b.append(art, tileName(other));
           b.addEventListener("click", () => useCard(other));
           grid.appendChild(b);
         }

@@ -134,6 +134,15 @@ describe("chest reveal: the deck is safe from tap-through", () => {
     expect(doc.activeElement).toBe(ok);
   });
 
+  it("the 'You got' summary names every card under its picture", async () => {
+    const { root } = open();
+    await tapThrough(root);
+    const cells = root.querySelectorAll(".rw-summary__cell");
+    expect(cells.length).toBe(2);
+    const names = cells.map((c) => c.querySelector(".v2-tile-name")?.textContent);
+    expect(names.sort()).toEqual([cardDisplayName("knight"), cardDisplayName("skeletons")].sort());
+  });
+
   it("the new card's flip says it can be added at the end", async () => {
     const { root } = open();
     let line = "";

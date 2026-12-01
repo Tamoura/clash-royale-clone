@@ -635,14 +635,18 @@
   height: 26px;
 }
 .rw-summary__grid {
-  max-width: 320px;
+  max-width: 352px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
   justify-content: center;
 }
 .rw-summary__grid > * {
-  width: 72px;
+  width: 76px;
+}
+.rw-summary__name {
+  align-self: stretch;
+  border-radius: 4px;
 }
 .rw-summary__cell {
   --rw-rarity: var(--cr-rarity-common);

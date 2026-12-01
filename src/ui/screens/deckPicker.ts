@@ -42,7 +42,8 @@ import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
 import { setupChipRow } from "./battleSetup";
 import { cardSilhouette } from "./collection";
-import { cardTileCanvas } from "./common";
+import { PACE_ICON, averageCost, deckPace } from "./cardStats";
+import { cardTileCanvas, tileName } from "./common";
 import { mountSubscreen, openSheet, section, sfx } from "./frame";
 import "../styles/decks.css";
 
@@ -375,10 +376,7 @@ function miniDeck(ctx: AppCtx, cards: readonly CardId[], owned?: Set<CardId>): H
     art.className = "v2-tile-art";
     art.appendChild(locked ? cardSilhouette(id) : cardTileCanvas(id));
     t.appendChild(art);
-    const name = document.createElement("span");
-    name.className = "v2-tile-name";
-    name.textContent = cardDisplayName(id);
-    t.appendChild(name);
+    t.appendChild(tileName(id));
     if (locked) {
       const lock = document.createElement("span");
       lock.className = "dq-lock";
@@ -798,6 +796,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       cost.className = "v2-cost";
       cost.textContent = fmtNum(getCard(id).cost);
       spot.appendChild(cost);
+      spot.appendChild(tileName(id));
       const name = cardDisplayName(id);
       if (edit.pending) {
         const p = cardDisplayName(edit.pending);
@@ -824,10 +823,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       lock.innerHTML = icon("lock");
       spot.appendChild(lock);
       // Which locked card this spot stands for (a kid copying a sibling's deck needs to know).
-      const label = document.createElement("span");
-      label.className = "v2-tile-name";
-      label.textContent = cardDisplayName(ghost);
-      spot.appendChild(label);
+      spot.appendChild(tileName(ghost));
       spot.setAttribute(
         "aria-label",
         tr(`Empty: ${cardDisplayName(ghost)} is not found yet. Pick another card.`, `فارغة: ${cardDisplayName(ghost)} لم تجدها بعد. اختر بطاقة أخرى.`),
@@ -867,15 +863,26 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       swapBar.append(mini, text, cancel);
     }
 
-    const costs = deck.map((id) => getCard(id).cost);
-    const avg = costs.length ? costs.reduce((s, c) => s + c, 0) / costs.length : 0;
+    const avg = Number(averageCost(deck).toFixed(1));
+    const pace = deckPace(avg);
     summary.innerHTML = icon("elixir");
     const t = document.createElement("span");
     t.textContent = tr(
-      `${fmtNum(deck.length)} / ${fmtNum(8)} cards · average ${fmtNum(Number(avg.toFixed(1)))} sparks`,
-      `${fmtNum(deck.length)} / ${fmtNum(8)} بطاقات · متوسط الشرارات ${fmtNum(Number(avg.toFixed(1)))}`,
+      `${fmtNum(deck.length)} / ${fmtNum(8)} cards · average ${fmtNum(avg)} sparks`,
+      `${fmtNum(deck.length)} / ${fmtNum(8)} بطاقات · متوسط الشرارات ${fmtNum(avg)}`,
     );
     summary.appendChild(t);
+    // The deck's pace as a picture beside the average (rabbit, boot, turtle).
+    if (deck.length > 0) {
+      const p = document.createElement("span");
+      p.className = "v2-pace";
+      p.dataset.pace = pace;
+      p.innerHTML = icon(PACE_ICON[pace]);
+      const w = document.createElement("span");
+      w.textContent = pace === "fast" ? tr("Fast", "سريعة") : pace === "medium" ? tr("Medium", "متوسطة") : tr("Slow", "بطيئة");
+      p.appendChild(w);
+      summary.appendChild(p);
+    }
     summary.classList.toggle("is-short", deck.length < 8);
     main.disabled = !isOwnedDeck(deck, owned);
     hint.textContent =
@@ -907,10 +914,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     cost.className = "v2-cost";
     cost.textContent = fmtNum(card.cost);
     b.appendChild(cost);
-    const name = document.createElement("span");
-    name.className = "v2-tile-name";
-    name.textContent = cardDisplayName(id);
-    b.appendChild(name);
+    b.appendChild(tileName(id));
     const tick = document.createElement("span");
     tick.className = "v2-tile-tick";
     tick.innerHTML = icon("check");

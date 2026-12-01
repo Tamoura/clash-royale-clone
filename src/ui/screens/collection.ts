@@ -13,8 +13,8 @@ import { cardDisplayName } from "../../render/cardNames";
 import { cardPortrait } from "../../render3d/cardportraits";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
-import { cardTileCanvas } from "./common";
-import { arenaLabel, currentArenaIndex, mountSubscreen, section } from "./frame";
+import { cardTileCanvas, tileName } from "./common";
+import { currentArenaIndex, mountSubscreen, section } from "./frame";
 import { cardProgress, openCardInfo, unlockArena } from "./cardInfo";
 
 export function openCollection(ctx: AppCtx): void {
@@ -51,7 +51,7 @@ function tileState(p: ReturnType<typeof cardProgress>): TileState {
   return p.canUpgrade ? "ready" : "progress";
 }
 
-/** One card tile: art, elixir pip, level and shard progress (or a lock). */
+/** One card tile: art, Sparks pip, name, level and shard progress (or a lock). */
 export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButtonElement {
   const { tr } = ctx;
   const card = getCard(id);
@@ -70,6 +70,9 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
   cost.textContent = fmtNum(card.cost);
   b.appendChild(cost);
   const name = cardDisplayName(id);
+  // Every tile names its card: young readers find the card they just won
+  // without opening each one.
+  b.appendChild(tileName(id));
   if (p.owned) {
     const lvl = document.createElement("span");
     lvl.className = "v2-tile-level";
@@ -101,14 +104,24 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     const where = unlockArena(id);
     // Already findable at this arena: it can drop from chests now.
     const findable = where.index <= currentArenaIndex(ctx);
+    // The lock sits on the art, above the name: a padlock and the trophies
+    // that open it (the same goal the arena locks show), or a chest once
+    // it can drop.
     const lock = document.createElement("span");
     lock.className = "v2-tile-lock" + (findable ? " is-findable" : "");
     lock.innerHTML = icon(findable ? "chest" : "lock");
     const t = document.createElement("span");
-    t.textContent = findable ? tr("In chests", "صناديق") : arenaLabel(ctx, where.index);
+    if (findable) t.textContent = tr("In chests", "صناديق");
+    else {
+      t.innerHTML = icon("trophy");
+      t.append(fmtNum(where.trophies));
+    }
     lock.appendChild(t);
-    b.appendChild(lock);
-    b.setAttribute("aria-label", tr(`${name}, not found yet. ${t.textContent}`, `${name}، لم تُعثر عليها بعد. ${t.textContent}`));
+    art.appendChild(lock);
+    const goal = findable
+      ? tr("It can drop from chests now.", "قد تظهر في الصناديق الآن.")
+      : tr(`Unlocks at ${where.trophies} trophies.`, `تُفتح عند ${fmtNum(where.trophies)} كأس.`);
+    b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
   }
   b.addEventListener("click", onTap);
   return b;

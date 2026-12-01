@@ -492,7 +492,7 @@
 .v2-tile.rarity-rare { --rarity: var(--cr-rarity-rare); }
 .v2-tile.rarity-epic { --rarity: var(--cr-rarity-epic); }
 .v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* ring + shimmer: styles/legendary.css */
-.v2-tile-art { aspect-ratio: 1; }
+.v2-tile-art { position: relative; aspect-ratio: 1; }
 .v2-tile canvas {
   display: block;
   width: 100%;
@@ -567,6 +567,7 @@
   filter: grayscale(1) brightness(0.45);
 }
 .v2-tile-lock.is-findable { color: var(--accent); }
+.v2-tile.is-locked .v2-tile-name { color: var(--on-surface-dim); }
 .v2-tile.is-locked .v2-cost { filter: grayscale(1); opacity: 0.7; }
 .v2-tile-lock {
   position: absolute;
@@ -587,18 +588,30 @@
   background: rgba(0, 0, 0, 0.25);
   box-shadow: none;
 }
+/* The name ribbon (screens/common.ts tileName). It wraps at a space onto
+   at most two lines and shrinks to fit its tile: --fit-ch is the widest
+   line in letters, --ch-w a letter's width in em. Never smaller than
+   --fs-xs, never bigger than --fs-sm; both follow the text-size setting. */
+.v2-tile,
+.rw-summary__cell { container-type: inline-size; }
 .v2-tile-name {
-  display: block;
+  --ch-w: 0.6;
+  display: -webkit-box;
   overflow: hidden;
   padding: 2px 3px 3px;
   background: rgba(0, 0, 0, 0.35);
   font-size: var(--fs-xs);
-  line-height: 1.2;
+  font-size: clamp(var(--fs-xs), (100cqi - 6px) / (var(--fit-ch, 8) * var(--ch-w)), var(--fs-sm));
+  line-height: 1.15;
   text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   text-shadow: var(--cr-outline);
 }
+:root[data-edition="arabic"] .v2-tile-name { --ch-w: 0.55; line-height: 1.35; }
 .v2-tile-tick {
   position: absolute;
   top: 2px;
@@ -637,6 +650,16 @@
   font-size: var(--fs-sm);
 }
 .v2-avg .ui-icon { width: 18px; height: 18px; }
+/* The deck's pace beside its average: rabbit, boot or turtle and a word. */
+.v2-pace {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 4px;
+  padding-inline-start: 6px;
+  border-inline-start: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+.v2-pace .ui-icon { width: 22px; height: 22px; }
 .v2-deck-tools .ui-btn { min-height: 40px; padding-block: 4px; font-size: var(--fs-sm); }
 
 /* Feature cards (Studio, Chest room) and link rows */
@@ -1255,25 +1278,64 @@
 .v2-rarity--epic { background: var(--cr-rarity-epic); color: #fff; }
 .v2-rarity--legendary { background: var(--cr-rarity-legendary); color: #1a1030; }
 .v2-ci-level { font-size: var(--fs-lg); line-height: var(--lh-lg); text-shadow: var(--cr-outline); }
-.v2-ci-stats {
-  width: 100%;
-  border-collapse: collapse;
+/* Card info stats as pictures (screens/cardInfo.ts statGrid): a picture
+   and a word, a five-step bar against cards of the same kind, and the
+   exact number small underneath. Two per row on phones. */
+.v2-ci-statgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+  gap: var(--sp-2);
+}
+.v2-ci-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.06);
+}
+.v2-ci-stat__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-md);
+  line-height: 1.2;
+}
+.v2-ci-stat__head .ui-icon { flex: none; width: 26px; height: 26px; }
+.v2-ci-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  height: 12px;
+}
+.v2-ci-bar i {
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.v2-ci-bar i.is-on {
+  background: linear-gradient(180deg, #ffe07a, var(--accent));
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+.v2-ci-stat__num {
+  color: var(--on-surface-dim);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-variant-numeric: tabular-nums;
+}
+.v2-ci-stat__num .is-up { color: #7ee2a0; font-weight: 400; }
+.v2-ci-targets { display: flex; gap: 4px; }
+.v2-ci-targets .ui-icon { width: 24px; height: 24px; }
+.v2-ci-count {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--on-surface-dim);
   font-size: var(--fs-sm);
 }
-.v2-ci-stats th,
-.v2-ci-stats td {
-  padding: 7px var(--sp-2);
-  text-align: start;
-}
-.v2-ci-stats thead th {
-  color: var(--on-surface-dim);
-  font-size: var(--fs-xs);
-  font-weight: 400;
-}
-.v2-ci-stats tbody tr:nth-child(odd) { background: rgba(255, 255, 255, 0.05); }
-.v2-ci-stats tbody th { color: var(--on-surface-dim); font-weight: 400; }
-.v2-ci-stats td { font-variant-numeric: tabular-nums; }
-.v2-ci-stats td.is-up { color: var(--success); }
+.v2-ci-count .ui-icon { width: 22px; height: 22px; }
 .v2-ci-traits,
 .v2-ci-found,
 .v2-ci-hint {
@@ -1299,7 +1361,6 @@
 }
 .v2-ci-indeck .ui-icon { width: 22px; height: 22px; }
 .v2-ci-swap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
-.v2-ci-swap .v2-tile--mini { width: auto; }
 
 /* Settings */
 .v2-settings { display: flex; flex-direction: column; gap: var(--sp-4); }

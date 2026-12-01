@@ -25,6 +25,7 @@ import { fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
 import { mountSparkles } from "../sparkles";
+import { tileName } from "./common";
 import { STRIP_ARM_MS, addWithoutSwap, pickSwapOut, swapIntoDeck } from "./deckSwap";
 
 // ---- Feedback contracts -------------------------------------------------------
@@ -444,6 +445,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     for (const item of items) {
       const cell = el("div", `rw-summary__cell rw-summary__cell--${getCard(item.id).rarity}`);
       cell.appendChild(makeCardCanvas(item.id, { style: "tile", size: 96 }));
+      cell.appendChild(tileName(item.id, "rw-summary__name"));
       cell.appendChild(
         el("span", "rw-summary__tag", item.isNew ? tr("New", "جديدة") : `+${fmtNum(item.shards)}`),
       );
