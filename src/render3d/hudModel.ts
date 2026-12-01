@@ -710,9 +710,9 @@ export function lossCheer(stats: ResultStats, side: Side, myCrowns: number, thei
   }
   if (myCrowns === 1) return tr("You took 1 crown!", "أخذت تاجًا واحدًا!");
   if (myCrowns === 2) return tr("You took 2 crowns!", "أخذت تاجين!");
-  if (myCrowns > 2) return tr(`You took ${myCrowns} crowns!`, `أخذت ${fmtNum(myCrowns)} تيجان!`);
+  if (myCrowns > 2) return tr(`You took ${fmtNum(myCrowns)} crowns!`, `أخذت ${fmtNum(myCrowns)} تيجان!`);
   const hit = Math.round(Object.values(stats.towerDamage[side]).reduce((a: number, v) => a + (v ?? 0), 0));
-  if (hit >= 1) return tr(`You hit their towers for ${hit} damage!`, `ألحقت ${fmtNum(hit)} من الضرر بأبراجهم!`);
+  if (hit >= 1) return tr(`You hit their towers for ${fmtNum(hit)} damage!`, `ألحقتَ بأبراجهم ضررًا قدره ${fmtNum(hit)}!`);
   const best = stats.leaders[0];
   if (best) {
     const name = cardDisplayName(best.id);

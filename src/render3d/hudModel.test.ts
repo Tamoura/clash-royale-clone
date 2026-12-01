@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createBattle, type BattleState } from "../game/battle";
 import { getCard, type CardId } from "../game/cards";
 import { cardDisplayName } from "../render/cardNames";
@@ -557,10 +557,27 @@ describe("lossCheer: one thing that went well, after a loss", () => {
   it("with no crown: the damage done to their towers, in the edition's digits", () => {
     const s = { ...base(), towerDamage: { player: { knight: 300.4, archers: 120 }, enemy: { giant: 2000 } } };
     expect(lossCheer(s, "player", 0, 1)).toBe(
-      tr("You hit their towers for 420 damage!", `ألحقت ${fmtNum(420)} من الضرر بأبراجهم!`),
+      tr(`You hit their towers for ${fmtNum(420)} damage!`, `ألحقتَ بأبراجهم ضررًا قدره ${fmtNum(420)}!`),
     );
     // The guest's own towers' damage is keyed by its own side.
     expect(lossCheer(s, "enemy", 0, 1)).toContain(fmtNum(2000));
+  });
+
+  it("groups a four-digit number in Classic too (1,520, as card info does)", async () => {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => (k === "cr-clone-arena-theme" ? "normal" : null),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    try {
+      const classic = await import("./hudModel");
+      const s = { ...classic.buildResultStats(createBattle(), "player"), towerDamage: { player: { knight: 1520 }, enemy: {} } };
+      expect(classic.lossCheer(s, "player", 0, 1)).toBe("You hit their towers for 1,520 damage!");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it("no tower touched: the card that fought hardest", () => {
