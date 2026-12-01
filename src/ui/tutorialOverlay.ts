@@ -731,7 +731,7 @@ export const TUTORIAL_LINES = {
   waitSparks: ["(Wait for the sparks.)", "(انتظر حتى تكفي الشرارات.)"],
   won: [
     "Victory! You can deploy, defend, cast spells and win. Your first chest is waiting at Home.",
-    "انتصار! تعرف الآن النشر والدفاع والحِيَل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
+    "انتصار! تعرف الآن وضع الجنود والدفاع والحِيَل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
   ],
   lost: ["So close! Let's try that once more.", "اقتربت كثيرًا! لنحاول مرة أخرى."],
   skipBody: ["You can replay it any time from Settings.", "يمكنك إعادته في أي وقت من الإعدادات."],

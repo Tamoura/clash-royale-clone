@@ -8,7 +8,7 @@ import { DECK, DEFAULT_DECK, getCard, type CardId } from "../../game/cards";
 import { cardStatsAtLevel } from "../../render/cardinfo";
 import { CLASSIC_NAME, cardDisplayName, cardNameIn } from "../../render/cardNames";
 import { installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
-import { countAr, fmtNum, tr as uiTr } from "../i18n";
+import { countAr, fmtNum, measureAr, tr as uiTr } from "../i18n";
 import { cardRefRow } from "../cardRefs";
 import { STAT_STEPS, averageCost, deckPace, statKeysFor, statStep } from "./cardStats";
 import { nameFitChars, tileName } from "./common";
@@ -137,6 +137,29 @@ describe("card info in pictures", () => {
     expect(cells.find((c) => c.key === "range")!.value).toBe("Close up");
     // At max level (no next) nothing is added.
     expect(statCells("knight", now, null, en).every((c) => c.up === null)).toBe(true);
+  });
+
+  it("in Arabic, tiles and seconds agree with their number and seconds are written in full", () => {
+    const ar = (_en: string, a: string): string => a;
+    let fractions = 0;
+    let twos = 0;
+    for (const id of DECK) {
+      const st = cardStatsAtLevel(id, 1);
+      for (const c of statCells(id, st, null, ar)) {
+        if (c.key === "range" && st.range !== null && c.value !== "قريب") {
+          expect(c.value, id).toBe(measureAr(st.range, "tile"));
+          if (!Number.isInteger(st.range)) fractions++;
+          if (st.range === 2) twos++;
+        }
+        if (c.key === "damage" && st.hitSpeed !== null) {
+          expect(c.value, id).toContain(`كل ${measureAr(st.hitSpeed, "second", "acc")}`);
+          expect(c.value, id).not.toMatch(/\sث$/);
+        }
+      }
+    }
+    // The cases the old words got wrong are really there: "٢ مربعات", "٢٫٥ مربعات".
+    expect(fractions).toBeGreaterThan(0);
+    expect(twos).toBeGreaterThan(0);
   });
 
   describe("Good vs and Watch out", () => {

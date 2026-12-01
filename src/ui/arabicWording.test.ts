@@ -10,7 +10,7 @@ import ts from "typescript";
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AR_NOUNS, countAr, formatNum, nounAfterAr } from "./i18n";
+import { AR_NOUNS, countAr, formatNum, measureAr, nounAfterAr } from "./i18n";
 import { seasonLeftText } from "./passText";
 import { CHEST_SKIP_GEMS } from "../meta/economy";
 import { ACHIEVEMENTS } from "../meta/achievements";
@@ -60,6 +60,19 @@ describe("Arabic counts agree with their nouns", () => {
     expect(nounAfterAr(25, "trophy")).toBe("كأسًا");
     expect(nounAfterAr(300, "trophy")).toBe("كأس");
     expect(nounAfterAr(-7, "trophy")).toBe("كؤوس");
+  });
+
+  it("ranges and times agree with their number, a fraction taking the singular", () => {
+    // Card info used to say "٢ مربعات" and "٢٫٥ مربعات", and "ث" for seconds.
+    expect(measureAr(2, "tile")).toBe("مربعان");
+    expect(measureAr(1, "tile")).toBe("مربع واحد");
+    expect(measureAr(3, "tile")).toBe("٣\u00a0مربعات");
+    expect(measureAr(11, "tile")).toBe("١١\u00a0مربعًا");
+    expect(measureAr(2.5, "tile")).toBe("٢٫٥\u00a0مربع");
+    expect(measureAr(5.5, "tile")).toBe("٥٫٥\u00a0مربع");
+    expect(measureAr(1.1, "second", "acc")).toBe("١٫١\u00a0ثانية");
+    expect(measureAr(2, "second", "acc")).toBe("ثانيتين");
+    expect(measureAr(3, "second", "acc")).toBe("٣\u00a0ثوانٍ");
   });
 
   it("every noun has all six forms", () => {

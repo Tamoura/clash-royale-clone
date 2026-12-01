@@ -18,7 +18,7 @@ import { cardBlurb } from "../../render/cardBlurbs";
 import { makeCardCanvas } from "../cardFrame";
 import { cardRefRow } from "../cardRefs";
 import { badge, button, progressBar, toast } from "../components";
-import { countAr, fmtNum, sparks } from "../i18n";
+import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon } from "../icons";
 import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
@@ -94,7 +94,8 @@ export interface StatCell {
  * at this level, plus what the next level adds.
  */
 export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | null, tr: (en: string, ar: string) => string): StatCell[] {
-  const sec = (v: number): string => tr(`${fmtNum(v)}\u00a0s`, `${fmtNum(v)}\u00a0ث`);
+  // Seconds in full in Arabic ("كل ١٫١ ثانية"): young readers do not know "ث".
+  const every = (v: number): string => tr(` · every ${fmtNum(v)}\u00a0s`, ` · كل ${measureAr(v, "second", "acc")}`);
   const out: StatCell[] = [];
   for (const key of statKeysFor(id)) {
     const step = statStep(id, key) ?? 1;
@@ -105,7 +106,7 @@ export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | nul
       const delta = y !== null ? Math.round(y) - Math.round(x) : 0;
       let value = fmtNum(Math.round(x));
       // A fighter's damage says how often it lands: "220 · every 1.8 s".
-      if (key === "damage" && a.hitSpeed !== null) value += tr(` · every ${sec(a.hitSpeed)}`, ` · كل ${sec(a.hitSpeed)}`);
+      if (key === "damage" && a.hitSpeed !== null) value += every(a.hitSpeed);
       out.push({
         key,
         label: key === "hp" ? tr("Health", "الصحة") : tr("Damage", "الضرر"),
@@ -119,7 +120,7 @@ export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | nul
       const value =
         a.kind !== "spell" && a.range <= 1
           ? tr("Close up", "قريب")
-          : tr(`${fmtNum(a.range)} tiles`, `${fmtNum(a.range)} مربعات`);
+          : tr(`${fmtNum(a.range)} tiles`, measureAr(a.range, "tile"));
       out.push({ key, label: a.kind === "spell" ? tr("Area", "المساحة") : tr("Range", "المدى"), step, value, up: null });
     }
   }

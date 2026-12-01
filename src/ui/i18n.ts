@@ -114,6 +114,8 @@ export const AR_NOUNS = {
   day: { one: "يوم واحد", two: "يومان", twoAcc: "يومين", few: "أيام", many: "يومًا", hundred: "يوم" },
   trophy: { one: "كأس واحدة", two: "كأسان", twoAcc: "كأسين", few: "كؤوس", many: "كأسًا", hundred: "كأس" },
   shard: { one: "شظية واحدة", two: "شظيتان", twoAcc: "شظيتين", few: "شظايا", many: "شظيةً", hundred: "شظية" },
+  tile: { one: "مربع واحد", two: "مربعان", twoAcc: "مربعين", few: "مربعات", many: "مربعًا", hundred: "مربع" },
+  second: { one: "ثانية واحدة", two: "ثانيتان", twoAcc: "ثانيتين", few: "ثوانٍ", many: "ثانيةً", hundred: "ثانية" },
 } as const satisfies Record<string, ArabicNoun>;
 
 export type ArabicNounId = keyof typeof AR_NOUNS;
@@ -141,6 +143,18 @@ export function countAr(n: number, noun: ArabicNounId, form: "nom" | "acc" = "no
   if (n === 1) return w.one;
   if (n === 2) return form === "acc" ? w.twoAcc : w.two;
   return `${formatNum(n, true)} ${nounAfterAr(n, noun)}`;
+}
+
+/**
+ * A measure in Arabic (a range in tiles, a time in seconds): a whole number
+ * agrees like countAr ("مربعان", "٣ مربعات"); a number with a fraction
+ * takes the singular ("٢٫٥ مربع", "كل ١٫١ ثانية"). A written number and
+ * its noun are joined by a no-break space, so a narrow line never splits them.
+ */
+export function measureAr(v: number, noun: ArabicNounId, form: "nom" | "acc" = "nom"): string {
+  if (!Number.isInteger(v)) return `${formatNum(v, true)}\u00a0${AR_NOUNS[noun].hundred}`;
+  const words = countAr(v, noun, form);
+  return v === 1 || v === 2 ? words : words.replace(" ", "\u00a0");
 }
 
 /** A count of Sparks in the current edition ("3 sparks" / "٣ شرارات"). */

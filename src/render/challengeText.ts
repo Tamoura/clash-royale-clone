@@ -22,7 +22,7 @@ const OVERRIDES: Readonly<Record<string, ChallengeWords>> = {
   "skeleton-storm": { nameAr: "عاصفة المشاة" },
   // The guided first battle: spells are حيل in the Golden Age edition.
   tutorial: {
-    blurbAr: "تعلّم النشر والدفاع والحِيَل والفوز.",
+    blurbAr: "تعلّم وضع الجنود والدفاع والحِيَل والفوز.",
   },
   // The new-card trials: the deck is تشكيلة (src/ui/deckWords.test.ts), and
   // a new name gets a vowel mark where it could be read two ways.
