@@ -29,7 +29,6 @@ import {
   HP_COLOR,
   viewSide,
   type EntityView,
-  type HpText,
 } from "../common";
 
 /**
@@ -125,57 +124,15 @@ export function unitHpColor(side: Side, palette: TeamPalette = teamPalette()): n
 }
 
 /**
- * HP numerals: painted at 2x (256x96) so a 2x phone gets a crisp number, in
- * a cream under the bloom threshold (pure white haloed) with the shared ink.
+ * The number on an HP plate (towerHp.ts draws it, over the canvas): whole,
+ * ungrouped, and in Arabic-Indic digits in the Golden Age edition, like the
+ * clock and the costs (2534 / ٢٥٣٤).
  */
-export const HP_TEXT_FILL = "#f4ead6";
-const HP_TEXT_SCALE = 2;
-
-export function makeHpText(y: number): { sprite: THREE.Sprite; text: HpText } {
-  const c = document.createElement("canvas");
-  c.width = 128 * HP_TEXT_SCALE;
-  c.height = 48 * HP_TEXT_SCALE;
-  const ctx = c.getContext("2d")!;
-  const tex = new THREE.CanvasTexture(c);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }),
-  );
-  sprite.scale.set(1.5, 0.56, 1);
-  sprite.position.y = y;
-  return { sprite, text: { ctx, tex, last: -1 } };
-}
-
-/**
- * The number on an HP plate: whole, ungrouped, and in Arabic-Indic digits
- * in the Golden Age edition, like the clock and the costs (2534 / ٢٥٣٤).
- */
-export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
-  return formatInt(value, arabic);
-}
+export { hpPlateLabel } from "../../towerHp";
 
 /** The number on a level shield, in the same digits as the plate beside it (9 / ٩). */
 export function levelBadgeLabel(level: number, arabic: boolean = ARABIC): string {
   return formatInt(level, arabic);
-}
-
-export function updateHpText(t: HpText, hp: number): void {
-  const value = Math.max(0, Math.ceil(hp));
-  if (value === t.last) return;
-  t.last = value;
-  const ctx = t.ctx;
-  const k = HP_TEXT_SCALE;
-  ctx.clearRect(0, 0, 128 * k, 48 * k);
-  ctx.font = `bold ${30 * k}px ${GAME_FONT}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 7 * k;
-  ctx.strokeStyle = "rgba(31,26,46,0.92)";
-  const label = hpPlateLabel(value);
-  ctx.strokeText(label, 64 * k, 26 * k);
-  ctx.fillStyle = HP_TEXT_FILL;
-  ctx.fillText(label, 64 * k, 26 * k);
-  t.tex.needsUpdate = true;
 }
 
 /** Shared rounded-pill trough texture for HP bars. */
@@ -241,6 +198,8 @@ function makeFlatHpBar(width: number, color: number, y: number, height: number):
   const group = new THREE.Group();
   group.add(mesh);
   group.position.y = y;
+  group.userData.barW = width;
+  group.userData.barH = height;
   if (viewSide === "enemy") group.rotation.set(BAR_TILT, Math.PI, 0, "YXZ");
   else group.rotation.x = BAR_TILT;
   return { group, fill: mesh };
@@ -280,6 +239,9 @@ export function makeHpBar(width: number, color: number, y: number, height = 0.2,
   }
   group.add(bg, fill);
   group.position.y = y;
+  // Its size, for the fill's left edge (setHpFill) and for damage numbers keeping off it.
+  group.userData.barW = width;
+  group.userData.barH = height;
   // Face the steep camera; for the enemy viewpoint, also spin 180° about Y.
   if (viewSide === "enemy") group.rotation.set(BAR_TILT, Math.PI, 0, "YXZ");
   else group.rotation.x = BAR_TILT;

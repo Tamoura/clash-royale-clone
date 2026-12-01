@@ -79,6 +79,7 @@ import {
 import {
   buildTowerMesh,
   setTowerCrewProvider,
+  towerHpSpots,
   towersOnEvent,
   updateTower,
   updateTowerDeath,
@@ -91,6 +92,10 @@ import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } fr
 import { zoneModeFor } from "./deployZone";
 import { reducedMotion } from "../ui/prefs";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
+import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
+
+/** How often the health numbers re-read the HUD chips they keep clear of (ms): the chips change rarely. */
+const HP_OBSTACLE_MS = 250;
 
 // The scene's building blocks live in ./scene/ (arena, sky, camera, post,
 // views, fx); Battle3D wires them together behind the same public API.
@@ -237,6 +242,15 @@ export class Battle3D {
   readonly zone: DeployOverlay;
   /** @internal */
   readonly container: HTMLElement;
+  /** The towers' health numbers, over the canvas (towerHp.ts). */
+  private readonly hpLayer: TowerHpLayer;
+  private readonly hpSpots: HpNumberSpot[] = [];
+  /** Whether the health numbers show: in a battle, not on the home diorama (setHpNumbers). */
+  private hpNumbersOn = false;
+  /** What the numbers keep clear of (the scoreboard's chips), CSS px over the canvas; read every HP_OBSTACLE_MS. */
+  private hpObstacleSource: (() => PxBox[]) | null = null;
+  private hpObstacles: PxBox[] = [];
+  private hpObstaclesAt = -Infinity;
   private readonly onResize = (): void => this.resize();
   /** Follows the container itself, so CSS-only size changes (a layout flip) re-fit too. */
   private resizeObserver: ResizeObserver | null = null;
@@ -247,6 +261,7 @@ export class Battle3D {
     setTowerCrewProvider(castTowerCrews);
     setTeamLook(LOOK.id);
     this.renderer = createRenderer(container);
+    this.hpLayer = new TowerHpLayer(container);
 
     this.scene = new THREE.Scene();
     initSky(this);
@@ -839,7 +854,36 @@ export class Battle3D {
     });
 
     this.composer.render();
+    this.placeHpNumbers();
     sampleQuality(this);
+  }
+
+  /** Show the towers' health numbers (a battle) or not (menus, the home diorama). */
+  setHpNumbers(on: boolean): void {
+    this.hpNumbersOn = on;
+    this.hpObstaclesAt = -Infinity;
+    if (!on) this.hpLayer.clear();
+  }
+
+  /** What the health numbers keep clear of: boxes in CSS px over the canvas (the HUD's chips). */
+  setHpObstacles(source: (() => PxBox[]) | null): void {
+    this.hpObstacleSource = source;
+    this.hpObstaclesAt = -Infinity;
+  }
+
+  /** Move each health number to its bar as this frame drew it. */
+  private placeHpNumbers(): void {
+    if (!this.hpNumbersOn || this.showcase) {
+      this.hpLayer.clear();
+      return;
+    }
+    const now = performance.now();
+    if (this.hpObstacleSource && now - this.hpObstaclesAt > HP_OBSTACLE_MS) {
+      this.hpObstaclesAt = now;
+      this.hpObstacles = this.hpObstacleSource();
+    }
+    const c = this.renderer.domElement;
+    this.hpLayer.update(towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots), this.hpObstacles);
   }
 
   /** Remove every entity mesh (used on battle restart). */
@@ -847,6 +891,7 @@ export class Battle3D {
     this.hitStop.reset();
     this.flareT = 0;
     this.gustT = 0;
+    this.hpLayer.clear();
     for (const view of this.views.values()) {
       this.scene.remove(view.root);
       disposeDeep(view.root);
@@ -901,5 +946,6 @@ export class Battle3D {
     this.composer.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.hpLayer.dispose();
   }
 }

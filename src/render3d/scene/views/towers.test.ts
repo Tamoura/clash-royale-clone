@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Side } from "../../../game/arena";
 import type { Entity } from "../../../game/battle";
 import { TEAM, teamColor } from "../../teamColors";
-import { HP_COLOR, setViewSide } from "../common";
+import { CAM_HOME, HP_COLOR, cameraZForView, setViewSide, toWorld } from "../common";
 import { ARABIC } from "../../theme";
 import {
   PLATE_HALF,
@@ -17,9 +17,17 @@ import {
   setTowerCrewProvider,
   towerKeepUniforms,
   towerPlateInfo,
+  towerPlateKindOf,
+  towerHpSpots,
   towerTeamColors,
+  segmentTicks,
+  SEGMENT_BAR_H,
   type TowerCrewProvider,
 } from "./towers";
+import { segmentStops } from "../../towerHp";
+import { hpBarWidth } from "./animate";
+import { setHpFill } from "./troops";
+
 import { PLATE_CLEAR_PX, screenUp, UP_Y } from "./towerStyles";
 import towersSource from "./towers.ts?raw";
 
@@ -137,22 +145,92 @@ describe("the keep is one draw", () => {
 });
 
 describe("tower HP plates", () => {
-  /** The HP number sprite's z relative to its bar (positive = nearer the bottom of the field). */
-  function textInFront(side: Side): number {
-    const v = buildTowerMesh(tower(side));
-    const text = v.root.children.find((o) => (o as THREE.Sprite).isSprite && o.scale.x === 1.75)!;
-    return text.position.z - v.hpGroup.position.z;
+  /** A camera like the battle's, for the current viewpoint. */
+  function battleCamera(): THREE.OrthographicCamera {
+    const cam = new THREE.OrthographicCamera(-10, 10, 18, -18, -50, 120);
+    cam.position.set(CAM_HOME.x, CAM_HOME.y, cameraZForView());
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    return cam;
   }
 
-  it("the number sits on the camera side of the bar for the host (camera at +z)…", () => {
-    expect(textInFront("player")).toBeGreaterThan(0);
-    expect(textInFront("enemy")).toBeGreaterThan(0);
+  /** A tower built and stood where the sim has it. */
+  function placed(side: Side, kind: Entity["kind"] = "princess-tower"): ReturnType<typeof buildTowerMesh> {
+    const e = tower(side, kind);
+    const v = buildTowerMesh(e);
+    const w = toWorld(e.x, e.y);
+    v.root.position.set(w.x, 0, w.z);
+    v.root.updateMatrixWorld(true);
+    return v;
+  }
+
+  // Behaviour change: the number used to be a sprite painted into the board
+  // (and shrank with it); it is now a plate over the canvas (towerHp.ts), so
+  // the tower builds no number sprite at all.
+  it("the board paints no number: the only sprite over a tower is the sleeping king's bubble", () => {
+    const sprites = (v: ReturnType<typeof buildTowerMesh>): THREE.Object3D[] =>
+      v.root.children.filter((o) => (o as THREE.Sprite).isSprite);
+    expect(sprites(buildTowerMesh(tower("player")))).toHaveLength(0);
+    const king = buildTowerMesh(tower("enemy", "king-tower"));
+    expect(sprites(king)).toEqual([king.zzz]);
   });
 
-  it("…and for the guest, whose camera looks from -z", () => {
-    setViewSide("enemy");
-    expect(textInFront("player")).toBeLessThan(0);
-    expect(textInFront("enemy")).toBeLessThan(0);
+  for (const view of ["player", "enemy"] as const) {
+    it(`kings and your own side towers carry a number, the far side towers a segmented bar (${view} view)`, () => {
+      setViewSide(view);
+      for (const side of ["player", "enemy"] as const) {
+        const far = side !== view;
+        expect(towerPlateKindOf(buildTowerMesh(tower(side, "king-tower")))).toBe("number");
+        const v = buildTowerMesh(tower(side));
+        expect(towerPlateKindOf(v)).toBe(far ? "segments" : "number");
+        const ticks = v.hpGroup.getObjectByName("segmentTicks") as THREE.Mesh | undefined;
+        expect(ticks !== undefined).toBe(far);
+        // The far side towers' bar is the thicker one.
+        expect(v.hpGroup.userData.barH).toBe(far ? SEGMENT_BAR_H : 0.36);
+      }
+    });
+
+    it(`the number's spot is the bar's top, its ends the shield and the bar's tip (${view} view)`, () => {
+      setViewSide(view);
+      const cam = battleCamera();
+      const views = [placed("player", "king-tower"), placed("enemy", "king-tower"), placed("player"), placed("enemy")];
+      const spots = towerHpSpots(views, cam, 390, 720);
+      // Both kings and the near side tower; the far side tower shows its segments instead.
+      const near = view === "player" ? 1 : 2;
+      expect(spots.map((s) => s.id).sort()).toEqual([1, 2, near].sort());
+      for (const s of spots) {
+        expect(s.top).toBeLessThan(s.mid); // screen y runs down: the top edge is above the middle
+        expect(s.left).toBeLessThan(s.x);
+        expect(s.right).toBeGreaterThan(s.x);
+        // The level shield rides the left end, for either viewpoint.
+        expect(s.x - s.left).toBeGreaterThan(s.right - s.x);
+        expect(s.value).toBe(1400);
+      }
+    });
+  }
+
+  it("a tower's fill keeps its left end as it drains (the bar's built width, not a guess)", () => {
+    for (const kind of ["king-tower", "princess-tower"] as const) {
+      const v = buildTowerMesh(tower("enemy", kind));
+      const w = hpBarWidth(v, { kind });
+      expect(w).toBe(v.hpGroup.userData.barW);
+      const fillW = w - 0.06;
+      for (const f of [1, 0.6, 0.2]) {
+        setHpFill(v, f, w);
+        const leftEnd = v.hpFill.position.x - (v.hpFill.scale.x * fillW) / 2;
+        expect(leftEnd).toBeCloseTo(-fillW / 2, 6);
+      }
+    }
+  });
+
+  it("segment ticks sit where one fifth of the bar ends and the next begins", () => {
+    const mesh = segmentTicks(2.3, SEGMENT_BAR_H);
+    const pos = mesh.geometry.getAttribute("position");
+    const centres: number[] = [];
+    for (let q = 0; q < pos.count / 4; q++) centres.push((pos.getX(q * 4) + pos.getX(q * 4 + 1)) / 2);
+    const span = 2.3 - 0.06;
+    expect(centres.map((x) => (x + span / 2) / span)).toEqual(segmentStops().map((f) => expect.closeTo(f, 6)));
+    expect(segmentStops()).toEqual([0.2, 0.4, 0.6, 0.8]);
   });
 
   /** 390 px phone: the field's 18 tiles span about 380 px. */

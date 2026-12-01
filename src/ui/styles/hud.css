@@ -1800,3 +1800,45 @@
     transition: none;
   }
 }
+
+/* ── Tower health numbers (render3d/towerHp.ts) ──
+   Bold numbers on a dark plate just above the bars of both kings and your
+   own side towers (beside the bar where the scoreboard leaves no room
+   above it), a fixed size whatever the board's; the far side towers show
+   a segmented bar instead. Placed every frame by the scene, under the
+   scoreboard and the banners, never taking a tap. */
+#tower-hp {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tower-hp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  height: 24px; /* HP_PLATE_PX; its width is set from hpPlateWidthPx */
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 7px;
+  background: rgba(12, 16, 28, 0.88);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-family: var(--cr-font);
+  font-size: 18px; /* HP_NUMBER_FONT_PX: the digits stand 13 to 14 px */
+  font-weight: 400; /* Lilita One is a heavy face; no faux bold */
+  font-synthesis: none;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  will-change: transform;
+}
+/* Arabic-Indic digits come from Baloo Bhaijaan 2, in its extra bold. */
+:root[data-edition="arabic"] .tower-hp {
+  font-weight: 800;
+  unicode-bidi: isolate;
+}

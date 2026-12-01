@@ -50,6 +50,7 @@ import { ARENA_WIDTH, type Side } from "./game/arena";
 import { isDoubleElixir, tick } from "./game/sim";
 import { Hud } from "./render3d/hud";
 import { Battle3D, setTowerFlair, type CanvasRect } from "./render3d/scene3d";
+import type { PxBox } from "./render3d/towerHp";
 import {
   ARENA_THEME_KEY,
   ARABIC,
@@ -600,6 +601,21 @@ on("phase", ({ kind }) => {
   const still = reducedMotion();
   showPhaseGlow(document, fieldRect(), still);
   scene.phaseFlourish(kind, still);
+});
+// The towers' health numbers (render3d/towerHp.ts) show in a battle only,
+// never over the menus or the home diorama, and keep clear of the
+// scoreboard's chips (the phase chip under the clock included).
+on("screen", ({ sceneMode }) => scene.setHpNumbers(sceneMode === "battle"));
+scene.setHpObstacles(() => {
+  const c = scene.canvasRect();
+  const out: PxBox[] = [];
+  for (const el of Array.from(topbar.querySelectorAll<HTMLElement>(":scope > *, .phase-chip"))) {
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top });
+  }
+  return out;
 });
 
 // Online matches (match/online.ts) cannot wait on the pack (lockstep with the
