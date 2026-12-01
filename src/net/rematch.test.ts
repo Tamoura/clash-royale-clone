@@ -18,7 +18,7 @@ import resultSource from "../render3d/result.ts?raw";
 const DECK_A = ["knight", "archers"] as CardId[];
 const DECK_B = ["giant", "zap"] as CardId[];
 const MODE: MatchMode = { elixirRate: 1, mirror: false };
-const LOADOUT: Loadout = { name: "Sara", crest: 2, tower: "princess", ability: null };
+const LOADOUT: Loadout = { nick: 2024, crest: 2, tower: "princess", ability: null };
 const OPTS = { loadout: LOADOUT, v: PROTOCOL_VERSION };
 
 function hubWithMatch(): { hub: RoomHub; clock: { t: number } } {
@@ -32,6 +32,7 @@ function hubWithMatch(): { hub: RoomHub; clock: { t: number } } {
   });
   hub.create("host1", DECK_A, MODE, OPTS);
   hub.join("guest1", "LION42", DECK_B, OPTS);
+  hub.letIn("host1", 1, true); // the host says yes to the first knock
   return { hub, clock };
 }
 

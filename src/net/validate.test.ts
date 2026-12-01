@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DECK } from "../game/cards";
+import { NICK_COUNT } from "./nicknames";
 import { PROTOCOL_VERSION } from "./protocol";
-import { parseClientMsg, playableCardIds, sanitizePlayerName } from "./validate";
+import { parseClientMsg, playableCardIds } from "./validate";
 
 const IDS = playableCardIds();
 const DECK = [...DEFAULT_DECK];
 const MODE = { elixirRate: 1, mirror: false };
-const LOADOUT = { name: "Sara", crest: 3, tower: "cannoneer", ability: "salvo" };
+const LOADOUT = { nick: 1234, crest: 3, tower: "cannoneer", ability: "salvo" };
+/** What every page from before nicknames sent: a typed name and no nickname id. */
+const OLD_LOADOUT = { name: "Sara", crest: 3, tower: "cannoneer", ability: "salvo" };
 const parse = (m: unknown): ReturnType<typeof parseClientMsg> =>
   parseClientMsg(typeof m === "string" ? m : JSON.stringify(m), IDS);
 const frameMsg = (frame: object): ReturnType<typeof parseClientMsg> =>
@@ -36,6 +39,17 @@ describe("parseClientMsg fuzz cases", () => {
     ["a bad ability", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, ability: "nuke" } }],
     ["a crest of 12", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, crest: 12 } }],
     ["a non-string name", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, name: 5 } }],
+    ["a typed name next to a nickname", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, name: "Sara" } }],
+    ["a loadout with any extra field", { t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: { ...LOADOUT, title: "Sara" } }],
+    ["a loadout with no nickname", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { crest: 3, tower: "cannoneer", ability: null } }],
+    ["a nickname id past the list", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, nick: NICK_COUNT } }],
+    ["a negative nickname id", { t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, nick: -1 } }],
+    ["a fractional nickname id", { t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: { ...LOADOUT, nick: 1.5 } }],
+    ["a nickname as text", { t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: { ...LOADOUT, nick: "Brave Lion 12" } }],
+    ["a let-in with knock id 0", { t: "let-in", id: 0, yes: true }],
+    ["a let-in with a fractional id", { t: "let-in", id: 1.5, yes: true }],
+    ["a let-in with a string answer", { t: "let-in", id: 1, yes: "yes" }],
+    ["a let-in with no answer", { t: "let-in", id: 1 }],
     ["a quick with no loadout", { t: "quick", v: PROTOCOL_VERSION, deck: DECK, mode: MODE }],
     ["a frame without a frame", { t: "frame" }],
     ["a fractional tick", { t: "frame", frame: { tick: 1.5, side: "player", commands: [] } }],
@@ -95,6 +109,17 @@ describe("parseClientMsg versioning", () => {
     expect(parse({ t: "rematch" })).toEqual({ t: "rematch" });
   });
 
+  it("asks a page from before nicknames (a loadout with a typed name, no nickname id) to update", () => {
+    expect(parse({ t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: OLD_LOADOUT })).toEqual({ error: "update-required" });
+    expect(parse({ t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: OLD_LOADOUT })).toEqual({
+      error: "update-required",
+    });
+    expect(parse({ t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: { ...OLD_LOADOUT, name: "" } })).toEqual({
+      error: "update-required",
+    });
+    expect(parse({ t: "quick", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: OLD_LOADOUT })).toEqual({ error: "update-required" });
+  });
+
   it("keeps v when it is current", () => {
     expect(parse({ t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE })).toMatchObject({ v: PROTOCOL_VERSION });
   });
@@ -107,7 +132,7 @@ describe("parseClientMsg accepts and normalises good messages", () => {
       v: PROTOCOL_VERSION,
       deck: DECK,
       mode: { elixirRate: 7, mirror: false, crazy: true, seed: 99, junk: 1 },
-      loadout: { ...LOADOUT, name: "  <b>Sara</b>!! " },
+      loadout: LOADOUT,
       extra: "ignored",
     });
     expect(out).toEqual({
@@ -115,8 +140,25 @@ describe("parseClientMsg accepts and normalises good messages", () => {
       v: PROTOCOL_VERSION,
       deck: DECK,
       mode: { elixirRate: 7, mirror: false, crazy: true },
-      loadout: { name: "bSarab", crest: 3, tower: "cannoneer", ability: "salvo" },
+      loadout: { nick: 1234, crest: 3, tower: "cannoneer", ability: "salvo" },
     });
+  });
+
+  it("a join with the first and the last nickname id", () => {
+    for (const nick of [0, NICK_COUNT - 1]) {
+      expect(parse({ t: "join", v: PROTOCOL_VERSION, code: "lion42", deck: DECK, loadout: { ...LOADOUT, nick } })).toEqual({
+        t: "join",
+        v: PROTOCOL_VERSION,
+        code: "LION42",
+        deck: DECK,
+        loadout: { ...LOADOUT, nick },
+      });
+    }
+  });
+
+  it("the host's answer to a knock", () => {
+    expect(parse({ t: "let-in", id: 3, yes: true, junk: "x" })).toEqual({ t: "let-in", id: 3, yes: true });
+    expect(parse({ t: "let-in", id: 1, yes: false })).toEqual({ t: "let-in", id: 1, yes: false });
   });
 
   it("a quick match and a null ability", () => {
@@ -156,12 +198,24 @@ describe("parseClientMsg accepts and normalises good messages", () => {
   });
 });
 
-describe("sanitizePlayerName", () => {
-  it("keeps letters (any script), digits, space, _ and -; trims; max 12", () => {
-    expect(sanitizePlayerName("  Omar_99 ")).toBe("Omar_99");
-    expect(sanitizePlayerName("سارة")).toBe("سارة");
-    expect(sanitizePlayerName("<script>x</script>")).toBe("scriptxscrip");
-    expect(sanitizePlayerName("a".repeat(40))).toBe("a".repeat(12));
-    expect(sanitizePlayerName("!!!")).toBe("");
+// The relay once kept a cleaned typed name (letters, digits, space, _ and
+// -, at most 12). It now takes no name at all: only a nickname id.
+describe("no typed name reaches the relay's rooms", () => {
+  it("never puts a name, or any text, in a parsed loadout", () => {
+    for (const t of ["create", "join", "quick"] as const) {
+      const out = parse({ t, v: PROTOCOL_VERSION, code: "LION42", deck: DECK, mode: MODE, loadout: LOADOUT });
+      expect(out).toHaveProperty("loadout");
+      const loadout = (out as unknown as { loadout: Record<string, unknown> }).loadout;
+      expect(Object.keys(loadout).sort()).toEqual(["ability", "crest", "nick", "tower"]);
+      expect(typeof loadout.nick).toBe("number");
+    }
+  });
+
+  it("refuses every way of slipping text into a loadout", () => {
+    for (const extra of [{ name: "Omar" }, { name: "" }, { nickname: "Omar" }, { nick: "Omar" }, { label: "سارة" }]) {
+      expect(parse({ t: "create", v: PROTOCOL_VERSION, deck: DECK, mode: MODE, loadout: { ...LOADOUT, ...extra } })).toEqual({
+        error: "bad-message",
+      });
+    }
   });
 });

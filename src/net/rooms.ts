@@ -1,7 +1,7 @@
 import type { CardId } from "../game/cards";
 import type { InputFrame } from "./lockstep";
 import { base32Code, wordPart } from "./codewords";
-import { sideForRole, type Loadout, type MatchMode, type Role, type ServerMsg, type StartMsg } from "./protocol";
+import { sideForRole, type Loadout, type MatchMode, type Role, type ServerMsg, type StartMsg, type Visitor } from "./protocol";
 
 /** One message the relay should deliver to a single connection. */
 export interface Outbound {
@@ -77,6 +77,14 @@ interface Room {
   mode: MatchMode;
   host: Seat;
   guest: Seat | null;
+  /**
+   * Someone who typed the code and waits for the host's "Let them in?"
+   * (only while `guest` is null). Not yet a player: no frames, syncs or
+   * pauses reach either side, and they learn nothing about the host.
+   */
+  knock: Seat | null;
+  /** The id of the latest knock; the host's answer must name it. */
+  knockId: number;
   createdAt: number;
   startedAt: number;
   delay: number;
@@ -102,13 +110,18 @@ interface QueueEntry {
  * whole pairing/relay state machine is unit-testable without a network.
  *
  * Rooms are created by a host and joined by code, or paired by the quick-match
- * queue. The hub rewrites frame sides to the sender's role, enforces a per-side
- * tick window and the sender's deck, logs frames so a dropped player can resume
- * within {@link GRACE_SEC}, and expires everything idle via {@link sweep}.
+ * queue. A joiner first waits at the door: the host is asked "Let them in?"
+ * ({@link letIn}) and the match starts only on a yes; "Not now" sends the
+ * joiner away and the room waits for someone else. The hub rewrites frame
+ * sides to the sender's role, enforces a per-side tick window and the
+ * sender's deck, logs frames so a dropped player can resume within
+ * {@link GRACE_SEC}, and expires everything idle via {@link sweep}.
  */
 export class RoomHub {
   private readonly rooms = new Map<string, Room>();
   private readonly connRoom = new Map<string, string>();
+  /** Connections waiting at a room's door (Room.knock): connection -> room code. */
+  private readonly knocking = new Map<string, string>();
   private readonly rtts = new Map<string, number[]>();
   private queue: QueueEntry[] = [];
   private readonly deps: HubDeps;
@@ -137,6 +150,8 @@ export class RoomHub {
       mode: { ...mode, seed: this.deps.seed() },
       host,
       guest: null,
+      knock: null,
+      knockId: 0,
       createdAt: now,
       startedAt: now,
       delay: DEFAULT_DELAY,
@@ -149,14 +164,54 @@ export class RoomHub {
     return out;
   }
 
+  /**
+   * Join by code. The joiner waits at the door (`knock-wait`) and the host
+   * is asked (`knock`, with the joiner's nickname and crest only); the match
+   * starts when the host says yes ({@link letIn}). One knock at a time: a
+   * second joiner meanwhile hears `room-full`. A host with no protocol
+   * version (v1, only in tests and tools; the relay refuses such pages)
+   * cannot answer, so its room starts at once as before.
+   */
   join(conn: string, code: string, deck: CardId[], opts: SeatOpts = {}): Outbound[] {
     const out = this.leave(conn);
     const room = this.rooms.get(code);
     if (!room) return [...out, { to: conn, msg: { t: "error", reason: "no-such-room" } }];
-    if (room.guest) return [...out, { to: conn, msg: { t: "error", reason: "room-full" } }];
-    room.guest = this.seat(conn, deck, opts);
-    this.connRoom.set(conn, code);
-    return [...out, ...this.start(room)];
+    if (room.guest || room.knock || !room.host.conn) {
+      return [...out, { to: conn, msg: { t: "error", reason: "room-full" } }];
+    }
+    const seat = this.seat(conn, deck, opts);
+    if (room.host.legacy) {
+      room.guest = seat;
+      this.connRoom.set(conn, code);
+      return [...out, ...this.start(room)];
+    }
+    room.knock = seat;
+    room.knockId++;
+    this.knocking.set(conn, code);
+    const guest: Visitor | null = seat.loadout ? { nick: seat.loadout.nick, crest: seat.loadout.crest } : null;
+    out.push({ to: room.host.conn, msg: { t: "knock", id: room.knockId, guest } });
+    out.push({ to: conn, msg: { t: "knock-wait" } });
+    return out;
+  }
+
+  /**
+   * The host's answer to knock `id`. Yes: the joiner takes the guest seat
+   * and the match starts for both. No ("Not now"): the joiner hears
+   * `not-now`, and the room keeps its code and waits for someone else.
+   * An answer from anyone but the host, or to a knock that is no longer at
+   * the door (they left, or a newer knock took its place), does nothing.
+   */
+  letIn(conn: string, id: number, yes: boolean): Outbound[] {
+    const at = this.locate(conn);
+    const room = at?.room;
+    const knock = room?.knock;
+    if (!at || !room || at.role !== "host" || room.guest || !knock?.conn || room.knockId !== id) return [];
+    room.knock = null;
+    this.knocking.delete(knock.conn);
+    if (!yes) return [{ to: knock.conn, msg: { t: "error", reason: "not-now" } }];
+    room.guest = knock;
+    this.connRoom.set(knock.conn, room.code);
+    return this.start(room);
   }
 
   /**
@@ -181,6 +236,8 @@ export class RoomHub {
       mode: { ...first.mode, seed: this.deps.seed() },
       host,
       guest: this.seat(conn, deck, opts),
+      knock: null,
+      knockId: 0,
       createdAt: this.deps.now(),
       startedAt: this.deps.now(),
       delay: DEFAULT_DELAY,
@@ -194,15 +251,16 @@ export class RoomHub {
     return [...out, ...this.start(room)];
   }
 
-  /** Leave the quick-match queue, or close a room nobody has joined yet. */
+  /**
+   * Leave the quick-match queue, stop waiting at a room's door, or close a
+   * room nobody has joined yet (anyone at its door hears `room-closed`).
+   */
   cancel(conn: string): Outbound[] {
     this.queue = this.queue.filter((e) => e.conn !== conn);
+    const out = this.withdraw(conn);
     const at = this.locate(conn);
-    if (at && !at.room.guest) {
-      this.rooms.delete(at.room.code);
-      this.connRoom.delete(conn);
-    }
-    return [];
+    if (at && !at.room.guest) out.push(...this.closeWaiting(at.room));
+    return out;
   }
 
   /** Record an RTT sample (if the client measured one) and answer the ping. */
@@ -306,14 +364,20 @@ export class RoomHub {
   /**
    * Leave on purpose (or a v1 client's socket closed): the room is freed at
    * once and the peer is told `peer-left`. Also leaves the quick-match queue.
+   * Someone waiting at a door just goes (the host hears `knock-gone` and
+   * keeps the room); a host who leaves a room with someone at the door
+   * closes it, and they hear `room-closed`.
    */
   leave(conn: string): Outbound[] {
     this.queue = this.queue.filter((e) => e.conn !== conn);
+    const out = this.withdraw(conn);
     const at = this.locate(conn);
-    if (!at) return [];
+    if (!at) return out;
+    if (!at.room.guest) return [...out, ...this.closeWaiting(at.room)];
     const peer = at.peer?.conn ?? null;
     this.close(at.room);
-    return peer ? [{ to: peer, msg: { t: "peer-left" } }] : [];
+    if (peer) out.push({ to: peer, msg: { t: "peer-left" } });
+    return out;
   }
 
   /**
@@ -375,7 +439,7 @@ export class RoomHub {
       if (!room.guest) {
         if (now - room.createdAt >= WAITING_TTL_MS) {
           expired(room.host.conn);
-          this.close(room);
+          out.push(...this.closeWaiting(room));
         }
         continue;
       }
@@ -398,8 +462,26 @@ export class RoomHub {
   }
 
   /** Live counts for the health endpoint. */
-  stats(): { rooms: number; queue: number } {
-    return { rooms: this.rooms.size, queue: this.queue.length };
+  stats(): { rooms: number; queue: number; knocks: number } {
+    return { rooms: this.rooms.size, queue: this.queue.length, knocks: this.knocking.size };
+  }
+
+  /** Stop waiting at a room's door, if this connection was: the host hears `knock-gone`. */
+  private withdraw(conn: string): Outbound[] {
+    const code = this.knocking.get(conn);
+    if (code === undefined) return [];
+    this.knocking.delete(conn);
+    const room = this.rooms.get(code);
+    if (!room || room.knock?.conn !== conn) return [];
+    room.knock = null;
+    return room.host.conn ? [{ to: room.host.conn, msg: { t: "knock-gone" } }] : [];
+  }
+
+  /** Close a room nobody plays in yet; whoever waits at its door hears `room-closed`. */
+  private closeWaiting(room: Room): Outbound[] {
+    const knocker = room.knock?.conn ?? null;
+    this.close(room);
+    return knocker ? [{ to: knocker, msg: { t: "error", reason: "room-closed" } }] : [];
   }
 
   private start(room: Room): Outbound[] {
@@ -476,6 +558,9 @@ export class RoomHub {
     for (const s of [room.host, room.guest]) {
       if (s?.conn && this.connRoom.get(s.conn) === room.code) this.connRoom.delete(s.conn);
     }
+    const knocker = room.knock?.conn;
+    if (knocker && this.knocking.get(knocker) === room.code) this.knocking.delete(knocker);
+    room.knock = null;
   }
 
   private locate(conn: string): { room: Room; role: Role; seat: Seat; peer: Seat | null } | null {

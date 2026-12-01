@@ -23,7 +23,7 @@ import {
   leaveOnline,
   newOnlineSession,
   onOnlineChange,
-  opponentFallbackName,
+  opponentDisplayName,
   onlineDeck,
   onlineMode,
   relayTarget,
@@ -106,6 +106,15 @@ export function failText(reason: FailReason, flow: Flow): string {
       return tr("Online games are with friends only. Make a game or type your friend's code.", "اللعب عبر الإنترنت مع الأصدقاء فقط. أنشئ مباراة أو اكتب رمز صديقك.");
     case "unreachable":
       return tr("Couldn't reach the game server.", "تعذّر الوصول إلى خادم اللعبة.");
+    case "not-now":
+      // The joiner may be a friend who got a "Not now" by mistake, or someone
+      // with the wrong code: kind either way, and nothing about who said it.
+      return tr(
+        "The other player said not now. Check the code with your friend, then try again.",
+        "قال اللاعب الآخر: ليس الآن. تأكّد من الرمز مع صديقك، ثم حاول مجددًا.",
+      );
+    case "room-closed":
+      return tr("That game was closed. Ask your friend to make a new one.", "أُغلقت تلك المباراة. اطلب من صديقك أن ينشئ واحدة جديدة.");
   }
 }
 
@@ -458,7 +467,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (found) {
       const opp = found.opponent;
       foundCard.innerHTML = `<span class="lobby-found__crest">${icon(`crest-${((opp?.crest ?? 0) % 12) as CrestIndex}`)}</span><span class="lobby-found__name"></span>`;
-      foundCard.querySelector(".lobby-found__name")!.textContent = opp?.name || opponentFallbackName(false);
+      foundCard.querySelector(".lobby-found__name")!.textContent = opponentDisplayName(opp);
     }
 
     // Status line.

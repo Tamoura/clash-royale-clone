@@ -1,13 +1,14 @@
 /**
  * The page's side of the relay boundary (validate.ts, "Relay to page"):
  * what a start (or the start inside `resumed`) may carry before the battle
- * is built from it or a name reaches the screen. The ranges mirror what the
+ * is built from it or a nickname reaches the screen. The ranges mirror what the
  * relay itself accepts and sends (parseClientMsg, rooms.ts).
  */
 import { describe, expect, it } from "vitest";
 import { TOWER_TROOP_IDS } from "../game/towers";
 import { ABILITY_IDS } from "../game/abilities";
 import { DEFAULT_DELAY, GRACE_SEC, inputDelay } from "./rooms";
+import { NICK_COUNT, NO_NICK } from "./nicknames";
 import {
   CREST_COUNT,
   DEFAULT_GRACE_SEC,
@@ -18,7 +19,9 @@ import {
   cleanErrorReason,
   cleanFrame,
   cleanGraceSec,
+  cleanKnock,
   cleanLoadout,
+  cleanNick,
   cleanRoomCode,
   cleanStartMsg,
   cleanSync,
@@ -37,8 +40,8 @@ const START = {
   hostDeck: HOST_DECK,
   guestDeck: GUEST_DECK,
   mode: { elixirRate: 3, mirror: false, crazy: true, seed: 123456 },
-  hostLoadout: { name: "Amal", crest: 3, tower: "cannoneer", ability: "salvo" },
-  guestLoadout: { name: "Bilal", crest: 7, tower: "duchess", ability: null },
+  hostLoadout: { nick: 4321, crest: 3, tower: "cannoneer", ability: "salvo" },
+  guestLoadout: { nick: 17, crest: 7, tower: "duchess", ability: null },
   delay: 5,
   token: TOKEN,
   code: "LION042",
@@ -80,25 +83,24 @@ describe("cleanStartMsg: a good start", () => {
 });
 
 describe("cleanStartMsg: loadouts are cleaned, never trusted", () => {
-  it("strips markup and odd characters from names", () => {
+  // Names used to arrive as cleaned text. A page now shows only the
+  // nickname its own edition makes from an id, so text is never kept.
+  it("drops any name or text the relay sends, keeping only the nickname id", () => {
     const out = start({
       hostLoadout: { ...START.hostLoadout, name: '<img src=x onerror="alert(1)">' },
-      guestLoadout: { ...START.guestLoadout, name: "Bi‮lal\n<b>" },
+      guestLoadout: { ...START.guestLoadout, name: "Bilal", nickname: "Bilal" },
     });
-    expect(out?.hostLoadout?.name).toBe("img srcx one");
-    expect(out?.guestLoadout?.name).toBe("Bilalb");
-    for (const name of [out?.hostLoadout?.name, out?.guestLoadout?.name]) expect(name).toMatch(/^[\p{L}\p{N} _-]*$/u);
+    expect(out?.hostLoadout).toEqual(START.hostLoadout);
+    expect(out?.guestLoadout).toEqual(START.guestLoadout);
+    for (const l of [out?.hostLoadout, out?.guestLoadout]) expect(Object.keys(l ?? {}).sort()).toEqual(["ability", "crest", "nick", "tower"]);
   });
 
-  it("caps a long name at 12 characters, however long it came", () => {
-    expect(start({ hostLoadout: { ...START.hostLoadout, name: "A".repeat(100_000) } })?.hostLoadout?.name).toBe("A".repeat(12));
-    expect(start({ hostLoadout: { ...START.hostLoadout, name: "عمر".repeat(10) } })?.hostLoadout?.name).toHaveLength(12);
-  });
-
-  it("turns a name that is not text into no name", () => {
-    for (const name of [null, 42, { toString: "x" }, ["Amal"], undefined]) {
-      expect(start({ hostLoadout: { ...START.hostLoadout, name } })?.hostLoadout?.name).toBe("");
+  it("turns a nickname id that is not one into no nickname (shown as Friend)", () => {
+    for (const nick of [-1, NICK_COUNT, 1.5, NaN, "12", null, "<b>", undefined, [3]]) {
+      expect(start({ hostLoadout: { ...START.hostLoadout, nick } })?.hostLoadout?.nick, String(nick)).toBe(NO_NICK);
     }
+    expect(cleanNick(0)).toBe(0);
+    expect(cleanNick(NICK_COUNT - 1)).toBe(NICK_COUNT - 1);
   });
 
   it("puts a crest out of range (or not a whole number) back to the first", () => {
@@ -110,7 +112,7 @@ describe("cleanStartMsg: loadouts are cleaned, never trusted", () => {
 
   it("swaps an unknown tower troop for the default and an unknown ability for none", () => {
     const out = start({ hostLoadout: { ...START.hostLoadout, tower: "dragon", ability: "nuke" } });
-    expect(out?.hostLoadout).toEqual({ name: "Amal", crest: 3, tower: TOWER_TROOP_IDS[0], ability: null });
+    expect(out?.hostLoadout).toEqual({ nick: 4321, crest: 3, tower: TOWER_TROOP_IDS[0], ability: null });
     expect(start({ hostLoadout: { ...START.hostLoadout, tower: ["princess"], ability: { id: "salvo" } } })?.hostLoadout).toMatchObject({
       tower: TOWER_TROOP_IDS[0],
       ability: null,
@@ -121,7 +123,20 @@ describe("cleanStartMsg: loadouts are cleaned, never trusted", () => {
   it("keeps a missing loadout missing; anything but an object is no loadout", () => {
     expect(start({ hostLoadout: null, guestLoadout: null })).toMatchObject({ hostLoadout: null, guestLoadout: null });
     for (const v of ["Amal", 7, true, [START.hostLoadout]]) expect(start({ hostLoadout: v })?.hostLoadout).toBeNull();
-    expect(cleanLoadout({})).toEqual({ name: "", crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
+    expect(cleanLoadout({})).toEqual({ nick: NO_NICK, crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
+  });
+});
+
+describe("cleanKnock: who waits at the door", () => {
+  it("keeps the knock id and the visitor's nickname and crest only", () => {
+    expect(cleanKnock(1, { nick: 12, crest: 4, name: "<b>Sam</b>", tower: "princess" })).toEqual({ id: 1, guest: { nick: 12, crest: 4 } });
+    expect(cleanKnock(7, null)).toEqual({ id: 7, guest: null });
+    expect(cleanKnock(2, "Sam")).toEqual({ id: 2, guest: null });
+  });
+
+  it("cleans a bad nickname or crest, and drops a knock with no usable id", () => {
+    expect(cleanKnock(3, { nick: "Sam", crest: 99 })).toEqual({ id: 3, guest: { nick: NO_NICK, crest: 0 } });
+    for (const id of [0, -1, 1.5, "1", null, undefined, 1_000_001]) expect(cleanKnock(id, { nick: 1, crest: 1 }), String(id)).toBeNull();
   });
 });
 
@@ -233,6 +248,8 @@ describe("the page's ranges match the relay's", () => {
     expect(cleanSync("30", 1)).toBeNull();
     expect(cleanSync(30, -1)).toBeNull();
     expect(cleanErrorReason("room-full")).toBe("room-full");
+    expect(cleanErrorReason("not-now")).toBe("not-now");
+    expect(cleanErrorReason("room-closed")).toBe("room-closed");
     for (const bad of ["<b>hi</b>", "constructor", "", 42, null]) expect(cleanErrorReason(bad)).toBe("bad-message");
   });
 });

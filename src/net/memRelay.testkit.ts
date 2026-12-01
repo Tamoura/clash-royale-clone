@@ -14,8 +14,8 @@ import { OnlineSession, SIM_DT, mulberry32, type MatchInfo } from "./session";
 export const HOST_DECK: CardId[] = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"];
 export const GUEST_DECK: CardId[] = ["wizard", "witch", "skeletons", "gargoyles", "valkyrie", "hog-rider", "cannon", "zap"];
 export const MODE: MatchMode = { elixirRate: 1, mirror: false };
-export const HOST: Loadout = { name: "Amal", crest: 3, tower: "princess", ability: "salvo" };
-export const GUEST: Loadout = { name: "Bilal", crest: 7, tower: "cannoneer", ability: "restore" };
+export const HOST: Loadout = { nick: 4321, crest: 3, tower: "princess", ability: "salvo" };
+export const GUEST: Loadout = { nick: 17, crest: 7, tower: "cannoneer", ability: "restore" };
 
 /** A socket wired to the in-memory relay. */
 export class MemSocket implements NetSocket {
@@ -154,6 +154,8 @@ export class MemRelay {
         return h.resume(id, m.code, m.token, m.haveTick);
       case "pause":
         return h.pause(id, m.paused);
+      case "let-in":
+        return h.letIn(id, m.id, m.yes);
     }
   }
 }
@@ -167,7 +169,12 @@ export interface Pair {
   frame(opts?: { host?: boolean; guest?: boolean }): void;
 }
 
-export function pair(mode: MatchMode = MODE, hostDeck: CardId[] = HOST_DECK): Pair {
+/**
+ * Host and guest sessions on one in-memory relay, matched: the host made a
+ * room, the guest typed its code and the host let them in. `letIn: false`
+ * stops with the host still being asked ("Let them in?").
+ */
+export function pair(mode: MatchMode = MODE, hostDeck: CardId[] = HOST_DECK, opts: { letIn?: boolean } = {}): Pair {
   const relay = new MemRelay();
   const host = new OnlineSession({ url: "mem", loadout: HOST, connect: relay.connect, now: () => relay.clock });
   const guest = new OnlineSession({ url: "mem", loadout: GUEST, connect: relay.connect, now: () => relay.clock });
@@ -180,6 +187,11 @@ export function pair(mode: MatchMode = MODE, hostDeck: CardId[] = HOST_DECK): Pa
   if (waiting.t !== "waiting") throw new Error(`host not waiting: ${waiting.t}`);
   guest.join(waiting.code, GUEST_DECK);
   relay.pump();
+  if (opts.letIn !== false) {
+    if (host.view().t !== "asked") throw new Error(`host not asked: ${host.view().t}`);
+    host.answer(true);
+    relay.pump();
+  }
   return {
     relay,
     host,

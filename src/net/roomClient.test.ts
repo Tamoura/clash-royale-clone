@@ -37,7 +37,7 @@ const DECK = ["knight"] as CardId[];
 const HOST_DECK: CardId[] = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"];
 const GUEST_DECK: CardId[] = ["wizard", "witch", "skeletons", "gargoyles", "valkyrie", "hog-rider", "cannon", "zap"];
 const MODE = { elixirRate: 1, mirror: false };
-const LOADOUT: Loadout = { name: "Omar", crest: 1, tower: "princess", ability: null };
+const LOADOUT: Loadout = { nick: 909, crest: 1, tower: "princess", ability: null };
 const TOKEN = "ab".repeat(16);
 const START: StartMsg = {
   t: "start",
@@ -164,7 +164,7 @@ describe("RoomClient", () => {
     expect(sock.last()).toEqual({ t: "join", v: PROTOCOL_VERSION, code: "LION42", deck: DECK, loadout: LOADOUT });
   });
 
-  it("sends quick, cancel, rematch, resume and pause", () => {
+  it("sends quick, cancel, rematch, resume, pause and the host's answer to a knock", () => {
     const sock = new FakeSocket();
     const client = new RoomClient(sock);
     sock.open();
@@ -173,13 +173,29 @@ describe("RoomClient", () => {
     client.rematch();
     client.resume("lion42", TOKEN, 120);
     client.pause(true);
+    client.letIn(3, true);
+    client.letIn(4, false);
     expect(sock.nonPing()).toEqual([
       { t: "quick", v: PROTOCOL_VERSION, deck: DECK, loadout: LOADOUT, mode: MODE },
       { t: "cancel" },
       { t: "rematch" },
       { t: "resume", code: "LION42", token: TOKEN, haveTick: 120 },
       { t: "pause", paused: true },
+      { t: "let-in", id: 3, yes: true },
+      { t: "let-in", id: 4, yes: false },
     ]);
+  });
+
+  it("never puts the typed name in a handshake: the loadout is a nickname id, a crest, a tower and an ability", () => {
+    const sock = new FakeSocket();
+    const client = new RoomClient(sock);
+    sock.open();
+    client.create(DECK, MODE, LOADOUT);
+    client.join("lion42", DECK, LOADOUT);
+    client.quick(DECK, LOADOUT, MODE);
+    for (const m of sock.nonPing() as { loadout: Record<string, unknown> }[]) {
+      expect(Object.keys(m.loadout).sort()).toEqual(["ability", "crest", "nick", "tower"]);
+    }
   });
 
   it("routes every new server message to its handler", () => {
@@ -193,8 +209,14 @@ describe("RoomClient", () => {
     client.onPeerPaused = rec("paused");
     client.onResumed = rec("resumed");
     client.onRematchWait = rec("rematch-wait");
+    client.onKnock = rec("knock");
+    client.onKnockGone = rec("knock-gone");
+    client.onKnockWait = rec("knock-wait");
     sock.open();
     const frames = [{ tick: 9, side: "player" as const, commands: [] }];
+    sock.emit({ t: "knock", id: 2, guest: { nick: 12, crest: 4 } });
+    sock.emit({ t: "knock-gone" });
+    sock.emit({ t: "knock-wait" });
     sock.emit({ t: "queued", position: 2 });
     sock.emit({ t: "peer-dropped", graceSec: 20 });
     sock.emit({ t: "peer-back" });
@@ -202,6 +224,9 @@ describe("RoomClient", () => {
     sock.emit({ t: "resumed", frames, start: START });
     sock.emit({ t: "rematch-wait" });
     expect(calls).toEqual([
+      ["knock", 2, { nick: 12, crest: 4 }],
+      ["knock-gone"],
+      ["knock-wait"],
       ["queued", 2],
       ["dropped", 20],
       ["back"],
