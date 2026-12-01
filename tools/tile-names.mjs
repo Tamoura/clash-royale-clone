@@ -1,7 +1,9 @@
 // Browser check for the card names under tiles: boots a running build,
 // opens the Cards tab, Edit deck and the collection, and reports every name
 // that is cut at the side or runs past its two lines (screens/nameFit.ts
-// fits them by their real width, never under 12 px). Run it at the smallest
+// fits them by their real width, never under 12 px). On the Cards tab it
+// also checks the head: the deck slot names whole, the Edit button on
+// screen, and the trophy bar's number on one line. Run it at the smallest
 // phone, in both editions, at the normal and the largest text size:
 //
 //   node tools/tile-names.mjs --url http://127.0.0.1:3110/ [--view 320x640] [--scale 1.3] [--edition golden] [--out tile-names]
@@ -78,6 +80,20 @@ const bad = [];
 await page.click('.home-tab[data-tab="cards"]');
 await wait(1200);
 bad.push(...(await misfits("Cards tab")));
+bad.push(
+  ...(await page.evaluate(() => {
+    const out = [];
+    for (const n of document.querySelectorAll(".v2-deck .dq-slot__name")) {
+      if (n.scrollWidth > n.clientWidth + 1) out.push(`Cards tab: deck slot "${n.textContent}" is cut`);
+    }
+    const edit = document.querySelector(".v2-deck-tools .ui-btn")?.getBoundingClientRect();
+    if (!edit || edit.left < 0 || edit.right > innerWidth) out.push("Cards tab: the Edit button is not all on screen");
+    const num = document.querySelector(".home-road > span");
+    const bar = document.querySelector(".home-road");
+    if (num && bar && num.getBoundingClientRect().height > bar.clientHeight + 1) out.push(`Cards tab: the trophy bar's number takes two lines ("${num.textContent.trim()}")`);
+    return out;
+  })),
+);
 await page.screenshot({ path: join(OUT, "cards.png") });
 await page.click(".v2-deck-tools .ui-btn");
 await wait(1200);

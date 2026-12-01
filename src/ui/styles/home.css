@@ -168,6 +168,25 @@
   line-height: 16px;
 }
 .v2-arena .home-road-fill { inset-inline-start: 0; inset-inline-end: auto; }
+/* The number rides on its own dark pill, so it reads the same over the gold
+   fill and the dark track (white on the light gold was about 1.3:1), on one
+   line. Where the bar is too short for the goal too (a 320 px phone with
+   bigger text), the goal goes and the bar's fill still shows how far. */
+/* The bar measures itself in its number's own size (the em below). */
+.v2-arena .home-road { container-type: inline-size; font-size: var(--fs-xs); }
+:root[data-edition="arabic"] .v2-arena .home-road { font-size: var(--fs-sm); }
+.v2-arena .home-road > span {
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: rgba(10, 15, 36, 0.82);
+  white-space: nowrap;
+}
+@container (max-width: 9.5em) {
+  :root:not([data-edition="arabic"]) .v2-arena .home-road-goal { display: none; }
+}
+@container (max-width: 8em) {
+  :root[data-edition="arabic"] .v2-arena .home-road-goal { display: none; }
+}
 .is-strip .v2-arena {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -640,11 +659,17 @@
 .v2-tile--static:active { transform: none; }
 .v2-tile--big .v2-tile-name { font-size: var(--fs-sm); }
 
-/* Deck section on the Cards tab */
+/* Deck section on the Cards tab. On a narrow phone, or with bigger text,
+   the tools (the deck's pace and Edit) move under the title, and Edit
+   under the pace if it must, so Edit always stays on screen. */
+.v2-deck > .v2-section-head { flex-wrap: wrap; row-gap: var(--sp-1); }
 .v2-deck-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--sp-2);
+  margin-inline-start: auto;
 }
 .v2-avg {
   display: inline-flex;

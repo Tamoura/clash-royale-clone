@@ -212,7 +212,7 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
   road.setAttribute("aria-valuenow", String(Math.round(prog.ratio * 100)));
   road.innerHTML =
     `<div class="home-road-fill" style="inline-size:${Math.round(prog.ratio * 100)}%"></div>` +
-    `<span>${icon("trophy")} ${fmtNum(meta.profile.trophies)}${prog.next ? ` / ${fmtNum(prog.next.trophies)}` : ""}</span>`;
+    `<span>${icon("trophy")} ${fmtNum(meta.profile.trophies)}${prog.next ? `<span class="home-road-goal"> / ${fmtNum(prog.next.trophies)}</span>` : ""}</span>`;
   banner.appendChild(road);
   if (full && prog.next) {
     const next = document.createElement("div");

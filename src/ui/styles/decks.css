@@ -58,6 +58,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Narrow slots (a 320 px phone, bigger text): the number over the name,
+   so "تشكيلة" / "Deck" keeps the slot's whole width instead of "تشك...".
+   The switcher measures itself (its own text size, so bigger text stacks
+   sooner); a phone held sideways keeps the one-row editor head. */
+@media (min-height: 521px) {
+  .dq-slots { container-type: inline-size; font-size: var(--fs-sm); }
+}
+@container (max-width: 20em) {
+  .dq-slot { flex-direction: column; gap: 1px; padding-block: 3px; }
+  .dq-slot__name { max-width: 100%; }
+}
 .dq-slot.is-active {
   background: var(--accent);
   color: var(--accent-ink);
