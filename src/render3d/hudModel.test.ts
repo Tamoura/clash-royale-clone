@@ -15,6 +15,7 @@ import {
 } from "./hudModel";
 import { tick, BATTLE_DURATION, OVERTIME_DURATION } from "../game/sim";
 import { tr } from "../ui/i18n";
+import { phaseChip } from "../ui/phaseCalls";
 import {
   MATCH_CLOCK,
   abilitySecondsLeft,
@@ -284,6 +285,32 @@ describe("tiebreak", () => {
     towers(b, "enemy").find((t) => t.kind === "princess-tower")!.hp = enemyHp;
     return b;
   }
+
+  it("keeps a chip under the clock for the whole phase: x2 Sparks, then x3 Sparks and the rule that wins", () => {
+    const b = createBattle();
+    expect(hudModel(b, "player").chip).toBeNull();
+    b.time = 120;
+    const last = hudModel(b, "player").chip!;
+    expect(last).toEqual(phaseChip("double", b));
+    expect(last.head).toBe(tr("x2 Sparks", `الشرارات ×${fmtNum(2)}`));
+    // The same object frame to frame, so the HUD only redraws on a change.
+    b.time = 150;
+    expect(hudModel(b, "player").chip).toBe(last);
+    b.overtime = true;
+    b.time = BATTLE_DURATION + 5;
+    const ot = hudModel(b, "enemy").chip!;
+    expect(ot.kind).toBe("overtime");
+    expect(ot.head).toBe(tr("x3 Sparks", `الشرارات ×${fmtNum(3)}`));
+    expect(ot.sub).toBe(tr("Next tower wins!", "أسقط برجًا لتفوز!"));
+    b.result = { winner: "draw", playerCrowns: 0, enemyCrowns: 0 };
+    expect(hudModel(b, "player").chip).toBeNull();
+  });
+
+  it("shows no phase chip over a challenge's survive goal", () => {
+    const b = createBattle();
+    b.time = 130;
+    expect(hudModel(b, "player", 0, { kind: "survive", seconds: 45 }).chip).toBeNull();
+  });
 
   it("hints at the rule under the clock during overtime only", () => {
     const b = createBattle();

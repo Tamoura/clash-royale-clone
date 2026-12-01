@@ -8,14 +8,22 @@
  * replaces what is showing at once; anything else waits its turn, every
  * banner gets at least BANNER_MIN_MS on screen, and a message that is
  * already showing or waiting is not queued twice.
+ *
+ * A phase call (the last minute, overtime) is the one a child must not
+ * miss: it stays up PHASE_SHOW_MS (fully visible for PHASE_OPAQUE_MS of
+ * it), with a big picture, in the upper part of the board, and nothing
+ * replaces it in its first PHASE_MIN_MS.
  */
 import type { SoundEngine } from "../audio/sound";
+import { emit } from "../app/hooks";
 import { ABILITIES, type AbilityId } from "../game/abilities";
 import type { BattleState } from "../game/battle";
+import { DOUBLE_ELIXIR_AT } from "../game/sim";
 import { type TowerTroopId } from "../game/towers";
 import { towerTroopName } from "../render/towerTroopText";
 import { fmtNum, tr } from "./i18n";
 import { icon } from "./icons";
+import { phaseBannerText, type PhaseKind } from "./phaseCalls";
 import { reducedMotion } from "./prefs";
 
 export type MatchPhase = "countdown" | "playing";
@@ -42,12 +50,15 @@ export interface BannerOpts {
   priority?: BannerPriority;
   /** The large countdown style. */
   big?: boolean;
+  /** A phase call's picture: two sparks (the last minute), a crown with a clock (overtime). */
+  pic?: PhaseKind;
 }
 
 export interface BannerItem {
   text: string;
   priority: BannerPriority;
   big: boolean;
+  pic?: PhaseKind;
   /** When it was queued (ms). */
   at: number;
 }
@@ -60,6 +71,25 @@ export const BANNER_MIN_MS = 900;
 export const BANNER_SHOW_MS = 1600;
 /** Tips and info that waited this long are stale and dropped. */
 export const BANNER_STALE_MS = 6000;
+/** Nothing replaces a phase call sooner than this, not even a higher priority. */
+export const PHASE_MIN_MS = 2000;
+/** How long a phase call stays up (its CSS animation, phaseBanner in style.css). */
+export const PHASE_SHOW_MS = 3400;
+/** Its fade in and fade out (the rest of it is fully visible). */
+export const PHASE_FADE_IN_MS = 300;
+export const PHASE_FADE_OUT_MS = 700;
+/** How long a phase call is fully visible. */
+export const PHASE_OPAQUE_MS = PHASE_SHOW_MS - PHASE_FADE_IN_MS - PHASE_FADE_OUT_MS;
+
+/** The shortest time a banner keeps the slot before a waiting one may replace it. */
+export function bannerMinMs(item: Pick<BannerItem, "priority">): number {
+  return item.priority === "phase" ? PHASE_MIN_MS : BANNER_MIN_MS;
+}
+
+/** How long a banner stays up when nothing replaces it. */
+export function bannerShowMs(item: Pick<BannerItem, "priority">): number {
+  return item.priority === "phase" ? PHASE_SHOW_MS : BANNER_SHOW_MS;
+}
 
 export class BannerQueue {
   current: (BannerItem & { shownAt: number }) | null = null;
@@ -70,7 +100,7 @@ export class BannerQueue {
    * "queued" when it waits for the current one, "dropped" for a duplicate.
    */
   push(text: string, opts: BannerOpts, now: number): "show" | "queued" | "dropped" {
-    const item: BannerItem = { text, priority: opts.priority ?? "info", big: !!opts.big, at: now };
+    const item: BannerItem = { text, priority: opts.priority ?? "info", big: !!opts.big, at: now, ...(opts.pic ? { pic: opts.pic } : {}) };
     const cur = this.live(now);
     if (cur && cur.text === text) return "dropped";
     const dup = this.waiting.find((w) => w.text === text);
@@ -82,7 +112,7 @@ export class BannerQueue {
       }
       return "dropped";
     }
-    if (!cur || this.preempts(item, cur)) {
+    if (!cur || this.preempts(item, cur, now)) {
       this.current = { ...item, shownAt: now };
       return "show";
     }
@@ -95,7 +125,7 @@ export class BannerQueue {
     this.dropStale(now);
     if (this.waiting.length === 0) return null;
     const cur = this.live(now);
-    if (cur && now - cur.shownAt < BANNER_MIN_MS) return null;
+    if (cur && now - cur.shownAt < bannerMinMs(cur)) return null;
     const next = this.waiting.shift()!;
     this.current = { ...next, shownAt: now };
     return next;
@@ -105,7 +135,7 @@ export class BannerQueue {
   nextPollAt(now: number): number | null {
     if (this.waiting.length === 0) return null;
     const cur = this.live(now);
-    return cur ? Math.max(now, cur.shownAt + BANNER_MIN_MS) : now;
+    return cur ? Math.max(now, cur.shownAt + bannerMinMs(cur)) : now;
   }
 
   clear(): void {
@@ -114,12 +144,16 @@ export class BannerQueue {
   }
 
   private live(now: number): (BannerItem & { shownAt: number }) | null {
-    if (this.current && now - this.current.shownAt >= BANNER_SHOW_MS) this.current = null;
+    if (this.current && now - this.current.shownAt >= bannerShowMs(this.current)) this.current = null;
     return this.current;
   }
 
-  /** Higher priority cuts in; countdown beats also replace each other. */
-  private preempts(item: BannerItem, cur: BannerItem): boolean {
+  /**
+   * Higher priority cuts in; countdown beats also replace each other. A
+   * phase call holds its first PHASE_MIN_MS against everything.
+   */
+  private preempts(item: BannerItem, cur: BannerItem & { shownAt: number }, now: number): boolean {
+    if (cur.priority === "phase" && now - cur.shownAt < PHASE_MIN_MS) return false;
     if (item.priority === "countdown" && cur.priority === "countdown") return true;
     return RANK[item.priority] > RANK[cur.priority];
   }
@@ -144,6 +178,25 @@ export class BannerQueue {
 const queue = new BannerQueue();
 let bannerEl: HTMLElement | null = null;
 let pollTimer = 0;
+/** Where the board is on screen (page px), for the phase call's spot; null when unknown. */
+let boardRect: (() => { y: number; h: number } | null) | null = null;
+
+/** Tell the banner where the board is, so a phase call sits in its upper part (main.ts). */
+export function setBannerBoard(fn: () => { y: number; h: number } | null): void {
+  boardRect = fn;
+}
+
+/**
+ * The top of a phase call (px, in the banner's parent): just inside the
+ * board's top edge, so it covers the far half and never the near half where
+ * the child plays cards. Null keeps the stylesheet's spot.
+ */
+export function phaseBannerTop(board: { y: number; h: number } | null, parentTop: number): number | null {
+  if (!board || !(board.h > 0)) return null;
+  return Math.round(board.y - parentTop + board.h * PHASE_TOP_FRAC);
+}
+/** How far down the board a phase call starts (a fraction of its height). */
+export const PHASE_TOP_FRAC = 0.03;
 
 /**
  * A banner's lines: the headline, then smaller detail lines. "\n" splits
@@ -155,21 +208,45 @@ export function bannerLines(text: string): { head: string; details: string[] } {
   return { head, details: details.filter((d) => d.length > 0) };
 }
 
+/**
+ * A phase call's big picture: two sparks for the last minute, a crown with
+ * a small clock for overtime (the game's own icons).
+ */
+export function phasePicture(kind: PhaseKind): string {
+  return kind === "double"
+    ? `<span class="phase-pic double" aria-hidden="true">${icon("elixir", "pic-spark")}${icon("elixir", "pic-spark")}</span>`
+    : `<span class="phase-pic overtime" aria-hidden="true">${icon("crown-filled", "pic-crown")}<span class="phase-pic-clock">${icon("clock", "pic-clock")}</span></span>`;
+}
+
 function draw(item: BannerItem): void {
   bannerEl ??= document.getElementById("banner");
   if (!bannerEl) return;
   const { head, details } = bannerLines(item.text);
-  bannerEl.textContent = head;
-  for (const line of details) {
+  bannerEl.textContent = "";
+  if (item.pic) bannerEl.insertAdjacentHTML("beforeend", phasePicture(item.pic));
+  const headEl = document.createElement("span");
+  headEl.className = "banner-head";
+  headEl.textContent = head;
+  bannerEl.appendChild(headEl);
+  details.forEach((line, i) => {
     const sub = document.createElement("span");
+    sub.className = i === 0 ? "banner-line first" : "banner-line";
     sub.textContent = line;
     sub.style.display = "block";
-    sub.style.fontSize = "0.55em";
-    bannerEl.appendChild(sub);
-  }
+    // A phase call sizes its lines in CSS (the first, the rule that wins, reads biggest).
+    if (!item.pic) sub.style.fontSize = "0.55em";
+    bannerEl!.appendChild(sub);
+  });
   bannerEl.dataset.priority = item.priority;
+  let top: number | null = null;
+  if (item.priority === "phase") {
+    const parent = (bannerEl.offsetParent as HTMLElement | null)?.getBoundingClientRect();
+    top = phaseBannerTop(boardRect?.() ?? null, parent?.top ?? 0);
+  }
+  bannerEl.style.top = top === null ? "" : `${top}px`;
   bannerEl.classList.remove("show");
   bannerEl.classList.toggle("countdown", item.big);
+  bannerEl.classList.toggle("phase", item.priority === "phase");
   void bannerEl.offsetWidth; // restart the CSS animation
   bannerEl.classList.add("show");
 }
@@ -192,7 +269,7 @@ function schedule(): void {
 export function showBanner(text: string, opts: BannerOpts | boolean = {}): void {
   const o: BannerOpts = typeof opts === "boolean" ? { big: opts, priority: opts ? "countdown" : "info" } : opts;
   if (queue.push(text, o, performance.now()) === "show") {
-    draw({ text, priority: o.priority ?? "info", big: !!o.big, at: 0 });
+    draw({ text, priority: o.priority ?? "info", big: !!o.big, at: 0, ...(o.pic ? { pic: o.pic } : {}) });
   }
   schedule();
 }
@@ -276,21 +353,27 @@ export function tickCountdown(dt: number, audio: SoundEngine): void {
   }
 }
 
-export function checkBanners(battle: BattleState, audio: SoundEngine): void {
-  if (!lastMinuteShown && battle.time >= 120 && !battle.result) {
+/**
+ * Call each phase once as the battle enters it: its banner, its own sound,
+ * and the `phase` hook (the board's edge glow and the edition's flourish).
+ */
+export function checkBanners(battle: BattleState, audio: Pick<SoundEngine, "phaseCall">): void {
+  if (battle.result) return;
+  if (!lastMinuteShown && battle.time >= DOUBLE_ELIXIR_AT && !battle.overtime) {
     lastMinuteShown = true;
-    showBanner(tr("Last minute!\nDouble Sparks!", "آخر دقيقة!\nشرارات مضاعفة!"), { priority: "phase" });
-    audio.sting();
+    callPhase("double", battle, audio);
   }
-  if (!overtimeShown && battle.overtime && !battle.result) {
+  if (!overtimeShown && battle.overtime) {
+    // A battle that jumps straight into overtime (a replay seeked past the
+    // last minute) skips the last-minute call: one call, the one that is true now.
+    lastMinuteShown = true;
     overtimeShown = true;
-    showBanner(
-      tr(
-        "OVERTIME!\n3x sparks\nTroops hit towers 3x!",
-        "وقت إضافي!\nالشرارات ×٣\nالجنود يضربون الأبراج ×٣",
-      ),
-      { priority: "phase" },
-    );
-    audio.sting();
+    callPhase("overtime", battle, audio);
   }
+}
+
+function callPhase(kind: PhaseKind, battle: BattleState, audio: Pick<SoundEngine, "phaseCall">): void {
+  showBanner(phaseBannerText(kind, battle), { priority: "phase", pic: kind });
+  audio.phaseCall(kind);
+  emit("phase", { kind, battle });
 }

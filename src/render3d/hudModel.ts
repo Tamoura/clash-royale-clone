@@ -30,6 +30,7 @@ import {
 } from "../game/sim";
 import { cardDisplayName } from "../render/cardNames";
 import { fmtNum, fmtTime, tr } from "../ui/i18n";
+import { matchPhaseOf, phaseChip, type PhaseChip } from "../ui/phaseCalls";
 import { KING_KEEP_CLEAR, enemyKingSpot } from "./deployZone";
 
 export interface HandSlotModel {
@@ -66,6 +67,12 @@ export interface HudModel {
   survive: boolean;
   /** A short line under the clock (overtime: how a tie is broken), or null. */
   hint: string | null;
+  /**
+   * The lasting chip under the clock for the phase the match is in ("x2
+   * Sparks" in the last minute, "x3 Sparks: Next tower wins!" in
+   * overtime), or null (before the last minute, a survive goal, the end).
+   */
+  chip: PhaseChip | null;
   crowns: { me: number; them: number };
   elixirInt: number;
   /** Bar fill, 0..100, in 0.5% steps. */
@@ -127,6 +134,7 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
     overtime: state.overtime && !survive,
     survive,
     hint: !survive && state.overtime && !state.result ? overtimeHint() : null,
+    chip: chipFor(state, survive),
     crowns: { me: me.crowns, them: foe.crowns },
     elixirInt: Math.floor(amount),
     elixirPct: quantiseElixirPct(amount),
@@ -185,6 +193,16 @@ export function towerFell(state: BattleState, side: Side): boolean {
     if (e.side === side && (e.kind === "princess-tower" || e.kind === "king-tower") && e.hp > 0) standing++;
   }
   return standing < 3;
+}
+
+/** The phase chip, cached per phase and mode so the HUD's diff sees the same object until it changes. */
+let lastChip: { key: string; chip: PhaseChip } | null = null;
+function chipFor(state: BattleState, survive: boolean): PhaseChip | null {
+  const kind = survive ? null : matchPhaseOf(state);
+  if (!kind) return null;
+  const key = `${kind}:${state.elixirRate}`;
+  if (lastChip?.key !== key) lastChip = { key, chip: phaseChip(kind, state) };
+  return lastChip.chip;
 }
 
 // ---- Tiebreak ------------------------------------------------------------------
