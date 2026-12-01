@@ -1039,6 +1039,14 @@
 .v2-challenge-chip .ui-icon { width: 16px; height: 16px; }
 .v2-challenge-chip.is-goal { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
 .v2-challenge-chip.is-cleared { color: var(--success); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 55%, transparent); }
+/* The goal as a picture: three shields (your towers) and a clock reading
+   the time to hold out (challenges.ts goalBadge). */
+.v2-goal-badge { gap: 6px; padding: 3px 10px 3px 6px; font-size: var(--fs-sm); }
+.v2-goal-badge__towers { display: inline-flex; gap: 1px; }
+.v2-goal-badge__towers .ui-icon { width: 18px; height: 18px; }
+.v2-goal-badge__clock { display: inline-flex; align-items: center; gap: 3px; }
+.v2-goal-badge__clock .ui-icon { width: 18px; height: 18px; }
+.v2-goal-badge__clock b { font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* Draft */
 .v2-draft-steps {
