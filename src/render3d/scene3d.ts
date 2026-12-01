@@ -90,7 +90,7 @@ import { castActiveForBattle, setLeanCamera } from "./cast/index";
 import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
 import { zoneModeFor } from "./deployZone";
-import { reducedMotion } from "../ui/prefs";
+import { getPrefs, reducedMotion } from "../ui/prefs";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
 import { barKeepOuts } from "./scene/views/barKeepOut";
@@ -889,7 +889,11 @@ export class Battle3D {
       this.hpObstacles = this.hpObstacleSource();
     }
     const c = this.renderer.domElement;
-    this.hpLayer.update(towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots), this.hpObstacles);
+    this.hpLayer.update(
+      towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots),
+      this.hpObstacles,
+      getPrefs().textScale,
+    );
   }
 
   /** Remove every entity mesh (used on battle restart). */

@@ -1921,7 +1921,8 @@
   left: 0;
   top: 0;
   box-sizing: border-box;
-  height: 24px; /* HP_PLATE_PX; its width is set from hpPlateWidthPx */
+  /* HP_PLATE_PX at the Settings text size; its width is set from hpPlateWidthPx */
+  height: calc(24px * var(--text-scale));
   padding: 0 4px;
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 7px;
@@ -1929,10 +1930,11 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   color: #fff;
   font-family: var(--cr-font);
-  font-size: 18px; /* HP_NUMBER_FONT_PX: the digits stand 13 to 14 px */
+  /* HP_NUMBER_FONT_PX at the Settings text size: the digits stand 13 to 14 px at normal size */
+  font-size: calc(18px * var(--text-scale));
   font-weight: 400; /* Lilita One is a heavy face; no faux bold */
   font-synthesis: none;
-  line-height: 22px;
+  line-height: calc(22px * var(--text-scale));
   text-align: center;
   white-space: nowrap;
   direction: ltr;

@@ -1,7 +1,8 @@
 /**
  * Tower health a child can read. The HP plates drawn on the board shrink
  * with it (a 6 px number on a phone), so the numbers live in their own
- * layer over the canvas, at a fixed size:
+ * layer over the canvas, at a fixed size whatever the board's (they grow
+ * only with the Settings text size, like the rest of the game's text):
  *
  * - both kings and your own side towers: a bold number, its digits 13 to
  *   14 CSS px tall, on a dark plate just above the bar, in the edition's
@@ -53,10 +54,17 @@ export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
 /**
  * A plate's width (CSS px) for a label of `chars` digits: the digits at
  * their widest and the plate's padding (Arabic-Indic digits run narrower).
- * The plate is set to it, so where it goes is where it shows.
+ * The plate is set to it, so where it goes is where it shows. `scale` is
+ * the Settings text size (--text-scale): the number and its plate grow
+ * with it like the rest of the game's text.
  */
-export function hpPlateWidthPx(chars: number, arabic: boolean = ARABIC): number {
-  return (arabic ? 9 : 12) * chars + 16;
+export function hpPlateWidthPx(chars: number, arabic: boolean = ARABIC, scale = 1): number {
+  return ((arabic ? 9 : 12) * chars + 16) * scale;
+}
+
+/** A plate's height (CSS px) at the Settings text size `scale`. */
+export function hpPlateHeightPx(scale = 1): number {
+  return HP_PLATE_PX * scale;
 }
 
 /** A tower's bar on screen, in CSS px from the canvas's top left. */
@@ -98,15 +106,22 @@ function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number): boolean
  * edge if it must), left of its shield, else right of its end. When none
  * is clear, left of the shield all the same.
  */
-export function placeHpPlate(s: HpNumberSpot, obstacles: readonly PxBox[], minTop = 0, arabic: boolean = ARABIC): { box: PxBox; side: PlateSide } {
-  const w = hpPlateWidthPx(hpPlateLabel(s.value, arabic).length, arabic);
+export function placeHpPlate(
+  s: HpNumberSpot,
+  obstacles: readonly PxBox[],
+  minTop = 0,
+  arabic: boolean = ARABIC,
+  scale = 1,
+): { box: PxBox; side: PlateSide } {
+  const w = hpPlateWidthPx(hpPlateLabel(s.value, arabic).length, arabic, scale);
+  const h = hpPlateHeightPx(scale);
   const g = HP_PLATE_GAP_PX;
-  const above: PxBox = { x0: s.x - w / 2, x1: s.x + w / 2, y0: s.top - g - HP_PLATE_PX, y1: s.top - g };
+  const above: PxBox = { x0: s.x - w / 2, x1: s.x + w / 2, y0: s.top - g - h, y1: s.top - g };
   if (clearOf(above, obstacles, minTop)) return { box: above, side: "above" };
-  const y0 = Math.max(s.mid - HP_PLATE_PX / 2, minTop + HP_PLATE_CLEAR_PX);
-  const left: PxBox = { x0: s.left - g - w, x1: s.left - g, y0, y1: y0 + HP_PLATE_PX };
+  const y0 = Math.max(s.mid - h / 2, minTop + HP_PLATE_CLEAR_PX);
+  const left: PxBox = { x0: s.left - g - w, x1: s.left - g, y0, y1: y0 + h };
   if (clearOf(left, obstacles, minTop)) return { box: left, side: "left" };
-  const right: PxBox = { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + HP_PLATE_PX };
+  const right: PxBox = { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + h };
   if (clearOf(right, obstacles, minTop)) return { box: right, side: "right" };
   return { box: left, side: "left" };
 }
@@ -120,6 +135,8 @@ interface Plate {
   el: HTMLElement;
   value: number;
   chars: number;
+  /** The text size it was last sized and placed at. */
+  scale: number;
   x: number;
   y: number;
   box: PxBox;
@@ -164,9 +181,10 @@ export class TowerHpLayer {
 
   /**
    * Show a plate over each spot (and only those): its number, placed clear
-   * of `obstacles` (CSS px from the canvas's top left).
+   * of `obstacles` (CSS px from the canvas's top left), sized for the
+   * Settings text size `scale` (the CSS grows the number with it).
    */
-  update(spots: readonly HpNumberSpot[], obstacles: readonly PxBox[] = []): void {
+  update(spots: readonly HpNumberSpot[], obstacles: readonly PxBox[] = [], scale = 1): void {
     const seen = this.seen;
     seen.clear();
     for (const s of spots) {
@@ -176,23 +194,28 @@ export class TowerHpLayer {
         const el = this.doc.createElement("div");
         el.className = "tower-hp";
         this.root.appendChild(el);
-        p = { el, value: NaN, chars: 0, x: NaN, y: NaN, box: { x0: 0, x1: 0, y0: 0, y1: 0 }, side: "above", from: { ...s, value: NaN }, obstacles: null };
+        p = { el, value: NaN, chars: 0, scale, x: NaN, y: NaN, box: { x0: 0, x1: 0, y0: 0, y1: 0 }, side: "above", from: { ...s, value: NaN }, obstacles: null };
         this.plates.set(s.id, p);
       }
       const value = Math.max(0, Math.ceil(s.value));
-      if (value !== p.value) {
-        p.value = value;
+      // A new text size: the plate is sized and placed again.
+      const rescaled = scale !== p.scale;
+      if (rescaled) p.scale = scale;
+      if (value !== p.value || rescaled) {
         const label = hpPlateLabel(value);
-        p.el.textContent = label;
-        if (label.length !== p.chars) {
+        if (value !== p.value) {
+          p.value = value;
+          p.el.textContent = label;
+        }
+        if (label.length !== p.chars || rescaled) {
           p.chars = label.length;
-          p.el.style.width = `${hpPlateWidthPx(label.length)}px`;
+          p.el.style.width = `${hpPlateWidthPx(label.length, ARABIC, scale)}px`;
         }
       }
-      if (p.obstacles === obstacles && sameSpot(p.from, s)) continue;
+      if (!rescaled && p.obstacles === obstacles && sameSpot(p.from, s)) continue;
       p.obstacles = obstacles;
       Object.assign(p.from, s);
-      const { box, side } = placeHpPlate(s, obstacles);
+      const { box, side } = placeHpPlate(s, obstacles, 0, ARABIC, scale);
       p.box = box;
       if (side !== p.side) {
         p.side = side;

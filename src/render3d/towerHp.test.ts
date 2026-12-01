@@ -17,6 +17,7 @@ import {
   HP_PLATE_PX,
   HP_SEGMENTS,
   TowerHpLayer,
+  hpPlateHeightPx,
   hpPlateLabel,
   hpPlateWidthPx,
   placeHpPlate,
@@ -60,12 +61,13 @@ describe("the number", () => {
     expect(hpPlateLabel(4008, false)).toBe("4008");
   });
 
-  it("is set 12 to 14 px tall: an 18 px face, on a 24 px plate (browser-measured digits 13 to 14 px)", () => {
+  it("is set 12 to 14 px tall: an 18 px face, on a 24 px plate (browser-measured digits 13 to 14 px), growing with the text-size setting", () => {
     expect(HP_NUMBER_FONT_PX).toBe(18);
     const css = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string;
     const rule = /\n\.tower-hp \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(rule).toMatch(new RegExp(`font-size: ${HP_NUMBER_FONT_PX}px`));
-    expect(rule).toMatch(new RegExp(`height: ${HP_PLATE_PX}px`));
+    // 18 px and 24 px at normal text size; bigger text in Settings makes both bigger (layout code sizes the box to match).
+    expect(rule).toMatch(new RegExp(`font-size: calc\\(${HP_NUMBER_FONT_PX}px \\* var\\(--text-scale\\)\\)`));
+    expect(rule).toMatch(new RegExp(`height: calc\\(${HP_PLATE_PX}px \\* var\\(--text-scale\\)\\)`));
     expect(rule).toMatch(/background: rgba\(12, 16, 28, 0\.88\)/); // a dark plate: white digits at about 17:1
     expect(rule).toMatch(/color: #fff/);
     // The layer never takes a tap and sits under the scoreboard (z-index 6) and the banners (5).
@@ -176,5 +178,46 @@ describe("the plates' layer", () => {
     layer.update([KING], [{ x0: 150, x1: 260, y0: 0, y1: 90 }]);
     expect(layer.placed(7)!.side).toBe("left");
     expect((layer.root.children[0] as unknown as HTMLElement).dataset.side).toBe("left");
+  });
+});
+
+describe("bigger text in Settings", () => {
+  it("makes the plate and its number grow by the same step, and it is placed with its new size", () => {
+    expect(hpPlateWidthPx(4, false, 1.3)).toBeCloseTo(hpPlateWidthPx(4, false) * 1.3);
+    expect(hpPlateHeightPx(1.3)).toBeCloseTo(HP_PLATE_PX * 1.3);
+    expect(hpPlateHeightPx()).toBe(HP_PLATE_PX);
+    const { box, side } = placeHpPlate(KING, [], 0, false, 1.3);
+    expect(side).toBe("above");
+    expect(box.y1 - box.y0).toBeCloseTo(HP_PLATE_PX * 1.3);
+    expect(box.x1 - box.x0).toBeCloseTo(hpPlateWidthPx(4, false, 1.3));
+    expect(box.y1).toBe(KING.top - HP_PLATE_GAP_PX);
+    // A chip that leaves room for a normal plate above the bar, but not a bigger one: the bigger plate goes beside it.
+    const chip: PxBox = { x0: 0, x1: 400, y0: 0, y1: KING.top - HP_PLATE_GAP_PX - HP_PLATE_PX - HP_PLATE_CLEAR_PX - 1 };
+    expect(placeHpPlate(KING, [chip], 0, false).side).toBe("above");
+    expect(placeHpPlate(KING, [chip], 0, false, 1.3).side).toBe("left");
+  });
+
+  it("the layer sizes and places a plate again when the text size changes, and only then", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    // The scene hands the same obstacle list until the scoreboard moves.
+    const none: PxBox[] = [];
+    layer.update([KING], none);
+    const el = layer.root.children[0] as unknown as HTMLElement;
+    expect(el.style.width).toBe(`${hpPlateWidthPx(4)}px`);
+    const small = layer.placed(7)!.box;
+    layer.update([KING], none, 1.3);
+    expect(el.style.width).toBe(`${hpPlateWidthPx(4, ARABIC, 1.3)}px`);
+    const big = layer.placed(7)!.box;
+    expect(big.y1 - big.y0).toBeCloseTo(HP_PLATE_PX * 1.3);
+    expect(big.y0).toBeLessThan(small.y0);
+    // The same text size and a still board: it is not placed again.
+    layer.update([KING], none, 1.3);
+    expect(layer.placed(7)!.box).toBe(big);
+    // Back to normal text: back to the normal plate.
+    layer.update([KING], none, 1);
+    expect(el.style.width).toBe(`${hpPlateWidthPx(4)}px`);
+    expect(layer.placed(7)!.box).toEqual(small);
+    expect(layer.label(7)).toBe(hpPlateLabel(4008));
   });
 });
