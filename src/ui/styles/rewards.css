@@ -46,8 +46,8 @@
   text-align: center;
 }
 .rw-note--tight {
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
 }
 .rw-chips {
   display: flex;

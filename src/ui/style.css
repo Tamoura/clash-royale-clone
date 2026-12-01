@@ -2000,11 +2000,10 @@ button.card.ready-pop {
   border-radius: 8px;
   background: #1a2740;
 }
+/* Says how to go on, readable and still (no faint blinking line). */
 .arena-up-hint {
   margin-top: 12px;
-  font-size: var(--fs-xs);
-  opacity: 0.7;
-  animation: elixirPulse 1.6s ease-in-out infinite;
+  font-size: var(--fs-md);
 }
 
 
