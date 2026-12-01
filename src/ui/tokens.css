@@ -216,6 +216,8 @@
     -1.5px -1.5px 0 #1a1030, 1.5px -1.5px 0 #1a1030,
     -1.5px 1.5px 0 #1a1030, 1.5px 1.5px 0 #1a1030,
     0 3px 0 #1a1030;
+  /* Outlined numbers (styles/numbers.css): the same outline in Classic. */
+  --cr-outline-num: var(--cr-outline);
 }
 
 /* ── Islamic edition: teal chrome, gold accents, untracked Arabic ── */
@@ -236,6 +238,12 @@
   --danger: #f05252;
   --scrim: rgba(2, 14, 18, 0.64);
   --tracking: 0;
+  /* The Arabic-Indic zero (٠) is a dot: the heavy outline and drop merged
+     "٣٬٠٠٠" into one blob, so numbers get a 1 px ring and a short drop. */
+  --cr-outline-num:
+    -1px 0 0 #1a1030, 1px 0 0 #1a1030,
+    0 -1px 0 #1a1030, 0 1px 0 #1a1030,
+    0 2px 0 #1a1030;
 }
 
 /* ── Keyboard focus ring — visible only during keyboard navigation ── */

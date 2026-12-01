@@ -8,6 +8,7 @@ import "@fontsource/lilita-one/400.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-700.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-800.css";
 import "./ui/style.css";
+import "./ui/styles/numbers.css";
 import { icon } from "./ui/icons";
 
 // Warm the display face now so the first in-battle canvas labels (HP
