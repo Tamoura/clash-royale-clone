@@ -4,6 +4,7 @@ import { getCard, type CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
 import { getPrefs, onPrefs, setPrefs, type Prefs } from "../ui/prefs";
 import {
+  FINAL_LAYER,
   HUSH_LEVEL,
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
@@ -13,6 +14,7 @@ import {
   TRACKS,
   compileTrack,
   dueSteps,
+  finalLayerNote,
   hushedLayers,
   layersAt,
   lookaheadFor,
@@ -26,6 +28,7 @@ import {
   type Note,
   type TrackId,
 } from "./music";
+import { PHASE_SOUNDS, type PhaseSoundId } from "./phaseSounds";
 
 export type { Intensity, MusicId } from "./music";
 
@@ -260,6 +263,10 @@ export class SoundEngine {
   /** Drum strokes booked by the music scheduler (a test/debug counter). */
   drumHits = 0;
   private hushOn = false;
+  /** The final ten seconds' ostinato is playing (setFinalSeconds). */
+  private finalOn = false;
+  /** Seconds the next result jingle waits (the time-up stroke sounds first). */
+  private jingleDelay = 0;
 
   constructor(opts: { edition?: Edition } = {}) {
     this.edition = opts.edition ?? (ARABIC ? "arabic" : "classic");
@@ -449,6 +456,20 @@ export class SoundEngine {
     this.intensity = level;
   }
 
+  /** True while the final ten seconds' ostinato plays over the battle track. */
+  get finalSeconds(): boolean {
+    return this.finalOn;
+  }
+
+  /**
+   * The last ten seconds of the clock (music.ts FINAL_LAYER): a gentle
+   * plucked ostinato joins the battle track from its next step, and leaves
+   * when the clock is no longer in its last seconds.
+   */
+  setFinalSeconds(on: boolean): void {
+    this.finalOn = on;
+  }
+
   /** True while the battle track plays only its quiet bed (see setHushed). */
   get hushed(): boolean {
     return this.hushOn;
@@ -555,6 +576,10 @@ export class SoundEngine {
     if (ev.hat && layers.hats) {
       if (ev.hat !== "+") this.hat(t, 1, out);
       if (ev.hat !== "x") this.hat(t + sec / 2, 0.7, out);
+    }
+    if (this.finalOn) {
+      const n = finalLayerNote(def, this.edition, step);
+      if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
     }
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
@@ -1171,6 +1196,52 @@ export class SoundEngine {
     this.duckFor(0.6 + count * 0.12);
   }
 
+  /**
+   * A match phase begins (phaseSounds.ts): the last minute's light, bright
+   * run, or overtime's drum roll into a low horn call (with the crowd's
+   * claps in the Golden Age). Each in the edition's own instruments.
+   */
+  phaseCall(kind: "double" | "overtime"): void {
+    this.playPhaseSound(kind);
+  }
+
+  /**
+   * The clock ran out and the match is over (not into overtime): one soft
+   * low stroke under a calm fifth. The result jingle that follows waits for it.
+   */
+  timeUp(): void {
+    this.playPhaseSound("timeUp");
+    this.jingleDelay = 0.55;
+  }
+
+  private playPhaseSound(id: PhaseSoundId): void {
+    const ctx = this.ensure();
+    const out = this.sfxBus;
+    if (!ctx || !out || this.sfxOff()) return;
+    const s = PHASE_SOUNDS[id][this.edition];
+    const arabic = this.edition === "arabic";
+    const t0 = ctx.currentTime + 0.03;
+    if (s.roll) {
+      const v = LAYER.drum * s.roll.level;
+      if (arabic) this.rollSkin(t0, s.roll.len, s.roll.strokes, v, 360, 240, out);
+      else this.rollNoise(t0, s.roll.len, s.roll.strokes, v, 2000, 0.7, out);
+    }
+    if (s.boom) this.drum(arabic ? "U" : "B", t0 + s.boom.at, out, s.boom.level, 0.25);
+    for (const n of s.notes) {
+      if (n.voice === "bell") this.toneAt(t0 + n.at, n.freq, n.dur, { type: "triangle", vol: n.level, out, attack: 0.005 });
+      else this.voice(n.voice, n.freq, t0 + n.at, n.dur, n.level, out);
+    }
+    for (const t of s.jingles ?? []) this.hat(t0 + t, 1.6, out);
+    for (const t of s.claps ?? []) this.clap(t0 + t, out);
+    this.duckFor(s.duck);
+  }
+
+  /** One hand clap: two quick bursts of filtered noise. */
+  private clap(t: number, out: AudioNode): void {
+    this.noiseAt(t, 0.03, { vol: 0.13, type: "bandpass", freq: 1400, q: 0.9, out });
+    this.noiseAt(t + 0.012, 0.05, { vol: 0.09, type: "bandpass", freq: 1900, q: 1.1, out });
+  }
+
   /** Flat denial buzz for an invalid play. */
   error(): void {
     if (this.throttled("error", 200)) return;
@@ -1255,6 +1326,9 @@ export class SoundEngine {
   private jingle(kind: "win" | "lose" | "draw"): void {
     this.playMusic("none");
     const arabic = this.edition === "arabic";
+    // After the clock ran out, the time-up stroke sounds first (timeUp).
+    const wait = this.jingleDelay;
+    this.jingleDelay = 0;
     const seqs = {
       // Classic: a major fanfare. Islamic: the same shape in Hijaz.
       win: arabic ? [294, 311, 370, 440, 587, 440, 587] : [523, 659, 784, 1047, 784, 1047],
@@ -1266,10 +1340,10 @@ export class SoundEngine {
       this.tone(f, i === seq.length - 1 ? 0.5 : 0.22, {
         type: i % 2 ? "triangle" : "square",
         vol: 0.15,
-        delay: i * 0.16,
+        delay: wait + i * 0.16,
       }),
     );
-    if (kind === "lose") this.tone(131, 0.9, { type: "sawtooth", slideTo: 98, vol: 0.12, delay: 0.5 });
+    if (kind === "lose") this.tone(131, 0.9, { type: "sawtooth", slideTo: 98, vol: 0.12, delay: wait + 0.5 });
     if (kind !== "draw") this.crowd(kind === "win");
   }
 

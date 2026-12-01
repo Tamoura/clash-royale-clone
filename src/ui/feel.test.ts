@@ -25,7 +25,8 @@ describe("haptic patterns", () => {
       deploy: 12,
       invalid: [18, 40, 18],
       towerHit: 8,
-      towerDown: [40, 60, 80],
+      towerTaken: [18, 45, 26, 45, 34],
+      towerLost: [36],
       king: [30, 30, 30],
       victory: [20, 40, 20, 40, 60],
       defeat: [60],
@@ -39,6 +40,16 @@ describe("haptic patterns", () => {
       for (const ms of parts) expect(ms).toBeGreaterThan(0);
       expect(parts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(200);
     }
+  });
+
+  it("tells taking a tower from losing one: a rising triple pulse, one soft thud", () => {
+    const taken = BUZZ_PATTERNS.towerTaken as readonly number[];
+    const pulses = taken.filter((_, i) => i % 2 === 0);
+    expect(pulses).toHaveLength(3);
+    for (let i = 1; i < pulses.length; i++) expect(pulses[i]).toBeGreaterThan(pulses[i - 1]);
+    // One pulse, short and softer than the old three-beat tower buzz.
+    expect(BUZZ_PATTERNS.towerLost).toEqual([36]);
+    expect(Math.max(...(BUZZ_PATTERNS.towerLost as readonly number[]))).toBeLessThan(40);
   });
 
   it("hands out copies, so callers cannot mutate the table", () => {
@@ -69,8 +80,8 @@ describe("buzz()", () => {
   it("vibrates with the kind's pattern", async () => {
     const vibrate = vi.fn(() => true);
     const { feel } = await fresh({ vibrate });
-    expect(feel.buzz("towerDown")).toBe(true);
-    expect(vibrate).toHaveBeenCalledWith([40, 60, 80]);
+    expect(feel.buzz("towerTaken")).toBe(true);
+    expect(vibrate).toHaveBeenCalledWith([18, 45, 26, 45, 34]);
     expect(feel.canBuzz()).toBe(true);
   });
 
