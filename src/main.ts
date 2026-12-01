@@ -271,9 +271,10 @@ function triggerAbility(): void {
   // Online, the ability rides the next lockstep frame so both peers fire it on the same tick.
   const online = onlineSession();
   if (online ? !online.queueAbility() : !useAbility(battle, localSide())) {
-    // Not charged yet: shake KING and say how long (never the elixir bar).
+    // Not charged yet: shake KING and say how long (never the elixir bar),
+    // with the King's own gentle tick.
     hud.flashError("ability");
-    audio.error();
+    audio.kingNotReady();
     return;
   }
   if (recording && mode() === "solo") recording.abilityUses.push(soloTick);
@@ -1301,7 +1302,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
         if (queued === "no-elixir") {
           emit("input", { kind: "invalid", cardId: selectedCard });
           hud.flashError("elixir");
-          audio.error();
+          audio.notEnoughSparks();
         }
         return;
       }
@@ -1327,17 +1328,19 @@ function tryDeployAt(clientX: number, clientY: number): void {
       return;
     }
   }
-  // Tell the player why the play was refused.
+  // Tell the player why the play was refused, each reason with its own
+  // soft sound (never a buzzer): the Sparks bar pulses with a two-note
+  // "not yet", a bad spot flashes red with a soft thud.
   if (verdict === "no-elixir" || verdict === "bad-spot") {
     emit("input", { kind: "invalid", cardId: selectedCard });
   }
   if (verdict === "no-elixir") {
     hud.flashError("elixir");
-    audio.error();
+    audio.notEnoughSparks();
   } else if (verdict === "bad-spot") {
     // The answer is on the field, not in the hand: say why at the finger,
     // flash the region the words mean, and drop the ghost there and then.
-    audio.error();
+    audio.cantPlaceHere();
     const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y);
     if (why) {
       scene.badSpotPulse(pos.x, pos.y);

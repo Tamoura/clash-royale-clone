@@ -67,14 +67,19 @@ class FakeSource extends FakeNode {
   detune = new FakeParam(0);
   buffer: unknown = null;
   startedAt = -1;
+  /** When it ends: an oscillator's stop(), or a buffer's start(t, offset, span). */
+  endsAt = Infinity;
   constructor(private ctx: FakeAudioContext) {
     super();
   }
-  start(t = 0) {
+  start(t = 0, _offset = 0, span?: number) {
     this.startedAt = t;
+    if (span !== undefined) this.endsAt = t + span;
     this.ctx.started.push(this);
   }
-  stop() {}
+  stop(t?: number) {
+    if (t !== undefined) this.endsAt = t;
+  }
   setPeriodicWave() {
     this.type = "custom";
   }
@@ -949,5 +954,89 @@ describe("one-shots", () => {
     expect(rarityTier("epic")).toBe(2);
     expect(rarityTier("legendary")).toBe(3);
     expect(deployPitch(7)).toBeLessThan(deployPitch(3));
+  });
+});
+
+describe("the three 'not yet' cues", () => {
+  type Cue = "notEnoughSparks" | "cantPlaceHere" | "kingNotReady";
+  const CUES: Cue[] = ["notEnoughSparks", "cantPlaceHere", "kingNotReady"];
+
+  /** What one cue starts: its oscillators (wave, pitches) and its noise bursts (filter centre). */
+  async function play(cue: Cue | "error", store = memoryStorage()) {
+    const { sound } = await load(store);
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    ctx.currentTime = 1;
+    const before = ctx.started.length;
+    engine[cue]();
+    const parts = ctx.started.slice(before);
+    const osc = parts
+      .filter((p) => p.buffer === null)
+      .map((p) => ({ type: p.type, freqs: p.frequency.events.map((e) => e.v), start: p.startedAt, end: p.endsAt }));
+    const noise = parts
+      .filter((p) => p.buffer !== null)
+      .map((p) => ({ centre: (p.out[0] as unknown as { frequency: FakeParam }).frequency.value, start: p.startedAt, end: p.endsAt }));
+    return { engine, ctx, osc, noise, all: parts };
+  }
+
+  it("are never a buzzer: only sine and triangle waves", async () => {
+    for (const cue of CUES) {
+      const { osc } = await play(cue);
+      expect(osc.length, cue).toBeGreaterThan(0);
+      for (const o of osc) expect(["sine", "triangle"], cue).toContain(o.type);
+    }
+  });
+
+  it("are short and low", async () => {
+    for (const cue of CUES) {
+      const { all, osc, noise } = await play(cue);
+      const first = Math.min(...all.map((p) => p.startedAt));
+      const last = Math.max(...all.map((p) => p.endsAt));
+      expect(last - first, cue).toBeLessThanOrEqual(0.3);
+      for (const o of osc) expect(Math.max(...o.freqs), cue).toBeLessThanOrEqual(600);
+      for (const n of noise) expect(n.centre, cue).toBeLessThanOrEqual(1500);
+    }
+  });
+
+  it("each has a part a phone speaker can play (250 Hz and up the whole time)", async () => {
+    for (const cue of CUES) {
+      const { osc } = await play(cue);
+      expect(osc.some((o) => Math.min(...o.freqs) >= 250), cue).toBe(true);
+    }
+  });
+
+  it("sound different from each other, so the sound says why", async () => {
+    const shape = async (cue: Cue): Promise<string> => {
+      const { osc, noise } = await play(cue);
+      return JSON.stringify({ osc: osc.map((o) => [o.type, o.freqs[0]]), noise: noise.length });
+    };
+    const shapes = await Promise.all(CUES.map(shape));
+    expect(new Set(shapes).size).toBe(3);
+    // "Not yet" is two notes, falling; the thud is one low body; the tick one short note.
+    const notYet = (await play("notEnoughSparks")).osc;
+    expect(notYet).toHaveLength(2);
+    expect(notYet[0].start).toBeLessThan(notYet[1].start);
+    expect(notYet[1].freqs[0]).toBeLessThan(notYet[0].freqs[0]);
+    const tick = (await play("kingNotReady")).osc;
+    expect(tick).toHaveLength(1);
+    expect(tick[0].end - tick[0].start).toBeLessThanOrEqual(0.1);
+  });
+
+  it("error() plays the soft not-yet now, never the old square-and-sawtooth buzz", async () => {
+    const { osc } = await play("error");
+    expect(osc.map((o) => o.type)).toEqual(["triangle", "triangle"]);
+  });
+
+  it("a quick double tap plays each cue once, and muted plays nothing", async () => {
+    for (const cue of CUES) {
+      const { engine, ctx, all } = await play(cue);
+      const n = ctx.started.length;
+      engine[cue]();
+      expect(ctx.started.length, cue).toBe(n);
+      expect(all.length).toBeGreaterThan(0);
+    }
+    const quiet = await play("notEnoughSparks", memoryStorage({ "cr-clone-settings": JSON.stringify({ muted: true }) }));
+    expect(quiet.all).toHaveLength(0);
   });
 });

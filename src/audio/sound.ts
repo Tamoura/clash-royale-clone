@@ -1171,11 +1171,36 @@ export class SoundEngine {
     this.duckFor(0.6 + count * 0.12);
   }
 
-  /** Flat denial buzz for an invalid play. */
+  // ---- "Not yet": three soft cues, one per reason a play waits -------------
+  // Each says why while the kid watches the board, and none is a buzzer:
+  // only sine and triangle waves, short and low, and every cue has a part
+  // inside a phone speaker's range (about 250 Hz up), so it is heard there.
+
+  /** Not enough Sparks yet: a low, soft two-note "not yet" (the Sparks bar pulses with it). */
+  notEnoughSparks(): void {
+    if (this.throttled("not-yet", 220)) return;
+    this.tone(392, 0.1, { type: "triangle", vol: 0.1 });
+    this.tone(330, 0.14, { type: "triangle", vol: 0.09, delay: 0.11 });
+  }
+
+  /** Can't place here: a soft thud (the spot flashes red with it). */
+  cantPlaceHere(): void {
+    if (this.throttled("not-here", 220)) return;
+    this.tone(260, 0.11, { type: "sine", slideTo: 170, vol: 0.13 });
+    this.tone(300, 0.07, { type: "triangle", slideTo: 260, vol: 0.05 });
+    this.noise(0.06, { vol: 0.05, type: "bandpass", filterFreq: 500, q: 1.4 });
+  }
+
+  /** The King is not ready yet: a gentle wooden tick (the KING ring shakes with it). */
+  kingNotReady(): void {
+    if (this.throttled("king-wait", 220)) return;
+    this.tone(587, 0.05, { type: "triangle", vol: 0.1 });
+    this.noise(0.025, { vol: 0.03, type: "bandpass", filterFreq: 1400, q: 4 });
+  }
+
+  /** A refused play that does not say why: the soft "not yet" (never the old buzzer). */
   error(): void {
-    if (this.throttled("error", 200)) return;
-    this.tone(160, 0.12, { type: "square", slideTo: 110, vol: 0.12 });
-    this.tone(120, 0.14, { type: "sawtooth", slideTo: 90, vol: 0.09, delay: 0.02 });
+    this.notEnoughSparks();
   }
 
   /** Soft drip when elixir sits at max and starts leaking. */
