@@ -7,6 +7,7 @@ import {
   TowerDamageTracker,
   buildResultStats,
   hudModel,
+  HELD_ON_CHEER_SECONDS,
   lossCheer,
   lossTip,
   mergeTimeline,
@@ -531,8 +532,9 @@ describe("lossCheer: one thing that went well, after a loss", () => {
 
   it("a survive challenge says how long the towers held", () => {
     expect(lossCheer(base(), "player", 0, 1, 38.6)).toBe(tr(`You held on for ${fmtTime(38)}!`, `صمدت مدة ${fmtTime(38)}!`));
-    // Under a second: the usual line.
-    expect(lossCheer(base(), "player", 0, 1, 0.4)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
+    // A quick exit (under ten seconds) gets the usual line instead.
+    expect(HELD_ON_CHEER_SECONDS).toBe(10);
+    expect(lossCheer(base(), "player", 0, 1, 5)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
   });
 
   it("nothing played: a King tower still standing, else a kind word", () => {

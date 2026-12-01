@@ -664,15 +664,19 @@ export function mergeTimeline(entries: readonly TimelineEntry[]): TimelineLine[]
 
 // ---- After a loss: one thing that went well ---------------------------------
 
+/** A survive challenge's "You held on for 0:38!" needs at least this long (a quick exit gets another line). */
+export const HELD_ON_CHEER_SECONDS = 10;
+
 /**
  * The one positive line under "Good try!": the best thing that really
  * happened, in this order: crowns taken; damage done to their towers; the
  * card that did the most damage; a King tower still standing; and, when
  * nothing else fits (a match left before any card was played), a kind word.
- * A survive challenge (`heldFor`: the seconds the towers held) says how long.
+ * A survive challenge (`heldFor`: the seconds the towers held, at least
+ * HELD_ON_CHEER_SECONDS) says how long.
  */
 export function lossCheer(stats: ResultStats, side: Side, myCrowns: number, theirCrowns: number, heldFor?: number): string {
-  if (heldFor !== undefined && heldFor >= 1) {
+  if (heldFor !== undefined && heldFor >= HELD_ON_CHEER_SECONDS) {
     const t = fmtTime(Math.floor(heldFor));
     return tr(`You held on for ${t}!`, `صمدت مدة ${t}!`);
   }
