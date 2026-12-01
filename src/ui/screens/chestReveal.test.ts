@@ -128,7 +128,7 @@ describe("chest reveal: the deck is safe from tap-through", () => {
     // The new card says where adding it lives.
     const { summary, ok, add, offer } = summaryParts(root);
     expect(ok.textContent).toBe(uiTr("Collect", "استلام"));
-    expect(add.textContent).toBe(uiTr("Add to deck", "أضف إلى المجموعة"));
+    expect(add.textContent).toBe(uiTr("Add to deck", "أضف إلى التشكيلة"));
     // Collect sits where the taps landed; the offer comes after it, below.
     expect(summary.children.indexOf(offer)).toBeGreaterThan(summary.children.indexOf(ok));
     expect(doc.activeElement).toBe(ok);
@@ -143,7 +143,7 @@ describe("chest reveal: the deck is safe from tap-through", () => {
       root.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 1 }));
       root.dispatchEvent(new FakeEvent("pointerup", { pointerId: 1 }));
     }
-    expect(line).toBe(uiTr("You can add it to your deck at the end.", "يمكنك إضافتها إلى مجموعتك في النهاية."));
+    expect(line).toBe(uiTr("You can add it to your deck at the end.", "يمكنك إضافتها إلى تشكيلتك في النهاية."));
   });
 
   it("tapping on through the summary keeps the deck: Collect closes, nothing is swapped", async () => {
@@ -236,7 +236,7 @@ describe("chest reveal: the deck is safe from tap-through", () => {
     expect(saves).toEqual([next]);
     const name = cardDisplayName("archers");
     expect(root.querySelector(".rw-summary__offer")!.textContent).toBe(
-      uiTr(`Added to your deck! ${name} is still in your cards.`, `أضيفت إلى مجموعتك! وما زالت بطاقة ${name} معك.`),
+      uiTr(`Added to your deck! ${name} is still in your cards.`, `أضيفت إلى تشكيلتك! وما زالت بطاقة ${name} معك.`),
     );
   });
 

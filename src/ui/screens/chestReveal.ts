@@ -332,7 +332,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
         // No button here: this is where "tap to continue" taps land.
         if (!meta.playerDeck.includes(item.id)) {
           info.appendChild(
-            el("div", "rw-card__later", tr("You can add it to your deck at the end.", "يمكنك إضافتها إلى مجموعتك في النهاية.")),
+            el("div", "rw-card__later", tr("You can add it to your deck at the end.", "يمكنك إضافتها إلى تشكيلتك في النهاية.")),
           );
         }
       } else {
@@ -376,7 +376,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
   const addToDeckOffer = (id: CardId): HTMLElement => {
     const box = el("div", "rw-summary__offer");
     if (meta.playerDeck.includes(id)) {
-      box.appendChild(el("div", "rw-card__indeck", tr("In your deck", "في مجموعتك")));
+      box.appendChild(el("div", "rw-card__indeck", tr("In your deck", "في تشكيلتك")));
       return box;
     }
     const shownAt = performance.now();
@@ -388,7 +388,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     const btn = button({
       variant: "secondary",
       icon: "cards",
-      label: tr("Add to deck", "أضف إلى المجموعة"),
+      label: tr("Add to deck", "أضف إلى التشكيلة"),
       onClick: () => {
         if (busy || performance.now() - shownAt < STRIP_ARM_MS) return;
         if (meta.playerDeck.includes(id)) return;
@@ -396,7 +396,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
         if (roomy) {
           meta.playerDeck = roomy;
           ctx.persistProfile();
-          done(tr("Added to your deck", "أضيفت إلى مجموعتك"));
+          done(tr("Added to your deck", "أضيفت إلى تشكيلتك"));
           return;
         }
         busy = true;
@@ -411,7 +411,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
           done(
             tr(
               `Added to your deck! ${cardDisplayName(out)} is still in your cards.`,
-              `أضيفت إلى مجموعتك! وما زالت بطاقة ${cardDisplayName(out)} معك.`,
+              `أضيفت إلى تشكيلتك! وما زالت بطاقة ${cardDisplayName(out)} معك.`,
             ),
           );
         });
@@ -419,7 +419,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     });
     btn.classList.add("rw-card__add");
     box.append(
-      el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في مجموعتك؟`)),
+      el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في تشكيلتك؟`)),
       btn,
     );
     return box;

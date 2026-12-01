@@ -21,7 +21,7 @@ export function openCollection(ctx: AppCtx): void {
   const draw = (): void => {
     mountSubscreen(ctx, {
       id: "collection",
-      title: ctx.tr("Collection", "المجموعة"),
+      title: ctx.tr("Collection", "كل بطاقاتي"),
       build: (body) => buildCollectionGroups(ctx, body, draw),
     });
   };
@@ -73,7 +73,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
   if (p.owned) {
     const lvl = document.createElement("span");
     lvl.className = "v2-tile-level";
-    lvl.textContent = state === "max" ? tr("MAX", "الأقصى") : tr(`Lv ${fmtNum(p.level)}`, `م ${fmtNum(p.level)}`);
+    lvl.textContent = state === "max" ? tr("MAX", "الأقصى") : tr(`Lv ${fmtNum(p.level)}`, `مستوى\u00a0${fmtNum(p.level)}`);
     b.appendChild(lvl);
     const bar = document.createElement("span");
     bar.className = "v2-tile-shards";

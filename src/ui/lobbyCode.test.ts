@@ -25,6 +25,33 @@ describe("lobby code sanitizer", () => {
     for (const w of CODE_WORDS) expect(sanitizeCode(w.toLowerCase())).toBe(w);
   });
 
+  it("reads Arabic-Indic and Eastern Arabic digits as the code's digits", () => {
+    expect(sanitizeCode("LION٤٩٨")).toBe("LION498");
+    expect(sanitizeCode("lion ٠٤٢")).toBe("LION042");
+    expect(sanitizeCode("LION۴۹۸")).toBe("LION498"); // Persian/Urdu keyboards
+    expect(sanitizeCode("carp-٨٦")).toBe("CARP86");
+    expect(sanitizeCode("LION4٩8")).toBe("LION498"); // mixed keyboards
+    expect(cleanCode("WASP٩٤")).toBe("WASP94");
+    expect(cleanCode("?join=LION٤٩٨".slice(6))).toBe("LION498");
+    // Every digit maps to its own value, and nothing else changes.
+    for (let d = 0; d <= 9; d++) {
+      expect(normalizeCode(`FOX${String.fromCharCode(0x0660 + d)}`)).toBe(`FOX${d}`);
+      expect(normalizeCode(`FOX${String.fromCharCode(0x06f0 + d)}`)).toBe(`FOX${d}`);
+    }
+    // Arabic letters are still not code characters (the word list is Latin).
+    expect(sanitizeCode("أسد٤٩٨")).toBe("498");
+  });
+
+  it("an Arabic-digit code joins the same room as the Latin one (the relay sees one code)", () => {
+    const gen = makeCodeGen(mulberry32(11));
+    for (let i = 0; i < 200; i++) {
+      const c = gen();
+      const arabic = c.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+      expect(cleanCode(arabic)).toBe(c);
+      expect(CODE_PATTERN.test(cleanCode(arabic)!)).toBe(true);
+    }
+  });
+
   it("leaves codes without a word alone (base32 has no O or I anyway)", () => {
     expect(sanitizeCode("7kq-2mx")).toBe("7KQ2MX");
     expect(sanitizeCode("r00io")).toBe("R00IO");

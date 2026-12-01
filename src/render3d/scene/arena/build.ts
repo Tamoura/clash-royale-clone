@@ -88,8 +88,39 @@ export function crescentFinial(s: number): THREE.Group {
   return g;
 }
 
-/** An onion dome on a stone drum, crowned with a crescent finial. */
-export function onionDome(r: number, color: number): THREE.Group {
+/**
+ * A brass ball-and-spear finial: the top of every dome on a tower that is
+ * smashed in battle (no religious sign is broken in play). It reaches
+ * exactly as high as the crescent finial (1.75 s), so plates and framing
+ * keep their measure, and costs fewer triangles (a ball, a bead and an
+ * eight-sided spear: 132, against 200 for the ball and crescent as the
+ * keep builds them).
+ */
+export function brassFinial(s: number): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "brass-finial";
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(s * 0.3, 8, 6), toon(THEME.gold));
+  ball.castShadow = true;
+  g.add(ball);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(s * 0.14, 6, 4), toon(THEME.goldLight));
+  bead.position.y = s * 0.38;
+  g.add(bead);
+  const spear = new THREE.Mesh(new THREE.ConeGeometry(s * 0.15, s * 1.25, 8), toon(THEME.goldLight));
+  spear.position.y = s * 0.5 + s * 0.625;
+  spear.castShadow = true;
+  g.add(spear);
+  return g;
+}
+
+/** Makes a finial `s` tall-units in size (crescentFinial, brassFinial). */
+export type FinialMaker = (s: number) => THREE.Group;
+
+/**
+ * An onion dome on a stone drum, crowned with a finial: the crescent on the
+ * arena's fixed ornaments (bridge posts), the brass spear on towers that
+ * break (see `towerDome`). Children: drum, bulb, tip, finial group.
+ */
+export function onionDome(r: number, color: number, finial: FinialMaker = crescentFinial): THREE.Group {
   const g = new THREE.Group();
   const drum = new THREE.Mesh(
     new THREE.CylinderGeometry(r * 0.92, r * 1.02, r * 0.5, 12),
@@ -106,10 +137,15 @@ export function onionDome(r: number, color: number): THREE.Group {
   const tip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.34, r * 0.7, 12), toon(color));
   tip.position.y = r * 0.5 + r * 1.6;
   g.add(tip);
-  const fin = crescentFinial(r * 0.9);
+  const fin = finial(r * 0.9);
   fin.position.y = r * 0.5 + r * 1.95;
   g.add(fin);
   return g;
+}
+
+/** The dome on a Golden Age tower (side towers and the king's): brass tops, never a crescent. */
+export function towerDome(r: number, color: number): THREE.Group {
+  return onionDome(r, color, brassFinial);
 }
 
 /** An ornate fanoos lantern: gold cage around a warm glow, capped + ringed. */
@@ -438,8 +474,8 @@ export function rosetteShapes(): THREE.Shape[] {
 /**
  * Flat ten-fold geometric rosette (zellige / shamsa style) inlaid in the
  * Golden Age floor, where the crescent used to be: troops walk here, so the
- * floor carries ornament, not a religious symbol (the dome finials keep
- * their crescents). Small and at a quarter of the emblem's contrast (art
+ * floor carries ornament, not a religious symbol (the towers' domes carry
+ * brass tops for the same reason). Small and at a quarter of the emblem's contrast (art
  * bible section 3), a hint in the paving that never competes with the units.
  * One flat toon mesh, so it merges into the static batch like before.
  */

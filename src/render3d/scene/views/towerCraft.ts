@@ -837,8 +837,7 @@ function horseshoe(w: number, h: number, inset = 0): THREE.Shape {
 /**
  * A borrowed part at the keep's tessellation: spheres at most 12 x 10 (a
  * dome bulb stays smooth, with at least 12 segments round) and tori at
- * most 5 x 12 (crescent finials), so 26 onion domes fit the six-tower
- * budget. Shapes, sizes and placement are the maker's own.
+ * most 5 x 12, so 26 onion domes fit the six-tower budget. Shapes, sizes and placement are the maker's own.
  */
 function lighten(g: THREE.BufferGeometry): THREE.BufferGeometry {
   if (g.type === "SphereGeometry") {
@@ -900,13 +899,13 @@ export interface KeepSpec2 {
   gun: boolean;
   flair: TowerFlair;
   style: TowerStyle;
-  /** Golden Age dome maker (arena/build.ts onionDome: drum, bulb, tip, crescent finial). */
+  /** Golden Age dome maker (arena/build.ts towerDome: drum, bulb, tip, brass finial). */
   dome?: DomeFactory;
   /** Head-top height of the crew (local units), to size the king's canopy; CREW_SLOT when unknown. */
   crewHeight?: number;
 }
 
-/** Makes an onion dome group (children: drum, bulb, tip, finial ball, crescent). */
+/** Makes an onion dome group (children: drum, bulb, tip, finial group). */
 export type DomeFactory = (r: number, color: number) => THREE.Object3D;
 
 export interface KeepBuild {
@@ -1454,13 +1453,14 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
   return finish(c, spec, { crew, tops, chips, smoke });
 }
 
-/** The qubba's crescent finial, scaled down from onionDome's (the turret domes keep theirs whole). */
+/** The qubba's finial, scaled down from the dome maker's (the turret domes keep theirs whole). */
 const QUBBA_FINIAL = 0.45;
 
 /**
  * Height of an onionDome(r) placed at (dome base - r/2), in r above the
- * base, to the top of its crescent: the finial group sits at 2.45 r and its
- * crescent reaches 1.575 r above that (times the finial's scale).
+ * base, to the top of its finial: the finial group sits at 2.45 r and
+ * reaches 1.575 r above that (times the finial's scale). The brass spear
+ * reaches exactly as high as the crescent it replaced.
  */
 function domeTop(finial = 1): number {
   return 1.95 + 1.575 * finial;
@@ -1480,7 +1480,7 @@ function buildCanopy(c: Ctx, at: THREE.Vector3, golden: boolean): YZ[] {
   if (golden) {
     // A domed qubba, kept low so the far king's HP plate fits over it on a
     // phone: a short zellige drum on the posts under a team onion dome with
-    // a smaller crescent than the turrets'.
+    // a smaller brass top than the turrets'.
     const drumH = 0.1;
     s.add(frustum(pr + 0.06, pr + 0.06, eave, eave + drumH, 0, true), 0xffffff, at.x, 0, at.z, 0, () => 1, { tex: KEEP_TEX.band, uv: [3, 1] });
     const dr = pr + 0.01;
@@ -1732,7 +1732,8 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
   s.box(dw + 0.34, 0.1, 0.22, stoneLt, 0, 0.55, camSide * (hwAt(0.5) + 0.12));
   s.box(dw + 0.46, 0.1, 0.22, c.stone, 0, 0.45, camSide * (hwAt(0.4) + 0.26));
 
-  // Banner with a gold crescent (princess) or eight-point star (king).
+  // Banner: an eight-point star on the king's; the side towers' banners are
+  // plain team cloth (they are torn in battle, so they carry no sign).
   buildBanner(c, (ex, ey, ez, o) => {
     if (king) {
       for (const rot of [0, Math.PI / 4]) {
@@ -1741,10 +1742,6 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
         s.add(sq, GOLD, ex, ey, ez, 0, lit, o);
       }
       s.add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10).rotateX(Math.PI / 2), RUBY, ex, ey, ez + camSide * 0.02, 0, lit, o);
-    } else {
-      const cres = new THREE.TorusGeometry(0.11, 0.035, 6, 14, Math.PI * 1.35);
-      cres.rotateZ(Math.PI * 0.82);
-      s.add(cres, GOLD, ex, ey, ez, 0, lit, o);
     }
     if (flair.jewelCrest) s.add(new THREE.OctahedronGeometry(0.075), RUBY, ex, ey + 0.24, ez + camSide * 0.03, 0, lit, o);
   });
@@ -1780,7 +1777,7 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
       // Pointed-arch window on the outer face.
       const win = new THREE.ShapeGeometry(horseshoe(0.11, 0.24), 6);
       s.add(win, style.litWindows ? LIT_SLIT : SLIT, x, H + 0.08, z + sz * (tr + 0.004), sz > 0 ? 0 : Math.PI, () => 1, style.litWindows ? { glow: 0.55 } : {});
-      // The dome: onionDome's bulb and tip in the team colour, its crescent finial in gold.
+      // The dome: the maker's bulb and tip in the team colour, its brass finial in gold.
       const domeY = drumTop + 0.02;
       addObject(s, c.dome(dr, 0xffffff), x, domeY - dr * 0.5, z, 1, (i) =>
         i === 0 ? null : i === 1 || i === 2 ? { color: 0xffffff, opts: { team: 1, tex: KEEP_TEX.roof, ink: true, uv: [6, 3] } } : { color: i === 3 ? GOLD : flair.gildedFinials ? 0xffd34f : GOLD, opts: {}, shade: lit },

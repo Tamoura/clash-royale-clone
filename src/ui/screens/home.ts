@@ -28,7 +28,7 @@ import { isDailyDone } from "../../match/rewards";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC, EDITION_CHOSEN } from "../../render3d/theme";
 import { button, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
@@ -385,7 +385,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   tools.appendChild(
     button({ variant: "primary", icon: "pencil", label: tr("Edit", "تعديل"), onClick: () => ctx.openDeckPicker({ mode: "deck" }) }),
   );
-  const d = section(tr("Battle deck", "المجموعة القتالية"), tools);
+  const d = section(tr("Battle deck", "تشكيلة المعركة"), tools);
   d.el.classList.add("v2-deck");
   // Deck slots: the lit one is the deck the next battle uses.
   const slots = readSlots(ctx);
@@ -409,7 +409,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
       const empty = document.createElement("button");
       empty.type = "button";
       empty.className = "v2-tile is-empty";
-      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في المجموعة"));
+      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في التشكيلة"));
       empty.addEventListener("click", () => ctx.openDeckPicker({ mode: "deck" }));
       grid.appendChild(empty);
     }
@@ -505,13 +505,13 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     buy.type = "button";
     buy.className = "v2-buy";
     buy.innerHTML = `${icon("coin")}<span>${fmtNum(o.price)}</span>`;
-    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${fmtNum(o.missing)} شظايا مقابل ${fmtNum(o.price)} ذهب`));
+    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
     buy.disabled = meta.profile.gold < o.price;
     buy.addEventListener("click", async () => {
       if (o.price >= CONFIRM_GOLD) {
         const ok = await ask({
           title: tr("Craft shards?", "صنع الشظايا؟"),
-          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${fmtNum(o.missing)} شظايا.`),
+          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${countAr(o.missing, "shard", "acc")}.`),
           okLabel: tr("Craft", "اصنع"),
           cancelLabel: tr("Not now", "ليس الآن"),
         });
@@ -658,7 +658,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "draft",
       icon: "dice",
       title: tr("Draft", "الانتقاء"),
-      sub: tr("Pick a deck card by card", "اختر مجموعتك بطاقة بطاقة"),
+      sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",
       onTap: () => ctx.openDraft(),
     }),

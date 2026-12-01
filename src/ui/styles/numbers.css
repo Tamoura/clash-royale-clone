@@ -1,0 +1,24 @@
+/*
+ * Outlined numbers in the Golden Age. Its digits are Arabic-Indic, and the
+ * zero (٠) is a small dot: under the game's heavy outline (1.5 px each way
+ * and a 3 px drop) "٣٬٠٠٠" ran into one dark blob and read like letters.
+ * Every outlined number takes --cr-outline-num instead (a 1 px ring and a
+ * 2 px drop in the Golden Age, the usual outline in Classic) and a little
+ * space between its digits. The trophy bar on Home, the number a child
+ * checks after every match, is also a little bigger.
+ * src/ui/numbers.test.ts keeps this list and the screens in step.
+ */
+:root[data-edition="arabic"] :is(.home-road span, .v2-chip b, .v2-buy span, .v2-tile-level, .rw-bar__label, .v2-stat b) {
+  letter-spacing: 0.04em;
+  text-shadow: var(--cr-outline-num);
+}
+:root[data-edition="arabic"] :is(#topbar, #hud) :is(.hud-badge.text, .ptrophies, .crown-count, .clock-time, .card-cost, .elixir-num) {
+  letter-spacing: 0.04em;
+  text-shadow: var(--cr-outline-num);
+}
+:root[data-edition="arabic"] .v2-arena .home-road { height: 22px; }
+:root[data-edition="arabic"] .v2-arena .home-road span {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.06em;
+  line-height: 18px;
+}

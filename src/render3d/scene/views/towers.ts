@@ -60,7 +60,7 @@ import {
   type PlateSpot,
   type TowerEdition,
 } from "./towerStyles";
-import { onionDome } from "../arena/build";
+import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
@@ -326,7 +326,7 @@ export function buildTowerMesh(e: Entity): EntityView {
     gun: king || e.towerTroop === "cannoneer",
     flair: towerFlair(TOWER_FLAIR),
     style,
-    dome: onionDome,
+    dome: towerDome,
     crewHeight: crew.height,
   });
   root.add(keep.mesh);

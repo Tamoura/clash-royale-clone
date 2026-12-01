@@ -123,7 +123,7 @@ export function saveErrorText(reason: SaveError | "storage" | "no-backup" | "fil
         `هذا ليس رمز حفظ من ${GAME_NAME_AR}. تأكد أنك نسخته كاملًا.`,
       );
     case "deck-code":
-      return tr("That's a deck code, not a save code.", "هذا رمز مجموعة بطاقات، وليس رمز حفظ.");
+      return tr("That's a deck code, not a save code.", "هذا رمز تشكيلة، وليس رمز حفظ.");
     case "typo":
       return tr(
         "Part of this code is wrong or missing. Copy the whole code again and paste it.",

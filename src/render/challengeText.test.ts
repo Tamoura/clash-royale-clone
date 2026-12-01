@@ -38,6 +38,14 @@ describe("challenge text on screen", () => {
     }
   });
 
+  it("names the deck with the Golden Age deck word (تشكيلة), never مجموعتك", () => {
+    for (const ch of ALL) {
+      const ar = `${challengeNameIn(ch, true)} ${challengeBlurbIn(ch, true)}`;
+      expect(ar, ch.id).not.toMatch(/مجموعت|المجموعة/);
+      if (/\bdeck\b/i.test(challengeBlurbIn(ch, false))) expect(ar, ch.id).toContain("تشكيلت");
+    }
+  });
+
   it("the edition-bound helpers read the Golden Age text in Node", () => {
     expect(challengeName(CHALLENGES[0])).toBe(challengeNameIn(CHALLENGES[0], true));
     expect(challengeBlurb(CHALLENGES[0])).toBe(challengeBlurbIn(CHALLENGES[0], true));

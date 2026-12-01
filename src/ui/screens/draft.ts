@@ -87,7 +87,7 @@ function buildDraft(ctx: AppCtx): void {
       body.appendChild(s.el);
 
       if (d.picks.length > 0) {
-        const mine = section(tr("Your deck so far", "مجموعتك حتى الآن"));
+        const mine = section(tr("Your deck so far", "تشكيلتك حتى الآن"));
         const g = document.createElement("div");
         g.className = "v2-grid v2-grid--deck";
         for (const id of d.picks) {

@@ -9,7 +9,7 @@
  */
 import { registerSimHold } from "../app/hooks";
 import { button, confirm, sheet } from "./components";
-import { fmtNum, tr } from "./i18n";
+import { fmtNum, nounAfterAr, tr } from "./i18n";
 import { icon } from "./icons";
 import { getPrefs, setPrefs } from "./prefs";
 
@@ -52,7 +52,7 @@ export function closeBattleMenu(): void {
 /** The confirm-dialog text for a forfeit that costs `n` trophies (0 = none). */
 export function forfeitQuestion(n: number): string {
   return n > 0
-    ? tr(`Leave battle? Counts as a loss (−${n} trophies)`, `مغادرة المعركة؟ تُحسب خسارة (−${fmtNum(n)} كأسًا)`)
+    ? tr(`Leave battle? Counts as a loss (−${n} trophies)`, `مغادرة المعركة؟ تُحسب خسارة (−${fmtNum(n)} ${nounAfterAr(n, "trophy")})`)
     : tr("Leave battle? Counts as a loss.", "مغادرة المعركة؟ تُحسب خسارة.");
 }
 

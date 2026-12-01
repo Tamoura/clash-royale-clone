@@ -22,7 +22,7 @@ import { tryOpenChest } from "../../meta/progress";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC } from "../../render3d/theme";
 import { confirm, screenHeader, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
 import { chestArt, chestLabel, playChestReveal, rewardSound } from "./chestReveal";
@@ -138,9 +138,9 @@ export async function skipChestFlow(ctx: AppCtx, index: number): Promise<boolean
     title: tr("Open now?", "افتحه الآن؟"),
     body: tr(
       `Skip the timer for ${CHEST_SKIP_GEMS} gems? You have ${meta.profile.gems}.`,
-      `تخطَّ المؤقت مقابل ${fmtNum(CHEST_SKIP_GEMS)} جوهرة؟ لديك ${fmtNum(meta.profile.gems)}.`,
+      `تخطَّ المؤقت مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}؟ لديك ${fmtNum(meta.profile.gems)}.`,
     ),
-    okLabel: tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${fmtNum(CHEST_SKIP_GEMS)} جوهرة)`),
+    okLabel: tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`),
     cancelLabel: tr("Wait", "انتظر"),
   });
   if (!ok) return false;
@@ -259,13 +259,13 @@ function slotCard(ctx: AppCtx, index: number, after: () => void, compact: boolea
       ? `<span>${tr("Open", "افتح")}</span>`
       : compact
         ? `${icon("gem")}<span>${fmtNum(CHEST_SKIP_GEMS)}</span>`
-        : `${icon("gem")}<span>${tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${fmtNum(CHEST_SKIP_GEMS)} جوهرة)`)}</span>`;
+        : `${icon("gem")}<span>${tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`)}</span>`;
     btn.classList.toggle("is-skip", !ready);
     btn.setAttribute(
       "aria-label",
       ready
         ? `${tr("Open", "افتح")} ${chestLabel(slot.rarity, tr)}`
-        : `${chestLabel(slot.rarity, tr)}: ${timer.textContent}. ${tr(`Open now for ${CHEST_SKIP_GEMS} gems`, `افتحه الآن مقابل ${fmtNum(CHEST_SKIP_GEMS)} جوهرة`)}`,
+        : `${chestLabel(slot.rarity, tr)}: ${timer.textContent}. ${tr(`Open now for ${CHEST_SKIP_GEMS} gems`, `افتحه الآن مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}`)}`,
     );
   };
   render();
@@ -328,7 +328,7 @@ function buildChests(ctx: AppCtx): void {
   note.className = "rw-note";
   note.textContent = tr(
     `Win battles to fill your slots. Can't wait? Open a chest early for ${CHEST_SKIP_GEMS} gems.`,
-    `انتصر في المعارك لتملأ خاناتك. لا تستطيع الانتظار؟ افتح صندوقًا مبكرًا مقابل ${fmtNum(CHEST_SKIP_GEMS)} جوهرة.`,
+    `انتصر في المعارك لتملأ خاناتك. لا تستطيع الانتظار؟ افتح صندوقًا مبكرًا مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}.`,
   );
   screen.appendChild(note);
 }

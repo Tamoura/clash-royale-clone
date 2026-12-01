@@ -213,17 +213,17 @@ export function codeLockedText(tr: AppCtx["tr"], names: string[]): string {
 export function codeErrorText(tr: AppCtx["tr"], error: DeckCodeError, detail?: string): string {
   switch (error) {
     case "empty":
-      return tr("Type or paste a deck code first.", "اكتب رمز مجموعة أو الصقه أولًا.");
+      return tr("Type or paste a deck code first.", "اكتب رمز تشكيلة أو الصقه أولًا.");
     case "char":
       return tr(
         `Deck codes never use "${detail ?? "?"}". Check that letter.`,
-        `رموز المجموعات لا تستخدم "${detail ?? "?"}". راجع هذا الحرف.`,
+        `رموز التشكيلات لا تستخدم "${detail ?? "?"}". راجع هذا الحرف.`,
       );
     case "length": {
       const n = Number(detail ?? 0);
       return tr(
         `A deck code has 12 letters and numbers. This one has ${n}.`,
-        `رمز المجموعة فيه ${fmtNum(12)} حرفًا ورقمًا. هذا فيه ${fmtNum(n)}.`,
+        `رمز التشكيلة فيه ${fmtNum(12)} حرفًا ورقمًا. هذا فيه ${fmtNum(n)}.`,
       );
     }
     case "check":
@@ -234,14 +234,14 @@ export function codeErrorText(tr: AppCtx["tr"], error: DeckCodeError, detail?: s
         "هذا الرمز من إصدار أحدث من اللعبة. حدّث اللعبة وحاول مجددًا.",
       );
     case "count":
-      return tr("Fill all 8 spots to get a code for this deck.", "املأ الخانات الثماني لتحصل على رمز لهذه المجموعة.");
+      return tr("Fill all 8 spots to get a code for this deck.", "املأ الخانات الثماني لتحصل على رمز لهذه التشكيلة.");
     case "champion":
       return tr(
         "Your Champion is one of a kind, so it can't be shared. Swap it out to get a code.",
         "بطلك فريد من نوعه، فلا يمكن مشاركته. استبدله لتحصل على رمز.",
       );
     default:
-      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع مجموعة حقيقية. اطلب الرمز مرة أخرى.");
+      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع تشكيلة حقيقية. اطلب الرمز مرة أخرى.");
   }
 }
 
@@ -262,7 +262,7 @@ export function readSlots(ctx: AppCtx): DeckSlots {
 
 /** "Deck 2" or the slot's custom name. */
 export function slotName(ctx: AppCtx, slots: DeckSlots, i: number): string {
-  return slots.slots[i]?.name || ctx.tr(`Deck ${i + 1}`, `مجموعة ${fmtNum(i + 1)}`);
+  return slots.slots[i]?.name || ctx.tr(`Deck ${i + 1}`, `تشكيلة ${fmtNum(i + 1)}`);
 }
 
 /**
@@ -292,7 +292,7 @@ export function slotSwitcher(ctx: AppCtx, slots: DeckSlots, onPick: (i: number) 
   const row = document.createElement("div");
   row.className = "dq-slots";
   row.setAttribute("role", "radiogroup");
-  row.setAttribute("aria-label", tr("Deck slots", "خانات المجموعات"));
+  row.setAttribute("aria-label", tr("Deck slots", "خانات التشكيلات"));
   const buttons: HTMLButtonElement[] = [];
   for (let i = 0; i < SLOT_COUNT; i++) {
     const b = document.createElement("button");
@@ -309,7 +309,7 @@ export function slotSwitcher(ctx: AppCtx, slots: DeckSlots, onPick: (i: number) 
     // The number is in the circle: an unnamed slot just says "Deck".
     const name = document.createElement("span");
     name.className = "dq-slot__name";
-    name.textContent = slots.slots[i]?.name || tr("Deck", "مجموعة");
+    name.textContent = slots.slots[i]?.name || tr("Deck", "تشكيلة");
     b.append(num, name);
     b.setAttribute("aria-label", slotName(ctx, slots, i));
     b.addEventListener("click", () => onPick(i));
@@ -415,13 +415,13 @@ function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): voi
   code.className = "dq-code";
   code.dir = "ltr";
   code.textContent = res.code;
-  code.setAttribute("aria-label", `${tr("Deck code", "رمز المجموعة")} ${res.code.split("").join(" ")}`);
+  code.setAttribute("aria-label", `${tr("Deck code", "رمز التشكيلة")} ${res.code.split("").join(" ")}`);
   content.appendChild(code);
   const hint = document.createElement("p");
   hint.className = "v2-hint dq-hint";
   hint.textContent = tr(
     "Read it out or send it to a friend. They tap Enter code in their deck editor.",
-    "اقرأه بصوت عالٍ أو أرسله لصديق. يضغط صديقك أدخل رمزًا في محرر المجموعة.",
+    "اقرأه بصوت عالٍ أو أرسله لصديق. يضغط صديقك أدخل رمزًا في محرر التشكيلة.",
   );
   content.appendChild(hint);
   const copy = button({
@@ -435,7 +435,7 @@ function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): voi
       if (ok) {
         copy.querySelector(".ui-btn__label")!.textContent = tr("Copied!", "نُسخ!");
         copy.classList.add("is-done");
-        toast(tr("Deck code copied", "نُسخ رمز المجموعة"), "success");
+        toast(tr("Deck code copied", "نُسخ رمز التشكيلة"), "success");
       } else {
         // Clipboard blocked: select the code so a long press copies it.
         const range = document.createRange();
@@ -462,7 +462,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
   content.className = "dq-sheet";
   const hint = document.createElement("p");
   hint.className = "v2-hint dq-hint";
-  hint.textContent = tr("Type the 12 letters and numbers of a deck code.", "اكتب الأحرف والأرقام الاثني عشر لرمز المجموعة.");
+  hint.textContent = tr("Type the 12 letters and numbers of a deck code.", "اكتب الأحرف والأرقام الاثني عشر لرمز التشكيلة.");
   const field = document.createElement("div");
   field.className = "dq-field";
   const input = document.createElement("input");
@@ -476,7 +476,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
   input.setAttribute("autocapitalize", "characters");
   input.setAttribute("autocorrect", "off");
   input.setAttribute("enterkeyhint", "done");
-  input.setAttribute("aria-label", tr("Deck code", "رمز المجموعة"));
+  input.setAttribute("aria-label", tr("Deck code", "رمز التشكيلة"));
   field.appendChild(input);
   if (typeof navigator.clipboard?.readText === "function") {
     const paste = button({
@@ -545,7 +545,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
     preview.appendChild(miniDeck(ctx, r.cards, owned));
     const locked = lockedCards(r.cards, owned);
     if (locked.length === 0) {
-      msg.textContent = tr("A real deck! You have every card in it.", "مجموعة حقيقية! لديك كل بطاقاتها.");
+      msg.textContent = tr("A real deck! You have every card in it.", "تشكيلة حقيقية! لديك كل بطاقاتها.");
       msg.classList.add("is-ok");
     } else {
       msg.textContent = codeLockedText(tr, locked.map(cardDisplayName));
@@ -562,7 +562,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
   });
   input.addEventListener("animationend", () => input.classList.remove("is-shake"));
   content.append(hint, field, msg, preview, use);
-  const s = openSheet({ title: tr("Enter a deck code", "أدخل رمز مجموعة"), content, className: "dq-enter" });
+  const s = openSheet({ title: tr("Enter a deck code", "أدخل رمز تشكيلة"), content, className: "dq-enter" });
   window.setTimeout(() => input.focus({ preventScroll: true }), 120);
 }
 
@@ -578,7 +578,7 @@ function openRenameSheet(ctx: AppCtx, current: string, fallback: string, onSave:
   input.maxLength = SLOT_NAME_MAX;
   input.autocomplete = "off";
   input.setAttribute("enterkeyhint", "done");
-  input.setAttribute("aria-label", tr("Deck name", "اسم المجموعة"));
+  input.setAttribute("aria-label", tr("Deck name", "اسم التشكيلة"));
   const save = button({
     variant: "cta",
     size: "lg",
@@ -601,7 +601,7 @@ function openRenameSheet(ctx: AppCtx, current: string, fallback: string, onSave:
   hint.className = "v2-hint dq-hint";
   hint.textContent = tr("Leave it empty to use the number.", "اتركه فارغًا لاستخدام الرقم.");
   content.append(input, hint, save);
-  const s = openSheet({ title: tr("Name this deck", "سمِّ هذه المجموعة"), content, className: "dq-rename" });
+  const s = openSheet({ title: tr("Name this deck", "سمِّ هذه التشكيلة"), content, className: "dq-rename" });
   window.setTimeout(() => input.focus({ preventScroll: true }), 120);
 }
 
@@ -659,7 +659,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
   function commitOrWarn(): void {
     if (commitDeck() || !dirty()) return;
     const name = slotName(ctx, slots, slots.active);
-    toast(tr(`${name} was not changed: a deck needs 8 cards.`, `لم تتغير ${name}: المجموعة تحتاج ${fmtNum(8)} بطاقات.`), "danger");
+    toast(tr(`${name} was not changed: a deck needs 8 cards.`, `لم تتغير ${name}: التشكيلة تحتاج ${fmtNum(8)} بطاقات.`), "danger");
   }
 
   const footer = document.createElement("div");
@@ -682,8 +682,8 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
         variant: "cta",
         size: "lg",
         icon: "save",
-        label: tr("Save deck", "حفظ المجموعة"),
-        ariaLabel: tr("Save deck", "حفظ المجموعة"),
+        label: tr("Save deck", "حفظ التشكيلة"),
+        ariaLabel: tr("Save deck", "حفظ التشكيلة"),
         onClick: () => {
           if (!commitDeck()) return;
           sfx(ctx, "uiTap");
@@ -741,7 +741,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     label: tr("Name", "الاسم"),
     onClick: () => {
       const i = slots.active;
-      openRenameSheet(ctx, slots.slots[i].name, tr(`Deck ${i + 1}`, `مجموعة ${fmtNum(i + 1)}`), (n) => {
+      openRenameSheet(ctx, slots.slots[i].name, tr(`Deck ${i + 1}`, `تشكيلة ${fmtNum(i + 1)}`), (n) => {
         slots = renameSlot(slots, i, n);
         saveDeckSlots(slots, store());
         drawSwitcher();
@@ -764,18 +764,18 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     const name = slotName(ctx, slots, slots.active);
     const locked = (edit.ghosts ?? []).map((g) => cardDisplayName(g.id));
     if (commitDeck()) {
-      toast(tr(`New deck in ${name}!`, `مجموعة جديدة في ${name}!`), "success");
+      toast(tr(`New deck in ${name}!`, `تشكيلة جديدة في ${name}!`), "success");
     } else {
       const names = locked.join(tr(", ", "، "));
       toast(
         locked.length === 1
           ? tr(
               `Deck loaded! ${names} is still locked: pick another card for its spot.`,
-              `حُمّلت المجموعة! ${names} ما زالت مقفلة: اختر بطاقة أخرى لخانتها.`,
+              `حُمّلت التشكيلة! ${names} ما زالت مقفلة: اختر بطاقة أخرى لخانتها.`,
             )
           : tr(
               `Deck loaded! ${names} are still locked: pick other cards for their spots.`,
-              `حُمّلت المجموعة! ${names} ما زالت مقفلة: اختر بطاقات أخرى لخاناتها.`,
+              `حُمّلت التشكيلة! ${names} ما زالت مقفلة: اختر بطاقات أخرى لخاناتها.`,
             ),
         "neutral",
       );
@@ -853,10 +853,10 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       mini.appendChild(cardTileCanvas(pending));
       const text = document.createElement("p");
       text.className = "dq-swapbar__text";
-      text.textContent = tr("Now tap a card in your deck to swap", "الآن اضغط بطاقة في مجموعتك للتبديل");
+      text.textContent = tr("Now tap a card in your deck to swap", "الآن اضغط بطاقة في تشكيلتك للتبديل");
       swapLive.textContent = tr(
         `Now tap a card in your deck to swap it for ${cardDisplayName(pending)}.`,
-        `الآن اضغط بطاقة في مجموعتك لتستبدلها بـ ${cardDisplayName(pending)}.`,
+        `الآن اضغط بطاقة في تشكيلتك لتستبدلها بـ ${cardDisplayName(pending)}.`,
       );
       const cancel = button({
         variant: "secondary",
@@ -880,7 +880,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     main.disabled = !isOwnedDeck(deck, owned);
     hint.textContent =
       deck.length >= 8
-        ? tr("Your deck is full: tap a card to swap it in.", "مجموعتك ممتلئة: اضغط بطاقة لتبدّلها.")
+        ? tr("Your deck is full: tap a card to swap it in.", "تشكيلتك ممتلئة: اضغط بطاقة لتبدّلها.")
         : tr("Tap a card to add or remove it.", "اضغط بطاقة لإضافتها أو إزالتها.");
     grid.querySelectorAll<HTMLButtonElement>("button[data-card]").forEach((b) => {
       const id = b.dataset.card as CardId;
@@ -927,7 +927,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
   const share = button({
     variant: "secondary",
     icon: "share",
-    label: tr("Share deck", "شارك المجموعة"),
+    label: tr("Share deck", "شارك التشكيلة"),
     onClick: () => {
       sfx(ctx, "uiTap");
       openShareSheet(ctx, edit.deck, slotName(ctx, slots, slots.active));
@@ -948,14 +948,14 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
 
   const { root } = mountSubscreen(ctx, {
     id: "deckPicker",
-    title: battle ? tr("Battle deck", "مجموعة المعركة") : tr("Edit deck", "تعديل المجموعة"),
+    title: battle ? tr("Battle deck", "تشكيلة المعركة") : tr("Edit deck", "تعديل التشكيلة"),
     footer,
     onLeave: () => {
       stopKeys();
       commitOrWarn();
     },
     build: (body) => {
-      const d = section(tr("Your deck", "مجموعتك"), rename);
+      const d = section(tr("Your deck", "تشكيلتك"), rename);
       d.el.classList.add("dq-deck");
       // The switcher lives in the head: its own row on phones, inline next
       // to Name on short (landscape) screens, so the deck stays in view.
@@ -976,7 +976,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       const toCollection = button({
         variant: "secondary",
         icon: "book",
-        label: tr("Collection", "المجموعة"),
+        label: tr("Collection", "كل بطاقاتي"),
         onClick: () => {
           stopKeys();
           commitOrWarn();

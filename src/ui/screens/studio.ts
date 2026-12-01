@@ -515,7 +515,7 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
       onClick: async () => {
         const ok = await ask({
           title: tr("Delete your champion?", "حذف بطلك؟"),
-          body: tr("It leaves your collection and your deck. This cannot be undone.", "سيُزال من مجموعتك ومن سطحك. لا يمكن التراجع."),
+          body: tr("It leaves your collection and your deck. This cannot be undone.", "سيُزال من كل بطاقاتك ومن تشكيلتك. لا يمكن التراجع."),
           okLabel: tr("Delete", "احذف"),
           cancelLabel: tr("Keep it", "أبقِه"),
           danger: true,
