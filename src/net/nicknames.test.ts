@@ -10,7 +10,7 @@ import {
   nickParts,
   randomNickId,
 } from "./nicknames";
-import { nicknameIn } from "../ui/nickname";
+import { nicknameIn, nicknameShortIn } from "../ui/nickname";
 
 /** Arabic as often typed: no harakat, shadda or tatweel, and bare alefs (as in src/app/oldNames.test.ts). */
 const plain = (t: string): string => t.replace(/[ً-ْٰـ]/g, "").replace(/[آأإٱ]/g, "ا");
@@ -103,5 +103,22 @@ describe("nickname words, per edition", () => {
   it("has no words for something that is not a nickname", () => {
     expect(nicknameIn(NO_NICK, false)).toBeNull();
     expect(nicknameIn(NICK_COUNT, true)).toBeNull();
+    expect(nicknameShortIn(NO_NICK, false)).toBeNull();
+  });
+
+  it("has a short form for a small phone's scoreboard: the animal and the number", () => {
+    const id = nickId({ adjective: 0, animal: 0, number: 12 });
+    expect(nicknameShortIn(id, false)).toBe("Lion 12");
+    expect(nicknameShortIn(id, true)).toBe("أسد ١٢");
+    for (let id2 = 0; id2 < NICK_COUNT; id2 += 97) {
+      for (const ar of [false, true]) {
+        const full = nicknameIn(id2, ar)!.split(" ");
+        const short = nicknameShortIn(id2, ar)!.split(" ");
+        // The animal and the number from the full nickname; only the adjective goes.
+        expect(short).toHaveLength(2);
+        expect(short[1]).toBe(full[2]);
+        expect(full).toContain(short[0]);
+      }
+    }
   });
 });

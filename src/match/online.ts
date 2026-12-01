@@ -34,7 +34,7 @@ import type { OpponentLabel } from "../render3d/hud";
 import { showBanner, showVersus, startCountdown } from "../ui/banner";
 import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
-import { nickname } from "../ui/nickname";
+import { nickname, nicknameShort } from "../ui/nickname";
 import { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
 import { GAME_MODES, type GameMode } from "./modes";
 
@@ -207,7 +207,8 @@ export function onlineOpponentName(): string | null {
 export function onlineOpponentLabel(): OpponentLabel | null {
   const s = onlineSession();
   if (!s) return null;
-  return { name: onlineOpponentName() ?? undefined, crest: s.opponent?.crest };
+  const short = s.opponent ? nicknameShort(s.opponent.nick) : null;
+  return { name: onlineOpponentName() ?? undefined, crest: s.opponent?.crest, ...(short ? { short } : {}) };
 }
 
 /**

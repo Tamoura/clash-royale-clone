@@ -22,3 +22,20 @@ export function nicknameIn(id: number, arabic: boolean): string | null {
 export function nickname(id: number): string | null {
   return nicknameIn(id, ARABIC);
 }
+
+/**
+ * The short form for a tight spot (a small phone's scoreboard): the animal
+ * and the number, the parts that tell two friends apart ("Lion 12",
+ * "أسد ١٢"). Null when `id` is not a nickname.
+ */
+export function nicknameShortIn(id: number, arabic: boolean): string | null {
+  const p = nickParts(id);
+  if (!p) return null;
+  const [animalEn, animalAr] = NICK_ANIMALS[p.animal];
+  return `${arabic ? animalAr : animalEn} ${formatNum(p.number, arabic)}`;
+}
+
+/** The short form in this tablet's edition, or null. */
+export function nicknameShort(id: number): string | null {
+  return nicknameShortIn(id, ARABIC);
+}

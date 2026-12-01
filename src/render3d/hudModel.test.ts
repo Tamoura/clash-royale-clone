@@ -21,6 +21,7 @@ import { phaseChip } from "../ui/phaseCalls";
 import {
   MATCH_CLOCK,
   abilitySecondsLeft,
+  clockParts,
   DROP_HINT_GUTTER,
   PIP_SIZE,
   badSpotReason,
@@ -110,6 +111,18 @@ describe("hudModel", () => {
     expect(m.overtime).toBe(true);
     expect(m.clockText.endsWith(fmtTime(40))).toBe(true); // 60 s overtime (sim v3)
     expect(m.clockText.length).toBeGreaterThan(fmtTime(40).length);
+  });
+
+  it("splits the clock into its word and its time, so a phone keeps the word whole on its line", () => {
+    const b = createBattle();
+    b.time = 60.2;
+    expect(clockParts(hudModel(b, "player").clockText)).toEqual({ word: "", time: fmtTime(120) });
+    b.overtime = true;
+    b.time = 200;
+    expect(clockParts(hudModel(b, "player").clockText)).toEqual({ word: tr("OVERTIME", "وقت إضافي"), time: fmtTime(40) });
+    // A two-word word stays together (the Golden Age's وقت إضافي).
+    expect(clockParts("وقت إضافي ٠:٥٨")).toEqual({ word: "وقت إضافي", time: "٠:٥٨" });
+    expect(clockParts(`SURVIVE ${fmtTime(45)}`)).toEqual({ word: "SURVIVE", time: fmtTime(45) });
   });
 });
 

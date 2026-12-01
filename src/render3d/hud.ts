@@ -29,6 +29,7 @@ import {
   abilitySecondsLeft,
   buildResultStats,
   chargingText,
+  clockParts,
   dropHintCenterX,
   goalText,
   hudModel,
@@ -51,6 +52,8 @@ const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "he
 /** How a banner names the opponent. Every field is optional. */
 export interface OpponentLabel {
   name?: string;
+  /** The name's short form for a small phone's scoreboard (a friend's animal and number). */
+  short?: string;
   /** Profile crest index (online opponents). */
   crest?: number;
   trophies?: number;
@@ -212,6 +215,9 @@ export class Hud {
   private readonly abilityBubble: HTMLElement;
   private readonly result: ResultScreen;
   private readonly clockTime: HTMLElement;
+  /** The clock's word ("OVERTIME", "SURVIVE"), kept whole on one line, and its time. */
+  private readonly clockWord: HTMLElement;
+  private readonly clockNum: HTMLElement;
   private readonly clockHint: HTMLElement;
   /** The phase chip under the clock (last minute, overtime) and its parts. */
   private readonly phaseChip: HTMLElement;
@@ -313,6 +319,9 @@ export class Hud {
     this.clock.setAttribute("aria-label", tr("Time remaining", "الوقت المتبقي"));
     this.clock.dataset.label = tr("Time left", "الوقت المتبقي");
     this.clockTime = el("span", "clock-time", this.clock);
+    this.clockWord = el("span", "clock-word", this.clockTime);
+    this.clockWord.hidden = true;
+    this.clockNum = el("span", "clock-num", this.clockTime);
     // The phase chip under the clock, for the whole phase: "x2 Sparks" in
     // the last minute, "x3 Sparks / Next tower wins!" in overtime, with how a
     // tie is broken in a smaller line under it.
@@ -1065,7 +1074,15 @@ export class Hud {
     this.setTrophies(this.playerTrophies, this.cb.playerTrophies?.() ?? null);
     const label = this.cb.opponentLabel?.() ?? null;
     const foeName = label?.name || this.opponentName || tr("Bot", "الروبوت");
-    this.enemyName.textContent = foeName;
+    const short = label?.name && label.short && label.short !== foeName ? label.short : null;
+    if (short) {
+      // Both forms; a small phone's band shows the short one (styles/hud.css).
+      this.enemyName.textContent = "";
+      el("span", "pname-full", this.enemyName).textContent = foeName;
+      el("span", "pname-short", this.enemyName).textContent = short;
+    } else {
+      this.enemyName.textContent = foeName;
+    }
     const crest = label?.crest;
     if (crest !== undefined && Number.isInteger(crest) && crest >= 0 && crest < 12) {
       this.enemyBadge.innerHTML = icon(`crest-${crest as CrestIndex}`);
@@ -1129,7 +1146,12 @@ export class Hud {
     this.prev = m;
 
     // Clock.
-    if (m.clockText !== p?.clockText) this.clockTime.textContent = m.clockText;
+    if (m.clockText !== p?.clockText) {
+      const { word, time } = clockParts(m.clockText);
+      if (word !== this.clockWord.textContent) this.clockWord.textContent = word;
+      this.clockWord.hidden = word === "";
+      this.clockNum.textContent = time;
+    }
     if (m.overtime !== p?.overtime) this.clock.classList.toggle("overtime", m.overtime);
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);

@@ -94,6 +94,16 @@ export function quantiseElixirPct(amount: number): number {
   return Math.round(clamp01(amount / ELIXIR_MAX) * 200) / 2;
 }
 
+/**
+ * The clock's text in two parts: its word ("OVERTIME", "SURVIVE"; empty
+ * when it shows the time alone) and the time. The HUD keeps the word whole
+ * on one line, so a small phone's clock is only as wide as that word.
+ */
+export function clockParts(text: string): { word: string; time: string } {
+  const i = text.lastIndexOf(" ");
+  return i > 0 ? { word: text.slice(0, i), time: text.slice(i + 1) } : { word: "", time: text };
+}
+
 /** The time left on the match clock, in whole seconds. */
 export function clockSeconds(state: BattleState): number {
   const total = state.overtime ? BATTLE_DURATION + OVERTIME_DURATION : BATTLE_DURATION;

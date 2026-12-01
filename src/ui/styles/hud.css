@@ -431,6 +431,13 @@
   min-width: 1ch;
   font-size: var(--fs-md);
 }
+/* The clock's word and its time (hud.ts clockParts), on one line by default. */
+#topbar.v2 .clock-word {
+  margin-inline-end: 0.3em;
+}
+#topbar.v2 .clock-word[hidden] {
+  display: none;
+}
 /* "OVERTIME 1:59" stays on one line so the bar (and the camera inset) keep their height. */
 #topbar.v2 .clock.overtime {
   white-space: nowrap;
@@ -952,14 +959,20 @@
   :root[data-layout="tall"] #topbar.v2 .clock::before { display: none; }
   :root[data-layout="tall"] #topbar.v2 { column-gap: 6px; padding-inline: 8px; }
   /* Overtime: OVERTIME over the time in a fixed small size, so the row
-     never outgrows the screen and pushes the menu off it. */
+     never outgrows the screen and pushes the menu off it. The clock is as
+     wide as that word (kept whole on its line) and no wider, so the
+     opponent's name keeps its room. */
   :root[data-layout="tall"] #topbar.v2 .clock.overtime {
     white-space: normal;
     font-size: calc(13px * var(--text-scale));
     line-height: 1.15;
     padding: 4px;
-    /* Wide enough for OVERTIME (or وقت إضافي) on one line, the time under it. */
-    min-width: 6.3em;
+    width: min-content;
+  }
+  :root[data-layout="tall"] #topbar.v2 .clock.overtime .clock-word {
+    display: block;
+    margin: 0;
+    white-space: nowrap;
   }
 }
 @media (max-width: 339px) and (min-aspect-ratio: 47/100) {
@@ -980,6 +993,52 @@
   line-clamp: 1;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* A phone's one-row band hides the opponent's trophies and badge, so the
+   name has room for a second line: it takes two at the 12 px step, breaking
+   between words where it can, so "Builder Bot" keeps "Bot" and a friend's
+   "Friendly Whale 1" keeps the animal and number. (In overtime the clock
+   stays as narrow as its word, so the name keeps this room.) */
+#topbar.v2 .pname-short {
+  display: none;
+}
+/* A tall phone's two-row band gives the opponent's pill the whole first
+   row, and a wide layout's side panel its own row: a friend's full nickname
+   fits ("Cheerful Hedgehog 99"), and the row still trims it with an
+   ellipsis where it is shorter. The one-row band (below) keeps the tighter
+   width. */
+:root[data-layout] #topbar.v2 .crowns.enemy .pname {
+  max-width: 20ch;
+}
+/* With bigger text on a phone, a friend's nickname shows its animal and
+   number ("Whale 1"): the parts that tell two friends apart. */
+@media (max-width: 599px) {
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .pname-full {
+    display: none;
+  }
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .pname-short {
+    display: inline;
+  }
+}
+@media (min-width: 600px), (min-aspect-ratio: 47/100) {
+  :root[data-layout="tall"] #topbar.v2 .crowns.enemy .pname {
+    max-width: 10ch;
+  }
+}
+@media (max-width: 599px) and (min-aspect-ratio: 47/100) {
+  :root[data-layout="tall"] #topbar.v2 .crowns.enemy .pname {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.1;
+  }
+  /* A friend's nickname shows its animal and number there ("Whale 1"):
+     the parts that tell two friends apart. */
+  :root[data-layout="tall"] #topbar.v2 .pname-full {
+    display: none;
+  }
+  :root[data-layout="tall"] #topbar.v2 .pname-short {
+    display: inline;
+  }
 }
 
 /* ── Wide (landscape, laptops, desktops, near-square windows): the board sits
