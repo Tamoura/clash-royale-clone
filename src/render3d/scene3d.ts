@@ -88,6 +88,7 @@ import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
 import { zoneModeFor } from "./deployZone";
 import { reducedMotion } from "../ui/prefs";
+import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 
 // The scene's building blocks live in ./scene/ (arena, sky, camera, post,
 // views, fx); Battle3D wires them together behind the same public API.
@@ -165,6 +166,10 @@ export class Battle3D {
   /** @internal */
   lightningT = 0;
   private wasOvertime = false;
+  /** @internal Seconds left of a phase's lantern flare (Golden Age) and gust (Classic): arena/flourish.ts. */
+  flareT = 0;
+  /** @internal */
+  gustT = 0;
   /** @internal Lantern strings at each end of the field (see applyEndStrings). */
   endStringPlayer: THREE.Object3D | null = null;
   /** @internal */
@@ -631,6 +636,22 @@ export class Battle3D {
     emote(this, side, emoji);
   }
 
+  /**
+   * A match phase begins (the last minute, overtime): the set's flourish,
+   * one per edition. The Golden Age's lanterns flare and its crowd claps;
+   * in Classic a gust streams the weather sideways and tugs the far lantern
+   * string. With reduced motion (`still`) nothing moves.
+   */
+  phaseFlourish(_kind: "double" | "overtime", still: boolean): void {
+    if (still || this.showcase) return;
+    if (arabic) {
+      this.flareT = LANTERN_FLARE_SEC;
+      this.cheer = Math.max(this.cheer, CLAP_SEC);
+    } else {
+      this.gustT = GUST_SEC;
+    }
+  }
+
   /** Visual reactions to gameplay events. */
   onEvent(ev: BattleEvent): void {
     fxOnEvent(this, ev);
@@ -659,7 +680,8 @@ export class Battle3D {
     }
     const t = Math.max(0, Math.min(1, (time - 45) / 130));
     this.dayPhase = overtime ? 1 : t * t * (3 - 2 * t);
-    if (overtime && !this.wasOvertime) this.lightningT = 0.55;
+    // The overtime lightning flickers: never with reduced motion.
+    if (overtime && !this.wasOvertime && !reducedMotion()) this.lightningT = 0.55;
     this.wasOvertime = overtime;
   }
 
@@ -816,6 +838,8 @@ export class Battle3D {
   /** Remove every entity mesh (used on battle restart). */
   reset(): void {
     this.hitStop.reset();
+    this.flareT = 0;
+    this.gustT = 0;
     for (const view of this.views.values()) {
       this.scene.remove(view.root);
       disposeDeep(view.root);

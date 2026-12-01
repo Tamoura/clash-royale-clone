@@ -18,6 +18,7 @@ import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
 import { LOOK, arabic, toWorld } from "./common";
 import { poolIntensity } from "./arena/lightPools";
+import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
 // gradeSky scratch colours (no per-frame allocation).
 const SKY = new THREE.Color();
@@ -368,7 +369,10 @@ export function gradeSky(b: Battle3D, dt: number): void {
   // fully lit by night.
   const skyLum = SKY_LUM.set(LOOK.sky).getHSL(HSL).l;
   const dayGlow = skyLum > 0.35 ? 0.3 : 0.8;
-  const glow = dayGlow + (1 - dayGlow) * p;
+  // A phase's lantern flare (Golden Age, arena/flourish.ts): one swell.
+  const flare = 1 + LANTERN_FLARE_GAIN * flourishEnvelope(b.flareT, LANTERN_FLARE_SEC);
+  b.flareT = Math.max(0, b.flareT - dt);
+  const glow = (dayGlow + (1 - dayGlow) * p) * flare;
   for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(glow);
   // Lightning: two hard white flickers as overtime begins.
   let flash = 0;
