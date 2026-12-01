@@ -15,6 +15,8 @@ own words:
 | princess tower | side tower / البرج الجانبي |
 | card ids (`pekka`, `hog-rider`, `elixir-collector`...) and the sim's card names in `src/game/cards.ts` | the display names in `src/render/cardNames.ts` |
 | challenge, tower troop and tutorial text in `src/game` | the display overrides in `src/render/challengeText.ts`, `src/render/towerTroopText.ts` and `src/ui/tutorialOverlay.ts` |
+| deck (`playerDeck`, `deckPicker.ts`, deck slots and codes) | deck / تشكيلة (تشكيلتك, تشكيلة ١) |
+| collection (`collection.ts`, `openCollection`) | Collection / كل بطاقاتي |
 | `cr-clone-*` storage keys, the save tag `crown-rush`, the code head `CR` | (never shown) |
 
 The game is **Banner Lanes** (درب الرايات), an original game by Pebble Kite
