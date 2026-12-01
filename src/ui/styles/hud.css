@@ -130,23 +130,41 @@
 #hud.v2 button.card:not(.locked) .card-need {
   display: none;
 }
-/* "+N" elixir still needed: the number comes from --need via a counter.
-   Midway between the level chip on the card's top corner and the cost
-   droplet's tip (2px over the middle), so neither covers it on a small card. */
+/* The Sparks still needed: a spark and the missing number, with no plus
+   sign (a "+2" reads as a bonus to a young player; this reads "not yet").
+   The number comes from --need via a counter. Midway between the level
+   chip on the card's top corner and the cost droplet's tip (2px over the
+   middle), so neither covers it on a small card. A dark pill, so the pink
+   spark stands out on any card. */
 #hud.v2 .card-need {
   top: calc(50% - 2px);
   transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 5px 0 3px;
   font-size: var(--fs-xs);
   line-height: 1.35;
+  white-space: nowrap;
+  background: rgba(10, 14, 28, 0.88);
   counter-reset: need var(--need, 0);
 }
-#hud.v2 .card-need::before {
-  content: "+" counter(need);
+#hud.v2 .card-need .ui-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: 0;
+  flex: none;
 }
-:root[data-edition="arabic"] #hud.v2 .card-need::before {
-  content: "+" counter(need, arabic-indic);
+#hud.v2 .card-need::after {
+  content: counter(need);
 }
-#hud.v2 button.card.dead .card-need::before {
+:root[data-edition="arabic"] #hud.v2 .card-need::after {
+  content: counter(need, arabic-indic);
+}
+#hud.v2 button.card.dead .card-need .ui-icon {
+  display: none;
+}
+#hud.v2 button.card.dead .card-need::after {
   content: "\2014";
 }
 #hud.v2 .lvl-chip {
@@ -1341,6 +1359,65 @@
 #hud.v2 .card-bubble[hidden] {
   display: none;
 }
+
+/* "Sparks full! Play a card!": a small pill over the hand (render3d/sparksHint.ts). */
+#hud.v2 .sparks-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: rgba(13, 19, 34, 0.94);
+  box-shadow: 0 0 0 2px var(--cr-elixir-light), var(--elev-2);
+  color: #fff;
+  font-size: var(--fs-md);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: var(--cr-outline);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#hud.v2 .sparks-hint[hidden] {
+  display: none;
+}
+#hud.v2 .sparks-hint .ui-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#hud.v2 .sparks-hint.pop {
+  animation: sparksHintIn 0.3s var(--ease-pop);
+}
+@keyframes sparksHintIn {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.85); }
+  to   { opacity: 1; transform: translateX(-50%); }
+}
+:root[data-layout="wide"] #hud.v2 .sparks-hint {
+  left: auto;
+  right: calc(100% + 12px);
+  bottom: auto;
+  top: 0;
+  transform: none;
+}
+:root[data-layout="wide"] #hud.v2 .sparks-hint.pop {
+  animation: none;
+}
+/* The cheapest card breathes gently three times: a soft scale and a pink ring
+   (no flash, no glow beyond the full bar's own). Reduced motion: the ring only. */
+#hud.v2 button.card.spark-nudge {
+  box-shadow: 0 0 0 3px var(--cr-elixir-light);
+  animation: sparkNudge 0.8s ease-in-out 3;
+}
+@keyframes sparkNudge {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.06; }
+}
 #hud.v2 .card-bubble.show {
   animation: cardBubbleIn 0.22s var(--ease-pop);
 }
@@ -1714,6 +1791,8 @@
   animation: none;
 }
 :root[data-reduce-motion] .drop-hint,
+:root[data-reduce-motion] #hud.v2 .sparks-hint.pop,
+:root[data-reduce-motion] #hud.v2 button.card.spark-nudge,
 :root[data-reduce-motion] .hud-goal.pop,
 :root[data-reduce-motion] #hud.v2 .card-bubble.show,
 :root[data-reduce-motion] #hud.v2 .hud-ability-bubble.pop,
@@ -1728,6 +1807,8 @@
 @media (prefers-reduced-motion: reduce) {
   .lane-pill,
   .place-pip,
+  #hud.v2 .sparks-hint.pop,
+  #hud.v2 button.card.spark-nudge,
   .error-shake {
     animation: none;
   }

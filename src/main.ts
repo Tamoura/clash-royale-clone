@@ -97,6 +97,7 @@ import {
   botLevels,
   installAutoDifficulty,
   ensureAutoState,
+  ladderMatchesPlayed,
   ladderProfile,
   loadAutoState,
   loadDifficulty,
@@ -155,6 +156,7 @@ import {
   type ScreenRect,
 } from "./render3d/hudModel";
 import { applyMotionAttr } from "./ui/motionAttr";
+import { SPARKS_HINT_BATTLES } from "./render3d/sparksHint";
 import { pickBotLoadout, type BotLoadout } from "./match/botLoadout";
 import {
   browserLiveMatchGuard,
@@ -913,6 +915,11 @@ const hud = new Hud(topbar, hudRoot, overlay, {
           trophies: ladderMatch() ? botTrophies(meta.profile.trophies) : undefined,
         },
   onForfeit: forfeitMatch,
+  // "Sparks full! Play a card!" in a player's first battles: never in a
+  // replay (nothing to play), the sandbox (the bar is always full) or the
+  // tutorial (the coach is talking).
+  sparksHintAllowed: () =>
+    earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   leaveCost: () =>
@@ -923,6 +930,15 @@ const hud = new Hud(topbar, hudRoot, overlay, {
         : 0,
 });
 audio.setMuted(getPrefs().muted);
+
+/**
+ * The player is still in their first SPARKS_HINT_BATTLES battles (read once
+ * per match start: the count lives in the auto-difficulty record).
+ */
+let earlyBattles = false;
+on("matchStart", () => {
+  earlyBattles = ladderMatchesPlayed(meta.profile.trophies) < SPARKS_HINT_BATTLES;
+});
 
 /** A real trophy match: solo ladder, not sandbox practice or a replay. */
 function ladderMatch(): boolean {

@@ -60,6 +60,9 @@ export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): 
   };
 }
 
+/** The full-Sparks drip plays at most this often (ms). */
+export const FULL_BAR_CUE_MS = 10_000;
+
 /** Music ducks this many decibels under stings and results. */
 export const DUCK_DB = -8;
 export const DUCK_GAIN = Math.pow(10, DUCK_DB / 20);
@@ -1203,9 +1206,12 @@ export class SoundEngine {
     this.notEnoughSparks();
   }
 
-  /** Soft drip when elixir sits at max and starts leaking. */
+  /**
+   * Soft drip when the Sparks bar fills up and starts spilling: at most once
+   * every FULL_BAR_CUE_MS, so a bar that keeps topping up never nags.
+   */
   elixirLeak(): void {
-    if (this.throttled("leak", 900)) return;
+    if (this.throttled("leak", FULL_BAR_CUE_MS)) return;
     this.tone(880, 0.08, { type: "sine", slideTo: 440, vol: 0.08 });
     this.tone(660, 0.1, { type: "sine", slideTo: 330, vol: 0.06, delay: 0.06 });
   }

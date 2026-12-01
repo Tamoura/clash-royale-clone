@@ -1040,3 +1040,26 @@ describe("the three 'not yet' cues", () => {
     expect(quiet.all).toHaveLength(0);
   });
 });
+
+describe("the full-Sparks drip", () => {
+  it("plays at most once every 10 seconds, however often the bar tops up", async () => {
+    const { sound } = await load(memoryStorage());
+    expect(sound.FULL_BAR_CUE_MS).toBe(10_000);
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    ctx.currentTime = 1;
+    const played = (): boolean => {
+      const n = ctx.started.length;
+      engine.elixirLeak();
+      return ctx.started.length > n;
+    };
+    expect(played()).toBe(true);
+    ctx.currentTime += 1; // the bar dipped and filled again a second later
+    expect(played()).toBe(false);
+    ctx.currentTime += 8.9;
+    expect(played()).toBe(false);
+    ctx.currentTime += 0.2; // 10.1 s after the first
+    expect(played()).toBe(true);
+  });
+});
