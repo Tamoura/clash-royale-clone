@@ -384,10 +384,14 @@ export class Hud {
       // every pointermove/up of the gesture is delivered — they bubble to the
       // window handlers that move the ghost and deploy on release.
       // Held still for LONG_PRESS_MS instead, the press shows the card's
-      // info bubble; that press then never selects or deploys anything.
+      // info bubble and puts the card down. If the finger then moves (young
+      // players press first and choose where to go after), the bubble closes
+      // and the card is picked up again, so letting go places it. A hold
+      // that stays still only ever shows the info.
       let downX = 0;
       let downY = 0;
       let pressId = -1;
+      let pressCard: CardId | null = null;
       let pressTimer = 0;
       let longPressed = false;
       // A press on the card that is already armed: only a tap (released
@@ -405,6 +409,7 @@ export class Hud {
         downX = ev.clientX;
         downY = ev.clientY;
         pressId = ev.pointerId;
+        pressCard = id;
         longPressed = false;
         cancelPress();
         if (ev.button === 0) {
@@ -423,12 +428,26 @@ export class Hud {
         if (selecting) this.cb.onSelectCard(id);
         btn.classList.add("dragging");
       });
-      // Movement cancels the long-press (window-level: a mouse press is not captured).
+      // Movement cancels the long-press (window-level: a mouse press is not
+      // captured). After a long press, the same movement picks the card back
+      // up: the bubble closes and the drag goes on as if it had never paused.
       window.addEventListener("pointermove", (ev) => {
-        if (!pressTimer || ev.pointerId !== pressId) return;
+        if ((!pressTimer && !longPressed) || ev.pointerId !== pressId) return;
         const dx = ev.clientX - downX;
         const dy = ev.clientY - downY;
-        if (dx * dx + dy * dy >= LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) cancelPress();
+        if (dx * dx + dy * dy < LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) return;
+        if (pressTimer) {
+          cancelPress();
+          return;
+        }
+        longPressed = false;
+        this.hideCardBubble();
+        // The hand may have changed under the bubble (the card was played by
+        // a key, or the match ended): only a card still in this slot comes back.
+        if (pressCard && btn.dataset.card === pressCard && !this.battle?.result) {
+          if (this.selected !== pressCard) this.cb.onSelectCard(pressCard);
+          btn.classList.add("dragging");
+        }
       });
       const endDrag = (ev: PointerEvent): void => {
         cancelPress();
