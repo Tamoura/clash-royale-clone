@@ -9,10 +9,18 @@ import {
   SPARKS_HINT_BATTLES,
   SPARKS_HINT_MS,
   SPARKS_HINT_PER_BATTLE,
+  HINT_SPOTS,
   SparksHintClock,
   cheapestPlayable,
+  pickHintSpot,
+  sparksHintParts,
   sparksHintText,
+  type HintBox,
+  type HintSpot,
 } from "./sparksHint";
+// Vitest blanks stylesheet imports, so the file is read from disk (no Node typings here).
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
 
 /** Run `clock` over `battle` from its time now to `until`, 30 frames a second; the frames that said "show". */
 function run(clock: SparksHintClock, b: BattleState, until: number, allowed = true, full = true): number[] {
@@ -88,6 +96,47 @@ describe("when the 'Sparks full!' hint shows", () => {
     expect(SPARKS_HINT_BATTLES).toBe(10);
     // Under Node the edition is the Golden Age.
     expect(sparksHintText()).toBe("الشرارات ممتلئة! العب بطاقة!");
+  });
+});
+
+describe("where the hint sits", () => {
+  // A 320 x 640 phone, measured in the browser: your King's number sits in
+  // the middle just above the hand, where the centred hint lay over it.
+  const plates: HintBox[] = [
+    { x0: 38, y0: 438, x1: 102, y1: 462 },
+    { x0: 218, y0: 438, x1: 282, y1: 462 },
+    { x0: 128, y0: 493, x1: 192, y1: 517 },
+    { x0: 60, y0: 54, x1: 124, y1: 78 },
+  ];
+  const spots: Record<HintSpot, HintBox> = {
+    center: { x0: 26, y0: 497, x1: 294, y1: 531 },
+    start: { x0: 8, y0: 501, x1: 124, y1: 531 },
+    end: { x0: 196, y0: 501, x1: 312, y1: 531 },
+  };
+
+  it("tries the middle first, then the hand's left end, then its right", () => {
+    expect(HINT_SPOTS).toEqual(["center", "start", "end"]);
+    expect(pickHintSpot((s) => spots[s], [])).toBe("center");
+  });
+
+  it("moves off your King's number on a phone", () => {
+    expect(pickHintSpot((s) => spots[s], plates)).toBe("start");
+    // The left end taken too: the right.
+    expect(pickHintSpot((s) => spots[s], [...plates, { x0: 10, y0: 520, x1: 40, y1: 540 }])).toBe("end");
+  });
+
+  it("stays in the middle when every spot meets a number", () => {
+    const everywhere: HintBox = { x0: 0, y0: 500, x1: 320, y1: 520 };
+    expect(pickHintSpot((s) => spots[s], [everywhere])).toBe("center");
+  });
+
+  it("at the hand's end says only what to do, and still reads out why", () => {
+    const [why, what] = sparksHintParts();
+    expect(`${why} ${what}`).toBe(sparksHintText());
+    const css = (readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    const hidden = /#hud\.v2 \.sparks-hint:is\(\[data-spot="start"\], \[data-spot="end"\]\) \.sh-why \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(hidden).toMatch(/clip-path: inset\(50%\)/);
+    expect(hidden).not.toMatch(/display: none/);
   });
 });
 

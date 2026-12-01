@@ -42,7 +42,7 @@ import {
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
-import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, sparksHintText } from "./sparksHint";
+import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
@@ -891,15 +891,43 @@ export class Hud {
     box.innerHTML = icon("elixir");
     const text = document.createElement("span");
     text.dir = "auto";
-    text.textContent = sparksHintText();
+    const [why, what] = sparksHintParts();
+    el("span", "sh-why", text).textContent = why;
+    text.append(" ");
+    el("span", "sh-what", text).textContent = what;
     box.appendChild(text);
     box.hidden = false;
+    box.classList.remove("pop");
+    this.placeSparksHint();
     if (!reducedMotion()) this.restartAnim(box, "pop");
     this.nudgedSlot?.classList.remove("spark-nudge");
     this.nudgedSlot = this.slots[slot]?.btn ?? null;
     if (this.nudgedSlot) this.restartAnim(this.nudgedSlot, "spark-nudge");
     window.clearTimeout(this.sparksHintTimer);
     this.sparksHintTimer = window.setTimeout(() => this.hideSparksHint(), SPARKS_HINT_MS);
+  }
+
+  /**
+   * Keep the hint off the tower numbers (on a phone the centre spot lay
+   * over your own King's number): the first spot that covers none
+   * (sparksHint.ts pickHintSpot). The wide layout's hint sits beside the
+   * hand panel and needs no choice.
+   */
+  private placeSparksHint(): void {
+    const box = this.sparksHintEl;
+    delete box.dataset.spot;
+    if (typeof box.getBoundingClientRect !== "function" || document.documentElement.dataset.layout === "wide") return;
+    const rect = (e: Element): HintBox => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+    };
+    const plates = Array.from(document.querySelectorAll("#tower-hp .tower-hp"))
+      .map(rect)
+      .filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
+    box.dataset.spot = pickHintSpot((spot) => {
+      box.dataset.spot = spot;
+      return rect(box);
+    }, plates);
   }
 
   private hideSparksHint(): void {

@@ -34,6 +34,46 @@ export function sparksHintText(): string {
   return tr("Sparks full! Play a card!", "الشرارات ممتلئة! العب بطاقة!");
 }
 
+/**
+ * The hint's two parts: why ("Sparks full!") and what to do ("Play a
+ * card!"). At the hand's end (a phone, where the middle is taken) only what
+ * to do shows, beside the full bar that says why; both are read out.
+ */
+export function sparksHintParts(): [why: string, what: string] {
+  return [tr("Sparks full!", "الشرارات ممتلئة!"), tr("Play a card!", "العب بطاقة!")];
+}
+
+/**
+ * Where the words sit over the board, in the order tried: centred over the
+ * hand, or (in two short lines) at its left or right end. On a phone the
+ * centre spot can lie over your own King tower's health number; the Hud
+ * takes the first spot that covers no tower number.
+ */
+export type HintSpot = "center" | "start" | "end";
+export const HINT_SPOTS: readonly HintSpot[] = ["center", "start", "end"];
+
+/** A box in page px. */
+export interface HintBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+const meets = (a: HintBox, b: HintBox): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * The first spot whose box (`boxAt(spot)`) meets none of the tower
+ * numbers `plates`; the centre when every spot meets one.
+ */
+export function pickHintSpot(boxAt: (spot: HintSpot) => HintBox, plates: readonly HintBox[]): HintSpot {
+  for (const spot of HINT_SPOTS) {
+    const box = boxAt(spot);
+    if (!plates.some((p) => meets(box, p))) return spot;
+  }
+  return "center";
+}
+
 /** Counts the time at a full bar and says when to show the hint. */
 export class SparksHintClock {
   private battle: BattleState | null = null;

@@ -1557,6 +1557,41 @@
   from { opacity: 0; transform: translate(-50%, 8px) scale(0.85); }
   to   { opacity: 1; transform: translateX(-50%); }
 }
+/* At the hand's left or right end (render3d/hud.ts placeSparksHint picks
+   the spot that covers no tower number): a size smaller, at most two short
+   lines, so it stays clear of your King's number in the middle. */
+#hud.v2 .sparks-hint:is([data-spot="start"], [data-spot="end"]) {
+  max-width: calc(50vw - 40px);
+  padding: 5px 10px;
+  font-size: var(--fs-sm);
+  white-space: normal;
+  text-wrap: balance;
+  transform: none;
+}
+/* There, only what to do shows ("Play a card!"), beside the full bar that
+   says why; "Sparks full!" is still read out. */
+#hud.v2 .sparks-hint:is([data-spot="start"], [data-spot="end"]) .sh-why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#hud.v2 .sparks-hint[data-spot="start"] {
+  left: 8px;
+}
+#hud.v2 .sparks-hint[data-spot="end"] {
+  left: auto;
+  right: 8px;
+}
+#hud.v2 .sparks-hint:is([data-spot="start"], [data-spot="end"]).pop {
+  animation-name: sparksHintInSide;
+}
+@keyframes sparksHintInSide {
+  from { opacity: 0; transform: translateY(8px) scale(0.85); }
+  to   { opacity: 1; transform: none; }
+}
 :root[data-layout="wide"] #hud.v2 .sparks-hint {
   left: auto;
   right: calc(100% + 12px);
