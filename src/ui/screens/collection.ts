@@ -11,7 +11,7 @@ import type { AppCtx } from "../../app/ctx";
 import { DECK, getCard, type CardId } from "../../game/cards";
 import { cardDisplayName } from "../../render/cardNames";
 import { cardPortrait } from "../../render3d/cardportraits";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { cardTileCanvas, tileName } from "./common";
 import { currentArenaIndex, mountSubscreen, section } from "./frame";
@@ -120,7 +120,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     art.appendChild(lock);
     const goal = findable
       ? tr("It can drop from chests now.", "قد تظهر في الصناديق الآن.")
-      : tr(`Unlocks at ${where.trophies} trophies.`, `تُفتح عند ${fmtNum(where.trophies)} كأس.`);
+      : tr(`Unlocks at ${where.trophies} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
     b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
   }
   b.addEventListener("click", onTap);

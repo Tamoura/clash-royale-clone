@@ -462,7 +462,7 @@ export function avgCostChip(ctx: AppCtx, deck: readonly CardId[]): HTMLElement {
   chip.setAttribute("role", "img");
   chip.setAttribute(
     "aria-label",
-    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: مجموعة ${PACE_WORD[pace][1]}`),
+    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
   );
   return chip;
 }

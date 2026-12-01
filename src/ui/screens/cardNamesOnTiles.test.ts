@@ -8,7 +8,7 @@ import { DECK, DEFAULT_DECK, getCard, type CardId } from "../../game/cards";
 import { cardStatsAtLevel } from "../../render/cardinfo";
 import { CLASSIC_NAME, cardDisplayName, cardNameIn } from "../../render/cardNames";
 import { installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
-import { fmtNum, tr as uiTr } from "../i18n";
+import { countAr, fmtNum, tr as uiTr } from "../i18n";
 import { cardRefRow } from "../cardRefs";
 import { STAT_STEPS, averageCost, deckPace, statKeysFor, statStep } from "./cardStats";
 import { nameFitChars, tileName } from "./common";
@@ -18,7 +18,7 @@ vi.mock("../cardFrame", () => ({ makeCardCanvas: () => document.createElement("c
 vi.mock("../../render3d/cardportraits", () => ({ cardPortrait: () => null }));
 
 const { cardTile } = await import("./collection");
-const { statCells } = await import("./cardInfo");
+const { statCells, unlockArena } = await import("./cardInfo");
 
 describe("name ribbons", () => {
   it("fit the widest line of a two-line name, never breaking a word", () => {
@@ -87,6 +87,14 @@ describe("name ribbons", () => {
       // The name comes after the art, never under the lock.
       expect(tile.children.indexOf(tile.querySelector(".v2-tile-name")!)).toBeGreaterThan(tile.children.indexOf(art));
       expect(tile.getAttribute("aria-label")).toContain(cardDisplayName("pekka"));
+    });
+
+    it("a locked tile's goal counts its trophies the Golden Age way (the noun agrees with the number)", () => {
+      const ctx = ctxWith(["knight"]);
+      const tile = cardTile(ctx, "pekka", () => {}) as unknown as FakeElement;
+      const { trophies } = unlockArena("pekka");
+      const goal = uiTr(`Unlocks at ${trophies} trophies.`, `تُفتح عند ${countAr(trophies, "trophy")}.`);
+      expect(tile.getAttribute("aria-label")).toContain(goal);
     });
   });
 });
