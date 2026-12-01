@@ -32,7 +32,7 @@ import { fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
-import { arenaLockBadge, enforceUnlocks, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
@@ -178,7 +178,17 @@ export function buildHomeShell(ctx: AppCtx): void {
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
   });
 
-  toastNewUnlocks(ctx);
+  // New things arrive one at a time: Sandbox and Challenges each get a
+  // picture moment, but not over the first-chest pointer.
+  const guiding =
+    chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests) >= 0;
+  toastNewUnlocks(ctx, {
+    busy: guiding,
+    show: {
+      sandbox: () => openBattleSetup(ctx, () => drawTab(null)),
+      challenges: () => ctx.openChallenges(),
+    },
+  });
 }
 
 // ---- Arena window -----------------------------------------------------------------
@@ -624,9 +634,10 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
   sub.textContent = o.sub;
   const locked = o.feature && !isUnlocked(ctx, o.feature) ? o.feature : null;
   if (locked) {
+    // Not shown: the "More on the road" strip names the next unlock instead.
     b.classList.add("is-locked");
     b.disabled = true;
-    b.appendChild(arenaLockBadge(ctx, locked));
+    b.hidden = true;
   } else if (o.disabled) {
     b.disabled = true;
     b.classList.add("is-disabled");
@@ -706,6 +717,8 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     }),
   );
   panel.appendChild(grid);
+  const strip = roadStrip(ctx);
+  if (strip) panel.appendChild(strip);
   const slot = document.createElement("div");
   slot.className = "v2-slot";
   panel.appendChild(slot);

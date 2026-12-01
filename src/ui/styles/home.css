@@ -1691,3 +1691,56 @@ body.v2-splash-hold.v2-splash-out #boot {
   transition: opacity 0.35s ease;
 }
 .v2-head-btn.ui-btn { min-height: 40px; padding-block: 4px; font-size: var(--fs-sm); }
+
+/* ── The calm first Home ────────────────────────────────── */
+/* Locked choices and event tiles are left out (screens/battleSetup.ts,
+   screens/home.ts); the "More on the road" strip names the next unlock. */
+.v2-setup-group[hidden],
+.v2-event[hidden],
+.ui-seg__opt[hidden] { display: none; }
+.v2-road-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  margin-top: var(--sp-3);
+  padding: var(--sp-3);
+  border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: var(--r-lg);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.v2-road-strip:active { transform: scale(0.99); }
+.v2-road-strip__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+}
+.v2-road-strip__head .ui-icon { width: 20px; height: 20px; }
+.v2-road-strip__next { display: flex; align-items: center; gap: var(--sp-3); }
+.v2-road-strip__pic {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.08);
+}
+.v2-road-strip__pic .ui-icon { width: 34px; height: 34px; }
+.v2-road-strip__pic .v2-road-strip__lock {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  width: 22px;
+  height: 22px;
+}
+.v2-road-strip__text { display: flex; flex-direction: column; min-width: 0; }
+.v2-road-strip__text b { font-size: var(--fs-md); font-weight: 400; }
+.v2-road-strip__text small { color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); }

@@ -7,6 +7,7 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { getCard, type CardId, type Rarity } from "../../game/cards";
+import { trialFor } from "../../game/challenges";
 import { ARENAS, unlockTrophiesFor } from "../../meta/arenas";
 import { addShards } from "../../meta/collection";
 import { shardGoldPrice, spendGold, upgradeCost } from "../../meta/economy";
@@ -497,6 +498,25 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         actions.appendChild(button({ variant: "ghost", label: tr("Cancel", "إلغاء"), onClick: () => ((swapping = false), render()) }));
       }
     }
+    // A card with its own trial battle (the newer cards): try it any time,
+    // even before it unlocks. A new player meets these cards here, as
+    // normal unlocks, instead of on a sheet on their first day.
+    const trial = trialFor(id);
+    if (trial) {
+      const tryIt = button({
+        variant: p.owned ? "secondary" : "cta",
+        icon: "play",
+        label: tr("Try it", "جرّبها"),
+        ariaLabel: tr(`Try the ${cardDisplayName(id)} in its own battle`, `جرّب ${cardDisplayName(id)} في معركتها`),
+        onClick: () => {
+          sheetRef.close();
+          ctx.closeDeckPicker();
+          ctx.startChallenge(trial);
+        },
+      });
+      tryIt.classList.add("v2-ci-try");
+      actions.appendChild(tryIt);
+    }
     if (id === "champion") {
       actions.appendChild(
         button({
@@ -510,7 +530,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         }),
       );
     }
-    if (actions.childElementCount) content.appendChild(actions);
+    if (actions.children.length > 0) content.appendChild(actions);
   }
 
   render();
