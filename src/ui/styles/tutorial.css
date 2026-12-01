@@ -200,8 +200,8 @@
   font-size: 18px;
 }
 .tut-coach[data-place="bottom"] .tut-coach-text {
-  font-size: var(--fs-sm);
-  line-height: var(--lh-sm);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
 }
 .tut-coach[data-place="bottom"] .tut-dots {
   display: none;
@@ -290,9 +290,11 @@
 .tut-dots i.now {
   background: var(--accent);
 }
+/* Coach lines are the biggest reading text in the game: 20 px at the
+   default text size (16 px in the small bubble docked above the hand). */
 .tut-coach-text {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
   line-height: var(--lh-md);
   letter-spacing: calc(0.01em * var(--tracking));
 }
@@ -301,10 +303,9 @@
   line-height: var(--lh-lg);
 }
 .tut-coach-hint {
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   color: var(--accent);
-  animation: tut-blink 1.6s ease-in-out infinite;
 }
 .tut-coach-hint[hidden] {
   display: none;
@@ -318,6 +319,13 @@
   gap: var(--sp-2);
   justify-content: flex-end;
   align-items: center;
+}
+/* A callout's big Next button: the way on, instead of a faint line. */
+.tut-actions .tut-next {
+  flex: 1 1 100%;
+  min-height: 52px;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-lg);
 }
 .tut-coach[data-place="center"] .tut-actions {
   flex-direction: column;
@@ -444,11 +452,6 @@
   40% { transform: translateX(calc(-50% + 6px)); }
   60% { transform: translateX(calc(-50% - 4px)); }
   80% { transform: translateX(calc(-50% + 2px)); }
-}
-@keyframes tut-blink {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 /* Reduced motion (OS or the in-game setting): everything holds still. */

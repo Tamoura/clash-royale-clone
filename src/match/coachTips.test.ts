@@ -35,7 +35,8 @@ describe("chooseCoachTip", () => {
   it("leaked elixir comes first", () => {
     const t = tip({ elixirLeaked: LEAK_TIP_ELIXIR, towerLostToBuildingTargeter: true, spellsCast: 0 });
     expect(t.id).toBe("leak");
-    expect(t.en).toBe("Don't let sparks sit at 10, play a card!");
+    // Reworded on purpose: eight words or fewer per line (ui/wordCount.ts).
+    expect(t.en).toBe("Sparks at 10? Play a card right away!");
     expect(t.ar).toMatch(/الشرارات/);
     expect(`${t.en} ${t.ar}`).not.toMatch(/elixir|إكسير/i);
     expect(tip({ elixirLeaked: LEAK_TIP_ELIXIR - 0.5 }).id).not.toBe("leak");
