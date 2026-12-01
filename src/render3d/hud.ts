@@ -32,6 +32,7 @@ import {
   dropHintCenterX,
   goalText,
   hudModel,
+  lossCheer,
   lossTip,
   mergeTimeline,
   resultReason,
@@ -40,6 +41,7 @@ import {
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
+import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, sparksHintText } from "./sparksHint";
 import { teamCss } from "./teamColors";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
@@ -86,6 +88,12 @@ export interface HudCallbacks {
   leaveCost?(): number | null;
   /** The sound setting changed in the battle menu (already saved to prefs). */
   onMuted?(muted: boolean): void;
+  /**
+   * This battle may show the "Sparks full! Play a card!" hint (a player's
+   * first battles; never a replay, the sandbox or the tutorial). The
+   * Settings switch is checked here too.
+   */
+  sparksHintAllowed?(): boolean;
 }
 
 /** Presentation speed between the last blow and the result screen. */
@@ -204,6 +212,11 @@ export class Hud {
   private readonly clockTime: HTMLElement;
   private readonly clockHint: HTMLElement;
   private readonly cardBubble: HTMLElement;
+  /** "Sparks full! Play a card!" over the hand, and when it goes. */
+  private readonly sparksHintEl: HTMLElement;
+  private readonly sparksClock = new SparksHintClock();
+  private sparksHintTimer = 0;
+  private nudgedSlot: HTMLElement | null = null;
   private readonly goalCard: HTMLElement;
   private readonly replayPill: HTMLElement;
   /** The clock mode for one battle (a challenge's survive goal); any other battle reads the match clock. */
@@ -371,6 +384,11 @@ export class Hud {
     this.cardBubble.setAttribute("role", "tooltip");
     this.cardBubble.hidden = true;
 
+    // "Sparks full! Play a card!": a new player's gentle hint (sparksHint.ts).
+    this.sparksHintEl = el("div", "sparks-hint", bottom);
+    this.sparksHintEl.setAttribute("role", "status");
+    this.sparksHintEl.hidden = true;
+
     for (let i = 0; i < 4; i++) {
       const btn = el("button", "card", this.handRow);
       btn.type = "button";
@@ -384,10 +402,14 @@ export class Hud {
       // every pointermove/up of the gesture is delivered — they bubble to the
       // window handlers that move the ghost and deploy on release.
       // Held still for LONG_PRESS_MS instead, the press shows the card's
-      // info bubble; that press then never selects or deploys anything.
+      // info bubble and puts the card down. If the finger then moves (young
+      // players press first and choose where to go after), the bubble closes
+      // and the card is picked up again, so letting go places it. A hold
+      // that stays still only ever shows the info.
       let downX = 0;
       let downY = 0;
       let pressId = -1;
+      let pressCard: CardId | null = null;
       let pressTimer = 0;
       let longPressed = false;
       // A press on the card that is already armed: only a tap (released
@@ -405,6 +427,7 @@ export class Hud {
         downX = ev.clientX;
         downY = ev.clientY;
         pressId = ev.pointerId;
+        pressCard = id;
         longPressed = false;
         cancelPress();
         if (ev.button === 0) {
@@ -415,6 +438,7 @@ export class Hud {
             btn.classList.remove("dragging");
             tip.classList.remove("show");
             this.cb.onSelectCard(null); // info, not a pick: nothing stays armed
+            this.hideSparksHint();
             this.showCardBubble(id);
           }, LONG_PRESS_MS);
         }
@@ -423,12 +447,26 @@ export class Hud {
         if (selecting) this.cb.onSelectCard(id);
         btn.classList.add("dragging");
       });
-      // Movement cancels the long-press (window-level: a mouse press is not captured).
+      // Movement cancels the long-press (window-level: a mouse press is not
+      // captured). After a long press, the same movement picks the card back
+      // up: the bubble closes and the drag goes on as if it had never paused.
       window.addEventListener("pointermove", (ev) => {
-        if (!pressTimer || ev.pointerId !== pressId) return;
+        if ((!pressTimer && !longPressed) || ev.pointerId !== pressId) return;
         const dx = ev.clientX - downX;
         const dy = ev.clientY - downY;
-        if (dx * dx + dy * dy >= LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) cancelPress();
+        if (dx * dx + dy * dy < LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) return;
+        if (pressTimer) {
+          cancelPress();
+          return;
+        }
+        longPressed = false;
+        this.hideCardBubble();
+        // The hand may have changed under the bubble (the card was played by
+        // a key, or the match ended): only a card still in this slot comes back.
+        if (pressCard && btn.dataset.card === pressCard && !this.battle?.result) {
+          if (this.selected !== pressCard) this.cb.onSelectCard(pressCard);
+          btn.classList.add("dragging");
+        }
       });
       const endDrag = (ev: PointerEvent): void => {
         cancelPress();
@@ -466,9 +504,11 @@ export class Hud {
       // Charge veil: a static gradient driven by --charge (0..100).
       const veil = document.createElement("div");
       veil.className = "elixir-veil";
-      // "+N": how much more elixir is needed (hidden once playable).
+      // A spark and the Sparks still missing ("not yet", never a "+N" that
+      // reads as a bonus); CSS draws the number. Hidden once playable.
       const need = document.createElement("div");
       need.className = "card-need";
+      need.innerHTML = icon("elixir");
       this.slots.push({ btn, cost, veil, need });
     }
 
@@ -803,6 +843,36 @@ export class Hud {
   }
 
   /**
+   * "Sparks full! Play a card!" over the hand for a few seconds, and a
+   * gentle pulse on the cheapest card (slot `slot`, -1 for none). Never
+   * over a card's info bubble. Under reduced motion the card only lights up.
+   */
+  private showSparksHint(slot: number): void {
+    if (!this.cardBubble.hidden) return;
+    const box = this.sparksHintEl;
+    box.innerHTML = icon("elixir");
+    const text = document.createElement("span");
+    text.dir = "auto";
+    text.textContent = sparksHintText();
+    box.appendChild(text);
+    box.hidden = false;
+    if (!reducedMotion()) this.restartAnim(box, "pop");
+    this.nudgedSlot?.classList.remove("spark-nudge");
+    this.nudgedSlot = this.slots[slot]?.btn ?? null;
+    if (this.nudgedSlot) this.restartAnim(this.nudgedSlot, "spark-nudge");
+    window.clearTimeout(this.sparksHintTimer);
+    this.sparksHintTimer = window.setTimeout(() => this.hideSparksHint(), SPARKS_HINT_MS);
+  }
+
+  private hideSparksHint(): void {
+    window.clearTimeout(this.sparksHintTimer);
+    this.sparksHintEl.hidden = true;
+    this.sparksHintEl.classList.remove("pop");
+    this.nudgedSlot?.classList.remove("spark-nudge");
+    this.nudgedSlot = null;
+  }
+
+  /**
    * The clock mode for `battle`: a challenge's survive goal counts down and
    * gets a goal card at the start. Any other battle shows the match clock.
    */
@@ -980,6 +1050,7 @@ export class Hud {
     this.result.hide();
     closeBattleMenu();
     this.hideCardBubble();
+    this.hideSparksHint();
     this.abilityBubble.hidden = true;
     if (this.clockGoal && this.clockGoal.battle !== state) {
       this.clockGoal = null;
@@ -1034,7 +1105,10 @@ export class Hud {
       // One class on the row drives both the bar and the droplet pulse.
       this.elixirRow.classList.toggle("leak", m.leak);
       if (m.leak && p) this.cb.onElixirLeak?.();
+      if (!m.leak) this.hideSparksHint();
     }
+    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false);
+    if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.
     if (m.ability.id !== p?.ability.id) {
@@ -1069,8 +1143,8 @@ export class Hud {
           this.restartAnim(s.btn, "ready-pop");
         }
       }
-      // Charge and "+N" share one style write (CSS draws the number), so an
-      // elixir tick costs each card at most one mutation.
+      // Charge and the missing Sparks share one style write (CSS draws the
+      // number), so an elixir tick costs each card at most one mutation.
       if (slot.chargePct !== before?.chargePct || slot.need !== before?.need) {
         s.btn.style.cssText = `--charge:${slot.chargePct};--need:${slot.need}`;
       }
@@ -1089,6 +1163,7 @@ export class Hud {
     // Match end: slow-mo, then the result screen.
     if (m.result && !this.resultEntered) {
       this.resultEntered = true;
+      this.hideSparksHint();
       // Read the why at the finish itself (tower HP for a tiebreak).
       this.reason = resultReason(state, mySide, this.clockMode(state));
       this.goalCard.hidden = true;
@@ -1097,9 +1172,12 @@ export class Hud {
       this.revealAt = performance.now() + delay;
       const stats = buildResultStats(state, mySide, this.tracker.bySide);
       const lines = mergeTimeline(this.timeline);
-      const tip = m.result.outcome === "loss" ? lossTip(stats, mySide) : null;
+      const loss = m.result.outcome === "loss";
+      const tip = loss ? lossTip(stats, mySide) : null;
+      const held = this.clockMode(state).kind === "survive" ? state.time : undefined;
+      const cheer = loss ? lossCheer(stats, mySide, m.result.myCrowns, m.result.theirCrowns, held) : null;
       window.clearTimeout(this.revealTimer);
-      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip), delay);
+      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip, cheer), delay);
     }
   }
 
@@ -1109,6 +1187,7 @@ export class Hud {
     stats: ReturnType<typeof buildResultStats>,
     timeline: ReturnType<typeof mergeTimeline>,
     tip: string | null,
+    cheer: string | null = null,
   ): void {
     if (state !== this.battle || !m.result) return;
     this.revealAt = 0;
@@ -1131,6 +1210,7 @@ export class Hud {
         chest,
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
+        cheer,
         extras: end ? resultExtras(end) : [],
         stats,
         timeline,

@@ -57,6 +57,7 @@ describe("prefs", () => {
       sfx: 0.8,
       muted: false,
       haptics: true,
+      sparksHint: true,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
@@ -65,6 +66,18 @@ describe("prefs", () => {
       crest: 0,
       nick: NO_NICK,
     });
+  });
+
+  it("keeps the 'Sparks full' hint switch, on unless turned off", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().sparksHint).toBe(true);
+    a.setPrefs({ sparksHint: false });
+    const b = await fresh(store);
+    expect(b.getPrefs().sparksHint).toBe(false);
+    // An older settings blob (no switch yet) and junk both read as on.
+    expect(b.sanitizePrefs({ muted: true }).sparksHint).toBe(true);
+    expect(b.sanitizePrefs({ sparksHint: "no" }).sparksHint).toBe(true);
   });
 
   it("round-trips through storage", async () => {

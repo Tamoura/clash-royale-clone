@@ -29,20 +29,23 @@ import {
   sfx,
 } from "./frame";
 
-const { DIFFICULTIES, DIFF_AR, DIFF_KEY } = Difficulty;
+const { DIFFICULTIES, DIFF_AR, DIFF_BLURB, DIFF_KEY, DIFF_NAMES } = Difficulty;
 
 // ---- Labels -------------------------------------------------------------------------
 
-/** Known difficulty keys in easy-to-hard order (unknown keys follow). */
+/** Known difficulty keys in gentlest-to-toughest order (unknown keys follow). */
 const DIFF_ORDER = ["auto", "practice", "rookie", "easy", "normal", "hard"];
-const DIFF_TEXT: Record<string, { en: string; ar: string; blurbEn: string; blurbAr: string }> = {
-  auto: { en: "Auto", ar: "تلقائي", blurbEn: "Adjusts to how you play", blurbAr: "يتكيّف مع طريقة لعبك" },
-  practice: { en: "Practice", ar: "تمرين", blurbEn: "A sleepy sparring partner", blurbAr: "شريك تدريب نعسان" },
-  rookie: { en: "Rookie", ar: "مبتدئ", blurbEn: "Gentle and forgiving", blurbAr: "لطيف ومتسامح" },
-  easy: { en: "Easy", ar: "سهل", blurbEn: "Slow to react", blurbAr: "بطيء في الرد" },
-  normal: { en: "Normal", ar: "عادي", blurbEn: "A fair fight", blurbAr: "قتال متكافئ" },
-  hard: { en: "Hard", ar: "صعب", blurbEn: "Fast and tough", blurbAr: "سريع وقوي" },
-};
+
+/**
+ * Each level's name and line, by how it feels (Warm-up, Friendly, Steady,
+ * Fair, Tough; match/difficulty.ts DIFF_NAMES), never by age or "easy".
+ */
+const DIFF_TEXT: Record<string, { en: string; ar: string; blurbEn: string; blurbAr: string }> = Object.fromEntries(
+  Object.entries(DIFF_NAMES).map(([k, [en, ar]]) => {
+    const [blurbEn, blurbAr] = DIFF_BLURB[k] ?? ["", ""];
+    return [k, { en, ar, blurbEn, blurbAr }];
+  }),
+);
 
 /** Short mode names and icons (the stock names carry emoji we do not show). */
 const MODE_TEXT: Record<string, { en: string; ar: string; icon: IconName }> = {
@@ -176,7 +179,7 @@ export function setupChipRow(ctx: AppCtx, onChange: () => void): HTMLButtonEleme
   const row = document.createElement("button");
   row.type = "button";
   row.className = "v2-setup-row";
-  row.setAttribute("aria-label", tr("Battle setup: difficulty, mode and loadout", "إعداد المعركة: الصعوبة والنمط والتجهيز"));
+  row.setAttribute("aria-label", tr("Battle setup: opponent, mode and loadout", "إعداد المعركة: الخصم والنمط والتجهيز"));
   const chip = (ic: IconName, text: string, iconOnly = false): string =>
     iconOnly
       ? `<span class="v2-setup-chip is-icon" title="${escapeHtml(text)}">${icon(ic)}</span>`
@@ -287,7 +290,7 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
   // Difficulty
   const diff = content.appendChild(
     setupGroup<string>(ctx, {
-      title: tr("Bot difficulty", "صعوبة الروبوت"),
+      title: tr("Computer opponent", "خصم الكمبيوتر"),
       options: difficultyKeys(meta.difficulty).map((k) => {
         const t = DIFF_TEXT[k];
         return { value: k, label: difficultyLabel(ctx, k), blurb: t ? tr(t.blurbEn, t.blurbAr) : undefined };

@@ -662,6 +662,38 @@ export function mergeTimeline(entries: readonly TimelineEntry[]): TimelineLine[]
   }));
 }
 
+// ---- After a loss: one thing that went well ---------------------------------
+
+/** A survive challenge's "You held on for 0:38!" needs at least this long (a quick exit gets another line). */
+export const HELD_ON_CHEER_SECONDS = 10;
+
+/**
+ * The one positive line under "Good try!": the best thing that really
+ * happened, in this order: crowns taken; damage done to their towers; the
+ * card that did the most damage; a King tower still standing; and, when
+ * nothing else fits (a match left before any card was played), a kind word.
+ * A survive challenge (`heldFor`: the seconds the towers held, at least
+ * HELD_ON_CHEER_SECONDS) says how long.
+ */
+export function lossCheer(stats: ResultStats, side: Side, myCrowns: number, theirCrowns: number, heldFor?: number): string {
+  if (heldFor !== undefined && heldFor >= HELD_ON_CHEER_SECONDS) {
+    const t = fmtTime(Math.floor(heldFor));
+    return tr(`You held on for ${t}!`, `صمدت مدة ${t}!`);
+  }
+  if (myCrowns === 1) return tr("You took 1 crown!", "أخذت تاجًا واحدًا!");
+  if (myCrowns === 2) return tr("You took 2 crowns!", "أخذت تاجين!");
+  if (myCrowns > 2) return tr(`You took ${myCrowns} crowns!`, `أخذت ${fmtNum(myCrowns)} تيجان!`);
+  const hit = Math.round(Object.values(stats.towerDamage[side]).reduce((a: number, v) => a + (v ?? 0), 0));
+  if (hit >= 1) return tr(`You hit their towers for ${hit} damage!`, `ألحقت ${fmtNum(hit)} من الضرر بأبراجهم!`);
+  const best = stats.leaders[0];
+  if (best) {
+    const name = cardDisplayName(best.id);
+    return tr(`Your ${name} fought bravely!`, `بطاقة ${name} قاتلت بشجاعة!`);
+  }
+  if (theirCrowns < 3) return tr("Your King tower stood strong!", "صمد برج ملكك!");
+  return tr("Every battle makes you stronger!", "كل معركة تجعلك أقوى!");
+}
+
 // ---- Loss tip ------------------------------------------------------------------
 
 /**

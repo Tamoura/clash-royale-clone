@@ -12,6 +12,8 @@
  * - reduceMotion (via reducedMotion()): renderer, VFX, animation and any
  *   screen with decorative motion.
  * - teamPalette: unit and HUD team colours ('cb' = colour-blind pair).
+ * - sparksHint: the "Sparks full! Play a card!" hint in a new player's
+ *   first battles (render3d/sparksHint.ts).
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
@@ -38,6 +40,8 @@ export interface Prefs {
   sfx: number;
   muted: boolean;
   haptics: boolean;
+  /** The "Sparks full! Play a card!" hint in the first battles. */
+  sparksHint: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -61,6 +65,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   sfx: 0.8,
   muted: false,
   haptics: true,
+  sparksHint: true,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
@@ -102,6 +107,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     sfx: unit(r.sfx, base.sfx),
     muted: bool(r.muted, base.muted),
     haptics: bool(r.haptics, base.haptics),
+    sparksHint: bool(r.sparksHint, base.sparksHint),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),

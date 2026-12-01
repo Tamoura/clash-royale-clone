@@ -71,8 +71,11 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
   return row;
 }
 
+/** The settings an on/off switch can hold. */
+type SwitchPref = "muted" | "haptics" | "sparksHint";
+
 /** An on/off switch row (role=switch) bound to a boolean pref. */
-function switchRow(ic: IconName, label: string, key: "muted" | "haptics"): HTMLElement {
+function switchRow(ic: IconName, label: string, key: SwitchPref): HTMLElement {
   const row = document.createElement("div");
   row.className = "v2-set-row";
   row.appendChild(rowHead(ic, label));
@@ -237,6 +240,8 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
     feel.appendChild(switchRow("vibrate", tr("Vibration", "الاهتزاز"), "haptics"));
   }
+  // The "Sparks full! Play a card!" hint in the first battles (on by default).
+  feel.appendChild(switchRow("elixir", tr("Sparks full hint", "تلميح امتلاء الشرارات"), "sparksHint"));
   feel.appendChild(
     segRow<ReduceMotion>(
       "motion",
@@ -339,7 +344,7 @@ export function openSettings(opts: SettingsOpts = {}): { close: () => void } {
   // Keep the switches honest if another screen changes a pref meanwhile.
   const off = onPrefs((p) => {
     content.querySelectorAll<HTMLElement>(".v2-switch[data-pref]").forEach((sw) => {
-      const key = sw.dataset.pref as "muted" | "haptics";
+      const key = sw.dataset.pref as SwitchPref;
       sw.setAttribute("aria-checked", String(p[key]));
     });
   });
