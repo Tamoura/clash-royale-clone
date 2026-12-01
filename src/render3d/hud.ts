@@ -44,6 +44,7 @@ import { ResultScreen } from "./result";
 import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, sparksHintText } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
+import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
@@ -248,6 +249,11 @@ export class Hud {
   private battle: BattleState | null = null;
   private mySide: Side = "player";
   private opponentName: string | null = null;
+  /** The towers' health bars on screen (page px), for the phase chip's fit (main.ts, from the scene). */
+  private barBoxes: (() => readonly FitBox[]) | null = null;
+  /** The chip must be fitted again (new words, a resize, a text size) before the next frame's check. */
+  private chipFitDirty = true;
+  private chipFitAt = -Infinity;
 
   // Match bookkeeping for the result screen.
   private readonly tracker = new TowerDamageTracker();
@@ -580,7 +586,10 @@ export class Hud {
       });
     }
     document.body.appendChild(this.replayPill);
-    window.addEventListener("resize", () => this.placeReplayPill(true));
+    window.addEventListener("resize", () => {
+      this.chipFitDirty = true;
+      this.placeReplayPill(true);
+    });
 
     // ---- Hooks: match lifecycle, tower damage, slow-mo and pause.
     on("matchStart", (p) => this.beginBattle(p.battle, p.mySide, true));
@@ -595,7 +604,10 @@ export class Hud {
     on("matchEnd", (p) => {
       this.lastEnd = p;
     });
-    onPrefs(() => this.refreshLabels());
+    onPrefs(() => {
+      this.chipFitDirty = true;
+      this.refreshLabels();
+    });
     setPresentTimeScale(() => {
       if (battleMenuPausing()) return 0;
       return this.revealAt > 0 && performance.now() < this.revealAt ? SLOW_MO : 1;
@@ -976,6 +988,37 @@ export class Hud {
     this.replayPill.style.top = `${Math.round(top)}px`;
   }
 
+  /** Tell the HUD where the towers' health bars are on screen (page px), so the phase chip keeps off them. */
+  setBarBoxes(fn: (() => readonly FitBox[]) | null): void {
+    this.barBoxes = fn;
+    this.chipFitDirty = true;
+  }
+
+  /**
+   * Fit the phase chip above the tower bars under it (render3d/chipFit.ts):
+   * at once when its words, the screen or the text size change, else every
+   * CHIP_FIT_MS (the board's framing can settle). Each fit measures the chip
+   * at its steps, from the fullest, and keeps the first that clears the bars.
+   */
+  private fitChip(): void {
+    const chip = this.phaseChip;
+    if (chip.hidden || !this.barBoxes) return;
+    const now = performance.now();
+    if (!this.chipFitDirty && now - this.chipFitAt < CHIP_FIT_MS) return;
+    this.chipFitDirty = false;
+    this.chipFitAt = now;
+    const bars = this.barBoxes();
+    const level = chipFitLevel(
+      (lv) => {
+        chip.dataset.fit = String(lv);
+        const r = chip.getBoundingClientRect();
+        return { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+      },
+      (box) => chipFloor(box, bars),
+    );
+    chip.dataset.fit = String(level);
+  }
+
   /** Relabel the opponent banner (e.g. "Friend" for an online match). */
   setOpponentName(name: string): void {
     this.opponentName = name;
@@ -1102,12 +1145,15 @@ export class Hud {
         this.chipSub.textContent = c.sub ?? "";
         this.chipSub.hidden = c.sub === null;
       }
+      this.chipFitDirty = true;
       this.placeReplayPill(true);
     }
     if (m.hint !== p?.hint) {
       this.clockHint.textContent = m.hint ?? "";
       this.clockHint.hidden = m.hint === null;
+      this.chipFitDirty = true;
     }
+    this.fitChip();
     this.placeReplayPill();
 
     // Crown counters — pop when a tower falls.

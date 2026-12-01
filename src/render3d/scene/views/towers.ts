@@ -76,7 +76,7 @@ import {
   teamSide,
   unitHpColor,
 } from "./troops";
-import { segmentStops, towerPlateKind, type HpNumberSpot, type PlateKind } from "../../towerHp";
+import { segmentStops, towerPlateKind, type HpNumberSpot, type PlateKind, type PxBox } from "../../towerHp";
 
 /** The colours a crown tower wears, by the team the viewer sees it on. */
 export interface TowerTeamColors {
@@ -519,6 +519,36 @@ export function towerHpSpots(views: Iterable<EntityView>, camera: THREE.Camera, 
     const b = barPoint(rig.bar, camera, half, 0, w, h).x;
     s.left = Math.min(a, b);
     s.right = Math.max(a, b);
+  }
+  out.length = n;
+  return out;
+}
+
+/**
+ * Every standing tower's bar on screen, both kinds (the far side towers'
+ * segmented bars too), level shield included, as boxes in CSS px from the
+ * top left of a `w` x `h` canvas seen by `camera`. What the phase chip
+ * keeps clear of (render3d/chipFit.ts). Reuses `out` and its entries.
+ */
+export function towerBarBoxes(views: Iterable<EntityView>, camera: THREE.Camera, w: number, h: number, out: PxBox[] = []): PxBox[] {
+  let n = 0;
+  for (const view of views) {
+    const rig = rigs.get(view.root);
+    if (!rig || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
+    const half = (rig.bar.userData.barW as number) / 2;
+    const box = out[n] ?? (out[n] = { x0: 0, x1: 0, y0: 0, y1: 0 });
+    n++;
+    box.x0 = box.y0 = Infinity;
+    box.x1 = box.y1 = -Infinity;
+    for (const x of [-half - SHIELD_REACH, half]) {
+      for (const y of [-rig.barH / 2, rig.barH / 2]) {
+        const p = barPoint(rig.bar, camera, x, y, w, h);
+        box.x0 = Math.min(box.x0, p.x);
+        box.x1 = Math.max(box.x1, p.x);
+        box.y0 = Math.min(box.y0, p.y);
+        box.y1 = Math.max(box.y1, p.y);
+      }
+    }
   }
   out.length = n;
   return out;

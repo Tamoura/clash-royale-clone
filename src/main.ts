@@ -957,6 +957,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
         : 0,
 });
 audio.setMuted(getPrefs().muted);
+// The phase chip under the clock keeps off the towers' health bars
+// (render3d/chipFit.ts): it sheds its smaller lines where they would meet.
+hud.setBarBoxes(() => scene.hpBarBoxes());
 
 /**
  * The player is still in their first SPARKS_HINT_BATTLES battles (read once

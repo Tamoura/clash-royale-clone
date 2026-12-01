@@ -79,6 +79,7 @@ import {
 import {
   buildTowerMesh,
   setTowerCrewProvider,
+  towerBarBoxes,
   towerHpSpots,
   towersOnEvent,
   updateTower,
@@ -875,6 +876,22 @@ export class Battle3D {
   setHpObstacles(source: (() => PxBox[]) | null): void {
     this.hpObstacleSource = source;
     this.hpObstaclesAt = -Infinity;
+  }
+
+  /**
+   * Every standing tower's health bar on screen, in page px (the phase
+   * chip keeps clear of them: render3d/chipFit.ts). Empty outside a battle.
+   */
+  hpBarBoxes(): PxBox[] {
+    if (!this.hpNumbersOn || this.showcase) return [];
+    const c = this.renderer.domElement;
+    const r = c.getBoundingClientRect();
+    return towerBarBoxes(this.views.values(), this.camera, c.clientWidth, c.clientHeight).map((b) => ({
+      x0: b.x0 + r.left,
+      x1: b.x1 + r.left,
+      y0: b.y0 + r.top,
+      y1: b.y1 + r.top,
+    }));
   }
 
   /** Move each health number to its bar as this frame drew it. */

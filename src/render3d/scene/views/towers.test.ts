@@ -18,6 +18,7 @@ import {
   towerKeepUniforms,
   towerPlateInfo,
   towerPlateKindOf,
+  towerBarBoxes,
   towerHpSpots,
   towerTeamColors,
   segmentTicks,
@@ -212,6 +213,35 @@ describe("tower HP plates", () => {
       }
     });
   }
+
+  it("every standing tower's bar has a box on screen, the far side towers' segmented bars too", () => {
+    setViewSide("player");
+    const cam = battleCamera();
+    const views = [placed("player", "king-tower"), placed("enemy", "king-tower"), placed("player"), placed("enemy")];
+    const boxes = towerBarBoxes(views, cam, 390, 720);
+    expect(boxes).toHaveLength(4);
+    const spots = towerHpSpots(views, cam, 390, 720);
+    for (const b of boxes) {
+      expect(b.x1).toBeGreaterThan(b.x0);
+      expect(b.y1).toBeGreaterThan(b.y0);
+    }
+    // A numbered bar's box holds its spot (centre line, shield end, top edge).
+    for (const s of spots) {
+      const b = boxes.find((bb) => bb.x0 <= s.x && s.x <= bb.x1 && bb.y0 <= s.mid && s.mid <= bb.y1);
+      expect(b).toBeDefined();
+      expect(b!.x0).toBeCloseTo(s.left, 0);
+      expect(b!.x1).toBeCloseTo(s.right, 0);
+      expect(b!.y0).toBeLessThanOrEqual(s.top + 0.5);
+    }
+    // The far side tower (the one with no number) is in the list, near the top of the screen.
+    const far = boxes.filter((b) => !spots.some((s) => b.x0 <= s.x && s.x <= b.x1 && b.y0 <= s.mid && s.mid <= b.y1));
+    expect(far).toHaveLength(1);
+    expect(far[0].y0).toBeLessThan(360);
+    // A fallen tower has no bar.
+    const gone = buildTowerMesh({ ...tower("enemy"), hp: 0 });
+    gone.root.updateMatrixWorld(true);
+    expect(towerBarBoxes([gone], cam, 390, 720)).toHaveLength(0);
+  });
 
   it("a tower at 0 shows no number: it is falling", () => {
     const cam = battleCamera();

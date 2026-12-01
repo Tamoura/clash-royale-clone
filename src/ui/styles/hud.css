@@ -1275,6 +1275,11 @@
   width: 11px;
   height: 11px;
 }
+/* The little clock hangs 3px under the crown: its row keeps room for it,
+   so it never sits on the first letters of the line below. */
+#topbar.v2 .phase-chip[data-phase="overtime"] .phase-chip-row {
+  margin-bottom: 4px;
+}
 #topbar.v2 .phase-chip-head {
   color: #ff9ad8;
   font-weight: bold;
@@ -1293,6 +1298,33 @@
   color: #ffe1e1;
   font-size: var(--fs-xs);
   line-height: 1.25;
+}
+/* Where the whole chip would reach a tower's health bar (a small phone, big
+   text), it sheds what matters least, a step at a time (render3d/chipFit.ts
+   sets data-fit): 1, the tie line goes; 2, in overtime the Sparks rate goes
+   too (the Sparks bar's own tag says x3) and the picture sits beside the
+   rule that wins; 3, the words a step smaller. What goes is still read out. */
+#topbar.v2 .phase-chip:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .clock-hint,
+#topbar.v2 .phase-chip[data-phase="overtime"]:is([data-fit="2"], [data-fit="3"]) .phase-chip-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#topbar.v2 .phase-chip[data-phase="overtime"]:is([data-fit="2"], [data-fit="3"]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 5px;
+}
+#topbar.v2 .phase-chip[data-phase="overtime"]:is([data-fit="2"], [data-fit="3"]) .phase-chip-row {
+  display: contents;
+}
+#topbar.v2 .phase-chip[data-fit="3"] {
+  font-size: calc(14px * var(--text-scale));
 }
 /* One-row scoreboard band: the chip drops below the menu button's bottom
    edge (the clock is shorter than the button beside it). */
