@@ -385,7 +385,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   tools.appendChild(
     button({ variant: "primary", icon: "pencil", label: tr("Edit", "تعديل"), onClick: () => ctx.openDeckPicker({ mode: "deck" }) }),
   );
-  const d = section(tr("Battle deck", "المجموعة القتالية"), tools);
+  const d = section(tr("Battle deck", "تشكيلة المعركة"), tools);
   d.el.classList.add("v2-deck");
   // Deck slots: the lit one is the deck the next battle uses.
   const slots = readSlots(ctx);
@@ -409,7 +409,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
       const empty = document.createElement("button");
       empty.type = "button";
       empty.className = "v2-tile is-empty";
-      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في المجموعة"));
+      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في التشكيلة"));
       empty.addEventListener("click", () => ctx.openDeckPicker({ mode: "deck" }));
       grid.appendChild(empty);
     }
@@ -658,7 +658,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "draft",
       icon: "dice",
       title: tr("Draft", "الانتقاء"),
-      sub: tr("Pick a deck card by card", "اختر مجموعتك بطاقة بطاقة"),
+      sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",
       onTap: () => ctx.openDraft(),
     }),

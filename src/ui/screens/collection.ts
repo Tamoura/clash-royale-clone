@@ -21,7 +21,7 @@ export function openCollection(ctx: AppCtx): void {
   const draw = (): void => {
     mountSubscreen(ctx, {
       id: "collection",
-      title: ctx.tr("Collection", "المجموعة"),
+      title: ctx.tr("Collection", "كل بطاقاتي"),
       build: (body) => buildCollectionGroups(ctx, body, draw),
     });
   };

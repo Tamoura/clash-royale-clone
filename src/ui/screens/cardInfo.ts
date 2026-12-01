@@ -192,7 +192,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.profile = { ...meta.profile, deck };
     ctx.persistProfile();
     swapping = false;
-    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت ${cardDisplayName(id)} إلى مجموعتك`), "success");
+    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت ${cardDisplayName(id)} إلى تشكيلتك`), "success");
     changed();
   }
 
@@ -373,17 +373,17 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         inDeck.className = "v2-ci-indeck";
         inDeck.innerHTML = icon("check");
         const s = document.createElement("span");
-        s.textContent = tr("In your battle deck", "ضمن مجموعتك القتالية");
+        s.textContent = tr("In your battle deck", "ضمن تشكيلتك");
         inDeck.appendChild(s);
         actions.appendChild(inDeck);
       } else if (deck.length < 8) {
-        actions.appendChild(button({ variant: "primary", icon: "cards", label: tr("Add to deck", "أضف إلى المجموعة"), onClick: () => useCard(null) }));
+        actions.appendChild(button({ variant: "primary", icon: "cards", label: tr("Add to deck", "أضف إلى التشكيلة"), onClick: () => useCard(null) }));
       } else if (!swapping) {
         actions.appendChild(
           button({
             variant: "primary",
             icon: "cards",
-            label: tr("Use in deck", "استخدمها في المجموعة"),
+            label: tr("Use in deck", "استخدمها في التشكيلة"),
             onClick: () => {
               swapping = true;
               render();

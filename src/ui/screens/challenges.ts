@@ -118,7 +118,7 @@ export function openChallenges(ctx: AppCtx): void {
       intro.className = "v2-hint";
       intro.textContent = tr(
         "Hand-made battles with fixed decks. Keep every tower standing until the clock runs out. Win one for the first time to earn its gold.",
-        "معارك مصممة بمجموعات ثابتة. حافظ على كل أبراجك حتى ينتهي الوقت. انتصر فيها أول مرة لتربح ذهبها.",
+        "معارك مصممة بتشكيلات ثابتة. حافظ على كل أبراجك حتى ينتهي الوقت. انتصر فيها أول مرة لتربح ذهبها.",
       );
       body.appendChild(intro);
       // The card trials lead: try the new cards, locked or not.

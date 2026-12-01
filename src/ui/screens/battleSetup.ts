@@ -372,7 +372,7 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
     return b;
   };
   let close = (): void => undefined;
-  link("cards", tr("Edit deck", "تعديل المجموعة"), tr("Choose your 8 cards", "اختر بطاقاتك الثماني"), () => {
+  link("cards", tr("Edit deck", "تعديل التشكيلة"), tr("Choose your 8 cards", "اختر بطاقاتك الثماني"), () => {
     close();
     ctx.openDeckPicker({ mode: "battle" });
   });

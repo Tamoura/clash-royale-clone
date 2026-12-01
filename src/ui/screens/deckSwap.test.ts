@@ -76,7 +76,7 @@ describe("deck strip on the page: nothing changes until the kid taps a card", ()
     expect(s.strip.querySelectorAll(".is-selected, [aria-pressed=\"true\"]")).toHaveLength(0);
     expect(doc.activeElement).toBe(s.keep);
     expect(s.keep.classList.contains("ui-btn--cta")).toBe(true);
-    expect(s.keep.textContent).toBe(tr("Keep my deck", "أبقِ مجموعتي"));
+    expect(s.keep.textContent).toBe(tr("Keep my deck", "أبقِ تشكيلتي"));
     expect(s.strip.dir).toBe(ARABIC ? "rtl" : "");
     // No OK or Swap button: the only way to change the deck is a card.
     expect(s.strip.querySelectorAll("button").length).toBe(DECK.length + 1);
