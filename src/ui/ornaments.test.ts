@@ -4,12 +4,87 @@
  * U+06DE once sat above the card hand) or an honorific ligature such as the
  * Bismillah would be disrespectful. This fails if one appears, typed or as a
  * CSS escape, in the stylesheets, index.html or the app's sources.
+ *
+ * Nor is a crescent ever on something that is smashed in play, or on the
+ * first screen's art: the towers' domes carry brass tops, the side towers'
+ * banners are plain, and the Golden Age card shows a palace gate under the
+ * floor's rosette. The towers are built here exactly as the game builds
+ * them, with every ring and cut-out shape recorded, so a crescent cannot
+ * come back by any route (a part arc of a ring, or a disc with a hole off
+ * its centre).
  */
 // Vitest blanks every stylesheet import (even ?raw), so files are read from
 // disk. The project ships no Node typings (browser code only), hence the directive.
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import type { Entity } from "../game/battle";
+import { EDITION_COPY, editionArtMarkup } from "./screens/editionGate";
+import { buildTowerMesh } from "../render3d/scene/views/towers";
+import { craftKeep } from "../render3d/scene/views/towerCraft";
+import { towerFlair, towerStyle } from "../render3d/scene/views/towerStyles";
+import { ARABIC_LOOK } from "../render3d/arenaLooks";
+import { brassFinial, crescentFinial, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { setViewSide } from "../render3d/scene/common";
+
+/**
+ * Every ring and every shape with a hole the code makes while `on`; with
+ * `keepOnly`, only while a keep (the tower's building) is being crafted, so
+ * the crew on top (an archer's bow is a part ring too) is not counted.
+ */
+const seen = vi.hoisted(() => ({ on: false, keepOnly: false, inKeep: 0, keeps: 0, arcs: [] as number[], lunes: 0 }));
+const recording = (): boolean => seen.on && (!seen.keepOnly || seen.inKeep > 0);
+
+vi.mock("../render3d/scene/views/towerCraft", async (importOriginal) => {
+  const m = await importOriginal<typeof import("../render3d/scene/views/towerCraft")>();
+  return {
+    ...m,
+    craftKeep: (...a: Parameters<typeof m.craftKeep>) => {
+      seen.keeps++;
+      seen.inKeep++;
+      try {
+        return m.craftKeep(...a);
+      } finally {
+        seen.inKeep--;
+      }
+    },
+  };
+});
+
+vi.mock("three", async (importOriginal) => {
+  const T = await importOriginal<typeof import("three")>();
+  /** A disc with a hole off its centre is a crescent, whatever it is called. */
+  const lune = (shapes: unknown): boolean =>
+    ([] as THREE.Shape[]).concat((shapes as THREE.Shape[] | THREE.Shape | undefined) ?? []).some((sh) =>
+      (sh.holes ?? []).some((hole) => {
+        const box = (pts: THREE.Vector2[]) => new T.Box2().setFromPoints(pts);
+        const outer = box(sh.getPoints());
+        const inner = box(hole.getPoints());
+        const size = outer.getSize(new T.Vector2()).length();
+        return outer.getCenter(new T.Vector2()).distanceTo(inner.getCenter(new T.Vector2())) > size * 0.05;
+      }),
+    );
+  class TorusGeometry extends T.TorusGeometry {
+    constructor(...a: ConstructorParameters<typeof T.TorusGeometry>) {
+      super(...a);
+      if (recording()) seen.arcs.push(this.parameters.arc);
+    }
+  }
+  class ShapeGeometry extends T.ShapeGeometry {
+    constructor(...a: ConstructorParameters<typeof T.ShapeGeometry>) {
+      super(...a);
+      if (recording() && lune(a[0])) seen.lunes++;
+    }
+  }
+  class ExtrudeGeometry extends T.ExtrudeGeometry {
+    constructor(...a: ConstructorParameters<typeof T.ExtrudeGeometry>) {
+      super(...a);
+      if (recording() && lune(a[0])) seen.lunes++;
+    }
+  }
+  return { ...T, TorusGeometry, ShapeGeometry, ExtrudeGeometry };
+});
 
 /** Quran annotation signs (U+06D6 to U+06ED) and honorific ligatures (U+FDFA to U+FDFD). */
 const SACRED_CHAR = /[ۖ-ۭﷺ-﷽]/u;
@@ -56,6 +131,150 @@ describe("no sacred mark used as an ornament", () => {
     }
     for (const fine of ['content: "\\2726 \\2756 \\2726";', "درب الرايات", "المشاة", 'content: "\\06DEAD";']) {
       expect(offences({ fine }), fine).toEqual([]);
+    }
+  });
+});
+
+/**
+ * Run `build` and report the crescents it made: part rings and off-centre
+ * cut-outs (with `keepOnly`, inside the keep only), and how many keeps it built.
+ */
+function crescentsIn(build: () => void, keepOnly = false): { partRings: number; lunes: number; keeps: number } {
+  seen.arcs.length = 0;
+  seen.lunes = 0;
+  seen.keeps = 0;
+  seen.keepOnly = keepOnly;
+  seen.on = true;
+  try {
+    build();
+  } finally {
+    seen.on = false;
+  }
+  return { partRings: seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6).length, lunes: seen.lunes, keeps: seen.keeps };
+}
+
+describe("no crescent on a tower that is smashed in battle", () => {
+  beforeEach(() => {
+    // Node test env: a no-op 2D canvas for the stone, tile, crack, pill and badge textures.
+    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {}, width: 0 }), set: () => true });
+    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) });
+  });
+  afterEach(() => {
+    setViewSide("player");
+    vi.unstubAllGlobals();
+  });
+
+  const tower = (side: "player" | "enemy", kind: Entity["kind"]): Entity =>
+    ({ id: 1, side, kind, hp: 1400, maxHp: 1400, x: 3.5, y: side === "player" ? 25.5 : 6.5, active: true }) as Entity;
+
+  it("the guard sees a crescent finial, on its own and inside a keep (the guard itself works)", () => {
+    expect(crescentsIn(() => crescentFinial(1)).partRings).toBe(1);
+    expect(crescentsIn(() => onionDome(0.3, 0xffffff)).partRings).toBe(1);
+    const keep = () =>
+      craftKeep({
+        king: true, radius: 1.28, height: 2.7, team: 0x3b82f6, enemyTeam: false, camSide: 1, facing: -1,
+        gun: true, flair: towerFlair(0), style: towerStyle(ARABIC_LOOK, "golden"), dome: onionDome,
+      }).mesh.geometry.dispose();
+    expect(crescentsIn(keep, true).partRings).toBeGreaterThan(0);
+    // A crescent cut from a disc (a hole off its centre) is caught too.
+    const disc = new THREE.Shape().absarc(0, 0, 1, 0, Math.PI * 2, false);
+    disc.holes.push(new THREE.Path().absarc(0.4, 0, 0.8, 0, Math.PI * 2, true));
+    expect(crescentsIn(() => new THREE.ExtrudeGeometry(disc, { depth: 0.1 })).lunes).toBe(1);
+    const ring = new THREE.Shape().absarc(0, 0, 1, 0, Math.PI * 2, false);
+    ring.holes.push(new THREE.Path().absarc(0, 0, 0.8, 0, Math.PI * 2, true));
+    expect(crescentsIn(() => new THREE.ShapeGeometry(ring)).lunes).toBe(0);
+  });
+
+  it("the Golden Age side towers and king carry brass tops and plain banners, from either viewpoint", () => {
+    for (const view of ["player", "enemy"] as const) {
+      setViewSide(view);
+      for (const side of ["player", "enemy"] as const) {
+        for (const kind of ["princess-tower", "king-tower"] as const) {
+          expect(crescentsIn(() => buildTowerMesh(tower(side, kind)), true), `${view} view, ${side} ${kind}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+        }
+      }
+    }
+  });
+
+  it("with every flair tier (gilded tops, jewel crest)", () => {
+    for (const tier of [0, 1, 2]) {
+      for (const king of [false, true]) {
+        const build = () =>
+          craftKeep({
+            king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide: 1,
+            facing: -1, gun: king, flair: towerFlair(tier), style: towerStyle(ARABIC_LOOK, "golden"), dome: towerDome,
+          }).mesh.geometry.dispose();
+        expect(crescentsIn(build), `tier ${tier} ${king ? "king" : "side tower"}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+      }
+    }
+    expect(crescentsIn(() => brassFinial(1))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+  });
+
+  it("costs no more triangles than the crescent tops did, and stays one mesh per keep", () => {
+    for (const king of [false, true]) {
+      const tris = (dome: typeof towerDome) => {
+        const k = craftKeep({
+          king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide: 1,
+          facing: -1, gun: king, flair: towerFlair(2), style: towerStyle(ARABIC_LOOK, "golden"), dome,
+        });
+        const n = k.mesh.geometry.getAttribute("position").count / 3;
+        expect(k.mesh.isMesh).toBe(true);
+        k.mesh.geometry.dispose();
+        return n;
+      };
+      expect(tris(towerDome)).toBeLessThan(tris(onionDome));
+    }
+  });
+
+  it("each brass top reaches as high as the crescent did (plates and framing keep their measure)", () => {
+    const top = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).max.y;
+    expect(top(brassFinial(1))).toBeCloseTo(1.75, 6);
+    expect(top(brassFinial(1))).toBeLessThanOrEqual(top(crescentFinial(1)) + 1e-6);
+  });
+});
+
+/**
+ * Sub-paths drawn only with arcs (two or more): a crescent, or a lune. A
+ * path that mixes in straight lines (a horseshoe arch, a window) is not one.
+ */
+function arcOnlySubpaths(markup: string): string[] {
+  const out: string[] = [];
+  for (const [, d] of markup.matchAll(/\sd="([^"]+)"/g)) {
+    for (const sub of d.split(/(?=[Mm])/)) {
+      const cmds = [...sub.matchAll(/([A-Za-z])([^A-Za-z]*)/g)].filter(([, c]) => !/[MmZz]/.test(c));
+      if (!cmds.length || !cmds.every(([, c]) => c === "A" || c === "a")) continue;
+      const arcs = cmds.reduce((n, [, , args]) => n + Math.round((args.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).length / 7), 0);
+      if (arcs >= 2) out.push(sub);
+    }
+  }
+  return out;
+}
+
+describe("the first screen's art carries no crescent", () => {
+  const OLD_CREST = '<path fill="#ffe08a" d="M37.5 24.5a12.5 12.5 0 1 0 0 23 10 10 0 1 1 0-23z"/>';
+
+  it("the guard sees the crescent the Golden Age card used to show (the guard itself works)", () => {
+    expect(arcOnlySubpaths(OLD_CREST)).toHaveLength(1);
+    expect(arcOnlySubpaths('<path d="M62 11A4 4 0 1 0 62 17.5A3.2 3.2 0 1 1 62 11Z"/>')).toHaveLength(1);
+    // A horseshoe arch, a round window and a battlement are not crescents.
+    expect(arcOnlySubpaths('<path d="M54 90V79A7 7 0 1 1 66 79V90z"/><path d="M20.5 68v-4a2.5 2.5 0 1 1 5 0v4z"/>')).toEqual([]);
+  });
+
+  it("neither edition's card draws one, and the Golden Age card has domes, not crescents", () => {
+    for (const v of ["clash", "islamic"] as const) expect(arcOnlySubpaths(editionArtMarkup(v)), v).toEqual([]);
+    const golden = editionArtMarkup("islamic");
+    expect(golden).toMatch(/class="v2-skyline"/);
+    expect(golden).toMatch(/class="v2-crest"/);
+  });
+
+  it("the tagline names domed towers, in both languages", () => {
+    const c = EDITION_COPY.islamic;
+    expect(c.tagEn).toBe("Faris riders, camels and domed towers");
+    expect(c.tagAr).toBe("فرسان وجِمال وأبراج القباب");
+    for (const v of ["clash", "islamic"] as const) {
+      const all = Object.values(EDITION_COPY[v]).join(" ");
+      expect(all).not.toMatch(/crescent/i);
+      expect(all).not.toMatch(/هلال|أهل[ةّ]/);
     }
   });
 });

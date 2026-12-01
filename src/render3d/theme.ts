@@ -1,6 +1,6 @@
 /**
  * Shared Arabic / Islamic art direction palette — Moorish & Persian tilework
- * jewel tones plus gold for trims and crescent finials. One source of truth so
+ * jewel tones plus gold for trims and finials. One source of truth so
  * the arena, towers, characters, and UI all read as one world.
  */
 export const THEME = {

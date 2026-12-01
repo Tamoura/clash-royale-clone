@@ -18,7 +18,7 @@ import {
   type TowerEdition,
 } from "./towerStyles";
 import { KEEP_CHUNKS, STAGE_END, craftKeep, craftRuin } from "./towerCraft";
-import { onionDome } from "../arena/build";
+import { towerDome } from "../arena/build";
 
 const ALL: { look: ArenaLook; edition: TowerEdition }[] = [
   ...Object.values(LOOKS).map((look) => ({ look, edition: "classic" as const })),
@@ -76,7 +76,7 @@ describe("tower styles cover every look", () => {
         for (const camSide of [1, -1]) {
           const k = craftKeep({
             king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: camSide < 0,
-            camSide, facing: -camSide, gun: king, flair: towerFlair(2), style, dome: onionDome,
+            camSide, facing: -camSide, gun: king, flair: towerFlair(2), style, dome: towerDome,
           });
           const g = k.mesh.geometry;
           const n = g.getAttribute("position").count;
@@ -131,7 +131,7 @@ describe("silhouette ink", () => {
   const keep = (edition: TowerEdition, camSide: number) =>
     craftKeep({
       king: false, radius: 0.95, height: 2.15, team: 0x3b82f6, enemyTeam: false, camSide, facing: -camSide, gun: false,
-      flair: towerFlair(0), style: towerStyle(edition === "golden" ? ARABIC_LOOK : LOOKS.meadow, edition), dome: onionDome,
+      flair: towerFlair(0), style: towerStyle(edition === "golden" ? ARABIC_LOOK : LOOKS.meadow, edition), dome: towerDome,
     });
 
   it("closes each roof cone to one tip whose hull grows straight up (no fins splaying from the tip)", () => {
@@ -174,7 +174,7 @@ describe("plate tops and damage parts", () => {
   const build = (look: ArenaLook, edition: TowerEdition, king: boolean, camSide: number, flair: number) =>
     craftKeep({
       king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: camSide < 0, camSide,
-      facing: -camSide, gun: king, flair: towerFlair(flair), style: towerStyle(look, edition), dome: onionDome, crewHeight: king ? 1.4 : 1.2,
+      facing: -camSide, gun: king, flair: towerFlair(flair), style: towerStyle(look, edition), dome: towerDome, crewHeight: king ? 1.4 : 1.2,
     });
   const topOf = (k: ReturnType<typeof craftKeep>, camSide: number): number => Math.max(...k.tops.map((t) => screenUp(t.y, t.z, camSide)));
 
