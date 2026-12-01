@@ -1210,44 +1210,109 @@
   color: #b8ffd2;
   border-color: #3ee07a;
 }
-/* Right-aligned under the clock: it grows toward the scoreboards, never
-   under the menu button beside the clock. */
-#topbar.v2 .clock-hint {
+/* The phase chip (S11): the last minute and overtime stay on screen for the
+   whole phase. Its text is 16px (the tie line 12px), on a dark plate with
+   the phase's picture. Tall layouts hang it under the clock, its outer edge
+   lined up with the menu button's (it grows inward), and never past the
+   middle of the screen plus 36px, so it stays off the far King's column and
+   his HP plate; it wraps rather than reach further. */
+#topbar.v2 .phase-chip {
   position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  max-width: calc(100vw - 16px);
+  top: calc(100% + 6px);
+  /* The band is laid out left to right in both editions: the menu button is
+     always at the right, so the chip lines up with its right edge. */
+  right: calc(-48px - var(--chip-gap, 8px));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: calc(50vw - 46px);
   box-sizing: border-box;
-  padding: 1px 8px 2px;
-  border-radius: var(--r-pill);
-  background: rgba(8, 12, 28, 0.86);
-  box-shadow: 0 0 0 1.5px rgba(255, 110, 110, 0.8);
-  color: #ffe1e1;
-  font-size: 11px;
-  line-height: 1.35;
+  padding: 3px 6px 4px;
+  border-radius: 12px;
+  background: rgba(8, 12, 28, 0.9);
+  box-shadow: 0 0 0 2px #ffd23f, 0 3px 8px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.15;
   letter-spacing: 0;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: start;
   text-shadow: var(--cr-outline);
   pointer-events: none;
 }
+#topbar.v2 .phase-chip[data-phase="overtime"] {
+  box-shadow: 0 0 0 2px #ff6e6e, 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+#topbar.v2 .phase-chip[hidden] {
+  display: none;
+}
+/* The phase's picture and its headline share the first row. */
+#topbar.v2 .phase-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#topbar.v2 .phase-chip-icon {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+#topbar.v2 .phase-chip-icon > .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+/* Overtime's picture: a crown with a little clock at its corner. */
+#topbar.v2 .phase-chip-clock {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+}
+#topbar.v2 .phase-chip-clock .ui-icon {
+  width: 11px;
+  height: 11px;
+}
+#topbar.v2 .phase-chip-head {
+  color: #ff9ad8;
+  font-weight: bold;
+}
+#topbar.v2 .phase-chip-sub {
+  color: #fff;
+}
+#topbar.v2 .phase-chip-sub[hidden],
 #topbar.v2 .clock-hint[hidden] {
   display: none;
 }
-/* One-row scoreboard band: the pills (34px) stand taller than the clock
-   beside them, so the hint drops below the pills' bottom edge (the row's
-   centre + 21px), not just below the shorter clock. */
+/* How a tie is broken: smaller, under the rule that wins (the old hint's 11px). */
+#topbar.v2 .clock-hint {
+  margin-top: 1px;
+  color: #ffe1e1;
+  font-size: 11px;
+  line-height: 1.25;
+}
+/* One-row scoreboard band: the chip drops below the menu button's bottom
+   edge (the clock is shorter than the button beside it). */
 @media (min-width: 600px), (min-aspect-ratio: 47/100) {
-  :root[data-layout="tall"] #topbar.v2 .clock-hint {
-    top: max(calc(100% + 4px), calc(50% + 21px));
+  :root[data-layout="tall"] #topbar.v2 .phase-chip {
+    top: max(calc(100% + 6px), calc(50% + 28px));
   }
 }
-/* Wide: the clock sits in the left panel above the scoreboards, so the hint
-   is part of it (an absolute hint would cover the opponent's pill). */
-:root[data-layout="wide"] #topbar.v2 .clock-hint {
+@media (max-width: 599px) and (min-aspect-ratio: 47/100) {
+  :root[data-layout="tall"] #topbar.v2 { --chip-gap: 6px; }
+}
+@media (max-width: 339px) and (min-aspect-ratio: 47/100) {
+  :root[data-layout="tall"] #topbar.v2 { --chip-gap: 4px; }
+}
+/* Wide: the clock sits in the left panel above the scoreboards, so the chip
+   is part of it (an absolute chip would cover the opponent's pill). */
+:root[data-layout="wide"] #topbar.v2 .phase-chip {
   position: static;
-  display: block;
-  margin-top: 3px;
-  white-space: normal;
+  width: auto;
+  max-width: none;
+  margin-top: 5px;
 }
 
 /* ── Keyboard badges: 1-4 on the hand, Q on KING; mouse devices only ── */
@@ -1835,4 +1900,46 @@
   .lane-pill {
     transition: none;
   }
+}
+
+/* ── Tower health numbers (render3d/towerHp.ts) ──
+   Bold numbers on a dark plate just above the bars of both kings and your
+   own side towers (beside the bar where the scoreboard leaves no room
+   above it), a fixed size whatever the board's; the far side towers show
+   a segmented bar instead. Placed every frame by the scene, under the
+   scoreboard and the banners, never taking a tap. */
+#tower-hp {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tower-hp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  height: 24px; /* HP_PLATE_PX; its width is set from hpPlateWidthPx */
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 7px;
+  background: rgba(12, 16, 28, 0.88);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-family: var(--cr-font);
+  font-size: 18px; /* HP_NUMBER_FONT_PX: the digits stand 13 to 14 px */
+  font-weight: 400; /* Lilita One is a heavy face; no faux bold */
+  font-synthesis: none;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  will-change: transform;
+}
+/* Arabic-Indic digits come from Baloo Bhaijaan 2, in its extra bold. */
+:root[data-edition="arabic"] .tower-hp {
+  font-weight: 800;
+  unicode-bidi: isolate;
 }

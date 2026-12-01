@@ -168,10 +168,60 @@ describe("audio wiring", () => {
     expect(r.vibrate).toHaveBeenLastCalledWith(12);
     r.hooks.emit("input", { kind: "invalid" });
     expect(r.vibrate).toHaveBeenLastCalledWith([18, 40, 18]);
+    // Taking a tower and losing one feel different (they used to share one
+    // three-beat buzz): a rising triple pulse, and one soft thud.
     r.hooks.emit("battleEvent", {
       ev: { type: "death", kind: "king-tower", cardId: null, side: "enemy", x: 9, y: 29 },
       mySide: "player",
     });
-    expect(r.vibrate).toHaveBeenLastCalledWith([40, 60, 80]);
+    expect(r.vibrate).toHaveBeenLastCalledWith([18, 45, 26, 45, 34]);
+    r.hooks.emit("battleEvent", {
+      ev: { type: "death", kind: "princess-tower", cardId: null, side: "player", x: 3.5, y: 25.5 },
+      mySide: "player",
+    });
+    expect(r.vibrate).toHaveBeenLastCalledWith([36]);
+  });
+
+  it("reads taking and losing a tower from the local side, the online guest's too", async () => {
+    const { towerFallBuzz } = await import("./wire");
+    expect(towerFallBuzz("enemy", "player")).toBe("towerTaken");
+    expect(towerFallBuzz("player", "player")).toBe("towerLost");
+    expect(towerFallBuzz("player", "enemy")).toBe("towerTaken");
+    expect(towerFallBuzz("enemy", "enemy")).toBe("towerLost");
+  });
+
+  it("brings the final ostinato in for the last 10 seconds of the clock, and out at the end", async () => {
+    const r = await rig();
+    const on: boolean[] = [];
+    const set = r.engine.setFinalSeconds.bind(r.engine);
+    r.engine.setFinalSeconds = (v) => {
+      on.push(v);
+      set(v);
+    };
+    const b = fakeBattle(165);
+    start(r, b);
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(false);
+    b.time = 170.5;
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(true);
+    // A held countdown or pause screen is not "playing": the layer rests.
+    frame(r, b, "countdown");
+    expect(r.engine.finalSeconds).toBe(false);
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(true);
+    // Into overtime: a full minute again, so the layer leaves.
+    b.overtime = true;
+    b.time = 181;
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(false);
+    // Overtime's own last 10 seconds bring it back; the result stops it.
+    b.time = 232;
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(true);
+    b.result = { winner: "draw", playerCrowns: 0, enemyCrowns: 0 };
+    frame(r, b, "playing");
+    expect(r.engine.finalSeconds).toBe(false);
+    expect(on.length).toBeGreaterThan(0);
   });
 });

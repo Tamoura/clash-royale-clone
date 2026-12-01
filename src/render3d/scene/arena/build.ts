@@ -18,6 +18,7 @@ import type { Battle3D } from "../../scene3d";
 import { LOOK, arabic, toWorld, unlitGlow, viewSide } from "../common";
 import { skyHorizon } from "../sky";
 import { buildAmbient, disposeAmbient, updateAmbient, type Ambient } from "./ambient";
+import { GUST_DRIFT, GUST_SEC, GUST_SWAY, flourishEnvelope } from "./flourish";
 import { buildBackdrop, type Backdrop } from "./backdrop";
 import { buildClassicBridges } from "./bridges";
 import { buildTufts } from "./tufts";
@@ -806,9 +807,16 @@ export function updateRiver(b: Battle3D, dt: number): void {
     u["uNight"].value = b.dayPhase;
     (u["uSky"].value as THREE.Color).copy(skyHorizon(SKY_TINT));
     if (art.backdrop.waterfall) art.backdrop.waterfall.material.uniforms["uTime"].value = t;
+    // A phase's gust (Classic, flourish.ts): the weather streams sideways
+    // and the far lantern string tugs, then both settle.
+    const gust = flourishEnvelope(b.gustT, GUST_SEC);
+    b.gustT = Math.max(0, b.gustT - dt);
     if (art.ambient) {
       const h = b.renderer.domElement.height || 1;
-      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion());
+      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion(), gust * GUST_DRIFT);
+    }
+    for (const end of [b.endStringEnemy, b.endStringPlayer]) {
+      if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
     art.pools.update(b.dayPhase, b.syncState);
     // Far silhouettes sink into the night with the sky.

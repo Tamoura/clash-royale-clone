@@ -532,6 +532,42 @@ export function hushedLayers(def: TrackDef): {
   return { lead: false, bass: !def.pad, pad: def.pad, arp: false, hats: false, drums: false, answers: false, rolls: false };
 }
 
+/**
+ * The last ten seconds of regular time or overtime (S58): a gentle
+ * ostinato joins the battle track, a soft plucked note on every beat (the
+ * even steps), the chord's root and fifth in turn an octave over the drone
+ * (Classic: harp; Golden Age: qanun). The drums and horns go on as they
+ * were; nothing gets faster or louder. The menu theme never plays it.
+ */
+export const FINAL_LAYER = {
+  voice: { classic: "harp", arabic: "qanun" } as Readonly<Record<Edition, InstrumentId>>,
+  /** Seconds left on the clock when it starts. */
+  fromSeconds: 10,
+  /** Level relative to its patch (soft: under the horn calls). */
+  level: 0.8,
+  /** Steps each note lasts. */
+  len: 2,
+} as const;
+
+/**
+ * The final ostinato's note at `step` of the battle track, or null: the
+ * chord root on beats one and three, its pure fifth on beats two and four,
+ * in the octave above the track root.
+ */
+export function finalLayerNote(def: TrackDef, edition: Edition, step: number): Note | null {
+  if (def.id !== "battle" || step % 2 !== 0) return null;
+  const scale = SCALES[def.scale[edition]];
+  const bar = Math.floor(step / STEPS_PER_BAR) % def.chords.length;
+  const root = degreeSemis(scale, def.chords[bar] - 1);
+  const beat = Math.floor((step % STEPS_PER_BAR) / 2);
+  return { semis: root + (beat % 2 === 1 ? 7 : 0), len: FINAL_LAYER.len };
+}
+
+/** Whether the final ostinato plays: the match is on and its clock is in its last FINAL_LAYER.fromSeconds. */
+export function finalLayerOn(secondsLeft: number, playing: boolean): boolean {
+  return playing && secondsLeft > 0 && secondsLeft <= FINAL_LAYER.fromSeconds;
+}
+
 /** Seconds per step for a track at an intensity. */
 export function stepSeconds(def: TrackDef, level: Intensity): number {
   return def.stepSec[def.id === "menu" ? 0 : level];

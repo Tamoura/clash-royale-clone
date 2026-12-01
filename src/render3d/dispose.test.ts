@@ -77,6 +77,7 @@ describe("Battle3D.reset after shatter deaths", () => {
       camera: new THREE.OrthographicCamera(),
       syncState: { time: 3 },
       zone: { reset() {} }, // reset() forgets the placement map's battle too
+      hpLayer: { clear() {} }, // ...and takes the towers' health numbers down
     }) as InstanceType<typeof Battle3D>;
 
     const mats = new Set<THREE.Material>();

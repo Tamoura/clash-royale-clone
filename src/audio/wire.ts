@@ -6,13 +6,16 @@
  *   the arena, a match in progress resumes its track.
  * - matchStart: remember the local side (the online guest is 'enemy'), then
  *   start the battle track the frame the countdown ends.
- * - frame: the clock ticks in the last 10 seconds, and a tap of haptics
- *   when the local towers take damage. While something holds the solo
+ * - frame: the clock ticks in the last 10 seconds and a gentle ostinato
+ *   joins the music (music.ts FINAL_LAYER), and a tap of haptics when the
+ *   local towers take damage. While something holds the solo
  *   clock mid-battle (a tutorial step waiting for the kid, the pause menu)
  *   the battle track drops to its quiet bed, and comes back when play
  *   resumes.
- * - battleEvent / matchEnd / input: haptics, the results duck. The new cards
- *   thud too: a Comet landing and a Stone Golem crumbling.
+ * - battleEvent / matchEnd / input: haptics, the results duck. Taking a
+ *   tower and losing one feel different (a rising triple pulse, one soft
+ *   thud). The new cards thud too: a Comet landing and a Stone Golem
+ *   crumbling.
  * - Any button tap clicks (back buttons click "back") and buzzes lightly.
  *
  * The SoundEngine plays battle events itself (main.ts feeds it every event
@@ -23,7 +26,7 @@ import type { BattleState } from "../game/battle";
 import { BATTLE_DURATION, OVERTIME_DURATION } from "../game/sim";
 import { on, simHeld } from "../app/hooks";
 import { buzz } from "../ui/feel";
-import { clockTickDue, type MusicId } from "./music";
+import { clockTickDue, finalLayerOn, type MusicId } from "./music";
 import { existingSoundEngine } from "./sound";
 
 /** Music for a screen: battle screens wait for the countdown (silence). */
@@ -64,6 +67,15 @@ function setHush(on: boolean): void {
   existingSoundEngine()?.setHushed(on);
 }
 
+function setFinal(on: boolean): void {
+  existingSoundEngine()?.setFinalSeconds(on);
+}
+
+/** The haptic for a tower falling, from the local side's point of view: taken or lost. */
+export function towerFallBuzz(towerSide: Side, localSide: Side): "towerTaken" | "towerLost" {
+  return towerSide === localSide ? "towerLost" : "towerTaken";
+}
+
 /** Should the battle track hush this frame: a solo match whose clock is held mid-play. */
 export function shouldHush(phase: string, isOnline: boolean, held: boolean): boolean {
   return phase === "playing" && !isOnline && held;
@@ -81,6 +93,7 @@ on("screen", ({ sceneMode }) => {
   onMenu = true;
   armed = false;
   setHush(false);
+  setFinal(false);
   s?.duck(false);
   s?.playMusic(music);
 });
@@ -89,6 +102,7 @@ on("matchStart", ({ mySide: side, battle, replay: isReplay, online: isOnline }) 
   const s = existingSoundEngine();
   online = isOnline;
   setHush(false);
+  setFinal(false);
   mySide = side;
   live = true;
   armed = true;
@@ -108,6 +122,7 @@ on("frame", ({ phase, battle }) => {
   if (battle.result) {
     armed = false;
     setHush(false);
+    setFinal(false);
     return;
   }
   setHush(shouldHush(phase, online, simHeld()));
@@ -115,6 +130,7 @@ on("frame", ({ phase, battle }) => {
     armed = false;
     s?.playMusic("battle");
   }
+  setFinal(finalLayerOn(secondsLeft(battle), phase === "playing"));
   if (phase !== "playing") return;
   const tick = clockTickDue(lastTick, secondsLeft(battle));
   if (tick !== null) {
@@ -131,9 +147,9 @@ on("frame", ({ phase, battle }) => {
   lastHp = hp;
 });
 
-on("battleEvent", ({ ev }) => {
+on("battleEvent", ({ ev, mySide: me }) => {
   if (replay) return;
-  if (ev.type === "death" && (ev.kind === "princess-tower" || ev.kind === "king-tower")) buzz("towerDown");
+  if (ev.type === "death" && (ev.kind === "princess-tower" || ev.kind === "king-tower")) buzz(towerFallBuzz(ev.side, me));
   else if (ev.type === "king-wake") buzz("king");
   else if (ev.type === "spell-land") buzz("ability"); // the Comet's boom
   else if (ev.type === "death" && ev.cardId === "stone-golem") buzz("deploy"); // it crumbles
@@ -143,6 +159,7 @@ on("matchEnd", ({ winner, mySide: side, replay: isReplay }) => {
   const s = existingSoundEngine();
   live = false;
   setHush(false);
+  setFinal(false);
   armed = false;
   s?.playMusic("none");
   s?.duck(true);

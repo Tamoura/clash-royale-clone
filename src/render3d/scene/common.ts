@@ -92,8 +92,6 @@ export interface EntityView extends InterpTrack {
   zzz?: THREE.Sprite;
   /** Cannon barrel, aimed at the current target. */
   barrel?: THREE.Group;
-  /** Live numeric HP readout (towers). */
-  hpText?: HpText;
   /** Materials with an emissive channel, for damage flashes. */
   flashMats: { mat: THREE.Material & { emissive: THREE.Color }; orig: number }[];
   lastHp: number;
@@ -152,12 +150,6 @@ export interface DyingView {
   fadeMats: (THREE.Material & { opacity: number })[];
   /** A troop's knockout / shatter / tumble motion. */
   anim?: DeathAnim;
-}
-
-export interface HpText {
-  ctx: CanvasRenderingContext2D;
-  tex: THREE.CanvasTexture;
-  last: number;
 }
 
 export interface EffectView {

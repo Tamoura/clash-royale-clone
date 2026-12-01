@@ -647,6 +647,108 @@ button.card.ready-pop {
   100% { opacity: 0; transform: scale(1.05) translateY(-14px); }
 }
 
+/* ── A phase call (the last minute, overtime; ui/banner.ts PHASE_*): in the
+   board's upper part (banner.ts sets its top), up 3.4 s and fully visible
+   for 2.4 s of it (0.3 s in, 0.7 s out), with a big picture over the
+   words. With reduced motion it only fades. ── */
+#banner.phase {
+  font-size: clamp(30px, 7.5vw, 42px);
+  line-height: 1.05;
+}
+#banner.phase.show {
+  animation: phaseBanner 3.4s linear forwards;
+}
+#banner.phase .banner-head {
+  display: block;
+}
+#banner.phase .banner-line {
+  display: block;
+  margin-top: 2px;
+  color: #fff;
+  font-size: 0.5em;
+  line-height: 1.25;
+  -webkit-text-stroke: 1px #1f1303;
+}
+#banner.phase .banner-line.first {
+  color: var(--cr-victory);
+  font-size: 0.64em;
+}
+#banner .phase-pic {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 0.1em;
+  margin-bottom: 0.08em;
+  -webkit-text-stroke: 0;
+}
+#banner .phase-pic .ui-icon {
+  width: 1.45em;
+  height: 1.45em;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45));
+}
+#banner .phase-pic.double .ui-icon + .ui-icon {
+  margin-top: 0.35em;
+  width: 1.15em;
+  height: 1.15em;
+}
+#banner .phase-pic-clock {
+  position: absolute;
+  left: 50%;
+  bottom: -0.1em;
+  margin-left: 0.32em;
+}
+#banner .phase-pic-clock .ui-icon {
+  width: 0.8em;
+  height: 0.8em;
+}
+@keyframes phaseBanner {
+  0%     { opacity: 0; transform: scale(0.6); }
+  8.8%   { opacity: 1; transform: scale(1.06); }
+  14%    { opacity: 1; transform: scale(1); }
+  79.4%  { opacity: 1; transform: scale(1); }
+  100%   { opacity: 0; transform: scale(1); }
+}
+@keyframes phaseBannerStill {
+  0%     { opacity: 0; }
+  8.8%   { opacity: 1; }
+  79.4%  { opacity: 1; }
+  100%   { opacity: 0; }
+}
+:root[data-reduce-motion] #banner.phase.show {
+  animation-name: phaseBannerStill;
+}
+@media (prefers-reduced-motion: reduce) {
+  #banner.phase.show {
+    animation-name: phaseBannerStill;
+  }
+}
+
+/* ── The board's edge glow as a phase begins (ui/phaseGlow.ts): a warm
+   white that favours neither team, at most the screen-flash cap, one fade
+   in and out over 1 s; with reduced motion it just shows, then goes. ── */
+.phase-glow {
+  position: fixed;
+  z-index: 4;
+  border-radius: 10px;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 3px rgba(var(--glow-rgb), var(--glow-a)),
+    inset 0 0 28px 10px rgba(var(--glow-rgb), var(--glow-a));
+}
+.phase-glow.on {
+  animation: phaseGlow 1s ease-out forwards;
+}
+.phase-glow.on.still {
+  animation: none;
+  opacity: 0.8;
+}
+@keyframes phaseGlow {
+  0%   { opacity: 0; }
+  25%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* ══ Sandbox reset ══ */
 .sandbox-reset {
   position: absolute;

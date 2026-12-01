@@ -182,3 +182,26 @@ describe("the tray's stylesheet numbers match layout.ts", () => {
     }
   });
 });
+
+describe("the phase chip under the clock (S11)", () => {
+  const chip = rule("#topbar.v2 .phase-chip");
+
+  it("reads at 16px, its tie line at the old hint's 11px", () => {
+    expect(px(chip["font-size"])).toEqual([16]);
+    expect(px(rule("#topbar.v2 .clock-hint")["font-size"])).toEqual([11]);
+  });
+
+  it("lines up with the menu button's right edge and stops short of the far King's column", () => {
+    // The menu button is 48px wide, so the chip's right edge is the button's.
+    expect(chip.right).toBe("calc(-48px - var(--chip-gap, 8px))");
+    expect(px(rule("#topbar.v2 .menu-toggle").width)).toEqual([48]);
+    // Its left edge is at least 36px right of the screen's middle (8-10px band padding, 36px).
+    expect(chip["max-width"]).toBe("calc(50vw - 46px)");
+    expect(chip["white-space"]).toBe("normal");
+  });
+
+  it("is part of the clock in the wide side panel", () => {
+    const wide = rule(':root[data-layout="wide"] #topbar.v2 .phase-chip');
+    expect(wide.position).toBe("static");
+  });
+});

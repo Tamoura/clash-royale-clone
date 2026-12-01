@@ -48,6 +48,8 @@ export type Hooks = {
   input: { kind: "select" | "deploy" | "invalid" | "ability" | "emote"; cardId?: string };
   /** A screen took over: 'none' = opaque picker, 'diorama' = home, 'battle'. */
   screen: { id: string; sceneMode: "battle" | "diorama" | "none" };
+  /** The battle entered a phase (ui/phaseCalls.ts): the last minute ("double") or overtime. */
+  phase: { kind: "double" | "overtime"; battle: BattleState };
 };
 
 type Listener<K extends keyof Hooks> = (payload: Hooks[K]) => void;

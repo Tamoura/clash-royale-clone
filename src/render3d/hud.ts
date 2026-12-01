@@ -43,6 +43,7 @@ import {
 import { ResultScreen } from "./result";
 import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, sparksHintText } from "./sparksHint";
 import { teamCss } from "./teamColors";
+import { ARABIC } from "./theme";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
@@ -211,6 +212,11 @@ export class Hud {
   private readonly result: ResultScreen;
   private readonly clockTime: HTMLElement;
   private readonly clockHint: HTMLElement;
+  /** The phase chip under the clock (last minute, overtime) and its parts. */
+  private readonly phaseChip: HTMLElement;
+  private readonly chipIcon: HTMLElement;
+  private readonly chipHead: HTMLElement;
+  private readonly chipSub: HTMLElement;
   private readonly cardBubble: HTMLElement;
   /** "Sparks full! Play a card!" over the hand, and when it goes. */
   private readonly sparksHintEl: HTMLElement;
@@ -301,8 +307,19 @@ export class Hud {
     this.clock.setAttribute("aria-label", tr("Time remaining", "الوقت المتبقي"));
     this.clock.dataset.label = tr("Time left", "الوقت المتبقي");
     this.clockTime = el("span", "clock-time", this.clock);
-    // Overtime: how a tie is broken, in a small line under the clock.
-    this.clockHint = el("span", "clock-hint", this.clock);
+    // The phase chip under the clock, for the whole phase: "x2 Sparks" in
+    // the last minute, "x3 Sparks / Next tower wins!" in overtime, with how a
+    // tie is broken in a smaller line under it.
+    this.phaseChip = el("span", "phase-chip", this.clock);
+    this.phaseChip.setAttribute("role", "status");
+    this.phaseChip.dir = ARABIC ? "rtl" : "ltr"; // the band stays left to right; its words read their own way
+    this.phaseChip.hidden = true;
+    const chipRow = el("span", "phase-chip-row", this.phaseChip);
+    this.chipIcon = el("span", "phase-chip-icon", chipRow);
+    this.chipIcon.setAttribute("aria-hidden", "true");
+    this.chipHead = el("b", "phase-chip-head", chipRow);
+    this.chipSub = el("span", "phase-chip-sub", this.phaseChip);
+    this.clockHint = el("span", "clock-hint", this.phaseChip);
     this.clockHint.hidden = true;
 
     const menuWrap = el("div", "battle-menu", topbar);
@@ -942,7 +959,7 @@ export class Hud {
     let top = c.bottom + 8;
     const parts: HTMLElement[] = [];
     this.clock.parentElement
-      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .clock-hint")
+      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .phase-chip")
       .forEach((n) => parts.push(n));
     for (let moved = true, guard = 0; moved && guard < 4; guard++) {
       moved = false;
@@ -1074,6 +1091,18 @@ export class Hud {
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);
       this.clock.dataset.label = m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+    }
+    if (m.chip !== p?.chip) {
+      const c = m.chip;
+      this.phaseChip.hidden = c === null;
+      if (c) {
+        this.phaseChip.dataset.phase = c.kind;
+        this.chipIcon.innerHTML = c.kind === "double" ? icon("elixir") : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
+        this.chipHead.textContent = c.head;
+        this.chipSub.textContent = c.sub ?? "";
+        this.chipSub.hidden = c.sub === null;
+      }
+      this.placeReplayPill(true);
     }
     if (m.hint !== p?.hint) {
       this.clockHint.textContent = m.hint ?? "";

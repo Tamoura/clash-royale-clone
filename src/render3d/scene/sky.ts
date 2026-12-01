@@ -16,8 +16,10 @@ import * as THREE from "three";
 import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
 import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
+import type { ArenaLook } from "../arenaLooks";
 import { LOOK, arabic, toWorld } from "./common";
 import { poolIntensity } from "./arena/lightPools";
+import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
 // gradeSky scratch colours (no per-frame allocation).
 const SKY = new THREE.Color();
@@ -89,6 +91,117 @@ export const NIGHT_NATIVE_LIGHT = {
   sunToMoon: 0.3,
   hemiToMoon: 0.3,
 } as const;
+
+/**
+ * How the board's own light changes toward night (S01). The night's mood
+ * lives in the sky, the fog, the far silhouettes, the moon and stars, the
+ * lanterns and their pools. The board and the troops on it only cool
+ * toward moonlight and lose a little light: the light's colour turns, its
+ * brightness (luminance) is kept, then dimmed by the share below, so on
+ * screen they keep at least three quarters of their day brightness
+ * (arena.test.ts checks every look) and a child can still tell whose troops
+ * are where in overtime. Before this the floor fell to about 40%.
+ */
+export const NIGHT_RIG = {
+  /** Share of the way the hemisphere's colours turn to moonlight at full night. */
+  hemiToMoon: 0.35,
+  /** Share of the hemisphere's brightness lost at full night. */
+  hemiDim: 0.3,
+  /** Share of the way the sun turns from the sunset amber to moonlight. */
+  sunToMoon: 0.4,
+  /** Share of the sun's brightness lost at full night. */
+  sunDim: 0.32,
+  /** Share of the fill light lost at full night. */
+  fillDim: 0.3,
+} as const;
+
+/** The board's light rig at a day phase (0 day .. 1 night), without the lightning. */
+export interface RigState {
+  hemiSky: THREE.Color;
+  hemiGround: THREE.Color;
+  hemiIntensity: number;
+  sunColor: THREE.Color;
+  sunIntensity: number;
+  fillColor: THREE.Color;
+  fillIntensity: number;
+}
+
+// rigAt scratch (it runs every frame).
+const DAY_HEMI = new THREE.Color();
+const DAY_SUN = new THREE.Color();
+
+/** The sun's colour at phase `p`: warm daylight -> amber sunset (mid) -> part of the way to moonlight. */
+function sunColorAt(look: ArenaLook, p: number, out: THREE.Color): THREE.Color {
+  if (p < 0.5) out.set(look.sun).lerp(SUNSET, p * 2);
+  else out.copy(SUNSET).lerp(MOON, (p - 0.5) * 2 * NIGHT_RIG.sunToMoon);
+  if (look.nightPools) out.lerp(MOON, NIGHT_NATIVE_LIGHT.sunToMoon * (1 - p));
+  return out;
+}
+
+/** The look's light rig at day phase `p`, written into `out` (gradeSky and the night tests share it). */
+export function rigAt(look: ArenaLook, p: number, out: RigState = newRig()): RigState {
+  const nn = look.nightPools;
+  // Hemisphere: cools toward a moonlit blue at the day's brightness, then dims a little.
+  const base = nn ? NIGHT_NATIVE_LIGHT.hemiToMoon : 0;
+  DAY_HEMI.set(look.hemiSky).lerp(MOON_HEMI, base);
+  const hemiMoon = base + (1 - base) * p * NIGHT_RIG.hemiToMoon;
+  out.hemiSky.set(look.hemiSky).lerp(MOON_HEMI, hemiMoon);
+  out.hemiGround.set(look.hemiGround).lerp(MOON_GROUND, hemiMoon);
+  out.hemiIntensity = look.hemiIntensity * keepLum(DAY_HEMI, out.hemiSky) * (1 - NIGHT_RIG.hemiDim * p);
+  // Sun: turns amber at sunset, then toward moonlight, at the day's brightness, then dims.
+  sunColorAt(look, 0, DAY_SUN);
+  sunColorAt(look, p, out.sunColor);
+  out.sunIntensity = SUN_INTENSITY * (nn ? NIGHT_NATIVE_LIGHT.sun : 1) * keepLum(DAY_SUN, out.sunColor) * (1 - NIGHT_RIG.sunDim * p);
+  out.fillColor.set(look.fill);
+  out.fillIntensity = LIGHT_RIG.fillIntensity * (1 - NIGHT_RIG.fillDim * p);
+  return out;
+}
+
+/** The intensity factor that gives colour `now` the luminance of colour `day`. */
+function keepLum(day: THREE.Color, now: THREE.Color): number {
+  return lum(day) / Math.max(1e-3, lum(now));
+}
+
+function newRig(): RigState {
+  return {
+    hemiSky: new THREE.Color(),
+    hemiGround: new THREE.Color(),
+    hemiIntensity: 0,
+    sunColor: new THREE.Color(),
+    sunIntensity: 0,
+    fillColor: new THREE.Color(),
+    fillIntensity: 0,
+  };
+}
+
+const RIG_NOW = newRig();
+const RIM_COLOR = new THREE.Color(LIGHT_RIG.rimColor);
+const DIR = new THREE.Vector3();
+
+/** Linear luminance of a colour (Rec. 709 weights; three's colours are linear). */
+function lum(c: THREE.Color): number {
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+/** three's toon ramp without a gradient map (the floor's): 0.7 in shade, 1 lit. */
+export function floorRamp(dotNL: number): number {
+  return dotNL * 0.5 + 0.5 < 0.7 ? 0.7 : 1;
+}
+
+/**
+ * The light (linear luminance) a surface facing `normal` gets from a rig:
+ * the hemisphere, plus the sun, back rim and fill through a toon `ramp`
+ * (no shadow). The number the lit albedo is multiplied by (before 1/pi).
+ */
+export function rigIrradiance(rig: RigState, normal: THREE.Vector3, ramp: (dotNL: number) => number): number {
+  const up = normal.y * 0.5 + 0.5;
+  const hemi =
+    (lum(rig.hemiGround) + (lum(rig.hemiSky) - lum(rig.hemiGround)) * up) * rig.hemiIntensity;
+  const sun = ramp(normal.dot(DIR.copy(LIGHT_RIG.sunPosition).normalize())) * lum(rig.sunColor) * rig.sunIntensity;
+  const rim = ramp(normal.dot(DIR.copy(LIGHT_RIG.rimPosition).normalize())) * lum(RIM_COLOR) * LIGHT_RIG.rimIntensity;
+  const fill = ramp(normal.dot(DIR.copy(LIGHT_RIG.fillPosition).normalize())) * lum(rig.fillColor) * rig.fillIntensity;
+  return hemi + sun + rim + fill;
+}
 
 /** Dome layout in camera-up units: where the fog band ends, the horizon, the zenith. */
 
@@ -349,26 +462,23 @@ export function gradeSky(b: Battle3D, dt: number): void {
   const sky = SKY.set(LOOK.sky).lerp(NIGHT.set(LOOK.nightSky), p);
   (b.scene.background as THREE.Color).copy(sky);
   (b.scene.fog as THREE.Fog).color.copy(sky);
-  // Hemisphere: cools and dims toward a moonlit blue.
-  const nn = LOOK.nightPools;
-  const hemiMoon = nn ? NIGHT_NATIVE_LIGHT.hemiToMoon + (1 - NIGHT_NATIVE_LIGHT.hemiToMoon) * p : p;
-  b.hemi.color.set(LOOK.hemiSky).lerp(MOON_HEMI, hemiMoon);
-  b.hemi.groundColor.set(LOOK.hemiGround).lerp(MOON_GROUND, hemiMoon);
-  b.hemi.intensity = LOOK.hemiIntensity * (1 - 0.4 * p);
-  // Sun: warm daylight -> amber sunset (mid) -> cool moonlight.
-  if (p < 0.5) b.sun.color.set(LOOK.sun).lerp(SUNSET, p * 2);
-  else b.sun.color.copy(SUNSET).lerp(MOON, (p - 0.5) * 2);
-  b.sun.intensity = SUN_INTENSITY - 0.9 * p;
-  if (nn) {
-    b.sun.color.lerp(MOON, NIGHT_NATIVE_LIGHT.sunToMoon * (1 - p));
-    b.sun.intensity *= NIGHT_NATIVE_LIGHT.sun;
-  }
-  b.fillLight.intensity = LIGHT_RIG.fillIntensity * (1 - 0.5 * p);
+  // The board's lights (rigAt): cooler and a little dimmer toward night,
+  // never more than NIGHT_RIG lets them.
+  const rig = rigAt(LOOK, p, RIG_NOW);
+  b.hemi.color.copy(rig.hemiSky);
+  b.hemi.groundColor.copy(rig.hemiGround);
+  b.hemi.intensity = rig.hemiIntensity;
+  b.sun.color.copy(rig.sunColor);
+  b.sun.intensity = rig.sunIntensity;
+  b.fillLight.intensity = rig.fillIntensity;
   // Lanterns/neon: dim by day (unless the look is already a night set),
   // fully lit by night.
   const skyLum = SKY_LUM.set(LOOK.sky).getHSL(HSL).l;
   const dayGlow = skyLum > 0.35 ? 0.3 : 0.8;
-  const glow = dayGlow + (1 - dayGlow) * p;
+  // A phase's lantern flare (Golden Age, arena/flourish.ts): one swell.
+  const flare = 1 + LANTERN_FLARE_GAIN * flourishEnvelope(b.flareT, LANTERN_FLARE_SEC);
+  b.flareT = Math.max(0, b.flareT - dt);
+  const glow = (dayGlow + (1 - dayGlow) * p) * flare;
   for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(glow);
   // Lightning: two hard white flickers as overtime begins.
   let flash = 0;
@@ -382,24 +492,24 @@ export function gradeSky(b: Battle3D, dt: number): void {
     }
   }
 
-  const rig = RIGS.get(b);
-  if (!rig) return;
-  rig.time += dt;
-  followCamera(b, rig);
+  const sky3 = RIGS.get(b);
+  if (!sky3) return;
+  sky3.time += dt;
+  followCamera(b, sky3);
   const lit = poolIntensity(p, LOOK.nightPools);
-  for (const lamp of rig.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? 3 * lit : 0;
+  for (const lamp of sky3.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? 3 * lit : 0;
   // Moon and stars: always over night-native sets, otherwise from dusk.
   const night = LOOK.nightPools ? 1 : lit;
-  rig.stars.uniforms["uTime"].value = rig.time;
-  rig.stars.uniforms["uIntensity"].value = night * (1 - flash);
-  rig.moon.uniforms["uIntensity"].value = night;
-  rig.starPoints.visible = night > 0.01;
-  rig.moonMesh.visible = night > 0.01;
+  sky3.stars.uniforms["uTime"].value = sky3.time;
+  sky3.stars.uniforms["uIntensity"].value = night * (1 - flash);
+  sky3.moon.uniforms["uIntensity"].value = night;
+  sky3.starPoints.visible = night > 0.01;
+  sky3.moonMesh.visible = night > 0.01;
 
   // Retint the dome only when the phase (or a flash) changed.
   const key = Math.round(p * 1000) + flash * 10000;
-  if (key === rig.key) return;
-  rig.key = key;
+  if (key === sky3.key) return;
+  sky3.key = key;
   nightColors();
   ZEN.set(LOOK.skyTop).lerp(NIGHT_ZEN, p);
   HOR.set(LOOK.skyHorizon).lerp(NIGHT_HOR, p);
@@ -409,10 +519,10 @@ export function gradeSky(b: Battle3D, dt: number): void {
     HOR.lerp(WHITE, 0.7);
     FOG.lerp(WHITE, 0.7);
   }
-  const c = rig.colors.array as Float32Array;
-  for (let i = 0; i < rig.toHorizon.length; i++) {
-    const a = rig.toHorizon[i];
-    const z = rig.toZenith[i];
+  const c = sky3.colors.array as Float32Array;
+  for (let i = 0; i < sky3.toHorizon.length; i++) {
+    const a = sky3.toHorizon[i];
+    const z = sky3.toZenith[i];
     const r = FOG.r + (HOR.r - FOG.r) * a;
     const g = FOG.g + (HOR.g - FOG.g) * a;
     const bl = FOG.b + (HOR.b - FOG.b) * a;
@@ -420,7 +530,7 @@ export function gradeSky(b: Battle3D, dt: number): void {
     c[i * 3 + 1] = g + (ZEN.g - g) * z;
     c[i * 3 + 2] = bl + (ZEN.b - bl) * z;
   }
-  rig.colors.needsUpdate = true;
+  sky3.colors.needsUpdate = true;
 }
 
 /** The sky's current horizon colour (for the river's sky tint). */

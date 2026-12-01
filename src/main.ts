@@ -53,6 +53,7 @@ import { ARENA_WIDTH, type Side } from "./game/arena";
 import { isDoubleElixir, tick } from "./game/sim";
 import { Hud } from "./render3d/hud";
 import { Battle3D, setTowerFlair, type CanvasRect } from "./render3d/scene3d";
+import type { PxBox } from "./render3d/towerHp";
 import {
   ARENA_THEME_KEY,
   ARABIC,
@@ -128,6 +129,7 @@ import {
   checkBanners,
   getPhase,
   reduceMotion,
+  setBannerBoard,
   setPhase,
   showBanner,
   showVersus,
@@ -135,6 +137,8 @@ import {
   tickCountdown,
 } from "./ui/banner";
 import { fmtNum, tr, trFirstVisit } from "./ui/i18n";
+import { showPhaseGlow } from "./ui/phaseGlow";
+import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { isChestReady } from "./meta/chests";
@@ -589,6 +593,31 @@ function afterCastGate(start: () => void): void {
     go?.();
   });
 }
+
+// A match phase begins (ui/banner.ts checkBanners): the phase call sits in
+// the board's upper part, the board's edge glows for a second, and the set
+// plays its edition's flourish (scene3d phaseFlourish).
+setBannerBoard(() => fieldRect());
+on("phase", ({ kind }) => {
+  const still = reducedMotion();
+  showPhaseGlow(document, fieldRect(), still);
+  scene.phaseFlourish(kind, still);
+});
+// The towers' health numbers (render3d/towerHp.ts) show in a battle only,
+// never over the menus or the home diorama, and keep clear of the
+// scoreboard's chips (the phase chip under the clock included).
+on("screen", ({ sceneMode }) => scene.setHpNumbers(sceneMode === "battle"));
+scene.setHpObstacles(() => {
+  const c = scene.canvasRect();
+  const out: PxBox[] = [];
+  for (const el of Array.from(topbar.querySelectorAll<HTMLElement>(":scope > *, .phase-chip"))) {
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top });
+  }
+  return out;
+});
 
 // Online matches (match/online.ts) cannot wait on the pack (lockstep with the
 // peer): they latch what is loaded when they begin. matchStart comes right
@@ -1505,7 +1534,12 @@ function finishMatch(winner: Side | "draw"): void {
  * stops the others, the next event, or the settle (finishMatch, once).
  */
 const battleEventSteps: readonly EventStep[] = [
-  (ev) => audio.onEvent(ev),
+  (ev) => {
+    // The clock ran out: "match over" sounds before the result jingle
+    // (going into overtime has its own call, ui/banner.ts checkBanners).
+    if (ev.type === "finish" && endedOnClock(battle)) audio.timeUp();
+    audio.onEvent(ev);
+  },
   (ev) => scene.onEvent(ev),
   (ev) => emit("battleEvent", { ev, mySide: localSide() }),
   (ev) => {

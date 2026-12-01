@@ -7,6 +7,8 @@ import {
   DISC_SIZE,
   FILL_ALPHA,
   NOTCH_ANGLES,
+  OWN_RIM_COLOR,
+  OWN_RIM_WIDTH,
   RING_INNER,
   discColor,
   discPixels,
@@ -14,7 +16,7 @@ import {
   refreshTeamDisc,
   teamDiscTexture,
 } from "./teamBase";
-import { TEAM } from "./teamColors";
+import { LOOK_TEAM_BLUE, TEAM, setTeamLook } from "./teamColors";
 
 const HALF = DISC_SIZE / 2;
 const RADIUS = HALF - 0.5;
@@ -77,6 +79,53 @@ describe("team disc texture", () => {
       expect(rim[0] + rim[1] + rim[2]).toBeLessThan(ring[0] + ring[1] + ring[2]);
       expect(probe(px, 1.15, Math.PI / 4)[3]).toBe(0); // outside the disc
       expect(px[3]).toBe(0); // corner texel
+    }
+  });
+
+  it("your own disc carries a thin light rim inside its dark edge; the enemy's keeps its notches instead", () => {
+    const edge = 1.25 / RADIUS;
+    const u = 1 - edge - OWN_RIM_WIDTH / 2; // the middle of the light rim
+    const between = (NOTCH_ANGLES[0] + NOTCH_ANGLES[1]) / 2;
+    const light = [(OWN_RIM_COLOR >> 16) & 255, (OWN_RIM_COLOR >> 8) & 255, OWN_RIM_COLOR & 255];
+    for (const palette of ["default", "cb"] as const) {
+      const mine = discPixels("player", palette);
+      const theirs = discPixels("enemy", palette);
+      for (const theta of [0.3, 1.9, between, 4.4]) {
+        const p = probe(mine, u, theta);
+        expect(p[3]).toBeGreaterThan(230);
+        for (let k = 0; k < 3; k++) expect(Math.abs(p[k] - light[k])).toBeLessThanOrEqual(24);
+      }
+      // The enemy ring at the same radius is its team colour, not light.
+      const e = probe(theirs, u, between);
+      const main = discColor("enemy", palette);
+      expect(e.slice(0, 3)).toEqual([(main >> 16) & 255, (main >> 8) & 255, main & 255]);
+      // Still a light rim, not a fill: the inner ring stays the team colour.
+      const ring = probe(mine, mid, 0.3 + Math.PI);
+      const blue = discColor("player", palette);
+      expect(ring.slice(0, 3)).toEqual([(blue >> 16) & 255, (blue >> 8) & 255, blue & 255]);
+      // And the two still differ in shape: only the enemy's ring has gaps.
+      expect(ringGaps(mine, nearOuter)).toBe(0);
+      expect(ringGaps(theirs, nearOuter)).toBe(3);
+    }
+    expect(OWN_RIM_WIDTH).toBeLessThanOrEqual(0.08); // thin
+  });
+
+  it("paints your disc in the arena look's tuned blue, as its own texture", () => {
+    try {
+      const plain = teamDiscTexture("player", "default");
+      setTeamLook("mystic");
+      const tuned = teamDiscTexture("player", "default");
+      expect(tuned).not.toBe(plain);
+      const fill = probe(discPixels("player", "default"), RING_INNER * 0.5, 0.3);
+      const c = discColor("player", "default");
+      expect(fill.slice(0, 3)).toEqual([(c >> 16) & 255, (c >> 8) & 255, c & 255]);
+      // discColor is the tuned blue, more saturated (same hue).
+      const hue = (hex: number): number => new THREE.Color().setHex(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h;
+      expect(Math.abs(hue(c) - hue(LOOK_TEAM_BLUE.mystic.main))).toBeLessThan(0.01);
+      setTeamLook(null);
+      expect(teamDiscTexture("player", "default")).toBe(plain);
+    } finally {
+      setTeamLook(null);
     }
   });
 

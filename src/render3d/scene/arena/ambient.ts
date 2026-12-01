@@ -28,6 +28,7 @@ const VERT = /* glsl */ `
   uniform float uKind;
   uniform float uPx;
   uniform float uSpeed;
+  uniform float uGust;
   uniform vec3 uMin;
   uniform vec3 uSize;
   attribute vec4 aRand;
@@ -76,6 +77,9 @@ const VERT = /* glsl */ `
       vAlpha = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (1.5 + aRand.y * 2.5) + ph), 3.0);
       size = 0.12 + aRand.z * 0.08;
     }
+    // A phase's gust (Classic, flourish.ts): everything streams sideways and back.
+    p.x += uGust * (0.6 + aRand.w * 0.8);
+    p.y += uGust * 0.25 * aRand.z;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = max(1.5, size * uPx);
@@ -166,6 +170,7 @@ export function buildAmbient(look: ArenaLook, seed: number): Ambient | null {
       uKind: { value: KIND_ID[kind] },
       uPx: { value: 20 },
       uSpeed: { value: 1 },
+      uGust: { value: 0 },
       uMin: { value: BOX_MIN.clone() },
       uSize: { value: BOX_SIZE.clone() },
       uColor: { value: colorFor(kind, look) },
@@ -188,13 +193,16 @@ export function buildAmbient(look: ArenaLook, seed: number): Ambient | null {
 
 /**
  * Per frame: advance time and fit point sizes to the frame. `pxPerUnit` is
- * drawing-buffer pixels per world unit. Writes uniforms only.
+ * drawing-buffer pixels per world unit; `gust` (world units) carries the
+ * weather sideways (a phase's gust, flourish.ts; none with reduced motion).
+ * Writes uniforms only.
  */
-export function updateAmbient(a: Ambient, time: number, pxPerUnit: number, reduced: boolean): void {
+export function updateAmbient(a: Ambient, time: number, pxPerUnit: number, reduced: boolean, gust = 0): void {
   const u = a.material.uniforms;
   u["uTime"].value = time;
   u["uPx"].value = pxPerUnit;
   u["uSpeed"].value = reduced ? 0.4 : 1;
+  u["uGust"].value = reduced ? 0 : gust;
 }
 
 /** Points are skipped by disposeDeep (it frees meshes only), so free them here. */

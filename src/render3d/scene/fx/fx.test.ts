@@ -677,6 +677,90 @@ describe("damage numbers merge and stack", () => {
   });
 });
 
+describe("damage numbers keep off the health bars, and only a few show", () => {
+  /** A tower plate's bar in view space, about 3 units wide (a king's at TOWER_SCALE). */
+  const BAR = { x0: -1.6, x1: 1.6, y0: 0.8, y1: 1.4 };
+
+  it("a number's sweep runs from its ink at birth to the top of its rise", async () => {
+    const { popupSweep, INK_HALF } = await import("./glyphs");
+    const { popupRise } = await import("../../popups");
+    const s = popupSweep(2, 1, 1.5, 1, 0.8);
+    expect(s).toEqual({ x0: 1.25, x1: 2.75, y0: 1 - INK_HALF, y1: 1 + popupRise(1) * 0.8 + INK_HALF });
+  });
+
+  it("sideStep: no step when clear; else the nearest side of the bar that clears it", async () => {
+    const { sideStep } = await import("./glyphs");
+    const clearOf = { x0: 3, x1: 4, y0: 0, y1: 2 };
+    expect(sideStep(clearOf, [BAR], 0.1, 6)).toBe(0);
+    // Over the bar, a little right of its middle: steps right, just past its end.
+    const over = { x0: -0.4, x1: 0.8, y0: 0.6, y1: 2.4 };
+    const dx = sideStep(over, [BAR], 0.1, 6)!;
+    expect(dx).toBeGreaterThan(0);
+    expect(over.x0 + dx).toBeGreaterThanOrEqual(BAR.x1 + 0.1);
+    expect(over.x0 + dx).toBeLessThan(BAR.x1 + 0.2);
+    // A second bar just past that end: it goes the other way, past the first bar's left end.
+    const next = { x0: 1.9, x1: 4, y0: 0.8, y1: 1.4 };
+    const dx2 = sideStep(over, [BAR, next], 0.1, 6)!;
+    expect(over.x1 + dx2).toBeLessThanOrEqual(BAR.x0 - 0.1);
+    // Out of reach, or off screen: not shown.
+    expect(sideStep(over, [BAR, next], 0.1, 1)).toBeNull();
+    expect(sideStep(over, [BAR, next], 0.1, 6, { x0: -2, x1: 9 })).toBe(next.x1 + 0.1 - over.x0 + 1e-4);
+  });
+
+  it("a number born on a bar steps aside before it shows, and its merges keep the step", async () => {
+    const { MERGE_WINDOW, popupSweep, INK_HALF } = await import("./glyphs");
+    const v = new VfxPool(host());
+    v.glyphs.keepOutSource = (out) => {
+      out.push({ ...BAR });
+      return undefined;
+    };
+    v.popup(0, 0.8, 0, "420", 1.3, "#ffd23f", false, 5); // a tower hit, born on its plate
+    const [p] = v.glyphs.live;
+    expect(p.dx).not.toBe(0);
+    const sweep = popupSweep(p.vx, p.vy + p.lift, p.w, p.h, 1);
+    const clear = sweep.x1 <= BAR.x0 || sweep.x0 >= BAR.x1 || sweep.y1 <= BAR.y0 || sweep.y0 >= BAR.y1;
+    expect(clear).toBe(true);
+    expect(INK_HALF).toBeGreaterThan(0.3);
+    v.update(MERGE_WINDOW / 2);
+    v.popup(0, 0.8, 0, "80", 1.3, "#ffd23f", false, 5);
+    expect(v.glyphs.live).toHaveLength(1);
+    expect(v.glyphs.live[0].value).toBe(500);
+    expect(v.glyphs.live[0].dx).toBe(p.dx);
+    // Without bars to keep off, numbers go where they are asked (as before).
+    const w = new VfxPool(host());
+    w.popup(0, 0.8, 0, "420", 1.3, "#ffd23f", false, 5);
+    expect(w.glyphs.live[0].dx).toBe(0);
+  });
+
+  it("only a few show at once: a lesser number waits out, a bigger one takes the least one's place", async () => {
+    const { POPUP_SHOW_CAP, POPUP_TARGET_CAP, admit } = await import("./glyphs");
+    expect(POPUP_SHOW_CAP).toBeLessThanOrEqual(4);
+    const v = new VfxPool(host());
+    for (let i = 0; i < 6; i++) v.popup(i * 3 - 8, 1, 0, String(105 - i), 1, "#ffd23f", false, 10 + i);
+    // Four up; the two lesser ones that came later wait out.
+    expect(v.glyphs.live).toHaveLength(POPUP_SHOW_CAP);
+    expect(v.glyphs.live.map((p) => p.value)).toEqual([105, 104, 103, 102]);
+    // A bigger hit takes the least one's place, and so does a tower hit (printed larger).
+    v.popup(9, 1, 0, "300", 1, "#ffd23f", false, 30);
+    expect(v.glyphs.live.map((p) => p.value)).toEqual([105, 104, 103, 300]);
+    v.popup(-9, 1, 0, "90", 1.3, "#ffd23f", false, 31);
+    expect(v.glyphs.live.map((p) => p.value)).toEqual([105, 104, 300, 90]);
+    // Fading numbers no longer count.
+    v.update(0.6);
+    v.popup(-5, 1, 0, "50", 1, "#ffd23f", false, 40);
+    expect(v.glyphs.live.some((p) => p.value === 50)).toBe(true);
+    // One target: at most POPUP_TARGET_CAP at once.
+    expect(POPUP_TARGET_CAP).toBe(2);
+    const live = [
+      { id: 1, vx: 0, vy: 0, lift: 0, birth: 0, value: 200, h: 1, w: 1, scale: 1, crit: false, color: "", target: 3 },
+      { id: 2, vx: 0, vy: 0, lift: 1, birth: 0.2, value: 100, h: 1, w: 1, scale: 1, crit: false, color: "", target: 3 },
+    ];
+    expect(admit(live, 0.3, 1, 90, 3)).toEqual({ ok: false, drop: null });
+    expect(admit(live, 0.3, 1, 150, 3)).toEqual({ ok: true, drop: live[1] });
+    expect(admit(live, 0.3, 1, 90, 4)).toEqual({ ok: true, drop: null });
+  });
+});
+
 describe("floor dust per look", () => {
   it("Classic dust is the lane dirt; the Golden Age court's is its own sand, never violet", async () => {
     const { floorDust } = await import("./pool");
