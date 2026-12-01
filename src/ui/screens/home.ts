@@ -32,9 +32,10 @@ import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
-import { arenaLockBadge, enforceUnlocks, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
+import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
 import { cardTileCanvas } from "./common";
 import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckPicker";
 import { buildEditionGate } from "./editionGate";
@@ -177,7 +178,17 @@ export function buildHomeShell(ctx: AppCtx): void {
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
   });
 
-  toastNewUnlocks(ctx);
+  // New things arrive one at a time: Sandbox and Challenges each get a
+  // picture moment, but not over the first-chest pointer.
+  const guiding =
+    chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests) >= 0;
+  toastNewUnlocks(ctx, {
+    busy: guiding,
+    show: {
+      sandbox: () => openBattleSetup(ctx, () => drawTab(null)),
+      challenges: () => ctx.openChallenges(),
+    },
+  });
 }
 
 // ---- Arena window -----------------------------------------------------------------
@@ -370,18 +381,10 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
 function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
   const deck = meta.playerDeck;
-  const costs = deck.map((id) => getCard(id).cost);
-  const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
 
   const tools = document.createElement("div");
   tools.className = "v2-deck-tools";
-  const avgChip = document.createElement("span");
-  avgChip.className = "v2-avg";
-  avgChip.innerHTML = icon("elixir");
-  const avgText = document.createElement("span");
-  avgText.textContent = tr(`Average ${fmtNum(Number(avg.toFixed(1)))}`, `المعدل ${fmtNum(Number(avg.toFixed(1)))}`);
-  avgChip.appendChild(avgText);
-  tools.appendChild(avgChip);
+  tools.appendChild(avgCostChip(ctx, deck));
   tools.appendChild(
     button({ variant: "primary", icon: "pencil", label: tr("Edit", "تعديل"), onClick: () => ctx.openDeckPicker({ mode: "deck" }) }),
   );
@@ -434,6 +437,41 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
 
   buildCollectionGroups(ctx, panel, redraw);
 }
+
+/**
+ * The deck's average Sparks cost with a picture of its pace beside it: a
+ * rabbit for a fast deck, a boot for medium, a turtle for slow.
+ */
+export function avgCostChip(ctx: AppCtx, deck: readonly CardId[]): HTMLElement {
+  const { tr } = ctx;
+  const avg = Number(averageCost(deck).toFixed(1));
+  const pace = deckPace(avg);
+  const chip = document.createElement("span");
+  chip.className = `v2-avg is-${pace}`;
+  chip.dataset.pace = pace;
+  chip.innerHTML = icon("elixir");
+  const num = document.createElement("span");
+  num.textContent = fmtNum(avg);
+  const pic = document.createElement("span");
+  pic.className = "v2-pace";
+  pic.innerHTML = icon(PACE_ICON[pace]);
+  const word = document.createElement("span");
+  word.textContent = tr(...PACE_WORD[pace]);
+  pic.appendChild(word);
+  chip.append(num, pic);
+  chip.setAttribute("role", "img");
+  chip.setAttribute(
+    "aria-label",
+    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: مجموعة ${PACE_WORD[pace][1]}`),
+  );
+  return chip;
+}
+
+const PACE_WORD: Record<DeckPace, [string, string]> = {
+  fast: ["Fast", "سريعة"],
+  medium: ["Medium", "متوسطة"],
+  slow: ["Slow", "بطيئة"],
+};
 
 // ---- Shop tab -------------------------------------------------------------------------
 
@@ -596,17 +634,23 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
   sub.textContent = o.sub;
   const locked = o.feature && !isUnlocked(ctx, o.feature) ? o.feature : null;
   if (locked) {
+    // Not shown: the "More on the road" strip names the next unlock instead.
     b.classList.add("is-locked");
     b.disabled = true;
-    b.appendChild(arenaLockBadge(ctx, locked));
+    b.hidden = true;
   } else if (o.disabled) {
-    b.disabled = true;
+    // Not ready yet: grey, readable, and a tap says why instead of doing nothing.
     b.classList.add("is-disabled");
+    b.setAttribute("aria-disabled", "true");
   } else if (o.feature && isFeatureNew(ctx, o.feature)) {
     b.appendChild(newBadge(ctx));
   }
   b.addEventListener("click", () => {
     sfx(ctx, "uiTap");
+    if (o.disabled) {
+      toast(o.sub, "accent");
+      return;
+    }
     if (o.feature) markFeaturesSeen(ctx, [o.feature]);
     o.onTap();
   });
@@ -678,6 +722,8 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     }),
   );
   panel.appendChild(grid);
+  const strip = roadStrip(ctx);
+  if (strip) panel.appendChild(strip);
   const slot = document.createElement("div");
   slot.className = "v2-slot";
   panel.appendChild(slot);

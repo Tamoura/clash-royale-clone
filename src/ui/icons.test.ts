@@ -32,6 +32,21 @@ describe("icons", () => {
     expect(icon("place-yes")).toContain("var(--pip-yes");
   });
 
+  it("has the card info stat pictures and the deck pace pictures", () => {
+    for (const name of ["heart", "sword", "boot", "bow", "target", "feet", "wing", "tower", "turtle", "rabbit"] as IconName[]) {
+      expect(ICON_NAMES).toContain(name);
+    }
+  });
+
+  it("the stat and pace pictures never give one SVG element the same attribute twice", () => {
+    for (const name of ["boot", "bow", "feet", "turtle", "rabbit"] as IconName[]) {
+      for (const tag of icon(name).match(/<[a-z]+\s[^>]*>/g) ?? []) {
+        const attrs = [...tag.matchAll(/\s([a-z-]+)=/g)].map((m) => m[1]);
+        expect(new Set(attrs).size, `${name}: ${tag}`).toBe(attrs.length);
+      }
+    }
+  });
+
   it("passes the extra class through", () => {
     expect(icon("back", "icon-back")).toContain('class="ui-icon icon-back"');
   });

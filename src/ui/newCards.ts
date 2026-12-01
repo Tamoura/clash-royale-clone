@@ -11,6 +11,11 @@
  * "Got it", the close button, Escape or a "Try it", sets the seen flag in
  * storage, so it shows once per profile. It waits while Home's pointer hand
  * guides a brand-new player to their first chest (first-hour onboarding).
+ *
+ * The calm first Home: it is for players who started before these cards
+ * arrived, or after five trophy battles (meta/firstSteps.ts). A brand-new
+ * player meets the cards as normal unlocks instead, each with its "Try it"
+ * battle on its card info. Each card gets one short line.
  */
 import type { AppCtx } from "../app/ctx";
 import { registerHomeSlot } from "../app/slots";
@@ -26,6 +31,9 @@ import { formatNum } from "./i18n";
 import { icon } from "./icons";
 import { CHEST_PULSE_KEY, CHEST_TAPPED_KEY, chestGuideSlot } from "./screens/home";
 import { reducedMotion } from "./prefs";
+import { newCardsDue } from "../meta/firstSteps";
+import { firstSteps } from "./firstStepsWire";
+import { momentOpen } from "./unlockMoments";
 import { ARABIC } from "../render3d/theme";
 import "./styles/newcards.css";
 
@@ -69,11 +77,13 @@ export function markNewCardsSeen(store: SeenStore | null = defaultStore()): void
 /**
  * Show the sheet on this Home? Only once, and only after the guided first
  * battle (a brand-new player meets the basics first, then the new cards).
- * `guiding`: Home's pointer hand is showing the kid their first chest right
- * now; the sheet waits for a later Home instead of covering it.
+ * `guiding`: Home's pointer hand (or a new thing's moment) has the kid's
+ * attention right now; the sheet waits for a later Home instead of
+ * covering it. `due`: the save is older than the first-steps record, or
+ * has five trophy battles (meta/firstSteps.ts newCardsDue).
  */
-export function shouldShowNewCards(store: SeenStore | null, tutored: boolean, guiding = false): boolean {
-  return tutored && !guiding && !newCardsSeen(store);
+export function shouldShowNewCards(store: SeenStore | null, tutored: boolean, guiding = false, due = true): boolean {
+  return tutored && due && !guiding && !newCardsSeen(store);
 }
 
 /** The guided first battle is done (tutorialOverlay sets this flag). */
@@ -125,6 +135,19 @@ export function lockText(
   return lockInfo(id, owned, trophies, tr)?.text ?? null;
 }
 
+/** Each card's one line on the sheet: [English, Arabic], eight words or fewer. */
+export const NEW_CARD_LINE: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
+  "stone-golem": ["Breaks into two Pebble Golems!", "يتحطّم إلى حصاتين!"],
+  digger: ["Digs to any spot, even by towers!", "يحفر إلى أي مكان، حتى قرب الأبراج!"],
+  comet: ["A big rock that lands a moment later.", "صخرة ضخمة تسقط بعد لحظة."],
+});
+
+/** The sheet's lead line: [English, Arabic]. */
+export const NEW_CARDS_LEAD: readonly [string, string] = [
+  "Try each new card in its own battle!",
+  "جرّب كل بطاقة جديدة في معركتها!",
+];
+
 /** One row of the sheet: what it shows and which trial its "Try it" starts. */
 export interface NewCardRow {
   id: CardId;
@@ -140,7 +163,7 @@ export function newCardRows(owned: ReadonlySet<CardId>, trophies: number, tr: (e
   return NEW_CARD_IDS.map((id) => ({
     id,
     name: cardDisplayName(id),
-    blurb: blurbText(id) ?? "",
+    blurb: NEW_CARD_LINE[id] ? tr(...NEW_CARD_LINE[id]) : (blurbText(id) ?? ""),
     lock: lockInfo(id, owned, trophies, tr),
     trial: trialFor(id),
   }));
@@ -157,6 +180,8 @@ export interface NewCardsDeps {
   trophies: () => number;
   /** True while something on Home needs the kid first (the first-chest pointer). */
   guiding?: () => boolean;
+  /** The save is older than the first-steps record, or has five trophy battles (defaults to true). */
+  due?: () => boolean;
   /** Defaults to localStorage. */
   store?: SeenStore | null;
   /** Card art (defaults to the card frame canvas; tests pass a stub). */
@@ -242,10 +267,7 @@ export function buildNewCardsSheet(deps: NewCardsDeps, onClosed: () => void = ()
   head.append(spark, title, x);
   const lead = document.createElement("p");
   lead.className = "nc-lead";
-  lead.textContent = tr(
-    "Three new cards have arrived. Try each one in its own battle, even before you unlock it!",
-    "وصلت ثلاث بطاقات جديدة. جرّب كل واحدة في معركتها الخاصة، حتى قبل أن تفتحها!",
-  );
+  lead.textContent = tr(...NEW_CARDS_LEAD);
   sheet.append(head, lead);
 
   const list = document.createElement("ul");
@@ -313,7 +335,7 @@ export function installNewCards(deps: NewCardsDeps): () => void {
       // Home was rebuilt in the same turn (a redraw): keep the sheet as it is.
       leaving = false;
     } else {
-      if (open || !shouldShowNewCards(store, tutored(store), deps.guiding?.() ?? false)) return;
+      if (open || !shouldShowNewCards(store, tutored(store), deps.guiding?.() ?? false, deps.due?.() ?? true)) return;
       // Over the whole Home (the slot host scrolls with the tab panel).
       const sheet: NewCardsSheet = buildNewCardsSheet(deps, () => {
         if (open === sheet) open = null;
@@ -357,7 +379,8 @@ export function registerNewCards(ctx: AppCtx): () => void {
     tr: ctx.tr,
     owned: () => new Set(ctx.meta.profile.owned),
     trophies: () => ctx.meta.profile.trophies,
-    guiding: () => chestGuideShowing(ctx.meta.profile.chests),
+    guiding: () => chestGuideShowing(ctx.meta.profile.chests) || momentOpen(),
+    due: () => newCardsDue(firstSteps()),
     startTrial: (ch) => {
       ctx.closeDeckPicker();
       ctx.startChallenge(ch);

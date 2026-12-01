@@ -75,12 +75,12 @@ const SHOOTERS: readonly CardId[] = [
 /** Damage spells that clear a group of little troops, best first. */
 const GROUP_SPELLS: readonly CardId[] = ["arrows", "zap", "fireball"];
 
-/** The basics, shown in turn when nothing specific stands out. */
+/** The basics, shown in turn when nothing specific stands out (eight words or fewer, ui/wordCount.ts). */
 export const BASIC_TIPS: readonly (readonly [string, string])[] = [
-  ["Defend first, then attack with the troops that survive!", "دافع أولًا، ثم هاجم بالجنود الذين نجوا!"],
-  ["Send a big troop first and put shooters right behind it.", "أرسل جنديًا ضخمًا أولًا وضع الرماة خلفه مباشرة."],
-  ["Watch both bridges: enemies can come from either side!", "راقب الجسرين: قد يأتي الأعداء من أي جهة!"],
-  ["When your KING glows, tap it for a helping hand!", "عندما يتوهّج زر الملك، اضغطه ليساعدك!"],
+  ["Defend first, then attack with what survives!", "دافع أولًا، ثم هاجم بمن نجا من جنودك!"],
+  ["Send a big troop, shooters right behind it.", "أرسل جنديًا ضخمًا أولًا وضع الرماة خلفه مباشرة."],
+  ["Watch both bridges: enemies come from either side!", "راقب الجسرين: قد يأتي الأعداء من أي جهة!"],
+  ["When your KING glows, tap it for help!", "عندما يتوهّج زر الملك، اضغطه ليساعدك!"],
 ];
 
 /**
@@ -91,7 +91,7 @@ export function chooseCoachTip(f: DefeatFacts, nameOf: (id: CardId) => string = 
   if (f.elixirLeaked >= LEAK_TIP_ELIXIR) {
     return {
       id: "leak",
-      en: "Don't let sparks sit at 10, play a card!",
+      en: "Sparks at 10? Play a card right away!",
       ar: "لا تترك الشرارات تقف عند ١٠، العب بطاقة!",
     };
   }
@@ -109,7 +109,7 @@ export function chooseCoachTip(f: DefeatFacts, nameOf: (id: CardId) => string = 
     }
     return {
       id: "building",
-      en: "Tower-smashers ignore your troops: stop them early, before the bridge!",
+      en: "Tower-smashers ignore troops: stop them before the bridge!",
       ar: "محطّمو الأبراج يتجاهلون جنودك: أوقفهم مبكرًا قبل الجسر!",
     };
   }

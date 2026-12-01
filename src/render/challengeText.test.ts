@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHALLENGES, TRIAL_CHALLENGES } from "../game/challenges";
 import { TUTORIAL_CHALLENGE } from "../game/challenges";
+import { WORDS_PER_LINE, longestSentence } from "../ui/wordCount";
 import { challengeBlurb, challengeBlurbIn, challengeName, challengeNameIn } from "./challengeText";
 
 const ALL = [...CHALLENGES, ...TRIAL_CHALLENGES, TUTORIAL_CHALLENGE];
@@ -29,12 +30,19 @@ describe("challenge text on screen", () => {
     expect(byId("hog-rush").name).toBe("Hog Rush");
   });
 
-  it("keeps the goal at the end of every blurb (the same seconds as the sim's)", () => {
+  // Changed on purpose (fewer words on every screen): the goal moved out of
+  // the blurb into the picture badge (three shields and a clock), so the
+  // blurb no longer repeats it and fits on one short line.
+  it("no blurb repeats the goal; the goal badge shows the sim's seconds instead", () => {
     for (const ch of ALL) {
       if (ch.id === "tutorial") continue;
-      const goal = /for (\d:\d\d)!$/.exec(ch.blurb)?.[1];
-      expect(challengeBlurbIn(ch, false).endsWith(`for ${goal}!`), ch.id).toBe(true);
-      expect(challengeBlurbIn(ch, true).slice(-6)).toBe(ch.blurbAr.slice(-6));
+      // The sim's own blurb still ends with the goal: that is where the badge reads it from.
+      expect(ch.blurb, ch.id).toMatch(/for \d:\d\d!$/);
+      expect(challengeBlurbIn(ch, false), ch.id).not.toMatch(/towers standing|\d:\d\d/);
+      expect(challengeBlurbIn(ch, true), ch.id).not.toMatch(/صامدة|[٠-٩]:[٠-٩]/);
+      for (const arabic of [false, true]) {
+        expect(longestSentence(challengeBlurbIn(ch, arabic)), `${ch.id} ${arabic}`).toBeLessThanOrEqual(WORDS_PER_LINE);
+      }
     }
   });
 

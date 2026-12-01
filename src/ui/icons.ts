@@ -23,7 +23,9 @@ export type IconName =
   // Battle clarity (replay speed, KING charging)
   | "fast" | "hourglass"
   // Placement: the verdict pip over the finger and the "lane opened" padlock
-  | "place-yes" | "place-no" | "place-wait" | "unlock";
+  | "place-yes" | "place-no" | "place-wait" | "unlock"
+  // Card info stat pictures and the deck's pace (slow, medium, fast)
+  | "boot" | "bow" | "feet" | "turtle" | "rabbit";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -158,6 +160,17 @@ const PATHS: Record<IconName, string> = {
   "place-wait": `<circle cx="12" cy="12" r="10.5" fill="#b0158a" stroke="#1f1a2e" stroke-width="2"/><path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8 6.2h8M8 17.8h8M9 6.2c0 3 3 4 3 5.8s-3 2.8-3 5.8M15 6.2c0 3-3 4-3 5.8s3 2.8 3 5.8"/><path fill="#fff" d="M9.8 17.3c.5-1.4 1.3-2 2.2-2.6.9.6 1.7 1.2 2.2 2.6z"/>`,
   // The lock with its shackle lifted and swung open: a lane opened.
   unlock: `${line("M14 10V6a4 4 0 0 1 8 0v2", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="2.5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M9.5 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
+  // ---- Card info stats and deck pace ----
+  // Speed: a walking boot.
+  boot: `<path ${O} fill="#b87a2e" d="M7 3h6v9.5l6.2 2.3c1.3.5 2.3 1.6 2.3 3V20H3.5v-3.2L7 15z"/><path ${O} fill="#8a5a30" d="M3.5 18h18v2.5h-18z"/><path fill="none" stroke="#1a1030" stroke-width="1.3" stroke-linecap="round" d="M13 9h-2.5M13 11.5h-2.5"/>`,
+  // Range: a drawn bow with its arrow.
+  bow: `${line("M6 3.5c6.5 1.5 10 5 11.5 11.5", "#b87a2e")}${line("M6 3.5 17.5 15", "#dfe7f2")}${line("M3.5 20.5 15.5 8.5", "#d99a42")}<path ${O} fill="#dfe7f2" d="M19.5 4.5l-5.8 1.6 4.2 4.2z"/>`,
+  // Ground targets: two footprints.
+  feet: `<ellipse ${O} fill="#ffd9a8" cx="8" cy="15" rx="3" ry="4.6"/><ellipse ${O} fill="#ffd9a8" cx="16" cy="9.5" rx="3" ry="4.6"/><g fill="#ffd9a8" stroke="#1a1030" stroke-width="1"><circle cx="6.4" cy="9" r="1.1"/><circle cx="9.2" cy="8.8" r="1.1"/><circle cx="14.4" cy="3.6" r="1.1"/><circle cx="17.2" cy="3.4" r="1.1"/></g>`,
+  // A slow deck: a turtle.
+  turtle: `<ellipse ${O} fill="#8fd18f" cx="20" cy="15" rx="2.6" ry="2.2"/><path ${O} fill="#8fd18f" d="M5 17.5v3h3v-3zM14 17.5v3h3v-3z"/><path ${O} fill="#3ea35b" d="M2.5 17.5a8.5 8 0 0 1 17 0z"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M7 17.5l2-4.5h4l2 4.5M9 13l2-3.5 2 3.5"/><circle fill="#1a1030" cx="20.6" cy="14.4" r=".7"/>`,
+  // A fast deck: a running rabbit.
+  rabbit: `<path ${O} fill="#f6f1e6" d="M13.5 9.5c-.8-3-.2-6 1-6.5s1.5 2.5 1.3 6.3"/><path ${O} fill="#f6f1e6" d="M16 9.6c.3-3.2 1.4-5.6 2.6-5.6s1.2 3-.4 6"/><ellipse ${O} fill="#f6f1e6" cx="10" cy="15.5" rx="7" ry="4.5"/><circle ${O} fill="#f6f1e6" cx="16.5" cy="11.5" r="3.6"/><circle fill="#1a1030" cx="17.6" cy="11" r=".8"/><circle ${O} fill="#ffc2d6" cx="3.4" cy="14" r="1.6"/><path ${O} fill="#f6f1e6" d="M6 18.5 3.5 21h4l1.5-2zM13 19l1 2h3.5l-1.5-2.5z"/>${line("M1.5 9.5h4M1 12h3", "#8fd8ff")}`,
 };
 
 /** An inline SVG icon, 1em square, for innerHTML use. */

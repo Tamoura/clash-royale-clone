@@ -1,7 +1,8 @@
 /**
  * Challenges: hand-made "keep your towers standing" puzzles with
- * first-clear gold. Easiest first (by stars); each row shows its goal
- * ("Survive 0:45"), its stars and a check once cleared. Above them, the
+ * first-clear gold. Easiest first (by stars); each row shows its goal as a
+ * picture (three shields and a clock: 0:45), a one-line blurb, its stars
+ * and a check once cleared. Above them, the
  * card trials: one battle per new card with its portrait, playable while
  * the card is still locked.
  */
@@ -17,9 +18,40 @@ import { lockInfo } from "../newCards";
 import { mountSubscreen } from "./frame";
 import "../styles/newcards.css";
 
-/** The goal chip's words: [English, Arabic], e.g. "Survive 0:45". */
+/** The goal in words, for screen readers: [English, Arabic], e.g. "Keep all 3 towers standing for 0:45". */
 export function goalText(ch: Pick<Challenge, "surviveFor">): [string, string] {
-  return [`Survive ${fmtTime(ch.surviveFor)}`, `اصمد ${fmtTime(ch.surviveFor)}`];
+  return [
+    `Keep all 3 towers standing for ${fmtTime(ch.surviveFor)}`,
+    `حافظ على أبراجك الثلاثة صامدة لمدة ${fmtTime(ch.surviveFor)}`,
+  ];
+}
+
+/** The list's one-line intro: [English, Arabic]. */
+export const CHALLENGES_INTRO: readonly [string, string] = [
+  "Keep your towers standing until the clock ends.",
+  "احمِ أبراجك حتى ينتهي الوقت.",
+];
+
+/**
+ * The goal as a picture: three shields (your three towers) and a clock
+ * with the time to hold out, e.g. 0:40. The words are for screen readers.
+ */
+export function goalBadge(ctx: AppCtx, ch: Pick<Challenge, "surviveFor">): HTMLElement {
+  const b = document.createElement("span");
+  b.className = "v2-challenge-chip is-goal v2-goal-badge";
+  b.setAttribute("role", "img");
+  b.setAttribute("aria-label", ctx.tr(...goalText(ch)));
+  const shields = document.createElement("span");
+  shields.className = "v2-goal-badge__towers";
+  shields.innerHTML = icon("shield") + icon("shield") + icon("shield");
+  const clock = document.createElement("span");
+  clock.className = "v2-goal-badge__clock";
+  clock.innerHTML = icon("clock");
+  const t = document.createElement("b");
+  t.textContent = fmtTime(ch.surviveFor);
+  clock.appendChild(t);
+  b.append(shields, clock);
+  return b;
 }
 
 function starsRow(ctx: AppCtx, n: 1 | 2 | 3): HTMLElement {
@@ -74,8 +106,7 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   head.append(name, starsRow(ctx, stars));
   const chips = document.createElement("div");
   chips.className = "v2-challenge-chips";
-  const [goalEn, goalAr] = goalText(ch);
-  chips.appendChild(chip("is-goal", "shield", tr(goalEn, goalAr)));
+  chips.appendChild(goalBadge(ctx, ch));
   if (cleared) chips.appendChild(chip("is-cleared", "check", tr("Cleared", "أُنجز")));
   if (ch.trial) {
     const lock = lockInfo(ch.trial, new Set(ctx.meta.profile.owned), ctx.meta.profile.trophies, tr);
@@ -116,10 +147,7 @@ export function openChallenges(ctx: AppCtx): void {
     build: (body) => {
       const intro = document.createElement("p");
       intro.className = "v2-hint";
-      intro.textContent = tr(
-        "Hand-made battles with fixed decks. Keep every tower standing until the clock runs out. Win one for the first time to earn its gold.",
-        "معارك مصممة بتشكيلات ثابتة. حافظ على كل أبراجك حتى ينتهي الوقت. انتصر فيها أول مرة لتربح ذهبها.",
-      );
+      intro.textContent = tr(...CHALLENGES_INTRO);
       body.appendChild(intro);
       // The card trials lead: try the new cards, locked or not.
       body.appendChild(sectionTitle(tr("Try the new cards", "جرّب البطاقات الجديدة")));

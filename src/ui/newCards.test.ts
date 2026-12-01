@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CardId } from "../game/cards";
 import { TRIAL_CHALLENGES } from "../game/challenges";
+import { newCardsDue, recordTrophyBattle, seedFirstSteps } from "../meta/firstSteps";
+import { WORDS_PER_LINE, longestSentence, sentences } from "./wordCount";
 import {
+  NEW_CARDS_LEAD,
   NEW_CARDS_SEEN_KEY,
   NEW_CARD_IDS,
+  NEW_CARD_LINE,
   lockInfo,
   lockText,
   markNewCardsSeen,
@@ -45,6 +49,30 @@ describe("New cards! sheet", () => {
     expect(s.data.get(NEW_CARDS_SEEN_KEY)).toBe("1");
     expect(newCardsSeen(s)).toBe(true);
     expect(shouldShowNewCards(s, true)).toBe(false);
+  });
+
+  it("waits for a brand-new player: only older saves, or after five trophy battles (the calm first Home)", () => {
+    const s = store();
+    expect(shouldShowNewCards(s, true, false, false)).toBe(false);
+    expect(shouldShowNewCards(s, true, false, true)).toBe(true);
+    // A brand-new save: not due until five trophy battles.
+    let steps = seedFirstSteps({ wins: 1, losses: 0, tutorialPaid: true });
+    expect(newCardsDue(steps)).toBe(false);
+    for (let i = 0; i < 5; i++) steps = recordTrophyBattle(steps, i % 2 === 0);
+    expect(newCardsDue(steps)).toBe(true);
+    // A save from before the calm first Home sees it straight away.
+    expect(newCardsDue(seedFirstSteps({ wins: 2, losses: 0, tutorialPaid: true }))).toBe(true);
+  });
+
+  it("gives each card one short line, and the sheet a one-line lead", () => {
+    for (const tr of [en, ar]) {
+      for (const r of newCardRows(new Set(), 0, tr)) {
+        expect(sentences(r.blurb).length, r.blurb).toBe(1);
+        expect(longestSentence(r.blurb), r.blurb).toBeLessThanOrEqual(WORDS_PER_LINE);
+      }
+      expect(longestSentence(tr(...NEW_CARDS_LEAD))).toBeLessThanOrEqual(WORDS_PER_LINE);
+    }
+    for (const id of NEW_CARD_IDS) expect(NEW_CARD_LINE[id], id).toBeDefined();
   });
 
   it("never nags when storage is unavailable or throws", () => {

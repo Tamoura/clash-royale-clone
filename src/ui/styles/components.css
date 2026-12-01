@@ -366,16 +366,17 @@
   width: 28px;
   height: 28px;
 }
+/* A coach line: one short sentence, big enough to read at a glance. */
 .ui-coach-tip__text {
   margin: 0;
   min-width: 0;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-sm);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-md);
 }
 .ui-coach-tip__text b {
   color: var(--accent);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   text-transform: uppercase;
   letter-spacing: calc(0.06em * var(--tracking));
 }
@@ -395,8 +396,8 @@
     height: 20px;
   }
   .ui-coach-tip__text {
-    font-size: var(--fs-xs);
-    line-height: var(--lh-xs);
+    font-size: var(--fs-md);
+    line-height: var(--lh-sm);
   }
   .ui-coach-tip__text br { display: none; }
   .ui-coach-tip__text b { margin-inline-end: var(--sp-1); }
