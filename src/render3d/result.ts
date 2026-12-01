@@ -32,6 +32,8 @@ export interface ResultData {
   note: string | null;
   /** Why the match ended this way (a challenge goal, a tower-HP tiebreak), or null. */
   reason?: string | null;
+  /** After a loss: one thing that went well (hudModel lossCheer), under the ribbon. */
+  cheer?: string | null;
   /** Extra rows from other features (registerResultExtra). */
   extras: HTMLElement[];
   stats: ResultStats;
@@ -75,6 +77,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
+}
+
+/** The ribbon's word: VICTORY, a warm "Good try!" after a loss, or DRAW. */
+export function ribbonText(outcome: Outcome): string {
+  if (outcome === "win") return tr("VICTORY", "انتصار");
+  if (outcome === "loss") return tr("Good try!", "محاولة جميلة!");
+  return tr("DRAW", "تعادل");
 }
 
 /** "+30" / "−20" / "0" with edition digits. */
@@ -125,15 +134,21 @@ export class ResultScreen {
     const panel = el("div", "res-panel");
     root.appendChild(panel);
 
-    // Ribbon.
-    const ribbon = el(
-      "div",
-      "res-ribbon",
-      d.outcome === "win" ? tr("VICTORY", "انتصار") : d.outcome === "loss" ? tr("DEFEAT", "هزيمة") : tr("DRAW", "تعادل"),
-    );
+    // Ribbon. A loss gets a warm "Good try!", never a big red word.
+    const ribbon = el("div", "res-ribbon", ribbonText(d.outcome));
     ribbon.setAttribute("role", "heading");
     ribbon.setAttribute("aria-level", "2");
     panel.appendChild(ribbon);
+
+    // After a loss, one thing that went well, right under the ribbon.
+    if (d.outcome === "loss" && d.cheer) {
+      const cheer = el("div", "res-cheer");
+      cheer.insertAdjacentHTML("beforeend", icon("star"));
+      const text = el("span", "", d.cheer);
+      text.dir = "auto";
+      cheer.appendChild(text);
+      panel.appendChild(cheer);
+    }
 
     // "3 CROWNS!": its own banner, stamped in once the third crown lands.
     let three: HTMLElement | null = null;

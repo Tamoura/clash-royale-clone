@@ -32,6 +32,7 @@ import {
   dropHintCenterX,
   goalText,
   hudModel,
+  lossCheer,
   lossTip,
   mergeTimeline,
   resultReason,
@@ -1171,9 +1172,12 @@ export class Hud {
       this.revealAt = performance.now() + delay;
       const stats = buildResultStats(state, mySide, this.tracker.bySide);
       const lines = mergeTimeline(this.timeline);
-      const tip = m.result.outcome === "loss" ? lossTip(stats, mySide) : null;
+      const loss = m.result.outcome === "loss";
+      const tip = loss ? lossTip(stats, mySide) : null;
+      const held = this.clockMode(state).kind === "survive" ? state.time : undefined;
+      const cheer = loss ? lossCheer(stats, mySide, m.result.myCrowns, m.result.theirCrowns, held) : null;
       window.clearTimeout(this.revealTimer);
-      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip), delay);
+      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip, cheer), delay);
     }
   }
 
@@ -1183,6 +1187,7 @@ export class Hud {
     stats: ReturnType<typeof buildResultStats>,
     timeline: ReturnType<typeof mergeTimeline>,
     tip: string | null,
+    cheer: string | null = null,
   ): void {
     if (state !== this.battle || !m.result) return;
     this.revealAt = 0;
@@ -1205,6 +1210,7 @@ export class Hud {
         chest,
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
+        cheer,
         extras: end ? resultExtras(end) : [],
         stats,
         timeline,

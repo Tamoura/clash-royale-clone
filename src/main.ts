@@ -106,6 +106,7 @@ import {
   type Tier,
 } from "./match/difficulty";
 import { loadMode } from "./match/modes";
+import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
   clearOnline,
   forfeitOnline,
@@ -369,13 +370,7 @@ function currentTier(): Tier {
 }
 
 // ---- Bot archetypes: each ladder opponent has a personality -------------
-type ArchetypeId = "balanced" | "beatdown" | "cycle" | "siege";
-const ARCHETYPE_NAMES: Record<ArchetypeId, [string, string]> = {
-  balanced: ["Duelist Bot", "روبوت مبارز"],
-  beatdown: ["Crusher Bot", "روبوت ساحق"],
-  cycle: ["Cycler Bot", "روبوت سريع"],
-  siege: ["Siege Bot", "روبوت حصار"],
-};
+// Their friendly names (always "Bot", never boastful) are in match/botNames.ts.
 
 function pickArchetype(): ArchetypeId {
   const r = Math.random();
@@ -615,7 +610,7 @@ function restart(): void {
     return;
   }
   if (battleKind === "draft" && draftDecks) {
-    startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, "Draft Bot");
+    startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, draftBotName());
     return;
   }
   startLadder();
@@ -668,7 +663,7 @@ function startLadder(): void {
   soloTick = 0;
   selectCard(null);
   hud.setReward(null);
-  const baseName = tr(ARCHETYPE_NAMES[archetype][0], ARCHETYPE_NAMES[archetype][1]);
+  const baseName = archetypeName(archetype);
   hud.setOpponentName(
     isSandbox()
       ? tr("Training dummy", "دمية تدريب")
@@ -755,9 +750,9 @@ function startReplay(): void {
   sandboxResetBtn.style.display = "none";
   selectCard(null);
   hud.setReward(null);
-  // The bot's name in today's edition (tapes from before opponentId keep theirs).
-  const archetypeName = rep.opponentId ? ARCHETYPE_NAMES[rep.opponentId] : undefined;
-  hud.setOpponentName(archetypeName ? tr(archetypeName[0], archetypeName[1]) : rep.opponent);
+  // The bot's name in today's edition and today's friendly words (tapes from
+  // before opponentId keep theirs, with the old boastful names renamed).
+  hud.setOpponentName(replayOpponentName(rep.opponentId, rep.opponent));
   hud.setReplayControl((speed) => {
     replaySpeed = speed;
   }, battle);
@@ -824,7 +819,7 @@ function startChallenge(ch: Challenge): void {
 function startDaily(): void {
   activeChallenge = null;
   const deckOfDay = dailyDeck(dateKey(new Date()));
-  startSpecialBattle("daily", deckOfDay, deckOfDay, "Daily Bot");
+  startSpecialBattle("daily", deckOfDay, deckOfDay, dailyBotName());
 }
 
 /** Instant sandbox restart — no countdown between experiments. */
@@ -975,7 +970,7 @@ const ctx: AppCtx = {
   startDraft: (mine, bot) =>
     afterCastGate(() => {
       draftDecks = { mine, bot };
-      startSpecialBattle("draft", mine, bot, "Draft Bot");
+      startSpecialBattle("draft", mine, bot, draftBotName());
     }),
   startChallenge: (ch) => afterCastGate(() => startChallenge(ch)),
   startReplay: () => afterCastGate(startReplay),

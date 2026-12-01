@@ -7,6 +7,7 @@ import {
   TowerDamageTracker,
   buildResultStats,
   hudModel,
+  lossCheer,
   lossTip,
   mergeTimeline,
   quantiseElixirPct,
@@ -500,5 +501,56 @@ describe("refused drops", () => {
     expect(badSpotReason(b, "player", "knight", 9, 24)).toBeNull();
     expect(badSpotReason(b, "player", "fireball", -3, 8)).toBeNull();
     expect(badSpotReason(b, "player", "pekka", 9, 8)).toBeNull();
+  });
+});
+
+describe("lossCheer: one thing that went well, after a loss", () => {
+  const base = (): ResultStats => buildResultStats(createBattle(), "player");
+
+  it("names the crowns taken first", () => {
+    const s = { ...base(), towerDamage: { player: { knight: 900 }, enemy: {} } };
+    expect(lossCheer(s, "player", 1, 2)).toBe(tr("You took 1 crown!", "أخذت تاجًا واحدًا!"));
+    expect(lossCheer(s, "player", 2, 3)).toBe(tr("You took 2 crowns!", "أخذت تاجين!"));
+  });
+
+  it("with no crown: the damage done to their towers, in the edition's digits", () => {
+    const s = { ...base(), towerDamage: { player: { knight: 300.4, archers: 120 }, enemy: { giant: 2000 } } };
+    expect(lossCheer(s, "player", 0, 1)).toBe(
+      tr("You hit their towers for 420 damage!", `ألحقت ${fmtNum(420)} من الضرر بأبراجهم!`),
+    );
+    // The guest's own towers' damage is keyed by its own side.
+    expect(lossCheer(s, "enemy", 0, 1)).toContain(fmtNum(2000));
+  });
+
+  it("no tower touched: the card that fought hardest", () => {
+    const s = { ...base(), leaders: [{ id: "knight" as CardId, damage: 640 }] };
+    expect(lossCheer(s, "player", 0, 2)).toBe(
+      tr(`Your ${cardDisplayName("knight")} fought bravely!`, `بطاقة ${cardDisplayName("knight")} قاتلت بشجاعة!`),
+    );
+  });
+
+  it("a survive challenge says how long the towers held", () => {
+    expect(lossCheer(base(), "player", 0, 1, 38.6)).toBe(tr(`You held on for ${fmtTime(38)}!`, `صمدت مدة ${fmtTime(38)}!`));
+    // Under a second: the usual line.
+    expect(lossCheer(base(), "player", 0, 1, 0.4)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
+  });
+
+  it("nothing played: a King tower still standing, else a kind word", () => {
+    expect(lossCheer(base(), "player", 0, 1)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
+    expect(lossCheer(base(), "player", 0, 3)).toBe(tr("Every battle makes you stronger!", "كل معركة تجعلك أقوى!"));
+  });
+
+  it("never mocks, never counts down, and the Arabic has no Latin letters or digits", () => {
+    const lines = [
+      lossCheer(base(), "player", 1, 2),
+      lossCheer(base(), "player", 2, 3),
+      lossCheer({ ...base(), towerDamage: { player: { knight: 75 }, enemy: {} } }, "player", 0, 1),
+      lossCheer(base(), "player", 0, 1),
+      lossCheer(base(), "player", 0, 3),
+    ];
+    for (const l of lines) {
+      expect(l).not.toMatch(/[A-Za-z0-9]/); // Node runs the Golden Age edition
+      expect(l.endsWith("!")).toBe(true);
+    }
   });
 });

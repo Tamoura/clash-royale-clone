@@ -530,9 +530,10 @@
     radial-gradient(ellipse 80% 45% at 50% 22%, rgba(250, 204, 21, 0.32) 0%, transparent 70%),
     var(--scrim);
 }
+/* After a loss: a warm, soft glow (never an alarm red). */
 #overlay.v2.show[data-kind="loss"] {
   background:
-    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(239, 68, 68, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(255, 170, 110, 0.22) 0%, transparent 70%),
     var(--scrim);
 }
 #overlay.v2 .res-panel {
@@ -577,10 +578,11 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff) 0%, var(--accent) 60%);
   color: var(--accent-ink);
 }
+/* "Good try!": a warm sunset ribbon with dark ink, kind and clearly not a win's gold. */
 #overlay.v2[data-kind="loss"] .res-ribbon {
-  background: var(--danger);
-  color: #fff;
-  text-shadow: var(--cr-outline);
+  background: linear-gradient(180deg, #ffc08f 0%, #f49a63 65%);
+  color: #3a1a08;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 @keyframes resRibbonIn {
   from { opacity: 0; transform: translateY(-28px) scaleX(0.6); }
@@ -1660,6 +1662,24 @@
   flex: none;
   width: 22px;
   height: 22px;
+}
+/* After a loss, one thing that went well ("You took 1 crown!"), under the ribbon. */
+#overlay.v2 .res-cheer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: calc(-1 * var(--sp-1));
+  color: var(--cr-text-gold);
+  font-size: var(--fs-lg);
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: var(--cr-outline);
+}
+#overlay.v2 .res-cheer .ui-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 @media (prefers-reduced-motion: reduce) {
   .drop-hint,
