@@ -48,7 +48,20 @@ const OVERRIDES: Readonly<Record<string, ChallengeWords>> = {
   },
   // The guided first battle: spells are حيل in the Golden Age edition.
   tutorial: {
-    blurbAr: "تعلّم النشر والدفاع والحيل والفوز.",
+    blurbAr: "تعلّم النشر والدفاع والحِيَل والفوز.",
+  },
+  // The new-card trials: the deck is تشكيلة (src/ui/deckWords.test.ts), and
+  // a new name gets a vowel mark where it could be read two ways.
+  "trial-stone-golem": {
+    nameAr: "جرّب حارس الحَجَر!",
+    blurbAr: "تشكيلتك فيها حارس الحَجَر. أرسله نحو برج وشاهده يتحطّم إلى حصاتين! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٥٠!",
+  },
+  "trial-digger": {
+    blurbAr: "تشكيلتك فيها حفّار الرمال. احفر به بجانب برج الخصم تمامًا! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+  },
+  "trial-comet": {
+    nameAr: "جرّب الشِّهاب!",
+    blurbAr: "تشكيلتك فيها الشِّهاب. أسقطه حيث تتجمّع الجنود! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
   },
 };
 

@@ -4,7 +4,7 @@
  * "2/1000": Golden Age writes "٢ من ١٠" ("2 of 10") and separates parts
  * with the Arabic comma (،), never a middle dot or a bare slash.
  */
-import { formatNum } from "./i18n";
+import { countAr, formatNum } from "./i18n";
 
 /** "2/10" (Classic) or "٢ من ١٠" (Golden Age). */
 export function passFraction(n: number, of: number, arabic: boolean): string {
@@ -39,4 +39,10 @@ export function passBarLine(into: number, need: number, nextTier: number, arabic
   return arabic
     ? `${passFraction(into, need, true)}، المستوى التالي ${formatNum(nextTier, true)}`
     : `${formatNum(into, false)} / ${formatNum(need, false)} · next tier ${formatNum(nextTier, false)}`;
+}
+
+/** The season's days left: "31 days left" / "باقٍ ٣١ يومًا", and "ends tomorrow" / "ينتهي غدًا" on the last day. */
+export function seasonLeftText(days: number, arabic: boolean): string {
+  if (days === 1) return arabic ? "ينتهي غدًا" : "ends tomorrow";
+  return arabic ? `باقٍ ${countAr(days, "day")}` : `${formatNum(days, false)} days left`;
 }

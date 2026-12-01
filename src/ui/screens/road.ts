@@ -11,7 +11,7 @@ import { claim, claimable, loadRoad, nextRoadNode, saveRoad } from "../../meta/r
 import { roadSections, type RoadNode } from "../../meta/roadRewards";
 import { ARABIC } from "../../render3d/theme";
 import { button, rewardBursts, screenHeader, toast, walletChips } from "../components";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
 import { buzz, chestArt, chestLabel, rewardSound } from "./chestReveal";
@@ -165,7 +165,7 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
     waiting.length > 0
       ? tr(`${waiting.length} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`, `${fmtNum(waiting.length)} مكافأة بانتظارك. اضغط استلم!`)
       : next
-        ? tr(`Win battles to reach ${next.at} trophies for the next reward.`, `انتصر لتبلغ ${fmtNum(next.at)} كأسًا وتنال المكافأة التالية.`)
+        ? tr(`Win battles to reach ${next.at} trophies for the next reward.`, `انتصر لتبلغ ${countAr(next.at, "trophy", "acc")} وتنال المكافأة التالية.`)
         : tr("You reached the end of the trail. Legend!", "بلغت قمة السلّم. أسطورة!");
   screen.appendChild(intro);
 

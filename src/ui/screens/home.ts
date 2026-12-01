@@ -28,7 +28,7 @@ import { isDailyDone } from "../../match/rewards";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC, EDITION_CHOSEN } from "../../render3d/theme";
 import { button, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
@@ -505,13 +505,13 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     buy.type = "button";
     buy.className = "v2-buy";
     buy.innerHTML = `${icon("coin")}<span>${fmtNum(o.price)}</span>`;
-    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${fmtNum(o.missing)} شظايا مقابل ${fmtNum(o.price)} ذهب`));
+    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
     buy.disabled = meta.profile.gold < o.price;
     buy.addEventListener("click", async () => {
       if (o.price >= CONFIRM_GOLD) {
         const ok = await ask({
           title: tr("Craft shards?", "صنع الشظايا؟"),
-          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${fmtNum(o.missing)} شظايا.`),
+          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${countAr(o.missing, "shard", "acc")}.`),
           okLabel: tr("Craft", "اصنع"),
           cancelLabel: tr("Not now", "ليس الآن"),
         });

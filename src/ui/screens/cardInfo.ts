@@ -15,7 +15,7 @@ import { cardStatLines, cardStatsAtLevel, type CardLevelStats } from "../../rend
 import { cardDisplayName } from "../../render/cardNames";
 import { cardBlurb } from "../../render/cardBlurbs";
 import { badge, button, progressBar, toast } from "../components";
-import { fmtNum, sparks } from "../i18n";
+import { countAr, fmtNum, sparks } from "../i18n";
 import { icon } from "../icons";
 import { cardTileCanvas } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
@@ -135,7 +135,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         title: tr("Upgrade this card?", "ترقية هذه البطاقة؟"),
         body: tr(
           `Spend ${fmtNum(p.gold)} gold and ${fmtNum(p.need ?? 0)} shards to raise ${cardDisplayName(id)} to level ${fmtNum(p.level + 1)}.`,
-          `أنفق ${fmtNum(p.gold)} ذهب و${fmtNum(p.need ?? 0)} شظايا لرفع ${cardDisplayName(id)} إلى المستوى ${fmtNum(p.level + 1)}.`,
+          `أنفق ${fmtNum(p.gold)} ذهب و${countAr(p.need ?? 0, "shard", "acc")} لرفع ${cardDisplayName(id)} إلى المستوى ${fmtNum(p.level + 1)}.`,
         ),
         okLabel: tr("Upgrade", "ترقية"),
         cancelLabel: tr("Not now", "ليس الآن"),
@@ -161,7 +161,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     if (price >= CONFIRM_GOLD) {
       const ok = await ask({
         title: tr("Craft shards?", "صنع الشظايا؟"),
-        body: tr(`Spend ${fmtNum(price)} gold on ${fmtNum(missing)} shards.`, `أنفق ${fmtNum(price)} ذهب على ${fmtNum(missing)} شظايا.`),
+        body: tr(`Spend ${fmtNum(price)} gold on ${fmtNum(missing)} shards.`, `أنفق ${fmtNum(price)} ذهب على ${countAr(missing, "shard", "acc")}.`),
         okLabel: tr("Craft", "اصنع"),
         cancelLabel: tr("Not now", "ليس الآن"),
       });
@@ -345,13 +345,13 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         hint.className = "v2-ci-hint";
         hint.textContent = tr(
           `${fmtNum(missing)} more shards needed. Win chests, or craft them with gold.`,
-          `تحتاج ${fmtNum(missing)} شظايا أخرى. اربح الصناديق أو اصنعها بالذهب.`,
+          `ما زالت تنقصك ${countAr(missing, "shard")}. اربح الصناديق أو اصنعها بالذهب.`,
         );
         actions.appendChild(hint);
         const c = button({
           variant: "secondary",
           icon: "hammer",
-          label: tr(`Craft ${fmtNum(missing)} shards (${fmtNum(price)} gold)`, `اصنع ${fmtNum(missing)} شظايا (${fmtNum(price)} ذهب)`),
+          label: tr(`Craft ${fmtNum(missing)} shards (${fmtNum(price)} gold)`, `اصنع ${countAr(missing, "shard", "acc")} (${fmtNum(price)} ذهب)`),
           onClick: () => void craft(missing),
         });
         c.disabled = ctx.meta.profile.gold < price;

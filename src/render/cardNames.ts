@@ -55,10 +55,10 @@ const ISLAMIC_NAME: Record<CardId, string> = {
   "skeleton-barrel": "برميل المشاة",
   mirror: "مرآة",
   champion: "بطل",
-  "stone-golem": "حارس الحجر",
+  "stone-golem": "حارس الحَجَر",
   "pebble-golem": "حصاة",
   digger: "حفّار الرمال",
-  comet: "شهاب",
+  comet: "شِهاب",
 };
 
 /**

@@ -43,7 +43,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "chest-10", en: "Open 10 chests", ar: "افتح ١٠ صناديق", counter: "chests", target: 10, reward: 80 },
   { id: "champion-win", en: "Win with your Champion in the deck", ar: "فُز وبطلك ضمن التشكيلة", counter: "championWins", target: 1, reward: 70 },
   { id: "quick-win", en: "Win a battle in under 2 minutes", ar: "فُز بمعركة في أقل من دقيقتين", counter: "quickWins", target: 1, reward: 90 },
-  { id: "trophies-1k", en: "Reach 1000 trophies", ar: "اجمع ١٠٠٠ كأس", counter: "bestTrophies", target: 1000, reward: 150 },
+  { id: "trophies-1k", en: "Reach 1,000 trophies", ar: "اجمع ١٬٠٠٠ كأس", counter: "bestTrophies", target: 1000, reward: 150 },
 ];
 
 export interface AchievementState {

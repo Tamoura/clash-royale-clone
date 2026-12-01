@@ -911,7 +911,7 @@ function showEnding(s: Session, won: boolean): void {
   s.coachText.textContent = won
     ? tr(
         "Victory! You can deploy, defend, cast spells and win. Your first chest is waiting at Home.",
-        "انتصار! تعرف الآن النشر والدفاع والحيل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
+        "انتصار! تعرف الآن النشر والدفاع والحِيَل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
       )
     : tr("So close! Let's try that once more.", "اقتربت كثيرًا! لنحاول مرة أخرى.");
   s.coachHint.hidden = true;

@@ -31,7 +31,7 @@ import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts, screenHeader, sheet, toast, walletChips } from "../components";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
-import { passBarLine, passPillLine } from "../passText";
+import { passBarLine, passPillLine, seasonLeftText } from "../passText";
 import { reducedMotion } from "../prefs";
 import { buzz, chestArt, chestLabel, rarityLabel, rewardSound } from "./chestReveal";
 import { grantCurrency, openChestFlow } from "./chests";
@@ -286,7 +286,7 @@ export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
   h.textContent = tr("Crown Pass", "تذكرة التاج");
   const sub = document.createElement("span");
   const days = seasonDaysLeft(new Date());
-  sub.textContent = `${seasonName(pass.key)}${tr(" · ", "، ")}${tr(days === 1 ? "ends tomorrow" : `${days} days left`, `باقٍ ${fmtNum(days)} يوم`)}`;
+  sub.textContent = `${seasonName(pass.key)}${tr(" · ", "، ")}${seasonLeftText(days, ARABIC)}`;
   titles.append(h, sub);
   head.appendChild(titles);
   const free = document.createElement("span");
@@ -429,7 +429,7 @@ export function seasonHistory(ctx: AppCtx): HTMLElement {
     note.className = "rw-note rw-note--tight";
     note.textContent = tr(
       "Seasons end with the month: you keep a reward of 100 gold plus a tenth of your best trophies.",
-      "ينتهي الموسم بانتهاء الشهر: تنال ١٠٠ ذهبة وعُشر أفضل كؤوسك.",
+      "ينتهي الموسم بانتهاء الشهر: تنال ١٠٠ ذهب وعُشر أفضل كؤوسك.",
     );
     box.appendChild(note);
   }

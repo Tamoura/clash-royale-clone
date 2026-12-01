@@ -92,5 +92,56 @@ export function sparksAr(n: number, form: "nom" | "acc" = "nom"): string {
   return tail >= 3 && tail <= 10 ? `${formatNum(n, true)} شرارات` : `${formatNum(n, true)} شرارة`;
 }
 
+/** How a counted noun reads after each kind of Arabic number. */
+export interface ArabicNoun {
+  /** 1: the noun and "one" ("جوهرة واحدة"). */
+  one: string;
+  /** 2, as a subject ("جوهرتان")... */
+  two: string;
+  /** ...and as an object or after a preposition ("جوهرتين"). */
+  twoAcc: string;
+  /** 3 to 10 (by the last two digits): the plural ("٣ جواهر"). */
+  few: string;
+  /** 11 to 99 (by the last two digits): the singular with -an ("٣١ يومًا"). */
+  many: string;
+  /** 100, 200, 1,000... (last two digits 0, 1 or 2): the plain singular ("١٠٠ جوهرة"). */
+  hundred: string;
+}
+
+/** The counted nouns the Golden Age says with a number (a native reader checks them). */
+export const AR_NOUNS = {
+  gem: { one: "جوهرة واحدة", two: "جوهرتان", twoAcc: "جوهرتين", few: "جواهر", many: "جوهرةً", hundred: "جوهرة" },
+  day: { one: "يوم واحد", two: "يومان", twoAcc: "يومين", few: "أيام", many: "يومًا", hundred: "يوم" },
+  trophy: { one: "كأس واحدة", two: "كأسان", twoAcc: "كأسين", few: "كؤوس", many: "كأسًا", hundred: "كأس" },
+  shard: { one: "شظية واحدة", two: "شظيتان", twoAcc: "شظيتين", few: "شظايا", many: "شظيةً", hundred: "شظية" },
+} as const satisfies Record<string, ArabicNoun>;
+
+export type ArabicNounId = keyof typeof AR_NOUNS;
+
+/**
+ * The noun form that follows a written number `n` (for a label that keeps
+ * the digits, "−٥ كؤوس", "١٢ كأسًا"): the plural for 3 to 10, the -an
+ * singular for 11 to 99, the plain singular otherwise.
+ */
+export function nounAfterAr(n: number, noun: ArabicNounId): string {
+  const w = AR_NOUNS[noun];
+  const tail = Math.abs(Math.trunc(n)) % 100;
+  if (tail >= 3 && tail <= 10) return w.few;
+  if (tail >= 11) return w.many;
+  return w.hundred;
+}
+
+/**
+ * A count of a noun in Arabic with the agreement it needs: "جوهرة واحدة",
+ * "جوهرتان" ("جوهرتين" with `form` "acc"), "١٠ جواهر", "٣١ يومًا",
+ * "١٠٠ جوهرة". Digits are Arabic-Indic and grouped (١٬٠٠٠). Whole numbers only.
+ */
+export function countAr(n: number, noun: ArabicNounId, form: "nom" | "acc" = "nom"): string {
+  const w = AR_NOUNS[noun];
+  if (n === 1) return w.one;
+  if (n === 2) return form === "acc" ? w.twoAcc : w.two;
+  return `${formatNum(n, true)} ${nounAfterAr(n, noun)}`;
+}
+
 /** A count of Sparks in the current edition ("3 sparks" / "٣ شرارات"). */
 export const sparks = (n: number, form: "nom" | "acc" = "nom"): string => tr(sparksEn(n), sparksAr(n, form));
