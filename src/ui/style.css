@@ -652,7 +652,7 @@ button.card.ready-pop {
    for 2.4 s of it (0.3 s in, 0.7 s out), with a big picture over the
    words. With reduced motion it only fades. ── */
 #banner.phase {
-  font-size: clamp(30px, 7.5vw, 42px);
+  font-size: calc(clamp(30px, 7.5vw, 42px) * var(--text-scale-display));
   line-height: 1.05;
 }
 #banner.phase.show {

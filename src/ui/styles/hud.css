@@ -1286,11 +1286,12 @@
 #topbar.v2 .clock-hint[hidden] {
   display: none;
 }
-/* How a tie is broken: smaller, under the rule that wins (the old hint's 11px). */
+/* How a tie is broken: smaller, under the rule that wins (the old hint's
+   size, now the type scale's smallest step: 12px, 13px in Arabic). */
 #topbar.v2 .clock-hint {
   margin-top: 1px;
   color: #ffe1e1;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.25;
 }
 /* One-row scoreboard band: the chip drops below the menu button's bottom

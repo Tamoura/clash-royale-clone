@@ -186,9 +186,10 @@ describe("the tray's stylesheet numbers match layout.ts", () => {
 describe("the phase chip under the clock (S11)", () => {
   const chip = rule("#topbar.v2 .phase-chip");
 
-  it("reads at 16px, its tie line at the old hint's 11px", () => {
+  it("reads at 16px (following the text-size setting), its tie line at the old hint's size, the scale's smallest step", () => {
     expect(px(chip["font-size"])).toEqual([16]);
-    expect(px(rule("#topbar.v2 .clock-hint")["font-size"])).toEqual([11]);
+    expect(chip["font-size"]).toContain("var(--text-scale)");
+    expect(rule("#topbar.v2 .clock-hint")["font-size"]).toBe("var(--fs-xs)");
   });
 
   it("lines up with the menu button's right edge and stops short of the far King's column", () => {
