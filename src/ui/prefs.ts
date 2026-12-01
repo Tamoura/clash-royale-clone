@@ -13,12 +13,17 @@
  *   screen with decorative motion.
  * - teamPalette: unit and HUD team colours ('cb' = colour-blind pair).
  * - textScale: CSS, through the --text-scale custom property on :root.
- * - playerName, crest: Profile, the result screen and online lobbies.
- * The Settings sheet and Profile are the only writers.
+ * - playerName, crest: Profile, the result screen and online lobbies. The
+ *   typed name is shown only on this tablet: friend games send `nick`.
+ * - nick: the friend-game nickname id (src/net/nicknames.ts), picked at
+ *   random the first time it is needed ({@link ownNick}); the lobby's
+ *   "New nickname" picks another.
+ * The Settings sheet, Profile and the lobby (nick) are the only writers.
  *
  * Storage may be missing or throw (private mode, blocked site data), so
  * every access is wrapped and the defaults always work.
  */
+import { NO_NICK, isNickId, randomNickId } from "../net/nicknames";
 
 export type ReduceMotion = "auto" | "on" | "off";
 export type QualityPref = "auto" | "low" | "medium" | "high";
@@ -41,6 +46,8 @@ export interface Prefs {
   playerName: string;
   /** Profile crest index, 0..CREST_COUNT-1 (icons crest-0..crest-11). */
   crest: number;
+  /** Friend-game nickname id (src/net/nicknames.ts), or NO_NICK before one is picked. */
+  nick: number;
 }
 
 export const PREFS_KEY = "cr-clone-settings";
@@ -60,6 +67,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   textScale: 1,
   playerName: "",
   crest: 0,
+  nick: NO_NICK,
 });
 
 const REDUCE_MOTION: readonly ReduceMotion[] = ["auto", "on", "off"];
@@ -103,6 +111,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
       typeof crest === "number" && Number.isInteger(crest) && crest >= 0 && crest < CREST_COUNT
         ? crest
         : base.crest,
+    nick: isNickId(r.nick) ? r.nick : base.nick,
   };
 }
 
@@ -161,6 +170,22 @@ export function setPrefs(patch: Partial<Omit<Prefs, "v">>): Readonly<Prefs> {
     }
   }
   return next;
+}
+
+/**
+ * This tablet's friend-game nickname id: the saved one, or a new random one
+ * (saved now) the first time. Friends see it as "Brave Lion 12" or its
+ * Arabic twin; the typed name stays here.
+ */
+export function ownNick(): number {
+  const now = getPrefs().nick;
+  if (isNickId(now)) return now;
+  return setPrefs({ nick: randomNickId() }).nick;
+}
+
+/** Pick a different random nickname for this tablet and save it. */
+export function newNick(rng: () => number = Math.random): number {
+  return setPrefs({ nick: randomNickId(rng, getPrefs().nick) }).nick;
 }
 
 /** Subscribe to changes; returns the unsubscribe function. */
