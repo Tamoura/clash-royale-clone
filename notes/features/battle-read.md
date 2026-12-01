@@ -17,6 +17,9 @@ The battle rules did not change: `src/game` is untouched, SIM_VERSION is
   out. Every number comes from the sim's own constants.
 - A chip stays under the clock: "x2 Sparks", then "x3 Sparks" and "Next
   tower wins!" (16 px, with an icon). Flat-rate modes name the phase.
+  After the merge with the screens track, the chip and the phase banner
+  grow with the Settings text size, and the tie line under the chip uses
+  the type scale's smallest step (12 px, 13 px in Arabic) in place of 11 px.
 - The board's edge glows warm white for 1 s, at the screen-flash cap; still
   with reduced motion.
 - One flourish per edition: Golden Age lanterns flare and the crowd claps;
@@ -62,7 +65,9 @@ The battle rules did not change: `src/game` is untouched, SIM_VERSION is
   above the bar, over the canvas, so it keeps its size on a phone. Digits
   stand 13 to 14 px in both editions (18 px Lilita One; 18 px Baloo
   Bhaijaan 2 extra bold for the Arabic-Indic digits), white on a near-black
-  plate. The Golden Age shows ٤٠٠٨.
+  plate. The Golden Age shows ٤٠٠٨. With bigger text in Settings the
+  number and its plate grow by the same step (round 3 merge), and the plate
+  is placed with its new size.
 - The board keeps its size. A plate goes above its bar when that is clear of
   the scoreboard and the screen's top, else beside the bar on its row (left
   of the level shield, else right of the bar). Reserving room above the far
