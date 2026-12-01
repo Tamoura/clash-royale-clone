@@ -26,6 +26,8 @@ import { END_STRING_Y, FestoonCurve, LANTERN_X } from "./build";
 import { setViewSide } from "../common";
 import { tone } from "../views/towerCraft";
 import { towerTeamColors } from "../views/towers";
+import { NIGHT_RIG, floorRamp, rigAt, rigIrradiance } from "../sky";
+import { TOON_RAMP, TOON_STEPS } from "../../look/material";
 import { setPrefs } from "../../../ui/prefs";
 import type { Side } from "../../../game/arena";
 
@@ -263,6 +265,76 @@ describe("toy tournament stage (all 22 looks)", () => {
       expect(Math.abs(field - lane)).toBeGreaterThanOrEqual(0.06);
     },
   );
+
+  /**
+   * What a painted sRGB luma shows on screen under `irradiance` (linear):
+   * the albedo times the light over pi, the renderer's exposure (1.08) and
+   * three's ACES fit, then sRGB. The grade's contrast is left out: it
+   * stretches day and night alike.
+   */
+  function screenLuma(paint: number, irradiance: number): number {
+    const toLin = (c: number): number => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const toSrgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+    const x = ((toLin(paint) * irradiance) / Math.PI) * (1.08 / 0.6);
+    const aces = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081);
+    return toSrgb(Math.min(1, Math.max(0, aces)));
+  }
+  /** The cast's three-band toon ramp (look/material.ts), as the shader computes it. */
+  function castRamp(dotNL: number): number {
+    const x = dotNL * 0.5 + 0.5;
+    const ss = (e0: number, e1: number, v: number): number => {
+      const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+    const [a, b, c] = TOON_RAMP;
+    const [[s0, s1], [t0, t1]] = TOON_STEPS;
+    return a + (b - a) * ss(s0, s1, x) + (c - b) * ss(t0, t1, x);
+  }
+  const UP = new THREE.Vector3(0, 1, 0);
+  /** A troop's chest, facing the camera (which looks down at about 49 degrees). */
+  const FRONT = new THREE.Vector3(0, 0.35, 0.94).normalize();
+
+  it.each(ALL.map((l) => [`${l.islamic ? "golden" : "classic"} ${l.id}`, l] as const))(
+    "%s keeps its floor and troops at least 3/4 as bright at full night",
+    (_id, look) => {
+      // The night's mood lives in the sky, fog, moon, lanterns and pools;
+      // the board loses a quarter of its brightness on screen at most.
+      const field = patchLuma(groundPainter.paint(look, !!look.islamic), FIELD_PTS);
+      const day = rigAt(look, 0);
+      const night = rigAt(look, 1);
+      const floorDay = screenLuma(field, rigIrradiance(day, UP, floorRamp));
+      const floorNight = screenLuma(field, rigIrradiance(night, UP, floorRamp));
+      expect(floorNight / floorDay).toBeGreaterThanOrEqual(0.75);
+      // A mid-grey troop chest, lit by the cast's own ramp.
+      const chestDay = screenLuma(0.55, rigIrradiance(day, FRONT, castRamp));
+      const chestNight = screenLuma(0.55, rigIrradiance(night, FRONT, castRamp));
+      expect(chestNight / chestDay).toBeGreaterThanOrEqual(0.75);
+      // The night still reads as night: the board does get darker.
+      expect(floorNight).toBeLessThan(floorDay);
+    },
+  );
+
+  it("models the old night as the audit measured it (Castle Court about 170 to 68 of 255)", () => {
+    // The pre-S01 rig at full night, by hand: the hemisphere all the way to
+    // moonlight and 40% dimmer, the sun at 0.8 in moonlight, the fill halved.
+    const look = LOOKS.royal;
+    const old = rigAt(look, 0);
+    old.hemiSky.set(0x4a5a9a);
+    old.hemiGround.set(0x141a30);
+    old.hemiIntensity = look.hemiIntensity * 0.6;
+    old.sunColor.set(0x8fa8ff);
+    old.sunIntensity = 0.8;
+    old.fillIntensity *= 0.5;
+    const field = patchLuma(groundPainter.paint(look, false), FIELD_PTS);
+    const day = screenLuma(field, rigIrradiance(rigAt(look, 0), UP, floorRamp)) * 255;
+    const was = screenLuma(field, rigIrradiance(old, UP, floorRamp)) * 255;
+    const now = screenLuma(field, rigIrradiance(rigAt(look, 1), UP, floorRamp)) * 255;
+    expect(day).toBeGreaterThan(150);
+    expect(day).toBeLessThan(190);
+    expect(was / day).toBeLessThan(0.5); // the model sees the old 60% drop
+    expect(now / day).toBeGreaterThanOrEqual(0.75);
+    expect(NIGHT_RIG.sunDim).toBeLessThan(0.9 / 1.7); // gentler than the old rig's sun
+  });
 
   it("gives each Golden Age court its own floor, the night courts about 30% darker", () => {
     expect(new Set(golden.map((l) => l.islamic!.plaster)).size).toBe(golden.length);
