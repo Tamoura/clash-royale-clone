@@ -176,6 +176,77 @@ describe("phase calls a 7-year-old can't miss", () => {
   });
 });
 
+/** The insides of every `@media (prefers-reduced-motion: reduce)` block in a stylesheet. */
+function reducedMotionBlocks(css: string): string[] {
+  const out: string[] = [];
+  const head = /@media \(prefers-reduced-motion: reduce\)\s*\{/g;
+  for (let m = head.exec(css); m; m = head.exec(css)) {
+    let depth = 1;
+    let i = head.lastIndex;
+    for (; i < css.length && depth > 0; i++) {
+      if (css[i] === "{") depth++;
+      else if (css[i] === "}") depth--;
+    }
+    out.push(css.slice(head.lastIndex, i - 1));
+  }
+  return out;
+}
+
+/** The declarations of `selector` inside a block of rules (comments dropped). */
+function declsIn(block: string, selector: string): Record<string, string> | null {
+  const css = block.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!m[1].split(",").map((s) => s.trim()).includes(selector)) continue;
+    const out: Record<string, string> = {};
+    for (const decl of m[2].split(";")) {
+      const i = decl.indexOf(":");
+      if (i > 0) out[decl.slice(0, i).trim()] = decl.slice(i + 1).trim();
+    }
+    return out;
+  }
+  return null;
+}
+
+describe("banners with the tablet's own reduced-motion setting", () => {
+  const tokensCss: string = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+
+  it("the global rule they answer still cuts every animation short", () => {
+    // If this rule goes away, the full-time stills below are no longer needed.
+    expect(reducedMotionBlocks(tokensCss).join("\n")).toMatch(/animation-duration:\s*0\.001ms !important/);
+  });
+
+  it("the phase call keeps its full time and only fades, so it reaches full opacity", () => {
+    const blocks = reducedMotionBlocks(styleCss).map((b) => declsIn(b, "#banner.phase.show")).filter((d) => d);
+    expect(blocks).toHaveLength(1);
+    const d = blocks[0]!;
+    expect(d["animation-name"]).toBe("phaseBannerStill");
+    expect(d["animation-duration"]).toBe(`${PHASE_SHOW_MS / 1000}s !important`);
+  });
+
+  it("the countdown (3, 2, 1, FIGHT!) and other banners keep theirs too", () => {
+    const blocks = reducedMotionBlocks(styleCss).map((b) => declsIn(b, "#banner.show")).filter((d) => d);
+    expect(blocks).toHaveLength(1);
+    const d = blocks[0]!;
+    expect(d["animation-name"]).toBe("bannerStill");
+    expect(d["animation-duration"]).toBe(`${BANNER_SHOW_MS / 1000}s !important`);
+    // The in-game setting uses the same still.
+    expect(styleCss).toMatch(/:root\[data-reduce-motion\] #banner\.show \{\s*animation-name: bannerStill;/);
+    // The normal banner lasts the same time.
+    const normal = /#banner\.show\s*\{\s*animation:\s*bannerPop\s+([\d.]+)s/.exec(styleCss);
+    expect(Number(normal![1]) * 1000).toBe(BANNER_SHOW_MS);
+  });
+
+  it("the stills have no movement, and are fully visible most of their time", () => {
+    for (const name of ["bannerStill", "phaseBannerStill"]) {
+      const body = new RegExp(`@keyframes ${name} \\{([\\s\\S]*?)\\n\\}`).exec(styleCss)![1];
+      expect(body).not.toMatch(/transform/);
+      const stops = [...body.matchAll(/([\d.]+)%\s*\{([^}]*)\}/g)].map((m) => ({ at: Number(m[1]), css: m[2] }));
+      const opaque = stops.filter((st) => /opacity:\s*1\b/.test(st.css)).map((st) => st.at);
+      expect(Math.max(...opaque) - Math.min(...opaque)).toBeGreaterThanOrEqual(60);
+    }
+  });
+});
+
 // Every banner the player reads must come through tr(): a raw string literal
 // as the first argument of showBanner( would show English in the Islamic
 // edition.

@@ -650,7 +650,8 @@ button.card.ready-pop {
 /* ── A phase call (the last minute, overtime; ui/banner.ts PHASE_*): in the
    board's upper part (banner.ts sets its top), up 3.4 s and fully visible
    for 2.4 s of it (0.3 s in, 0.7 s out), with a big picture over the
-   words. With reduced motion it only fades. ── */
+   words. With reduced motion (the setting or the tablet's own) it only
+   fades, for the same time. ── */
 #banner.phase {
   font-size: calc(clamp(30px, 7.5vw, 42px) * var(--text-scale-display));
   line-height: 1.05;
@@ -714,12 +715,31 @@ button.card.ready-pop {
   79.4%  { opacity: 1; }
   100%   { opacity: 0; }
 }
+/* The countdown and other banners with reduced motion: the same time, a
+   fade in and out with no pop. */
+@keyframes bannerStill {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  78%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+:root[data-reduce-motion] #banner.show {
+  animation-name: bannerStill;
+}
 :root[data-reduce-motion] #banner.phase.show {
   animation-name: phaseBannerStill;
 }
+/* The tablet's own reduced-motion setting cuts every animation to almost
+   nothing (tokens.css), which would leave a banner on its last keyframe,
+   unseen. These stills have no movement, so they keep their full time. */
 @media (prefers-reduced-motion: reduce) {
+  #banner.show {
+    animation-name: bannerStill;
+    animation-duration: 1.6s !important;
+  }
   #banner.phase.show {
     animation-name: phaseBannerStill;
+    animation-duration: 3.4s !important;
   }
 }
 
