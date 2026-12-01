@@ -639,13 +639,18 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
     b.disabled = true;
     b.hidden = true;
   } else if (o.disabled) {
-    b.disabled = true;
+    // Not ready yet: grey, readable, and a tap says why instead of doing nothing.
     b.classList.add("is-disabled");
+    b.setAttribute("aria-disabled", "true");
   } else if (o.feature && isFeatureNew(ctx, o.feature)) {
     b.appendChild(newBadge(ctx));
   }
   b.addEventListener("click", () => {
     sfx(ctx, "uiTap");
+    if (o.disabled) {
+      toast(o.sub, "accent");
+      return;
+    }
     if (o.feature) markFeaturesSeen(ctx, [o.feature]);
     o.onTap();
   });
