@@ -11,6 +11,7 @@ import { ShakeController } from "./shake";
 import { HitStopController } from "./hitstop";
 import { QualityGovernor, qualityPinFromUrl } from "./quality";
 import { lookForArena } from "./arenaLooks";
+import { setTeamLook } from "./teamColors";
 import type { TroopRig } from "./characters3d";
 import { prewarmBakes } from "./rigBake";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -73,6 +74,7 @@ import {
   loadGlbModels,
   isSwarmSized,
   makeLevelBadge,
+  refreshTeamColors,
 } from "./scene/views/troops";
 import {
   buildTowerMesh,
@@ -243,6 +245,7 @@ export class Battle3D {
     this.container = container;
     loadGlbModels(); // the modelled cast (KayKit pack, lazy chunk); battles latch it in main.ts afterCastGate
     setTowerCrewProvider(castTowerCrews);
+    setTeamLook(LOOK.id);
     this.renderer = createRenderer(container);
 
     this.scene = new THREE.Scene();
@@ -323,6 +326,10 @@ export class Battle3D {
     const next = lookForArena(arenaId, arabic);
     if (next.id === LOOK.id && !force) return;
     setLook(next);
+    // Your team's blue may be tuned for this look (S01): set it before the
+    // set and its crowd are built, and repaint the cast's shared colours.
+    setTeamLook(next.id);
+    refreshTeamColors();
     for (const g of [this.arenaGroup, this.lightGroup]) {
       for (const child of [...g.children]) {
         g.remove(child);

@@ -8,6 +8,9 @@ import { teamColor, teamPalette } from "./teamColors";
  * solid ring from r*0.62 to r*1.08 with a dark outer edge, and — on enemy
  * discs only — three chevron notches bitten out of the ring, so the side
  * also reads by SHAPE for colour-blind players (and on any floor colour).
+ * Your own discs carry a thin light rim just inside the dark edge instead,
+ * so they stand out on blue and violet floors and at night (S01); the
+ * two still differ in shape.
  *
  * The texture is drawn analytically from a pure pixel plan (testable in
  * node, no DOM canvas), once per (side, palette), and shared by every disc.
@@ -38,6 +41,9 @@ export const NOTCH_ANGLES: readonly number[] = [Math.PI / 2, Math.PI / 2 + (2 * 
 const NOTCH_HALF = 0.2;
 /** How far into the ring a notch bites (fraction of the ring width). */
 const NOTCH_DEPTH = 0.9;
+/** Your own discs' light rim: its colour and its width inside the dark edge (fraction of the radius). */
+export const OWN_RIM_COLOR = 0xf2f8ff;
+export const OWN_RIM_WIDTH = 0.06;
 /** Supersamples per pixel axis (anti-aliasing). */
 const SS = 4;
 
@@ -98,6 +104,10 @@ export function discSample(
     }
   }
   if (u > 1 - edge) return [rim[0], rim[1], rim[2], 255]; // dark outer edge
+  if (side === "player" && u > 1 - edge - OWN_RIM_WIDTH) {
+    const light = rgb(OWN_RIM_COLOR);
+    return [light[0], light[1], light[2], 255]; // your own disc's light rim
+  }
   if (u < RING_INNER + edge * 0.8) {
     // Soft lit inner lip so the ring reads as a raised band.
     const lip = scaled(main, 1.18);
@@ -151,9 +161,10 @@ export function discPixels(side: Side, palette: TeamPalette, size = DISC_SIZE): 
 
 const textures = new Map<string, THREE.DataTexture>();
 
-/** Cached disc texture for a side in a palette (built once, shared). */
+/** Cached disc texture for a side in a palette (built once per colour, shared). */
 export function teamDiscTexture(side: Side, palette: TeamPalette = teamPalette()): THREE.DataTexture {
-  const key = `${side}:${palette}`;
+  // The colour is part of the key: the team blue can change with the arena (teamColors.ts).
+  const key = `${side}:${palette}:${teamColor(side, "main", palette)}`;
   let tex = textures.get(key);
   if (!tex) {
     tex = new THREE.DataTexture(discPixels(side, palette), DISC_SIZE, DISC_SIZE, THREE.RGBAFormat);

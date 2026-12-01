@@ -79,6 +79,15 @@ function repaintTeams(palette: TeamPalette): void {
   for (const b of levelBadges.values()) drawLevelBadge(b, palette);
 }
 
+/**
+ * The arena look changed (scene3d.setArenaLook): the team blue may be
+ * tuned for it (teamColors.ts LOOK_TEAM_BLUE), so repaint the cast's
+ * shared team colours and anything still on stage.
+ */
+export function refreshTeamColors(): void {
+  repaintTeams(teamPalette());
+}
+
 function trackTeam(entry: TeamLive): void {
   if (livePalette === null) {
     livePalette = teamPalette();
