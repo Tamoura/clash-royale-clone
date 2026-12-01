@@ -127,6 +127,25 @@ export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | nul
   return out;
 }
 
+/**
+ * The parts of the battle tooltip's trait lines that card info does not
+ * already show: speed and range have their pictures, and who the card hits
+ * has its own row ("Hits: Air and ground"), so "hits air" and "targets
+ * buildings" would say it twice in slightly different words.
+ */
+const SHOWN_ELSEWHERE = /speed|range|hits air|targets buildings|سرعة|مدى|يضرب الجو|يستهدف المباني/i;
+export function cardInfoTraits(lines: readonly string[]): string[] {
+  return lines
+    .slice(2)
+    .map((line) =>
+      line
+        .split(" · ")
+        .filter((bit) => !SHOWN_ELSEWHERE.test(bit))
+        .join(" · "),
+    )
+    .filter(Boolean);
+}
+
 /** The five-step bar: `step` lit segments of STAT_STEPS. */
 function statBar(step: number, spoken: string): HTMLElement {
   const bar = document.createElement("span");
@@ -382,16 +401,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     }
 
     // Traits (flies, splash, summons...) from the battle tooltip lines.
-    // Drop the parts the stats table already shows (speed, range).
-    const traits = cardStatLines(id)
-      .slice(2)
-      .map((line) =>
-        line
-          .split(" · ")
-          .filter((bit) => !/speed|range|سرعة|مدى/i.test(bit))
-          .join(" · "),
-      )
-      .filter(Boolean);
+    const traits = cardInfoTraits(cardStatLines(id));
     if (traits.length) {
       const t = document.createElement("p");
       t.className = "v2-ci-traits";

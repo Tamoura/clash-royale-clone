@@ -3,14 +3,17 @@
  * the chest's "You got" summary), and card info told in pictures.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// The project ships no Node typings (browser code only); Vitest runs in Node.
+// @ts-expect-error -- "node:fs" has no type declarations here.
+import { readFileSync } from "node:fs";
 import type { AppCtx } from "../../app/ctx";
 import { DECK, DEFAULT_DECK, getCard, type CardId } from "../../game/cards";
-import { cardStatsAtLevel } from "../../render/cardinfo";
+import { cardStatLines, cardStatsAtLevel } from "../../render/cardinfo";
 import { CLASSIC_NAME, cardDisplayName, cardNameIn } from "../../render/cardNames";
 import { installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
 import { countAr, fmtNum, measureAr, tr as uiTr } from "../i18n";
 import { cardRefRow } from "../cardRefs";
-import { STAT_STEPS, averageCost, deckPace, statKeysFor, statStep } from "./cardStats";
+import { SPEED_STEP, STAT_STEPS, averageCost, deckPace, statKeysFor, statStep } from "./cardStats";
 import { nameFitChars, tileName } from "./common";
 
 // Card art needs a real canvas.
@@ -18,7 +21,7 @@ vi.mock("../cardFrame", () => ({ makeCardCanvas: () => document.createElement("c
 vi.mock("../../render3d/cardportraits", () => ({ cardPortrait: () => null }));
 
 const { cardTile } = await import("./collection");
-const { statCells, unlockArena } = await import("./cardInfo");
+const { cardInfoTraits, statCells, unlockArena } = await import("./cardInfo");
 
 describe("name ribbons", () => {
   it("fit the widest line of a two-line name, never breaking a word", () => {
@@ -117,6 +120,29 @@ describe("card info in pictures", () => {
     expect(statStep(toughest, "hp")).toBe(STAT_STEPS);
   });
 
+  it("never says a fact twice: who a card hits is in its Hits row, not again in the traits", () => {
+    for (const id of DECK) {
+      const traits = cardInfoTraits(cardStatLines(id)).join(" · ");
+      expect(traits, id).not.toMatch(/hits air|targets buildings|يضرب الجو|يستهدف المباني/i);
+      expect(traits, id).not.toMatch(/speed|range|سرعة|مدى/i);
+    }
+    // The tooltip itself still says it (battle bubble), and other traits stay.
+    expect(cardStatLines("musketeer").join(" ")).toMatch(/hits air|يضرب الجو/);
+    expect(cardInfoTraits(cardStatLines("baby-dragon")).join(" ")).toMatch(/flies|يطير/);
+  });
+
+  it("the speed bar follows its word: slow below medium below fast, on every troop", () => {
+    // Counting the cards below put slow (Giant) and medium (Knight) both on 1.
+    expect(SPEED_STEP.slow).toBeLessThan(SPEED_STEP.medium);
+    expect(SPEED_STEP.medium).toBeLessThan(SPEED_STEP.fast);
+    expect(SPEED_STEP.fast).toBe(STAT_STEPS);
+    expect(statStep("giant", "speed")).toBeLessThan(statStep("knight", "speed")!);
+    for (const id of DECK) {
+      const sp = cardStatsAtLevel(id, 1).speed;
+      if (sp) expect(statStep(id, "speed"), id).toBe(SPEED_STEP[sp]);
+    }
+  });
+
   it("a spell shows damage and area, a troop health, damage, speed and range", () => {
     expect(statKeysFor("fireball")).toEqual(["damage", "range"]);
     expect(statKeysFor("knight")).toEqual(["hp", "damage", "speed", "range"]);
@@ -185,6 +211,15 @@ describe("card info in pictures", () => {
       minis[1].click();
       expect(opened).toEqual(["giant"]);
       expect(row.querySelector(".cb-label")?.textContent).toBe("Good vs");
+    });
+
+    it("are built in one place for the battle bubble and card info", () => {
+      const hudSrc = readFileSync(new URL("../../render3d/hud.ts", import.meta.url), "utf8") as string;
+      expect(hudSrc).toMatch(/cardRefRow\(\{ label, ids, cls, canvas:/);
+      // No second copy of the row's parts.
+      expect(hudSrc).not.toMatch(/className = "cb-mini"|className = "cb-label"/);
+      const infoSrc = readFileSync(new URL("./cardInfo.ts", import.meta.url), "utf8") as string;
+      expect(infoSrc).toMatch(/cardRefRow\(/);
     });
 
     it("show nothing for an empty list", () => {

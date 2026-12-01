@@ -55,15 +55,23 @@ function peerValues(kind: Kind, key: StatKey): number[] {
 }
 
 /**
+ * Speed has three words, and its bar shows them the same way on every card:
+ * slow 1, medium 3, fast 5 (counting the cards below put slow and medium
+ * both on 1, as so many troops are slow).
+ */
+export const SPEED_STEP: Readonly<Record<NonNullable<CardLevelStats["speed"]>, number>> = Object.freeze({ slow: 1, medium: 3, fast: 5 });
+
+/**
  * How the card's stat compares with its kind at level 1: 1 (among the
  * lowest) to 5 (among the highest). It counts how many cards of the kind
  * are lower, so cards that tie (every close-up fighter's range) share a
- * step. null: the card has no such stat.
+ * step. Speed follows its word (SPEED_STEP). null: the card has no such stat.
  */
 export function statStep(id: CardId, key: StatKey): number | null {
   const s = cardStatsAtLevel(id, 1);
   const v = statValue(s, key);
   if (v === null) return null;
+  if (key === "speed" && s.speed) return SPEED_STEP[s.speed];
   const list = peerValues(s.kind, key);
   if (list.length === 0) return null;
   const below = list.filter((x) => x < v).length;

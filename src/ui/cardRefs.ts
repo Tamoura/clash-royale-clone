@@ -1,9 +1,9 @@
 /**
  * "Good vs" and "Watch out" as rows of small card pictures, each with its
- * name under it. The battle's long-press bubble (render3d/hud.ts) shows
- * them this way; card info builds the same row here, with the same parts
- * (a label, then one small picture and name per card), and makes each
- * picture a button that opens that card.
+ * name under it. The battle's long-press bubble (render3d/hud.ts) and card
+ * info both build the row here, with the same parts (a label, then one
+ * small picture and name per card); card info makes each picture a button
+ * that opens that card.
  */
 import type { CardId } from "../game/cards";
 import { cardDisplayName } from "../render/cardNames";

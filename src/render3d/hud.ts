@@ -16,6 +16,7 @@ import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
+import { cardRefRow } from "../ui/cardRefs";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -843,26 +844,10 @@ export class Hud {
     head.append(art, text);
     box.appendChild(head);
     const info = cardBlurb(id);
+    // The same row card info shows (ui/cardRefs.ts), as plain pictures here.
     const row = (label: string, ids: CardId[], cls: string): void => {
-      if (!ids.length) return;
-      const r = document.createElement("div");
-      r.className = `cb-row ${cls}`;
-      const l = document.createElement("span");
-      l.className = "cb-label";
-      l.textContent = label;
-      r.appendChild(l);
-      for (const ref of ids) {
-        const cell = document.createElement("span");
-        cell.className = "cb-mini";
-        cell.title = cardDisplayName(ref);
-        cell.setAttribute("aria-label", cardDisplayName(ref));
-        cell.appendChild(handCardCanvas(ref, 30));
-        const n = document.createElement("small");
-        n.textContent = cardDisplayName(ref);
-        cell.appendChild(n);
-        r.appendChild(cell);
-      }
-      box.appendChild(r);
+      const r = cardRefRow({ label, ids, cls, canvas: (ref) => handCardCanvas(ref, 30) });
+      if (r) box.appendChild(r);
     };
     if (info) {
       row(tr("Good vs", "قوية ضد"), info.good, "good");
