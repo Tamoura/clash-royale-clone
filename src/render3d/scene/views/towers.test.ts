@@ -213,6 +213,17 @@ describe("tower HP plates", () => {
     });
   }
 
+  it("a tower at 0 shows no number: it is falling", () => {
+    const cam = battleCamera();
+    const e = { ...tower("player", "king-tower"), hp: 0 };
+    const v = buildTowerMesh(e);
+    v.root.updateMatrixWorld(true);
+    expect(towerHpSpots([v], cam, 390, 720)).toHaveLength(0);
+    const alive = buildTowerMesh({ ...e, hp: 0.4 }); // a sliver still reads 1
+    alive.root.updateMatrixWorld(true);
+    expect(towerHpSpots([alive], cam, 390, 720).map((s) => s.value)).toEqual([1]);
+  });
+
   it("a tower's fill keeps its left end as it drains (the bar's built width, not a guess)", () => {
     for (const kind of ["king-tower", "princess-tower"] as const) {
       const v = buildTowerMesh(tower("enemy", kind));

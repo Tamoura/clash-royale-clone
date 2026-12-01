@@ -503,7 +503,8 @@ export function towerHpSpots(views: Iterable<EntityView>, camera: THREE.Camera, 
   let n = 0;
   for (const view of views) {
     const rig = rigs.get(view.root);
-    if (!rig || rig.kind !== "number" || rig.collapse || !rig.bar.visible) continue;
+    // A tower at 0 is falling: its plate goes with it rather than read 0 for a frame.
+    if (!rig || rig.kind !== "number" || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
     const half = (rig.bar.userData.barW as number) / 2;
     const s = out[n] ?? (out[n] = { id: 0, x: 0, top: 0, mid: 0, left: 0, right: 0, value: 0 });
     n++;
