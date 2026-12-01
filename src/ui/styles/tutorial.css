@@ -197,7 +197,7 @@
 .tut-coach[data-place="bottom"] .tut-coach-avatar {
   width: 32px;
   height: 32px;
-  font-size: 18px;
+  font-size: 18px; /* art: not text */
 }
 .tut-coach[data-place="bottom"] .tut-coach-text {
   font-size: var(--fs-md);
@@ -237,12 +237,12 @@
   border-radius: 50%;
   background: var(--surface-3);
   box-shadow: inset 0 0 0 2px var(--accent);
-  font-size: 26px;
+  font-size: 26px; /* art: not text */
 }
 .tut-coach[data-place="center"] .tut-coach-avatar {
   width: 72px;
   height: 72px;
-  font-size: 44px;
+  font-size: 44px; /* art: not text */
 }
 .tut-coach-body {
   flex: 1;

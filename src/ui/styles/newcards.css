@@ -53,7 +53,7 @@
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.35);
   color: var(--on-surface, #fff);
-  font-size: 26px;
+  font-size: 26px; /* art: not text */
   line-height: 1;
   cursor: pointer;
 }

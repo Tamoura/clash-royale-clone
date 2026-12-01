@@ -128,7 +128,10 @@ const listeners = new Set<(p: Readonly<Prefs>) => void>();
 
 function applyTextScale(p: Prefs): void {
   try {
-    globalThis.document?.documentElement.style.setProperty("--text-scale", String(p.textScale));
+    const root = globalThis.document?.documentElement;
+    root?.style.setProperty("--text-scale", String(p.textScale));
+    // For layout that changes with bigger text (3 cards a row on a narrow phone).
+    if (root) root.dataset.textScale = p.textScale === 1 ? "normal" : p.textScale < 1.25 ? "large" : "larger";
   } catch {
     // No DOM (tests, workers): nothing to style.
   }
