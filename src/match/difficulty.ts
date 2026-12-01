@@ -9,7 +9,7 @@ import { DECK, type CardId } from "../game/cards";
 import { MAX_CARD_LEVEL } from "../meta/progress";
 import { on } from "../app/hooks";
 import { installCoachTips } from "./coachTips";
-import { installTierBanner, noteTierStep } from "./tierBanner";
+import { installTierBanner, noteFriendlierOffer, noteTierStep } from "./tierBanner";
 
 export const DIFF_KEY = "cr-clone-difficulty";
 export const AUTO_KEY = "cr-clone-auto-history";
@@ -98,21 +98,32 @@ export const DIFFICULTIES: Record<string, BotProfile> = {
  */
 export const SOLVER_PROFILE: Readonly<BotProfile> = Object.freeze({ thinkInterval: 1.0, pushAt: 8 });
 
-export const DIFF_AR: Record<string, string> = {
-  auto: "تلقائي",
-  practice: "تمرين",
-  rookie: "مبتدئ",
-  easy: "سهل",
-  normal: "عادي",
-  hard: "صعب",
+/**
+ * What each option is called, by how the match feels, never by age or by
+ * "easy": [English, Arabic]. The ids stay (saved choices and tests use
+ * them). The Arabic names are a first choice for the family's native
+ * reader to confirm.
+ */
+export const DIFF_NAMES: Record<string, [string, string]> = {
+  auto: ["Auto", "تلقائي"],
+  practice: ["Warm-up", "إحماء"],
+  rookie: ["Friendly", "ودود"],
+  easy: ["Steady", "متمهّل"],
+  normal: ["Fair", "متكافئ"],
+  hard: ["Tough", "قوي"],
 };
+
+/** The Arabic names alone (older callers). */
+export const DIFF_AR: Record<string, string> = Object.fromEntries(
+  Object.entries(DIFF_NAMES).map(([k, [, ar]]) => [k, ar]),
+);
 
 /** One-line explanation per option: [English, Arabic]. */
 export const DIFF_BLURB: Record<string, [string, string]> = {
-  auto: ["Adapts to how you play", "يتكيّف مع مستواك"],
+  auto: ["Adjusts to how you play", "يتكيّف مع طريقة لعبك"],
   practice: ["A sleepy sparring partner", "شريك تدريب نعسان"],
-  rookie: ["Slow and forgiving", "بطيء ومتسامح"],
-  easy: ["A gentle opponent", "خصم لطيف"],
+  rookie: ["Gentle and forgiving", "لطيف ومتسامح"],
+  easy: ["Slow to react", "بطيء في الرد"],
   normal: ["A fair fight", "قتال متكافئ"],
   hard: ["Fast and tough", "سريع وقوي"],
 };
@@ -155,7 +166,11 @@ export const WINDOW = 3;
 export const DECISIVE_CROWNS = 3;
 /** Results kept: two back-to-back windows, for the step up. */
 export const HISTORY_SIZE = 2 * WINDOW;
-/** Auto plays rookie (or practice below it) for this many ladder matches. */
+/**
+ * Auto never climbs above rookie for this many ladder matches. A brand-new
+ * player starts below it, at practice, and stays there until their first
+ * trophy win.
+ */
 export const ROOKIE_MATCHES = 5;
 /** Bots keep their taunts to themselves for this many ladder matches. */
 export const POLITE_MATCHES = 10;
@@ -238,14 +253,71 @@ export function recordAutoResult(s: AutoState, crownDiff: number, outcome?: Matc
   return { v: 1, ladderMatches, tier, history: tier === s.tier ? history : [] };
 }
 
+// ---- Asking before a friendlier opponent ----------------------------------------
+
+/** One finished ladder match on the auto option, and what it offers the player. */
+export interface AutoMatchResult {
+  /** The record to save now. */
+  state: AutoState;
+  /** A friendlier tier the result screen offers ("Yes" / "Keep it"), or null. */
+  offer: Tier | null;
+}
+
 /**
- * A profile from before auto existed has no record: one with trophies has
- * clearly played, so it starts where the old default left it (normal).
+ * Fold one finished ladder match into the auto state for a player on the
+ * auto option. Steps up happen as before (with their cheer). A step down is
+ * never made silently: the player is asked, and the record keeps its tier
+ * until they answer "Yes" (acceptFriendlier). It is asked after two losses
+ * in a row at any tier above practice, and whenever the crown window would
+ * have stepped down. Unanswered, nothing changes and the next loss asks again.
+ */
+export function recordAutoMatch(s: AutoState, crownDiff: number, outcome?: MatchOutcome): AutoMatchResult {
+  const next = recordAutoResult(s, crownDiff, outcome);
+  const i = TIERS.indexOf(s.tier);
+  const lower = i > 0 ? TIERS[i - 1] : null;
+  const kept: AutoState = {
+    v: 1,
+    ladderMatches: next.ladderMatches,
+    tier: s.tier,
+    history: [...s.history, outcome ? { crownDiff, outcome } : { crownDiff }].slice(-HISTORY_SIZE),
+  };
+  if (tierStep(s.tier, next.tier) === "down") return { state: kept, offer: next.tier };
+  const twoLosses =
+    kept.history.length >= STEP_DOWN_LOSSES &&
+    kept.history.slice(-STEP_DOWN_LOSSES).every((m) => sampleOutcome(m) === "loss");
+  if (next.tier === s.tier && twoLosses && lower) return { state: kept, offer: lower };
+  return { state: next, offer: null };
+}
+
+/** "Yes": the auto option plays `tier` from the next match, with a fresh window. */
+export function acceptFriendlier(s: AutoState, tier: Tier): AutoState {
+  return { v: 1, ladderMatches: s.ladderMatches, tier, history: [] };
+}
+
+/** "Keep it": the same opponent, and the question waits for two new losses in a row. */
+export function keepTier(s: AutoState): AutoState {
+  return { v: 1, ladderMatches: s.ladderMatches, tier: s.tier, history: [] };
+}
+
+/**
+ * A brand-new player starts at the gentlest tier, practice, and one trophy
+ * win there moves them to rookie (autoTier). A profile from before auto
+ * existed has no record: one with trophies has clearly played, so it starts
+ * where the old default left it (normal).
  */
 export function freshAutoState(trophies: number): AutoState {
   return trophies > 0
     ? { v: 1, ladderMatches: POLITE_MATCHES, tier: "normal", history: [] }
-    : { v: 1, ladderMatches: 0, tier: "rookie", history: [] };
+    : { v: 1, ladderMatches: 0, tier: "practice", history: [] };
+}
+
+/**
+ * The record a new player got before the gentlest start: rookie with no
+ * ladder match played. Read as practice, so a kid who finished the tutorial
+ * but has not played a trophy battle yet starts gentlest too.
+ */
+function isOldFreshStart(tier: Tier, ladderMatches: number, history: readonly MatchSample[]): boolean {
+  return tier === "rookie" && ladderMatches === 0 && history.length === 0;
 }
 
 function isTier(v: unknown): v is Tier {
@@ -270,7 +342,9 @@ export function parseAutoState(raw: string | null, trophies: number): AutoState 
       })
       .filter((m) => Number.isFinite(m.crownDiff))
       .slice(-HISTORY_SIZE);
-    return { v: 1, ladderMatches: Math.floor(n), tier: o.tier, history };
+    const ladderMatches = Math.floor(n);
+    const tier = isOldFreshStart(o.tier, ladderMatches, history) ? "practice" : o.tier;
+    return { v: 1, ladderMatches, tier, history };
   } catch {
     return freshAutoState(trophies);
   }
@@ -286,7 +360,7 @@ export function loadAutoState(trophies: number): AutoState {
 
 /**
  * Pin the auto record once, before anything can grant trophies. A brand-new
- * profile is saved as rookie with no matches played, so the tutorial payout
+ * profile is saved at practice with no matches played, so the tutorial payout
  * (or a first ladder win) cannot make it look like a veteran later. A profile
  * that already has trophies, or `playedBefore`, keeps the veteran start.
  * An existing record is never touched.
@@ -381,18 +455,32 @@ export function autoStep(before: AutoState, after: AutoState): "up" | "down" | n
 /**
  * Keep the auto record current: every finished solo ladder match (not a
  * sandbox, replay or online game) adds its crown difference and outcome.
- * When that moves the bot a player on the auto option meets, the result
- * screen says so (src/match/tierBanner.ts). Also installs the defeat
- * coaching tips (src/match/coachTips.ts), which speak up after the same
- * solo ladder matches, so main.ts wires all three at once.
+ * For a player on the auto option, a step up shows a cheer on the result
+ * screen, and a step down is asked first: "Want a friendlier opponent next
+ * time?" with Yes and Keep it (src/match/tierBanner.ts). A tier the player
+ * picked never moves, so it never asks (the record still follows the
+ * results, for when they pick auto). Also installs the defeat coaching tips
+ * (src/match/coachTips.ts), which speak up after the same solo ladder
+ * matches, so main.ts wires all three at once.
  */
 export function installAutoDifficulty(trophies: () => number): () => void {
   const off = on("matchEnd", (m) => {
     if (m.kind !== "ladder" || m.online || m.sandbox || m.replay) return;
     const before = loadAutoState(trophies());
-    const after = recordAutoResult(before, m.myCrowns - m.theirCrowns, outcomeFor(m.winner, m.mySide));
-    saveAutoState(after);
-    noteTierStep(m.battle, loadDifficulty() === "auto" ? autoStep(before, after) : null);
+    const diff = m.myCrowns - m.theirCrowns;
+    const outcome = outcomeFor(m.winner, m.mySide);
+    if (loadDifficulty() !== "auto") {
+      saveAutoState(recordAutoResult(before, diff, outcome));
+      noteTierStep(m.battle, null);
+      return;
+    }
+    const { state, offer } = recordAutoMatch(before, diff, outcome);
+    saveAutoState(state);
+    noteTierStep(m.battle, offer ? null : autoStep(before, state));
+    noteFriendlierOffer(m.battle, offer, (yes) => {
+      const now = loadAutoState(trophies());
+      saveAutoState(yes && offer ? acceptFriendlier(now, offer) : keepTier(now));
+    });
   });
   // The banner first: on a loss that steps down it sits above the coach tip.
   const offBanner = installTierBanner();

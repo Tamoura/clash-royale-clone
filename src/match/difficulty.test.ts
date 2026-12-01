@@ -4,9 +4,12 @@ import {
   DIFFICULTIES,
   DIFF_AR,
   DIFF_BLURB,
+  DIFF_NAMES,
   HISTORY_SIZE,
   ROOKIE_MATCHES,
   SOLVER_PROFILE,
+  acceptFriendlier,
+  autoStep,
   autoTier,
   avgDeckLevel,
   botLevel,
@@ -14,8 +17,10 @@ import {
   AUTO_KEY,
   ensureAutoState,
   freshAutoState,
+  keepTier,
   loadAutoState,
   parseAutoState,
+  recordAutoMatch,
   recordAutoResult,
   resolveTier,
   outcomeFor,
@@ -80,7 +85,8 @@ describe("difficulty options", () => {
     expect(p.mistakeRate!).toBeGreaterThan(r.mistakeRate!);
     expect(p.reactionDelay!).toBeGreaterThan(r.reactionDelay!);
     expect(p.spellIQ!).toBeGreaterThan(r.spellIQ!);
-    expect(DIFF_AR.practice).toBe("تمرين");
+    // Named by how it feels (Warm-up), not "practice" (a first choice for the native reader).
+    expect(DIFF_AR.practice).toBe("إحماء");
     expect(DIFF_BLURB.practice[0].length).toBeGreaterThan(0);
   });
 });
@@ -225,7 +231,8 @@ describe("auto step-down to practice and back", () => {
   });
 
   it("records the outcome and steps: rookie -> practice -> rookie", () => {
-    let s = freshAutoState(0);
+    // A player at rookie (a new player starts at practice now, see "the gentlest start").
+    let s: AutoState = { v: 1, ladderMatches: 1, tier: "rookie", history: [] };
     s = recordAutoResult(s, -1, "loss");
     expect(s.tier).toBe("rookie");
     s = recordAutoResult(s, 0, "loss"); // a tiebreak defeat
@@ -259,7 +266,8 @@ describe("auto step-down to practice and back", () => {
   });
 
   it("records matches as a ring and starts a fresh window after a step", () => {
-    let s: AutoState = freshAutoState(0);
+    // From rookie with no matches yet (a new player now starts at practice instead).
+    let s: AutoState = { v: 1, ladderMatches: 0, tier: "rookie", history: [] };
     for (let i = 0; i < ROOKIE_MATCHES; i++) s = recordAutoResult(s, 1);
     expect(s.ladderMatches).toBe(ROOKIE_MATCHES);
     expect(s.tier).toBe("rookie"); // match 5: +3, +3 not yet two whole windows
@@ -290,14 +298,14 @@ describe("auto step-down to practice and back", () => {
 
   it("resolves the auto option, and passes real tiers through", () => {
     const veteran: AutoState = { v: 1, ladderMatches: 40, tier: "hard", history: [] };
-    expect(resolveTier("auto", freshAutoState(0))).toBe("rookie");
+    expect(resolveTier("auto", freshAutoState(0))).toBe("practice"); // a new player starts gentlest
     expect(resolveTier("auto", veteran)).toBe("hard");
     expect(resolveTier("easy", veteran)).toBe("easy");
     expect(resolveTier("bogus", veteran)).toBe("normal");
   });
 
   it("seeds an existing profile where the old default left it", () => {
-    expect(freshAutoState(0).tier).toBe("rookie");
+    expect(freshAutoState(0).tier).toBe("practice"); // a new player: the gentlest start
     expect(freshAutoState(420).tier).toBe("normal");
     expect(freshAutoState(420).ladderMatches).toBeGreaterThanOrEqual(ROOKIE_MATCHES);
   });
@@ -364,14 +372,14 @@ describe("ensureAutoState", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("pins a brand-new profile to rookie so a tutorial payout cannot make it a veteran", () => {
+  it("pins a brand-new profile to the gentlest start so a tutorial payout cannot make it a veteran", () => {
     ensureAutoState(0);
     expect(mem.has(AUTO_KEY)).toBe(true);
     // the tutorial win grants trophies afterwards
     const s = loadAutoState(30);
-    expect(s.tier).toBe("rookie");
+    expect(s.tier).toBe("practice");
     expect(s.ladderMatches).toBe(0);
-    expect(resolveTier("auto", s)).toBe("rookie");
+    expect(resolveTier("auto", s)).toBe("practice");
     // and a first ladder win stays in the rookie period
     const after = recordAutoResult(s, 3);
     expect(after.tier).toBe("rookie");
@@ -391,5 +399,125 @@ describe("ensureAutoState", () => {
     mem.set(AUTO_KEY, JSON.stringify({ v: 1, ladderMatches: 3, tier: "easy", history: [] }));
     ensureAutoState(500, true);
     expect(loadAutoState(500).tier).toBe("easy");
+  });
+});
+
+describe("the gentlest start: practice until the first trophy win", () => {
+  const loss = (crownDiff = -1): MatchSample => ({ crownDiff, outcome: "loss" });
+
+  it("a new player keeps practice through any number of losses and draws", () => {
+    let s = freshAutoState(0);
+    for (let i = 0; i < 8; i++) {
+      s = recordAutoResult(s, i % 3 === 2 ? 0 : -3, i % 3 === 2 ? "draw" : "loss");
+      expect(s.tier).toBe("practice");
+      expect(resolveTier("auto", s)).toBe("practice");
+    }
+  });
+
+  it("the first trophy win moves to rookie, and no higher", () => {
+    let s = freshAutoState(0);
+    s = recordAutoResult(s, -1, "loss");
+    s = recordAutoResult(s, 3, "win");
+    expect(s.tier).toBe("rookie");
+    expect(s.history).toEqual([]);
+    expect(resolveTier("auto", s)).toBe("rookie");
+    expect(autoStep(freshAutoState(0), s)).toBe("up");
+  });
+
+  it("reads the old new-player record (rookie, nothing played) as the gentlest start", () => {
+    const old = JSON.stringify({ v: 1, ladderMatches: 0, tier: "rookie", history: [] });
+    expect(parseAutoState(old, 0).tier).toBe("practice");
+    expect(parseAutoState(old, 30).tier).toBe("practice"); // the tutorial's trophies do not change that
+    // Anyone who has played a trophy battle keeps their tier.
+    expect(parseAutoState(JSON.stringify({ v: 1, ladderMatches: 1, tier: "rookie", history: [] }), 0).tier).toBe("rookie");
+    expect(parseAutoState(JSON.stringify({ v: 1, ladderMatches: 0, tier: "rookie", history: [loss()] }), 0).tier).toBe("rookie");
+    expect(parseAutoState(JSON.stringify({ v: 1, ladderMatches: 10, tier: "normal", history: [] }), 0).tier).toBe("normal");
+  });
+});
+
+describe("asking before a friendlier opponent (the auto option)", () => {
+  const loss = (crownDiff = -1): MatchSample => ({ crownDiff, outcome: "loss" });
+  const win = (crownDiff = 1): MatchSample => ({ crownDiff, outcome: "win" });
+  const at = (tier: AutoState["tier"], history: MatchSample[] = [], ladderMatches = 9): AutoState => ({
+    v: 1,
+    ladderMatches,
+    tier,
+    history,
+  });
+
+  it("two losses in a row offer one tier gentler, at every tier above practice, and change nothing yet", () => {
+    const cases: [AutoState["tier"], AutoState["tier"]][] = [
+      ["rookie", "practice"],
+      ["easy", "rookie"],
+      ["normal", "easy"],
+      ["hard", "normal"],
+    ];
+    for (const [tier, gentler] of cases) {
+      const r = recordAutoMatch(at(tier, [loss()]), -1, "loss");
+      expect(r.offer, tier).toBe(gentler);
+      expect(r.state.tier, tier).toBe(tier);
+      expect(r.state.ladderMatches).toBe(10);
+      expect(r.state.history.map(sampleOutcome)).toEqual(["loss", "loss"]);
+    }
+  });
+
+  it("asks in the first matches too, but never below the gentlest", () => {
+    expect(recordAutoMatch(at("rookie", [loss()], 2), -2, "loss").offer).toBe("practice");
+    expect(recordAutoMatch(at("practice", [loss(), loss()], 2), -3, "loss").offer).toBeNull();
+  });
+
+  it("one loss, or losses with a win between, ask nothing", () => {
+    expect(recordAutoMatch(at("easy"), -1, "loss").offer).toBeNull();
+    expect(recordAutoMatch(at("easy", [loss(), win()]), -1, "loss").offer).toBeNull();
+  });
+
+  it("asks instead of the crown window's silent step down", () => {
+    // -1, a 0-0 draw, -2: no two losses in a row, but the window adds up to -3.
+    const r = recordAutoMatch(at("normal", [loss(), { crownDiff: 0, outcome: "draw" }]), -2, "loss");
+    expect(r.offer).toBe("easy");
+    expect(r.state.tier).toBe("normal");
+  });
+
+  it("steps up as before, with nothing to ask", () => {
+    const r = recordAutoMatch(at("easy", [win(), win(), win(), win(), win()]), 1, "win");
+    expect(r.offer).toBeNull();
+    expect(r.state.tier).toBe("normal");
+  });
+
+  it("Yes plays the gentler tier from the next match; Keep it waits for two new losses", () => {
+    const r = recordAutoMatch(at("easy", [loss()]), -1, "loss");
+    const yes = acceptFriendlier(r.state, r.offer!);
+    expect(yes).toEqual({ v: 1, ladderMatches: 10, tier: "rookie", history: [] });
+    expect(resolveTier("auto", yes)).toBe("rookie");
+    const keep = keepTier(r.state);
+    expect(keep).toEqual({ v: 1, ladderMatches: 10, tier: "easy", history: [] });
+    expect(recordAutoMatch(keep, -1, "loss").offer).toBeNull(); // one new loss is not two
+    expect(recordAutoMatch(recordAutoMatch(keep, -1, "loss").state, -1, "loss").offer).toBe("rookie");
+  });
+
+  it("left unanswered, nothing changes and the next loss asks again", () => {
+    const first = recordAutoMatch(at("rookie", [loss()], 3), -1, "loss");
+    expect(first.offer).toBe("practice");
+    const again = recordAutoMatch(first.state, -1, "loss");
+    expect(again.offer).toBe("practice");
+    expect(again.state.tier).toBe("rookie");
+  });
+});
+
+describe("level names", () => {
+  it("name each level by how it feels: Warm-up, Friendly, Steady, Fair, Tough", () => {
+    expect(TIERS.map((t) => DIFF_NAMES[t][0])).toEqual(["Warm-up", "Friendly", "Steady", "Fair", "Tough"]);
+    expect(DIFF_NAMES.auto[0]).toBe("Auto");
+    const all = Object.values(DIFF_NAMES).flat();
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("never by age or by 'easy', in either language", () => {
+    for (const [en, ar] of Object.values(DIFF_NAMES)) {
+      expect(en).not.toMatch(/easy|hard|rookie|beginner|baby|kid|normal/i);
+      for (const word of ["سهل", "صعب", "مبتدئ", "عادي", "طفل", "صغير"]) expect(ar).not.toContain(word);
+      expect(ar).toMatch(/[؀-ۿ]/);
+    }
+    for (const k of Object.keys(DIFFICULTIES)) expect(DIFF_AR[k]).toBe(DIFF_NAMES[k][1]);
   });
 });
