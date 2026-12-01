@@ -22,12 +22,16 @@ import {
   towerTeamColors,
   segmentTicks,
   SEGMENT_BAR_H,
+  SHIELD_REACH,
   type TowerCrewProvider,
 } from "./towers";
 import { segmentStops } from "../../towerHp";
+import { barKeepOuts } from "./barKeepOut";
 import { hpBarWidth } from "./animate";
 import { setHpFill } from "./troops";
+import type { KeepOut } from "../fx/glyphs";
 
+const P = new THREE.Vector3();
 import { PLATE_CLEAR_PX, screenUp, UP_Y } from "./towerStyles";
 import towersSource from "./towers.ts?raw";
 
@@ -221,6 +225,33 @@ describe("tower HP plates", () => {
         expect(leftEnd).toBeCloseTo(-fillW / 2, 6);
       }
     }
+  });
+
+  it("damage numbers keep off every bar, a tower's shield and its number's plate", () => {
+    const cam = battleCamera();
+    const king = placed("enemy", "king-tower");
+    const out: KeepOut[] = [];
+    const plate = { x0: 160, x1: 224, y0: 60, y1: 84 };
+    const bounds = barKeepOuts([king], [plate], cam, 390, 720, out);
+    expect(out).toHaveLength(2);
+    const [bar, plateBox] = out;
+    // The bar's own box reaches past its left end by the shield.
+    P.setFromMatrixPosition(king.hpGroup.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
+    const k = TOWER_SCALE;
+    expect(bar.x1 - P.x).toBeCloseTo((2.8 / 2) * k, 5);
+    expect(P.x - bar.x0).toBeCloseTo((2.8 / 2 + SHIELD_REACH) * k, 5);
+    // The plate, from canvas px into view units: the canvas spans the frustum.
+    const sx = (cam.right - cam.left) / 390;
+    const sy = (cam.top - cam.bottom) / 720;
+    expect(plateBox.x0).toBeCloseTo(cam.left + 160 * sx, 6);
+    expect(plateBox.y1).toBeCloseTo(cam.top - 60 * sy, 6);
+    expect(plateBox.y1 - plateBox.y0).toBeCloseTo(24 * sy, 6);
+    expect(bounds).toEqual({ x0: cam.left, x1: cam.right });
+    // A hidden bar (a troop not yet hurt) is not in the way.
+    king.hpGroup.visible = false;
+    out.length = 0;
+    barKeepOuts([king], [], cam, 390, 720, out);
+    expect(out).toHaveLength(0);
   });
 
   it("segment ticks sit where one fifth of the bar ends and the next begins", () => {
