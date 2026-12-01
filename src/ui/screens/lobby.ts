@@ -3,8 +3,16 @@
  * Online play is friends-only (the owner's decision): there is no Quick
  * match and no other way to meet a stranger (src/ui/friendsOnly.test.ts
  * keeps it that way). Shows who you are (name, crest, tower troop and
- * ability), the mode, and a four-step status for every attempt — with a
- * Cancel at each step and every relay error in plain words.
+ * ability, and the nickname friends see), the mode, and a four-step status
+ * for every attempt — with a Cancel at each step and every relay error in
+ * plain words.
+ *
+ * Friend games show each player as a crest and a nickname from a list
+ * ("Brave Lion 12"); the typed name stays on this tablet. When someone types
+ * the code, the player who made the room is asked "Someone joined: Brave
+ * Lion 12. Let them in?" with two buttons of the same size, and the match
+ * starts only on a yes. "Not now" sends them away with a kind line and the
+ * code keeps working. No clock or countdown shows while anyone waits.
  */
 import "../styles/online.css";
 import type { AppCtx, LobbyOpts } from "../../app/ctx";
@@ -14,7 +22,8 @@ import { ABILITIES } from "../../game/abilities";
 import type { CardId } from "../../game/cards";
 import { towerTroopName } from "../../render/towerTroopText";
 import { normalizeCode } from "../../net/codewords";
-import type { FailReason, MatchInfo, OnlineSession } from "../../net/session";
+import type { Visitor } from "../../net/protocol";
+import type { FailReason, MatchInfo, OnlineSession, SessionView } from "../../net/session";
 import {
   ONLINE_MODE_IDS,
   beginOnlineMatch,
@@ -32,9 +41,10 @@ import {
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC } from "../../render3d/theme";
 import { button, screenHeader, segmented, toast } from "../components";
-import { fmtTime, tr } from "../i18n";
+import { tr } from "../i18n";
 import { icon, type CrestIndex } from "../icons";
-import { getPrefs, reducedMotion } from "../prefs";
+import { nickname } from "../nickname";
+import { getPrefs, newNick, ownNick, reducedMotion } from "../prefs";
 
 /**
  * The lobby once remembered its last tab ("quick" or "friend") here. There
@@ -118,6 +128,65 @@ export function failText(reason: FailReason, flow: Flow): string {
   }
 }
 
+/** How a friend-game nickname reads here: "Friends see you as Brave Lion 12". */
+export function seenAsLine(nick: number): string {
+  const name = nickname(nick) ?? "";
+  return tr(`Friends see you as ${name}`, `يراك أصدقاؤك باسم ${name}`);
+}
+
+/**
+ * The host's question when someone types the code: "Someone joined: Brave
+ * Lion 12. Let them in?" (their nickname in this tablet's words).
+ */
+export function knockQuestion(guest: Visitor | null): string {
+  const name = guest ? nickname(guest.nick) : null;
+  return name
+    ? tr(`Someone joined: ${name}. Let them in?`, `انضمّ أحدهم: ${name}. هل تسمح له بالدخول؟`)
+    : tr("Someone joined. Let them in?", "انضمّ أحدهم. هل تسمح له بالدخول؟");
+}
+
+/**
+ * The status line while an attempt is under way (never a clock): waiting
+ * for a friend, what just happened at the door, or the guest's wait to be
+ * let in.
+ */
+export function waitLine(v: SessionView): string {
+  switch (v.t) {
+    case "connecting":
+      return tr("Connecting…", "جارٍ الاتصال…");
+    case "asked":
+      return knockQuestion(v.guest);
+    case "knocking":
+      return tr("Waiting for your friend to let you in…", "بانتظار أن يُدخلك صديقك…");
+    case "waiting":
+      switch (v.after) {
+        case "letting-in":
+          return tr("Letting them in…", "جارٍ إدخاله…");
+        case "not-now":
+          return tr("OK, not now. Your code still works for your friend.", "حسنًا، ليس الآن. رمزك ما زال يعمل لصديقك.");
+        case "left":
+          return tr("They left. Waiting for your friend to join…", "غادر. بانتظار انضمام صديقك…");
+        default:
+          return tr("Waiting for your friend to join…", "بانتظار انضمام صديقك…");
+      }
+    default:
+      return "";
+  }
+}
+
+/**
+ * "Let them in" and "Not now": two buttons of the same size and weight of
+ * place, side by side, so neither answer is the easy one to hit.
+ */
+export function answerButtons(onYes: () => void, onNo: () => void): HTMLButtonElement[] {
+  const yes = button({ variant: "primary", size: "lg", icon: "check", label: tr("Let them in", "أدخِله"), onClick: () => onYes() });
+  const no = button({ variant: "secondary", size: "lg", label: tr("Not now", "ليس الآن"), onClick: () => onNo() });
+  for (const b of [yes, no]) b.classList.add("lobby-answer");
+  yes.dataset.answer = "yes";
+  no.dataset.answer = "no";
+  return [yes, no];
+}
+
 /** Labels for the four status steps (step 2 depends on the flow). */
 function stepLabels(flow: Flow): [string, string, string, string] {
   return [
@@ -145,7 +214,6 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     : "classic";
   let session: OnlineSession | null = null;
   let flow: Flow = "create";
-  let startedAt = 0;
   let found: MatchInfo | null = null;
   let foundTimer = 0;
   let disposed = false;
@@ -166,11 +234,30 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   meText.appendChild(el("div", "lobby-me__name", prefs.playerName || tr("You", "أنت")));
   const ability = ABILITIES[meta.abilityChoice];
   const loadoutLine = el("div", "lobby-me__loadout");
-  loadoutLine.innerHTML = `${icon("shield")}<span></span>${icon("crown")}<span></span>`;
-  const spans = loadoutLine.querySelectorAll("span");
-  spans[0].textContent = towerTroopName(meta.towerTroop);
-  spans[1].textContent = tr(ability.name, ability.ar);
+  loadoutLine.insertAdjacentHTML("beforeend", icon("shield"));
+  loadoutLine.appendChild(el("span", "", towerTroopName(meta.towerTroop)));
+  loadoutLine.insertAdjacentHTML("beforeend", icon("crown"));
+  loadoutLine.appendChild(el("span", "", tr(ability.name, ability.ar)));
   meText.appendChild(loadoutLine);
+  // The nickname friends see (the name above never leaves this tablet).
+  const nickRow = el("div", "lobby-me__nick");
+  const nickText = el("span", "lobby-me__nick-text");
+  const reroll = button({
+    variant: "icon",
+    icon: "dice",
+    ariaLabel: tr("New nickname", "لقب جديد"),
+    onClick: () => {
+      newNick();
+      paintNick();
+    },
+  });
+  reroll.classList.add("lobby-me__reroll");
+  nickRow.append(nickText, reroll);
+  meText.appendChild(nickRow);
+  const paintNick = (): void => {
+    nickText.textContent = seenAsLine(ownNick());
+  };
+  paintNick();
   me.append(crest, meText);
   root.appendChild(me);
 
@@ -277,18 +364,28 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   status.setAttribute("aria-live", "polite");
   const steps = el("ol", "lobby-steps");
   const stepEls: HTMLLIElement[] = [];
+  const stepLabelEls: HTMLSpanElement[] = [];
   for (let i = 0; i < 4; i++) {
     const li = el("li", "lobby-step");
-    li.innerHTML = `<span class="lobby-step__dot">${icon("check")}</span><span class="lobby-step__label"></span>`;
+    const dot = el("span", "lobby-step__dot");
+    dot.innerHTML = icon("check");
+    const label = el("span", "lobby-step__label");
+    li.append(dot, label);
     stepEls.push(li);
+    stepLabelEls.push(label);
     steps.appendChild(li);
   }
   const statusLine = el("div", "lobby-status__line");
-  const statusTime = el("div", "lobby-status__time");
+  // A second, smaller line: who the guest is shown as, or the host's reminder.
+  const statusSub = el("p", "lobby-sub lobby-status__sub");
+  statusSub.hidden = true;
   const foundCard = el("div", "lobby-found");
   foundCard.hidden = true;
+  const foundCrest = el("span", "lobby-found__crest");
+  const foundName = el("span", "lobby-found__name");
+  foundCard.append(foundCrest, foundName);
   const statusActions = el("div", "lobby-status__actions");
-  status.append(steps, foundCard, statusLine, statusTime, statusActions);
+  status.append(steps, foundCard, statusLine, statusSub, statusActions);
 
   root.append(friendPanel, invite, status);
 
@@ -335,7 +432,6 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (!s) return null;
     session = s;
     flow = f;
-    startedAt = performance.now();
     found = null;
     // Hold the first match on the lobby long enough to show who we met.
     s.onMatch = (m) => {
@@ -435,8 +531,11 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (disposed) return;
     const v = session?.view() ?? null;
     const active = v !== null && v.t !== "failed" && v.t !== "ended" && v.t !== "idle";
+    const asked = v?.t === "asked" ? v : null;
     friendPanel.hidden = active;
     modeWrap.hidden = active;
+    // The nickname is sent with each attempt: no new one mid-attempt.
+    reroll.disabled = active;
 
     const waitingCode = v?.t === "waiting" ? v.code : null;
     invite.hidden = !waitingCode;
@@ -449,43 +548,59 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     // Which step are we on?
     let step: Step = 0;
     if (found) step = foundTimer ? 2 : 3;
-    else if (v?.t === "waiting") step = 1;
+    else if (v?.t === "waiting" || v?.t === "asked" || v?.t === "knocking") step = 1;
     // A join has no "waiting" reply: the first pong says the socket is up,
     // and any refusal other than "unreachable" came from the relay itself.
     else if (flow === "join" && (session?.rtt != null || (failed && failed !== "unreachable"))) step = 1;
     else if (failed && failed !== "unreachable") step = 1;
     const labels = stepLabels(flow);
     stepEls.forEach((li, i) => {
-      li.querySelector(".lobby-step__label")!.textContent = labels[i];
+      if (stepLabelEls[i].textContent !== labels[i]) stepLabelEls[i].textContent = labels[i];
       li.dataset.state = failed || problem ? (i < step ? "done" : i === step ? "error" : "todo") : i < step ? "done" : i === step ? "now" : "todo";
     });
     status.dataset.tone = failed || problem ? "error" : "busy";
     status.classList.toggle("is-still", reducedMotion());
 
-    // Opponent card.
-    foundCard.hidden = !found;
-    if (found) {
-      const opp = found.opponent;
-      foundCard.innerHTML = `<span class="lobby-found__crest">${icon(`crest-${((opp?.crest ?? 0) % 12) as CrestIndex}`)}</span><span class="lobby-found__name"></span>`;
-      foundCard.querySelector(".lobby-found__name")!.textContent = opponentDisplayName(opp);
+    // Opponent card: who we met, or who is at the door.
+    const shown = found ? found.opponent : asked ? asked.guest : null;
+    foundCard.hidden = !found && !asked;
+    foundCard.classList.toggle("lobby-found--knock", !!asked && !found);
+    if (!foundCard.hidden) {
+      foundCrest.innerHTML = icon(`crest-${((shown?.crest ?? 0) % 12) as CrestIndex}`);
+      foundName.textContent = opponentDisplayName(shown);
     }
 
-    // Status line.
+    // Status line (no clock or countdown, whoever waits).
     let line = "";
     if (failed) line = failText(failed, flow);
     else if (problem) line = problem;
     else if (found) line = foundTimer ? tr("Get ready!", "استعد!") : tr("Setting up the arena…", "نجهّز الساحة…");
-    else if (v?.t === "connecting") line = tr("Connecting…", "جارٍ الاتصال…");
-    else if (v?.t === "waiting") line = tr("Waiting for your friend to join…", "بانتظار انضمام صديقك…");
+    else if (v) line = waitLine(v);
     if (statusLine.textContent !== line) statusLine.textContent = line;
-    tickTime();
+    let sub = "";
+    if (!failed && !problem && !found) {
+      if (asked) sub = tr("Only let in a friend you know.", "أدخِل فقط صديقًا تعرفه.");
+      else if (v?.t === "knocking") sub = seenAsLine(ownNick());
+    }
+    if (statusSub.textContent !== sub) statusSub.textContent = sub;
+    statusSub.hidden = !sub;
 
-    // Actions: cancel while busy; retry/reload when it failed.
-    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}`;
+    // Actions: cancel while busy; retry/reload when it failed; the two
+    // answers while someone is at the door.
+    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}`;
     if (statusActions.dataset.key !== key) {
       statusActions.dataset.key = key;
+      statusActions.classList.toggle("lobby-status__actions--answer", !!asked && !found);
       const btns: HTMLButtonElement[] = [];
-      if (failed === "update-required") {
+      if (asked && !found) {
+        const s = session;
+        btns.push(
+          ...answerButtons(
+            () => s?.answer(true),
+            () => s?.answer(false),
+          ),
+        );
+      } else if (failed === "update-required") {
         btns.push(button({ variant: "cta", label: tr("Reload", "أعد التحميل"), onClick: () => void reloadToNewest() }));
       } else if (failed || problem) {
         btns.push(
@@ -512,17 +627,8 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     }
   }
 
-  function tickTime(): void {
-    const v = session?.view();
-    const searching = !found && (v?.t === "waiting" || v?.t === "connecting");
-    const text = searching ? fmtTime((performance.now() - startedAt) / 1000) : "";
-    if (statusTime.textContent !== text) statusTime.textContent = text;
-    statusTime.hidden = !text;
-  }
-
-  // Live updates: session changes, plus a 1 s clock for the elapsed time.
+  // Live updates: session changes only (no clock ticks on this screen).
   const unChange = onOnlineChange(() => render());
-  const clock = window.setInterval(() => tickTime(), 1000);
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
@@ -532,7 +638,6 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (session && !session.inMatch) leaveOnline();
     unChange();
     unScreen();
-    window.clearInterval(clock);
   };
   disposeOpen = dispose;
   const unScreen = on("screen", (e) => {

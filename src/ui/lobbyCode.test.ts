@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CODE_DIGITS, CODE_WORDS, makeCodeGen, normalizeCode } from "../net/codewords";
 import { CODE_PATTERN } from "../net/validate";
 import { mulberry32 } from "../net/session";
-import { cleanCode, opponentFallbackName } from "../match/online";
+import { cleanCode, opponentDisplayName, opponentFallbackName } from "../match/online";
+import { NICK_COUNT, NO_NICK } from "../net/nicknames";
+import { nicknameIn } from "./nickname";
 import { sanitizeCode } from "./screens/lobby";
 
 describe("lobby code sanitizer", () => {
@@ -117,5 +119,15 @@ describe("opponent names", () => {
     // Node tests run the Golden Age edition, so these are the Arabic words.
     expect(opponentFallbackName(true)).toBe("خصم");
     expect(opponentFallbackName(false)).toBe("صديق");
+  });
+
+  it("a friend is shown by their nickname in this edition's words, never anything typed", () => {
+    // Node tests run the Golden Age edition: Arabic words and digits.
+    expect(opponentDisplayName({ nick: 12 })).toBe(nicknameIn(12, true));
+    expect(opponentDisplayName({ nick: 12 })).toMatch(/[٠-٩]$/);
+    for (const bad of [null, undefined, { nick: NO_NICK }, { nick: NICK_COUNT }]) {
+      expect(opponentDisplayName(bad)).toBe("صديق");
+      expect(opponentDisplayName(bad, true)).toBe("خصم");
+    }
   });
 });
