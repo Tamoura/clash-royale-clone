@@ -198,7 +198,11 @@ Any of these should be checked on the pale Golden Age courtyard on a
   gets dust and a ring.
 - Tower health numbers no longer hop above their bar and back for one
   frame when the Fireball's landing shake moves every bar a few px (seen
-  on the Golden Age phone's far King): a plate keeps a side that is still
-  clear until another side has been the better one for 300 ms
-  (`PLATE_SIDE_SETTLE_MS`, `towerHp.ts`); a side that stops being clear is
-  left at once.
+  on the Golden Age phone's far King, which stood on the fallback place
+  left of its bar): a plate keeps its side, the fallback included, until
+  another side has been the better one for 300 ms of drawn time
+  (`PLATE_SIDE_SETTLE_MS`, `towerHp.ts`; Battle3D keeps a clock of the
+  frames it draws). A kept side may come up to 4 px onto a chip
+  (`PLATE_KEEP_SLACK_PX`); one that is covered more is left at once.
+  Measured at a true 60 fps, both editions, Fireball on the King and on a
+  side tower: no plate moves more than 8 px between frames.
