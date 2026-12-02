@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
+import { CODE_WORDS, wordPart } from "../src/net/codewords";
 import { PROTOCOL_VERSION, type ServerMsg } from "../src/net/protocol";
 import { HOST_DECK, GUEST_DECK, MODE, HOST, GUEST } from "../src/net/memRelay.testkit";
 
@@ -166,7 +167,9 @@ describe("relay: friends only", () => {
 
   it("hands out word + 3 digit codes", async () => {
     const { code } = await hostRoom("192.0.2.2");
-    expect(code).toMatch(/^[A-Z]{3,4}\d{3}$/);
+    // Words run to five letters since CAMEL, HORSE, TIGER, WHALE and PANDA joined the list.
+    expect(code).toMatch(/^[A-Z]{3,5}\d{3}$/);
+    expect(CODE_WORDS as readonly string[]).toContain(wordPart(code));
   });
 });
 
