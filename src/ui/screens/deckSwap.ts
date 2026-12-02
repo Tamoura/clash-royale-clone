@@ -67,19 +67,19 @@ export function pickSwapOut(incoming: CardId, deck: readonly CardId[]): Promise<
     title.className = "ui-modal__title";
     title.id = `rw-swap-${Math.random().toString(36).slice(2, 8)}`;
     const name = cardDisplayName(incoming);
-    title.textContent = tr(`Add ${name} to your deck?`, `إضافة ${name} إلى مجموعتك؟`);
+    title.textContent = tr(`Add ${name} to your deck?`, `إضافة ${name} إلى تشكيلتك؟`);
     box.setAttribute("aria-labelledby", title.id);
     const body = document.createElement("p");
     body.className = "ui-modal__body rw-swap__body";
     body.textContent = tr(
       "Tap the card that goes out, or keep your deck as it is.",
-      "اضغط البطاقة التي ستخرج، أو أبقِ مجموعتك كما هي.",
+      "اضغط البطاقة التي ستخرج، أو أبقِ تشكيلتك كما هي.",
     );
 
     const strip = document.createElement("div");
     strip.className = "rw-swap__strip";
     strip.setAttribute("role", "group");
-    strip.setAttribute("aria-label", tr("Your deck", "مجموعتك"));
+    strip.setAttribute("aria-label", tr("Your deck", "تشكيلتك"));
 
     const finish = (choice: number | null): void => {
       document.removeEventListener("keydown", onKey, true);
@@ -114,7 +114,7 @@ export function pickSwapOut(incoming: CardId, deck: readonly CardId[]): Promise<
     const keep = button({
       variant: STRIP_LOOK.cancel,
       size: "lg",
-      label: tr("Keep my deck", "أبقِ مجموعتي"),
+      label: tr("Keep my deck", "أبقِ تشكيلتي"),
       onClick: () => finish(null),
     });
     keep.classList.add("ui-modal__cancel", "rw-swap__keep");

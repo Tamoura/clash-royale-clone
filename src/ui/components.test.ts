@@ -7,6 +7,7 @@ import {
   confirmLook,
   flightPoint,
   segmentedNext,
+  meetsToastSpot,
   toastBottom,
   toast,
   toastBottomOver,
@@ -117,6 +118,29 @@ describe("toastBottom", () => {
     // 844x390: header at the top, tab bar 56px at the bottom.
     const b = toastBottom(390, [{ top: 0, bottom: 52 }, { top: 334, bottom: 390 }]);
     expect(390 - b).toBeGreaterThan(52 + 40); // room for a toast below the header
+  });
+});
+
+describe("a toast and the first screen's Continue button (meetsToastSpot)", () => {
+  // The offline note is one line, about 36 px tall.
+  const stack = 36;
+  it("on a 320x640 phone the note sits above Continue, not over its label", () => {
+    const cta = { top: 577, bottom: 635 };
+    expect(meetsToastSpot(640, cta, stack)).toBe(true);
+    const bottom = toastBottom(640, [cta]);
+    // The note's box (640 - bottom - stack .. 640 - bottom) ends above the button.
+    expect(640 - bottom).toBeLessThanOrEqual(cta.top);
+    expect(640 - bottom - stack).toBeGreaterThan(0);
+  });
+  it("where the button leaves room under it (390 and tablets) the note stays at the bottom", () => {
+    expect(meetsToastSpot(844, { top: 700, bottom: 758 }, stack)).toBe(false);
+    expect(meetsToastSpot(1366, { top: 1100, bottom: 1158 }, stack)).toBe(false);
+  });
+  it("counts the safe area at the bottom, and ignores junk", () => {
+    expect(meetsToastSpot(844, { top: 740, bottom: 790 }, stack)).toBe(false);
+    expect(meetsToastSpot(844, { top: 740, bottom: 790 }, stack, 34)).toBe(true);
+    expect(meetsToastSpot(844, { top: 800, bottom: 790 }, stack)).toBe(false);
+    expect(meetsToastSpot(844, { top: 900, bottom: 950 }, stack)).toBe(false);
   });
 });
 

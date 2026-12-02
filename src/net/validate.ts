@@ -3,7 +3,15 @@ import { ARENA_HEIGHT, ARENA_WIDTH, type Side } from "../game/arena";
 import { TOWER_TROOP_IDS, type TowerTroopId } from "../game/towers";
 import { ABILITY_IDS, type AbilityId } from "../game/abilities";
 import type { DeployCommand, InputFrame } from "./lockstep";
-import { PROTOCOL_VERSION, type ClientMsg, type ErrorReason, type Loadout, type MatchMode } from "./protocol";
+import { NICK_COUNT, NO_NICK, isNickId } from "./nicknames";
+import {
+  PROTOCOL_VERSION,
+  type ClientMsg,
+  type ErrorReason,
+  type Loadout,
+  type MatchMode,
+  type Visitor,
+} from "./protocol";
 import type { StartPayload } from "./roomClient";
 
 /**
@@ -16,6 +24,10 @@ import type { StartPayload } from "./roomClient";
  * either ({@link cleanStartMsg} and the other clean* helpers at the end, used
  * by roomClient.ts), so a relay that misbehaves cannot put text on a kid's
  * screen or build the battle from a deck or mode the relay itself would refuse.
+ *
+ * Names: a loadout carries a nickname id, never words. The relay refuses a
+ * loadout with any field beyond the four it knows (a `name` included), and
+ * the page only ever shows the nickname its own edition makes from the id.
  */
 
 /** Longest raw message we even try to parse (the socket caps at 4 KB too). */
@@ -32,7 +44,10 @@ export const DECK_SIZE = 8;
 /** Room codes: LION42 words, base32 fallbacks, with room for dashes. */
 export const CODE_PATTERN = /^[A-Z0-9-]{3,12}$/;
 const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
-const MAX_NAME_INPUT = 64;
+/** Knock ids count up per room from 1 (rooms.ts); far more than one room ever sees. */
+export const MAX_KNOCK_ID = 1_000_000;
+/** The only fields a loadout may have: no room for typed words. */
+const LOADOUT_KEYS: ReadonlySet<string> = new Set(["nick", "crest", "tower", "ability"]);
 
 export type ParseError = { error: "bad-message" | "update-required" };
 
@@ -42,15 +57,6 @@ export type ParseError = { error: "bad-message" | "update-required" };
  */
 export function playableCardIds(): ReadonlySet<string> {
   return new Set((Object.keys(CARDS) as CardId[]).filter(isDeckable));
-}
-
-/**
- * The player-name rule (shared with the client's prefs): keep only letters,
- * digits, space, underscore and dash; trim; at most 12 characters.
- */
-export function sanitizePlayerName(s: string): string {
-  const kept = s.replace(/[^\p{L}\p{N} _-]/gu, "").trim();
-  return Array.from(kept).slice(0, 12).join("").trim();
 }
 
 type Obj = Record<string, unknown>;
@@ -111,9 +117,15 @@ function mode(v: unknown): MatchMode {
   return out;
 }
 
+/**
+ * A loadout from a page: a nickname id (a whole number in 0..NICK_COUNT-1),
+ * a crest, a tower troop and an ability, and nothing else. Any other field
+ * (a typed `name` most of all) refuses the whole message, so no words a
+ * child typed can be stored or passed on.
+ */
 function loadout(v: unknown): Loadout {
   if (!isObj(v)) fail();
-  if (typeof v.name !== "string" || v.name.length > MAX_NAME_INPUT) fail();
+  for (const key of Object.keys(v)) if (!LOADOUT_KEYS.has(key)) fail();
   const tower = v.tower;
   if (typeof tower !== "string" || !(TOWER_TROOP_IDS as string[]).includes(tower)) fail();
   const ability = v.ability;
@@ -121,7 +133,7 @@ function loadout(v: unknown): Loadout {
     fail();
   }
   return {
-    name: sanitizePlayerName(v.name),
+    nick: int(v.nick, 0, NICK_COUNT - 1),
     crest: int(v.crest, 0, CREST_COUNT - 1),
     tower: tower as TowerTroopId,
     ability: ability as AbilityId | null,
@@ -159,6 +171,14 @@ function frame(v: unknown, cardIds: ReadonlySet<string>): InputFrame {
   return out;
 }
 
+/**
+ * A loadout from a page older than nicknames: a typed `name` and no `nick`
+ * (every such page sent one, even an empty one). It is never read.
+ */
+function isOldLoadout(v: unknown): boolean {
+  return isObj(v) && "name" in v && !("nick" in v);
+}
+
 /** Copy `v` across when the client sent one (it is already checked). */
 function withV<T extends object>(msg: T, v: number | undefined): T & { v?: number } {
   return v === undefined ? msg : { ...msg, v };
@@ -172,8 +192,10 @@ const HANDSHAKES = new Set(["create", "join", "quick"]);
  * a deck may contain (see {@link playableCardIds}). A handshake (create, join,
  * quick) must carry the current `v`: a missing one is a v1 client, older than
  * versioning, and like any other version it gets `update-required` (pairing
- * it with a v3 page would desync). In-match messages carry no `v`; the
- * handshake already vouched for the connection.
+ * it with a v3 page would desync). A handshake whose loadout has a typed
+ * `name` and no `nick` comes from a page older than nicknames and "Let them
+ * in?" (protocol.ts), and gets `update-required` too. In-match messages
+ * carry no `v`; the handshake already vouched for the connection.
  */
 export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): ClientMsg | ParseError {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return { error: "bad-message" };
@@ -190,6 +212,7 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): Clien
   } else if (HANDSHAKES.has(m.t)) {
     return { error: "update-required" };
   }
+  if (HANDSHAKES.has(m.t) && isOldLoadout(m.loadout)) return { error: "update-required" };
   const v = m.v as number | undefined;
   try {
     switch (m.t) {
@@ -223,6 +246,8 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): Clien
       }
       case "pause":
         return { t: "pause", paused: bool(m.paused) };
+      case "let-in":
+        return { t: "let-in", id: int(m.id, 1, MAX_KNOCK_ID), yes: bool(m.yes) };
       case "cancel":
       case "rematch":
       case "leave":
@@ -271,6 +296,8 @@ const ERROR_REASONS: ReadonlySet<string> = new Set<ErrorReason>([
   "server-restart",
   "resume-failed",
   "quick-disabled",
+  "not-now",
+  "room-closed",
 ]);
 
 /** Run a validator; null instead of the internal failure. */
@@ -283,24 +310,44 @@ function attempt<T>(fn: () => T): T | null {
   }
 }
 
+/** A nickname id from the relay, or NO_NICK (shown as "Friend") when it is not one. */
+export function cleanNick(v: unknown): number {
+  return isNickId(v) ? v : NO_NICK;
+}
+
+/** A crest index from the relay, or 0 (the first crest) when it is not one. */
+function cleanCrest(v: unknown): number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v < CREST_COUNT ? v : 0;
+}
+
 /**
- * A loadout as the relay passed it on, safe to show: the name through
- * {@link sanitizePlayerName} ("" when it is not text), a crest index in
- * 0..CREST_COUNT-1 (else 0), a known tower troop (else the first, the
- * default) and a known ability (else none). Anything that is not an object
- * (null, or an old relay leaving it out) is no loadout at all.
+ * A loadout as the relay passed it on, safe to show: a nickname id (else
+ * NO_NICK), a crest index in 0..CREST_COUNT-1 (else 0), a known tower troop
+ * (else the first, the default) and a known ability (else none). Any other
+ * field, text included, is dropped: the page never shows words the relay
+ * sends. Anything that is not an object (null, or an old relay leaving it
+ * out) is no loadout at all.
  */
 export function cleanLoadout(v: unknown): Loadout | null {
   if (!isObj(v)) return null;
-  const crest = v.crest;
   const tower = v.tower;
   const ability = v.ability;
   return {
-    name: typeof v.name === "string" ? sanitizePlayerName(v.name.slice(0, MAX_NAME_INPUT)) : "",
-    crest: typeof crest === "number" && Number.isInteger(crest) && crest >= 0 && crest < CREST_COUNT ? crest : 0,
+    nick: cleanNick(v.nick),
+    crest: cleanCrest(v.crest),
     tower: typeof tower === "string" && (TOWER_TROOP_IDS as string[]).includes(tower) ? (tower as TowerTroopId) : TOWER_TROOP_IDS[0],
     ability: typeof ability === "string" && (ABILITY_IDS as string[]).includes(ability) ? (ability as AbilityId) : null,
   };
+}
+
+/**
+ * A knock from the relay: its id (1..MAX_KNOCK_ID; null means the message
+ * is broken and is dropped) and who waits, nickname and crest only, or null
+ * when the relay names nobody.
+ */
+export function cleanKnock(id: unknown, guest: unknown): { id: number; guest: Visitor | null } | null {
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 1 || id > MAX_KNOCK_ID) return null;
+  return { id, guest: isObj(guest) ? { nick: cleanNick(guest.nick), crest: cleanCrest(guest.crest) } : null };
 }
 
 /** A room code from the relay, upper-cased, or null when it is not one. */

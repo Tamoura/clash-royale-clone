@@ -11,8 +11,9 @@ import { formatInt } from "../ui/i18n";
 import { seasonLine } from "../ui/screens/profile";
 import profileSource from "../ui/screens/profile.ts?raw";
 import { GLYPHS, glyphFace, paintGlyphs } from "./scene/fx/glyphs";
-import { hpPlateLabel, levelBadgeLabel, makeLevelBadge, updateHpText } from "./scene/views/troops";
-import type { HpText } from "./scene/common";
+import { hpPlateLabel, levelBadgeLabel, makeLevelBadge } from "./scene/views/troops";
+import { TowerHpLayer } from "./towerHp";
+import { installFakeDom } from "../ui/fakeDom.testkit";
 import { ARABIC } from "./theme";
 
 const LATIN_DIGIT = /[0-9]/;
@@ -52,12 +53,18 @@ describe("Golden Age digits", () => {
     expect(hpPlateLabel(2534, false)).toBe("2534");
   });
 
-  it("the HP plate paints Arabic-Indic digits only", () => {
-    const { ctx, texts } = recordingContext();
-    const t = { ctx, tex: { needsUpdate: false }, last: -1 } as unknown as HpText;
-    updateHpText(t, 2533.2); // rounds up, like the bar
-    expect(texts.length).toBeGreaterThan(0);
-    for (const s of texts) expect(s).toBe("٢٥٣٤");
+  it("the HP plate shows Arabic-Indic digits only", () => {
+    // The number now lives on a plate over the canvas (towerHp.ts), no longer painted into the board.
+    const doc = installFakeDom();
+    try {
+      const parent = doc.createElement("div") as unknown as HTMLElement;
+      const layer = new TowerHpLayer(parent);
+      layer.update([{ id: 1, x: 100, top: 50, mid: 53, left: 60, right: 130, value: 2533.2 }]); // rounds up, like the bar
+      expect(layer.label(1)).toBe("٢٥٣٤");
+      expect(layer.label(1)).not.toMatch(LATIN_DIGIT);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("the level shield uses the same digits as the plate beside it", () => {

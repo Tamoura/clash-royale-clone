@@ -53,7 +53,7 @@
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.35);
   color: var(--on-surface, #fff);
-  font-size: 26px;
+  font-size: 26px; /* art: not text */
   line-height: 1;
   cursor: pointer;
 }
@@ -132,10 +132,62 @@
   from { opacity: 0; transform: translateY(24px) scale(0.92); }
   to { opacity: 1; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .nc-backdrop, .nc-sheet { animation: none; }
+/* ── A new thing's own moment (src/ui/unlockMoments.ts): a big picture,
+      "New: Challenges!", one line, Show me and Later. ── */
+.um-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: var(--scrim, rgba(4, 8, 18, 0.66));
+  animation: nc-fade var(--dur-med, 200ms) var(--ease-out, ease-out) both;
 }
-.nc-calm, .nc-calm .nc-sheet { animation: none; }
+.um-card {
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-4) var(--sp-4);
+  border: 3px solid var(--cr-gold-border, #e8b84b);
+  border-radius: var(--r-lg, 18px);
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent, #ffd23f) 22%, transparent), transparent 70%),
+    var(--surface-1, #14203a);
+  color: var(--on-surface, #fff);
+  text-align: center;
+  box-shadow: var(--elev-3, 0 12px 32px rgba(0, 0, 0, 0.5));
+  animation: nc-pop var(--dur-slow, 320ms) var(--ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+.um-pic {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 0 0 3px var(--accent, #ffd23f);
+}
+.um-pic .ui-icon { width: 64px; height: 64px; }
+.um-title {
+  margin: 0;
+  font-size: var(--fs-xl, 26px);
+  line-height: var(--lh-xl, 1.2);
+  color: var(--cr-text-gold, #ffd23f);
+  text-shadow: var(--cr-outline, 0 2px 0 #1a1030);
+}
+.um-line { margin: 0; font-size: var(--fs-lg, 20px); line-height: var(--lh-md, 1.45); }
+.um-actions { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; margin-top: var(--sp-2); }
+.um-actions .ui-btn { width: 100%; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-backdrop, .nc-sheet, .um-backdrop, .um-card { animation: none; }
+}
+.nc-calm, .nc-calm .nc-sheet, .nc-calm .um-card { animation: none; }
 
 /* ── Challenges screen: the card-trial rows ── */
 .v2-challenge-section {

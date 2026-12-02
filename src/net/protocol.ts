@@ -14,6 +14,16 @@ import type { InputFrame } from "./lockstep";
  */
 export const PROTOCOL_VERSION = 3;
 
+/*
+ * Nicknames and "Let them in?" changed how two players meet, not what a
+ * match computes, so PROTOCOL_VERSION stays 3 (it moves with SIM_VERSION,
+ * and src/game/golden.test.ts pins both). Pages from before that change are
+ * still turned away: every one of them sends a loadout with a typed `name`,
+ * and the relay answers such a handshake `update-required` (validate.ts),
+ * the same update path a wrong `v` takes. Paired with a current page, an
+ * old one would show the wrong name and skip the host's question.
+ */
+
 /** Host drives the canonical `player` side; guest drives `enemy`. */
 export type Role = "host" | "guest";
 
@@ -29,10 +39,14 @@ export interface MatchMode {
   seed?: number;
 }
 
-/** Who a player is and how their side is set up for the match. */
+/**
+ * Who a player is and how their side is set up for the match. There is no
+ * name: the typed Profile name never leaves the tablet. Each tablet shows
+ * `nick` in its own words (src/net/nicknames.ts).
+ */
 export interface Loadout {
-  /** Display name, already sanitised (letters, digits, space, _ and -; max 12). */
-  name: string;
+  /** Nickname id, 0..NICK_COUNT-1 (src/net/nicknames.ts). */
+  nick: number;
   /** Crest index, 0..11. */
   crest: number;
   tower: TowerTroopId;
@@ -49,13 +63,25 @@ export type ErrorReason =
   | "rate-limited"
   | "server-restart"
   | "resume-failed"
-  | "quick-disabled";
+  | "quick-disabled"
+  /** The player who made the room said "Not now" (only the guest hears it). */
+  | "not-now"
+  /** The room closed while the guest waited to be let in. */
+  | "room-closed";
+
+/** What the host is shown about someone waiting at the door: nickname and crest only. */
+export interface Visitor {
+  nick: number;
+  crest: number;
+}
 
 /** Messages a client sends to the relay. */
 export type ClientMsg =
   | { t: "create"; v?: number; deck: CardId[]; mode: MatchMode; loadout?: Loadout }
   | { t: "join"; v?: number; code: string; deck: CardId[]; loadout?: Loadout }
   | { t: "quick"; v?: number; deck: CardId[]; loadout: Loadout; mode: MatchMode }
+  /** The host's answer to the knock with this `id`: let them in, or not now. */
+  | { t: "let-in"; id: number; yes: boolean }
   | { t: "cancel" }
   | { t: "frame"; v?: number; frame: InputFrame }
   | { t: "sync"; v?: number; tick: number; checksum: number }
@@ -89,6 +115,12 @@ export interface StartMsg {
 /** Messages the relay sends to a client. */
 export type ServerMsg =
   | { t: "created"; code: string; token: string }
+  /** To the host: someone typed the code and waits to be let in (`id` names this knock). */
+  | { t: "knock"; id: number; guest: Visitor | null }
+  /** To the host: they left before an answer; the room is free again. */
+  | { t: "knock-gone" }
+  /** To the guest: the room exists and its host is being asked. */
+  | { t: "knock-wait" }
   | StartMsg
   | { t: "queued"; position: number }
   | { t: "frame"; frame: InputFrame }

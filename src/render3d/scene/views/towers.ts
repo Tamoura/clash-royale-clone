@@ -60,7 +60,7 @@ import {
   type PlateSpot,
   type TowerEdition,
 } from "./towerStyles";
-import { onionDome } from "../arena/build";
+import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
@@ -70,14 +70,13 @@ import { attackSwing, isFrozen } from "./animate";
 import {
   collectFlashMats,
   makeHpBar,
-  makeHpText,
   makeLevelBadge,
   makeZzzSprite,
   setHpFillColor,
   teamSide,
   unitHpColor,
-  updateHpText,
 } from "./troops";
+import { segmentStops, towerPlateKind, type HpNumberSpot, type PlateKind, type PxBox } from "../../towerHp";
 
 /** The colours a crown tower wears, by the team the viewer sees it on. */
 export interface TowerTeamColors {
@@ -271,10 +270,15 @@ interface TowerRig {
   camSide: number;
   /** Sim side "player" towers sit at the bottom for the host. */
   far: boolean;
-  /** HP plate, number and sleep bubble: hidden once the tower falls. */
+  /** HP plate and sleep bubble: hidden once the tower falls. */
   plate: THREE.Object3D[];
   bar: THREE.Group;
-  text: THREE.Sprite;
+  /** The bar's height (local units). */
+  barH: number;
+  /** A number over the bar (towerHp.ts draws it over the canvas), or a segmented bar alone. */
+  kind: PlateKind;
+  /** Health as the number shows it (rounded up). */
+  hp: number;
   /** Silhouette extremes (screen-up, local units) for the plate maths. */
   top: number;
   foot: number;
@@ -301,6 +305,40 @@ const rigs = new WeakMap<THREE.Object3D, TowerRig>();
 export const PLATE_HALF = 0.3;
 /** How far in front of the tower (toward the camera) the plate floats, local units. */
 const PLATE_LIFT = 6;
+/** A plate's bar height (local units). */
+const PLATE_BAR_H = 0.36;
+/** A far side tower's thicker, segmented bar (local units): still inside the plate's half-height. */
+export const SEGMENT_BAR_H = 0.5;
+/** A segment tick's width (local units). */
+const TICK_W = 0.07;
+/** The ticks: the bar trough's ink, so a segment reads as a gap. */
+const TICK_COLOR = 0x10141c;
+
+/**
+ * The dark ticks that cut a bar into segments (towerHp.ts HP_SEGMENTS), in
+ * one mesh: they sit over the fill, at fixed places along the trough, so
+ * the fill drains past them and a child counts what is left.
+ */
+export function segmentTicks(width: number, height: number): THREE.Mesh {
+  const span = width - 0.06; // the fill's full width (makeHpBar)
+  const h = height * 0.7;
+  const stops = segmentStops();
+  const pos = new Float32Array(stops.length * 12);
+  const idx: number[] = [];
+  stops.forEach((f, i) => {
+    const x = -span / 2 + span * f;
+    const q = [x - TICK_W / 2, -h / 2, x + TICK_W / 2, -h / 2, x + TICK_W / 2, h / 2, x - TICK_W / 2, h / 2];
+    for (let k = 0; k < 4; k++) pos.set([q[k * 2], q[k * 2 + 1], 0], i * 12 + k * 3);
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const ticks = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: TICK_COLOR }));
+  ticks.name = "segmentTicks";
+  ticks.position.z = 0.02; // over the fill and its gloss
+  return ticks;
+}
 
 export function buildTowerMesh(e: Entity): EntityView {
   const root = new THREE.Group();
@@ -326,7 +364,7 @@ export function buildTowerMesh(e: Entity): EntityView {
     gun: king || e.towerTroop === "cannoneer",
     flair: towerFlair(TOWER_FLAIR),
     style,
-    dome: onionDome,
+    dome: towerDome,
     crewHeight: crew.height,
   });
   root.add(keep.mesh);
@@ -367,11 +405,17 @@ export function buildTowerMesh(e: Entity): EntityView {
     plate.push(zzz);
   }
 
-  // HP plate: a chunky pill with the HP number inside and a level shield
-  // riding its left end. Placed every frame (placePlate).
+  // HP plate: a chunky pill with a level shield riding its left end, placed
+  // every frame (placePlate). Kings and your own side towers carry their
+  // number over it, on a plate of its own over the canvas (towerHp.ts); the
+  // far side towers, with less room, a thicker bar cut into segments.
+  const far = e.side !== viewSide;
+  const kind = towerPlateKind(king, far);
   const barWidth = king ? 2.8 : 2.3;
-  const bar = makeHpBar(barWidth, colors.hp, 0, 0.36);
+  const barH = kind === "segments" ? SEGMENT_BAR_H : PLATE_BAR_H;
+  const bar = makeHpBar(barWidth, colors.hp, 0, barH);
   bar.group.userData.noBatch = true;
+  if (kind === "segments") bar.group.add(segmentTicks(barWidth, barH));
   root.add(bar.group);
   view.hpGroup = bar.group;
   view.hpFill = bar.fill;
@@ -379,11 +423,7 @@ export function buildTowerMesh(e: Entity): EntityView {
   badge.scale.set(0.7, 0.7, 1);
   badge.position.set(-barWidth / 2 - 0.12, 0, 0.06);
   bar.group.add(badge);
-  const hpText = makeHpText(0);
-  hpText.sprite.scale.set(1.75, 0.64, 1);
-  root.add(hpText.sprite);
-  view.hpText = hpText.text;
-  plate.push(bar.group, hpText.sprite);
+  plate.push(bar.group);
 
   view.flashMats = collectFlashMats(root);
   view.lastHp = e.hp;
@@ -399,7 +439,6 @@ export function buildTowerMesh(e: Entity): EntityView {
   top = Math.max(top, screenUp(keep.crew.y + crew.height, keep.crew.z, camSide));
   let foot = Infinity;
   for (const p of keep.feet) foot = Math.min(foot, screenUp(p.y, p.z, camSide));
-  const far = e.side !== viewSide;
 
   const rig: TowerRig = {
     id: e.id,
@@ -412,7 +451,9 @@ export function buildTowerMesh(e: Entity): EntityView {
     far,
     plate,
     bar: bar.group,
-    text: hpText.sprite,
+    barH,
+    kind,
+    hp: Math.max(0, Math.ceil(e.hp)),
     top,
     foot,
     spot: null,
@@ -440,6 +481,84 @@ export function towerKeepUniforms(view: EntityView): KeepUniforms | null {
   return rigs.get(view.root)?.keep.uniforms ?? null;
 }
 
+const SPOT = new THREE.Vector3();
+/** The level shield's reach past a bar's left end (local units: it is 0.7 across, 0.12 out). */
+export const SHIELD_REACH = 0.47;
+
+/** Project a point of a bar group (its local units) to CSS px on a `w` x `h` canvas. */
+function barPoint(bar: THREE.Object3D, camera: THREE.Camera, x: number, y: number, w: number, h: number): THREE.Vector3 {
+  bar.localToWorld(SPOT.set(x, y, 0)).project(camera);
+  return SPOT.set(((SPOT.x + 1) / 2) * w, ((1 - SPOT.y) / 2) * h, 0);
+}
+
+/**
+ * Where each tower number goes this frame (towerHp.ts): every standing
+ * tower's bar that carries one among `views`, in CSS px from the top left
+ * of a `w` x `h` canvas seen by `camera` (its centre line, top, middle and
+ * ends, shield included), with the health it shows. Call it after the
+ * frame's render, so the bars and the camera are where that frame drew
+ * them. Reuses `out` and its entries.
+ */
+export function towerHpSpots(views: Iterable<EntityView>, camera: THREE.Camera, w: number, h: number, out: HpNumberSpot[] = []): HpNumberSpot[] {
+  let n = 0;
+  for (const view of views) {
+    const rig = rigs.get(view.root);
+    // A tower at 0 is falling: its plate goes with it rather than read 0 for a frame.
+    if (!rig || rig.kind !== "number" || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
+    const half = (rig.bar.userData.barW as number) / 2;
+    const s = out[n] ?? (out[n] = { id: 0, x: 0, top: 0, mid: 0, left: 0, right: 0, value: 0 });
+    n++;
+    s.id = rig.id;
+    s.value = rig.hp;
+    const c = barPoint(rig.bar, camera, 0, 0, w, h);
+    s.x = c.x;
+    s.mid = c.y;
+    s.top = barPoint(rig.bar, camera, 0, rig.barH / 2, w, h).y;
+    // The shield sits at the bar's local left; the guest's bar is turned, so take the ends as they land.
+    const a = barPoint(rig.bar, camera, -half - SHIELD_REACH, 0, w, h).x;
+    const b = barPoint(rig.bar, camera, half, 0, w, h).x;
+    s.left = Math.min(a, b);
+    s.right = Math.max(a, b);
+  }
+  out.length = n;
+  return out;
+}
+
+/**
+ * Every standing tower's bar on screen, both kinds (the far side towers'
+ * segmented bars too), level shield included, as boxes in CSS px from the
+ * top left of a `w` x `h` canvas seen by `camera`. What the phase chip
+ * keeps clear of (render3d/chipFit.ts). Reuses `out` and its entries.
+ */
+export function towerBarBoxes(views: Iterable<EntityView>, camera: THREE.Camera, w: number, h: number, out: PxBox[] = []): PxBox[] {
+  let n = 0;
+  for (const view of views) {
+    const rig = rigs.get(view.root);
+    if (!rig || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
+    const half = (rig.bar.userData.barW as number) / 2;
+    const box = out[n] ?? (out[n] = { x0: 0, x1: 0, y0: 0, y1: 0 });
+    n++;
+    box.x0 = box.y0 = Infinity;
+    box.x1 = box.y1 = -Infinity;
+    for (const x of [-half - SHIELD_REACH, half]) {
+      for (const y of [-rig.barH / 2, rig.barH / 2]) {
+        const p = barPoint(rig.bar, camera, x, y, w, h);
+        box.x0 = Math.min(box.x0, p.x);
+        box.x1 = Math.max(box.x1, p.x);
+        box.y0 = Math.min(box.y0, p.y);
+        box.y1 = Math.max(box.y1, p.y);
+      }
+    }
+  }
+  out.length = n;
+  return out;
+}
+
+/** What a tower's plate shows (tests and tools): a number over the bar, or a segmented bar. */
+export function towerPlateKindOf(view: EntityView): PlateKind | null {
+  return rigs.get(view.root)?.kind ?? null;
+}
+
 /** Put the plate's centre at screen-up `spot.s`, floated toward the camera so nothing hides it. */
 function placePlate(rig: TowerRig, spot: PlateSpot): void {
   rig.spot = spot;
@@ -447,11 +566,10 @@ function placePlate(rig: TowerRig, spot: PlateSpot): void {
   const y = y0 + PLATE_LIFT * UP_Z;
   const z = PLATE_LIFT * UP_Y * rig.camSide;
   rig.bar.position.set(0, y, z);
-  // Damage numbers start at the plate (animate.ts): the height over the
-  // tower's foot at which the floated plate shows on screen, world units.
+  // Damage numbers start at the plate (animate.ts), then step aside off it
+  // (fx/glyphs.ts): the height over the tower's foot at which the floated
+  // plate shows on screen, world units.
   rig.bar.userData.popupY = y0 * TOWER_SCALE;
-  // The number sits just in front of the bar as the camera sees it.
-  rig.text.position.set(0, y + 0.2 * UP_Z, z + 0.2 * UP_Y * rig.camSide);
 }
 
 const V = new THREE.Vector3();
@@ -550,9 +668,9 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
       );
     }
     updatePlate(b, rig, view.root);
+    rig.hp = Math.max(0, Math.ceil(e.hp));
   }
 
-  if (view.hpText) updateHpText(view.hpText, e.hp);
   if (view.zzz) view.zzz.visible = !e.active;
 
   // Wounded crown towers visibly degrade (see the file header); masonry

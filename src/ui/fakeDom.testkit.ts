@@ -366,6 +366,12 @@ export class FakeDocument extends FakeNode {
   createElementNS(_ns: string, tag: string): FakeElement {
     return new FakeElement(tag, this);
   }
+  /** A text node: a "#text" element no selector matches (as append("text") makes). */
+  createTextNode(text: string): FakeElement {
+    const t = new FakeElement("#text", this);
+    t.textContent = text;
+    return t;
+  }
   querySelector(sel: string): FakeElement | null {
     return this.documentElement.matches(sel) ? this.documentElement : this.documentElement.querySelector(sel);
   }

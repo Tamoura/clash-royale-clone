@@ -2,6 +2,8 @@
  * Edition gate (first visit): two painted cards — Classic and Golden Age —
  * each with a crest, a skyline and a bilingual title and tagline, and one
  * Continue button. Arabic-language browsers start on the Islamic card.
+ * The Golden Age card shows a palace gate under the floor's ten-fold
+ * rosette: no crescent, star or minaret (src/ui/ornaments.test.ts).
  *
  * Picking reloads the page into the chosen edition; a session flag keeps
  * the #boot splash up until the new page has drawn its first frame, so the
@@ -12,6 +14,7 @@ import { on } from "../../app/hooks";
 import { saveMode, type GameMode as GameVariant } from "../../launcher/mode";
 import { cleanCode } from "../../match/online";
 import { button } from "../components";
+import { isArabicLanguage, tabletLanguage } from "../i18n";
 import { icon } from "../icons";
 import { applyMotion } from "./frame";
 
@@ -71,7 +74,76 @@ function starPath(cx: number, cy: number, outer: number, inner: number, points: 
   return `${d}Z`;
 }
 
+/**
+ * Ten kite petals round (cx, cy), one between each pair of star points:
+ * the floor rosette's petal ring (arena/build.ts rosetteShapes), as one path.
+ */
+function petalRing(cx: number, cy: number, r0: number, r1: number, shoulder: number): string {
+  let d = "";
+  const at = (r: number, a: number): string => `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
+  const rm = (r0 + r1) / 2;
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + Math.PI / 10 + (i * Math.PI) / 5;
+    d += `M${at(r0, a)}L${at(rm, a - shoulder)}L${at(r1, a)}L${at(rm, a + shoulder)}Z`;
+  }
+  return d;
+}
+
+/**
+ * A wall top with merlons from x0 to x1 at height y (merlons w wide, gap
+ * apart, h tall), closed down to the ground of a 90-high view box.
+ */
+function crenellated(x0: number, x1: number, y: number, w: number, gap: number, h: number): string {
+  let d = `M${x0} 90V${y}`;
+  const n = Math.max(1, Math.floor((x1 - x0 + gap) / (w + gap)));
+  const pad = (x1 - x0 - (n * w + (n - 1) * gap)) / 2;
+  let x = x0 + pad;
+  d += `H${x}`;
+  for (let i = 0; i < n; i++) {
+    d += `V${y - h}H${x + w}V${y}`;
+    x += w + gap;
+    if (i < n - 1) d += `H${x}`;
+  }
+  return `${d}H${x1}V90Z`;
+}
+
+/** A squat round tower (left edge x, w wide, body top y) under an onion dome with a brass ball. */
+function domedTower(x: number, w: number, y: number): { body: string; ball: string } {
+  const c = x + w / 2;
+  const top = y - w * 1.05;
+  const body =
+    `M${x} 90V${y}h${w}V90Z` +
+    `M${x - 1.5} ${y + 0.5}h${w + 3}v-2.5h${-(w + 3)}z` +
+    `M${x + 1} ${y - 2}C${x - 1} ${y - w * 0.55} ${c - w * 0.18} ${y - w * 0.8} ${c} ${top}` +
+    `C${c + w * 0.18} ${y - w * 0.8} ${x + w + 1} ${y - w * 0.55} ${x + w - 1} ${y - 2}Z`;
+  return { body, ball: `<circle cx="${c}" cy="${(top - 1.8).toFixed(2)}" r="1.8"/>` };
+}
+
 const INK = 'stroke="#1a1030" stroke-width="2.4" stroke-linejoin="round"';
+
+/** The Golden Age palace gate: battlements, two domed towers, a horseshoe-arch gate, brass tops. */
+function palaceGate(): string {
+  const left = domedTower(13, 20, 50);
+  const right = domedTower(87, 20, 50);
+  const silhouette =
+    crenellated(0, 16, 68, 3.5, 2.5, 3) +
+    crenellated(104, 120, 68, 3.5, 2.5, 3) +
+    crenellated(30, 90, 62, 4, 3, 3.5) +
+    crenellated(42, 78, 50, 4.5, 3, 4) +
+    left.body +
+    right.body;
+  return (
+    `<svg class="v2-skyline" viewBox="0 0 120 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">` +
+    `<path fill="#05303a" d="${silhouette}"/>` +
+    // The gate's alfiz frame, a gold band under the battlements, and the brass balls.
+    `<path fill="none" stroke="#e8c060" stroke-width="1.3" d="M49.5 90V65.5h21V90M42 53h36"/>` +
+    `<g fill="#e8c060">${left.ball}${right.ball}</g>` +
+    // Openings: the horseshoe gate, horseshoe windows on the towers, slits on the gatehouse.
+    `<path fill="#021c24" d="M54 90V79A7 7 0 1 1 66 79V90z` +
+    `M20.5 68v-4a2.5 2.5 0 1 1 5 0v4zM94.5 68v-4a2.5 2.5 0 1 1 5 0v4zM44.5 56h2v5h-2zM73.5 56h2v5h-2z"/>` +
+    `</svg>`
+  );
+}
 
 const CREST: Record<GameVariant, string> = {
   clash:
@@ -84,13 +156,16 @@ const CREST: Record<GameVariant, string> = {
     `<circle fill="#e8413b" cx="32" cy="47" r="2"/><circle fill="#fff6c9" cx="20" cy="25" r="2"/>` +
     `<circle fill="#fff6c9" cx="32" cy="19.5" r="2"/><circle fill="#fff6c9" cx="44" cy="25" r="2"/>` +
     `</svg>`,
+  // The floor's ten-fold rosette (geometry, not a sign): a gold ten-point
+  // star round a teal disc, a ring of petals, and a small star at the heart.
   islamic:
     `<svg class="v2-crest" viewBox="0 0 64 72" aria-hidden="true">` +
-    `<path ${INK} fill="#e0b54a" d="${starPath(32, 36, 30, 23.5, 8, -Math.PI / 2 + Math.PI / 8)}"/>` +
-    `<circle fill="#0e7c84" cx="32" cy="36" r="19"/>` +
-    `<circle fill="none" stroke="#e8c060" stroke-width="1.4" stroke-dasharray="2 2.6" cx="32" cy="36" r="16"/>` +
-    `<path ${INK} fill="#ffe08a" d="M37.5 24.5a12.5 12.5 0 1 0 0 23 10 10 0 1 1 0-23z"/>` +
-    `<path fill="#ffe08a" stroke="#1a1030" stroke-width="1.2" stroke-linejoin="round" d="${starPath(40, 36, 5.6, 2.4, 5)}"/>` +
+    `<path ${INK} fill="#e0b54a" d="${starPath(32, 36, 30, 24.5, 10)}"/>` +
+    `<circle fill="#0e7c84" cx="32" cy="36" r="20"/>` +
+    `<circle fill="none" stroke="#e8c060" stroke-width="1.4" stroke-dasharray="2 2.6" cx="32" cy="36" r="18"/>` +
+    `<path fill="#ffe08a" stroke="#1a1030" stroke-width="1" stroke-linejoin="round" d="${petalRing(32, 36, 9.5, 16, 0.2)}"/>` +
+    `<path ${INK} fill="#ffe08a" d="${starPath(32, 36, 9.5, 5.6, 10)}"/>` +
+    `<circle fill="#0e7c84" cx="32" cy="36" r="2.6"/>` +
     `</svg>`,
 };
 
@@ -101,12 +176,7 @@ const SKYLINE: Record<GameVariant, string> = {
     `<path fill="#0b142e" d="M52 90V78a8 8 0 0 1 16 0v12zM10 48h4v6h-4zM106 48h4v6h-4zM58 38h4v7h-4z"/>` +
     `<path fill="none" stroke="#16244a" stroke-width="1.6" d="M60 17V4"/><path fill="#e8413b" d="M61 4l10 3.5-10 3.5z"/>` +
     `</svg>`,
-  islamic:
-    `<svg class="v2-skyline" viewBox="0 0 120 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true">` +
-    `<path fill="#05303a" d="M0 90V80h8V36H6l6-14 6 14h-2v44h14V62h4c0-18 12-30 26-40 14 10 26 22 26 40h4v18h14V36h-2l6-14 6 14h-2v44h8v10z"/>` +
-    `<path fill="#e8c060" d="M62 11a4 4 0 1 0 0 6.5 3.2 3.2 0 1 1 0-6.5z"/>` +
-    `<path fill="#021c24" d="M54 90V78a6 6 0 0 1 12 0v12zM38 90v-9a3 3 0 0 1 6 0v9zM76 90v-9a3 3 0 0 1 6 0v9zM10.5 44h3v5h-3zM106.5 44h3v5h-3z"/>` +
-    `</svg>`,
+  islamic: palaceGate(),
 };
 
 export interface EditionCopy {
@@ -127,18 +197,23 @@ export const EDITION_COPY: Record<GameVariant, EditionCopy> = {
   islamic: {
     en: "Golden Age",
     ar: "العصر الذهبي",
-    // The towers still wear crescent finials on their domes (architecture,
-    // not the floor), so the line stays true.
-    tagEn: "Faris riders, camels and crescent towers",
-    tagAr: "فرسان وجِمال وأبراج الهلال",
+    // The towers' domes carry brass tops (nothing sacred is smashed in
+    // play), so the line names the domes.
+    tagEn: "Faris riders, camels and domed towers",
+    tagAr: "فرسان وجِمال وأبراج القباب",
   },
 };
+
+/** The art panel's SVG markup (skyline, then crest) for an edition. */
+export function editionArtMarkup(v: GameVariant): string {
+  return SKYLINE[v] + CREST[v];
+}
 
 /** The painted art panel (sky, skyline, crest) for an edition. */
 export function editionArt(v: GameVariant): HTMLElement {
   const art = document.createElement("div");
   art.className = `v2-edition-art v2-edition-art--${v}`;
-  art.innerHTML = SKYLINE[v] + CREST[v];
+  art.innerHTML = editionArtMarkup(v);
   return art;
 }
 
@@ -175,11 +250,21 @@ function editionCard(v: GameVariant, selected: boolean, onPick: () => void): HTM
 }
 
 function preferredEdition(): GameVariant {
-  try {
-    return (navigator.language || "").toLowerCase().startsWith("ar") ? "islamic" : "clash";
-  } catch {
-    return "clash";
-  }
+  return isArabicLanguage(tabletLanguage()) ? "islamic" : "clash";
+}
+
+/**
+ * Which language leads on the first screen: Arabic, first and at least as
+ * large, on an Arabic tablet or while the Golden Age card is picked;
+ * English otherwise.
+ */
+export function gateLead(lang: string, choice: GameVariant): "ar" | "en" {
+  return isArabicLanguage(lang) || choice === "islamic" ? "ar" : "en";
+}
+
+/** The Continue button's words, the leading language first. */
+export function gateCtaLabel(lead: "ar" | "en"): string {
+  return lead === "ar" ? "متابعة · Continue" : "Continue · متابعة";
 }
 
 /** The friend's room code a ?join= invite carries (null: none, or malformed). */
@@ -230,6 +315,8 @@ export function buildEditionGate(ctx: AppCtx): void {
   gate.appendChild(head);
 
   let choice: GameVariant = preferredEdition();
+  const lang = tabletLanguage();
+  gate.dataset.lead = gateLead(lang, choice);
   const group = document.createElement("div");
   group.className = "v2-gate-cards";
   group.setAttribute("role", "radiogroup");
@@ -241,6 +328,10 @@ export function buildEditionGate(ctx: AppCtx): void {
         const on = c.dataset.edition === v;
         c.setAttribute("aria-checked", String(on));
       }
+      const lead = gateLead(lang, choice);
+      gate.dataset.lead = lead;
+      const label = cta.querySelector(".ui-btn__label");
+      if (label) label.textContent = gateCtaLabel(lead);
     }),
   );
   group.append(...cards);
@@ -256,7 +347,7 @@ export function buildEditionGate(ctx: AppCtx): void {
   const cta = button({
     variant: "cta",
     size: "lg",
-    label: "Continue · متابعة",
+    label: gateCtaLabel(gate.dataset.lead === "ar" ? "ar" : "en"),
     onClick: () => {
       cta.disabled = true;
       switchEdition(choice);

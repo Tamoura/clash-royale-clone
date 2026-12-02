@@ -4,6 +4,7 @@ import { getCard, type CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
 import { getPrefs, onPrefs, setPrefs, type Prefs } from "../ui/prefs";
 import {
+  FINAL_LAYER,
   HUSH_LEVEL,
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
@@ -13,6 +14,7 @@ import {
   TRACKS,
   compileTrack,
   dueSteps,
+  finalLayerNote,
   hushedLayers,
   layersAt,
   lookaheadFor,
@@ -26,6 +28,7 @@ import {
   type Note,
   type TrackId,
 } from "./music";
+import { PHASE_SOUNDS, type PhaseSoundId } from "./phaseSounds";
 
 export type { Intensity, MusicId } from "./music";
 
@@ -59,6 +62,9 @@ export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): 
     sfx: p.sfx * SFX_LEVEL,
   };
 }
+
+/** The full-Sparks drip plays at most this often (ms). */
+export const FULL_BAR_CUE_MS = 10_000;
 
 /** Music ducks this many decibels under stings and results. */
 export const DUCK_DB = -8;
@@ -260,6 +266,10 @@ export class SoundEngine {
   /** Drum strokes booked by the music scheduler (a test/debug counter). */
   drumHits = 0;
   private hushOn = false;
+  /** The final ten seconds' ostinato is playing (setFinalSeconds). */
+  private finalOn = false;
+  /** Seconds the next result jingle waits (the time-up stroke sounds first). */
+  private jingleDelay = 0;
 
   constructor(opts: { edition?: Edition } = {}) {
     this.edition = opts.edition ?? (ARABIC ? "arabic" : "classic");
@@ -449,6 +459,20 @@ export class SoundEngine {
     this.intensity = level;
   }
 
+  /** True while the final ten seconds' ostinato plays over the battle track. */
+  get finalSeconds(): boolean {
+    return this.finalOn;
+  }
+
+  /**
+   * The last ten seconds of the clock (music.ts FINAL_LAYER): a gentle
+   * plucked ostinato joins the battle track from its next step, and leaves
+   * when the clock is no longer in its last seconds.
+   */
+  setFinalSeconds(on: boolean): void {
+    this.finalOn = on;
+  }
+
   /** True while the battle track plays only its quiet bed (see setHushed). */
   get hushed(): boolean {
     return this.hushOn;
@@ -555,6 +579,10 @@ export class SoundEngine {
     if (ev.hat && layers.hats) {
       if (ev.hat !== "+") this.hat(t, 1, out);
       if (ev.hat !== "x") this.hat(t + sec / 2, 0.7, out);
+    }
+    if (this.finalOn) {
+      const n = finalLayerNote(def, this.edition, step);
+      if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
     }
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
@@ -1171,16 +1199,90 @@ export class SoundEngine {
     this.duckFor(0.6 + count * 0.12);
   }
 
-  /** Flat denial buzz for an invalid play. */
-  error(): void {
-    if (this.throttled("error", 200)) return;
-    this.tone(160, 0.12, { type: "square", slideTo: 110, vol: 0.12 });
-    this.tone(120, 0.14, { type: "sawtooth", slideTo: 90, vol: 0.09, delay: 0.02 });
+  /**
+   * A match phase begins (phaseSounds.ts): the last minute's light, bright
+   * run, or overtime's drum roll into a low horn call (with the crowd's
+   * claps in the Golden Age). Each in the edition's own instruments.
+   */
+  phaseCall(kind: "double" | "overtime"): void {
+    this.playPhaseSound(kind);
   }
 
-  /** Soft drip when elixir sits at max and starts leaking. */
+  /**
+   * The clock ran out and the match is over (not into overtime): one soft
+   * low stroke under a calm fifth. The result jingle that follows waits for it.
+   */
+  timeUp(): void {
+    this.playPhaseSound("timeUp");
+    this.jingleDelay = 0.55;
+  }
+
+  private playPhaseSound(id: PhaseSoundId): void {
+    const ctx = this.ensure();
+    const out = this.sfxBus;
+    if (!ctx || !out || this.sfxOff()) return;
+    const s = PHASE_SOUNDS[id][this.edition];
+    const arabic = this.edition === "arabic";
+    const t0 = ctx.currentTime + 0.03;
+    if (s.roll) {
+      const v = LAYER.drum * s.roll.level;
+      if (arabic) this.rollSkin(t0, s.roll.len, s.roll.strokes, v, 360, 240, out);
+      else this.rollNoise(t0, s.roll.len, s.roll.strokes, v, 2000, 0.7, out);
+    }
+    if (s.boom) this.drum(arabic ? "U" : "B", t0 + s.boom.at, out, s.boom.level, 0.25);
+    for (const n of s.notes) {
+      if (n.voice === "bell") this.toneAt(t0 + n.at, n.freq, n.dur, { type: "triangle", vol: n.level, out, attack: 0.005 });
+      else this.voice(n.voice, n.freq, t0 + n.at, n.dur, n.level, out);
+    }
+    for (const t of s.jingles ?? []) this.hat(t0 + t, 1.6, out);
+    for (const t of s.claps ?? []) this.clap(t0 + t, out);
+    this.duckFor(s.duck);
+  }
+
+  /** One hand clap: two quick bursts of filtered noise. */
+  private clap(t: number, out: AudioNode): void {
+    this.noiseAt(t, 0.03, { vol: 0.13, type: "bandpass", freq: 1400, q: 0.9, out });
+    this.noiseAt(t + 0.012, 0.05, { vol: 0.09, type: "bandpass", freq: 1900, q: 1.1, out });
+  }
+
+  // ---- "Not yet": three soft cues, one per reason a play waits -------------
+  // Each says why while the kid watches the board, and none is a buzzer:
+  // only sine and triangle waves, short and low, and every cue has a part
+  // inside a phone speaker's range (about 250 Hz up), so it is heard there.
+
+  /** Not enough Sparks yet: a low, soft two-note "not yet" (the Sparks bar pulses with it). */
+  notEnoughSparks(): void {
+    if (this.throttled("not-yet", 220)) return;
+    this.tone(392, 0.1, { type: "triangle", vol: 0.1 });
+    this.tone(330, 0.14, { type: "triangle", vol: 0.09, delay: 0.11 });
+  }
+
+  /** Can't place here: a soft thud (the spot flashes red with it). */
+  cantPlaceHere(): void {
+    if (this.throttled("not-here", 220)) return;
+    this.tone(260, 0.11, { type: "sine", slideTo: 170, vol: 0.13 });
+    this.tone(300, 0.07, { type: "triangle", slideTo: 260, vol: 0.05 });
+    this.noise(0.06, { vol: 0.05, type: "bandpass", filterFreq: 500, q: 1.4 });
+  }
+
+  /** The King is not ready yet: a gentle wooden tick (the KING ring shakes with it). */
+  kingNotReady(): void {
+    if (this.throttled("king-wait", 220)) return;
+    this.tone(587, 0.05, { type: "triangle", vol: 0.1 });
+    this.noise(0.025, { vol: 0.03, type: "bandpass", filterFreq: 1400, q: 4 });
+  }
+
+  /** A refused play that does not say why: the soft "not yet" (never the old buzzer). */
+  error(): void {
+    this.notEnoughSparks();
+  }
+
+  /**
+   * Soft drip when the Sparks bar fills up and starts spilling: at most once
+   * every FULL_BAR_CUE_MS, so a bar that keeps topping up never nags.
+   */
   elixirLeak(): void {
-    if (this.throttled("leak", 900)) return;
+    if (this.throttled("leak", FULL_BAR_CUE_MS)) return;
     this.tone(880, 0.08, { type: "sine", slideTo: 440, vol: 0.08 });
     this.tone(660, 0.1, { type: "sine", slideTo: 330, vol: 0.06, delay: 0.06 });
   }
@@ -1255,6 +1357,9 @@ export class SoundEngine {
   private jingle(kind: "win" | "lose" | "draw"): void {
     this.playMusic("none");
     const arabic = this.edition === "arabic";
+    // After the clock ran out, the time-up stroke sounds first (timeUp).
+    const wait = this.jingleDelay;
+    this.jingleDelay = 0;
     const seqs = {
       // Classic: a major fanfare. Islamic: the same shape in Hijaz.
       win: arabic ? [294, 311, 370, 440, 587, 440, 587] : [523, 659, 784, 1047, 784, 1047],
@@ -1266,10 +1371,10 @@ export class SoundEngine {
       this.tone(f, i === seq.length - 1 ? 0.5 : 0.22, {
         type: i % 2 ? "triangle" : "square",
         vol: 0.15,
-        delay: i * 0.16,
+        delay: wait + i * 0.16,
       }),
     );
-    if (kind === "lose") this.tone(131, 0.9, { type: "sawtooth", slideTo: 98, vol: 0.12, delay: 0.5 });
+    if (kind === "lose") this.tone(131, 0.9, { type: "sawtooth", slideTo: 98, vol: 0.12, delay: wait + 0.5 });
     if (kind !== "draw") this.crowd(kind === "win");
   }
 

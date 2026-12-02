@@ -28,14 +28,16 @@ import { isDailyDone } from "../../match/rewards";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC, EDITION_CHOSEN } from "../../render3d/theme";
 import { button, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
-import { arenaLockBadge, enforceUnlocks, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
+import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
 import { cardTileCanvas } from "./common";
+import { dailyTileSub } from "./dailyTile";
 import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckPicker";
 import { buildEditionGate } from "./editionGate";
 import {
@@ -177,7 +179,17 @@ export function buildHomeShell(ctx: AppCtx): void {
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
   });
 
-  toastNewUnlocks(ctx);
+  // New things arrive one at a time: Sandbox and Challenges each get a
+  // picture moment, but not over the first-chest pointer.
+  const guiding =
+    chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests) >= 0;
+  toastNewUnlocks(ctx, {
+    busy: guiding,
+    show: {
+      sandbox: () => openBattleSetup(ctx, () => drawTab(null)),
+      challenges: () => ctx.openChallenges(),
+    },
+  });
 }
 
 // ---- Arena window -----------------------------------------------------------------
@@ -201,7 +213,7 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
   road.setAttribute("aria-valuenow", String(Math.round(prog.ratio * 100)));
   road.innerHTML =
     `<div class="home-road-fill" style="inline-size:${Math.round(prog.ratio * 100)}%"></div>` +
-    `<span>${icon("trophy")} ${fmtNum(meta.profile.trophies)}${prog.next ? ` / ${fmtNum(prog.next.trophies)}` : ""}</span>`;
+    `<span>${icon("trophy")} ${fmtNum(meta.profile.trophies)}${prog.next ? `<span class="home-road-goal"> / ${fmtNum(prog.next.trophies)}</span>` : ""}</span>`;
   banner.appendChild(road);
   if (full && prog.next) {
     const next = document.createElement("div");
@@ -370,22 +382,14 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
 function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
   const deck = meta.playerDeck;
-  const costs = deck.map((id) => getCard(id).cost);
-  const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
 
   const tools = document.createElement("div");
   tools.className = "v2-deck-tools";
-  const avgChip = document.createElement("span");
-  avgChip.className = "v2-avg";
-  avgChip.innerHTML = icon("elixir");
-  const avgText = document.createElement("span");
-  avgText.textContent = tr(`Average ${fmtNum(Number(avg.toFixed(1)))}`, `المعدل ${fmtNum(Number(avg.toFixed(1)))}`);
-  avgChip.appendChild(avgText);
-  tools.appendChild(avgChip);
+  tools.appendChild(avgCostChip(ctx, deck));
   tools.appendChild(
     button({ variant: "primary", icon: "pencil", label: tr("Edit", "تعديل"), onClick: () => ctx.openDeckPicker({ mode: "deck" }) }),
   );
-  const d = section(tr("Battle deck", "المجموعة القتالية"), tools);
+  const d = section(tr("Battle deck", "تشكيلة المعركة"), tools);
   d.el.classList.add("v2-deck");
   // Deck slots: the lit one is the deck the next battle uses.
   const slots = readSlots(ctx);
@@ -409,7 +413,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
       const empty = document.createElement("button");
       empty.type = "button";
       empty.className = "v2-tile is-empty";
-      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في المجموعة"));
+      empty.setAttribute("aria-label", tr("Empty deck slot", "خانة فارغة في التشكيلة"));
       empty.addEventListener("click", () => ctx.openDeckPicker({ mode: "deck" }));
       grid.appendChild(empty);
     }
@@ -434,6 +438,41 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
 
   buildCollectionGroups(ctx, panel, redraw);
 }
+
+/**
+ * The deck's average Sparks cost with a picture of its pace beside it: a
+ * rabbit for a fast deck, a boot for medium, a turtle for slow.
+ */
+export function avgCostChip(ctx: AppCtx, deck: readonly CardId[]): HTMLElement {
+  const { tr } = ctx;
+  const avg = Number(averageCost(deck).toFixed(1));
+  const pace = deckPace(avg);
+  const chip = document.createElement("span");
+  chip.className = `v2-avg is-${pace}`;
+  chip.dataset.pace = pace;
+  chip.innerHTML = icon("elixir");
+  const num = document.createElement("span");
+  num.textContent = fmtNum(avg);
+  const pic = document.createElement("span");
+  pic.className = "v2-pace";
+  pic.innerHTML = icon(PACE_ICON[pace]);
+  const word = document.createElement("span");
+  word.textContent = tr(...PACE_WORD[pace]);
+  pic.appendChild(word);
+  chip.append(num, pic);
+  chip.setAttribute("role", "img");
+  chip.setAttribute(
+    "aria-label",
+    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
+  );
+  return chip;
+}
+
+const PACE_WORD: Record<DeckPace, [string, string]> = {
+  fast: ["Fast", "سريعة"],
+  medium: ["Medium", "متوسطة"],
+  slow: ["Slow", "بطيئة"],
+};
 
 // ---- Shop tab -------------------------------------------------------------------------
 
@@ -505,13 +544,13 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     buy.type = "button";
     buy.className = "v2-buy";
     buy.innerHTML = `${icon("coin")}<span>${fmtNum(o.price)}</span>`;
-    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${fmtNum(o.missing)} شظايا مقابل ${fmtNum(o.price)} ذهب`));
+    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
     buy.disabled = meta.profile.gold < o.price;
     buy.addEventListener("click", async () => {
       if (o.price >= CONFIRM_GOLD) {
         const ok = await ask({
           title: tr("Craft shards?", "صنع الشظايا؟"),
-          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${fmtNum(o.missing)} شظايا.`),
+          body: tr(`Spend ${fmtNum(o.price)} gold on ${fmtNum(o.missing)} shards.`, `أنفق ${fmtNum(o.price)} ذهب على ${countAr(o.missing, "shard", "acc")}.`),
           okLabel: tr("Craft", "اصنع"),
           cancelLabel: tr("Not now", "ليس الآن"),
         });
@@ -551,31 +590,6 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
 
 // ---- Events tab ------------------------------------------------------------------------
 
-/**
- * Milliseconds until the daily battle's date key changes. Searches the key
- * function itself, so it follows whatever day boundary daily.ts uses.
- */
-export function msUntilDailyReset(now: number, key: (d: Date) => string = dateKey): number {
-  const today = key(new Date(now));
-  let lo = now;
-  let hi = now + 36 * 3_600_000;
-  if (key(new Date(hi)) === today) return hi - now;
-  while (hi - lo > 1000) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (key(new Date(mid)) === today) lo = mid;
-    else hi = mid;
-  }
-  return hi - now;
-}
-
-function clock(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const pad = (n: number): string => fmtNum(n).padStart(2, fmtNum(0));
-  return `${fmtNum(h)}:${pad(m)}:${pad(s % 60)}`;
-}
-
 interface TileOpts {
   key: string;
   icon: IconName;
@@ -596,17 +610,23 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
   sub.textContent = o.sub;
   const locked = o.feature && !isUnlocked(ctx, o.feature) ? o.feature : null;
   if (locked) {
+    // Not shown: the "More on the road" strip names the next unlock instead.
     b.classList.add("is-locked");
     b.disabled = true;
-    b.appendChild(arenaLockBadge(ctx, locked));
+    b.hidden = true;
   } else if (o.disabled) {
-    b.disabled = true;
+    // Not ready yet: grey, readable, and a tap says why instead of doing nothing.
     b.classList.add("is-disabled");
+    b.setAttribute("aria-disabled", "true");
   } else if (o.feature && isFeatureNew(ctx, o.feature)) {
     b.appendChild(newBadge(ctx));
   }
   b.addEventListener("click", () => {
     sfx(ctx, "uiTap");
+    if (o.disabled) {
+      toast(o.sub, "accent");
+      return;
+    }
     if (o.feature) markFeaturesSeen(ctx, [o.feature]);
     o.onTap();
   });
@@ -638,27 +658,19 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       ctx.startDaily();
     },
   });
-  const dailySub = daily.querySelector("small")!;
-  const tick = (): void => {
-    const left = clock(msUntilDailyReset(Date.now()));
-    dailySub.textContent = done
-      ? tr(`Done today. New in ${left}`, `أُنجزت اليوم. الجديدة بعد ${left}`)
-      : tr(`+${fmtNum(100)} gold. Ends in ${left}`, `+${fmtNum(100)} ذهب. تنتهي بعد ${left}`);
-  };
-  tick();
+  // What it gives, or that a new one comes tomorrow: no clock (dailyTile.ts).
+  daily.querySelector("small")!.textContent = dailyTileSub(tr, done);
   if (done) {
     daily.classList.add("is-done");
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
-  const timer = window.setInterval(tick, 1000);
-  slotCleanups.push(() => window.clearInterval(timer));
   grid.appendChild(daily);
   grid.appendChild(
     eventTile(ctx, {
       key: "draft",
       icon: "dice",
       title: tr("Draft", "الانتقاء"),
-      sub: tr("Pick a deck card by card", "اختر مجموعتك بطاقة بطاقة"),
+      sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",
       onTap: () => ctx.openDraft(),
     }),
@@ -678,6 +690,8 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     }),
   );
   panel.appendChild(grid);
+  const strip = roadStrip(ctx);
+  if (strip) panel.appendChild(strip);
   const slot = document.createElement("div");
   slot.className = "v2-slot";
   panel.appendChild(slot);

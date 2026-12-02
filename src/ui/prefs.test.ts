@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NICK_COUNT, NO_NICK } from "../net/nicknames";
 
 type PrefsModule = typeof import("./prefs");
 
@@ -56,13 +57,27 @@ describe("prefs", () => {
       sfx: 0.8,
       muted: false,
       haptics: true,
+      sparksHint: true,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
       textScale: 1,
       playerName: "",
       crest: 0,
+      nick: NO_NICK,
     });
+  });
+
+  it("keeps the 'Sparks full' hint switch, on unless turned off", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().sparksHint).toBe(true);
+    a.setPrefs({ sparksHint: false });
+    const b = await fresh(store);
+    expect(b.getPrefs().sparksHint).toBe(false);
+    // An older settings blob (no switch yet) and junk both read as on.
+    expect(b.sanitizePrefs({ muted: true }).sparksHint).toBe(true);
+    expect(b.sanitizePrefs({ sparksHint: "no" }).sparksHint).toBe(true);
   });
 
   it("round-trips through storage", async () => {
@@ -122,6 +137,29 @@ describe("prefs", () => {
     expect(p.getPrefs()).toEqual(p.DEFAULT_PREFS);
     expect(() => p.setPrefs({ muted: true })).not.toThrow();
     expect(p.getPrefs().muted).toBe(true); // kept in memory for the session
+  });
+
+  it("picks a friend-game nickname once, keeps it, and New nickname always picks another", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    const nick = a.ownNick();
+    expect(Number.isInteger(nick) && nick >= 0 && nick < NICK_COUNT).toBe(true);
+    expect(a.ownNick()).toBe(nick);
+    expect(JSON.parse(store.getItem(a.PREFS_KEY)!).nick).toBe(nick);
+    const b = await fresh(store);
+    expect(b.ownNick()).toBe(nick); // the same nickname after a reload
+    // A roll that lands on the current id moves on to another.
+    expect(b.newNick(() => (nick + 0.5) / NICK_COUNT)).not.toBe(nick);
+    expect(b.getPrefs().nick).not.toBe(nick);
+  });
+
+  it("keeps a nickname id only when it is one, and never stores a name with it", async () => {
+    for (const nick of [-2, NICK_COUNT, 3.5, "12", null]) {
+      const p = await fresh(memoryStorage({ "cr-clone-settings": JSON.stringify({ nick }) }));
+      expect(p.getPrefs().nick, String(nick)).toBe(NO_NICK);
+    }
+    const p = await fresh(memoryStorage({ "cr-clone-settings": JSON.stringify({ nick: 42, playerName: "Mira" }) }));
+    expect(p.getPrefs()).toMatchObject({ nick: 42, playerName: "Mira" });
   });
 
   it("works with no storage at all", async () => {

@@ -16,9 +16,9 @@ import * as Difficulty from "../../match/difficulty";
 import { GAME_MODES, MODE_KEY, type GameMode } from "../../match/modes";
 import { ARENAS, type ArenaDef } from "../../meta/arenas";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
-import { featureArena, modeFeature, type Feature } from "../../meta/unlocks";
+import { EARLY_GATE, FEATURE_LABEL, featureArena, modeFeature, nextUnlock, type Feature } from "../../meta/unlocks";
 import { fmtNum } from "../i18n";
-import { segmented, type SegmentOption } from "../components";
+import { segmented, toast, type SegmentOption } from "../components";
 import { icon, type IconName } from "../icons";
 import {
   isFeatureNew,
@@ -27,22 +27,26 @@ import {
   newBadge,
   openSheet,
   sfx,
+  unlockFacts,
 } from "./frame";
 
-const { DIFFICULTIES, DIFF_AR, DIFF_KEY } = Difficulty;
+const { DIFFICULTIES, DIFF_AR, DIFF_BLURB, DIFF_KEY, DIFF_NAMES } = Difficulty;
 
 // ---- Labels -------------------------------------------------------------------------
 
-/** Known difficulty keys in easy-to-hard order (unknown keys follow). */
+/** Known difficulty keys in gentlest-to-toughest order (unknown keys follow). */
 const DIFF_ORDER = ["auto", "practice", "rookie", "easy", "normal", "hard"];
-const DIFF_TEXT: Record<string, { en: string; ar: string; blurbEn: string; blurbAr: string }> = {
-  auto: { en: "Auto", ar: "تلقائي", blurbEn: "Adjusts to how you play", blurbAr: "يتكيّف مع طريقة لعبك" },
-  practice: { en: "Practice", ar: "تمرين", blurbEn: "A sleepy sparring partner", blurbAr: "شريك تدريب نعسان" },
-  rookie: { en: "Rookie", ar: "مبتدئ", blurbEn: "Gentle and forgiving", blurbAr: "لطيف ومتسامح" },
-  easy: { en: "Easy", ar: "سهل", blurbEn: "Slow to react", blurbAr: "بطيء في الرد" },
-  normal: { en: "Normal", ar: "عادي", blurbEn: "A fair fight", blurbAr: "قتال متكافئ" },
-  hard: { en: "Hard", ar: "صعب", blurbEn: "Fast and tough", blurbAr: "سريع وقوي" },
-};
+
+/**
+ * Each level's name and line, by how it feels (Warm-up, Friendly, Steady,
+ * Fair, Tough; match/difficulty.ts DIFF_NAMES), never by age or "easy".
+ */
+const DIFF_TEXT: Record<string, { en: string; ar: string; blurbEn: string; blurbAr: string }> = Object.fromEntries(
+  Object.entries(DIFF_NAMES).map(([k, [en, ar]]) => {
+    const [blurbEn, blurbAr] = DIFF_BLURB[k] ?? ["", ""];
+    return [k, { en, ar, blurbEn, blurbAr }];
+  }),
+);
 
 /** Short mode names and icons (the stock names carry emoji we do not show). */
 const MODE_TEXT: Record<string, { en: string; ar: string; icon: IconName }> = {
@@ -101,6 +105,73 @@ export function arenaLockBadge(ctx: AppCtx, f: Feature): HTMLElement {
   n.textContent = fmtNum(a.trophies);
   cups.appendChild(n);
   b.append(name, dot, cups);
+  return b;
+}
+
+// ---- More on the road ---------------------------------------------------------------
+
+/** A picture for each feature on the "More on the road" strip. */
+const FEATURE_ICON: Record<Feature, IconName> = {
+  sandbox: "wrench",
+  challenges: "puzzle",
+  towerTroops: "tower",
+  abilities: "crown",
+  triple: "elixir",
+  mirror: "users",
+  mega: "bolt",
+  crazy: "dice",
+  draft: "dice",
+};
+
+/** The goal that opens `f`, in short words: [English, Arabic]. */
+export function unlockGoal(f: Feature, num: (n: number) => string = String): [string, string] {
+  const gate = EARLY_GATE[f];
+  if (gate === "tutorial") return ["Finish your first battle", "أنهِ معركتك الأولى"];
+  if (gate === "trophyWin") return ["Win a trophy battle", "انتصر في معركة كؤوس"];
+  const a = lockArena(f);
+  return [`Reach ${a.name} · ${num(a.trophies)}`, `ابلغ ${a.ar} · ${num(a.trophies)}`];
+}
+
+/**
+ * "More on the road": one strip with only the next thing to unlock and
+ * its goal (a padlock, its picture, its name, and the goal in words). It
+ * stands in for every padlocked row; a tap says the goal in a sentence.
+ * null once everything is open.
+ */
+export function roadStrip(ctx: AppCtx): HTMLButtonElement | null {
+  const { tr } = ctx;
+  const f = nextUnlock(unlockFacts(ctx));
+  if (!f) return null;
+  const [name, nameAr] = FEATURE_LABEL[f];
+  const [goal, goalAr] = unlockGoal(f, fmtNum);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "v2-road-strip";
+  b.dataset.feature = f;
+  const head = document.createElement("span");
+  head.className = "v2-road-strip__head";
+  head.innerHTML = icon("flag");
+  const h = document.createElement("span");
+  h.textContent = tr("More on the road", "المزيد في رحلتك");
+  head.appendChild(h);
+  const row = document.createElement("span");
+  row.className = "v2-road-strip__next";
+  row.innerHTML = `<span class="v2-road-strip__pic">${icon(FEATURE_ICON[f])}${icon("lock", "v2-road-strip__lock")}</span>`;
+  const text = document.createElement("span");
+  text.className = "v2-road-strip__text";
+  const n = document.createElement("b");
+  n.textContent = tr(name, nameAr);
+  const g = document.createElement("small");
+  g.textContent = tr(goal, goalAr);
+  text.append(n, g);
+  row.appendChild(text);
+  b.append(head, row);
+  const said = tr(`${name}: ${goal}.`, `${nameAr}: ${goalAr}.`);
+  b.setAttribute("aria-label", tr(`More on the road. Next: ${said}`, `المزيد في رحلتك. التالي: ${said}`));
+  b.addEventListener("click", () => {
+    sfx(ctx, "uiTap");
+    toast(said, "accent");
+  });
   return b;
 }
 
@@ -176,7 +247,7 @@ export function setupChipRow(ctx: AppCtx, onChange: () => void): HTMLButtonEleme
   const row = document.createElement("button");
   row.type = "button";
   row.className = "v2-setup-row";
-  row.setAttribute("aria-label", tr("Battle setup: difficulty, mode and loadout", "إعداد المعركة: الصعوبة والنمط والتجهيز"));
+  row.setAttribute("aria-label", tr("Battle setup: opponent, mode and loadout", "إعداد المعركة: الخصم والنمط والتجهيز"));
   const chip = (ic: IconName, text: string, iconOnly = false): string =>
     iconOnly
       ? `<span class="v2-setup-chip is-icon" title="${escapeHtml(text)}">${icon(ic)}</span>`
@@ -227,9 +298,11 @@ function setupGroup<T>(ctx: AppCtx, o: GroupOpts<T>): HTMLElement {
   head.appendChild(h);
   g.appendChild(head);
 
+  // A locked choice is not shown at all: the "More on the road" strip
+  // names the next thing to unlock instead of a row of padlocks.
   const groupLocked = o.lockedBy && !isUnlocked(ctx, o.lockedBy) ? o.lockedBy : null;
   if (groupLocked) {
-    head.appendChild(arenaLockBadge(ctx, groupLocked));
+    g.hidden = true;
     g.classList.add("is-locked");
   } else if (o.lockedBy && isFeatureNew(ctx, o.lockedBy)) {
     head.appendChild(newBadge(ctx));
@@ -259,21 +332,12 @@ function setupGroup<T>(ctx: AppCtx, o: GroupOpts<T>): HTMLElement {
     const locked = groupLocked ?? (opt.feature && !isUnlocked(ctx, opt.feature) ? opt.feature : null);
     if (locked) {
       b.disabled = true;
+      b.hidden = true;
       b.classList.add("is-locked");
-      if (!groupLocked) b.appendChild(arenaLockBadge(ctx, locked));
     } else if (opt.feature && isFeatureNew(ctx, opt.feature)) {
       b.appendChild(newBadge(ctx));
     }
   });
-  if (groupLocked) {
-    const note = document.createElement("p");
-    note.className = "v2-setup-locknote";
-    note.textContent = ctx.tr(
-      "Win battles to climb the trophy trail and unlock this choice.",
-      "انتصر في المعارك لتصعد سلّم الكؤوس وتفتح هذا الخيار.",
-    );
-    g.appendChild(note);
-  }
   g.appendChild(seg);
   return g;
 }
@@ -287,7 +351,7 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
   // Difficulty
   const diff = content.appendChild(
     setupGroup<string>(ctx, {
-      title: tr("Bot difficulty", "صعوبة الروبوت"),
+      title: tr("Computer opponent", "خصم الكمبيوتر"),
       options: difficultyKeys(meta.difficulty).map((k) => {
         const t = DIFF_TEXT[k];
         return { value: k, label: difficultyLabel(ctx, k), blurb: t ? tr(t.blurbEn, t.blurbAr) : undefined };
@@ -305,7 +369,11 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
   // Game mode
   const modes = setupGroup<string>(ctx, {
     title: tr("Game mode", "نمط اللعب"),
-    options: GAME_MODES.map((m) => ({
+    // Only the modes open now; the strip below names the next one.
+    options: GAME_MODES.filter((m) => {
+      const f = modeFeature(m.id);
+      return !f || isUnlocked(ctx, f);
+    }).map((m) => ({
       value: m.id,
       label: modeLabel(ctx, m),
       icon: modeIcon(m),
@@ -357,6 +425,10 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
     }),
   );
 
+  // The one next unlock, instead of padlocked rows.
+  const strip = roadStrip(ctx);
+  if (strip) content.appendChild(strip);
+
   // Links: deck and online
   const links = document.createElement("div");
   links.className = "v2-setup-links";
@@ -364,15 +436,22 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
     const b = document.createElement("button");
     b.type = "button";
     b.className = "v2-link-row";
-    b.innerHTML = `${icon(ic)}<span class="v2-link-text"><b></b><small></small></span>${icon("back", "v2-chev")}`;
-    b.querySelector("b")!.textContent = label;
-    b.querySelector("small")!.textContent = sub;
+    const text = document.createElement("span");
+    text.className = "v2-link-text";
+    const big = document.createElement("b");
+    big.textContent = label;
+    const small = document.createElement("small");
+    small.textContent = sub;
+    text.append(big, small);
+    b.insertAdjacentHTML("beforeend", icon(ic));
+    b.appendChild(text);
+    b.insertAdjacentHTML("beforeend", icon("back", "v2-chev"));
     b.addEventListener("click", fn);
     links.appendChild(b);
     return b;
   };
   let close = (): void => undefined;
-  link("cards", tr("Edit deck", "تعديل المجموعة"), tr("Choose your 8 cards", "اختر بطاقاتك الثماني"), () => {
+  link("cards", tr("Edit deck", "تعديل التشكيلة"), tr("Choose your 8 cards", "اختر بطاقاتك الثماني"), () => {
     close();
     ctx.openDeckPicker({ mode: "battle" });
   });

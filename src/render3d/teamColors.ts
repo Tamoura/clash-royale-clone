@@ -30,6 +30,47 @@ export const TEAM: Readonly<Record<TeamPalette, Record<Side, Record<TeamShade, n
   },
 };
 
+/** An sRGB hex from hue (degrees), saturation and lightness. */
+function hsl(h: number, s: number, l: number): number {
+  return new THREE.Color().setHSL(h / 360, s, l, THREE.SRGBColorSpace).getHex(THREE.SRGBColorSpace);
+}
+
+/**
+ * Your team's blue, tuned per arena look where the floor is blue or violet
+ * and the standard blue would sit blue on blue (S01): a deeper blue on the
+ * pale blue-grey floors (snow, ice, the neon court, the Atlas snows), a
+ * lighter, slightly more cyan blue on the violet ones (Starlight Glade, the
+ * moonlit medina), chosen so it also reads better there for colour-blind
+ * eyes. Both stay within 8 degrees of the standard blue's hue,
+ * inside the blue team's hue family (rigBake's signature-colour rule), and
+ * apply in both palettes (the colour-blind pair is blue against orange).
+ * The enemy's red or orange never changes. teamColors.test.ts checks each
+ * against its floor and the colour-blind simulations.
+ */
+const DEEP_BLUE: Readonly<Record<TeamShade, number>> = { main: hsl(222, 0.95, 0.47), dark: hsl(222, 0.95, 0.36) };
+const CYAN_BLUE: Readonly<Record<TeamShade, number>> = { main: hsl(210, 1, 0.7), dark: hsl(210, 0.85, 0.52) };
+export const LOOK_TEAM_BLUE: Readonly<Record<string, Readonly<Record<TeamShade, number>>>> = {
+  snow: DEEP_BLUE,
+  ice: DEEP_BLUE,
+  neon: DEEP_BLUE,
+  atlas: DEEP_BLUE,
+  mystic: CYAN_BLUE,
+  medina: CYAN_BLUE,
+};
+
+/** The arena look in play (scene3d.setArenaLook sets it), which may tune your team's blue. */
+let teamLook: string | null = null;
+
+/** Set the arena look whose team blue applies (null: the standard blue). */
+export function setTeamLook(lookId: string | null): void {
+  teamLook = lookId;
+}
+
+/** The arena look the team colours follow (null: none set). */
+export function teamLookId(): string | null {
+  return teamLook;
+}
+
 /** Mesh name every team-tinted part carries. */
 export const TEAM_MESH = "team";
 
@@ -42,13 +83,19 @@ export function teamPalette(): TeamPalette {
   }
 }
 
-/** Hex colour for a side and shade in the given (default: active) palette. */
+/**
+ * Hex colour for a side and shade in the given (default: active) palette,
+ * on the given (default: active) arena look: your side's blue may be tuned
+ * for the look (LOOK_TEAM_BLUE).
+ */
 export function teamColor(
   side: Side,
   shade: TeamShade = "main",
   palette: TeamPalette = teamPalette(),
+  look: string | null = teamLook,
 ): number {
-  return TEAM[palette][side][shade];
+  const tuned = side === "player" && look !== null ? LOOK_TEAM_BLUE[look] : undefined;
+  return tuned ? tuned[shade] : TEAM[palette][side][shade];
 }
 
 /** CSS "#rrggbb" form of teamColor, for canvas drawing. */

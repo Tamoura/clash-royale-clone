@@ -321,8 +321,21 @@ export function toastBottomOver(viewportH: number, overlayTop: number, stackH: n
   return Math.round(Math.max(TOAST_GAP, Math.min(above, pinned)));
 }
 
+/**
+ * A button low on the screen that is not docked to its bottom edge (the
+ * first screen's Continue): it counts as a bar to sit above only where it
+ * would meet a stack `stackH` px tall in its usual spot at the bottom, as on
+ * a short phone. Elsewhere the stack stays below it, clear of the screen.
+ */
+export function meetsToastSpot(viewportH: number, band: Band, stackH: number, safeBottom = 0): boolean {
+  if (!(band.bottom > band.top) || band.top >= viewportH) return false;
+  return band.bottom > viewportH - Math.max(0, safeBottom) - TOAST_GAP - Math.max(0, stackH);
+}
+
 /** Bars docked low on the screen right now (the tab bar, a sticky footer). */
 const LOW_BARS = ".v2-tabs, .v2-footer";
+/** Big buttons low on a screen that a toast must not cover (meetsToastSpot). */
+const LOW_BUTTONS = ".v2-gate-cta";
 /** Open panels that own the screen: a dialog box first (it sits above sheets), then the top sheet. */
 const OVERLAY_PANELS = [".ui-modal .ui-modal__box", ".ui-sheet.is-open .ui-sheet__panel"];
 /** Full-screen layers that hide the bars under them (the chest reveal). */
@@ -353,6 +366,11 @@ function placeToasts(host: HTMLElement): void {
       if (n.offsetParent === null && getComputedStyle(n).position !== "fixed") return;
       const r = n.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) bars.push({ top: r.top, bottom: r.bottom });
+    });
+    document.querySelectorAll<HTMLElement>(LOW_BUTTONS).forEach((n) => {
+      const r = n.getBoundingClientRect();
+      const band = { top: r.top, bottom: r.bottom };
+      if (r.width > 0 && meetsToastSpot(window.innerHeight, band, host.offsetHeight)) bars.push(band);
     });
   }
   host.style.bottom = `calc(${toastBottom(window.innerHeight, bars)}px + env(safe-area-inset-bottom, 0px))`;

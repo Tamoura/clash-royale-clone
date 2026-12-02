@@ -32,8 +32,9 @@ import { registerResultExtra } from "../app/slots";
 import { normalizeCode } from "../net/codewords";
 import type { OpponentLabel } from "../render3d/hud";
 import { showBanner, showVersus, startCountdown } from "../ui/banner";
-import { getPrefs, sanitizePlayerName } from "../ui/prefs";
+import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
+import { nickname, nicknameShort } from "../ui/nickname";
 import { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
 import { GAME_MODES, type GameMode } from "./modes";
 
@@ -96,11 +97,14 @@ if (!relayOverrideHere()) forgetRelayOverride(pageStore());
 
 // ---- Loadout and decks -------------------------------------------------------
 
-/** Who I am online: Profile name and crest, saved tower troop and ability. */
+/**
+ * Who I am online: the nickname id and Profile crest, saved tower troop and
+ * ability. Never the typed Profile name: that stays on this tablet.
+ */
 export function myLoadout(ctx: AppCtx): Loadout {
   const p = getPrefs();
   return {
-    name: sanitizePlayerName(p.playerName),
+    nick: ownNick(),
     crest: p.crest,
     tower: ctx.meta.towerTroop,
     ability: ctx.meta.abilityChoice,
@@ -184,18 +188,27 @@ export function opponentFallbackName(quick: boolean): string {
   return quick ? tr("Opponent", "خصم") : tr("Friend", "صديق");
 }
 
-/** Who we are playing: the opponent's name, or "Friend" ("Opponent" for a quick match). */
+/**
+ * A friend-game player's name on this tablet: their nickname in this
+ * edition's words, or the fallback when none came ("Friend", "Opponent").
+ */
+export function opponentDisplayName(loadout: { nick: number } | null | undefined, quick = false): string {
+  return (loadout ? nickname(loadout.nick) : null) ?? opponentFallbackName(quick);
+}
+
+/** Who we are playing: the opponent's nickname, or "Friend" ("Opponent" for a quick match). */
 export function onlineOpponentName(): string | null {
   const s = onlineSession();
   if (!s) return null;
-  return s.opponent?.name || opponentFallbackName(s.quickMatch);
+  return opponentDisplayName(s.opponent, s.quickMatch);
 }
 
 /** The HUD banner for the online opponent (name and crest), or null off-line. */
 export function onlineOpponentLabel(): OpponentLabel | null {
   const s = onlineSession();
   if (!s) return null;
-  return { name: onlineOpponentName() ?? undefined, crest: s.opponent?.crest };
+  const short = s.opponent ? nicknameShort(s.opponent.nick) : null;
+  return { name: onlineOpponentName() ?? undefined, crest: s.opponent?.crest, ...(short ? { short } : {}) };
 }
 
 /**

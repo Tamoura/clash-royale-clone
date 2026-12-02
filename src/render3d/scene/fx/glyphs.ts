@@ -15,6 +15,10 @@
  * Hits on the same target within MERGE_WINDOW merge into one number, and a
  * new number that would overlap one still on screen stacks above it (a
  * view-space lift), so "160" and "80" never print over each other.
+ *
+ * A number never covers a health bar: one that would (a tower's plate, a
+ * troop's bar) steps sideways off it before it shows (sideStep), and only
+ * a few show at once (admit: POPUP_SHOW_CAP, POPUP_TARGET_CAP per target).
  */
 import * as THREE from "three";
 import { POPUP_LIFE, damageLabel, popupRise } from "../../popups";
@@ -76,8 +80,10 @@ export function layoutGlyphs(text: string, advance: (cell: number) => number, ou
 /** A number on screen, as the merge and stack rules see it (view space, world units). */
 export interface LivePopup {
   id: number;
-  /** View-space anchor at birth, before the stack lift. */
+  /** View-space anchor at birth, before the stack lift (and after its sideways step). */
   vx: number;
+  /** Its sideways step off the health bars (view units; vx - dx is where it was asked for). */
+  dx?: number;
   vy: number;
   /** View-space lift from stacking. */
   lift: number;
@@ -123,6 +129,112 @@ export function stackLift(live: readonly LivePopup[], vx: number, vy: number, w:
     if (!moved) break;
   }
   return lift;
+}
+
+/** A box in view space (world units, y up) that damage numbers keep off: a health bar, a tower's number plate. */
+export interface KeepOut {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** The view's left and right edges (view units): a step never takes a number off screen. */
+export interface ViewBounds {
+  x0: number;
+  x1: number;
+}
+
+/** Numbers showing at once, ones already fading out not counted: only a few. */
+export const POPUP_SHOW_CAP = 4;
+/** Numbers about one target showing at once. */
+export const POPUP_TARGET_CAP = 2;
+/** A number's ink, half its height at the pop's peak, in glyph-quad heights (the quad has room round the ink). */
+export const INK_HALF = 0.45;
+/** Room a number keeps from a bar, in glyph-quad heights. */
+export const KEEP_PAD = 0.1;
+/** The farthest a number steps aside (view units, about a third of the board's width). */
+export const STEP_REACH = 6;
+/** A number has started fading at this share of its life (popupAlpha). */
+const FADING = 0.65;
+
+/**
+ * The view-space box a number of width `w` and quad height `h` sweeps over
+ * its whole life from its anchor (vx, vy): its ink at birth up to its ink
+ * at the top of its rise. Pure (tests).
+ */
+export function popupSweep(vx: number, vy: number, w: number, h: number, riseK: number): KeepOut {
+  return { x0: vx - w / 2, x1: vx + w / 2, y0: vy - INK_HALF * h, y1: vy + popupRise(1) * riseK + INK_HALF * h };
+}
+
+function overlaps(a: KeepOut, b: KeepOut, pad: number): boolean {
+  return a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+}
+
+/**
+ * The sideways step (view units, + to the right) that keeps a number's
+ * sweep `pad` clear of every keep-out box: 0 when it already is, else the
+ * smallest step to just past a box's side that clears them all, within
+ * `reach` and, when given, inside `bounds`. Null when no step does: the
+ * number is then not shown (the bar already tells the hit). Pure (tests).
+ */
+export function sideStep(sweep: KeepOut, outs: readonly KeepOut[], pad: number, reach: number, bounds?: ViewBounds): number | null {
+  const shifted = { ...sweep };
+  const clear = (dx: number): boolean => {
+    shifted.x0 = sweep.x0 + dx;
+    shifted.x1 = sweep.x1 + dx;
+    for (const o of outs) if (overlaps(shifted, o, pad)) return false;
+    return true;
+  };
+  if (clear(0)) return 0;
+  const steps: number[] = [];
+  const nudge = 1e-4;
+  for (const o of outs) {
+    if (sweep.y0 >= o.y1 + pad || sweep.y1 <= o.y0 - pad) continue; // not in this box's rows
+    steps.push(o.x1 + pad - sweep.x0 + nudge, o.x0 - pad - sweep.x1 - nudge);
+  }
+  steps.sort((a, b) => Math.abs(a) - Math.abs(b));
+  for (const dx of steps) {
+    if (Math.abs(dx) > reach) break;
+    if (bounds && (sweep.x0 + dx < bounds.x0 || sweep.x1 + dx > bounds.x1)) continue;
+    if (clear(dx)) return dx;
+  }
+  return null;
+}
+
+/** Which of two numbers a child would rather see: the bigger print (tower hits, crits), then the bigger hit. */
+function outranks(scale: number, value: number, p: LivePopup): boolean {
+  if (scale !== p.scale) return scale > p.scale;
+  return (Number.isNaN(value) ? 0 : value) > (Number.isNaN(p.value) ? 0 : p.value);
+}
+
+/**
+ * Room for a new number? Only a few show at once (POPUP_SHOW_CAP, and
+ * POPUP_TARGET_CAP about one target), ones already fading not counted.
+ * When full, the new number shows only if it outranks the least of the
+ * numbers it competes with, which then makes way (returned, for the caller
+ * to take down); else it is not shown. Pure (tests).
+ */
+export function admit(
+  live: readonly LivePopup[],
+  now: number,
+  scale: number,
+  value: number,
+  target?: number,
+): { ok: boolean; drop: LivePopup | null } {
+  const showing = (p: LivePopup): boolean => now - p.birth < POPUP_LIFE * FADING;
+  const least = (ps: LivePopup[]): LivePopup => ps.reduce((a, b) => (outranks(a.scale, a.value, b) ? b : a));
+  if (target !== undefined) {
+    const mine = live.filter((p) => p.target === target && showing(p));
+    if (mine.length >= POPUP_TARGET_CAP) {
+      const low = least(mine);
+      return outranks(scale, value, low) ? { ok: true, drop: low } : { ok: false, drop: null };
+    }
+  }
+  const all = live.filter(showing);
+  if (all.length < POPUP_SHOW_CAP) return { ok: true, drop: null };
+  const low = least(all);
+  return outranks(scale, value, low) ? { ok: true, drop: low } : { ok: false, drop: null };
 }
 
 function paintStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
@@ -274,6 +386,8 @@ void main() {
 
 const TMP = new THREE.Color();
 const V = new THREE.Vector3();
+const RIGHT = new THREE.Vector3();
+const NO_OUTS: readonly KeepOut[] = [];
 /** Live numbers the merge and stack rules remember (oldest dropped first). */
 const LIVE_CAP = 32;
 
@@ -295,6 +409,15 @@ export class GlyphLayer {
   private readonly quads: GlyphQuad[] = [];
   /** Numbers still on screen (merge and stack bookkeeping). */
   readonly live: LivePopup[] = [];
+  /**
+   * The health bars numbers keep off, in view space: the scene fills `out`
+   * (and returns the view's edges) at most once per frame, when a number
+   * is born. None set: numbers go where they are asked.
+   */
+  keepOutSource: ((out: KeepOut[]) => ViewBounds | undefined) | null = null;
+  private readonly outs: KeepOut[] = [];
+  private outsBounds: ViewBounds | undefined;
+  private outsAt = NaN;
   private readonly advanceOf = (cell: number): number => this.advances[cell];
 
   constructor(uTime: { value: number }) {
@@ -394,12 +517,13 @@ export class GlyphLayer {
     // numbers know their target, else by the same spot on screen).
     let birth = now;
     let lift = 0;
+    let merged: LivePopup | null = null;
     for (const p of this.live) {
       if (Number.isNaN(value) || Number.isNaN(p.value)) continue;
       if (now - p.birth > MERGE_WINDOW) continue;
       if (target !== undefined && p.target !== undefined) {
         if (p.target !== target) continue;
-      } else if (Math.abs(V.x - p.vx) > 0.5 || Math.abs(V.y - p.vy) > 0.5) continue;
+      } else if (Math.abs(V.x - (p.vx - (p.dx ?? 0))) > 0.5 || Math.abs(V.y - p.vy) > 0.5) continue;
       const sum = p.value + value;
       const label = damageLabel(sum);
       text = String(Math.round(sum));
@@ -408,8 +532,8 @@ export class GlyphLayer {
       color = p.color;
       birth = p.birth;
       lift = p.lift;
-      this.kill(p.id);
-      this.live.splice(this.live.indexOf(p), 1);
+      merged = p;
+      this.drop(p);
       break;
     }
     const quads = this.layout(text, crit);
@@ -418,10 +542,36 @@ export class GlyphLayer {
     let run = 0;
     for (const q of quads) run += this.advances[q.cell];
     const w = run * h;
-    if (birth === now) lift = stackLift(this.live, V.x, V.y, w, h, now, riseK);
+    const shown = Number.isNaN(value) ? NaN : Number(text);
+    let dx = merged?.dx ?? 0;
+    if (!merged) {
+      // Only a few at once: a lesser number makes way for a bigger one, else this one waits out.
+      const room = admit(this.live, now, scale, shown, target);
+      if (!room.ok) return;
+      if (room.drop) this.drop(room.drop);
+      // Step aside off every health bar, then stack clear of the numbers already up.
+      const outs = this.keepOuts(now);
+      const pad = KEEP_PAD * h;
+      const step = sideStep(popupSweep(V.x, V.y, w, h, riseK), outs, pad, STEP_REACH, this.outsBounds);
+      if (step === null) return;
+      dx = step;
+      lift = stackLift(this.live, V.x + dx, V.y, w, h, now, riseK);
+      if (lift > 0) {
+        // Lifted into a bar's rows: one more step from there, else not shown.
+        const again = sideStep(popupSweep(V.x + dx, V.y + lift, w, h, riseK), outs, pad, STEP_REACH, this.outsBounds);
+        if (again === null) return;
+        dx += again;
+      }
+    }
     const id = this.nextId++;
-    this.live.push({ id, vx: V.x, vy: V.y, lift, birth, value: Number.isNaN(value) ? NaN : Number(text), h, w, scale, crit, color, target });
+    this.live.push({ id, vx: V.x + dx, dx, vy: V.y, lift, birth, value: shown, h, w, scale, crit, color, target });
     if (this.live.length > LIVE_CAP) this.live.shift();
+    // The step, back in world terms along the camera's right (its view matrix's first row).
+    if (view) RIGHT.set(view.elements[0], view.elements[4], view.elements[8]);
+    else RIGHT.set(1, 0, 0);
+    x += RIGHT.x * dx;
+    y += RIGHT.y * dx;
+    z += RIGHT.z * dx;
     TMP.set(color);
     const A = this.anchor.array as Float32Array;
     const G = this.g.array as Float32Array;
@@ -445,6 +595,24 @@ export class GlyphLayer {
     }
     this.dirty = true;
     this.liveUntil = Math.max(this.liveUntil, birth + POPUP_LIFE);
+  }
+
+  /** The health bars to keep off this frame (asked of the scene once per frame). */
+  private keepOuts(now: number): readonly KeepOut[] {
+    if (!this.keepOutSource) return NO_OUTS;
+    if (this.outsAt !== now) {
+      this.outs.length = 0;
+      this.outsBounds = this.keepOutSource(this.outs);
+      this.outsAt = now;
+    }
+    return this.outs;
+  }
+
+  /** Take a number down now: its quads and its bookkeeping. */
+  private drop(p: LivePopup): void {
+    this.kill(p.id);
+    const i = this.live.indexOf(p);
+    if (i >= 0) this.live.splice(i, 1);
   }
 
   /** Hide every quad a popup still owns. */

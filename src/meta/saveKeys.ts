@@ -101,6 +101,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-friendly-wins", cls: P, shape: "number", note: "friendly match wins (online.ts)" },
   { key: "cr-clone-losses", cls: P, shape: "number", note: "losses on the profile card (profile.ts)" },
   { key: "cr-clone-seen-unlocks", cls: P, shape: "json", note: "features already announced (unlocks.ts)" },
+  {
+    key: "cr-clone-first-steps",
+    cls: P,
+    shape: "json",
+    note: "trophy battles played and won, for the calm first Home (firstSteps.ts)",
+  },
   // ---- Champion, tutorial and battle setup
   { key: "cr-clone-champion", cls: P, shape: "json", note: "the Studio champion (customcard.ts)" },
   { key: "cr-clone-tutorial", cls: P, shape: "text", note: "tutorial step (tutorial.ts)" },
@@ -126,7 +132,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-settings",
     cls: D,
     shape: "json",
-    note: "settings (prefs.ts): volumes, graphics, text size; the name and crest travel separately",
+    note: "settings (prefs.ts): volumes, graphics, text size, the friend-game nickname id; the name and crest travel separately",
   },
   {
     key: "cr-clone-relay",

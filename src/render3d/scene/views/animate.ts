@@ -706,9 +706,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     view.stunStars.visible = false;
   }
 
-  const barWidth =
-    e.kind === "troop" ? 0.9 : e.kind === "building" ? 1.4 : e.kind === "king-tower" ? 2.2 : 1.8;
-  setHpFill(view, e.hp / e.maxHp, barWidth);
+  setHpFill(view, e.hp / e.maxHp, hpBarWidth(view, e));
   view.hpGroup.visible = hpBarVisible(view, e);
   // Troop bars stay square to the camera whichever way the body turns, and ride above the
   // leaned head (the lean tips it back along the view): never over the face or hat.
@@ -1077,4 +1075,15 @@ export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
     const radius = card.kind === "spell" ? 1 : Math.max(0.8, card.unit.splashRadius);
     b.fx.emit("ring", ev.x, ev.y, { radius });
   }
+}
+
+/**
+ * An HP bar's width as built (troops.ts records it on the bar), so its fill
+ * keeps its left edge as it drains: a tower's bar is wider than the old
+ * fixed guesses here were (2.8 against 2.2 for a king), and its fill used
+ * to drift right as the tower lost health.
+ */
+export function hpBarWidth(view: Pick<EntityView, "hpGroup">, e: Pick<Entity, "kind">): number {
+  const built = view.hpGroup.userData.barW as number | undefined;
+  return built ?? (e.kind === "troop" ? 0.9 : e.kind === "building" ? 1.4 : e.kind === "king-tower" ? 2.2 : 1.8);
 }

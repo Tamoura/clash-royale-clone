@@ -1,6 +1,7 @@
 /**
  * The relay process itself, end to end over real sockets: friends-only by
- * default (Quick match refused), and the wrong-code limit wired to "join".
+ * default (Quick match refused), the wrong-code limit wired to "join",
+ * nickname ids instead of typed names, and the host's "Let them in?".
  * server/relay.ts is bundled the way `npm run build:relay` bundles it, then
  * run as a child process on a free port. Each socket says which address it
  * comes from through a test header (TRUST_PROXY names it), so one test can
@@ -15,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
+import { CODE_WORDS, wordPart } from "../src/net/codewords";
 import { PROTOCOL_VERSION, type ServerMsg } from "../src/net/protocol";
 import { HOST_DECK, GUEST_DECK, MODE, HOST, GUEST } from "../src/net/memRelay.testkit";
 
@@ -22,6 +24,8 @@ let dir: string;
 let relay: ChildProcess;
 let port: number;
 const sockets: WebSocket[] = [];
+/** Everything the relay printed (its logs), to check what it never writes down. */
+let logs = "";
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -59,6 +63,8 @@ beforeAll(async () => {
       TRUST_PROXY: "x-test-client",
       ALLOWED_ORIGINS: "*",
       NODE_ENV: "test",
+      // The most the relay ever writes down, so the log check below is the strictest.
+      LOG_LEVEL: "debug",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -67,6 +73,7 @@ beforeAll(async () => {
     const timer = setTimeout(() => reject(new Error(`relay did not start: ${out}`)), 15_000);
     const onData = (b: Buffer): void => {
       out += b.toString();
+      logs += b.toString();
       if (out.includes('"event":"listening"')) {
         clearTimeout(timer);
         resolve();
@@ -84,8 +91,10 @@ afterAll(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+type Client = { send: (m: object) => void; next: () => Promise<ServerMsg>; close: () => void };
+
 /** A client from `address`, with a queue of what the relay sent it. */
-async function client(address: string): Promise<{ send: (m: object) => void; next: () => Promise<ServerMsg> }> {
+async function client(address: string): Promise<Client> {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { "x-test-client": address } });
   sockets.push(ws);
   const inbox: ServerMsg[] = [];
@@ -103,6 +112,7 @@ async function client(address: string): Promise<{ send: (m: object) => void; nex
   });
   return {
     send: (m) => ws.send(JSON.stringify(m)),
+    close: () => ws.close(),
     next: () =>
       new Promise<ServerMsg>((resolve, reject) => {
         const m = inbox.shift();
@@ -120,19 +130,32 @@ const create = { t: "create", v: PROTOCOL_VERSION, deck: HOST_DECK, mode: MODE, 
 const joinMsg = (code: string) => ({ t: "join", v: PROTOCOL_VERSION, code, deck: GUEST_DECK, loadout: GUEST });
 
 /** Host a room from `address`; returns its code. */
-async function hostRoom(address: string): Promise<{ code: string; next: () => Promise<ServerMsg> }> {
+async function hostRoom(address: string): Promise<Client & { code: string }> {
   const host = await client(address);
   host.send(create);
   const created = await host.next();
   if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
-  return { code: created.code, next: host.next };
+  return { ...host, code: created.code };
 }
 
 /** One join attempt from `address` (a fresh socket, as the game does). */
 async function tryJoin(address: string, code: string): Promise<ServerMsg> {
+  return (await joinFrom(address, code)).first;
+}
+
+/** Join from `address`: the socket and the relay's first reply. */
+async function joinFrom(address: string, code: string): Promise<{ guest: Client; first: ServerMsg }> {
   const guest = await client(address);
   guest.send(joinMsg(code));
-  return guest.next();
+  return { guest, first: await guest.next() };
+}
+
+/** The host's next message must be a knock; answer it. */
+async function answer(host: Client, yes: boolean): Promise<Extract<ServerMsg, { t: "knock" }>> {
+  const knock = await host.next();
+  if (knock.t !== "knock") throw new Error(`expected a knock, got ${JSON.stringify(knock)}`);
+  host.send({ t: "let-in", id: knock.id, yes });
+  return knock;
 }
 
 describe("relay: friends only", () => {
@@ -144,19 +167,24 @@ describe("relay: friends only", () => {
 
   it("hands out word + 3 digit codes", async () => {
     const { code } = await hostRoom("192.0.2.2");
-    expect(code).toMatch(/^[A-Z]{3,4}\d{3}$/);
+    // Words run to five letters since CAMEL, HORSE, TIGER, WHALE and PANDA joined the list.
+    expect(code).toMatch(/^[A-Z]{3,5}\d{3}$/);
+    expect(CODE_WORDS as readonly string[]).toContain(wordPart(code));
   });
 });
 
 describe("relay: wrong room codes", () => {
-  it("a few typos, then the right code, still starts the match", async () => {
+  it("a few typos, then the right code, still starts the match (once the host lets them in)", async () => {
     const room = await hostRoom("192.0.2.10");
     for (let i = 0; i < 9; i++) {
       // A different address in the same home network each time (one IPv6 /64),
       // so the per-IP pairing limit (5 per 10 s) stays out of the way.
       expect(await tryJoin(`2001:db8:a:1::${i + 1}`, "ZZZ999")).toEqual({ t: "error", reason: "no-such-room" });
     }
-    expect((await tryJoin("2001:db8:a:1::99", room.code)).t).toBe("start");
+    const { guest, first } = await joinFrom("2001:db8:a:1::99", room.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    expect((await guest.next()).t).toBe("start");
     expect((await room.next()).t).toBe("start");
   });
 
@@ -171,7 +199,7 @@ describe("relay: wrong room codes", () => {
     expect(await tryJoin("2001:db8:b:1::f1", "WOLF123X")).toEqual({ t: "error", reason: "rate-limited" });
     expect(await tryJoin("2001:db8:b:1:ffff::1", room.code)).toEqual({ t: "error", reason: "rate-limited" });
     // Another home is not affected, and its friend's room still works.
-    expect((await tryJoin("2001:db8:c:1::1", room.code)).t).toBe("start");
+    expect(await tryJoin("2001:db8:c:1::1", room.code)).toEqual({ t: "knock-wait" });
   });
 
   it("rotating /64s inside one IPv6 /56 still stops at 30 wrong codes", async () => {
@@ -185,6 +213,84 @@ describe("relay: wrong room codes", () => {
     // A fresh /64 of the same /56 is refused, the right code included...
     expect(await tryJoin("2001:db8:d:1ff::1", room.code)).toEqual({ t: "error", reason: "rate-limited" });
     // ...while the next /56 over joins its friend's room.
-    expect((await tryJoin("2001:db8:d:200::1", room.code)).t).toBe("start");
+    expect(await tryJoin("2001:db8:d:200::1", room.code)).toEqual({ t: "knock-wait" });
+  });
+});
+
+describe("relay: nicknames, never typed names", () => {
+  it("refuses a loadout with a typed name, and asks a page from before nicknames to update", async () => {
+    const c = await client("192.0.2.40");
+    c.send({ ...create, loadout: { ...HOST, name: "QUOKKASECRET" } });
+    expect(await c.next()).toEqual({ t: "error", reason: "bad-message" });
+    const { nick: _nick, ...old } = HOST;
+    c.send({ ...create, loadout: { ...old, name: "WOMBATSECRET" } });
+    expect(await c.next()).toEqual({ t: "error", reason: "update-required" });
+    c.send({ ...create, loadout: { ...HOST, nick: 1e9 } });
+    expect(await c.next()).toEqual({ t: "error", reason: "bad-message" });
+  });
+});
+
+describe("relay: Let them in?", () => {
+  it("asks the host with the guest's nickname id and crest only; yes starts the match for both", async () => {
+    const room = await hostRoom("192.0.2.50");
+    const { guest, first } = await joinFrom("192.0.2.51", room.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    const knock = await answer(room, true);
+    expect(knock).toEqual({ t: "knock", id: 1, guest: { nick: GUEST.nick, crest: GUEST.crest } });
+    const [h, g] = [await room.next(), await guest.next()];
+    expect(h).toMatchObject({ t: "start", role: "host", guestLoadout: GUEST });
+    expect(g).toMatchObject({ t: "start", role: "guest", hostLoadout: HOST });
+  });
+
+  it("'Not now' sends the guest away kindly, and the same code still works for a friend", async () => {
+    const room = await hostRoom("192.0.2.60");
+    const stranger = await joinFrom("192.0.2.61", room.code);
+    await answer(room, false);
+    expect(await stranger.guest.next()).toEqual({ t: "error", reason: "not-now" });
+    const friend = await joinFrom("192.0.2.62", room.code);
+    expect(friend.first).toEqual({ t: "knock-wait" });
+    expect((await answer(room, true)).id).toBe(2);
+    expect((await friend.guest.next()).t).toBe("start");
+  });
+
+  it("a guest who leaves while waiting: the host hears knock-gone and keeps the room", async () => {
+    const room = await hostRoom("192.0.2.70");
+    const { guest } = await joinFrom("192.0.2.71", room.code);
+    expect((await room.next()).t).toBe("knock");
+    guest.close();
+    expect(await room.next()).toEqual({ t: "knock-gone" });
+    expect(await tryJoin("192.0.2.72", room.code)).toEqual({ t: "knock-wait" });
+  });
+
+  it("a host who leaves while someone waits: the guest hears room-closed", async () => {
+    const room = await hostRoom("192.0.2.80");
+    const { guest } = await joinFrom("192.0.2.81", room.code);
+    expect((await room.next()).t).toBe("knock");
+    room.send({ t: "leave" });
+    expect(await guest.next()).toEqual({ t: "error", reason: "room-closed" });
+  });
+
+  it("'Not now' counts like a wrong code: ten from one home pause its joins", async () => {
+    const room = await hostRoom("192.0.2.90");
+    for (let i = 0; i < 10; i++) {
+      const { guest, first } = await joinFrom(`2001:db8:f:1::${i + 1}`, room.code);
+      expect(first).toEqual({ t: "knock-wait" });
+      await answer(room, false);
+      expect(await guest.next()).toEqual({ t: "error", reason: "not-now" });
+    }
+    expect(await tryJoin("2001:db8:f:1::ff", room.code)).toEqual({ t: "error", reason: "rate-limited" });
+    // Another home can still knock.
+    expect(await tryJoin("2001:db8:f:2::1", room.code)).toEqual({ t: "knock-wait" });
+  });
+});
+
+// Last, after every test above has talked to the relay.
+describe("relay: logs", () => {
+  it("never write down a name, a nickname or a loadout, even at debug level", () => {
+    expect(logs).toContain('"event":"create"');
+    expect(logs).toContain('"event":"let-in"');
+    expect(logs).not.toContain("QUOKKASECRET");
+    expect(logs).not.toContain("WOMBATSECRET");
+    expect(logs).not.toMatch(/"(loadout|nick|name|guest|hostLoadout|guestLoadout)"/);
   });
 });

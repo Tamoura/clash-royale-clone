@@ -16,40 +16,51 @@ interface ChallengeWords {
 }
 
 const OVERRIDES: Readonly<Record<string, ChallengeWords>> = {
-  "little-ones": {
-    blurb: "Skeletons, Imps and Bats! Arrows and Zap sweep them up. Keep all 3 towers standing for 0:30!",
-    blurbAr: "مشاة وسرب صقور وخفافيش! وابل السهام ومسحوق الوميض يكنسانها. حافظ على أبراجك الثلاثة صامدة لمدة ٠:٣٠!",
-  },
-  "the-horde": {
-    blurb: "Wave after wave of little ones, and Boar Riders in between. Keep all 3 towers standing for 0:50!",
-  },
-  "hog-rush": {
-    name: "Boar Rush",
-    blurb: "Boar Riders charge a new lane every few seconds. Keep all 3 towers standing for 0:40!",
-  },
-  "sky-pirates": {
-    blurb: "Three Balloons with Baby Dragons, Bats and Imps for a crew. Keep all 3 towers standing for 0:45!",
-  },
-  "mega-drop": {
-    name: "Thunder Drop",
-    blurb: "A Thunder Knight lands at 0:02, and another one later! Keep all 3 towers standing for 0:40!",
-  },
-  "bridge-spam": {
-    name: "Bridge Rush",
-    blurb: "Prince, Boar Rider and Little Steel Guard rush both bridges. Keep all 3 towers standing for 0:45!",
-  },
-  "witch-party": {
-    blurbAr: "خمس قارعات طبول يستنفرن المشاة. حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٥!",
-  },
-  "skeleton-storm": {
-    nameAr: "عاصفة المشاة",
-    blurb: "Four Bone Swarms, one after another, and Bats too. Keep all 3 towers standing for 0:40!",
-    blurbAr: "أربعة حشود من المشاة، واحد تلو الآخر، ومعها الخفافيش. حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
-  },
+  "hog-rush": { name: "Boar Rush" },
+  "mega-drop": { name: "Thunder Drop" },
+  "bridge-spam": { name: "Bridge Rush" },
+  "skeleton-storm": { nameAr: "عاصفة المشاة" },
   // The guided first battle: spells are حيل in the Golden Age edition.
   tutorial: {
-    blurbAr: "تعلّم النشر والدفاع والحيل والفوز.",
+    blurbAr: "تعلّم وضع الجنود والدفاع والحِيَل والفوز.",
   },
+  // The new-card trials: the deck is تشكيلة (src/ui/deckWords.test.ts), and
+  // a new name gets a vowel mark where it could be read two ways.
+  "trial-stone-golem": {
+    nameAr: "جرّب حارس الحَجَر!",
+    blurbAr: "تشكيلتك فيها حارس الحَجَر. أرسله نحو برج وشاهده يتحطّم إلى حصاتين! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٥٠!",
+  },
+  "trial-digger": {
+    blurbAr: "تشكيلتك فيها حفّار الرمال. احفر به بجانب برج الخصم تمامًا! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+  },
+  "trial-comet": {
+    nameAr: "جرّب الشِّهاب!",
+    blurbAr: "تشكيلتك فيها الشِّهاب. أسقطه حيث تتجمّع الجنود! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+  },
+};
+
+/**
+ * The one-line blurbs the Challenges list shows: at most eight words, and
+ * no goal at the end. The goal ("keep all 3 towers standing for 0:40")
+ * is the picture badge beside it (three shields and a clock), so the line
+ * only says what is coming. [English, Arabic] by challenge id.
+ */
+const SHORT_BLURB: Readonly<Record<string, readonly [string, string]>> = {
+  "trial-stone-golem": ["It breaks into two Pebble Golems!", "يتحطّم إلى حصاتين!"],
+  "trial-digger": ["Dig it right next to a tower!", "احفر به بجانب برج الخصم!"],
+  "trial-comet": ["Drop it where troops will gather!", "أسقطه حيث تتجمّع الجنود!"],
+  "first-defense": ["A Knight, then a Giant.", "فارس ثم فيل حرب."],
+  "little-ones": ["Skeletons, Imps and Bats! Use Arrows and Zap.", "مشاة وسرب صقور وخفافيش! استعمل وابل السهام."],
+  "tank-stop": ["A Giant with Archers behind him.", "فيل حرب والرماة خلفه."],
+  "giant-trouble": ["Three Giants with shooters, in both lanes.", "ثلاثة فيلة حرب والرماة خلفها في المسارين."],
+  "air-raid": ["Balloons, dragons and Gargoyles fill the sky.", "طائرات نارية وفراخ الرخ وصقور الحرب في السماء."],
+  "the-horde": ["Waves of little ones, and Boar Riders too.", "موجات من الصغار، ومعها راكبو الجمال."],
+  "hog-rush": ["Boar Riders charge a new lane each time.", "راكبو الجمال يندفعون في مسار جديد كل مرة."],
+  "sky-pirates": ["Three Balloons with a crew of flyers.", "ثلاث طائرات نارية مع طاقم طائر."],
+  "mega-drop": ["A Thunder Knight lands, then another one!", "أمير المماليك يهبط، ثم يهبط آخر!"],
+  "bridge-spam": ["Prince, Boar Rider and Little Steel Guard rush!", "رمّاح وراكب جمل ومبارز يندفعون على الجسرين."],
+  "witch-party": ["Five Witches and all their Skeletons.", "خمس قارعات طبول يستنفرن المشاة."],
+  "skeleton-storm": ["Four Bone Swarms, then Bats too.", "أربعة حشود من المشاة، ومعها الخفافيش."],
 };
 
 type Named = Pick<Challenge, "id" | "name" | "nameAr" | "blurb" | "blurbAr">;
@@ -60,8 +71,13 @@ export function challengeNameIn(ch: Named, arabic: boolean): string {
   return arabic ? (o?.nameAr ?? ch.nameAr) : (o?.name ?? ch.name);
 }
 
-/** The challenge's one-line blurb in an edition. */
+/**
+ * The challenge's one-line blurb in an edition: the short line when it has
+ * one (every listed challenge does), else the longer wording.
+ */
 export function challengeBlurbIn(ch: Named, arabic: boolean): string {
+  const short = SHORT_BLURB[ch.id];
+  if (short) return arabic ? short[1] : short[0];
   const o = OVERRIDES[ch.id];
   return arabic ? (o?.blurbAr ?? ch.blurbAr) : (o?.blurb ?? ch.blurb);
 }

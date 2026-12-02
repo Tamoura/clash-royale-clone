@@ -11,6 +11,7 @@ import { ShakeController } from "./shake";
 import { HitStopController } from "./hitstop";
 import { QualityGovernor, qualityPinFromUrl } from "./quality";
 import { lookForArena } from "./arenaLooks";
+import { setTeamLook } from "./teamColors";
 import type { TroopRig } from "./characters3d";
 import { prewarmBakes } from "./rigBake";
 import type { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -73,10 +74,13 @@ import {
   loadGlbModels,
   isSwarmSized,
   makeLevelBadge,
+  refreshTeamColors,
 } from "./scene/views/troops";
 import {
   buildTowerMesh,
   setTowerCrewProvider,
+  towerBarBoxes,
+  towerHpSpots,
   towersOnEvent,
   updateTower,
   updateTowerDeath,
@@ -87,7 +91,13 @@ import { castActiveForBattle, setLeanCamera } from "./cast/index";
 import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
 import { zoneModeFor } from "./deployZone";
-import { reducedMotion } from "../ui/prefs";
+import { getPrefs, reducedMotion } from "../ui/prefs";
+import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
+import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
+import { barKeepOuts } from "./scene/views/barKeepOut";
+
+/** How often the health numbers re-read the HUD chips they keep clear of (ms): the chips change rarely. */
+const HP_OBSTACLE_MS = 250;
 
 // The scene's building blocks live in ./scene/ (arena, sky, camera, post,
 // views, fx); Battle3D wires them together behind the same public API.
@@ -165,6 +175,10 @@ export class Battle3D {
   /** @internal */
   lightningT = 0;
   private wasOvertime = false;
+  /** @internal Seconds left of a phase's lantern flare (Golden Age) and gust (Classic): arena/flourish.ts. */
+  flareT = 0;
+  /** @internal */
+  gustT = 0;
   /** @internal Lantern strings at each end of the field (see applyEndStrings). */
   endStringPlayer: THREE.Object3D | null = null;
   /** @internal */
@@ -230,6 +244,15 @@ export class Battle3D {
   readonly zone: DeployOverlay;
   /** @internal */
   readonly container: HTMLElement;
+  /** The towers' health numbers, over the canvas (towerHp.ts). */
+  private readonly hpLayer: TowerHpLayer;
+  private readonly hpSpots: HpNumberSpot[] = [];
+  /** Whether the health numbers show: in a battle, not on the home diorama (setHpNumbers). */
+  private hpNumbersOn = false;
+  /** What the numbers keep clear of (the scoreboard's chips), CSS px over the canvas; read every HP_OBSTACLE_MS. */
+  private hpObstacleSource: (() => PxBox[]) | null = null;
+  private hpObstacles: PxBox[] = [];
+  private hpObstaclesAt = -Infinity;
   private readonly onResize = (): void => this.resize();
   /** Follows the container itself, so CSS-only size changes (a layout flip) re-fit too. */
   private resizeObserver: ResizeObserver | null = null;
@@ -238,7 +261,9 @@ export class Battle3D {
     this.container = container;
     loadGlbModels(); // the modelled cast (KayKit pack, lazy chunk); battles latch it in main.ts afterCastGate
     setTowerCrewProvider(castTowerCrews);
+    setTeamLook(LOOK.id);
     this.renderer = createRenderer(container);
+    this.hpLayer = new TowerHpLayer(container);
 
     this.scene = new THREE.Scene();
     initSky(this);
@@ -253,7 +278,12 @@ export class Battle3D {
     this.camera.position.copy(CAM_HOME);
     this.camera.lookAt(0, 0, 0);
     frameOrtho(this);
-    initFx(this); // pooled particles, decals, damage numbers (fx/pool.ts)
+    const fx = initFx(this); // pooled particles, decals, damage numbers (fx/pool.ts)
+    // Damage numbers step aside off every health bar and tower number (fx/glyphs.ts).
+    fx.glyphs.keepOutSource = (out) => {
+      const c = this.renderer.domElement;
+      return barKeepOuts(this.views.values(), this.hpLayer.boxes(), this.camera, c.clientWidth, c.clientHeight, out);
+    };
 
     buildLights(this);
     buildArena(this);
@@ -318,6 +348,10 @@ export class Battle3D {
     const next = lookForArena(arenaId, arabic);
     if (next.id === LOOK.id && !force) return;
     setLook(next);
+    // Your team's blue may be tuned for this look (S01): set it before the
+    // set and its crowd are built, and repaint the cast's shared colours.
+    setTeamLook(next.id);
+    refreshTeamColors();
     for (const g of [this.arenaGroup, this.lightGroup]) {
       for (const child of [...g.children]) {
         g.remove(child);
@@ -631,6 +665,22 @@ export class Battle3D {
     emote(this, side, emoji);
   }
 
+  /**
+   * A match phase begins (the last minute, overtime): the set's flourish,
+   * one per edition. The Golden Age's lanterns flare and its crowd claps;
+   * in Classic a gust streams the weather sideways and tugs the far lantern
+   * string. With reduced motion (`still`) nothing moves.
+   */
+  phaseFlourish(_kind: "double" | "overtime", still: boolean): void {
+    if (still || this.showcase) return;
+    if (arabic) {
+      this.flareT = LANTERN_FLARE_SEC;
+      this.cheer = Math.max(this.cheer, CLAP_SEC);
+    } else {
+      this.gustT = GUST_SEC;
+    }
+  }
+
   /** Visual reactions to gameplay events. */
   onEvent(ev: BattleEvent): void {
     fxOnEvent(this, ev);
@@ -659,7 +709,8 @@ export class Battle3D {
     }
     const t = Math.max(0, Math.min(1, (time - 45) / 130));
     this.dayPhase = overtime ? 1 : t * t * (3 - 2 * t);
-    if (overtime && !this.wasOvertime) this.lightningT = 0.55;
+    // The overtime lightning flickers: never with reduced motion.
+    if (overtime && !this.wasOvertime && !reducedMotion()) this.lightningT = 0.55;
     this.wasOvertime = overtime;
   }
 
@@ -810,12 +861,64 @@ export class Battle3D {
     });
 
     this.composer.render();
+    this.placeHpNumbers();
     sampleQuality(this);
+  }
+
+  /** Show the towers' health numbers (a battle) or not (menus, the home diorama). */
+  setHpNumbers(on: boolean): void {
+    this.hpNumbersOn = on;
+    this.hpObstaclesAt = -Infinity;
+    if (!on) this.hpLayer.clear();
+  }
+
+  /** What the health numbers keep clear of: boxes in CSS px over the canvas (the HUD's chips). */
+  setHpObstacles(source: (() => PxBox[]) | null): void {
+    this.hpObstacleSource = source;
+    this.hpObstaclesAt = -Infinity;
+  }
+
+  /**
+   * Every standing tower's health bar on screen, in page px (the phase
+   * chip keeps clear of them: render3d/chipFit.ts). Empty outside a battle.
+   */
+  hpBarBoxes(): PxBox[] {
+    if (!this.hpNumbersOn || this.showcase) return [];
+    const c = this.renderer.domElement;
+    const r = c.getBoundingClientRect();
+    return towerBarBoxes(this.views.values(), this.camera, c.clientWidth, c.clientHeight).map((b) => ({
+      x0: b.x0 + r.left,
+      x1: b.x1 + r.left,
+      y0: b.y0 + r.top,
+      y1: b.y1 + r.top,
+    }));
+  }
+
+  /** Move each health number to its bar as this frame drew it. */
+  private placeHpNumbers(): void {
+    if (!this.hpNumbersOn || this.showcase) {
+      this.hpLayer.clear();
+      return;
+    }
+    const now = performance.now();
+    if (this.hpObstacleSource && now - this.hpObstaclesAt > HP_OBSTACLE_MS) {
+      this.hpObstaclesAt = now;
+      this.hpObstacles = this.hpObstacleSource();
+    }
+    const c = this.renderer.domElement;
+    this.hpLayer.update(
+      towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots),
+      this.hpObstacles,
+      getPrefs().textScale,
+    );
   }
 
   /** Remove every entity mesh (used on battle restart). */
   reset(): void {
     this.hitStop.reset();
+    this.flareT = 0;
+    this.gustT = 0;
+    this.hpLayer.clear();
     for (const view of this.views.values()) {
       this.scene.remove(view.root);
       disposeDeep(view.root);
@@ -870,5 +973,6 @@ export class Battle3D {
     this.composer.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.hpLayer.dispose();
   }
 }

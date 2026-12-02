@@ -30,6 +30,7 @@ import {
 } from "../game/sim";
 import { cardDisplayName } from "../render/cardNames";
 import { fmtNum, fmtTime, tr } from "../ui/i18n";
+import { matchPhaseOf, phaseChip, type PhaseChip } from "../ui/phaseCalls";
 import { KING_KEEP_CLEAR, enemyKingSpot } from "./deployZone";
 
 export interface HandSlotModel {
@@ -66,6 +67,12 @@ export interface HudModel {
   survive: boolean;
   /** A short line under the clock (overtime: how a tie is broken), or null. */
   hint: string | null;
+  /**
+   * The lasting chip under the clock for the phase the match is in ("x2
+   * Sparks" in the last minute, "x3 Sparks: Next tower wins!" in
+   * overtime), or null (before the last minute, a survive goal, the end).
+   */
+  chip: PhaseChip | null;
   crowns: { me: number; them: number };
   elixirInt: number;
   /** Bar fill, 0..100, in 0.5% steps. */
@@ -85,6 +92,16 @@ const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Elixir fill as a percentage of the bar, quantised to half a percent. */
 export function quantiseElixirPct(amount: number): number {
   return Math.round(clamp01(amount / ELIXIR_MAX) * 200) / 2;
+}
+
+/**
+ * The clock's text in two parts: its word ("OVERTIME", "SURVIVE"; empty
+ * when it shows the time alone) and the time. The HUD keeps the word whole
+ * on one line, so a small phone's clock is only as wide as that word.
+ */
+export function clockParts(text: string): { word: string; time: string } {
+  const i = text.lastIndexOf(" ");
+  return i > 0 ? { word: text.slice(0, i), time: text.slice(i + 1) } : { word: "", time: text };
 }
 
 /** The time left on the match clock, in whole seconds. */
@@ -127,6 +144,7 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
     overtime: state.overtime && !survive,
     survive,
     hint: !survive && state.overtime && !state.result ? overtimeHint() : null,
+    chip: chipFor(state, survive),
     crowns: { me: me.crowns, them: foe.crowns },
     elixirInt: Math.floor(amount),
     elixirPct: quantiseElixirPct(amount),
@@ -185,6 +203,16 @@ export function towerFell(state: BattleState, side: Side): boolean {
     if (e.side === side && (e.kind === "princess-tower" || e.kind === "king-tower") && e.hp > 0) standing++;
   }
   return standing < 3;
+}
+
+/** The phase chip, cached per phase and mode so the HUD's diff sees the same object until it changes. */
+let lastChip: { key: string; chip: PhaseChip } | null = null;
+function chipFor(state: BattleState, survive: boolean): PhaseChip | null {
+  const kind = survive ? null : matchPhaseOf(state);
+  if (!kind) return null;
+  const key = `${kind}:${state.elixirRate}`;
+  if (lastChip?.key !== key) lastChip = { key, chip: phaseChip(kind, state) };
+  return lastChip.chip;
 }
 
 // ---- Tiebreak ------------------------------------------------------------------
@@ -660,6 +688,38 @@ export function mergeTimeline(entries: readonly TimelineEntry[]): TimelineLine[]
     text: `${towerFellText(g.first.mine, g.first.tower, g.n)} · ${fmtTime(g.first.t)}`,
     mine: g.first.mine,
   }));
+}
+
+// ---- After a loss: one thing that went well ---------------------------------
+
+/** A survive challenge's "You held on for 0:38!" needs at least this long (a quick exit gets another line). */
+export const HELD_ON_CHEER_SECONDS = 10;
+
+/**
+ * The one positive line under "Good try!": the best thing that really
+ * happened, in this order: crowns taken; damage done to their towers; the
+ * card that did the most damage; a King tower still standing; and, when
+ * nothing else fits (a match left before any card was played), a kind word.
+ * A survive challenge (`heldFor`: the seconds the towers held, at least
+ * HELD_ON_CHEER_SECONDS) says how long.
+ */
+export function lossCheer(stats: ResultStats, side: Side, myCrowns: number, theirCrowns: number, heldFor?: number): string {
+  if (heldFor !== undefined && heldFor >= HELD_ON_CHEER_SECONDS) {
+    const t = fmtTime(Math.floor(heldFor));
+    return tr(`You held on for ${t}!`, `صمدت مدة ${t}!`);
+  }
+  if (myCrowns === 1) return tr("You took 1 crown!", "أخذت تاجًا واحدًا!");
+  if (myCrowns === 2) return tr("You took 2 crowns!", "أخذت تاجين!");
+  if (myCrowns > 2) return tr(`You took ${fmtNum(myCrowns)} crowns!`, `أخذت ${fmtNum(myCrowns)} تيجان!`);
+  const hit = Math.round(Object.values(stats.towerDamage[side]).reduce((a: number, v) => a + (v ?? 0), 0));
+  if (hit >= 1) return tr(`You hit their towers for ${fmtNum(hit)} damage!`, `ألحقتَ بأبراجهم ضررًا قدره ${fmtNum(hit)}!`);
+  const best = stats.leaders[0];
+  if (best) {
+    const name = cardDisplayName(best.id);
+    return tr(`Your ${name} fought bravely!`, `بطاقة ${name} قاتلت بشجاعة!`);
+  }
+  if (theirCrowns < 3) return tr("Your King tower stood strong!", "صمد برج ملكك!");
+  return tr("Every battle makes you stronger!", "كل معركة تجعلك أقوى!");
 }
 
 // ---- Loss tip ------------------------------------------------------------------

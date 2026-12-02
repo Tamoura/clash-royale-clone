@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CODE_NUMBER_DIGITS, CODE_WORDS, base32Code, makeCodeGen, wordPart } from "./codewords";
+import { CODE_NUMBER_DIGITS, CODE_WORDS, RETIRED_CODE_WORDS, base32Code, makeCodeGen, normalizeCode, wordPart } from "./codewords";
 
 describe("room code words", () => {
   it("are short, uppercase, and kid-typable", () => {
@@ -7,6 +7,29 @@ describe("room code words", () => {
     for (const w of CODE_WORDS) {
       expect(w).toMatch(/^[A-Z]{3,5}$/);
     }
+  });
+
+  it("new codes leave out the eight words that read badly in Arabic or that few children know", () => {
+    expect([...RETIRED_CODE_WORDS].sort()).toEqual(["CARP", "GOAT", "LYNX", "MOLE", "MULE", "OWL", "PUMA", "TOAD"]);
+    for (const w of RETIRED_CODE_WORDS) expect(CODE_WORDS).not.toContain(w);
+    // Each gave its place to an animal every child knows.
+    for (const w of ["CAMEL", "HORSE", "TIGER", "WHALE", "DOVE", "PANDA", "BEE", "CAT"]) expect(CODE_WORDS).toContain(w);
+    expect(new Set(CODE_WORDS).size).toBe(20);
+    let i = 0;
+    const gen = makeCodeGen(() => [0.37, 0.5, 0.11, 0.2, 0.93, 0.7][i++ % 6]);
+    for (let n = 0; n < 2000; n++) expect(RETIRED_CODE_WORDS).not.toContain(wordPart(gen()));
+  });
+
+  it("a code made with a retired word still reads as itself", () => {
+    for (const w of RETIRED_CODE_WORDS) {
+      expect(normalizeCode(`${w.toLowerCase()}-12o`)).toBe(`${w}120`);
+      expect(normalizeCode(`${w}498`)).toBe(`${w}498`);
+    }
+  });
+
+  it("no word starts another, new or retired, so the word part is never misread", () => {
+    const all = [...CODE_WORDS, ...RETIRED_CODE_WORDS];
+    for (const a of all) for (const b of all) if (a !== b) expect(b.startsWith(a), `${b} starts with ${a}`).toBe(false);
   });
 
   it("builds WORD + 3 digits from the injected random source", () => {

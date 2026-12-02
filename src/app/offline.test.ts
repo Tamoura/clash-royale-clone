@@ -232,7 +232,8 @@ describe("startOfflineSupport", () => {
     expect(at).toBeGreaterThan(0);
     const block = mainSrc.slice(at, at + 400);
     expect(block).toContain("import.meta.env.PROD ? {} : { container: null }");
-    expect(block).toContain('tr("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!")');
+    // Before an edition is picked, the note follows the tablet's language (trFirstVisit).
+    expect(block).toContain('trFirstVisit("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!")');
     expect(mainSrc).not.toMatch(/serviceWorker\.register\(/);
   });
 });

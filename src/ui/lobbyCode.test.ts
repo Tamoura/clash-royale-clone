@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CODE_DIGITS, CODE_WORDS, makeCodeGen, normalizeCode } from "../net/codewords";
+import { CODE_DIGITS, CODE_WORDS, RETIRED_CODE_WORDS, makeCodeGen, normalizeCode } from "../net/codewords";
 import { CODE_PATTERN } from "../net/validate";
 import { mulberry32 } from "../net/session";
-import { cleanCode, opponentFallbackName } from "../match/online";
+import { cleanCode, opponentDisplayName, opponentFallbackName } from "../match/online";
+import { NICK_COUNT, NO_NICK } from "../net/nicknames";
+import { nicknameIn } from "./nickname";
 import { sanitizeCode } from "./screens/lobby";
 
 describe("lobby code sanitizer", () => {
@@ -19,8 +21,36 @@ describe("lobby code sanitizer", () => {
     expect(sanitizeCode("lion4o")).toBe("LION40");
     expect(sanitizeCode("LIONIO")).toBe("LION10");
     expect(sanitizeCode("fox-o7")).toBe("FOX07");
-    // The words themselves keep their letters (LION, GOAT, MOLE, TOAD, OWL…).
-    for (const w of CODE_WORDS) expect(sanitizeCode(w.toLowerCase())).toBe(w);
+    // The words themselves keep their letters (LION, HORSE, DOVE, and the
+    // retired GOAT, MOLE, TOAD, OWL… that older codes still use).
+    for (const w of [...CODE_WORDS, ...RETIRED_CODE_WORDS]) expect(sanitizeCode(w.toLowerCase())).toBe(w);
+  });
+
+  it("reads Arabic-Indic and Eastern Arabic digits as the code's digits", () => {
+    expect(sanitizeCode("LION٤٩٨")).toBe("LION498");
+    expect(sanitizeCode("lion ٠٤٢")).toBe("LION042");
+    expect(sanitizeCode("LION۴۹۸")).toBe("LION498"); // Persian/Urdu keyboards
+    expect(sanitizeCode("carp-٨٦")).toBe("CARP86");
+    expect(sanitizeCode("LION4٩8")).toBe("LION498"); // mixed keyboards
+    expect(cleanCode("WASP٩٤")).toBe("WASP94");
+    expect(cleanCode("?join=LION٤٩٨".slice(6))).toBe("LION498");
+    // Every digit maps to its own value, and nothing else changes.
+    for (let d = 0; d <= 9; d++) {
+      expect(normalizeCode(`FOX${String.fromCharCode(0x0660 + d)}`)).toBe(`FOX${d}`);
+      expect(normalizeCode(`FOX${String.fromCharCode(0x06f0 + d)}`)).toBe(`FOX${d}`);
+    }
+    // Arabic letters are still not code characters (the word list is Latin).
+    expect(sanitizeCode("أسد٤٩٨")).toBe("498");
+  });
+
+  it("an Arabic-digit code joins the same room as the Latin one (the relay sees one code)", () => {
+    const gen = makeCodeGen(mulberry32(11));
+    for (let i = 0; i < 200; i++) {
+      const c = gen();
+      const arabic = c.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+      expect(cleanCode(arabic)).toBe(c);
+      expect(CODE_PATTERN.test(cleanCode(arabic)!)).toBe(true);
+    }
   });
 
   it("leaves codes without a word alone (base32 has no O or I anyway)", () => {
@@ -79,9 +109,15 @@ describe("three-digit room codes", () => {
   const gen = makeCodeGen(mulberry32(11));
   const codes = Array.from({ length: 400 }, gen);
 
-  it("are what new rooms get (LION042)", () => {
-    for (const c of codes) expect(c).toMatch(/^[A-Z]{3,4}\d{3}$/);
-    expect(new Set(OLD_WORDS)).toEqual(new Set(CODE_WORDS));
+  it("are what new rooms get (LION042, CAMEL042)", () => {
+    for (const c of codes) expect(c).toMatch(/^[A-Z]{3,5}\d{3}$/);
+    // The words that replaced retired ones (CAMEL for GOAT…) start with no
+    // old word, so a page cached before the change leaves them as typed.
+    for (const w of CODE_WORDS) {
+      if (OLD_WORDS.includes(w)) continue;
+      for (const old of OLD_WORDS) expect(w.startsWith(old), `${w} starts with ${old}`).toBe(false);
+    }
+    expect(codes.some((c) => !OLD_WORDS.some((w) => c.startsWith(w)))).toBe(true);
   });
 
   it("pass the code box, the Join button, invite links and the relay unchanged", () => {
@@ -117,5 +153,15 @@ describe("opponent names", () => {
     // Node tests run the Golden Age edition, so these are the Arabic words.
     expect(opponentFallbackName(true)).toBe("خصم");
     expect(opponentFallbackName(false)).toBe("صديق");
+  });
+
+  it("a friend is shown by their nickname in this edition's words, never anything typed", () => {
+    // Node tests run the Golden Age edition: Arabic words and digits.
+    expect(opponentDisplayName({ nick: 12 })).toBe(nicknameIn(12, true));
+    expect(opponentDisplayName({ nick: 12 })).toMatch(/[٠-٩]$/);
+    for (const bad of [null, undefined, { nick: NO_NICK }, { nick: NICK_COUNT }]) {
+      expect(opponentDisplayName(bad)).toBe("صديق");
+      expect(opponentDisplayName(bad, true)).toBe("خصم");
+    }
   });
 });

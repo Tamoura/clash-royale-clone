@@ -14,6 +14,7 @@ import { arenaIndexAt } from "../../meta/arenas";
 import { loadPass, type PassState } from "../../meta/pass";
 import { badgeCounts, tabBadges } from "../../meta/progress";
 import { loadRoad } from "../../meta/road";
+import { tutorialDone } from "../../game/tutorial";
 import {
   FEATURE_LABEL,
   featureArena,
@@ -26,7 +27,10 @@ import {
   reachedArenaIndex,
   saveSeen,
   type Feature,
+  type UnlockFacts,
 } from "../../meta/unlocks";
+import { firstSteps } from "../firstStepsWire";
+import { MOMENT_FEATURES, buildMoment, momentDue } from "../unlockMoments";
 import { ARABIC } from "../../render3d/theme";
 import { badge, confirm, screenHeader, sheet, toast, type ConfirmOpts, type SheetOpts } from "../components";
 import { fmtNum } from "../i18n";
@@ -134,29 +138,63 @@ function storage(): Storage | null {
   }
 }
 
-export const isUnlocked = (ctx: AppCtx, f: Feature): boolean => featureUnlocked(f, reachedArena(ctx));
+/** What the unlocks look at: the arena reached, the guided battle, trophy wins. */
+export function unlockFacts(ctx: AppCtx): UnlockFacts {
+  return { arena: reachedArena(ctx), tutored: tutorialDone(), trophyWins: firstSteps().wins };
+}
+
+export const isUnlocked = (ctx: AppCtx, f: Feature): boolean => featureUnlocked(f, unlockFacts(ctx));
 
 /** Unlocked but never looked at. */
 export function isFeatureNew(ctx: AppCtx, f: Feature): boolean {
-  const arena = reachedArena(ctx);
-  return isNew(f, loadSeen(storage(), arena), arena);
+  const at = unlockFacts(ctx);
+  return isNew(f, loadSeen(storage(), at), at);
 }
 
 /** Clear the NEW badge for these features. */
 export function markFeaturesSeen(ctx: AppCtx, fs: readonly Feature[]): void {
-  const arena = reachedArena(ctx);
+  const at = unlockFacts(ctx);
   const st = storage();
-  saveSeen(st, markSeen(loadSeen(st, arena), fs, arena));
+  saveSeen(st, markSeen(loadSeen(st, at), fs, at));
 }
 
-/** One toast per newly unlocked feature, once ever. */
-export function toastNewUnlocks(ctx: AppCtx): void {
-  const arena = reachedArena(ctx);
+export interface UnlockNewsOpts {
+  /** Something on Home needs the kid first (the first-chest pointer): moments wait. */
+  busy?: boolean;
+  /** Where each moment's "Show me" goes. */
+  show?: Partial<Record<"sandbox" | "challenges", () => void>>;
+}
+
+/**
+ * Newly unlocked features, once each. Sandbox and Challenges get their own
+ * picture moment, one per visit to Home (the other waits for the next
+ * visit); the rest get a small toast.
+ */
+export function toastNewUnlocks(ctx: AppCtx, opts: UnlockNewsOpts = {}): void {
+  const at = unlockFacts(ctx);
   const st = storage();
-  const state = loadSeen(st, arena);
-  const due = pendingToasts(state, arena);
-  if (due.length === 0) return;
-  saveSeen(st, markToasted(state, due));
+  const state = loadSeen(st, at);
+  const pending = pendingToasts(state, at);
+  // The New cards sheet or another moment already on screen: wait.
+  const covered = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop") !== null;
+  const moment = momentDue(pending, !!opts.busy || covered) as "sandbox" | "challenges" | null;
+  const due = pending.filter((f) => !MOMENT_FEATURES.includes(f));
+  const shown = moment ? [...due, moment] : due;
+  if (shown.length === 0) return;
+  saveSeen(st, markToasted(state, shown));
+  if (moment) {
+    document.body.appendChild(
+      buildMoment({
+        feature: moment,
+        tr: ctx.tr,
+        onShow: () => {
+          sfx(ctx, "uiTap");
+          markFeaturesSeen(ctx, [moment]);
+          opts.show?.[moment]?.();
+        },
+      }),
+    );
+  }
   // Up to two arrive one by one; a bigger jump is summed up in one toast.
   const groups: Feature[][] = due.length <= 2 ? due.map((f) => [f]) : [due];
   groups.forEach((fs, i) => {

@@ -8,6 +8,7 @@ import "@fontsource/lilita-one/400.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-700.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-800.css";
 import "./ui/style.css";
+import "./ui/styles/numbers.css";
 import { icon } from "./ui/icons";
 
 // Warm the display face now so the first in-battle canvas labels (HP
@@ -23,9 +24,11 @@ import { showNoWebgl } from "./app/noWebgl";
 // on a menu screen (never over a battle's cards). It runs before the boot
 // shows its first screen, so the note's gate sees every screen.
 startOfflineSupport({
-  ...browserOfflineDeps(import.meta.env.BASE_URL, () =>
-    toast(tr("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!"), "success", 4000),
-  ),
+  ...browserOfflineDeps(import.meta.env.BASE_URL, () => {
+    // Before an edition is picked, the note speaks the tablet's language.
+    const note = toast(trFirstVisit("Ready to play offline!", "اللعبة جاهزة للعب بلا إنترنت!"), "success", 4000);
+    note.dir = "auto";
+  }),
   ...(import.meta.env.PROD ? {} : { container: null }),
 });
 import { SoundEngine } from "./audio/sound";
@@ -50,6 +53,7 @@ import { ARENA_WIDTH, type Side } from "./game/arena";
 import { isDoubleElixir, tick } from "./game/sim";
 import { Hud } from "./render3d/hud";
 import { Battle3D, setTowerFlair, type CanvasRect } from "./render3d/scene3d";
+import type { PxBox } from "./render3d/towerHp";
 import {
   ARENA_THEME_KEY,
   ARABIC,
@@ -97,6 +101,7 @@ import {
   botLevels,
   installAutoDifficulty,
   ensureAutoState,
+  ladderMatchesPlayed,
   ladderProfile,
   loadAutoState,
   loadDifficulty,
@@ -105,6 +110,7 @@ import {
   type Tier,
 } from "./match/difficulty";
 import { loadMode } from "./match/modes";
+import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
   clearOnline,
   forfeitOnline,
@@ -123,13 +129,16 @@ import {
   checkBanners,
   getPhase,
   reduceMotion,
+  setBannerBoard,
   setPhase,
   showBanner,
   showVersus,
   startCountdown,
   tickCountdown,
 } from "./ui/banner";
-import { fmtNum, tr } from "./ui/i18n";
+import { fmtNum, tr, trFirstVisit } from "./ui/i18n";
+import { showPhaseGlow } from "./ui/phaseGlow";
+import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { isChestReady } from "./meta/chests";
@@ -155,6 +164,7 @@ import {
   type ScreenRect,
 } from "./render3d/hudModel";
 import { applyMotionAttr } from "./ui/motionAttr";
+import { SPARKS_HINT_BATTLES } from "./render3d/sparksHint";
 import { pickBotLoadout, type BotLoadout } from "./match/botLoadout";
 import {
   browserLiveMatchGuard,
@@ -271,9 +281,10 @@ function triggerAbility(): void {
   // Online, the ability rides the next lockstep frame so both peers fire it on the same tick.
   const online = onlineSession();
   if (online ? !online.queueAbility() : !useAbility(battle, localSide())) {
-    // Not charged yet: shake KING and say how long (never the elixir bar).
+    // Not charged yet: shake KING and say how long (never the elixir bar),
+    // with the King's own gentle tick.
     hud.flashError("ability");
-    audio.error();
+    audio.kingNotReady();
     return;
   }
   if (recording && mode() === "solo") recording.abilityUses.push(soloTick);
@@ -366,13 +377,7 @@ function currentTier(): Tier {
 }
 
 // ---- Bot archetypes: each ladder opponent has a personality -------------
-type ArchetypeId = "balanced" | "beatdown" | "cycle" | "siege";
-const ARCHETYPE_NAMES: Record<ArchetypeId, [string, string]> = {
-  balanced: ["Duelist Bot", "روبوت مبارز"],
-  beatdown: ["Crusher Bot", "روبوت ساحق"],
-  cycle: ["Cycler Bot", "روبوت سريع"],
-  siege: ["Siege Bot", "روبوت حصار"],
-};
+// Their friendly names (always "Bot", never boastful) are in match/botNames.ts.
 
 function pickArchetype(): ArchetypeId {
   const r = Math.random();
@@ -589,6 +594,31 @@ function afterCastGate(start: () => void): void {
   });
 }
 
+// A match phase begins (ui/banner.ts checkBanners): the phase call sits in
+// the board's upper part, the board's edge glows for a second, and the set
+// plays its edition's flourish (scene3d phaseFlourish).
+setBannerBoard(() => fieldRect());
+on("phase", ({ kind }) => {
+  const still = reducedMotion();
+  showPhaseGlow(document, fieldRect(), still);
+  scene.phaseFlourish(kind, still);
+});
+// The towers' health numbers (render3d/towerHp.ts) show in a battle only,
+// never over the menus or the home diorama, and keep clear of the
+// scoreboard's chips (the phase chip under the clock included).
+on("screen", ({ sceneMode }) => scene.setHpNumbers(sceneMode === "battle"));
+scene.setHpObstacles(() => {
+  const c = scene.canvasRect();
+  const out: PxBox[] = [];
+  for (const el of Array.from(topbar.querySelectorAll<HTMLElement>(":scope > *, .phase-chip"))) {
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top });
+  }
+  return out;
+});
+
 // Online matches (match/online.ts) cannot wait on the pack (lockstep with the
 // peer): they latch what is loaded when they begin. matchStart comes right
 // after their scene.reset(), before the next sync builds any unit.
@@ -612,7 +642,7 @@ function restart(): void {
     return;
   }
   if (battleKind === "draft" && draftDecks) {
-    startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, "Draft Bot");
+    startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, draftBotName());
     return;
   }
   startLadder();
@@ -665,7 +695,7 @@ function startLadder(): void {
   soloTick = 0;
   selectCard(null);
   hud.setReward(null);
-  const baseName = tr(ARCHETYPE_NAMES[archetype][0], ARCHETYPE_NAMES[archetype][1]);
+  const baseName = archetypeName(archetype);
   hud.setOpponentName(
     isSandbox()
       ? tr("Training dummy", "دمية تدريب")
@@ -752,9 +782,9 @@ function startReplay(): void {
   sandboxResetBtn.style.display = "none";
   selectCard(null);
   hud.setReward(null);
-  // The bot's name in today's edition (tapes from before opponentId keep theirs).
-  const archetypeName = rep.opponentId ? ARCHETYPE_NAMES[rep.opponentId] : undefined;
-  hud.setOpponentName(archetypeName ? tr(archetypeName[0], archetypeName[1]) : rep.opponent);
+  // The bot's name in today's edition and today's friendly words (tapes from
+  // before opponentId keep theirs, with the old boastful names renamed).
+  hud.setOpponentName(replayOpponentName(rep.opponentId, rep.opponent));
   hud.setReplayControl((speed) => {
     replaySpeed = speed;
   }, battle);
@@ -821,7 +851,7 @@ function startChallenge(ch: Challenge): void {
 function startDaily(): void {
   activeChallenge = null;
   const deckOfDay = dailyDeck(dateKey(new Date()));
-  startSpecialBattle("daily", deckOfDay, deckOfDay, "Daily Bot");
+  startSpecialBattle("daily", deckOfDay, deckOfDay, dailyBotName());
 }
 
 /** Instant sandbox restart — no countdown between experiments. */
@@ -912,6 +942,11 @@ const hud = new Hud(topbar, hudRoot, overlay, {
           trophies: ladderMatch() ? botTrophies(meta.profile.trophies) : undefined,
         },
   onForfeit: forfeitMatch,
+  // "Sparks full! Play a card!" in a player's first battles: never in a
+  // replay (nothing to play), the sandbox (the bar is always full) or the
+  // tutorial (the coach is talking).
+  sparksHintAllowed: () =>
+    earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   leaveCost: () =>
@@ -922,6 +957,18 @@ const hud = new Hud(topbar, hudRoot, overlay, {
         : 0,
 });
 audio.setMuted(getPrefs().muted);
+// The phase chip under the clock keeps off the towers' health bars
+// (render3d/chipFit.ts): it sheds its smaller lines where they would meet.
+hud.setBarBoxes(() => scene.hpBarBoxes());
+
+/**
+ * The player is still in their first SPARKS_HINT_BATTLES battles (read once
+ * per match start: the count lives in the auto-difficulty record).
+ */
+let earlyBattles = false;
+on("matchStart", () => {
+  earlyBattles = ladderMatchesPlayed(meta.profile.trophies) < SPARKS_HINT_BATTLES;
+});
 
 /** A real trophy match: solo ladder, not sandbox practice or a replay. */
 function ladderMatch(): boolean {
@@ -958,7 +1005,7 @@ const ctx: AppCtx = {
   startDraft: (mine, bot) =>
     afterCastGate(() => {
       draftDecks = { mine, bot };
-      startSpecialBattle("draft", mine, bot, "Draft Bot");
+      startSpecialBattle("draft", mine, bot, draftBotName());
     }),
   startChallenge: (ch) => afterCastGate(() => startChallenge(ch)),
   startReplay: () => afterCastGate(startReplay),
@@ -1301,7 +1348,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
         if (queued === "no-elixir") {
           emit("input", { kind: "invalid", cardId: selectedCard });
           hud.flashError("elixir");
-          audio.error();
+          audio.notEnoughSparks();
         }
         return;
       }
@@ -1327,17 +1374,19 @@ function tryDeployAt(clientX: number, clientY: number): void {
       return;
     }
   }
-  // Tell the player why the play was refused.
+  // Tell the player why the play was refused, each reason with its own
+  // soft sound (never a buzzer): the Sparks bar pulses with a two-note
+  // "not yet", a bad spot flashes red with a soft thud.
   if (verdict === "no-elixir" || verdict === "bad-spot") {
     emit("input", { kind: "invalid", cardId: selectedCard });
   }
   if (verdict === "no-elixir") {
     hud.flashError("elixir");
-    audio.error();
+    audio.notEnoughSparks();
   } else if (verdict === "bad-spot") {
     // The answer is on the field, not in the hand: say why at the finger,
     // flash the region the words mean, and drop the ghost there and then.
-    audio.error();
+    audio.cantPlaceHere();
     const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y);
     if (why) {
       scene.badSpotPulse(pos.x, pos.y);
@@ -1488,7 +1537,12 @@ function finishMatch(winner: Side | "draw"): void {
  * stops the others, the next event, or the settle (finishMatch, once).
  */
 const battleEventSteps: readonly EventStep[] = [
-  (ev) => audio.onEvent(ev),
+  (ev) => {
+    // The clock ran out: "match over" sounds before the result jingle
+    // (going into overtime has its own call, ui/banner.ts checkBanners).
+    if (ev.type === "finish" && endedOnClock(battle)) audio.timeUp();
+    audio.onEvent(ev);
+  },
   (ev) => scene.onEvent(ev),
   (ev) => emit("battleEvent", { ev, mySide: localSide() }),
   (ev) => {

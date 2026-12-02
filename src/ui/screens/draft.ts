@@ -10,7 +10,7 @@ import {
 } from "../../game/draft";
 import { cardDisplayName } from "../../render/cardNames";
 import { fmtNum, sparksAr, sparksEn } from "../i18n";
-import { cardTileCanvas } from "./common";
+import { cardTileCanvas, tileName } from "./common";
 import { mountSubscreen, section } from "./frame";
 
 let draftState: DraftState | null = null;
@@ -66,10 +66,7 @@ function buildDraft(ctx: AppCtx): void {
         cost.className = "v2-cost";
         cost.textContent = fmtNum(card.cost);
         btn.appendChild(cost);
-        const name = document.createElement("span");
-        name.className = "v2-tile-name";
-        name.textContent = cardDisplayName(id);
-        btn.appendChild(name);
+        btn.appendChild(tileName(id));
         btn.addEventListener("click", () => {
           const next = pickDraftCard(d, id);
           if (!next) return;
@@ -87,7 +84,7 @@ function buildDraft(ctx: AppCtx): void {
       body.appendChild(s.el);
 
       if (d.picks.length > 0) {
-        const mine = section(tr("Your deck so far", "مجموعتك حتى الآن"));
+        const mine = section(tr("Your deck so far", "تشكيلتك حتى الآن"));
         const g = document.createElement("div");
         g.className = "v2-grid v2-grid--deck";
         for (const id of d.picks) {
@@ -99,6 +96,7 @@ function buildDraft(ctx: AppCtx): void {
           art.className = "v2-tile-art";
           art.appendChild(cardTileCanvas(id));
           t.appendChild(art);
+          t.appendChild(tileName(id));
           g.appendChild(t);
         }
         mine.el.appendChild(g);

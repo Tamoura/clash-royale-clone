@@ -224,3 +224,12 @@ against the old easy, normal and hard to identical state checksums.
 - A smarter hard (holding a counter, punishing a lone tank) would need new
   bot logic in src/game, which is locked; the knobs were enough to make
   hard the strongest bot here.
+
+## Round 3: the first battles and the question
+
+The auto rule above changed in two places (see `battle-touch.md`): a new
+player starts at practice and stays there until their first trophy win,
+and on the auto option a step down is asked ("Want a friendlier opponent
+next time?") instead of made. The tiers, their profiles and the measured
+staircase did not change. The levels are shown as Warm-up, Friendly,
+Steady, Fair and Tough; the ids are still practice to hard.

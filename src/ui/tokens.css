@@ -145,8 +145,14 @@
   --sp-8: 48px;
 
   /* ── Type scale. --text-scale (1, 1.15, 1.3) is set on :root by the
-        Settings "Text size" pref; 12px is the smallest text anywhere. ── */
+        Settings "Text size" pref; 12px is the smallest text anywhere.
+        Every font-size in src/ui uses these tokens or the scale
+        (src/ui/textSize.test.ts): everyday text --fs-md (16px), smaller
+        text --fs-sm (14px), labels and badges --fs-xs (12px). Big display
+        text (banners, codes, titles) follows --text-scale-display, half
+        as much, so it grows without leaving the screen. ── */
   --text-scale: 1;
+  --text-scale-display: calc(1 + (var(--text-scale) - 1) / 2);
   --fs-xs: calc(12px * var(--text-scale));
   --fs-sm: calc(14px * var(--text-scale));
   --fs-md: calc(16px * var(--text-scale));
@@ -216,6 +222,8 @@
     -1.5px -1.5px 0 #1a1030, 1.5px -1.5px 0 #1a1030,
     -1.5px 1.5px 0 #1a1030, 1.5px 1.5px 0 #1a1030,
     0 3px 0 #1a1030;
+  /* Outlined numbers (styles/numbers.css): the same outline in Classic. */
+  --cr-outline-num: var(--cr-outline);
 }
 
 /* ── Islamic edition: teal chrome, gold accents, untracked Arabic ── */
@@ -236,6 +244,23 @@
   --danger: #f05252;
   --scrim: rgba(2, 14, 18, 0.64);
   --tracking: 0;
+  /* The Arabic-Indic zero (٠) is a dot: the heavy outline and drop merged
+     "٣٬٠٠٠" into one blob, so numbers get a 1 px ring and a short drop. */
+  --cr-outline-num:
+    -1px 0 0 #1a1030, 1px 0 0 #1a1030,
+    0 -1px 0 #1a1030, 0 1px 0 #1a1030,
+    0 2px 0 #1a1030;
+  /* Arabic one step larger: its letters are compact, with small dots and
+     marks. Sentences 16 to 18 px, labels 13, coach and tutorial lines 22
+     (--fs-lg), with roomier lines for the marks above and below. */
+  --fs-xs: calc(13px * var(--text-scale));
+  --fs-sm: calc(16px * var(--text-scale));
+  --fs-md: calc(18px * var(--text-scale));
+  --fs-lg: calc(22px * var(--text-scale));
+  --lh-xs: 1.5;
+  --lh-sm: 1.6;
+  --lh-md: 1.65;
+  --lh-lg: 1.5;
 }
 
 /* ── Keyboard focus ring — visible only during keyboard navigation ── */

@@ -56,7 +56,7 @@ class BrowserLikeSocket implements NetSocket {
 
 const DECK = ["knight"] as CardId[];
 const MODE = { elixirRate: 1, mirror: false };
-const LOADOUT: Loadout = { name: "Omar", crest: 1, tower: "princess", ability: null };
+const LOADOUT: Loadout = { nick: 909, crest: 1, tower: "princess", ability: null };
 
 beforeEach(() => {
   vi.useFakeTimers();

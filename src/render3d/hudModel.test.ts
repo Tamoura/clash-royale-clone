@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createBattle, type BattleState } from "../game/battle";
 import { getCard, type CardId } from "../game/cards";
 import { cardDisplayName } from "../render/cardNames";
@@ -7,6 +7,8 @@ import {
   TowerDamageTracker,
   buildResultStats,
   hudModel,
+  HELD_ON_CHEER_SECONDS,
+  lossCheer,
   lossTip,
   mergeTimeline,
   quantiseElixirPct,
@@ -15,9 +17,11 @@ import {
 } from "./hudModel";
 import { tick, BATTLE_DURATION, OVERTIME_DURATION } from "../game/sim";
 import { tr } from "../ui/i18n";
+import { phaseChip } from "../ui/phaseCalls";
 import {
   MATCH_CLOCK,
   abilitySecondsLeft,
+  clockParts,
   DROP_HINT_GUTTER,
   PIP_SIZE,
   badSpotReason,
@@ -107,6 +111,18 @@ describe("hudModel", () => {
     expect(m.overtime).toBe(true);
     expect(m.clockText.endsWith(fmtTime(40))).toBe(true); // 60 s overtime (sim v3)
     expect(m.clockText.length).toBeGreaterThan(fmtTime(40).length);
+  });
+
+  it("splits the clock into its word and its time, so a phone keeps the word whole on its line", () => {
+    const b = createBattle();
+    b.time = 60.2;
+    expect(clockParts(hudModel(b, "player").clockText)).toEqual({ word: "", time: fmtTime(120) });
+    b.overtime = true;
+    b.time = 200;
+    expect(clockParts(hudModel(b, "player").clockText)).toEqual({ word: tr("OVERTIME", "وقت إضافي"), time: fmtTime(40) });
+    // A two-word word stays together (the Golden Age's وقت إضافي).
+    expect(clockParts("وقت إضافي ٠:٥٨")).toEqual({ word: "وقت إضافي", time: "٠:٥٨" });
+    expect(clockParts(`SURVIVE ${fmtTime(45)}`)).toEqual({ word: "SURVIVE", time: fmtTime(45) });
   });
 });
 
@@ -284,6 +300,32 @@ describe("tiebreak", () => {
     towers(b, "enemy").find((t) => t.kind === "princess-tower")!.hp = enemyHp;
     return b;
   }
+
+  it("keeps a chip under the clock for the whole phase: x2 Sparks, then x3 Sparks and the rule that wins", () => {
+    const b = createBattle();
+    expect(hudModel(b, "player").chip).toBeNull();
+    b.time = 120;
+    const last = hudModel(b, "player").chip!;
+    expect(last).toEqual(phaseChip("double", b));
+    expect(last.head).toBe(tr("x2 Sparks", `الشرارات ×${fmtNum(2)}`));
+    // The same object frame to frame, so the HUD only redraws on a change.
+    b.time = 150;
+    expect(hudModel(b, "player").chip).toBe(last);
+    b.overtime = true;
+    b.time = BATTLE_DURATION + 5;
+    const ot = hudModel(b, "enemy").chip!;
+    expect(ot.kind).toBe("overtime");
+    expect(ot.head).toBe(tr("x3 Sparks", `الشرارات ×${fmtNum(3)}`));
+    expect(ot.sub).toBe(tr("Next tower wins!", "أسقط برجًا لتفوز!"));
+    b.result = { winner: "draw", playerCrowns: 0, enemyCrowns: 0 };
+    expect(hudModel(b, "player").chip).toBeNull();
+  });
+
+  it("shows no phase chip over a challenge's survive goal", () => {
+    const b = createBattle();
+    b.time = 130;
+    expect(hudModel(b, "player", 0, { kind: "survive", seconds: 45 }).chip).toBeNull();
+  });
 
   it("hints at the rule under the clock during overtime only", () => {
     const b = createBattle();
@@ -500,5 +542,74 @@ describe("refused drops", () => {
     expect(badSpotReason(b, "player", "knight", 9, 24)).toBeNull();
     expect(badSpotReason(b, "player", "fireball", -3, 8)).toBeNull();
     expect(badSpotReason(b, "player", "pekka", 9, 8)).toBeNull();
+  });
+});
+
+describe("lossCheer: one thing that went well, after a loss", () => {
+  const base = (): ResultStats => buildResultStats(createBattle(), "player");
+
+  it("names the crowns taken first", () => {
+    const s = { ...base(), towerDamage: { player: { knight: 900 }, enemy: {} } };
+    expect(lossCheer(s, "player", 1, 2)).toBe(tr("You took 1 crown!", "أخذت تاجًا واحدًا!"));
+    expect(lossCheer(s, "player", 2, 3)).toBe(tr("You took 2 crowns!", "أخذت تاجين!"));
+  });
+
+  it("with no crown: the damage done to their towers, in the edition's digits", () => {
+    const s = { ...base(), towerDamage: { player: { knight: 300.4, archers: 120 }, enemy: { giant: 2000 } } };
+    expect(lossCheer(s, "player", 0, 1)).toBe(
+      tr(`You hit their towers for ${fmtNum(420)} damage!`, `ألحقتَ بأبراجهم ضررًا قدره ${fmtNum(420)}!`),
+    );
+    // The guest's own towers' damage is keyed by its own side.
+    expect(lossCheer(s, "enemy", 0, 1)).toContain(fmtNum(2000));
+  });
+
+  it("groups a four-digit number in Classic too (1,520, as card info does)", async () => {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => (k === "cr-clone-arena-theme" ? "normal" : null),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    try {
+      const classic = await import("./hudModel");
+      const s = { ...classic.buildResultStats(createBattle(), "player"), towerDamage: { player: { knight: 1520 }, enemy: {} } };
+      expect(classic.lossCheer(s, "player", 0, 1)).toBe("You hit their towers for 1,520 damage!");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+
+  it("no tower touched: the card that fought hardest", () => {
+    const s = { ...base(), leaders: [{ id: "knight" as CardId, damage: 640 }] };
+    expect(lossCheer(s, "player", 0, 2)).toBe(
+      tr(`Your ${cardDisplayName("knight")} fought bravely!`, `بطاقة ${cardDisplayName("knight")} قاتلت بشجاعة!`),
+    );
+  });
+
+  it("a survive challenge says how long the towers held", () => {
+    expect(lossCheer(base(), "player", 0, 1, 38.6)).toBe(tr(`You held on for ${fmtTime(38)}!`, `صمدت مدة ${fmtTime(38)}!`));
+    // A quick exit (under ten seconds) gets the usual line instead.
+    expect(HELD_ON_CHEER_SECONDS).toBe(10);
+    expect(lossCheer(base(), "player", 0, 1, 5)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
+  });
+
+  it("nothing played: a King tower still standing, else a kind word", () => {
+    expect(lossCheer(base(), "player", 0, 1)).toBe(tr("Your King tower stood strong!", "صمد برج ملكك!"));
+    expect(lossCheer(base(), "player", 0, 3)).toBe(tr("Every battle makes you stronger!", "كل معركة تجعلك أقوى!"));
+  });
+
+  it("never mocks, never counts down, and the Arabic has no Latin letters or digits", () => {
+    const lines = [
+      lossCheer(base(), "player", 1, 2),
+      lossCheer(base(), "player", 2, 3),
+      lossCheer({ ...base(), towerDamage: { player: { knight: 75 }, enemy: {} } }, "player", 0, 1),
+      lossCheer(base(), "player", 0, 1),
+      lossCheer(base(), "player", 0, 3),
+    ];
+    for (const l of lines) {
+      expect(l).not.toMatch(/[A-Za-z0-9]/); // Node runs the Golden Age edition
+      expect(l.endsWith("!")).toBe(true);
+    }
   });
 });

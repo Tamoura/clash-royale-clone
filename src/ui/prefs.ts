@@ -12,13 +12,20 @@
  * - reduceMotion (via reducedMotion()): renderer, VFX, animation and any
  *   screen with decorative motion.
  * - teamPalette: unit and HUD team colours ('cb' = colour-blind pair).
+ * - sparksHint: the "Sparks full! Play a card!" hint in a new player's
+ *   first battles (render3d/sparksHint.ts).
  * - textScale: CSS, through the --text-scale custom property on :root.
- * - playerName, crest: Profile, the result screen and online lobbies.
- * The Settings sheet and Profile are the only writers.
+ * - playerName, crest: Profile, the result screen and online lobbies. The
+ *   typed name is shown only on this tablet: friend games send `nick`.
+ * - nick: the friend-game nickname id (src/net/nicknames.ts), picked at
+ *   random the first time it is needed ({@link ownNick}); the lobby's
+ *   "New nickname" picks another.
+ * The Settings sheet, Profile and the lobby (nick) are the only writers.
  *
  * Storage may be missing or throw (private mode, blocked site data), so
  * every access is wrapped and the defaults always work.
  */
+import { NO_NICK, isNickId, randomNickId } from "../net/nicknames";
 
 export type ReduceMotion = "auto" | "on" | "off";
 export type QualityPref = "auto" | "low" | "medium" | "high";
@@ -33,6 +40,8 @@ export interface Prefs {
   sfx: number;
   muted: boolean;
   haptics: boolean;
+  /** The "Sparks full! Play a card!" hint in the first battles. */
+  sparksHint: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -41,6 +50,8 @@ export interface Prefs {
   playerName: string;
   /** Profile crest index, 0..CREST_COUNT-1 (icons crest-0..crest-11). */
   crest: number;
+  /** Friend-game nickname id (src/net/nicknames.ts), or NO_NICK before one is picked. */
+  nick: number;
 }
 
 export const PREFS_KEY = "cr-clone-settings";
@@ -54,12 +65,14 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   sfx: 0.8,
   muted: false,
   haptics: true,
+  sparksHint: true,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
   textScale: 1,
   playerName: "",
   crest: 0,
+  nick: NO_NICK,
 });
 
 const REDUCE_MOTION: readonly ReduceMotion[] = ["auto", "on", "off"];
@@ -94,6 +107,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     sfx: unit(r.sfx, base.sfx),
     muted: bool(r.muted, base.muted),
     haptics: bool(r.haptics, base.haptics),
+    sparksHint: bool(r.sparksHint, base.sparksHint),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),
@@ -103,6 +117,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
       typeof crest === "number" && Number.isInteger(crest) && crest >= 0 && crest < CREST_COUNT
         ? crest
         : base.crest,
+    nick: isNickId(r.nick) ? r.nick : base.nick,
   };
 }
 
@@ -128,7 +143,10 @@ const listeners = new Set<(p: Readonly<Prefs>) => void>();
 
 function applyTextScale(p: Prefs): void {
   try {
-    globalThis.document?.documentElement.style.setProperty("--text-scale", String(p.textScale));
+    const root = globalThis.document?.documentElement;
+    root?.style.setProperty("--text-scale", String(p.textScale));
+    // For layout that changes with bigger text (3 cards a row on a narrow phone).
+    if (root) root.dataset.textScale = p.textScale === 1 ? "normal" : p.textScale < 1.25 ? "large" : "larger";
   } catch {
     // No DOM (tests, workers): nothing to style.
   }
@@ -161,6 +179,22 @@ export function setPrefs(patch: Partial<Omit<Prefs, "v">>): Readonly<Prefs> {
     }
   }
   return next;
+}
+
+/**
+ * This tablet's friend-game nickname id: the saved one, or a new random one
+ * (saved now) the first time. Friends see it as "Brave Lion 12" or its
+ * Arabic twin; the typed name stays here.
+ */
+export function ownNick(): number {
+  const now = getPrefs().nick;
+  if (isNickId(now)) return now;
+  return setPrefs({ nick: randomNickId() }).nick;
+}
+
+/** Pick a different random nickname for this tablet and save it. */
+export function newNick(rng: () => number = Math.random): number {
+  return setPrefs({ nick: randomNickId(rng, getPrefs().nick) }).nick;
 }
 
 /** Subscribe to changes; returns the unsubscribe function. */

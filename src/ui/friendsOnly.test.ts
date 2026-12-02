@@ -57,7 +57,8 @@ describe("friends-only online", () => {
     // "A little while": a join is refused for up to ten minutes after wrong
     // codes, or for seconds after very fast repeats; the line fits both.
     expect(failText("rate-limited", "join")).toBe("رموز خاطئة كثيرة. انتظر قليلًا، ثم تأكّد من الرمز مع صديقك.");
-    expect(lobbySource).toContain('"Too many wrong codes. Wait a little while, then check the code with your friend."');
+    // English keeps each sentence to eight words (wordsPerLine.test.ts).
+    expect(lobbySource).toContain('"Too many wrong codes. Wait a little. Then check the code with your friend."');
     expect(failText("rate-limited", "create")).toBe("محاولات كثيرة. انتظر بضع ثوانٍ.");
     expect(failText("quick-disabled", "join")).toContain("مع الأصدقاء فقط");
   });

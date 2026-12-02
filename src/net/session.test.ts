@@ -19,8 +19,8 @@ describe("OnlineSession start", () => {
     expect(p.guest.view().t).toBe("playing");
     expect(p.host.side).toBe("player");
     expect(p.guest.side).toBe("enemy");
-    expect(p.matches.host[0].opponent?.name).toBe("Bilal");
-    expect(p.matches.guest[0].opponent?.name).toBe("Amal");
+    expect(p.matches.host[0].opponent?.nick).toBe(GUEST.nick);
+    expect(p.matches.guest[0].opponent?.nick).toBe(HOST.nick);
     const hb = p.host.battle!;
     expect(hb.player.ability).toBe("salvo");
     expect(hb.enemy.ability).toBe("restore");

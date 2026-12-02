@@ -16,6 +16,7 @@ import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
+import { cardRefRow } from "../ui/cardRefs";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -29,9 +30,11 @@ import {
   abilitySecondsLeft,
   buildResultStats,
   chargingText,
+  clockParts,
   dropHintCenterX,
   goalText,
   hudModel,
+  lossCheer,
   lossTip,
   mergeTimeline,
   resultReason,
@@ -40,13 +43,18 @@ import {
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
+import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
+import { ARABIC } from "./theme";
+import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
 /** How a banner names the opponent. Every field is optional. */
 export interface OpponentLabel {
   name?: string;
+  /** The name's short form for a small phone's scoreboard (a friend's animal and number). */
+  short?: string;
   /** Profile crest index (online opponents). */
   crest?: number;
   trophies?: number;
@@ -86,6 +94,12 @@ export interface HudCallbacks {
   leaveCost?(): number | null;
   /** The sound setting changed in the battle menu (already saved to prefs). */
   onMuted?(muted: boolean): void;
+  /**
+   * This battle may show the "Sparks full! Play a card!" hint (a player's
+   * first battles; never a replay, the sandbox or the tutorial). The
+   * Settings switch is checked here too.
+   */
+  sparksHintAllowed?(): boolean;
 }
 
 /** Presentation speed between the last blow and the result screen. */
@@ -202,8 +216,21 @@ export class Hud {
   private readonly abilityBubble: HTMLElement;
   private readonly result: ResultScreen;
   private readonly clockTime: HTMLElement;
+  /** The clock's word ("OVERTIME", "SURVIVE"), kept whole on one line, and its time. */
+  private readonly clockWord: HTMLElement;
+  private readonly clockNum: HTMLElement;
   private readonly clockHint: HTMLElement;
+  /** The phase chip under the clock (last minute, overtime) and its parts. */
+  private readonly phaseChip: HTMLElement;
+  private readonly chipIcon: HTMLElement;
+  private readonly chipHead: HTMLElement;
+  private readonly chipSub: HTMLElement;
   private readonly cardBubble: HTMLElement;
+  /** "Sparks full! Play a card!" over the hand, and when it goes. */
+  private readonly sparksHintEl: HTMLElement;
+  private readonly sparksClock = new SparksHintClock();
+  private sparksHintTimer = 0;
+  private nudgedSlot: HTMLElement | null = null;
   private readonly goalCard: HTMLElement;
   private readonly replayPill: HTMLElement;
   /** The clock mode for one battle (a challenge's survive goal); any other battle reads the match clock. */
@@ -229,6 +256,11 @@ export class Hud {
   private battle: BattleState | null = null;
   private mySide: Side = "player";
   private opponentName: string | null = null;
+  /** The towers' health bars on screen (page px), for the phase chip's fit (main.ts, from the scene). */
+  private barBoxes: (() => readonly FitBox[]) | null = null;
+  /** The chip must be fitted again (new words, a resize, a text size) before the next frame's check. */
+  private chipFitDirty = true;
+  private chipFitAt = -Infinity;
 
   // Match bookkeeping for the result screen.
   private readonly tracker = new TowerDamageTracker();
@@ -288,8 +320,22 @@ export class Hud {
     this.clock.setAttribute("aria-label", tr("Time remaining", "الوقت المتبقي"));
     this.clock.dataset.label = tr("Time left", "الوقت المتبقي");
     this.clockTime = el("span", "clock-time", this.clock);
-    // Overtime: how a tie is broken, in a small line under the clock.
-    this.clockHint = el("span", "clock-hint", this.clock);
+    this.clockWord = el("span", "clock-word", this.clockTime);
+    this.clockWord.hidden = true;
+    this.clockNum = el("span", "clock-num", this.clockTime);
+    // The phase chip under the clock, for the whole phase: "x2 Sparks" in
+    // the last minute, "x3 Sparks / Next tower wins!" in overtime, with how a
+    // tie is broken in a smaller line under it.
+    this.phaseChip = el("span", "phase-chip", this.clock);
+    this.phaseChip.setAttribute("role", "status");
+    this.phaseChip.dir = ARABIC ? "rtl" : "ltr"; // the band stays left to right; its words read their own way
+    this.phaseChip.hidden = true;
+    const chipRow = el("span", "phase-chip-row", this.phaseChip);
+    this.chipIcon = el("span", "phase-chip-icon", chipRow);
+    this.chipIcon.setAttribute("aria-hidden", "true");
+    this.chipHead = el("b", "phase-chip-head", chipRow);
+    this.chipSub = el("span", "phase-chip-sub", this.phaseChip);
+    this.clockHint = el("span", "clock-hint", this.phaseChip);
     this.clockHint.hidden = true;
 
     const menuWrap = el("div", "battle-menu", topbar);
@@ -371,6 +417,11 @@ export class Hud {
     this.cardBubble.setAttribute("role", "tooltip");
     this.cardBubble.hidden = true;
 
+    // "Sparks full! Play a card!": a new player's gentle hint (sparksHint.ts).
+    this.sparksHintEl = el("div", "sparks-hint", bottom);
+    this.sparksHintEl.setAttribute("role", "status");
+    this.sparksHintEl.hidden = true;
+
     for (let i = 0; i < 4; i++) {
       const btn = el("button", "card", this.handRow);
       btn.type = "button";
@@ -384,10 +435,14 @@ export class Hud {
       // every pointermove/up of the gesture is delivered — they bubble to the
       // window handlers that move the ghost and deploy on release.
       // Held still for LONG_PRESS_MS instead, the press shows the card's
-      // info bubble; that press then never selects or deploys anything.
+      // info bubble and puts the card down. If the finger then moves (young
+      // players press first and choose where to go after), the bubble closes
+      // and the card is picked up again, so letting go places it. A hold
+      // that stays still only ever shows the info.
       let downX = 0;
       let downY = 0;
       let pressId = -1;
+      let pressCard: CardId | null = null;
       let pressTimer = 0;
       let longPressed = false;
       // A press on the card that is already armed: only a tap (released
@@ -405,6 +460,7 @@ export class Hud {
         downX = ev.clientX;
         downY = ev.clientY;
         pressId = ev.pointerId;
+        pressCard = id;
         longPressed = false;
         cancelPress();
         if (ev.button === 0) {
@@ -415,6 +471,7 @@ export class Hud {
             btn.classList.remove("dragging");
             tip.classList.remove("show");
             this.cb.onSelectCard(null); // info, not a pick: nothing stays armed
+            this.hideSparksHint();
             this.showCardBubble(id);
           }, LONG_PRESS_MS);
         }
@@ -423,12 +480,26 @@ export class Hud {
         if (selecting) this.cb.onSelectCard(id);
         btn.classList.add("dragging");
       });
-      // Movement cancels the long-press (window-level: a mouse press is not captured).
+      // Movement cancels the long-press (window-level: a mouse press is not
+      // captured). After a long press, the same movement picks the card back
+      // up: the bubble closes and the drag goes on as if it had never paused.
       window.addEventListener("pointermove", (ev) => {
-        if (!pressTimer || ev.pointerId !== pressId) return;
+        if ((!pressTimer && !longPressed) || ev.pointerId !== pressId) return;
         const dx = ev.clientX - downX;
         const dy = ev.clientY - downY;
-        if (dx * dx + dy * dy >= LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) cancelPress();
+        if (dx * dx + dy * dy < LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) return;
+        if (pressTimer) {
+          cancelPress();
+          return;
+        }
+        longPressed = false;
+        this.hideCardBubble();
+        // The hand may have changed under the bubble (the card was played by
+        // a key, or the match ended): only a card still in this slot comes back.
+        if (pressCard && btn.dataset.card === pressCard && !this.battle?.result) {
+          if (this.selected !== pressCard) this.cb.onSelectCard(pressCard);
+          btn.classList.add("dragging");
+        }
       });
       const endDrag = (ev: PointerEvent): void => {
         cancelPress();
@@ -466,9 +537,11 @@ export class Hud {
       // Charge veil: a static gradient driven by --charge (0..100).
       const veil = document.createElement("div");
       veil.className = "elixir-veil";
-      // "+N": how much more elixir is needed (hidden once playable).
+      // A spark and the Sparks still missing ("not yet", never a "+N" that
+      // reads as a bonus); CSS draws the number. Hidden once playable.
       const need = document.createElement("div");
       need.className = "card-need";
+      need.innerHTML = icon("elixir");
       this.slots.push({ btn, cost, veil, need });
     }
 
@@ -523,7 +596,10 @@ export class Hud {
       });
     }
     document.body.appendChild(this.replayPill);
-    window.addEventListener("resize", () => this.placeReplayPill(true));
+    window.addEventListener("resize", () => {
+      this.chipFitDirty = true;
+      this.placeReplayPill(true);
+    });
 
     // ---- Hooks: match lifecycle, tower damage, slow-mo and pause.
     on("matchStart", (p) => this.beginBattle(p.battle, p.mySide, true));
@@ -538,7 +614,10 @@ export class Hud {
     on("matchEnd", (p) => {
       this.lastEnd = p;
     });
-    onPrefs(() => this.refreshLabels());
+    onPrefs(() => {
+      this.chipFitDirty = true;
+      this.refreshLabels();
+    });
     setPresentTimeScale(() => {
       if (battleMenuPausing()) return 0;
       return this.revealAt > 0 && performance.now() < this.revealAt ? SLOW_MO : 1;
@@ -765,26 +844,10 @@ export class Hud {
     head.append(art, text);
     box.appendChild(head);
     const info = cardBlurb(id);
+    // The same row card info shows (ui/cardRefs.ts), as plain pictures here.
     const row = (label: string, ids: CardId[], cls: string): void => {
-      if (!ids.length) return;
-      const r = document.createElement("div");
-      r.className = `cb-row ${cls}`;
-      const l = document.createElement("span");
-      l.className = "cb-label";
-      l.textContent = label;
-      r.appendChild(l);
-      for (const ref of ids) {
-        const cell = document.createElement("span");
-        cell.className = "cb-mini";
-        cell.title = cardDisplayName(ref);
-        cell.setAttribute("aria-label", cardDisplayName(ref));
-        cell.appendChild(handCardCanvas(ref, 30));
-        const n = document.createElement("small");
-        n.textContent = cardDisplayName(ref);
-        cell.appendChild(n);
-        r.appendChild(cell);
-      }
-      box.appendChild(r);
+      const r = cardRefRow({ label, ids, cls, canvas: (ref) => handCardCanvas(ref, 30) });
+      if (r) box.appendChild(r);
     };
     if (info) {
       row(tr("Good vs", "قوية ضد"), info.good, "good");
@@ -800,6 +863,64 @@ export class Hud {
   private hideCardBubble(): void {
     this.cardBubble.classList.remove("show");
     this.cardBubble.hidden = true;
+  }
+
+  /**
+   * "Sparks full! Play a card!" over the hand for a few seconds, and a
+   * gentle pulse on the cheapest card (slot `slot`, -1 for none). Never
+   * over a card's info bubble. Under reduced motion the card only lights up.
+   */
+  private showSparksHint(slot: number): void {
+    if (!this.cardBubble.hidden) return;
+    const box = this.sparksHintEl;
+    box.innerHTML = icon("elixir");
+    const text = document.createElement("span");
+    text.dir = "auto";
+    const [why, what] = sparksHintParts();
+    el("span", "sh-why", text).textContent = why;
+    text.append(" ");
+    el("span", "sh-what", text).textContent = what;
+    box.appendChild(text);
+    box.hidden = false;
+    box.classList.remove("pop");
+    this.placeSparksHint();
+    if (!reducedMotion()) this.restartAnim(box, "pop");
+    this.nudgedSlot?.classList.remove("spark-nudge");
+    this.nudgedSlot = this.slots[slot]?.btn ?? null;
+    if (this.nudgedSlot) this.restartAnim(this.nudgedSlot, "spark-nudge");
+    window.clearTimeout(this.sparksHintTimer);
+    this.sparksHintTimer = window.setTimeout(() => this.hideSparksHint(), SPARKS_HINT_MS);
+  }
+
+  /**
+   * Keep the hint off the tower numbers (on a phone the centre spot lay
+   * over your own King's number): the first spot that covers none
+   * (sparksHint.ts pickHintSpot). The wide layout's hint sits beside the
+   * hand panel and needs no choice.
+   */
+  private placeSparksHint(): void {
+    const box = this.sparksHintEl;
+    delete box.dataset.spot;
+    if (typeof box.getBoundingClientRect !== "function" || document.documentElement.dataset.layout === "wide") return;
+    const rect = (e: Element): HintBox => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+    };
+    const plates = Array.from(document.querySelectorAll("#tower-hp .tower-hp"))
+      .map(rect)
+      .filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
+    box.dataset.spot = pickHintSpot((spot) => {
+      box.dataset.spot = spot;
+      return rect(box);
+    }, plates);
+  }
+
+  private hideSparksHint(): void {
+    window.clearTimeout(this.sparksHintTimer);
+    this.sparksHintEl.hidden = true;
+    this.sparksHintEl.classList.remove("pop");
+    this.nudgedSlot?.classList.remove("spark-nudge");
+    this.nudgedSlot = null;
   }
 
   /**
@@ -872,7 +993,7 @@ export class Hud {
     let top = c.bottom + 8;
     const parts: HTMLElement[] = [];
     this.clock.parentElement
-      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .clock-hint")
+      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .phase-chip")
       .forEach((n) => parts.push(n));
     for (let moved = true, guard = 0; moved && guard < 4; guard++) {
       moved = false;
@@ -887,6 +1008,37 @@ export class Hud {
     }
     this.replayPill.style.left = `${Math.round(left)}px`;
     this.replayPill.style.top = `${Math.round(top)}px`;
+  }
+
+  /** Tell the HUD where the towers' health bars are on screen (page px), so the phase chip keeps off them. */
+  setBarBoxes(fn: (() => readonly FitBox[]) | null): void {
+    this.barBoxes = fn;
+    this.chipFitDirty = true;
+  }
+
+  /**
+   * Fit the phase chip above the tower bars under it (render3d/chipFit.ts):
+   * at once when its words, the screen or the text size change, else every
+   * CHIP_FIT_MS (the board's framing can settle). Each fit measures the chip
+   * at its steps, from the fullest, and keeps the first that clears the bars.
+   */
+  private fitChip(): void {
+    const chip = this.phaseChip;
+    if (chip.hidden || !this.barBoxes) return;
+    const now = performance.now();
+    if (!this.chipFitDirty && now - this.chipFitAt < CHIP_FIT_MS) return;
+    this.chipFitDirty = false;
+    this.chipFitAt = now;
+    const bars = this.barBoxes();
+    const level = chipFitLevel(
+      (lv) => {
+        chip.dataset.fit = String(lv);
+        const r = chip.getBoundingClientRect();
+        return { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+      },
+      (box) => chipFloor(box, bars),
+    );
+    chip.dataset.fit = String(level);
   }
 
   /** Relabel the opponent banner (e.g. "Friend" for an online match). */
@@ -935,7 +1087,15 @@ export class Hud {
     this.setTrophies(this.playerTrophies, this.cb.playerTrophies?.() ?? null);
     const label = this.cb.opponentLabel?.() ?? null;
     const foeName = label?.name || this.opponentName || tr("Bot", "الروبوت");
-    this.enemyName.textContent = foeName;
+    const short = label?.name && label.short && label.short !== foeName ? label.short : null;
+    if (short) {
+      // Both forms; a small phone's band shows the short one (styles/hud.css).
+      this.enemyName.textContent = "";
+      el("span", "pname-full", this.enemyName).textContent = foeName;
+      el("span", "pname-short", this.enemyName).textContent = short;
+    } else {
+      this.enemyName.textContent = foeName;
+    }
     const crest = label?.crest;
     if (crest !== undefined && Number.isInteger(crest) && crest >= 0 && crest < 12) {
       this.enemyBadge.innerHTML = icon(`crest-${crest as CrestIndex}`);
@@ -980,6 +1140,7 @@ export class Hud {
     this.result.hide();
     closeBattleMenu();
     this.hideCardBubble();
+    this.hideSparksHint();
     this.abilityBubble.hidden = true;
     if (this.clockGoal && this.clockGoal.battle !== state) {
       this.clockGoal = null;
@@ -998,16 +1159,36 @@ export class Hud {
     this.prev = m;
 
     // Clock.
-    if (m.clockText !== p?.clockText) this.clockTime.textContent = m.clockText;
+    if (m.clockText !== p?.clockText) {
+      const { word, time } = clockParts(m.clockText);
+      if (word !== this.clockWord.textContent) this.clockWord.textContent = word;
+      this.clockWord.hidden = word === "";
+      this.clockNum.textContent = time;
+    }
     if (m.overtime !== p?.overtime) this.clock.classList.toggle("overtime", m.overtime);
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);
       this.clock.dataset.label = m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
     }
+    if (m.chip !== p?.chip) {
+      const c = m.chip;
+      this.phaseChip.hidden = c === null;
+      if (c) {
+        this.phaseChip.dataset.phase = c.kind;
+        this.chipIcon.innerHTML = c.kind === "double" ? icon("elixir") : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
+        this.chipHead.textContent = c.head;
+        this.chipSub.textContent = c.sub ?? "";
+        this.chipSub.hidden = c.sub === null;
+      }
+      this.chipFitDirty = true;
+      this.placeReplayPill(true);
+    }
     if (m.hint !== p?.hint) {
       this.clockHint.textContent = m.hint ?? "";
       this.clockHint.hidden = m.hint === null;
+      this.chipFitDirty = true;
     }
+    this.fitChip();
     this.placeReplayPill();
 
     // Crown counters — pop when a tower falls.
@@ -1034,7 +1215,10 @@ export class Hud {
       // One class on the row drives both the bar and the droplet pulse.
       this.elixirRow.classList.toggle("leak", m.leak);
       if (m.leak && p) this.cb.onElixirLeak?.();
+      if (!m.leak) this.hideSparksHint();
     }
+    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false);
+    if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.
     if (m.ability.id !== p?.ability.id) {
@@ -1069,8 +1253,8 @@ export class Hud {
           this.restartAnim(s.btn, "ready-pop");
         }
       }
-      // Charge and "+N" share one style write (CSS draws the number), so an
-      // elixir tick costs each card at most one mutation.
+      // Charge and the missing Sparks share one style write (CSS draws the
+      // number), so an elixir tick costs each card at most one mutation.
       if (slot.chargePct !== before?.chargePct || slot.need !== before?.need) {
         s.btn.style.cssText = `--charge:${slot.chargePct};--need:${slot.need}`;
       }
@@ -1089,6 +1273,7 @@ export class Hud {
     // Match end: slow-mo, then the result screen.
     if (m.result && !this.resultEntered) {
       this.resultEntered = true;
+      this.hideSparksHint();
       // Read the why at the finish itself (tower HP for a tiebreak).
       this.reason = resultReason(state, mySide, this.clockMode(state));
       this.goalCard.hidden = true;
@@ -1097,9 +1282,12 @@ export class Hud {
       this.revealAt = performance.now() + delay;
       const stats = buildResultStats(state, mySide, this.tracker.bySide);
       const lines = mergeTimeline(this.timeline);
-      const tip = m.result.outcome === "loss" ? lossTip(stats, mySide) : null;
+      const loss = m.result.outcome === "loss";
+      const tip = loss ? lossTip(stats, mySide) : null;
+      const held = this.clockMode(state).kind === "survive" ? state.time : undefined;
+      const cheer = loss ? lossCheer(stats, mySide, m.result.myCrowns, m.result.theirCrowns, held) : null;
       window.clearTimeout(this.revealTimer);
-      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip), delay);
+      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip, cheer), delay);
     }
   }
 
@@ -1109,6 +1297,7 @@ export class Hud {
     stats: ReturnType<typeof buildResultStats>,
     timeline: ReturnType<typeof mergeTimeline>,
     tip: string | null,
+    cheer: string | null = null,
   ): void {
     if (state !== this.battle || !m.result) return;
     this.revealAt = 0;
@@ -1131,6 +1320,7 @@ export class Hud {
         chest,
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
+        cheer,
         extras: end ? resultExtras(end) : [],
         stats,
         timeline,

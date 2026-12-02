@@ -188,7 +188,7 @@ export function nudgeCopy(
     if (pressed === target) return null;
     return pressed
       ? [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم بطاقة ${n} المضيئة!`]
-      : [`Drag the glowing ${n} card onto the glowing spot!`, `اسحب بطاقة ${n} المضيئة إلى البقعة المضيئة!`];
+      : [`Drag the glowing ${n} card onto the spot!`, `اسحب بطاقة ${n} المضيئة إلى البقعة المضيئة!`];
   }
   if (step.anchor === "ability") {
     return pressed
@@ -429,7 +429,7 @@ async function askSkip(s: Session): Promise<void> {
   // keep learning too: skipping takes a deliberate tap on the plain one.
   const answer = confirm({
     title: tr("Skip the tutorial?", "تخطّي الشرح؟"),
-    body: tr("You can replay it any time from Settings.", "يمكنك إعادته في أي وقت من الإعدادات."),
+    body: tr(...TUTORIAL_LINES.skipBody),
     okLabel: tr("Skip", "تخطَّ"),
     cancelLabel: tr("Keep learning", "أكمل التعلّم"),
     emphasis: "cancel",
@@ -501,10 +501,7 @@ function offerInvite(ctx: AppCtx, code: string): void {
   art.innerHTML = icon("users");
   const text = document.createElement("p");
   text.className = "tut-invite-text";
-  text.textContent = tr(
-    `Your friend made game ${code} and is waiting for you. Join now, or learn the basics first and join right after.`,
-    `صديقك أنشأ اللعبة ${code} وينتظرك. انضم الآن، أو تعلّم الأساسيات أولًا ثم انضم مباشرة.`,
-  );
+  text.textContent = tr(...inviteText(code));
   const actions = document.createElement("div");
   actions.className = "tut-invite-actions";
   let picked: "join" | "learn" | null = null;
@@ -706,37 +703,61 @@ function drawView(s: Session, v: View): void {
 }
 
 /**
- * Coach lines this layer words differently from the (locked) sim's step
- * text, by step id: the resource is Sparks on screen, elixir in the sim.
+ * Coach lines as the screen shows them, by step id. The (locked) sim keeps
+ * its own longer step text; this layer says the same in eight words or
+ * fewer per sentence (ui/wordCount.ts), names each lesson's card first, and
+ * calls the resource Sparks (elixir in the sim).
  */
 const STEP_TEXT: Readonly<Record<string, [string, string]>> = {
-  elixir: [
-    "These are your sparks. Every card costs some, and they refill over time. Keep spending them!",
-    "هذه شراراتك. كل بطاقة تكلّف بعضها، وتزيد مع الوقت. لا تتركها تضيع!",
-  ],
+  deploy: ["Drag the Knight onto the glowing tile!", "اسحب الفارس إلى المربع المضيء!"],
+  defend: ["Something big is coming! Drop the Musketeer here.", "شيء ضخم قادم! ضع الإنكشاري هنا."],
+  elixir: ["These are your sparks. Every card costs some.", "هذه شراراتك. كل بطاقة تكلّف بعضها."],
+  spell: ["Throw your Fireball on the bunch of enemies!", "ألقِ قذيفة نفط على الأعداء المتجمّعين!"],
+  push: ["Send the Giant over the bridge to attack!", "أرسل فيل الحرب عبر الجسر لتهاجم!"],
+  king: ["Their King woke up! Tap your King power now.", "استيقظ ملكهم! اضغط قوة ملكك الآن."],
+  win: ["Now bring down the King tower to win!", "أنهِ المعركة: أسقط برج الملك لتفوز!"],
 };
+
+/** Free-play lines between lessons (the sim's idleText), as the screen shows them. */
+const IDLE_TEXT: Readonly<Record<string, [string, string]>> = {
+  defend: ["Your Knight marches on. Watch the other bridge!", "فارسك يتقدّم. راقب الجسر الآخر!"],
+  spell: ["Your tower and Musketeer fight the Giant. Get ready…", "برجك والإنكشاري يتعاونان على فيل الحرب. استعد…"],
+  push: ["Your Giant heads for their tower. Send more troops!", "فيل الحرب يتجه نحو برجهم. ادعمه بمزيد من الجنود!"],
+};
+
+/** The overlay's other lines, each sentence eight words or fewer. */
+export const TUTORIAL_LINES = {
+  kingNoPower: ["Their King woke up! Knock down his tower to win.", "استيقظ ملكهم! أسقط برج الملك لتفوز."],
+  waitSparks: ["(Wait for the sparks.)", "(انتظر حتى تكفي الشرارات.)"],
+  won: [
+    "Victory! You can deploy, defend, cast spells and win. Your first chest is waiting at Home.",
+    "انتصار! تعرف الآن وضع الجنود والدفاع والحِيَل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
+  ],
+  lost: ["So close! Let's try that once more.", "اقتربت كثيرًا! لنحاول مرة أخرى."],
+  skipBody: ["You can replay it any time from Settings.", "يمكنك إعادته في أي وقت من الإعدادات."],
+  next: ["Next", "التالي"],
+} as const satisfies Record<string, readonly [string, string]>;
 
 /** A step's own coach line ([English, Arabic]) as this edition shows it. */
 export function stepText(step: Pick<TutorialStep, "id" | "text">): [string, string] {
   return STEP_TEXT[step.id] ?? step.text;
 }
 
+/** A step's free-play line between lessons, as this edition shows it (null: none). */
+export function idleText(step: Pick<TutorialStep, "id" | "idleText">): [string, string] | null {
+  if (!step.idleText) return null;
+  return IDLE_TEXT[step.id] ?? step.idleText;
+}
+
 /** Coach copy for the current state of the step. */
 function coachCopy(step: TutorialStep, b: BattleState, holding: boolean): [string, string] {
-  if (step.id === "king" && b.player.ability === null) {
-    return [
-      "Their King woke up! Knock down the King tower to win the battle.",
-      "استيقظ ملكهم! أسقط برج الملك لتفوز بالمعركة.",
-    ];
-  }
+  if (step.id === "king" && b.player.ability === null) return [...TUTORIAL_LINES.kingNoPower];
   const target = step.target?.(b);
-  if (step.target && !target && step.idleText) return step.idleText;
+  const idle = idleText(step);
+  if (step.target && !target && idle) return idle;
   const text = stepText(step);
   if (target && !holding && !canPlay(b, target.cardId) && step.hold) {
-    return [
-      `${text[0]} (Wait for the sparks.)`,
-      `${text[1]} (انتظر حتى تكفي الشرارات.)`,
-    ];
+    return [`${text[0]} ${TUTORIAL_LINES.waitSparks[0]}`, `${text[1]} ${TUTORIAL_LINES.waitSparks[1]}`];
   }
   return text;
 }
@@ -754,18 +775,52 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   s.textKey = key;
   s.coachText.textContent = tr(en, ar);
   s.coach.classList.toggle("nudge", nudging);
-  s.coachHint.textContent = tap ? tr("Tap anywhere to continue", "اضغط في أي مكان للمتابعة") : "";
-  s.coachHint.hidden = !tap;
+  // A callout continues with a big Next button (a tap anywhere still works).
+  s.coachHint.textContent = "";
+  s.coachHint.hidden = true;
   s.coach.dataset.place = placement;
   s.dots.querySelectorAll("i").forEach((d, i) => {
     d.className = i < index ? "done" : i === index ? "now" : "";
   });
   s.skipSlot.replaceChildren(skipLink(s));
-  s.actions.replaceChildren();
+  s.actions.replaceChildren(...(tap ? [nextButton(s, (battle) => feed(s, { type: "tap" }, battle))] : []));
   s.coach.classList.remove("pop");
   void s.coach.offsetWidth;
   s.coach.classList.add("pop");
   s.root.dataset.tap = tap ? "1" : "";
+}
+
+/** The invite sheet's words for game `code`: [English, Arabic], eight words or fewer a sentence. */
+export function inviteText(code: string): [string, string] {
+  return [
+    `Your friend made game ${code} and is waiting! Join now, or learn first and join after.`,
+    `صديقك أنشأ اللعبة ${code} وينتظرك! انضم الآن، أو تعلّم أولًا ثم انضم.`,
+  ];
+}
+
+/**
+ * The big Next button on a callout step. A pointer press on it already
+ * continued the step (the overlay's own press handler, which then swallows
+ * the click); a keyboard press arrives as a click alone and continues here.
+ * It acts only on the step it was drawn for.
+ */
+export function nextButton(
+  s: Pick<Session, "battle" | "ended" | "swallowUntil"> & { machine: Pick<Tutorial, "step"> },
+  advance: (battle: BattleState) => void,
+): HTMLButtonElement {
+  const at = s.machine.step;
+  const b = button({
+    variant: "cta",
+    size: "lg",
+    label: tr(...TUTORIAL_LINES.next),
+    onClick: () => {
+      const battle = s.battle;
+      if (!battle || s.ended || s.machine.step !== at || performance.now() < s.swallowUntil) return;
+      advance(battle);
+    },
+  });
+  b.classList.add("tut-next");
+  return b;
 }
 
 /**
@@ -908,12 +963,7 @@ function showEnding(s: Session, won: boolean): void {
   s.coach.classList.remove("nudge");
   s.coach.dataset.place = "center";
   s.dots.querySelectorAll("i").forEach((d) => (d.className = won ? "done" : ""));
-  s.coachText.textContent = won
-    ? tr(
-        "Victory! You can deploy, defend, cast spells and win. Your first chest is waiting at Home.",
-        "انتصار! تعرف الآن النشر والدفاع والحيل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
-      )
-    : tr("So close! Let's try that once more.", "اقتربت كثيرًا! لنحاول مرة أخرى.");
+  s.coachText.textContent = won ? tr(...TUTORIAL_LINES.won) : tr(...TUTORIAL_LINES.lost);
   s.coachHint.hidden = true;
   s.skipSlot.replaceChildren();
   const actions: HTMLElement[] = [];

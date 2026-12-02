@@ -19,7 +19,8 @@ const DECK_A = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pek
 const DECK_B = ["wizard", "witch", "skeletons", "gargoyles", "valkyrie", "hog-rider", "cannon", "zap"] as CardId[];
 const MODE = { elixirRate: 1, mirror: false };
 const V = { v: PROTOCOL_VERSION };
-const LOADOUT: Loadout = { name: "Sara", crest: 2, tower: "duchess", ability: "rally" };
+const LOADOUT: Loadout = { nick: 777, crest: 2, tower: "duchess", ability: "rally" };
+const GUEST_LOADOUT: Loadout = { nick: 12, crest: 9, tower: "cannoneer", ability: null };
 
 /** Deterministic code generator for tests: LION, BEAR, WOLF... */
 function codes(...seq: string[]): () => string {
@@ -68,11 +69,18 @@ const frame = (tick: number, side: InputFrame["side"] = "player", commands: Inpu
   commands,
 });
 
-/** A started v2 match LION42 between host1 and guest1. */
+/** guest1 types `code` and host1, asked "Let them in?", says yes: the start for both. */
+function joinAndLetIn(hub: RoomHub, guest: string, code: string, deck: CardId[], host = "host1"): Outbound[] {
+  const knock = msgFor(hub.join(guest, code, deck, V), host);
+  if (knock?.t !== "knock") throw new Error(`no knock for ${host}: ${JSON.stringify(knock)}`);
+  return hub.letIn(host, knock.id, true);
+}
+
+/** A started match LION42 between host1 and guest1 (guest1 was let in). */
 function match(extra: Partial<HubDeps> = {}) {
   const ctx = makeHub(codes("LION42"), extra);
   ctx.hub.create("host1", DECK_A, MODE, { ...V, loadout: LOADOUT });
-  const out = ctx.hub.join("guest1", "LION42", DECK_B, V);
+  const out = joinAndLetIn(ctx.hub, "guest1", "LION42", DECK_B);
   return { ...ctx, start: { host: startFor(out, "host1"), guest: startFor(out, "guest1") } };
 }
 
@@ -83,7 +91,7 @@ describe("RoomHub pairing", () => {
     expect(out).toEqual([{ to: "host1", msg: { t: "created", code: "LION42", token: "1".padStart(32, "0") } }]);
   });
 
-  it("starts the match for both players when the guest joins, each with only their own token", () => {
+  it("starts the match for both players once the host lets the guest in, each with only their own token", () => {
     const { start } = match();
     const common = {
       t: "start",
@@ -103,7 +111,7 @@ describe("RoomHub pairing", () => {
     const hub = new RoomHub(codes("LION42"), { rng: mulberry32(3), now: () => 0 });
     const created = hub.create("h", DECK_A, MODE, V)[0].msg;
     expect(created.t === "created" && created.token).toMatch(/^[0-9a-f]{32}$/);
-    const s = startFor(hub.join("g", "LION42", DECK_B, V), "g");
+    const s = startFor(joinAndLetIn(hub, "g", "LION42", DECK_B, "h"), "g");
     expect(s.mode.seed).toBeGreaterThanOrEqual(0);
     expect(s.mode.seed).toBeLessThan(2 ** 31);
     expect(Number.isInteger(s.mode.seed)).toBe(true);
@@ -132,6 +140,117 @@ describe("RoomHub pairing", () => {
     hub.create("host1", DECK_A, MODE, V);
     expect(hub.stats().rooms).toBe(1);
     expect(hub.join("guest1", "LION42", DECK_B, V)).toMatchObject([{ msg: { reason: "no-such-room" } }]);
+  });
+});
+
+describe("RoomHub: Let them in?", () => {
+  /** host1 made LION42 (with LOADOUT); guest1 typed the code (with GUEST_LOADOUT). */
+  function knocked() {
+    const ctx = makeHub(codes("LION42", "BEAR17"));
+    ctx.hub.create("host1", DECK_A, MODE, { ...V, loadout: LOADOUT });
+    const out = ctx.hub.join("guest1", "LION42", DECK_B, { ...V, loadout: GUEST_LOADOUT });
+    return { ...ctx, out };
+  }
+
+  it("a join waits at the door: the host sees only a nickname id and crest, the guest learns nothing", () => {
+    const { hub, out } = knocked();
+    expect(out).toEqual([
+      { to: "host1", msg: { t: "knock", id: 1, guest: { nick: 12, crest: 9 } } },
+      { to: "guest1", msg: { t: "knock-wait" } },
+    ]);
+    expect(hub.stats()).toEqual({ rooms: 1, queue: 0, knocks: 1 });
+  });
+
+  it("nothing passes between the host and a guest at the door", () => {
+    const { hub } = knocked();
+    expect(hub.relayFrame("guest1", frame(0, "enemy"))).toEqual([]);
+    expect(hub.relayFrame("host1", frame(0))).toEqual([]);
+    expect(hub.relaySync("guest1", 30, 1)).toEqual([]);
+    expect(hub.pause("guest1", true)).toEqual([]);
+    expect(hub.pause("host1", true)).toEqual([]);
+    expect(hub.requestRematch("guest1")).toEqual([]);
+  });
+
+  it("yes starts the match for both, with the guest's loadout", () => {
+    const { hub } = knocked();
+    const out = hub.letIn("host1", 1, true);
+    expect(startFor(out, "host1").guestLoadout).toEqual(GUEST_LOADOUT);
+    expect(startFor(out, "guest1").role).toBe("guest");
+    expect(hub.stats()).toEqual({ rooms: 1, queue: 0, knocks: 0 });
+    expect(hub.relayFrame("guest1", frame(0, "enemy"))).toMatchObject([{ to: "host1" }]);
+  });
+
+  it("'Not now' sends the guest away kindly, and the room waits for someone else with the same code", () => {
+    const { hub } = knocked();
+    expect(hub.letIn("host1", 1, false)).toEqual([{ to: "guest1", msg: { t: "error", reason: "not-now" } }]);
+    expect(hub.stats()).toEqual({ rooms: 1, queue: 0, knocks: 0 });
+    // The turned-away guest is nobody's guest: leaving tells the host nothing.
+    expect(hub.leave("guest1")).toEqual([]);
+    const next = hub.join("friend", "LION42", DECK_B, V);
+    expect(msgFor(next, "host1")).toEqual({ t: "knock", id: 2, guest: null });
+    expect(hub.letIn("host1", 1, true)).toEqual([]); // an answer to the old knock
+    expect(startFor(hub.letIn("host1", 2, true), "friend").role).toBe("guest");
+  });
+
+  it("an answer from anyone but the host, or to a knock that is gone, does nothing", () => {
+    const { hub } = knocked();
+    expect(hub.letIn("guest1", 1, true)).toEqual([]);
+    expect(hub.letIn("stranger", 1, true)).toEqual([]);
+    expect(hub.letIn("host1", 2, true)).toEqual([]);
+    expect(hub.stats().knocks).toBe(1);
+    expect(startFor(hub.letIn("host1", 1, true), "guest1").role).toBe("guest");
+    expect(hub.letIn("host1", 1, false)).toEqual([]); // already playing
+  });
+
+  it("one knock at a time: someone else typing the code hears room-full", () => {
+    const { hub } = knocked();
+    expect(hub.join("guest2", "LION42", DECK_B, V)).toEqual([{ to: "guest2", msg: { t: "error", reason: "room-full" } }]);
+    expect(hub.stats().knocks).toBe(1);
+  });
+
+  for (const how of ["leave", "drop", "cancel"] as const) {
+    it(`a guest who goes while waiting (${how}) frees the door; the host hears knock-gone and keeps the room`, () => {
+      const { hub } = knocked();
+      expect(hub[how]("guest1")).toEqual([{ to: "host1", msg: { t: "knock-gone" } }]);
+      expect(hub.stats()).toEqual({ rooms: 1, queue: 0, knocks: 0 });
+      expect(hub.letIn("host1", 1, true)).toEqual([]);
+      expect(msgFor(hub.join("guest2", "LION42", DECK_B, V), "host1")).toMatchObject({ t: "knock", id: 2 });
+    });
+  }
+
+  it("a guest at the door who makes or joins another room leaves this door", () => {
+    const { hub } = knocked();
+    expect(hub.create("guest1", DECK_B, MODE, V)).toEqual([
+      { to: "host1", msg: { t: "knock-gone" } },
+      { to: "guest1", msg: { t: "created", code: "BEAR17", token: expect.any(String) } },
+    ]);
+    expect(hub.stats()).toEqual({ rooms: 2, queue: 0, knocks: 0 });
+  });
+
+  for (const how of ["leave", "drop", "cancel"] as const) {
+    it(`a host who goes while someone waits (${how}) closes the room; the guest hears room-closed`, () => {
+      const { hub } = knocked();
+      expect(hub[how]("host1")).toEqual([{ to: "guest1", msg: { t: "error", reason: "room-closed" } }]);
+      expect(hub.stats()).toEqual({ rooms: 0, queue: 0, knocks: 0 });
+      expect(hub.leave("guest1")).toEqual([]);
+    });
+  }
+
+  it("a waiting room that expires with someone at the door tells both", () => {
+    const { hub, clock } = knocked();
+    expect(hub.sweep(clock.t + WAITING_TTL_MS)).toEqual([
+      { to: "host1", msg: { t: "error", reason: "expired" } },
+      { to: "guest1", msg: { t: "error", reason: "room-closed" } },
+    ]);
+    expect(hub.stats()).toEqual({ rooms: 0, queue: 0, knocks: 0 });
+  });
+
+  it("a v1 host (no version; the relay refuses such pages) cannot answer, so its room starts at once", () => {
+    const { hub } = makeHub(codes("LION42"));
+    hub.create("host1", DECK_A, MODE);
+    const out = hub.join("guest1", "LION", DECK_B, V);
+    expect(startFor(out, "host1").role).toBe("host");
+    expect(hub.stats().knocks).toBe(0);
   });
 });
 
@@ -244,7 +363,7 @@ describe("RoomHub frames", () => {
   it("checks mirror-match guests against the host's deck", () => {
     const { hub } = makeHub(codes("LION42"));
     hub.create("host1", DECK_A, { elixirRate: 1, mirror: true }, V);
-    hub.join("guest1", "LION42", DECK_B, V);
+    joinAndLetIn(hub, "guest1", "LION42", DECK_B);
     const out = hub.relayFrame("guest1", frame(0, "enemy", [
       { side: "enemy", cardId: "wizard", x: 9, y: 10 },
       { side: "enemy", cardId: "knight", x: 9, y: 10 },
@@ -270,7 +389,7 @@ describe("RoomHub leaving", () => {
   it("tells the peer when someone leaves and frees the room", () => {
     const { hub } = makeHub(codes("LION42", "LION42"));
     hub.create("host1", DECK_A, MODE, V);
-    hub.join("guest1", "LION42", DECK_B, V);
+    joinAndLetIn(hub, "guest1", "LION42", DECK_B);
     const out = hub.leave("host1");
     expect(out).toEqual([{ to: "guest1", msg: { t: "peer-left" } }]);
     // Code is freed: a fresh create can reuse it, and the stale guest now has no peer.
@@ -301,7 +420,7 @@ describe("RoomHub quick match", () => {
     expect(hub.quick("a", DECK_A, MODE, { ...V, loadout: LOADOUT })).toEqual([{ to: "a", msg: { t: "queued", position: 1 } }]);
     expect(hub.quick("b", DECK_B, triple, V)).toEqual([{ to: "b", msg: { t: "queued", position: 1 } }]);
     expect(hub.quick("x", DECK_B, MODE, V)).toHaveLength(2); // pairs with a
-    expect(hub.stats()).toEqual({ rooms: 1, queue: 1 });
+    expect(hub.stats()).toEqual({ rooms: 1, queue: 1, knocks: 0 });
 
     expect(hub.cancel("b")).toEqual([]);
     expect(hub.stats().queue).toBe(0);
@@ -490,6 +609,6 @@ describe("adaptive input delay", () => {
     expect(hub.rttOf("h")).toBe(200);
     expect(hub.rttOf("g")).toBe(200);
     hub.create("h", DECK_A, MODE, V);
-    expect(startFor(hub.join("g", "LION42", DECK_B, V), "g").delay).toBe(8);
+    expect(startFor(joinAndLetIn(hub, "g", "LION42", DECK_B, "h"), "g").delay).toBe(8);
   });
 });

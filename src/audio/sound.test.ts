@@ -17,7 +17,11 @@ import {
   parseLine,
   SCALES,
   stepSeconds,
+  FINAL_LAYER,
+  finalLayerNote,
+  finalLayerOn,
 } from "./music";
+import { PHASE_SOUNDS, phaseSoundLength, rocksLikeASiren } from "./phaseSounds";
 import { DUCK_GAIN, MUSIC_STEP_MS, PAN_LIMIT, busGains, crownCue, deployPitch, jingleFor, panFor, rarityTier } from "./sound";
 
 // ---- A minimal Web Audio stand-in (vitest runs in node) --------------------
@@ -67,14 +71,19 @@ class FakeSource extends FakeNode {
   detune = new FakeParam(0);
   buffer: unknown = null;
   startedAt = -1;
+  /** When it ends: an oscillator's stop(), or a buffer's start(t, offset, span). */
+  endsAt = Infinity;
   constructor(private ctx: FakeAudioContext) {
     super();
   }
-  start(t = 0) {
+  start(t = 0, _offset = 0, span?: number) {
     this.startedAt = t;
+    if (span !== undefined) this.endsAt = t + span;
     this.ctx.started.push(this);
   }
-  stop() {}
+  stop(t?: number) {
+    if (t !== undefined) this.endsAt = t;
+  }
   setPeriodicWave() {
     this.type = "custom";
   }
@@ -901,6 +910,200 @@ describe("volumes from prefs", () => {
   });
 });
 
+// ---- Phase sounds and the final ten seconds (S58) ------------------------------
+
+describe("phase sounds", () => {
+  const EDITIONS = ["classic", "arabic"] as const;
+
+  it("the last minute is a light, bright run up in each edition", () => {
+    for (const ed of EDITIONS) {
+      const s = PHASE_SOUNDS.double[ed];
+      const freqs = s.notes.map((n) => n.freq);
+      expect(freqs.length).toBeGreaterThanOrEqual(3);
+      for (let i = 1; i < freqs.length; i++) expect(freqs[i]).toBeGreaterThan(freqs[i - 1]);
+      expect(Math.min(...freqs)).toBeGreaterThanOrEqual(500); // bright: no low notes
+      expect(s.roll).toBeUndefined();
+      expect(s.boom).toBeUndefined();
+      expect(phaseSoundLength(s)).toBeLessThan(1);
+    }
+    expect(PHASE_SOUNDS.double.arabic.jingles?.length).toBeGreaterThan(0); // the riq
+  });
+
+  it("overtime is a drum roll into a low horn, in each edition's own instruments", () => {
+    for (const ed of EDITIONS) {
+      const s = PHASE_SOUNDS.overtime[ed];
+      expect(s.roll!.len).toBeGreaterThan(0.4);
+      for (const n of s.notes) {
+        expect(n.at).toBeGreaterThanOrEqual(s.roll!.len); // the horn answers the roll
+        expect(n.freq).toBeLessThan(300); // low
+      }
+      expect(s.boom!.at).toBeGreaterThanOrEqual(s.roll!.len);
+      expect(phaseSoundLength(s)).toBeLessThan(2.5);
+    }
+    expect(new Set(PHASE_SOUNDS.overtime.classic.notes.map((n) => n.voice))).toEqual(new Set(["horn"]));
+    expect(new Set(PHASE_SOUNDS.overtime.arabic.notes.map((n) => n.voice))).toEqual(new Set(["nafir"]));
+    // The Golden Age crowd claps with it; Classic's flourish is the gust.
+    expect(PHASE_SOUNDS.overtime.arabic.claps?.length).toBeGreaterThan(2);
+    expect(PHASE_SOUNDS.overtime.classic.claps).toBeUndefined();
+  });
+
+  it("'match over' on the clock sounds nothing like going into overtime", () => {
+    for (const ed of EDITIONS) {
+      const over = PHASE_SOUNDS.timeUp[ed];
+      const ot = PHASE_SOUNDS.overtime[ed];
+      expect(over.roll).toBeUndefined(); // no drum roll
+      expect(over.boom!.at).toBe(0); // it lands at once, one stroke
+      expect(over.notes.map((n) => n.freq)).not.toEqual(ot.notes.map((n) => n.freq));
+      // A calm open fifth, sounded together.
+      const [a, b] = over.notes.map((n) => n.freq).sort((x, y) => x - y);
+      expect(b / a).toBeCloseTo(1.5, 1);
+      expect(new Set(over.notes.map((n) => n.at)).size).toBe(1);
+    }
+  });
+
+  it("never sounds like a siren, and none reuses the old shared sting (G C E)", () => {
+    for (const id of ["double", "overtime", "timeUp"] as const) {
+      for (const ed of EDITIONS) {
+        const freqs = PHASE_SOUNDS[id][ed].notes.map((n) => n.freq);
+        expect(rocksLikeASiren(freqs)).toBe(false);
+        expect(freqs.slice(0, 3)).not.toEqual([392, 523, 659]);
+      }
+    }
+    // The detector does catch a wail.
+    expect(rocksLikeASiren([600, 800, 600, 800, 600])).toBe(true);
+  });
+
+  it("the engine plays each call through the sfx bus and dips the music under it", async () => {
+    const { sound } = await load(memoryStorage());
+    for (const ed of EDITIONS) {
+      const engine = new sound.SoundEngine({ edition: ed });
+      engine.resume();
+      const ctx = FakeAudioContext.last!;
+      for (const play of [() => engine.phaseCall("double"), () => engine.phaseCall("overtime"), () => engine.timeUp()]) {
+        const before = ctx.started.length;
+        const duckEvents = graph(engine).duckGain.gain.events.length;
+        play();
+        expect(ctx.started.length).toBeGreaterThan(before);
+        expect(graph(engine).duckGain.gain.events.length).toBeGreaterThan(duckEvents);
+        ctx.currentTime += 3;
+      }
+    }
+  });
+
+  it("after the clock runs out, the result jingle waits for the time-up stroke", async () => {
+    const { sound } = await load(memoryStorage());
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    const firstNoteAt = (): number => {
+      const from = ctx.started.length;
+      engine.onEvent({ type: "finish", winner: "player" });
+      const osc = ctx.started.slice(from).filter((n) => n.type === "square" || n.type === "triangle");
+      return Math.min(...osc.map((n) => n.startedAt)) - ctx.currentTime;
+    };
+    const plain = firstNoteAt();
+    ctx.currentTime += 5;
+    engine.timeUp();
+    const afterTimeUp = firstNoteAt();
+    expect(afterTimeUp - plain).toBeGreaterThan(0.4);
+    ctx.currentTime += 5;
+    // Only the next jingle waits.
+    expect(firstNoteAt()).toBeCloseTo(plain, 3);
+  });
+
+  it("is silent and safe without Web Audio", async () => {
+    vi.stubGlobal("AudioContext", undefined);
+    const { SoundEngine } = await import("./sound");
+    const s = new SoundEngine({ edition: "arabic" });
+    expect(() => {
+      s.phaseCall("double");
+      s.phaseCall("overtime");
+      s.timeUp();
+      s.setFinalSeconds(true);
+    }).not.toThrow();
+  });
+});
+
+describe("the final ten seconds", () => {
+  const battle = TRACKS.battle;
+
+  it("a soft pluck on every beat, the chord's root and fifth in turn, battle track only", () => {
+    for (const ed of ["classic", "arabic"] as const) {
+      const scale = SCALES[battle.scale[ed]];
+      for (let step = 0; step < battle.chords.length * STEPS_PER_BAR; step++) {
+        const n = finalLayerNote(battle, ed, step);
+        if (step % 2 === 1) {
+          expect(n).toBeNull();
+          continue;
+        }
+        const root = degreeSemis(scale, battle.chords[Math.floor(step / STEPS_PER_BAR)] - 1);
+        const beat = (step % STEPS_PER_BAR) / 2;
+        expect(n!.semis).toBe(beat % 2 ? root + 7 : root);
+        expect(n!.len).toBe(FINAL_LAYER.len);
+      }
+      expect(finalLayerNote(TRACKS.menu, ed, 0)).toBeNull();
+    }
+    expect(FINAL_LAYER.voice).toEqual({ classic: "harp", arabic: "qanun" });
+    expect(FINAL_LAYER.level).toBeLessThan(1);
+  });
+
+  it("plays only while the clock is in its last ten seconds and the match is on", () => {
+    expect(finalLayerOn(10.5, true)).toBe(false);
+    expect(finalLayerOn(10, true)).toBe(true);
+    expect(finalLayerOn(0.2, true)).toBe(true);
+    expect(finalLayerOn(0, true)).toBe(false);
+    expect(finalLayerOn(5, false)).toBe(false);
+  });
+
+  it("the engine adds the ostinato to War Drums, and takes it away again", async () => {
+    const { sound } = await load(memoryStorage());
+    const engine = new sound.SoundEngine({ edition: "arabic" });
+    engine.resume();
+    engine.playMusic("battle");
+    advance(1000);
+    const voices: string[] = [];
+    const priv = engine as unknown as { voice: (id: string, ...rest: unknown[]) => void };
+    const real = priv.voice.bind(engine);
+    vi.spyOn(priv, "voice").mockImplementation((id, ...rest) => {
+      voices.push(id);
+      real(id, ...rest);
+    });
+    advance(3000);
+    expect(voices).not.toContain("qanun");
+    engine.setFinalSeconds(true);
+    expect(engine.finalSeconds).toBe(true);
+    voices.length = 0;
+    advance(3000);
+    // A note every beat (every 2 steps of 0.23 s): about 6.5 in 3 s.
+    expect(voices.filter((v) => v === "qanun").length).toBeGreaterThanOrEqual(6);
+    engine.setFinalSeconds(false);
+    advance(500); // what was already booked plays out
+    voices.length = 0;
+    advance(3000);
+    expect(voices).not.toContain("qanun");
+  });
+
+  it("never joins the hushed bed", async () => {
+    const { sound } = await load(memoryStorage());
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    engine.playMusic("battle");
+    advance(1000);
+    engine.setHushed(true);
+    engine.setFinalSeconds(true);
+    advance(500);
+    const voices: string[] = [];
+    const priv = engine as unknown as { voice: (id: string, ...rest: unknown[]) => void };
+    const real = priv.voice.bind(engine);
+    vi.spyOn(priv, "voice").mockImplementation((id, ...rest) => {
+      voices.push(id);
+      real(id, ...rest);
+    });
+    advance(4000);
+    expect(voices).not.toContain("harp");
+  });
+});
+
 describe("one-shots", () => {
   it("every reward and UI sound plays without throwing", async () => {
     const { sound } = await load(memoryStorage());
@@ -949,5 +1152,112 @@ describe("one-shots", () => {
     expect(rarityTier("epic")).toBe(2);
     expect(rarityTier("legendary")).toBe(3);
     expect(deployPitch(7)).toBeLessThan(deployPitch(3));
+  });
+});
+
+describe("the three 'not yet' cues", () => {
+  type Cue = "notEnoughSparks" | "cantPlaceHere" | "kingNotReady";
+  const CUES: Cue[] = ["notEnoughSparks", "cantPlaceHere", "kingNotReady"];
+
+  /** What one cue starts: its oscillators (wave, pitches) and its noise bursts (filter centre). */
+  async function play(cue: Cue | "error", store = memoryStorage()) {
+    const { sound } = await load(store);
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    ctx.currentTime = 1;
+    const before = ctx.started.length;
+    engine[cue]();
+    const parts = ctx.started.slice(before);
+    const osc = parts
+      .filter((p) => p.buffer === null)
+      .map((p) => ({ type: p.type, freqs: p.frequency.events.map((e) => e.v), start: p.startedAt, end: p.endsAt }));
+    const noise = parts
+      .filter((p) => p.buffer !== null)
+      .map((p) => ({ centre: (p.out[0] as unknown as { frequency: FakeParam }).frequency.value, start: p.startedAt, end: p.endsAt }));
+    return { engine, ctx, osc, noise, all: parts };
+  }
+
+  it("are never a buzzer: only sine and triangle waves", async () => {
+    for (const cue of CUES) {
+      const { osc } = await play(cue);
+      expect(osc.length, cue).toBeGreaterThan(0);
+      for (const o of osc) expect(["sine", "triangle"], cue).toContain(o.type);
+    }
+  });
+
+  it("are short and low", async () => {
+    for (const cue of CUES) {
+      const { all, osc, noise } = await play(cue);
+      const first = Math.min(...all.map((p) => p.startedAt));
+      const last = Math.max(...all.map((p) => p.endsAt));
+      expect(last - first, cue).toBeLessThanOrEqual(0.3);
+      for (const o of osc) expect(Math.max(...o.freqs), cue).toBeLessThanOrEqual(600);
+      for (const n of noise) expect(n.centre, cue).toBeLessThanOrEqual(1500);
+    }
+  });
+
+  it("each has a part a phone speaker can play (250 Hz and up the whole time)", async () => {
+    for (const cue of CUES) {
+      const { osc } = await play(cue);
+      expect(osc.some((o) => Math.min(...o.freqs) >= 250), cue).toBe(true);
+    }
+  });
+
+  it("sound different from each other, so the sound says why", async () => {
+    const shape = async (cue: Cue): Promise<string> => {
+      const { osc, noise } = await play(cue);
+      return JSON.stringify({ osc: osc.map((o) => [o.type, o.freqs[0]]), noise: noise.length });
+    };
+    const shapes = await Promise.all(CUES.map(shape));
+    expect(new Set(shapes).size).toBe(3);
+    // "Not yet" is two notes, falling; the thud is one low body; the tick one short note.
+    const notYet = (await play("notEnoughSparks")).osc;
+    expect(notYet).toHaveLength(2);
+    expect(notYet[0].start).toBeLessThan(notYet[1].start);
+    expect(notYet[1].freqs[0]).toBeLessThan(notYet[0].freqs[0]);
+    const tick = (await play("kingNotReady")).osc;
+    expect(tick).toHaveLength(1);
+    expect(tick[0].end - tick[0].start).toBeLessThanOrEqual(0.1);
+  });
+
+  it("error() plays the soft not-yet now, never the old square-and-sawtooth buzz", async () => {
+    const { osc } = await play("error");
+    expect(osc.map((o) => o.type)).toEqual(["triangle", "triangle"]);
+  });
+
+  it("a quick double tap plays each cue once, and muted plays nothing", async () => {
+    for (const cue of CUES) {
+      const { engine, ctx, all } = await play(cue);
+      const n = ctx.started.length;
+      engine[cue]();
+      expect(ctx.started.length, cue).toBe(n);
+      expect(all.length).toBeGreaterThan(0);
+    }
+    const quiet = await play("notEnoughSparks", memoryStorage({ "cr-clone-settings": JSON.stringify({ muted: true }) }));
+    expect(quiet.all).toHaveLength(0);
+  });
+});
+
+describe("the full-Sparks drip", () => {
+  it("plays at most once every 10 seconds, however often the bar tops up", async () => {
+    const { sound } = await load(memoryStorage());
+    expect(sound.FULL_BAR_CUE_MS).toBe(10_000);
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    ctx.currentTime = 1;
+    const played = (): boolean => {
+      const n = ctx.started.length;
+      engine.elixirLeak();
+      return ctx.started.length > n;
+    };
+    expect(played()).toBe(true);
+    ctx.currentTime += 1; // the bar dipped and filled again a second later
+    expect(played()).toBe(false);
+    ctx.currentTime += 8.9;
+    expect(played()).toBe(false);
+    ctx.currentTime += 0.2; // 10.1 s after the first
+    expect(played()).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 // The project ships no Node typings (browser code only); Vitest runs in Node.
 // @ts-expect-error -- "node:fs" has no type declarations here.
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBattle } from "../game/battle";
 import { type CardId } from "../game/cards";
 import { cardNameIn } from "../render/cardNames";
@@ -21,9 +21,16 @@ import {
   overlayPress,
   pressNudge,
   releaseNudge,
+  TUTORIAL_LINES,
+  idleText,
+  inviteText,
+  nextButton,
   stepText,
   touchEndNudge,
 } from "./tutorialOverlay";
+import { installFakeDom, type FakeElement } from "./fakeDom.testkit";
+import { tr as uiTr } from "./i18n";
+import { WORDS_PER_LINE, longestSentence } from "./wordCount";
 
 const rect = (left: number, top: number, width: number, height: number) => ({
   left,
@@ -114,7 +121,8 @@ describe("tutorial: the wrong card gets a nudge, not silence", () => {
   });
 
   it("a press anywhere else on the dim screen points at the card too", () => {
-    expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Drag the glowing Musketeer card onto the glowing spot!");
+    // Reworded on purpose: eight words or fewer per line (ui/wordCount.ts).
+    expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Drag the glowing Musketeer card onto the spot!");
   });
 
   it("the King lesson points at the King's power", () => {
@@ -237,7 +245,7 @@ describe("tutorial: a press on the dim screen during a lesson", () => {
     expect(pressNudge(st, t, b, "archers", 0, name)?.fresh).toBe(true);
     expect(pressNudge(st, t, b, "archers", NUDGE_BURST_MS - 1, name)?.fresh).toBe(false);
     expect(pressNudge(st, t, b, null, NUDGE_BURST_MS * 3, name)?.fresh).toBe(true);
-    expect(nudgeLine(st, true, NUDGE_BURST_MS * 3)?.[0]).toBe("Drag the glowing Fireball card onto the glowing spot!");
+    expect(nudgeLine(st, true, NUDGE_BURST_MS * 3)?.[0]).toBe("Drag the glowing Fireball card onto the spot!");
   });
 
   it("in the King lesson, a card press points at the King's power", () => {
@@ -349,7 +357,73 @@ describe("tutorial: the resource is Sparks on screen", () => {
     expect(`${en} ${ar}`).not.toMatch(/elixir|إكسير/i);
   });
 
-  it("every other step keeps its own line", () => {
-    for (const step of TUTORIAL_STEPS.filter((s) => s.id !== "elixir")) expect(stepText(step)).toBe(step.text);
+  // Changed on purpose (fewer words on every screen): every step now has the
+  // overlay's own short line, not only the Sparks step.
+  it("every step has the overlay's own short line, in both languages", () => {
+    for (const step of TUTORIAL_STEPS) {
+      const [en, ar] = stepText(step);
+      expect(en, step.id).not.toBe("");
+      expect(ar, step.id).toMatch(/[؀-ۿ]/);
+      expect(`${en} ${ar}`, step.id).not.toMatch(/elixir|إكسير/i);
+    }
+  });
+});
+
+describe("tutorial: short lines and a Next button", () => {
+  it("each lesson's own line names its card first, in both editions", async () => {
+    const golden = await goldenAgeNames();
+    for (const [id, card] of Object.entries(TARGETS)) {
+      const step = TUTORIAL_STEPS.find((s) => s.id === id)!;
+      const [en, ar] = stepText(step);
+      expect(firstCardIn(en, classicName), `${id}: ${en}`).toBe(card);
+      expect(firstCardIn(ar, golden), `${id}: ${ar}`).toBe(card);
+    }
+  });
+
+  it("every coach line keeps each sentence to eight words or fewer", () => {
+    const lines: string[] = [];
+    for (const step of TUTORIAL_STEPS) {
+      lines.push(...stepText(step));
+      const idle = idleText(step);
+      if (idle) lines.push(...idle);
+    }
+    for (const pair of Object.values(TUTORIAL_LINES)) lines.push(...pair);
+    lines.push(...inviteText("123"));
+    for (const line of lines) expect(longestSentence(line), line).toBeLessThanOrEqual(WORDS_PER_LINE);
+  });
+
+  describe("the Next button", () => {
+    beforeEach(() => {
+      installFakeDom();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const battle = createBattle(TUTORIAL_CHALLENGE.deck, TUTORIAL_CHALLENGE.deck);
+
+    it("says Next and continues the callout once, by keyboard or a click that was not swallowed", () => {
+      const host = { battle, ended: null, swallowUntil: 0, machine: { step: 2 as number | "done" } };
+      let advanced = 0;
+      const b = nextButton(host, () => advanced++) as unknown as FakeElement;
+      expect(b.textContent).toBe(uiTr(...TUTORIAL_LINES.next));
+      expect(b.className).toContain("tut-next");
+      b.click();
+      expect(advanced).toBe(1);
+      // The step moved on: this button belongs to the old one and does nothing.
+      host.machine.step = 3;
+      b.click();
+      expect(advanced).toBe(1);
+    });
+
+    it("does nothing right after a press already continued the step, or once the battle ended", () => {
+      const host = { battle, ended: null as "won" | "lost" | null, swallowUntil: performance.now() + 10_000, machine: { step: 2 } };
+      let advanced = 0;
+      const b = nextButton(host, () => advanced++) as unknown as FakeElement;
+      b.click();
+      expect(advanced).toBe(0);
+      host.swallowUntil = 0;
+      host.ended = "won";
+      b.click();
+      expect(advanced).toBe(0);
+    });
   });
 });

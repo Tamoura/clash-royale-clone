@@ -15,7 +15,8 @@ export type BuzzKind =
   | "invalid"
   | "ability"
   | "towerHit"
-  | "towerDown"
+  | "towerTaken"
+  | "towerLost"
   | "king"
   | "victory"
   | "defeat"
@@ -28,7 +29,10 @@ export const BUZZ_PATTERNS: Readonly<Record<BuzzKind, number | readonly number[]
   invalid: [18, 40, 18],
   ability: [14, 30, 24],
   towerHit: 8,
-  towerDown: [40, 60, 80],
+  /** You took a tower: a rising triple pulse (each pulse longer, so it feels stronger). */
+  towerTaken: [18, 45, 26, 45, 34],
+  /** You lost a tower: one soft thud. */
+  towerLost: [36],
   king: [30, 30, 30],
   victory: [20, 40, 20, 40, 60],
   defeat: [60],

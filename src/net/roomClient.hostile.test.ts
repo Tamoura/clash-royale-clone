@@ -11,6 +11,7 @@ import { TOWER_TROOP_IDS } from "../game/towers";
 import { failText } from "../ui/screens/lobby";
 import { overlayCard } from "../ui/onlineOverlay";
 import { GUEST, GUEST_DECK, HOST, HOST_DECK, MODE } from "./memRelay.testkit";
+import { NO_NICK } from "./nicknames";
 import { RoomClient, type NetSocket } from "./roomClient";
 import { OnlineSession, SIM_DT, type MatchInfo } from "./session";
 
@@ -46,7 +47,13 @@ const START = {
   hostDeck: HOST_DECK,
   guestDeck: GUEST_DECK,
   mode: { ...MODE, seed: 99 },
-  hostLoadout: { name: HOSTILE_NAME, crest: "<svg onload=alert(1)>", tower: "<b>tower</b>", ability: "javascript:alert(1)" },
+  hostLoadout: {
+    name: HOSTILE_NAME,
+    nick: "<b>Brave</b>",
+    crest: "<svg onload=alert(1)>",
+    tower: "<b>tower</b>",
+    ability: "javascript:alert(1)",
+  },
   guestLoadout: { ...GUEST },
   delay: 5,
   token: TOKEN,
@@ -82,6 +89,7 @@ describe("RoomClient facing a hostile relay", () => {
     client.onPeerDropped = (g) => events.push(["dropped", g]);
     client.onPeerPaused = (p) => events.push(["paused", p]);
     client.onResumed = (f, s) => events.push(["resumed", f, s]);
+    client.onKnock = (id, guest) => events.push(["knock", id, guest]);
     sock.open();
     return { sock, client, events };
   }
@@ -92,9 +100,22 @@ describe("RoomClient facing a hostile relay", () => {
     expect(events).toHaveLength(1);
     const [kind, p] = events[0] as ["start", { hostLoadout: unknown; guestLoadout: unknown }];
     expect(kind).toBe("start");
-    expect(p.hostLoadout).toEqual({ name: "img srcx one", crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
+    // Its text is never kept: no name, and a nickname id that is not one is no nickname.
+    expect(p.hostLoadout).toEqual({ nick: NO_NICK, crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
     expect(p.guestLoadout).toEqual(GUEST);
     for (const s of strings(p)) expect(s).not.toMatch(/[<>"'=()]/);
+    for (const s of strings(p)) expect(s).not.toContain("Owned");
+  });
+
+  it("passes on a knock as a nickname id and a crest only, and drops a broken one", () => {
+    const { sock, events } = connected();
+    sock.say({ t: "knock", id: 4, guest: { nick: 12, crest: 5, name: HOSTILE_NAME, tower: "<b>" } });
+    sock.say({ t: "knock", id: "<b>4</b>", guest: { nick: 12, crest: 5 } });
+    sock.say({ t: "knock", id: 5, guest: { nick: HOSTILE_NAME, crest: "<svg>" } });
+    expect(events).toEqual([
+      ["knock", 4, { nick: 12, crest: 5 }],
+      ["knock", 5, { nick: NO_NICK, crest: 0 }],
+    ]);
   });
 
   it("ends the link with bad-message when a start's deck, role, mode or delay is broken", () => {
@@ -125,10 +146,11 @@ describe("RoomClient facing a hostile relay", () => {
     const good = connected();
     const ok = { tick: 9, side: "player", commands: [] };
     good.sock.say({ t: "resumed", frames: [ok, { ...ok, emotes: ["length"] }, null, { ...ok, tick: 10 }], start: START });
-    const [kind, frames, start] = good.events[0] as ["resumed", unknown[], { hostLoadout: { name: string } }];
+    const [kind, frames, start] = good.events[0] as ["resumed", unknown[], { hostLoadout: Record<string, unknown> }];
     expect(kind).toBe("resumed");
     expect(frames).toEqual([ok, { ...ok, tick: 10 }]);
-    expect(start.hostLoadout.name).toBe("img srcx one");
+    expect(start.hostLoadout.nick).toBe(NO_NICK);
+    expect(start.hostLoadout).not.toHaveProperty("name");
   });
 
   it("refuses a room code that is not one (it would be shown in big letters)", () => {
@@ -194,14 +216,14 @@ describe("OnlineSession facing a hostile relay", () => {
     return { s, sockets, matches };
   }
 
-  it("shows the opponent's cleaned name, never the relay's raw text", () => {
+  it("shows no opponent text from the relay: a bad nickname id becomes no nickname (Friend)", () => {
     const { s, sockets, matches } = session();
     s.join("LION042", GUEST_DECK as CardId[]);
     sockets[0].open();
     sockets[0].say(START);
     expect(matches).toHaveLength(1);
-    expect(s.opponent?.name).toBe("img srcx one");
-    expect(matches[0].opponent).toEqual({ name: "img srcx one", crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
+    expect(s.opponent?.nick).toBe(NO_NICK);
+    expect(matches[0].opponent).toEqual({ nick: NO_NICK, crest: 0, tower: TOWER_TROOP_IDS[0], ability: null });
     for (const text of strings(matches[0].opponent)) expect(text).not.toContain("<");
     s.step(SIM_DT);
     s.leave();
