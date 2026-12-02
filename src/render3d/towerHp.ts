@@ -92,9 +92,8 @@ export interface PxBox {
 /** Where a plate went: above its bar, or beside it. */
 export type PlateSide = "above" | "left" | "right";
 
-function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number): boolean {
-  if (b.y0 < minTop + HP_PLATE_CLEAR_PX) return false;
-  const p = HP_PLATE_CLEAR_PX;
+function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number, p: number = HP_PLATE_CLEAR_PX): boolean {
+  if (b.y0 < minTop + p) return false;
   for (const o of obstacles) if (b.x0 < o.x1 + p && b.x1 > o.x0 - p && b.y0 < o.y1 + p && b.y1 > o.y0 - p) return false;
   return true;
 }
@@ -128,7 +127,8 @@ export function placeHpPlate(
 
 /**
  * Where a plate would stand on one given side of its bar, and whether that
- * spot is clear (the same boxes and rules as placeHpPlate).
+ * spot is clear (the same boxes and rules as placeHpPlate). `slack` px of
+ * the clearance may be given up (a plate keeping its side through a shake).
  */
 export function plateOnSide(
   s: HpNumberSpot,
@@ -137,6 +137,7 @@ export function plateOnSide(
   minTop = 0,
   arabic: boolean = ARABIC,
   scale = 1,
+  slack = 0,
 ): { box: PxBox; clear: boolean } {
   const w = hpPlateWidthPx(hpPlateLabel(s.value, arabic).length, arabic, scale);
   const h = hpPlateHeightPx(scale);
@@ -147,7 +148,7 @@ export function plateOnSide(
     const y0 = Math.max(s.mid - h / 2, minTop + HP_PLATE_CLEAR_PX);
     box = side === "left" ? { x0: s.left - g - w, x1: s.left - g, y0, y1: y0 + h } : { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + h };
   }
-  return { box, clear: clearOf(box, obstacles, minTop) };
+  return { box, clear: clearOf(box, obstacles, minTop, HP_PLATE_CLEAR_PX - slack) };
 }
 
 /**
@@ -157,6 +158,11 @@ export function plateOnSide(
  * one frame read as a jump. A side that stops being clear is left at once.
  */
 export const PLATE_SIDE_SETTLE_MS = 300;
+/**
+ * How far (px) a plate keeping its side may come within its clearance, or
+ * overlap a chip, before it moves: a shake moves every bar up to about 5 px.
+ */
+export const PLATE_KEEP_SLACK_PX = 6;
 
 /** The segment boundaries along a bar, as fractions of its fill. */
 export function segmentStops(n: number = HP_SEGMENTS): number[] {
@@ -181,6 +187,8 @@ interface Plate {
   /** The better side it is waiting to move to, and since when (ms). */
   wantSide: PlateSide | null;
   wantSince: number;
+  /** Its side was clear when it went there (else it stands on the fallback, left of the shield, with nothing clear). */
+  sideClear: boolean;
 }
 
 /** Moved less than this (CSS px) since a plate was placed: it stays put. */
@@ -245,6 +253,7 @@ export class TowerHpLayer {
           placedOnce: false,
           wantSide: null,
           wantSince: 0,
+          sideClear: true,
         };
         this.plates.set(s.id, p);
       }
@@ -272,11 +281,12 @@ export class TowerHpLayer {
       if (!p.placedOnce || best.side === p.side) {
         p.wantSide = null; // a new plate, or its side is still the best: nothing to wait for
       } else {
-        // Hysteresis: a side that is still clear is kept until the better
-        // one has been better for PLATE_SIDE_SETTLE_MS; a side that is no
-        // longer clear is left at once.
-        const keep = plateOnSide(s, p.side, obstacles, 0, ARABIC, scale);
-        if (keep.clear) {
+        // Hysteresis: a side that is still clear (within the slack), or the
+        // fallback a plate stood on with nothing clear, is kept until the
+        // better one has been better for PLATE_SIDE_SETTLE_MS; a side that
+        // was clear and is no longer is left at once.
+        const keep = plateOnSide(s, p.side, obstacles, 0, ARABIC, scale, PLATE_KEEP_SLACK_PX);
+        if (keep.clear || !p.sideClear) {
           if (p.wantSide !== best.side) {
             p.wantSide = best.side;
             p.wantSince = now;
@@ -287,6 +297,7 @@ export class TowerHpLayer {
           } else p.wantSide = null;
         } else p.wantSide = null;
       }
+      if (!p.placedOnce || side !== p.side) p.sideClear = plateOnSide(s, side, obstacles, 0, ARABIC, scale).clear;
       p.placedOnce = true;
       p.box = box;
       if (side !== p.side) {

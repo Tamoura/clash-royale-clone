@@ -256,6 +256,8 @@ export class Battle3D {
    */
   readonly seeThrough = { on: true };
   private readonly see = makeSeeFrame();
+  /** Drawn time (ms): a plate waits this clock out before it changes side (towerHp.ts PLATE_SIDE_SETTLE_MS). */
+  private hpClockMs = 0;
   /** Whether the health numbers show: in a battle, not on the home diorama (setHpNumbers). */
   private hpNumbersOn = false;
   /** What the numbers keep clear of (the scoreboard's chips), CSS px over the canvas; read every HP_OBSTACLE_MS. */
@@ -877,6 +879,7 @@ export class Battle3D {
 
     this.updateSee(dt);
     this.composer.render();
+    this.hpClockMs += Math.max(0, dt) * 1000;
     this.placeHpNumbers();
     sampleQuality(this);
   }
@@ -937,6 +940,7 @@ export class Battle3D {
       towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots),
       this.hpObstacles,
       getPrefs().textScale,
+      this.hpClockMs,
     );
   }
 
