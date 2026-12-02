@@ -45,7 +45,7 @@ import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparks
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
-import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, type Box } from "./cardInfoSpot";
+import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, infoCovers, type Box } from "./cardInfoSpot";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
@@ -945,9 +945,19 @@ export class Hud {
     box.style.left = `${Math.round(spot.left - t.left - host.clientLeft)}px`;
     box.style.top = `${Math.round(spot.top - t.top - host.clientTop)}px`;
     box.dataset.spot = spot.where;
+    // The tray's side column (S27): the Next card and the chat bubble step
+    // out of sight while the box overlaps them, so neither peeks out cut in
+    // half at its edge (the Next tab under its foot, the bubble over its top).
+    const h = box.offsetHeight;
+    const label = this.nextWrap.querySelector(".hud-next-label");
+    const next = [this.nextWrap, label].some((e) => !!e && infoCovers(spot, h, rect(e.getBoundingClientRect())));
+    const chat = host.querySelector(".emote-toggle");
+    host.classList.toggle("info-over-next", next);
+    host.classList.toggle("info-over-chat", !!chat && infoCovers(spot, h, rect(chat.getBoundingClientRect())));
   }
 
   private hideCardBubble(): void {
+    this.cardBubble.parentElement?.classList.remove("info-over-next", "info-over-chat");
     this.cardBubble.classList.remove("show");
     this.cardBubble.hidden = true;
     delete this.cardBubble.dataset.via;

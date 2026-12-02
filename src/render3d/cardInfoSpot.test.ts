@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readFileSync } from "node:fs";
 import { cardHeight, handPanelHeight, tallLayout, wideLayout } from "../ui/layout";
-import { INFO_EDGE, INFO_GAP, INFO_MAX_W, INFO_RISE_SLIM, cardInfoSpot, type Box, type InfoFlow, type InfoSpot } from "./cardInfoSpot";
+import { INFO_EDGE, INFO_GAP, INFO_MAX_W, INFO_RISE_SLIM, cardInfoSpot, infoCovers, type Box, type InfoFlow, type InfoSpot } from "./cardInfoSpot";
 
 const css: string = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const styleCss: string = readFileSync(new URL("../ui/style.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -130,6 +130,20 @@ describe("the info box's size (styles/hud.css)", () => {
     // The old mouse tip and its numbers are gone from both sheets.
     expect(css).not.toContain(".card-tip");
     expect(styleCss).not.toContain(".card-tip");
+  });
+
+  it("hides the Next card and the chat bubble it covers in the tray's side column, never cuts them (hud.ts sets the classes)", () => {
+    expect(decls(css, "#hud.v2.info-over-next .hud-next").visibility).toBe("hidden");
+    expect(decls(css, "#hud.v2.info-over-chat .emote-toggle").visibility).toBe("hidden");
+  });
+
+  it("covers a rectangle only where they overlap, and never one that is not laid out", () => {
+    const spot: InfoSpot = { left: 6, top: 735, width: 184, where: "beside", flow: "stack" };
+    expect(infoCovers(spot, 99, { left: 8, top: 768, right: 60, bottom: 834 })).toBe(true); // the Next card
+    expect(infoCovers(spot, 99, { left: 14, top: 826, right: 54, bottom: 842 })).toBe(true); // its tab, under the box's foot
+    expect(infoCovers(spot, 99, { left: 8, top: 700, right: 60, bottom: 735 })).toBe(false); // just above it
+    expect(infoCovers(spot, 99, { left: 190, top: 757, right: 253, bottom: 834 })).toBe(false); // the held card beside it
+    expect(infoCovers(spot, 99, { left: 0, top: 0, right: 0, bottom: 0 })).toBe(false);
   });
 
   it("never opens beside the hand panel over the board", () => {

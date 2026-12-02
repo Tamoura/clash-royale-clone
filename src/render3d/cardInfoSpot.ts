@@ -112,6 +112,18 @@ export function cardInfoSpot(
   return tray.top - across.top < besideRise ? across : beside;
 }
 
+/**
+ * Whether the box at `spot`, `height` px tall, overlaps `r` (page px). An
+ * element that is not laid out (an empty rectangle) is never covered. The
+ * tray's side column uses it (hud.ts): what the box covers there, the Next
+ * card or the chat bubble, steps out of sight while the box is up, so
+ * neither peeks out cut in half at the box's edge.
+ */
+export function infoCovers(spot: InfoSpot, height: number, r: Box): boolean {
+  if (r.right <= r.left || r.bottom <= r.top) return false;
+  return spot.left < r.right && spot.left + spot.width > r.left && spot.top < r.bottom && spot.top + height > r.top;
+}
+
 function wideSpot(
   panel: Box,
   card: Box,

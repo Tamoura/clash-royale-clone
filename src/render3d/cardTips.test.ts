@@ -546,3 +546,78 @@ describe("the Settings switch 'Card tips'", () => {
     expect(shown(r)).toBe(false);
   });
 });
+
+describe("the info box over the tray's side column (round 4's hand tray)", () => {
+  type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number; x: number; y: number };
+  const at = (left: number, top: number, w: number, h: number): Rect => ({ left, top, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top });
+  const place = (e: FakeElement | null, r: Rect): void => {
+    if (!e) throw new Error("not built");
+    (e as unknown as { getBoundingClientRect: () => Rect }).getBoundingClientRect = () => ({ ...r });
+  };
+
+  /**
+   * A 390 x 844 phone's tray as layout.ts lays it out: the side column (the
+   * chat bubble at its top, the Next card and its tab at its foot), the four
+   * cards and KING. The box is 99 px tall, as the longest Golden Age line is.
+   */
+  function phoneTray(): { r: Rig; b: BattleState; host: FakeElement } {
+    const emotes = doc.createElement("div");
+    emotes.id = "emotes";
+    const toggle = doc.createElement("button");
+    toggle.className = "emote-toggle";
+    emotes.appendChild(toggle);
+    doc.body.appendChild(emotes);
+    const b = createBattle();
+    const r = rig(b);
+    const host = r.info().parentElement!;
+    place(host, at(0, 725, 390, 119));
+    Object.assign(host, { clientLeft: 0, clientTop: 3 }); // its 3 px top border
+    place(toggle, at(8, 734, 52, 30));
+    place(doc.querySelector(".hud-next"), at(8, 768, 52, 66));
+    place(doc.querySelector(".hud-next-label"), at(14, 826, 40, 16));
+    r.cards().forEach((c, i) => place(c, at(65 + i * 67.75, 757, 62.75, 77)));
+    r.info().offsetHeight = 99;
+    return { r, b, host };
+  }
+
+  it("a box beside a card on the hand's far side hides the Next card and the chat bubble it covers, and they come back when it goes", () => {
+    const { r, b, host } = phoneTray();
+    const card = r.card(b.player.hand.cards[2]);
+    fingerDown(card, 230, 790);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(shown(r)).toBe(true);
+    // Beside the card on the side with more room: over the first two cards and the side column.
+    expect(r.info().dataset.spot).toBe("beside");
+    expect(parseFloat(r.info().style.left)).toBeLessThan(65);
+    expect(host.classList.contains("info-over-next")).toBe(true);
+    expect(host.classList.contains("info-over-chat")).toBe(true);
+    fingerUp(card, 230, 790);
+    expect(shown(r)).toBe(false);
+    expect(host.classList.contains("info-over-next")).toBe(false);
+    expect(host.classList.contains("info-over-chat")).toBe(false);
+  });
+
+  it("a box on the KING side leaves the Next card and the chat bubble in view", () => {
+    const { r, b, host } = phoneTray();
+    const card = r.card(b.player.hand.cards[0]);
+    fingerDown(card, 95, 790);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(shown(r)).toBe(true);
+    expect(parseFloat(r.info().style.left)).toBeGreaterThan(128);
+    expect(host.classList.contains("info-over-next")).toBe(false);
+    expect(host.classList.contains("info-over-chat")).toBe(false);
+    fingerUp(card, 95, 790);
+  });
+
+  it("a mouse's rest tip that goes when the pointer leaves gives the side column back too", () => {
+    const { r, b, host } = phoneTray();
+    const card = r.card(b.player.hand.cards[3]);
+    mouseEnter(card, 300, 790);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(true);
+    expect(host.classList.contains("info-over-next")).toBe(true);
+    mouseLeave(card, 300, 700);
+    expect(shown(r)).toBe(false);
+    expect(host.classList.contains("info-over-next")).toBe(false);
+  });
+});

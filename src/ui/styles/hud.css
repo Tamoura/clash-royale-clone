@@ -1622,6 +1622,13 @@
 #hud.v2 .card-bubble[hidden] {
   display: none;
 }
+/* While the box overlaps the tray's side column (hud.ts), the Next card and
+   the chat bubble it covers step out of sight instead of peeking out cut in
+   half at its edge; they come back when it goes. */
+#hud.v2.info-over-next .hud-next,
+#hud.v2.info-over-chat .emote-toggle {
+  visibility: hidden;
+}
 
 /* "Sparks full! Play a card!": a small pill over the hand (render3d/sparksHint.ts). */
 #hud.v2 .sparks-hint {
