@@ -24,9 +24,10 @@ number showed long before the spell arrived.
   (3.4 up, 3.6 to 5 tiles back) and dives, so its 18 arrows all land
   within about 0.25 s.
 - The fireball's sound: the hiss still starts at the cast; the boom now
-  waits for the landing (0.13 s, was 0.05 s after the cast). A balloon's
-  death bomb uses the same sound and still booms at once. The sound was
-  measured in a recording stand-in (start times), not heard.
+  waits for the landing (0.13 s, was 0.05 s after the cast). Since the
+  round 4 merge with own sounds (S57), the Balloon's death plays its own
+  bomb, at once, not the Fireball's sound. The sound was measured in a
+  recording stand-in (start times), not heard.
 
 Measured frame by frame at a true 60 fps (begin-frame control on a hook
 build, every frame stamped 1/60 s after the last). Frame 0 is the first

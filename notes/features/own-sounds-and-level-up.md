@@ -19,7 +19,7 @@ switch did not know played the Arrows volley.
 | Bone Barrel / برميل المشاة | a hollow wooden thunk, the staves clattering | Arrows |
 | Thunder Knight / أمير المماليك (its landing slam) | a heavy thud a beat after its landing thump | Arrows |
 | Lightning Wizard / نفّاط البرق (its landing zap) | three small crackles and a falling spark | Zap |
-| Fireball, Arrows, Zap, Rage, Freeze | unchanged | |
+| Fireball, Arrows, Zap, Rage, Freeze | unchanged (the Fireball's boom waits for its picture to land, spells-fx S12) | |
 | Comet / شِهاب | its whoosh and boom (unchanged) | |
 
 - The Lightning Wizard's landing is reported by the battle as a Zap at its
