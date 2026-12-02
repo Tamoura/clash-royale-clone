@@ -62,22 +62,24 @@ function buildDraftDeck(ctx: AppCtx, d: DraftState): void {
   go.classList.add("v2-draft-go");
   const footer = document.createElement("div");
   footer.appendChild(go);
+  // The screen's own title says "Your deck", so the eight cards get the room
+  // (on a 320 x 640 phone all eight fit above Go! in Classic).
   mountSubscreen(ctx, {
     id: "draft",
-    title: tr("Draft", "الانتقاء"),
+    title: tr("Your deck", "تشكيلتك"),
     footer,
     build: (body) => {
-      const s = section(tr("Your deck", "تشكيلتك"));
-      s.el.classList.add("v2-draft-deck");
+      const s = document.createElement("section");
+      s.className = "v2-section v2-draft-deck";
       const hint = document.createElement("p");
       hint.className = "v2-hint";
       hint.textContent = tr("These eight cards fight for you.", "هذه البطاقات الثماني تقاتل معك.");
-      s.el.appendChild(hint);
+      s.appendChild(hint);
       const g = document.createElement("div");
       g.className = "v2-grid v2-draft-deck__grid";
       for (const id of d.picks) g.appendChild(deckCard(ctx, id));
-      s.el.appendChild(g);
-      body.appendChild(s.el);
+      s.appendChild(g);
+      body.appendChild(s);
     },
   });
 }

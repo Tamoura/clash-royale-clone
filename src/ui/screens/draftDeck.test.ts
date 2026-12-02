@@ -16,9 +16,10 @@ vi.mock("../../render3d/cardportraits", () => ({ cardPortrait: () => null }));
 // The screen frame (top bar, tab bar) is not under test: a plain root with the body and footer.
 vi.mock("./frame", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./frame")>()),
-  mountSubscreen: (ctx: AppCtx, o: { id: string; build: (b: HTMLElement) => void; footer?: HTMLElement }) => {
+  mountSubscreen: (ctx: AppCtx, o: { id: string; title: string; build: (b: HTMLElement) => void; footer?: HTMLElement }) => {
     const root = document.createElement("div");
     root.dataset.screen = o.id;
+    root.dataset.title = o.title;
     const body = document.createElement("div");
     body.className = "v2-screen-body";
     root.appendChild(body);
@@ -69,7 +70,7 @@ describe("the drafted deck before the battle", () => {
     expect(c.startDraft).not.toHaveBeenCalled();
     const deck = host.querySelector(".v2-draft-deck")!;
     expect(deck).not.toBeNull();
-    expect(deck.querySelector("h3")!.textContent).toBe("Your deck");
+    expect(host.querySelector('[data-screen="draft"]')!.dataset.title).toBe("Your deck");
     const cards = deck.querySelectorAll(".v2-tile--big");
     expect(cards.length).toBe(8);
     for (const card of cards) {

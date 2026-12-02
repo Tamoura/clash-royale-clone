@@ -1111,6 +1111,10 @@
 /* "Your deck" after the last pick: eight big pictures, four a row from a
    390 px phone up (three on the narrowest), wider on tablets. */
 .v2-draft-deck .v2-hint { margin: 0 0 var(--sp-2); }
+/* Short phones: the line goes, so the cards keep the room above Go!. */
+@media (max-height: 700px) {
+  .v2-draft-deck .v2-hint { display: none; }
+}
 .v2-draft-deck__grid { gap: var(--sp-3); max-width: 640px; margin-inline: auto; }
 .v2-draft-go { font-size: var(--fs-xl); }
 
