@@ -82,10 +82,10 @@ Why this pair is the default:
 
 Pictures for the owner (DPR 2), side by side, now / pair A (default) /
 pair B, with Readex Pro as a third Golden Age choice:
-`/tmp/claude-0/-home-user-clash-royale-clone/66a59f48-236a-5b22-882b-e5121637246b/scratchpad/r5/font-choices/`
+the round 5 scratch folder `r5/font-choices/`
 (`classic-` and `golden-` `coach-tip`, `card-description`, `sheet`).
 Before/after of the tiles and the battle hand:
-`/tmp/claude-0/-home-user-clash-royale-clone/66a59f48-236a-5b22-882b-e5121637246b/scratchpad/r5/cards-look-pictures/`.
+`r5/cards-look-pictures/` in the same folder.
 Switching pairs is one change in `src/ui/styles/reading.css` (the two
 faces and the `--cr-font-read` stacks) plus the package.
 
