@@ -443,6 +443,51 @@ export function mountSubscreen(ctx: AppCtx, o: SubscreenOpts): { root: HTMLEleme
   return { root, body };
 }
 
+// ---- Two columns on a tablet (S28) --------------------------------------------
+
+/**
+ * Two columns for a tablet-wide screen: `a` at the inline start (the right
+ * in the Golden Age, which reads right to left) and `b` beside it. Fill `a`
+ * first, then `b`, so the parts keep their order. On a phone both columns
+ * are display: contents (styles/tablet.css): the screen is one column with
+ * the parts in the same order, exactly as before. `scroll` lets each column
+ * scroll on its own on a tablet (the deck stays in view beside a long
+ * collection).
+ */
+export function splitColumns(host: HTMLElement, kind: string, scroll = false): { a: HTMLElement; b: HTMLElement } {
+  const split = document.createElement("div");
+  split.className = `v2-split v2-split--${kind}` + (scroll ? " v2-split--scroll" : "");
+  const a = document.createElement("div");
+  a.className = "v2-col v2-col--a";
+  const b = document.createElement("div");
+  b.className = "v2-col v2-col--b";
+  split.append(a, b);
+  host.appendChild(split);
+  return { a, b };
+}
+
+/** How far each column of `host`'s two-column screen is scrolled (a redraw puts them back). */
+export function columnScroll(host: HTMLElement): number[] {
+  return Array.from(host.querySelectorAll<HTMLElement>(".v2-split--scroll .v2-col"), (c) => c.scrollTop);
+}
+
+/** Put the columns back where `columnScroll` found them (or at the top). */
+export function restoreColumnScroll(host: HTMLElement, tops: readonly number[]): void {
+  host.querySelectorAll<HTMLElement>(".v2-split--scroll .v2-col").forEach((c, i) => {
+    c.scrollTop = tops[i] ?? 0;
+  });
+}
+
+/**
+ * The box that scrolls `el` into view: its own column when the columns
+ * scroll on their own (a tablet), else the screen body or the tab panel.
+ */
+export function scrollerOf(el: HTMLElement): HTMLElement | null {
+  const col = el.closest<HTMLElement>(".v2-split--scroll .v2-col");
+  if (col && getComputedStyle(col).display !== "contents") return col;
+  return el.closest<HTMLElement>(".v2-screen-body, .v2-panel");
+}
+
 /** A titled section inside a screen body or tab panel. */
 export function section(title: string, extra?: HTMLElement): { el: HTMLElement; head: HTMLElement } {
   const el = document.createElement("section");

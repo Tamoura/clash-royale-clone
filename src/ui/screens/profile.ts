@@ -14,7 +14,7 @@ import { fmtNum, tr } from "../i18n";
 import { countFraction } from "../passText";
 import { icon, type CrestIndex, type IconName } from "../icons";
 import { CREST_COUNT, PLAYER_NAME_MAX, getPrefs, sanitizePlayerName, setPrefs } from "../prefs";
-import { claimButton, crestIcon, goalRow, refreshTopBars, section, type ClaimState } from "./frame";
+import { claimButton, crestIcon, goalRow, refreshTopBars, section, splitColumns, type ClaimState } from "./frame";
 import { seasonName } from "./pass";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
@@ -202,11 +202,13 @@ export function buildProfileTab(
   fillSlot: (host: HTMLElement) => void,
   rerender: () => void,
 ): void {
-  host.appendChild(playerCard(ctx));
-  host.appendChild(achievementsBoard(ctx, rerender));
+  // On a tablet: you (name, crest, record) beside the achievements.
+  const { a, b } = splitColumns(host, "profile");
+  a.appendChild(playerCard(ctx));
+  b.appendChild(achievementsBoard(ctx, rerender));
   const slot = document.createElement("div");
   slot.className = "v2-slot";
-  host.appendChild(slot);
+  b.appendChild(slot);
   fillSlot(slot);
   const settings = button({
     variant: "secondary",
@@ -216,5 +218,5 @@ export function buildProfileTab(
     onClick: () => openSettings({ onClose: () => refreshTopBars(ctx), onReplayTutorial: () => startTutorial(ctx) }),
   });
   settings.classList.add("v2-wide");
-  host.appendChild(settings);
+  b.appendChild(settings);
 }

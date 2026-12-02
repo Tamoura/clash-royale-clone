@@ -301,7 +301,8 @@ function buildChests(ctx: AppCtx): void {
   const { pickerRoot, tr } = ctx;
   pickerRoot.innerHTML = "";
   const screen = document.createElement("div");
-  screen.className = "rw-screen" + (reducedMotion() ? " is-calm" : "");
+  // rw-chest-room: on a tablet its four slots sit in one row (styles/tablet.css).
+  screen.className = "rw-screen rw-chest-room" + (reducedMotion() ? " is-calm" : "");
   if (ARABIC) screen.dir = "rtl";
   pickerRoot.appendChild(screen);
 

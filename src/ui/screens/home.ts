@@ -31,6 +31,7 @@ import { button, toast } from "../components";
 import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
+import { homeWindowVh } from "../tabletMenus";
 import { HAND_SVG } from "../tutorialOverlay";
 import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
@@ -47,6 +48,7 @@ import {
   buildTabBar,
   buildTopBar,
   claimButton,
+  columnScroll,
   getHomeTab,
   goalRow,
   isFeatureNew,
@@ -55,9 +57,11 @@ import {
   newBadge,
   refreshTabBadges,
   refreshTopBars,
+  restoreColumnScroll,
   section,
   setHomeTab,
   sfx,
+  splitColumns,
   tabIndex,
   toastNewUnlocks,
   type ClaimState,
@@ -92,9 +96,6 @@ export function buildHome(ctx: AppCtx): void {
   buildEditionGate(ctx);
 }
 
-/** Window height on the Battle tab, as a fraction of the viewport. */
-const WINDOW_VH = 0.38;
-
 /** The home shell; the active tab persists while the app runs. */
 export function buildHomeShell(ctx: AppCtx): void {
   const { pickerRoot, scene, stage } = ctx;
@@ -113,7 +114,10 @@ export function buildHomeShell(ctx: AppCtx): void {
 
   const goTab = (t: HomeTab): void => {
     if (t === getHomeTab()) {
-      panel.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+      const behavior: ScrollBehavior = reducedMotion() ? "auto" : "smooth";
+      panel.scrollTo({ top: 0, behavior });
+      // A tablet's Cards columns scroll on their own: back to the top too.
+      panel.querySelectorAll<HTMLElement>(".v2-split--scroll .v2-col").forEach((c) => c.scrollTo({ top: 0, behavior }));
       return;
     }
     sfx(ctx, "uiTap");
@@ -144,6 +148,7 @@ export function buildHomeShell(ctx: AppCtx): void {
     shell.dataset.tab = tab;
     drawWindow(ctx, win, tab === "battle");
     const keep = from === null ? panel.scrollTop : 0;
+    const keepCols = from === null ? columnScroll(panel) : [];
     panel.innerHTML = "";
     const redraw = (): void => drawTab(null);
     if (tab === "battle") battleTab(ctx, panel, redraw);
@@ -152,6 +157,7 @@ export function buildHomeShell(ctx: AppCtx): void {
     else if (tab === "events") eventsTab(ctx, panel);
     else buildProfileTab(ctx, panel, (host) => fillSlot("profile", host), redraw);
     panel.scrollTop = keep;
+    restoreColumnScroll(panel, keepCols);
     // Every redraw follows a change (a claim, an upgrade, a purchase): recount.
     refreshTabBadges(ctx);
     const to = tabIndex(tab);
@@ -170,14 +176,25 @@ export function buildHomeShell(ctx: AppCtx): void {
   drawTab(null);
 
   // Fit the diorama to the Battle-tab window once the shell is laid out;
-  // the strip on other tabs keeps the same framing (no camera jump).
-  requestAnimationFrame(() => {
+  // the strip on other tabs keeps the same framing (no camera jump). A
+  // tablet turned the other way up fits it again for the new window.
+  const fit = (): void => {
+    if (!scene.showcase) return; // a battle has started since
     const h = stage.clientHeight || 1;
     const top = win.getBoundingClientRect().top;
     const banner = win.querySelector<HTMLElement>(".v2-arena")?.offsetHeight ?? 96;
-    const bottom = top + window.innerHeight * WINDOW_VH - banner - 8;
+    const bottom = top + window.innerHeight * homeWindowVh(window.innerWidth, window.innerHeight) - banner - 8;
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
-  });
+  };
+  requestAnimationFrame(fit);
+  const refit = (): void => {
+    if (!shell.isConnected || !scene.showcase) {
+      window.removeEventListener("resize", refit);
+      return;
+    }
+    requestAnimationFrame(fit);
+  };
+  window.addEventListener("resize", refit);
 
   // New things arrive one at a time: Sandbox and Challenges each get a
   // picture moment, but not over the first-chest pointer.
@@ -242,23 +259,26 @@ function startBattle(ctx: AppCtx): void {
 
 function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;
+  // On a tablet: Battle, its setup and the reward hub in one column, the
+  // chest slots and daily quests beside them (one column on a phone).
+  const { a, b } = splitColumns(panel, "battle");
   const go = document.createElement("button");
   go.type = "button";
   go.className = "battle-btn home-battle";
   go.setAttribute("aria-label", tr("Start a battle against the bot", "ابدأ معركة ضد الروبوت"));
   go.innerHTML = `${icon("sword")}<span>${tr("Battle", "قتال")}</span>`;
   go.addEventListener("click", () => startBattle(ctx));
-  panel.appendChild(go);
-  panel.appendChild(setupChipRow(ctx, redraw));
+  a.appendChild(go);
+  a.appendChild(setupChipRow(ctx, redraw));
 
-  fillSlot("battle-top", panel);
+  fillSlot("battle-top", a);
   const guide = chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests);
   // While the hand points at the first chest, the other chest calls to
   // action (the free chest's glow) go quiet.
   panel.classList.toggle("is-chest-guide", guide >= 0);
-  panel.appendChild(chestRow(ctx, guide));
-  panel.appendChild(questBoard(ctx, redraw));
-  fillSlot("battle-bottom", panel);
+  b.appendChild(chestRow(ctx, guide));
+  b.appendChild(questBoard(ctx, redraw));
+  fillSlot("battle-bottom", b);
 }
 
 // ---- First-chest pointer ------------------------------------------------------------
@@ -382,6 +402,9 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
 function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
   const deck = meta.playerDeck;
+  // On a tablet: the deck (and the Studio) beside the collection, each
+  // scrolling on its own, mirrored in the Golden Age (deck on the right).
+  const { a, b } = splitColumns(panel, "cards", true);
 
   const tools = document.createElement("div");
   tools.className = "v2-deck-tools";
@@ -419,7 +442,7 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     }
   }
   d.el.appendChild(grid);
-  panel.appendChild(d.el);
+  a.appendChild(d.el);
 
   // Champion Studio entry
   const studio = document.createElement("button");
@@ -434,9 +457,9 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     sfx(ctx, "uiTap");
     ctx.openStudio();
   });
-  panel.appendChild(studio);
+  a.appendChild(studio);
 
-  buildCollectionGroups(ctx, panel, redraw);
+  buildCollectionGroups(ctx, b, redraw);
 }
 
 /**
@@ -502,6 +525,8 @@ export function craftOffers(
 
 function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
+  // On a tablet: the shard workshop beside the chests.
+  const cols = splitColumns(panel, "shop");
   const s = section(tr("Shard workshop", "ورشة الشظايا"));
   s.el.classList.add("v2-shop");
   const hint = document.createElement("p");
@@ -568,7 +593,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     row.appendChild(buy);
     s.el.appendChild(row);
   }
-  panel.appendChild(s.el);
+  cols.a.appendChild(s.el);
 
   const chests = document.createElement("button");
   chests.type = "button";
@@ -580,11 +605,11 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     sfx(ctx, "uiTap");
     ctx.openChests();
   });
-  panel.appendChild(chests);
+  cols.b.appendChild(chests);
 
   const slot = document.createElement("div");
   slot.className = "v2-slot";
-  panel.appendChild(slot);
+  cols.b.appendChild(slot);
   fillSlot("shop", slot);
 }
 
@@ -635,6 +660,8 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
 
 function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   const { tr } = ctx;
+  // On a tablet: the event tiles beside the Crown Pass track.
+  const cols = splitColumns(panel, "events");
   const grid = document.createElement("div");
   grid.className = "v2-events";
   grid.appendChild(
@@ -689,11 +716,11 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       },
     }),
   );
-  panel.appendChild(grid);
+  cols.a.appendChild(grid);
   const strip = roadStrip(ctx);
-  if (strip) panel.appendChild(strip);
+  if (strip) cols.a.appendChild(strip);
   const slot = document.createElement("div");
   slot.className = "v2-slot";
-  panel.appendChild(slot);
+  cols.b.appendChild(slot);
   fillSlot("events", slot);
 }
