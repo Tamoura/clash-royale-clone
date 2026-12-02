@@ -91,11 +91,12 @@ describe("the level-up moment's parts", () => {
   it("a ring of stars all the way round, a short burst", () => {
     const ring = starRing();
     expect(ring).toHaveLength(STAR_COUNT);
-    const angles = ring.map((s) => ((s.angle % 360) + 360) % 360).sort((a, b) => a - b);
+    const angles = ring.map((s) => ((Math.atan2(s.y, s.x) * 180) / Math.PI + 360) % 360).sort((a, b) => a - b);
     for (let i = 1; i < angles.length; i++) expect(angles[i] - angles[i - 1]).toBeLessThanOrEqual(360 / STAR_COUNT + 20);
     for (const s of ring) {
       expect(s.delay).toBeLessThan(200);
-      expect(s.dist).toBeGreaterThan(52); // outside the 104 px card
+      // Each ends outside the 104 px card.
+      expect(Math.max(Math.abs(s.x), Math.abs(s.y))).toBeGreaterThan(52);
     }
     expect(LEVEL_UP_MS).toBeLessThanOrEqual(1200);
   });
@@ -122,10 +123,16 @@ describe("upgrading a card", () => {
     const { openCardInfo } = await boot("off");
     const { ctx, sound } = ctxFor("knight", 1, 100, 10);
     openCardInfo(ctx, "knight");
+    // The Upgrade button sits low on the sheet: the card is brought into view.
+    const scrolled: string[] = [];
+    (Object.getPrototypeOf(doc.createElement("div")) as { scrollIntoView?: unknown }).scrollIntoView = function (this: FakeElement) {
+      scrolled.push(this.className);
+    };
     upgradeButton()!.click();
     expect(levelOf(ctx, "knight")).toBe(2);
     expect(sound.levelUp).toHaveBeenCalledTimes(1);
     expect(sound.claim).not.toHaveBeenCalled();
+    expect(scrolled).toEqual(["v2-ci-head"]);
     const s = sheet();
     expect(s.querySelector(".v2-ci-art.is-levelup")).not.toBeNull();
     expect(s.querySelectorAll(".v2-lvl-star")).toHaveLength(STAR_COUNT);
@@ -139,6 +146,31 @@ describe("upgrading a card", () => {
     expect(s.querySelector(".v2-lvl-layer")).toBeNull();
     expect(s.querySelector(".is-levelup")).toBeNull();
     expect(s.querySelector(".is-grow")).toBeNull();
+  });
+
+  it("the burst sits on the sheet's panel over the card, so the scrolling body can't cut it off", async () => {
+    const { openCardInfo } = await boot("off");
+    const { ctx } = ctxFor("knight", 1, 100, 10);
+    openCardInfo(ctx, "knight");
+    const proto = Object.getPrototypeOf(doc.createElement("div")) as { getBoundingClientRect(): unknown };
+    const plain = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: FakeElement) {
+      if (this.classList.contains("v2-ci-art")) return { left: 40, top: 130, right: 144, bottom: 234, width: 104, height: 104, x: 40, y: 130 };
+      if (this.classList.contains("ui-sheet__panel")) return { left: 0, top: 100, right: 390, bottom: 844, width: 390, height: 744, x: 0, y: 100 };
+      return plain.call(this);
+    };
+    try {
+      upgradeButton()!.click();
+      const layer = doc.querySelector(".v2-lvl-layer.is-placed") as FakeElement;
+      expect(layer).not.toBeNull();
+      expect(layer.parentNode?.classList.contains("ui-sheet__panel")).toBe(true);
+      expect([layer.style.left, layer.style.top, layer.style.width, layer.style.height]).toEqual(["40px", "30px", "104px", "104px"]);
+      expect(layer.querySelectorAll(".v2-lvl-star")).toHaveLength(STAR_COUNT);
+      vi.advanceTimersByTime(LEVEL_UP_MS);
+      expect(doc.querySelector(".v2-lvl-layer")).toBeNull();
+    } finally {
+      proto.getBoundingClientRect = plain;
+    }
   });
 
   it("with reduced motion: no hop or stars, a still 'Level 2!' stamp and the same chime", async () => {

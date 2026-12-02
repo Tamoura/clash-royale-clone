@@ -10,18 +10,21 @@
 
 .v2-ci-head { position: relative; }
 
-/* Sits exactly over the card picture (104 px, vertically centred in the head). */
+/* Sits exactly over the card picture: on the sheet's panel, placed from the
+   card's box (levelUp.ts), or else in the card's row (104 px, centred). */
 .v2-lvl-layer {
   position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   place-items: center;
+  pointer-events: none;
+}
+.v2-lvl-layer:not(.is-placed) {
+  inset-inline-start: 0;
+  top: 50%;
   width: 104px;
   height: 104px;
   margin-top: -52px;
-  pointer-events: none;
 }
 
 /* ── The hop ── */
@@ -36,11 +39,11 @@
 /* A legendary keeps its turning ring while it hops. */
 .v2-ci-art.rarity-legendary.is-levelup:not(.is-locked) { animation: crLegSpin 5s linear infinite, lvlHop 0.55s ease-out; }
 
-/* ── The ring of stars: each flies out along its own angle and fades ── */
+/* ── The ring of stars: each flies out from the card's edge and fades ── */
 @keyframes lvlStar {
-  0% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-18px) scale(0.4); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); }
+  0% { opacity: 1; transform: translate(-50%, -50%) translate(calc(var(--x) * 0.45), calc(var(--y) * 0.45)) scale(0.5); }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1); }
 }
 .v2-lvl-star {
   position: absolute;

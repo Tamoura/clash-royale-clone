@@ -23,21 +23,27 @@ export const LEVEL_UP_MS = 1100;
 /** How many stars burst around the card. */
 export const STAR_COUNT = 10;
 
-/** One star of the ring: its direction (deg), how far it flies (px) and its delay (ms). */
+/** One star of the ring: where it ends up from the card's centre (px), its delay (ms) and size (px). */
 export interface Star {
-  angle: number;
-  dist: number;
+  x: number;
+  y: number;
   delay: number;
   size: number;
 }
 
-/** The ring of stars, evenly round the card, with a little fixed variety. */
+/**
+ * The ring of stars, evenly round the card with a little fixed variety,
+ * ending just outside it (the card is 104 px square). Each flies out from
+ * about halfway there.
+ */
 export function starRing(count = STAR_COUNT): Star[] {
   const out: Star[] = [];
   for (let i = 0; i < count; i++) {
+    const a = ((Math.PI * 2) / count) * i + (i % 2 ? 0.1 : -0.1);
+    const r = 78 + ((i * 7) % 3) * 8;
     out.push({
-      angle: Math.round((360 / count) * i + (i % 2 ? 9 : -9)),
-      dist: 62 + ((i * 7) % 3) * 8,
+      x: Math.round(Math.cos(a) * r),
+      y: Math.round(Math.sin(a) * r * 0.9),
       delay: (i % 3) * 30,
       size: 14 + ((i * 5) % 3) * 3,
     });
@@ -94,8 +100,8 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
     for (const s of starRing()) {
       const star = document.createElement("i");
       star.className = "v2-lvl-star";
-      star.style.setProperty("--a", `${s.angle}deg`);
-      star.style.setProperty("--d", `${s.dist}px`);
+      star.style.setProperty("--x", `${s.x}px`);
+      star.style.setProperty("--y", `${s.y}px`);
       star.style.setProperty("--s", `${s.size}px`);
       star.style.setProperty("--delay", `${s.delay}ms`);
       layer.appendChild(star);
@@ -107,8 +113,27 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
   stamp.className = "v2-lvl-stamp" + (o.calm ? " is-on" : "");
   stamp.textContent = levelStampText(o.level, o.tr);
   layer.appendChild(stamp);
-  head?.appendChild(layer);
   for (const el of [level, ...nums]) el?.classList.add("is-grow");
+  // The Upgrade button sits at the bottom of the sheet and the card at its
+  // top, often scrolled out of sight: bring the card into view at once, so
+  // the moment is seen (and the next Upgrade button moves from under the finger).
+  if (typeof head?.scrollIntoView === "function") head.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+  // The stars and the stamp sit on the sheet's panel, over the card, so the
+  // scrolling body never cuts the burst off at its edges. Without a laid-out
+  // panel they sit in the card's row instead.
+  const panel = root.closest<HTMLElement>(".ui-sheet__panel");
+  const a = art?.getBoundingClientRect();
+  if (panel && a && a.width > 0) {
+    const p = panel.getBoundingClientRect();
+    layer.classList.add("is-placed");
+    layer.style.left = `${Math.round(a.left - p.left)}px`;
+    layer.style.top = `${Math.round(a.top - p.top)}px`;
+    layer.style.width = `${Math.round(a.width)}px`;
+    layer.style.height = `${Math.round(a.height)}px`;
+    panel.appendChild(layer);
+  } else {
+    head?.appendChild(layer);
+  }
 
   let playing = true;
   /** A tap ended the moment: the click it makes is swallowed, not passed to a button. */
