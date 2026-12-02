@@ -144,6 +144,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-left-match", cls: D, shape: "json", note: "a ladder match left mid-battle on this device (leftMatch.ts)" },
   { key: "cr-clone-lobby-tab", cls: D, shape: "text", note: "an old lobby tab, cleared when the lobby opens (lobby.ts)" },
   { key: "cr-clone-coach-rotation", cls: D, shape: "number", note: "which coach tip shows next (coachTips.ts)" },
+  {
+    key: "cr-clone-battle-help",
+    cls: D,
+    shape: "json",
+    note: "enemy cards already shown as new and the once-ever King tip (match/foeHelp.ts): one-time notices about this device",
+  },
   { key: "cr-clone-splash-hold", cls: D, shape: "text", session: true, note: "keep the splash over a reload (editionGate.ts)" },
   { key: "cr-clone-pulse-chest", cls: D, shape: "text", session: true, note: "a chest was just earned this session (home.ts)" },
   { key: "cr-clone-save-backup", cls: D, shape: "json", note: "progress before the last save was loaded (saveCode.ts)" },

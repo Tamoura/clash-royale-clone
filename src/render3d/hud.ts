@@ -13,6 +13,7 @@ import { cardPortrait, kingPortrait } from "./cardportraits";
 import { on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
 import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
+import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import {
@@ -649,7 +650,8 @@ export class Hud {
       if (!this.abilityBtn.hidden) this.showKingFace();
     });
     setPresentTimeScale(() => {
-      if (battleMenuPausing()) return 0;
+      // The battle menu and a battle help card (S30) pause a solo battle.
+      if (battleMenuPausing() || foeHelpPausing()) return 0;
       return this.revealAt > 0 && performance.now() < this.revealAt ? SLOW_MO : 1;
     });
     this.refreshLabels();

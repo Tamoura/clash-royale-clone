@@ -179,6 +179,7 @@ import { reachedArenaIndex } from "./meta/unlocks";
 import { registerHomeSlot } from "./app/slots";
 import { localizeStaticMarkup } from "./app/brand";
 import { battleMenuOpen } from "./ui/battleMenu";
+import { installFoeHelp } from "./ui/foeCard";
 import { signed } from "./render3d/result";
 import { graphicsLine, installCrashShield } from "./app/shieldWire";
 import { MatchSettler, playBattleEvents, type EventStep } from "./match/battleEvents";
@@ -960,6 +961,18 @@ audio.setMuted(getPrefs().muted);
 // The phase chip under the clock keeps off the towers' health bars
 // (render3d/chipFit.ts): it sheds its smaller lines where they would meet.
 hud.setBarBoxes(() => scene.hpBarBoxes());
+
+// Battle help (S30, ui/foeCard.ts): a new enemy's picture card, an enemy
+// held still, the King tip. Solo battles only; it pauses, never changes them.
+installFoeHelp({
+  canvas: scene.renderer.domElement,
+  toScreen: (x, y, h) => scene.arenaToClient(x, y, h),
+  owned: () => meta.profile.owned,
+  // A card picked or dragged, or a hand card's info up: the hand is busy.
+  cardPicked: () =>
+    selectedCard !== null || document.querySelector("#hud .card-bubble:not([hidden]), #hud button.card.dragging") !== null,
+  tutorial: () => activeChallenge?.id === "tutorial",
+});
 
 /**
  * The player is still in their first SPARKS_HINT_BATTLES battles (read once

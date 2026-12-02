@@ -75,7 +75,8 @@ describe("the Settings switch 'Card tips'", () => {
     expect(prefs.getPrefs().cardTips).toBe(true);
   });
 
-  it("says under it how to get a tip (a hold, or the mouse resting), read out with the switch, in both editions", async () => {
+  // Changed on purpose (S30): the switch now also covers an enemy held still and a new enemy's card.
+  it("says under it how to get a tip (a hold on a card or an enemy, or the mouse resting), read out with the switch, in both editions", async () => {
     const { longestSentence, WORDS_PER_LINE } = await import("../wordCount");
     const howFor = async (): Promise<{ text: string; described: string | null; id: string }> => {
       const { buildSettings } = await import("./settings");
@@ -88,13 +89,13 @@ describe("the Settings switch 'Card tips'", () => {
       return { text: line.textContent, described: sw.getAttribute("aria-describedby"), id: line.id };
     };
     const golden = await howFor();
-    expect(golden.text).toBe("اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها.");
+    expect(golden.text).toBe("اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة.");
     expect(golden.described).toBe(golden.id);
     expect(golden.id).not.toBe("");
     vi.resetModules();
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
     const classic = await howFor();
-    expect(classic.text).toBe("Hold a card, or rest the mouse there.");
+    expect(classic.text).toBe("Hold a card or an enemy. Or rest the mouse on a card.");
     for (const t of [golden.text, classic.text]) expect(longestSentence(t)).toBeLessThanOrEqual(WORDS_PER_LINE);
     // The other switches keep their one-line rows.
     const { buildSettings } = await import("./settings");

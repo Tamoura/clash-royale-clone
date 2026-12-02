@@ -14,8 +14,10 @@
  * - teamPalette: unit and HUD team colours ('cb' = colour-blind pair).
  * - sparksHint: the "Sparks full! Play a card!" hint in a new player's
  *   first battles (render3d/sparksHint.ts).
- * - cardTips: a hand card's info in battle (render3d/hud.ts), shown when a
- *   mouse rests on the card or a finger holds it still.
+ * - cardTips: card info in battle: a hand card's (render3d/hud.ts), shown
+ *   when a mouse rests on the card or a finger holds it still, and an
+ *   enemy's in a solo battle (ui/foeCard.ts), when it is held still or the
+ *   first time the computer plays a card the child has never met.
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
@@ -44,7 +46,7 @@ export interface Prefs {
   haptics: boolean;
   /** The "Sparks full! Play a card!" hint in the first battles. */
   sparksHint: boolean;
-  /** A hand card's info in battle (a mouse resting on it, a finger holding it). */
+  /** Card info in battle: a hand card's (a mouse resting on it, a finger holding it) and an enemy's (ui/foeCard.ts). */
   cardTips: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
