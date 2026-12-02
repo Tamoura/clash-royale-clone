@@ -282,12 +282,93 @@ describe("the mouse's rest tip on a hand card", () => {
     expect(shown(r)).toBe(false);
   });
 
+  it("waits about half a second: long enough that a stop to aim stays a stop, short enough for a child who looks", () => {
+    // Fixed numbers, not the constant: a later change cannot quietly bring back the tip at a touch.
+    expect(HOVER_REST_MS).toBeGreaterThanOrEqual(500);
+    expect(HOVER_REST_MS).toBeLessThanOrEqual(600);
+  });
+
+  it("a slow pass that stops on each card for 300 ms shows nothing; a 700 ms stop shows the tip", () => {
+    const b = createBattle();
+    const r = rig(b);
+    let x = 40;
+    for (const card of r.cards()) {
+      mouseEnter(card, x, 790);
+      vi.advanceTimersByTime(300); // a short stop to aim, the pointer still
+      expect(shown(r)).toBe(false);
+      x += 20;
+      mouseMove(card, x, 790);
+      vi.advanceTimersByTime(40);
+      mouseLeave(card, x + 30, 790);
+      x += 30;
+    }
+    vi.advanceTimersByTime(1000);
+    expect(shown(r)).toBe(false);
+    const card = r.card(b.player.hand.cards[1]);
+    mouseEnter(card, 150, 780);
+    vi.advanceTimersByTime(700);
+    expect(shown(r)).toBe(true);
+  });
+
   it("is a mouse's alone: a finger crossing a card starts nothing", () => {
     const b = createBattle();
     const r = rig(b);
     const card = r.card(b.player.hand.cards[0]);
     card.dispatchEvent(new FakeEvent("pointerenter", { pointerId: 7, pointerType: "touch", buttons: 0, clientX: 100, clientY: 780 }));
     vi.advanceTimersByTime(HOVER_REST_MS * 2);
+    expect(shown(r)).toBe(false);
+  });
+});
+
+describe("the hand changing under the info", () => {
+  /** The card in `slot` is played: the first card in the queue takes its place. */
+  const deal = (b: BattleState, slot: number): CardId => {
+    const cards = [...b.player.hand.cards];
+    const [fresh, ...queue] = b.player.hand.queue;
+    queue.push(cards[slot]);
+    cards[slot] = fresh;
+    b.player.hand = { cards, queue };
+    return fresh;
+  };
+
+  it("a new card dealt into the slot takes the old card's info away; another slot's new card leaves it", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const a = b.player.hand.cards[0];
+    fingerDown(r.card(a), 100, 780);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(shown(r)).toBe(true);
+    expect(r.info().dataset.card).toBe(a);
+    deal(b, 2); // a different slot: the info stays
+    r.hud.update(b, "player");
+    expect(shown(r)).toBe(true);
+    const fresh = deal(b, 0); // its own slot: the card it was about has left
+    r.hud.update(b, "player");
+    expect(r.cards()[0].dataset.card).toBe(fresh);
+    expect(shown(r)).toBe(false);
+  });
+
+  it("the info for a card in another slot stays when one slot is dealt", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const id = b.player.hand.cards[1];
+    const card = r.card(id);
+    mouseEnter(card, 150, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(true);
+    deal(b, 3);
+    r.hud.update(b, "player");
+    expect(shown(r)).toBe(true);
+    expect(r.info().dataset.card).toBe(id);
+  });
+
+  it("a rest under way when a new battle starts shows nothing", () => {
+    const b = createBattle();
+    const r = rig(b);
+    mouseEnter(r.card(b.player.hand.cards[0]), 100, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS - 100);
+    r.hud.update(createBattle(), "player");
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(false);
   });
 });
