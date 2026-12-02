@@ -126,7 +126,7 @@ describe("eight words or fewer on the Play a friend screen", () => {
 
   /** The lobby's module in one edition (the edition is read from storage when it loads). */
   async function lobbyIn(edition: "normal" | "arabic"): Promise<typeof import("./screens/lobby")> {
-    const store = new Map([["cr-clone-arena-theme", edition]]);
+    const store = new Map<string, string>([["cr-clone-arena-theme", edition]]);
     vi.stubGlobal("localStorage", {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
