@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { getCard, type CardId } from "../game/cards";
-import { animateTroop, buildCometRock, buildTroop, outlineRig } from "./characters3d";
+import { animateTroop, buildCometRock, buildTowerKing, buildTroop, outlineRig } from "./characters3d";
 import { disposeDeep } from "./scene/common";
 import { animateKitTroop, hasKitTroop, makeKitTroop } from "./cast/index";
+import { teamPalette } from "./teamColors";
 
 /**
  * Pre-rendered 3D card portraits: each troop/building character is
@@ -179,4 +180,67 @@ export function cardPortrait(id: CardId): HTMLCanvasElement | null {
     else return null;
   }
   return cache.get(id) ?? null;
+}
+
+// ---- Your King's face (the KING button, S27) ----
+
+const kingCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Your King, head and shoulders, for the KING button: the edition's own
+ * tower king (the modelled cast's when the pack is in, else the drawn
+ * king), in your team's colours. Rendered once and cached per edition's
+ * cast, team palette and pack state; null when nothing can be drawn (no
+ * WebGL), and the button keeps its power's icon alone.
+ */
+export function kingPortrait(): HTMLCanvasElement | null {
+  const kit = hasKitTroop("tower-king");
+  const key = `${teamPalette()}:${kit ? "cast" : "drawn"}`;
+  const hit = kingCache.get(key);
+  if (hit) return hit;
+  let scene: THREE.Scene | null = null;
+  let subject: THREE.Group | null = null;
+  try {
+    const gl = acquireRenderer();
+    scene = new THREE.Scene();
+    let h: number;
+    const unit = kit ? makeKitTroop("tower-king", "player", undefined, false) : null;
+    if (unit) {
+      for (let i = 0; i < 6; i++) animateKitTroop(unit, { moving: false, attacking: false, cooldown: 1, hitSpeed: 1, rate: 1, frozen: false }, 0.05);
+      unit.actions.idle.time = 0.2;
+      unit.mixer.update(0);
+      unit.group.rotation.y = 0.3; // nearly facing you
+      subject = new THREE.Group();
+      subject.add(unit.group);
+      h = unit.height;
+    } else {
+      const rig = buildTowerKing();
+      outlineRig(rig.group);
+      rig.group.rotation.y = 0.3;
+      subject = rig.group;
+      h = rig.height;
+    }
+    scene.add(subject);
+    const k = unit ? 0.72 : 1;
+    scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a5070, 1.3 * k));
+    const keyLight = new THREE.DirectionalLight(0xfff2d8, 2.2 * k);
+    keyLight.position.set(3, 5, 5);
+    scene.add(keyLight);
+    // Crown to beard fill the round frame (the big head of the figure).
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+    camera.position.set(0, h * 0.72, h * 1.32);
+    camera.lookAt(0, h * 0.7, 0);
+    gl.render(scene, camera);
+    const out = document.createElement("canvas");
+    out.width = out.height = 160;
+    out.getContext("2d")!.drawImage(gl.domElement, 0, 0, 160, 160);
+    kingCache.set(key, out);
+    return out;
+  } catch {
+    return null;
+  } finally {
+    if (subject) disposeDeep(subject);
+    scene?.clear();
+    scheduleRelease();
+  }
 }

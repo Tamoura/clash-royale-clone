@@ -10,7 +10,7 @@ import { cardDisplayName } from "../render/cardNames";
 import { blurbText, cardBlurb } from "../render/cardBlurbs";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
-import { cardPortrait } from "./cardportraits";
+import { cardPortrait, kingPortrait } from "./cardportraits";
 import { on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
 import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
@@ -137,6 +137,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
  * sharp the art stays at that size.
  */
 const HAND_ART_W = 112;
+/** The Next card's art width (drawn at up to 2x; shown 36 to 64 px wide). */
+const NEXT_ART_W = 64;
+/** The Next card's arrow: a chevron pointing into the hand (CSS turns it for the side panels). */
+const NEXT_ARROW_SVG =
+  '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M3 1.5 7 5 3 8.5" fill="none" stroke="#f5c24a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** The hand's cards are small, so their art zooms in on the character (1 = the whole figure). */
 const HAND_ART_ZOOM = 1.16;
 
@@ -212,6 +217,10 @@ export class Hud {
   private readonly nextWrap: HTMLElement;
   private readonly nextArt: HTMLElement;
   private readonly abilityBtn: HTMLButtonElement;
+  /** Your King's face in the KING ring (S27), when it could be drawn. */
+  private readonly abilityFace: HTMLElement;
+  /** The capture the face was last drawn from. */
+  private faceSrc: HTMLCanvasElement | null = null;
   private readonly abilityIcon: HTMLElement;
   private readonly abilityBubble: HTMLElement;
   private readonly result: ResultScreen;
@@ -355,6 +364,10 @@ export class Hud {
     this.nextWrap.setAttribute("role", "img");
     el("div", "hud-next-label", this.nextWrap).textContent = tr("Next", "التالية");
     this.nextArt = el("div", "hud-next-art", this.nextWrap);
+    // A small arrow on the card's edge points into the hand (S27): no reading needed.
+    const arrow = el("span", "hud-next-arrow", this.nextArt);
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.innerHTML = NEXT_ARROW_SVG;
 
     this.abilityBtn = el("button", "hud-ability", bottom);
     this.abilityBtn.type = "button";
@@ -364,6 +377,10 @@ export class Hud {
       '<svg class="hud-ring" viewBox="0 0 56 56" aria-hidden="true">' +
       '<circle class="hud-ring-track" cx="28" cy="28" r="25"/>' +
       '<circle class="hud-ring-fill" cx="28" cy="28" r="25" pathLength="100"/></svg>';
+    // Your King's face fills the ring, in a rim of your team's colour; the
+    // power's own icon (sword, heart or bomb) is a badge on the ring (S27).
+    this.abilityFace = el("span", "hud-ability-face", this.abilityBtn);
+    this.abilityFace.setAttribute("aria-hidden", "true");
     this.abilityIcon = el("span", "hud-ability-icon", this.abilityBtn);
     el("span", "hud-ability-label", this.abilityBtn).textContent = tr("KING", "الملك");
     // Keyboard hint (shown only with a mouse; see hud.css).
@@ -617,12 +634,34 @@ export class Hud {
     onPrefs(() => {
       this.chipFitDirty = true;
       this.refreshLabels();
+      // The colour-blind palette repaints the King's rim and coat.
+      if (!this.abilityBtn.hidden) this.showKingFace();
     });
     setPresentTimeScale(() => {
       if (battleMenuPausing()) return 0;
       return this.revealAt > 0 && performance.now() < this.revealAt ? SLOW_MO : 1;
     });
     this.refreshLabels();
+  }
+
+  /**
+   * Your King's face in the KING ring, framed by your team's colour (the
+   * colour-blind palette's too). Without a face (no WebGL for the capture)
+   * the ring keeps its power's icon in the middle, as before.
+   */
+  private showKingFace(): void {
+    this.abilityBtn.style.setProperty("--king-rim", teamCss("player", "main"));
+    const face = kingPortrait();
+    if (face && face !== this.faceSrc) {
+      this.faceSrc = face;
+      // One cached capture, drawn into this ring's own canvas.
+      const c = document.createElement("canvas");
+      c.width = face.width;
+      c.height = face.height;
+      c.getContext("2d")?.drawImage(face, 0, 0);
+      this.abilityFace.replaceChildren(c);
+    }
+    this.abilityBtn.classList.toggle("has-face", !!face);
   }
 
   setSelected(id: CardId | null): void {
@@ -1230,6 +1269,7 @@ export class Hud {
         this.abilityBtn.title = `${name}: ${tr(def.blurb, def.blurbAr)}`;
         this.abilityBtn.setAttribute("aria-label", tr(`King's Ability: ${name}`, `قدرة الملك: ${name}`));
         this.abilityIcon.innerHTML = icon(ABILITY_ICON[id]);
+        this.showKingFace();
       }
     }
     if (m.ability.pct !== p?.ability.pct) this.abilityBtn.style.setProperty("--charge", String(m.ability.pct));
@@ -1262,9 +1302,10 @@ export class Hud {
       if ((slot.cost === null) !== (before?.cost === null)) s.btn.classList.toggle("dead", slot.cost === null);
     });
     if (m.next !== p?.next) {
-      this.nextArt.replaceChildren();
+      // The art is redrawn; the arrow on its edge stays.
+      this.nextArt.querySelector("canvas")?.remove();
       if (m.next) {
-        this.nextArt.appendChild(handCardCanvas(m.next, 48, CARD_ASPECT, HAND_ART_ZOOM));
+        this.nextArt.prepend(handCardCanvas(m.next, NEXT_ART_W, CARD_ASPECT, HAND_ART_ZOOM));
         this.nextWrap.setAttribute("aria-label", tr(`Next: ${cardDisplayName(m.next)}`, `التالية: ${cardDisplayName(m.next)}`));
         if (p && !reducedMotion()) this.restartAnim(this.nextArt, "slide-in");
       }
