@@ -65,6 +65,24 @@ export function levelStampText(level: number, tr: (en: string, ar: string) => st
   return tr(`Level ${fmtNum(level)}!`, `المستوى ${fmtNum(level)}!`);
 }
 
+/**
+ * Swell a line from where its text starts. Card info's numbers are
+ * dir="auto" (a line of Arabic digits reads left to right, one with Arabic
+ * words right to left), so the start is found from the text itself, not
+ * from the sheet's direction: a number swelling from the wrong edge spills
+ * into the next stat.
+ */
+function originAtText(el: HTMLElement): void {
+  if (typeof document.createRange !== "function") return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const t = range.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (!(t.width > 0 && b.width > 0)) return;
+  const fromLeft = t.left - b.left <= b.right - t.right;
+  el.style.transformOrigin = `${Math.round(fromLeft ? t.left - b.left : t.right - b.left)}px 50%`;
+}
+
 export interface LevelUpMoment {
   readonly playing: boolean;
   /** End the moment now (a tap, or the sheet changing). */
@@ -113,7 +131,11 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
   stamp.className = "v2-lvl-stamp" + (o.calm ? " is-on" : "");
   stamp.textContent = levelStampText(o.level, o.tr);
   layer.appendChild(stamp);
-  for (const el of [level, ...nums]) el?.classList.add("is-grow");
+  for (const el of [level, ...nums]) {
+    if (!el) continue;
+    originAtText(el);
+    el.classList.add("is-grow");
+  }
   // The Upgrade button sits at the bottom of the sheet and the card at its
   // top, often scrolled out of sight: bring the card into view at once, so
   // the moment is seen (and the next Upgrade button moves from under the finger).
@@ -150,7 +172,10 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
     playing = false;
     if (endTimer !== null) clearTimeout(endTimer);
     art?.classList.remove("is-levelup");
-    for (const el of [level, ...nums]) el?.classList.remove("is-grow");
+    for (const el of [level, ...nums]) {
+      el?.classList.remove("is-grow");
+      if (el) el.style.transformOrigin = "";
+    }
     layer.remove();
     // Keep listening a moment for the click a skipping tap makes, then let go.
     letGo = setTimeout(unlisten, swallow ? 600 : 0);

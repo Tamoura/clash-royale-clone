@@ -173,6 +173,43 @@ describe("upgrading a card", () => {
     }
   });
 
+  it("each number swells from where its own text starts, whichever way it reads", async () => {
+    const { openCardInfo } = await boot("off", "arabic");
+    const { ctx } = ctxFor("knight", 1, 100, 10);
+    openCardInfo(ctx, "knight");
+    const proto = Object.getPrototypeOf(doc.createElement("div")) as { getBoundingClientRect(): unknown };
+    const plain = proto.getBoundingClientRect;
+    // Every line is 160 px wide; its text sits at the left for the health
+    // number (Arabic digits read left to right) and at the right for the rest.
+    proto.getBoundingClientRect = function (this: FakeElement) {
+      if (this.classList.contains("v2-ci-stat__num") || this.classList.contains("v2-ci-level")) return { left: 200, right: 360, width: 160, top: 0, bottom: 20, height: 20, x: 200, y: 0 };
+      return plain.call(this);
+    };
+    let measuring: FakeElement | null = null;
+    (document as unknown as { createRange: unknown }).createRange = () => ({
+      selectNodeContents(el: FakeElement) {
+        measuring = el;
+      },
+      getBoundingClientRect() {
+        const health = measuring?.closest('[data-stat="hp"]');
+        return health ? { left: 200, right: 260, width: 60 } : { left: 280, right: 360, width: 80 };
+      },
+    });
+    try {
+      upgradeButton()!.click();
+      const s = sheet();
+      const hp = s.querySelector('.v2-ci-stat[data-stat="hp"] .v2-ci-stat__num') as FakeElement;
+      const dmg = s.querySelector('.v2-ci-stat[data-stat="damage"] .v2-ci-stat__num') as FakeElement;
+      expect(hp.style.transformOrigin).toBe("0px 50%");
+      expect(dmg.style.transformOrigin).toBe("160px 50%");
+      vi.advanceTimersByTime(LEVEL_UP_MS);
+      expect(hp.style.transformOrigin ?? "").toBe("");
+    } finally {
+      proto.getBoundingClientRect = plain;
+      delete (document as unknown as { createRange?: unknown }).createRange;
+    }
+  });
+
   it("with reduced motion: no hop or stars, a still 'Level 2!' stamp and the same chime", async () => {
     const { openCardInfo } = await boot("on");
     const { ctx, sound } = ctxFor("knight", 1, 100, 10);
