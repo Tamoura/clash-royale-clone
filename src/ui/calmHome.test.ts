@@ -19,6 +19,11 @@ import { WORDS_PER_LINE, longestSentence } from "./wordCount";
 // Settings and the tutorial overlay are not under test: keep their import chains out.
 vi.mock("./screens/settings", () => ({ openSettings: () => {} }));
 vi.mock("./tutorialOverlay", () => ({ startTutorial: () => {}, HAND_SVG: "" }));
+// Auto graphics sits on Low here (the "Graphics set to Low" note's own condition).
+vi.mock("../render3d/quality", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../render3d/quality")>()),
+  liveQuality: () => ({ index: 99, mode: "auto" }),
+}));
 // Card art needs a real canvas.
 vi.mock("./cardFrame", () => ({ makeCardCanvas: () => document.createElement("canvas") }));
 vi.mock("../render3d/cardportraits", () => ({ cardPortrait: () => null }));
@@ -189,6 +194,71 @@ describe("one new thing at a time", () => {
     (doc.querySelector(".um-later") as FakeElement).click();
     frame.toastNewUnlocks(ctx);
     expect(doc.querySelector(".um-backdrop")!.dataset.feature).toBe("challenges");
+  });
+
+  it("the 'Graphics set to Low' note waits for a visit to Home that nothing else has taken", async () => {
+    const { frame, hooks } = await boot({ [TUTORED_KEY]: "1" });
+    const gfx = await import("../render3d/gfxNote");
+    gfx.registerGfxNote();
+    const ctx = ctxAt(0);
+    const notes = () => doc.querySelectorAll(".ui-toast").filter((t) => t.textContent === gfx.lowNoteText());
+    const home = () => hooks.emit("screen", { id: "home", sceneMode: "diorama" });
+    gfx.noteLowGraphics();
+    hooks.emit("screen", { id: "battle", sceneMode: "battle" });
+
+    // First Home after the battle: Sandbox's moment has it. The note waits,
+    // even once the moment is closed (one thing per visit).
+    frame.toastNewUnlocks(ctx);
+    expect(doc.querySelector(".um-backdrop")).not.toBeNull();
+    home();
+    vi.advanceTimersByTime(gfx.GFX_NOTE_SETTLE_MS + 100);
+    expect(notes()).toHaveLength(0);
+    (doc.querySelector(".um-later") as FakeElement).click();
+    vi.advanceTimersByTime(20_000);
+    expect(notes()).toHaveLength(0);
+
+    // The next visit has the first-chest pointer: still waiting.
+    const hand = doc.createElement("span");
+    hand.className = "home-chest-hand";
+    doc.body.appendChild(hand);
+    home();
+    vi.advanceTimersByTime(20_000);
+    expect(notes()).toHaveLength(0);
+    hand.remove();
+
+    // A calm visit, but another message is up: the note comes once it fades.
+    const { toast } = await import("./components");
+    toast("Unlocked: Draft!", "accent");
+    home();
+    vi.advanceTimersByTime(gfx.GFX_NOTE_SETTLE_MS + 100);
+    expect(notes()).toHaveLength(0);
+    vi.advanceTimersByTime(3000);
+    expect(notes()).toHaveLength(1);
+    vi.advanceTimersByTime(gfx.GFX_NOTE_MS + 1000);
+    expect(notes()).toHaveLength(0);
+    // Once per device.
+    gfx.noteLowGraphics();
+    hooks.emit("screen", { id: "battle", sceneMode: "battle" });
+    home();
+    for (let i = 0; i < 10; i++) {
+      vi.advanceTimersByTime(1000);
+      expect(notes()).toHaveLength(0);
+    }
+  });
+
+  it("the note never shows on a screen other than Home", async () => {
+    const { hooks } = await boot({ [TUTORED_KEY]: "1" });
+    const gfx = await import("../render3d/gfxNote");
+    gfx.registerGfxNote();
+    gfx.noteLowGraphics();
+    hooks.emit("screen", { id: "battle", sceneMode: "battle" });
+    hooks.emit("screen", { id: "chests", sceneMode: "none" });
+    vi.advanceTimersByTime(20_000);
+    expect(doc.querySelectorAll(".ui-toast")).toHaveLength(0);
+    expect(gfx.noteLook(false, false, false)).toBe("next-visit");
+    expect(gfx.noteLook(true, true, false)).toBe("next-visit");
+    expect(gfx.noteLook(true, false, true)).toBe("soon");
+    expect(gfx.noteLook(true, false, false)).toBe("show");
   });
 
   it("each moment says one short line", async () => {
