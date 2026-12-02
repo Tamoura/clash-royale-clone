@@ -17,7 +17,7 @@ import type { FailReason } from "../net/session";
 
 vi.mock("./cardFrame", () => ({ makeCardCanvas: () => ({}) }));
 
-const { TUTORIAL_LINES, idleText, inviteText, nudgeCopy, stepText } = await import("./tutorialOverlay");
+const { TUTORIAL_LINES, idleText, inviteText, nudgeCopy, stepHint, stepText } = await import("./tutorialOverlay");
 const { CHALLENGES_INTRO, goalText } = await import("./screens/challenges");
 const { unlockGoal } = await import("./screens/battleSetup");
 
@@ -70,9 +70,13 @@ describe("eight words or fewer per line", () => {
       expectShort(stepText(step), `step ${step.id}`);
       const idle = idleText(step);
       if (idle) expectShort(idle, `idle ${step.id}`);
+      const hint = stepHint(step);
+      if (hint) expectShort(hint, `hint ${step.id}`);
       for (const pressed of [null, "x"]) {
-        const n = nudgeCopy(step, step.target ? "knight" : null, pressed, oneWord);
-        if (n) expectShort(n, `nudge ${step.id}`);
+        for (const picked of [false, true]) {
+          const n = nudgeCopy(step, step.target ? "knight" : null, pressed, oneWord, picked);
+          if (n) expectShort(n, `nudge ${step.id}`);
+        }
       }
     }
     expectShort(Object.values(TUTORIAL_LINES).flat(), "tutorial line");

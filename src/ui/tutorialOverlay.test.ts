@@ -28,6 +28,8 @@ import {
   idleText,
   inviteText,
   nextButton,
+  stepGesture,
+  stepHint,
   stepText,
   touchEndNudge,
 } from "./tutorialOverlay";
@@ -124,8 +126,15 @@ describe("tutorial: the wrong card gets a nudge, not silence", () => {
   });
 
   it("a press anywhere else on the dim screen points at the card too", () => {
-    // Reworded on purpose: eight words or fewer per line (ui/wordCount.ts).
-    expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Drag the glowing Musketeer card onto the spot!");
+    // Reworded on purpose: tap first (S30), and eight words or fewer per line (ui/wordCount.ts).
+    expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Tap the glowing Musketeer card, then the spot!");
+    expect(nudgeCopy({}, "musketeer", null, () => "الإنكشاري")![1]).toBe("اضغط على بطاقة الإنكشاري المضيئة، ثم على البقعة!");
+  });
+
+  it("with the card already picked, a press on the dim screen points at the spot only", () => {
+    expect(nudgeCopy({}, "knight", null, classicName, true)).toEqual(["Now tap the glowing spot!", "الآن اضغط على البقعة المضيئة!"]);
+    // A different card pressed still names the right one.
+    expect(nudgeCopy({}, "knight", "archers", classicName, true)![0]).toBe("Not that one. Use the glowing Knight card!");
   });
 
   it("the King lesson points at the King's power", () => {
@@ -248,7 +257,8 @@ describe("tutorial: a press on the dim screen during a lesson", () => {
     expect(pressNudge(st, t, b, "archers", 0, name)?.fresh).toBe(true);
     expect(pressNudge(st, t, b, "archers", NUDGE_BURST_MS - 1, name)?.fresh).toBe(false);
     expect(pressNudge(st, t, b, null, NUDGE_BURST_MS * 3, name)?.fresh).toBe(true);
-    expect(nudgeLine(st, true, NUDGE_BURST_MS * 3)?.[0]).toBe("Drag the glowing Fireball card onto the spot!");
+    // Tap first (S30): changed on purpose from "Drag the glowing Fireball card onto the spot!".
+    expect(nudgeLine(st, true, NUDGE_BURST_MS * 3)?.[0]).toBe("Tap the glowing Fireball card, then the spot!");
   });
 
   it("in the King lesson, a card press points at the King's power", () => {
@@ -368,6 +378,35 @@ describe("tutorial: the resource is Sparks on screen", () => {
       expect(en, step.id).not.toBe("");
       expect(ar, step.id).toMatch(/[؀-ۿ]/);
       expect(`${en} ${ar}`, step.id).not.toMatch(/elixir|إكسير/i);
+    }
+  });
+});
+
+describe("tutorial: tap first (S30)", () => {
+  const step = (id: string) => TUTORIAL_STEPS.find((s) => s.id === id)!;
+
+  it("the first lesson teaches tap the Knight, then tap the tile, in both languages (never drag)", () => {
+    const [en, ar] = stepText(step("deploy"));
+    expect(en).toBe("Tap the Knight, then tap the glowing tile!");
+    expect(ar).toBe("اضغط على الفارس، ثم على المربع المضيء!");
+    expect(`${en} ${ar}`).not.toMatch(/drag|اسحب|سحب/i);
+    // The locked sim keeps its own words: the screen's line replaces them.
+    expect(step("deploy").text[0]).toMatch(/^Drag/);
+  });
+
+  it("the glove taps in the first lesson and drags in the later ones", () => {
+    expect(stepGesture(step("deploy"))).toBe("tap");
+    for (const id of ["defend", "spell", "push"]) expect(stepGesture(step(id)), id).toBe("drag");
+  });
+
+  it("dragging is mentioned later: the next lesson's small second line, and no other", () => {
+    expect(stepHint(step("deploy"))).toBeNull();
+    const hint = stepHint(step("defend"));
+    expect(hint).toEqual(["You can drag the card there too.", "يمكنك أيضًا سحب البطاقة إلى هناك."]);
+    for (const s of TUTORIAL_STEPS) {
+      if (s.id !== "defend") expect(stepHint(s), s.id).toBeNull();
+      const h = stepHint(s);
+      if (h) for (const line of h) expect(longestSentence(line), line).toBeLessThanOrEqual(WORDS_PER_LINE);
     }
   });
 });
