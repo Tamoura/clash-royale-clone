@@ -11,7 +11,7 @@ export type IconName =
   // UI glyphs
   | "elixir" | "check" | "lock" | "back" | "settings" | "share" | "copy"
   | "handshake" | "save" | "bolt" | "wrench" | "upgrade" | "flag" | "music"
-  | "sfx" | "wifi"
+  | "sfx" | "wifi" | "close"
   // Game glyphs
   | "crown-filled" | "crown-empty" | "skull" | "wing" | "snow" | "pause" | "info"
   // Profile crests (prefs.crest picks one)
@@ -97,6 +97,8 @@ const PATHS: Record<IconName, string> = {
   check: line("m4.5 12.5 5 5 10-11", "#3ee07a"),
   lock: `${line("M8 10.5V7.5a4 4 0 0 1 8 0v3", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M12 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   back: line("M19 12H6m5-6-6 6 6 6"),
+  // Every sheet's big X (components.ts sheet): a bold cross, not a letter.
+  close: line("M6.5 6.5l11 11M17.5 6.5l-11 11"),
   settings: `<path ${O} fill="#9aa7b8" d="M19.4 10.1 22.1 10.3 22.1 13.7 19.4 13.9 18.5 15.9 20.3 17.9 17.9 20.3 15.9 18.5 13.9 19.4 13.7 22.1 10.3 22.1 10.1 19.4 8.1 18.5 6.1 20.3 3.7 17.9 5.5 15.9 4.6 13.9 1.9 13.7 1.9 10.3 4.6 10.1 5.5 8.1 3.7 6.1 6.1 3.7 8.1 5.5 10.1 4.6 10.3 1.9 13.7 1.9 13.9 4.6 15.9 5.5 17.9 3.7 20.3 6.1 18.5 8.1z"/><circle ${O} fill="#2d3b66" cx="12" cy="12" r="3.4"/>`,
   share: `${line("m7 12 10-5.5M7 12l10 5.5", "#dfe7f2")}<circle ${O} fill="#4f8cff" cx="6" cy="12" r="3"/><circle ${O} fill="#3ee07a" cx="18" cy="6" r="3"/><circle ${O} fill="#ffd23f" cx="18" cy="18" r="3"/>`,
   copy: `<rect ${O} fill="#9aa7b8" x="3.5" y="3" width="12" height="14" rx="2"/><rect ${O} fill="#dfe7f2" x="8.5" y="7" width="12" height="14" rx="2"/>`,

@@ -199,7 +199,12 @@ export function sheet(o: SheetOpts): { el: HTMLElement; close: () => void } {
   grab.appendChild(title);
   const body = el("div", "ui-sheet__body");
   body.appendChild(o.content);
-  panel.append(grab, body);
+  // A big X on every sheet, so a young child is never stuck (a tap on the
+  // dark scrim or a swipe down also closes it, but neither is obvious).
+  // It sits outside the grab strip, so pressing it never starts a swipe.
+  const x = button({ variant: "icon", icon: "close", ariaLabel: tr("Close", "إغلاق"), onClick: () => close() });
+  x.classList.add("ui-sheet__close");
+  panel.append(grab, body, x);
   root.append(scrim, panel);
 
   let closed = false;

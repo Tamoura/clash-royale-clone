@@ -21,7 +21,6 @@ import { dateKey } from "../../game/daily";
 import { trophyProgress } from "../../meta/arenas";
 import { addShards } from "../../meta/collection";
 import { SHARD_GOLD_PRICE, shardGoldPrice, spendGold, upgradeCost } from "../../meta/economy";
-import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { claimQuest, isComplete, loadQuests, questDef, saveQuests } from "../../meta/quests";
 import { type Feature } from "../../meta/unlocks";
 import { isDailyDone } from "../../match/rewards";
@@ -32,7 +31,7 @@ import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
-import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
@@ -226,19 +225,8 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
 
 // ---- Battle tab ---------------------------------------------------------------------
 
-/** One tap: the saved deck and setup straight into a bot match. */
-function startBattle(ctx: AppCtx): void {
-  const { meta } = ctx;
-  if (!isOwnedDeck(meta.playerDeck, ownedSet(meta.profile.owned))) {
-    // The saved deck is not playable (e.g. a card was deleted): fix it first.
-    ctx.openDeckPicker({ mode: "battle" });
-    return;
-  }
-  enforceUnlocks(ctx);
-  sfx(ctx, "uiTap");
-  ctx.closeDeckPicker();
-  ctx.startLadder();
-}
+/** One tap: the saved deck and setup straight into a bot match (battleSetup.ts startSetupBattle). */
+const startBattle = startSetupBattle;
 
 function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;

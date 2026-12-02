@@ -18,7 +18,7 @@ import { ARENAS, type ArenaDef } from "../../meta/arenas";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { EARLY_GATE, FEATURE_LABEL, featureArena, modeFeature, nextUnlock, type Feature } from "../../meta/unlocks";
 import { fmtNum } from "../i18n";
-import { segmented, toast, type SegmentOption } from "../components";
+import { button, segmented, toast, type SegmentOption } from "../components";
 import { icon, type IconName } from "../icons";
 import {
   isFeatureNew,
@@ -48,9 +48,14 @@ const DIFF_TEXT: Record<string, { en: string; ar: string; blurbEn: string; blurb
   }),
 );
 
-/** Short mode names and icons (the stock names carry emoji we do not show). */
+/**
+ * Short mode names and icons (the stock names carry emoji we do not show).
+ * The default mode is "Normal" everywhere, as in Play a friend: "Classic"
+ * is also an edition's name, and on a Golden Age Home it read as if the
+ * edition had changed. Its id stays "classic" (the saved choice).
+ */
 const MODE_TEXT: Record<string, { en: string; ar: string; icon: IconName }> = {
-  classic: { en: "Classic", ar: "كلاسيكي", icon: "sword" },
+  classic: { en: "Normal", ar: "عادي", icon: "sword" },
   triple: { en: "Triple", ar: "ثلاثي", icon: "elixir" },
   mega: { en: "Mega", ar: "هائل", icon: "bolt" },
   mirror: { en: "Mirror", ar: "مرآة", icon: "users" },
@@ -211,7 +216,7 @@ const SETUP_FEATURES: Feature[] = ["sandbox", "triple", "mirror", "mega", "crazy
 // ---- Unlock enforcement ----------------------------------------------------------
 
 /**
- * Snap saved choices that are still locked back to the defaults (Classic,
+ * Snap saved choices that are still locked back to the defaults (Normal,
  * Princess, Royal Rally), so a one-tap battle never plays a locked setup.
  */
 export function enforceUnlocks(ctx: AppCtx): void {
@@ -231,6 +236,23 @@ export function enforceUnlocks(ctx: AppCtx): void {
   }
 }
 
+/**
+ * One tap: the saved deck and setup straight into a bot match (the Home
+ * Battle button and Battle setup's Start). A deck that cannot be played
+ * (a card was deleted) opens the deck editor instead.
+ */
+export function startSetupBattle(ctx: AppCtx): void {
+  const { meta } = ctx;
+  if (!isOwnedDeck(meta.playerDeck, ownedSet(meta.profile.owned))) {
+    ctx.openDeckPicker({ mode: "battle" });
+    return;
+  }
+  enforceUnlocks(ctx);
+  sfx(ctx, "uiTap");
+  ctx.closeDeckPicker();
+  ctx.startLadder();
+}
+
 function store(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
@@ -248,21 +270,19 @@ export function setupChipRow(ctx: AppCtx, onChange: () => void): HTMLButtonEleme
   row.type = "button";
   row.className = "v2-setup-row";
   row.setAttribute("aria-label", tr("Battle setup: opponent, mode and loadout", "إعداد المعركة: الخصم والنمط والتجهيز"));
-  const chip = (ic: IconName, text: string, iconOnly = false): string =>
-    iconOnly
-      ? `<span class="v2-setup-chip is-icon" title="${escapeHtml(text)}">${icon(ic)}</span>`
-      : `<span class="v2-setup-chip">${icon(ic)}<span>${escapeHtml(text)}</span></span>`;
+  const chip = (ic: IconName, text: string, kind = ""): string =>
+    `<span class="v2-setup-chip"${kind ? ` data-chip="${kind}"` : ""}>${icon(ic)}<span>${escapeHtml(text)}</span></span>`;
   let html = chip("gauge", difficultyLabel(ctx, meta.difficulty)) + chip(modeIcon(meta.gameMode), modeLabel(ctx, meta.gameMode));
-  // Loadout picks show as icons, so the row never truncates.
+  // The loadout picks say what they are ("Tower: Princess", "King: Royal
+  // Rally"), never a bare picture; the row wraps to a second line instead.
   if (isUnlocked(ctx, "towerTroops")) {
-    html += chip(TOWER_ICON[meta.towerTroop], towerTroopName(meta.towerTroop), true);
+    html += chip(TOWER_ICON[meta.towerTroop], towerChipLabel(ctx, meta.towerTroop), "tower");
   }
   if (isUnlocked(ctx, "abilities")) {
-    const a = ABILITIES[meta.abilityChoice];
-    html += chip(ABILITY_ICON[meta.abilityChoice], tr(a.name, a.ar), true);
+    html += chip(ABILITY_ICON[meta.abilityChoice], kingChipLabel(ctx, meta.abilityChoice), "king");
   }
   const fresh = SETUP_FEATURES.some((f) => isFeatureNew(ctx, f));
-  html += `<span class="v2-setup-more${fresh ? " has-new" : ""}">${icon("sliders")}</span>`;
+  html = `<span class="v2-setup-chips">${html}</span><span class="v2-setup-more${fresh ? " has-new" : ""}">${icon("sliders")}</span>`;
   row.innerHTML = html;
   if (fresh) row.setAttribute("aria-description", tr("New options unlocked", "خيارات جديدة مفتوحة"));
   row.addEventListener("click", () => {
@@ -270,6 +290,18 @@ export function setupChipRow(ctx: AppCtx, onChange: () => void): HTMLButtonEleme
     openBattleSetup(ctx, onChange);
   });
   return row;
+}
+
+/** The tower troop chip under the Battle button: "Tower: Princess" in the edition's own names. */
+export function towerChipLabel(ctx: AppCtx, id: TowerTroopId): string {
+  const name = towerTroopName(id);
+  return ctx.tr(`Tower: ${name}`, `البرج: ${name}`);
+}
+
+/** The King's ability chip: "King: Royal Rally". */
+export function kingChipLabel(ctx: AppCtx, id: AbilityId): string {
+  const a = ABILITIES[id];
+  return ctx.tr(`King: ${a.name}`, `الملك: ${a.ar}`);
 }
 
 function escapeHtml(s: string): string {
@@ -470,6 +502,22 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
   );
   online.disabled = hasChampion || !isOwnedDeck(meta.playerDeck, owned);
   content.appendChild(links);
+
+  // Start: the setup as chosen, straight into a battle (the same as the
+  // Home Battle button), so a child never has to find the way back first.
+  const start = button({
+    variant: "cta",
+    size: "lg",
+    icon: "play",
+    label: tr("Start", "ابدأ"),
+    ariaLabel: tr("Start a battle against the computer", "ابدأ معركة ضد الكمبيوتر"),
+    onClick: () => {
+      close();
+      startSetupBattle(ctx);
+    },
+  });
+  start.classList.add("v2-setup-start");
+  content.appendChild(start);
 
   const s = openSheet({ title: tr("Battle setup", "إعداد المعركة"), content, className: "v2-setup-sheet" });
   close = s.close;

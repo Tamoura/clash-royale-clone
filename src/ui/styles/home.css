@@ -225,7 +225,7 @@
   padding: var(--sp-1);
   padding-inline-end: var(--sp-1);
   border: 2px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--r-pill);
+  border-radius: 24px;
   background: rgba(4, 10, 32, 0.5);
   color: var(--on-surface);
   font: inherit;
@@ -247,8 +247,19 @@
   white-space: nowrap;
 }
 .v2-setup-chip span { overflow: hidden; text-overflow: ellipsis; }
+/* The chips wrap to a second line rather than hide a label (round 5:
+   "Tower: Princess", "King: Royal Rally" are words, not bare pictures). */
+.v2-setup-chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.v2-setup-chips .v2-setup-chip { max-width: 100%; }
 .v2-setup-chip .ui-icon { width: 18px; height: 18px; }
 .v2-setup-more {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -258,7 +269,6 @@
   background: var(--accent);
 }
 .v2-setup-more .ui-icon { width: 22px; height: 22px; }
-.v2-setup-chip.is-icon { padding: 6px 8px; }
 .v2-setup-more { position: relative; }
 .v2-setup-more.has-new::after {
   content: "";
@@ -1245,6 +1255,14 @@
 
 /* Battle setup */
 .v2-setup { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* Start stays in reach at the foot of the sheet while the choices scroll. */
+.v2-setup-start {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  margin-top: var(--sp-2);
+  box-shadow: 0 -10px 16px var(--surface-1), var(--elev-2);
+}
 .v2-setup-group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .v2-setup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .v2-setup-head h3 {

@@ -262,7 +262,7 @@ export function buildNewCardsSheet(deps: NewCardsDeps, onClosed: () => void = ()
   x.type = "button";
   x.className = "nc-x";
   x.setAttribute("aria-label", tr("Close", "إغلاق"));
-  x.textContent = "×";
+  x.innerHTML = icon("close");
   x.addEventListener("click", close);
   head.append(spark, title, x);
   const lead = document.createElement("p");
