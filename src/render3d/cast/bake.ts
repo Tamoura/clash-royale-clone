@@ -18,6 +18,7 @@ import * as THREE from "three";
 import type { Side } from "../../game/arena";
 import type { TeamPalette } from "../../ui/prefs";
 import { INK_FRAGMENT, fitInk, installInk, registerInkGeometry, smoothedNormals } from "../outlineMaterial";
+import { SEE_KEY, installSee, makeSeeUniforms } from "../seeThroughShader";
 import {
   ALBEDO_SATURATION as SHARED_SATURATION,
   GROUND_AO,
@@ -568,12 +569,16 @@ export function clearBakes(): void {
 
 /**
  * A unit's own toon material over its variant's atlas (own instance for
- * the hit and status tints; every unit shares one compiled program).
+ * the hit and status tints; every unit shares one compiled program). It
+ * carries a see-through window (materialSee), shut on every unit except the
+ * crew of one of your towers while your own troop stands behind it.
  */
 export function castMaterial(map: THREE.Texture, side: Side): THREE.MeshToonMaterial {
   castPalette(); // fill the team uniforms on first use
   const mat = new THREE.MeshToonMaterial({ map, color: 0xffffff, vertexColors: true });
   const team = TEAM_UNIFORMS[side];
+  const see = makeSeeUniforms();
+  mat.userData[SEE_KEY] = see;
   mat.onBeforeCompile = (sh) => {
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
@@ -637,8 +642,9 @@ export function castMaterial(map: THREE.Texture, side: Side): THREE.MeshToonMate
          }
          #include <dithering_fragment>`,
       );
+    installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "cast-v3";
+  mat.customProgramCacheKey = () => "cast-v4";
   return mat;
 }
 
