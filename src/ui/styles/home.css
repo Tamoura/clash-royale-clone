@@ -1367,6 +1367,28 @@
   font-variant-numeric: tabular-nums;
 }
 .v2-ci-stat__num .is-up { color: #7ee2a0; font-weight: 400; }
+/* Speed's own picture beside its word: a turtle, a boot or a rabbit. */
+.v2-ci-pace { width: 22px; height: 22px; vertical-align: -5px; margin-inline-end: 4px; }
+/* Mirror: what it does in picture lines instead of stat bars (cardInfo.ts howItWorks). */
+.v2-ci-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v2-ci-how li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+.v2-ci-how .ui-icon { flex: none; width: 28px; height: 28px; }
 .v2-ci-targets { display: flex; gap: 4px; }
 .v2-ci-targets .ui-icon { width: 24px; height: 24px; }
 .v2-ci-count {
