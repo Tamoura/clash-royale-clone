@@ -292,6 +292,83 @@ describe("the mouse's rest tip on a hand card", () => {
   });
 });
 
+describe("the match ending", () => {
+  const finish = (b: BattleState): void => {
+    b.result = { winner: "player", playerCrowns: 1, enemyCrowns: 0 };
+  };
+
+  it("takes a rest tip that is up away at once", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const card = r.card(b.player.hand.cards[1]);
+    mouseEnter(card, 150, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(true);
+    finish(b);
+    r.hud.update(b, "player");
+    expect(shown(r)).toBe(false);
+    mouseMove(card, 151, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(false);
+  });
+
+  it("a rest that began before the finish shows nothing after it", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const card = r.card(b.player.hand.cards[0]);
+    mouseEnter(card, 100, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS - 100);
+    finish(b);
+    r.hud.update(b, "player");
+    vi.advanceTimersByTime(100 + FRAME);
+    expect(shown(r)).toBe(false);
+  });
+
+  it("a rest whose wait ran out just before the finish shows nothing on the frame after it", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const card = r.card(b.player.hand.cards[2]);
+    mouseEnter(card, 220, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS); // the wait is over; the tip would show on the next frame
+    finish(b); // the last blow lands before that frame (the Hud has not drawn it yet)
+    vi.advanceTimersByTime(FRAME);
+    expect(shown(r)).toBe(false);
+  });
+
+  it("no rest starts once the match is over", () => {
+    const b = createBattle();
+    const r = rig(b);
+    finish(b);
+    r.hud.update(b, "player");
+    const card = r.card(b.player.hand.cards[3]);
+    mouseEnter(card, 260, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS * 2);
+    expect(shown(r)).toBe(false);
+  });
+
+  it("takes a finger's hold bubble away, and a hold that began before the finish opens nothing", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const [a, c] = b.player.hand.cards;
+    fingerDown(r.card(a), 100, 780);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(shown(r)).toBe(true);
+    finish(b);
+    r.hud.update(b, "player");
+    expect(shown(r)).toBe(false);
+    fingerUp(r.card(a), 100, 780);
+
+    const b2 = createBattle();
+    r.hud.update(b2, "player");
+    fingerDown(r.card(c), 160, 780);
+    vi.advanceTimersByTime(LONG_PRESS_MS - 100);
+    finish(b2);
+    r.hud.update(b2, "player");
+    vi.advanceTimersByTime(200);
+    expect(shown(r)).toBe(false);
+  });
+});
+
 describe("the finger's hold bubble", () => {
   it("has the same small content: no picture and no 'Good vs' or 'Watch out' rows", () => {
     const b = createBattle();

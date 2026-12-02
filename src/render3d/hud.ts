@@ -473,6 +473,7 @@ export class Hud {
         if (ev.button === 0 && ev.pointerType !== "mouse" && getPrefs().cardTips) {
           pressTimer = window.setTimeout(() => {
             pressTimer = 0;
+            if (this.battle?.result) return; // the match ended during the hold
             longPressed = true;
             tapDeselect = false;
             btn.classList.remove("dragging");
@@ -945,7 +946,7 @@ export class Hud {
       // started the rest over (a pass over the hand on a slow tablet stays a pass).
       requestAnimationFrame(() => {
         const now = btn.dataset.card as CardId | undefined;
-        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected !== null || !this.cardBubble.hidden) return;
+        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected !== null || !this.cardBubble.hidden || this.battle?.result) return;
         this.showCardBubble(now, btn, "hover");
       });
     }, HOVER_REST_MS);
@@ -1371,6 +1372,9 @@ export class Hud {
     if (m.result && !this.resultEntered) {
       this.resultEntered = true;
       this.hideSparksHint();
+      // The match is over: a card's info has nothing left to help with.
+      this.endHover(null);
+      this.hideCardBubble();
       // Read the why at the finish itself (tower HP for a tiebreak).
       this.reason = resultReason(state, mySide, this.clockMode(state));
       this.goalCard.hidden = true;
