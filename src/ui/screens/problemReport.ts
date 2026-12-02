@@ -21,9 +21,6 @@ import { icon } from "../icons";
 import { openSheet } from "./frame";
 import "../styles/problems.css";
 
-/** The test switch the small print tells grown-ups about (src/app/crashShield.ts). */
-export const OOPS_PARAM = "?oops=1";
-
 /** The report's title and header words in the edition's language (each problem's lines stay Latin). */
 export function reportWords(): ReportWords {
   return {
@@ -214,16 +211,9 @@ export function buildProblemReport(deps: ProblemReportDeps = {}): { el: HTMLElem
     "Problems are kept on this device only. Nothing is ever sent anywhere.",
     "تُحفظ المشكلات على هذا الجهاز فقط. لا يُرسل أي شيء إلى أي مكان.",
   );
-  const test = document.createElement("p");
-  const code = document.createElement("code");
-  code.dir = "ltr";
-  code.textContent = OOPS_PARAM;
-  test.append(
-    `${tr("Grown-ups: add", "للكبار: أضيفوا")} `,
-    code,
-    ` ${tr("to the address to see the glitch screen in the next battle.", "إلى العنوان لرؤية شاشة الخلل في المعركة القادمة.")}`,
-  );
-  fine.append(privacy, test);
+  // The glitch screen's test switch is for builders only: it lives in
+  // notes/features/crash-shield.md, never on a screen a child can read.
+  fine.append(privacy);
 
   root.append(intro, list, empty, actions, fallback, fine);
   render();

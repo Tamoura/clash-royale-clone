@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProblemLog, type ProblemStore } from "../../app/problemLog";
 import { installFakeDom, type FakeElement } from "../fakeDom.testkit";
-import { buildProblemReport, deviceHeader, OOPS_PARAM, problemReportRow, reportText } from "./problemReport";
+import { buildProblemReport, deviceHeader, problemReportRow, reportText } from "./problemReport";
 
 // The sheet itself mounts through frame.ts (Home's chrome and its styles).
 vi.mock("./frame", () => ({ openSheet: () => ({ el: document.createElement("div"), close: () => undefined }) }));
@@ -50,7 +50,9 @@ describe("the Problem report sheet", () => {
     expect(empty.hidden).toBe(false);
     expect(empty.textContent).toContain("لا مشكلات حتى الآن!");
     expect((el.querySelector(".v2-problem-clear") as unknown as FakeElement).disabled).toBe(true);
-    expect(el.textContent).toContain(OOPS_PARAM);
+    // The glitch screen's test switch stays in the builders' notes, never on the sheet.
+    expect(el.textContent).not.toContain("oops");
+    expect(el.textContent).not.toMatch(/address|العنوان/);
   });
 
   it("lists problems newest first, with repeat counts, and follows the log while open", () => {
