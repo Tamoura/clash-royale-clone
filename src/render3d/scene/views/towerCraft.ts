@@ -23,6 +23,7 @@ import { paintedToon } from "../../characters3d";
 import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
 import { INK_COLOR, INK_PX } from "../../look/material";
+import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
 import { TOWER_GOLD, TOWER_GOLD_DARK, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
 
 const C = new THREE.Color();
@@ -637,10 +638,13 @@ const KEEP_HIDE = /* glsl */ `uStage < aStage.x || uStage >= aStage.y`;
  * shader reads the part flags (see the section header). One per tower, so
  * its team colour and damage stage are its own; every keep shares one
  * program. `depth` is the matching shadow-pass material (ink hulls and
- * decals cast nothing; lost parts stop casting).
+ * decals cast nothing; lost parts stop casting). `see` is the keep's
+ * see-through window (seeThroughShader.ts): shut unless one of your troops
+ * stands behind your own tower; the shadow it casts never changes.
  */
-export function keepMaterial(map: THREE.Texture, team: number): { material: THREE.MeshToonMaterial; depth: THREE.MeshDepthMaterial; uniforms: KeepUniforms } {
+export function keepMaterial(map: THREE.Texture, team: number): { material: THREE.MeshToonMaterial; depth: THREE.MeshDepthMaterial; uniforms: KeepUniforms; see: SeeUniforms } {
   const uniforms: KeepUniforms = { uTeam: { value: new THREE.Color(team) }, uStage: { value: 0 } };
+  const see = makeSeeUniforms();
   const mat = sculptMaterial(map);
   // Both sides: the ink hull is an offset surface pushed back in depth, so
   // only its rim past the silhouette shows, whichever way its faces turn.
@@ -723,8 +727,9 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= mix( vec3( 1.0 ), uTeam, vKeep.x );")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vKeep.w;")
       .replace("#include <dithering_fragment>", "if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>");
+    installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "tower-keep-v1";
+  mat.customProgramCacheKey = () => "tower-keep-v2";
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -739,7 +744,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       );
   };
   depth.customProgramCacheKey = () => "tower-keep-depth-v1";
-  return { material: mat, depth, uniforms };
+  return { material: mat, depth, uniforms, see };
 }
 
 /**
@@ -763,10 +768,11 @@ export function inkRangeHooks(mesh: THREE.Mesh): void {
 export function keepMesh(s: KeepSculpt, map: THREE.Texture, team: number, name = "keep"): {
   mesh: THREE.Mesh;
   uniforms: KeepUniforms;
+  see: SeeUniforms;
   ranges: Map<KeepChunk, { start: number; count: number }>;
 } {
   const { geometry, ranges } = s.build();
-  const { material, depth, uniforms } = keepMaterial(map, team);
+  const { material, depth, uniforms, see } = keepMaterial(map, team);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;
   mesh.customDepthMaterial = depth;
@@ -774,7 +780,7 @@ export function keepMesh(s: KeepSculpt, map: THREE.Texture, team: number, name =
   mesh.userData.noBatch = true;
   inkRangeHooks(mesh);
   mesh.userData.keepUniforms = uniforms;
-  return { mesh, uniforms, ranges };
+  return { mesh, uniforms, see, ranges };
 }
 
 // ---- Shared shapes ---------------------------------------------------------------
@@ -911,6 +917,8 @@ export type DomeFactory = (r: number, color: number) => THREE.Object3D;
 export interface KeepBuild {
   mesh: THREE.Mesh;
   uniforms: KeepUniforms;
+  /** The see-through window of the keep and its cannon (they share one material). */
+  see: SeeUniforms;
   ranges: Map<KeepChunk, { start: number; count: number }>;
   /** Where the crew stands (local): the deck or the king's dais. */
   crew: THREE.Vector3;
@@ -1640,7 +1648,7 @@ function finish(
   r: { crew: THREE.Vector3; tops: YZ[]; chips: THREE.Vector3[][]; smoke: THREE.Vector3 },
 ): KeepBuild {
   const variant = spec.enemyTeam ? spec.style.wall.enemy : spec.style.wall.player;
-  const { mesh, uniforms, ranges } = keepMesh(c.s, ashlarTexture(variant), spec.team, spec.king ? "king-keep" : "princess-keep");
+  const { mesh, uniforms, see, ranges } = keepMesh(c.s, ashlarTexture(variant), spec.team, spec.king ? "king-keep" : "princess-keep");
   let gunMesh: THREE.Mesh | null = null;
   if (c.gun.verts > 0) {
     gunMesh = new THREE.Mesh(c.gun.build().geometry, mesh.material);
@@ -1655,6 +1663,7 @@ function finish(
   return {
     mesh,
     uniforms,
+    see,
     ranges,
     crew: r.crew,
     tops: r.tops,

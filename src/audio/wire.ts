@@ -12,6 +12,8 @@
  *   clock mid-battle (a tutorial step waiting for the kid, the pause menu)
  *   the battle track drops to its quiet bed, and comes back when play
  *   resumes.
+ * - frame, too: a ranged shot that reaches its target lands with a soft
+ *   sound (landings.ts finds them; the engine caps how many ring at once).
  * - battleEvent / matchEnd / input: haptics, the results duck. Taking a
  *   tower and losing one feel different (a rising triple pulse, one soft
  *   thud). The new cards thud too: a Comet landing and a Stone Golem
@@ -26,6 +28,7 @@ import type { BattleState } from "../game/battle";
 import { BATTLE_DURATION, OVERTIME_DURATION } from "../game/sim";
 import { on, simHeld } from "../app/hooks";
 import { buzz } from "../ui/feel";
+import { LandingWatch } from "./landings";
 import { clockTickDue, finalLayerOn, type MusicId } from "./music";
 import { existingSoundEngine } from "./sound";
 
@@ -62,6 +65,8 @@ let watched: BattleState | null = null;
 let lastHp = 0;
 /** The match is an online one (the lockstep never holds the clock). */
 let online = false;
+/** Ranged shots in flight, to hear them land. */
+const landings = new LandingWatch();
 
 function setHush(on: boolean): void {
   existingSoundEngine()?.setHushed(on);
@@ -145,6 +150,7 @@ on("frame", ({ phase, battle }) => {
   const hp = towerHp(battle, mySide);
   if (hp < lastHp && !replay) buzz("towerHit");
   lastHp = hp;
+  for (const l of landings.update(battle)) s?.onLanding(l, mySide);
 });
 
 on("battleEvent", ({ ev, mySide: me }) => {

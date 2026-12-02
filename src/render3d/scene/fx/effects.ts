@@ -14,6 +14,7 @@ import type { Side } from "../../../game/arena";
 import type { BattleEvent, BattleState, Entity } from "../../../game/battle";
 import { getCard, type CardId } from "../../../game/cards";
 import { deathStyle } from "../../deathfx";
+import { SWARM_RADIUS, SwarmPuffGate, isSwarmCard, sandTeam, softTeam } from "../../swarmFx";
 import { impactStyle } from "../../impactfx";
 import { MODE_GROUND, MODE_SEGMENT, clearSpec, type ParticleSpec } from "../../particles";
 import { FLETCH_CREAM, projectileStyle, type ProjectileStyle } from "../../projectiles";
@@ -24,13 +25,32 @@ import { addShake } from "../camera";
 import { CELL } from "./atlas";
 import { VfxPool } from "./pool";
 import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
-import { castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext } from "./spells";
+import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact } from "./comet";
 import { diggerEmerge } from "./burrow";
 
 /** The pool behind b.fx (initFx always installs one). */
 function V(b: Battle3D): VfxPool {
   return b.fx as VfxPool;
+}
+
+/** A crown tower's roof when the battle view has none to read (world units over its foot). */
+const ROOF_FALLBACK = { princess: { deck: 2.45, top: 3.6, radius: 1.05 }, king: { deck: 3.0, top: 4.4, radius: 1.41 } };
+
+/**
+ * The crown towers of the side a spell at arena (x, y), cast by `side`, can
+ * reach with radius `r`: where each stands and where its roof is. Read at
+ * the cast, while a tower the spell is about to fell still stands.
+ */
+export function towerHits(b: Battle3D, side: Side, x: number, y: number, r: number): TowerHit[] {
+  const out: TowerHit[] = [];
+  for (const e of b.byId.values()) {
+    if ((e.kind !== "princess-tower" && e.kind !== "king-tower") || e.side === side) continue;
+    if (Math.hypot(e.x - x, e.y - y) > r + e.radius) continue;
+    const roof = b.towerRoofOf(e.id) ?? ROOF_FALLBACK[e.kind === "king-tower" ? "king" : "princess"];
+    out.push({ x: e.x, y: e.y, reach: e.radius, deck: roof.deck, top: roof.top, radius: roof.radius });
+  }
+  return out;
 }
 
 /** A spell event held until the frame's events are all in (see flushCasts). */
@@ -48,6 +68,8 @@ interface FxState {
   ewiz: { x: number; y: number; side: Side } | null;
   /** Pooled projectile objects by style key. */
   freeProj: Map<string, THREE.Object3D[]>;
+  /** How many swarm members' puffs show at once (swarmFx.ts). */
+  swarm: SwarmPuffGate;
 }
 
 const STATE = new WeakMap<Battle3D, FxState>();
@@ -55,7 +77,7 @@ const STATE = new WeakMap<Battle3D, FxState>();
 function fxState(b: Battle3D): FxState {
   let s = STATE.get(b);
   if (!s) {
-    s = { pending: [], ewiz: null, freeProj: new Map() };
+    s = { pending: [], ewiz: null, freeProj: new Map(), swarm: new SwarmPuffGate() };
     STATE.set(b, s);
   }
   return s;
@@ -633,6 +655,27 @@ export function crumble(b: Battle3D, ax: number, ay: number, color: number, scal
   if (scale >= 1) v.shake(0.3);
 }
 
+/**
+ * A swarm member lands or falls (swarmFx.ts): a small, quick puff in a soft
+ * version of its team's colour (in the Golden Age a sand puff tinted toward
+ * it, and never bones), plus three quick bones for a Classic skeleton. At
+ * most SWARM_PUFF_CAP show at once: past that the body lands or falls alone
+ * (returns false).
+ */
+export function swarmPuff(b: Battle3D, ax: number, ay: number, side: Side, bones: boolean): boolean {
+  const v = V(b);
+  if (!fxState(b).swarm.admit(v.now)) return false;
+  const team = fxTeamColor(side);
+  v.emit("swarm-puff", ax, ay, { color: arabic ? sandTeam(team) : softTeam(team) });
+  if (bones && !arabic) v.emit("swarm-bones", ax, ay);
+  return true;
+}
+
+/** Whether a troop is swarm-sized (one of many small ones). */
+export function swarmSized(e: Pick<Entity, "kind" | "radius">): boolean {
+  return e.kind === "troop" && e.radius <= SWARM_RADIUS;
+}
+
 /** Bone shards scattering from a fallen skeleton. */
 export function boneScatter(b: Battle3D, ax: number, ay: number, color: number): void {
   V(b).emit("boneShards", ax, ay, { color });
@@ -730,9 +773,14 @@ export function emote(b: Battle3D, side: Side, emoji: string): void {
 export function spawnFlourish(b: Battle3D, view: EntityView, e: Entity): void {
   // A tunneller is still underground: its entrance is the emerge burst.
   if (e.burrowTimer > 0) return;
-  if (view.spawnStyle === "rise") summonPortal(b, e.x, e.y, view.spawnColor);
-  else if (view.spawnStyle === "slam") megaSlam(b, e.x, e.y);
-  else if (view.isTroop) {
+  const swarm = view.isTroop && swarmSized(e);
+  if (view.spawnStyle === "rise") {
+    // A swarm rising together: at most SWARM_PUFF_CAP portals at once.
+    if (!swarm || fxState(b).swarm.admit(V(b).now)) summonPortal(b, e.x, e.y, view.spawnColor);
+  } else if (view.spawnStyle === "slam") megaSlam(b, e.x, e.y);
+  else if (swarm) {
+    // A swarm member dropping in puffs when it lands (animate.ts), not as it appears.
+  } else if (view.isTroop) {
     // Floor dust rolls out, and the landing bursts in the team colour.
     const burst = view.spawnBurst ?? 0.45;
     const v = V(b);
@@ -780,6 +828,8 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
       if (ev.cardId === "zap" && st.ewiz && st.ewiz.side === ev.side && st.ewiz.x === ev.x && st.ewiz.y === ev.y) {
         ctx.ewiz = true;
       }
+      // The towers it reaches, read now (the widest radius this card can have).
+      ctx.towers = towerHits(b, ev.side, ev.x, ev.y, spellRadius(ev.cardId, ctx));
       st.pending.push({ cardId: ev.cardId, x: ev.x, y: ev.y, side: ev.side, ctx });
       break;
     }
@@ -805,13 +855,20 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
     case "emerge":
       diggerEmerge(v, ev.x, ev.y);
       break;
-    case "spell-land":
-      cometImpact(v, ev.x, ev.y, spellRadius(ev.cardId));
+    case "spell-land": {
+      const r = spellRadius(ev.cardId);
+      const towers = towerHits(b, ev.side, ev.x, ev.y, r);
+      v.atLeast(SPELL_MIN_PARTICLES, () => cometImpact(v, ev.x, ev.y, r, towers));
       b.hitStop.punch(0.06);
       break;
+    }
     case "death":
       if (ev.kind === "troop") {
         const style = deathStyle(ev.cardId);
+        if (isSwarmCard(ev.cardId)) {
+          swarmPuff(b, ev.x, ev.y, ev.side, style.kind === "bones");
+          break;
+        }
         if (style.kind === "crumble") crumble(b, ev.x, ev.y, style.color, style.scale);
         else if (style.kind === "bones") boneScatter(b, ev.x, ev.y, style.color);
         else if (style.kind === "sparks") sparkBurst(b, ev.x, ev.y, style.color);

@@ -7,7 +7,7 @@
  */
 import type { AbilityId } from "../../../game/abilities";
 import { RALLY_SECONDS, SALVO_RADIUS } from "../../../game/abilities";
-import type { Side } from "../../../game/arena";
+import { ARENA_HEIGHT, ARENA_WIDTH, type Side } from "../../../game/arena";
 import { getCard, type CardId } from "../../../game/cards";
 import { MODE_GROUND, MODE_SEGMENT, clearSpec, makeRng, seedFrom, type ParticleSpec } from "../../particles";
 import { toWorld, viewSide } from "../common";
@@ -16,20 +16,21 @@ import { CELL, SMOKE_CELLS } from "./atlas";
 import type { VfxPool } from "./pool";
 import { cometCast } from "./comet";
 import { RIBBON_LINGER, RIBBON_SPACING } from "./presets";
+import { ARROW_FLIGHT, ARROW_STAGGER, FIREBALL_FALL, spellLandDelay } from "../../spellTiming";
+import { ROOF_PUSH, overKeep, roofHit, towerUnder, towersStruck, type TowerHit } from "./roof";
 import * as THREE from "three";
+
+export { ARROW_FLIGHT, FIREBALL_FALL } from "../../spellTiming";
+export { ON_TOWER_MARGIN, ROOF_PUSH, ROOF_RING_LIFE, roofHit, towerUnder, towersStruck, type TowerHit } from "./roof";
 
 /** battle.ts deployCard: the Electro Wizard lands with a zap of this radius. */
 export const EWIZ_ZAP_RADIUS = 2.5;
 /** battle.ts deployCard: the Mega Knight's landing slam radius. */
 export const MEGA_SLAM_RADIUS = 3;
-/** Seconds the fireball takes to fall before it bursts. */
-export const FIREBALL_FALL = 0.32;
 /** The falling comet's orange glow stays at the bloom threshold's edge (a halo, not a core). */
 export const COMET_GLOW_HDR = 1;
 /** The comet's small hot core: the one part over the threshold. */
 export const COMET_CORE_HDR = 1.8;
-/** Seconds an arrow volley flies. */
-export const ARROW_FLIGHT = 0.55;
 /** Seconds a Mega Knight drop takes to land (matches the spawn hop). */
 export const SLAM_LAND = 0.26;
 
@@ -39,6 +40,32 @@ export interface SpellContext {
   salvo?: boolean;
   /** The Electro Wizard's landing zap. */
   ewiz?: boolean;
+  /** Crown towers near the cast (the ones the spell reaches burst over their roofs). */
+  towers?: readonly TowerHit[];
+}
+
+/**
+ * Spell hits keep at least this share of their pieces on every graphics
+ * level (the lowest two cut particles to a half and a third).
+ */
+export const SPELL_MIN_PARTICLES = 0.75;
+
+/** The colour a spell's flash and shock ring take over a roof. */
+export function roofTint(cardId: CardId): number {
+  switch (cardId) {
+    case "zap":
+      return ZAP_FLASH;
+    case "arrows":
+      return 0xffe7b0;
+    case "tornado":
+      return 0xc9d4e2;
+    case "skeleton-barrel":
+      return 0xd9a868;
+    case "comet":
+      return 0xff8a3c;
+    default:
+      return 0xffd08a; // a light warm ring that stands out from the flames
+  }
 }
 
 /** The radius (tiles) the sim applied for this spell event. */
@@ -86,20 +113,31 @@ export function spellRing(v: VfxPool, x: number, y: number, r: number, side: Sid
   v.decal("ring", x, y, r, { color: fxTeamColor(side), r0: r * 0.9, grow: 0.16, life, delay, alpha: 0.92 });
 }
 
+/** Where the fireball's fall starts (world units up). */
+export const FIREBALL_TOP = 6.5;
+
 /**
  * Fireball: a comet falls (a hot core above the bloom threshold inside a
  * pinwheel of three toon flame petals, shedding a smoke ribbon), then toon
  * flame tongues, a small hot core, outlined soot billows, embers, debris
  * and a scorch.
  */
-export function fireball(v: VfxPool, x: number, y: number, r: number): void {
+export function fireball(v: VfxPool, x: number, y: number, r: number, on: TowerHit | null = null): void {
   const w = toWorld(x, y);
   const k = r / 2.5; // a Salvo shot is a smaller blast
-  const sx = w.x + 1.5 * k;
-  const sy = 8;
-  const sz = w.z - 4 * k;
+  // On a tower the comet lands on its roof, and the flames, embers and
+  // chips burst there, in front of its turrets (the billows and the scorch
+  // stay round its foot, where they always were).
+  const up = on ? on.deck + 0.15 : 0;
+  const push = on ? ROOF_PUSH : undefined;
+  const ey = up + 0.35;
+  // A short fall (FIREBALL_FALL) from a little lower and nearer than it
+  // was, so the comet still reads as it streaks in and bursts with the hit.
+  const sx = w.x + 1.2 * k;
+  const sy = FIREBALL_TOP;
+  const sz = w.z - 3.2 * k;
   const vx = (w.x - sx) / FIREBALL_FALL;
-  const vy = (0.35 - sy) / FIREBALL_FALL;
+  const vy = (ey - sy) / FIREBALL_FALL;
   const vz = (w.z - sz) / FIREBALL_FALL;
   const comet = (pool: "add" | "alpha", cell: number, size: number, c: number, h: number, rot: number, spin: number, push: number): void => {
     const s = clearSpec(S);
@@ -129,7 +167,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number): void {
   // The smoke ribbon shed along the flight path: puffs at most half their
   // birth size apart (one ribbon, not beads), each gone soon after the comet
   // lands. A lower quality sheds fewer, bigger puffs.
-  const path = Math.hypot(w.x - sx, 0.35 - sy, w.z - sz);
+  const path = Math.hypot(w.x - sx, ey - sy, w.z - sz);
   const puff0 = 0.42 * k + 0.12;
   const want = Math.ceil(path / (puff0 * RIBBON_SPACING));
   const n = Math.max(6, Math.round(want * v.scale()));
@@ -138,7 +176,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number): void {
     const f = i / n;
     const s = clearSpec(S);
     s.x = sx + (w.x - sx) * f;
-    s.y = sy + (0.35 - sy) * f;
+    s.y = sy + (ey - sy) * f;
     s.z = sz + (w.z - sz) * f;
     s.vx = (v.rand() - 0.5) * 0.5;
     s.vy = 0.25 + v.rand() * 0.4;
@@ -161,7 +199,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number): void {
     const f = (i + 0.5) / 4;
     const s = clearSpec(S);
     s.x = sx + (w.x - sx) * f;
-    s.y = sy + (0.35 - sy) * f;
+    s.y = sy + (ey - sy) * f;
     s.z = sz + (w.z - sz) * f;
     s.vx = (v.rand() - 0.5) * 0.6;
     s.vy = 0.3 + v.rand() * 0.5;
@@ -180,18 +218,31 @@ export function fireball(v: VfxPool, x: number, y: number, r: number): void {
   // Billows and chips first, so the toon flames draw over them.
   v.emitWorld("shockwave", w.x, 0, w.z, { delay: d, radius: r, color: 0xffa04a });
   v.emitWorld("fire-billow", w.x, 0, w.z, { delay: d, radius: Math.max(0.6, k) });
-  v.emitWorld("debris", w.x, 0, w.z, { delay: d, radius: Math.max(0.45, k * 0.6), color: 0x6b5a48, count: 4 });
-  v.emitWorld("fire-core", w.x, 0, w.z, { delay: d, radius: Math.max(0.6, k) });
-  v.emitWorld("embers", w.x, 0, w.z, { delay: d, radius: Math.max(0.6, k) });
+  v.emitWorld("debris", w.x, up, w.z, { delay: d, radius: Math.max(0.45, k * 0.6), color: 0x6b5a48, count: 4, push });
+  v.emitWorld("fire-core", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k), push });
+  v.emitWorld("embers", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k), push });
   v.decal("scorch", x, y, r * 0.9, { delay: d, life: 7 });
   v.shake(k >= 0.9 ? 0.45 : 0.22, d);
 }
 
-/** How high a zap bolt starts: low, so the strike reads inside its ring on screen. */
+/** How high a zap bolt starts over what it strikes: low, so the strike reads inside its ring on screen. */
 export const ZAP_TOP = 4.2;
 /** The zap bolt's core: an electric blue under the bloom threshold (never a pure white stroke). */
 export const ZAP_CORE = 0x86c8ff;
 export const ZAP_CORE_HDR = 0.8;
+/** The bolt's core ribbon width in CSS px (it was 9: a thin line on a phone). */
+export const ZAP_WIDTH_PX = 13;
+/** Seconds a bolt's main path stays lit (it was 0.24), and its forks (0.18). */
+export const ZAP_LIFE = 0.34;
+export const ZAP_FORK_LIFE = 0.26;
+/**
+ * The short flash a Zap leaves on the ground (or a roof): a blue-white
+ * wash laid over it (normal blending, so it tints a pale floor or a white
+ * dome blue instead of adding up to white), under the bloom threshold.
+ */
+export const ZAP_FLASH = 0xa9dcff;
+export const ZAP_FLASH_ALPHA = 0.7;
+export const ZAP_FLASH_LIFE = 0.16;
 
 /**
  * One jagged lightning path from the sky to (gx, gz), plus forks, kept
@@ -207,9 +258,9 @@ function bolt(
   cx: number,
   cz: number,
   r: number,
+  roofs: readonly { wx: number; wz: number; t: TowerHit }[] = [],
 ): void {
   const SEG = 8;
-  const top = ZAP_TOP;
   const inside = (p: { x: number; z: number }): void => {
     const dx = p.x - cx;
     const dz = p.z - cz;
@@ -222,6 +273,16 @@ function bolt(
   };
   const P = { x: gx + (rnd() - 0.5) * 0.8, z: gz + (rnd() - 0.5) * 0.8 };
   inside(P);
+  // A bolt that strikes over a tower's keep strikes its roof, not the hidden floor.
+  let base = 0;
+  let push = 0;
+  for (const k of roofs) {
+    if (Math.hypot(gx - k.wx, gz - k.wz) <= k.t.reach) {
+      base = k.t.deck;
+      push = -ROOF_PUSH;
+    }
+  }
+  const top = base + ZAP_TOP;
   let px = P.x;
   let pz = P.z;
   let py = top;
@@ -238,6 +299,7 @@ function bolt(
       s.mode = MODE_SEGMENT;
       s.life = life;
       s.delay = delay;
+      s.push = push;
       s.cell = layer === 1 ? CELL.SOFT : CELL.BOLT;
       const sz = width * wMul * (layer === 0 ? 1 : layer === 1 ? 2.4 : 1.9);
       s.size0 = s.size1 = sz;
@@ -261,8 +323,8 @@ function bolt(
       z: i === SEG ? gz : pz + (gz - pz) / (SEG - i + 1) + (rnd() - 0.5) * wander * 2,
     };
     inside(N);
-    const ny = top * (1 - f);
-    seg(px, py, pz, N.x, ny, N.z, 1 - f * 0.25, 0.24);
+    const ny = base + ZAP_TOP * (1 - f);
+    seg(px, py, pz, N.x, ny, N.z, 1 - f * 0.25, ZAP_LIFE);
     // Forks: short branches that die in the air, inside the ring.
     if (i > 1 && i < SEG - 1 && rnd() < 0.42) {
       const B = { x: N.x, z: N.z };
@@ -272,7 +334,7 @@ function bolt(
         const F = { x: B.x + dir * (0.25 + rnd() * 0.3), z: B.z + (rnd() - 0.5) * 0.4 };
         inside(F);
         const fy = by - (0.3 + rnd() * 0.3);
-        seg(B.x, by, B.z, F.x, fy, F.z, 0.55 - j * 0.12, 0.18);
+        seg(B.x, by, B.z, F.x, fy, F.z, 0.55 - j * 0.12, ZAP_FORK_LIFE);
         B.x = F.x;
         B.z = F.z;
         by = fy;
@@ -285,38 +347,66 @@ function bolt(
   // A blue glow where it lands (under the threshold: a halo, not a core).
   const s = clearSpec(S);
   s.x = gx;
-  s.y = 0.25;
+  s.y = base + 0.25;
   s.z = gz;
-  s.life = 0.2;
+  s.life = 0.24;
   s.delay = delay;
-  s.size0 = 0.8;
-  s.size1 = 0.45;
+  s.size0 = 0.95;
+  s.size1 = 0.5;
   s.cell = CELL.SOFT;
-  s.push = 1.5;
+  s.push = push || 1.5;
   color(s, 0x9fe7ff, 0.85, 0.8, 0x6fb8ff, 0.7, 0);
   v.spawn("add", s);
 }
 
 /**
- * Zap: two or three forked bolts (camera-facing ribbons at least 4 CSS px
- * wide, shaped by a seed from the cast point), an electric ground ring,
- * sparks and a two-frame screen flash (skipped under reduced motion).
+ * A Zap's short blue-white flash, flat on the ground (or a roof, nudged in
+ * front of the tower), gone in ZAP_FLASH_LIFE.
  */
-export function zap(v: VfxPool, x: number, y: number, r: number): void {
+export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: number, push = 0): void {
+  const s = clearSpec(S);
+  s.x = wx;
+  s.y = wy + 0.08;
+  s.z = wz;
+  s.mode = MODE_GROUND;
+  s.life = ZAP_FLASH_LIFE;
+  s.size0 = r * 1.7;
+  s.size1 = r * 2.1;
+  s.cell = CELL.SOFT;
+  s.push = push > 0 ? -push : 0;
+  color(s, ZAP_FLASH, 1, ZAP_FLASH_ALPHA, ZAP_FLASH, 1, 0);
+  v.spawn("alpha", s);
+}
+
+/**
+ * Zap: two or three thick forked bolts (camera-facing ribbons ZAP_WIDTH_PX
+ * wide, shaped by a seed from the cast point) that stay lit ZAP_LIFE, a
+ * short blue-white flash on the ground, an electric ground ring, sparks and
+ * a two-frame screen flash under the flash cap (skipped under reduced
+ * motion). Over a tower the bolts strike its roof and the flash lights it.
+ */
+export function zap(v: VfxPool, x: number, y: number, r: number, ctx: SpellContext = {}): void {
   const w = toWorld(x, y);
   const rnd = makeRng(seedFrom(x, y));
+  const roofs = towersStruck(ctx, x, y, r).map((t) => {
+    const tw = toWorld(t.x, t.y);
+    return { wx: tw.x, wz: tw.z, t };
+  });
   // Core ribbon: the bolt cell's hot band is ~45% of the quad.
-  const width = Math.max(0.24, 9 * v.worldPerPixel());
+  const width = Math.max(0.32, ZAP_WIDTH_PX * v.worldPerPixel());
   const bolts = r >= 2 ? 3 : 2;
   for (let i = 0; i < bolts; i++) {
     const a = rnd() * Math.PI * 2;
     const d = i === 0 ? 0 : r * (0.35 + rnd() * 0.3);
-    bolt(v, rnd, w.x + Math.cos(a) * d, w.z + Math.sin(a) * d, width, i * 0.035, w.x, w.z, r);
+    bolt(v, rnd, w.x + Math.cos(a) * d, w.z + Math.sin(a) * d, width, i * 0.035, w.x, w.z, r, roofs);
   }
   // A re-strike flicker down the middle.
-  bolt(v, rnd, w.x, w.z, width * 0.8, 0.11, w.x, w.z, r);
+  bolt(v, rnd, w.x, w.z, width * 0.8, 0.11, w.x, w.z, r, roofs);
+  const on = towerUnder(ctx, x, y);
+  zapFlash(v, w.x, 0, w.z, r);
+  if (on) zapFlash(v, toWorld(on.x, on.y).x, on.deck, toWorld(on.x, on.y).z, Math.min(r, on.radius * 1.2), ROOF_PUSH);
   v.emitWorld("zap-ring", w.x, 0, w.z, { radius: r });
-  v.emitWorld("zap-sparks", w.x, 0, w.z, { radius: r / 2 });
+  v.emitWorld("zap-sparks", w.x, on ? on.deck : 0, w.z, { radius: r / 2, push: on ? ROOF_PUSH : undefined });
   v.decal("crack", x, y, r * 0.55, { life: 3.5, alpha: 0.7 });
   v.flash(0.22, 2);
   v.shake(0.15);
@@ -352,11 +442,14 @@ export function freeze(v: VfxPool, x: number, y: number, r: number, seconds: num
 
 /**
  * Arrows: a volley of fletched arrows (an inked arrow sprite turned along
- * its flight) lobbed from the caster's side of the arena, raining over the
- * radius with floor-dust kicks where they land.
+ * its flight) plunging in from the caster's side of the arena, raining over
+ * the radius with floor-dust kicks where they land. The volley is short
+ * (ARROW_FLIGHT, all of it gone in ARROW_STAGGER steps): it lands with the
+ * hit, so it starts close and high and dives steeply.
  */
-export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side): void {
+export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, ctx: SpellContext = {}): void {
   const w = toWorld(x, y);
+  const struck = towersStruck(ctx, x, y, r);
   // World +z is the player's half; the volley flies in from the caster's side.
   const dir = side === "player" ? 1 : -1;
   const G = 80;
@@ -366,18 +459,21 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side):
     const rr = Math.sqrt(v.rand()) * r * 0.92;
     const tx = w.x + Math.cos(a) * rr;
     const tz = w.z + Math.sin(a) * rr;
-    const sx = tx + ((i % 5) - 2) * 0.55;
-    const sz = tz + dir * (8.5 + (i % 4) * 0.8);
-    const sy = 1.1;
+    const sx = tx + ((i % 5) - 2) * 0.3;
+    const sz = tz + dir * (3.6 + (i % 4) * 0.45);
+    const sy = 3.4;
     const T = ARROW_FLIGHT * (0.92 + v.rand() * 0.16);
-    const delay = i * 0.022;
+    const delay = i * ARROW_STAGGER;
+    // An arrow over a tower's keep stops on its roof (the roof hit shows it).
+    const roof = struck.find((t) => overKeep(t, tx + ARENA_WIDTH / 2, tz + ARENA_HEIGHT / 2));
+    const ty = roof ? roof.deck + 0.05 : 0.05;
     const s = clearSpec(S);
     s.x = sx;
-    s.y = sy;
+    s.y = sy + (roof ? roof.deck : 0);
     s.z = sz;
     s.vx = (tx - sx) / T;
     s.vz = (tz - sz) / T;
-    s.vy = (0.05 - sy + 0.5 * G * T * T) / T;
+    s.vy = (ty - s.y + 0.5 * G * T * T) / T;
     s.gravity = G;
     s.delay = delay;
     s.life = T;
@@ -385,10 +481,10 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side):
     s.size0 = s.size1 = 0.62;
     // A token stretch: turns the sprite along its flight without smearing it.
     s.stretch = 0.004;
-    s.push = 0.2;
+    s.push = roof ? -ROOF_PUSH : 0.2;
     color(s, 0xffffff, 1, 1, 0xffffff, 1, 1);
     v.spawn("alpha", s);
-    v.emitWorld("dust-kick", tx, 0, tz, { delay: delay + T });
+    if (!roof) v.emitWorld("dust-kick", tx, 0, tz, { delay: delay + T });
   }
 }
 
@@ -519,25 +615,43 @@ export function fallback(v: VfxPool, x: number, y: number, r: number, tint = 0xf
 
 /** Run the recipe for a 'spell' event. */
 export function castSpell(v: VfxPool, cardId: CardId, x: number, y: number, side: Side, ctx: SpellContext = {}): void {
+  v.atLeast(SPELL_MIN_PARTICLES, () => castSpellNow(v, cardId, x, y, side, ctx));
+}
+
+/** Whether a spell card (or a spell event) can hurt a tower it reaches. */
+function hurtsTowers(cardId: CardId): boolean {
+  if (cardId === "mega-knight") return true;
+  const card = getCard(cardId);
+  return card.kind === "spell" && card.damage > 0;
+}
+
+function castSpellNow(v: VfxPool, cardId: CardId, x: number, y: number, side: Side, ctx: SpellContext): void {
   const r = spellRadius(cardId, ctx);
   const card = getCard(cardId);
+  // Every crown tower the hit reaches flashes over its roof as it lands (the
+  // Comet's lands later, with its blast).
+  if (cardId !== "comet" && hurtsTowers(cardId)) {
+    const land = cardId === "mega-knight" ? SLAM_LAND : spellLandDelay(cardId);
+    // A Zap landing on a tower lights the roof with its own flat flash instead.
+    const under = cardId === "zap" ? towerUnder(ctx, x, y) : null;
+    for (const t of towersStruck(ctx, x, y, r)) roofHit(v, t, roofTint(cardId), land, t !== under);
+  }
   // The caster's team ring at the true radius (lasting spells keep it up).
   // The Mega Knight's slam is timed from his spawn; the comet rings its
   // own telegraph and impact.
   if (cardId !== "mega-knight" && cardId !== "comet") {
     const lasting = card.kind === "spell" ? Math.max(card.rageSeconds, cardId === "freeze" ? card.stunSeconds : 0) : 0;
-    const land = cardId === "fireball" ? FIREBALL_FALL : cardId === "arrows" ? ARROW_FLIGHT : 0;
-    spellRing(v, x, y, r, side, lasting > 0 ? lasting + 0.3 : SPELL_RING_LIFE, land);
+    spellRing(v, x, y, r, side, lasting > 0 ? lasting + 0.3 : SPELL_RING_LIFE, spellLandDelay(cardId));
   }
   switch (cardId) {
     case "fireball":
-      return fireball(v, x, y, r);
+      return fireball(v, x, y, r, towerUnder(ctx, x, y));
     case "zap":
-      return zap(v, x, y, r);
+      return zap(v, x, y, r, ctx);
     case "freeze":
       return freeze(v, x, y, r, card.kind === "spell" && card.stunSeconds > 0 ? card.stunSeconds : 4);
     case "arrows":
-      return arrows(v, x, y, r, side);
+      return arrows(v, x, y, r, side, ctx);
     case "heal":
       return heal(v, x, y, r);
     case "rage":

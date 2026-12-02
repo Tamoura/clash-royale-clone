@@ -303,6 +303,49 @@ describe("spell recipes", () => {
     expect(h.shakes).toHaveLength(1);
   });
 
+  it("every spell's picture lands within 0.15 s of its cast, as its hit shows (the battle applies it at the cast)", async () => {
+    const { ARROW_FLIGHT, FIREBALL_FALL, SPELL_LAND_MAX, spellLandDelay } = await import("../../spellTiming");
+    expect(FIREBALL_FALL).toBeGreaterThanOrEqual(0.12);
+    expect(FIREBALL_FALL).toBeLessThanOrEqual(SPELL_LAND_MAX);
+    expect(ARROW_FLIGHT).toBeGreaterThanOrEqual(0.12);
+    expect(SPELL_LAND_MAX).toBeLessThanOrEqual(0.15);
+    for (const id of Object.keys(CARDS) as CardId[]) {
+      if (getCard(id).kind !== "spell" || id === "comet") continue; // the Comet's blast is delayed by the battle itself
+      const v = new VfxPool(host());
+      const ring: number[] = [];
+      const lands: number[] = [];
+      const decal = v.decal.bind(v);
+      v.decal = (kind, x, y, r, opts) => {
+        if (kind === "ring") ring.push(opts?.delay ?? 0);
+        decal(kind, x, y, r, opts);
+      };
+      const emit = v.emitWorld.bind(v);
+      v.emitWorld = (preset, x, y, z, opts) => {
+        if (preset === "fire-core" || preset === "dust-kick") lands.push(opts?.delay ?? 0);
+        emit(preset, x, y, z, opts);
+      };
+      castSpell(v, id, 9, 12, "player");
+      // The landing ring marks the moment the picture lands.
+      expect(ring[0], id).toBe(spellLandDelay(id));
+      expect(ring[0], id).toBeLessThanOrEqual(SPELL_LAND_MAX);
+      if (lands.length) {
+        // The first blow lands within the limit; an arrow volley's last drop follows within 0.3 s.
+        expect(Math.min(...lands), id).toBeLessThanOrEqual(SPELL_LAND_MAX);
+        expect(Math.max(...lands), id).toBeLessThanOrEqual(0.3);
+      }
+    }
+    // A King's Salvo shot is a fireball too: it falls as fast.
+    const v = new VfxPool(host());
+    const cores: number[] = [];
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      if (preset === "fire-core") cores.push(opts?.delay ?? 0);
+      emit(preset, x, y, z, opts);
+    };
+    castSpell(v, "fireball", 9, 12, "enemy", { salvo: true });
+    expect(cores).toEqual([FIREBALL_FALL]);
+  });
+
   it("the freeze dome grows in 0.5 s and fades out with the freeze", () => {
     expect(domeGrow(0)).toBeCloseTo(0);
     expect(domeGrow(0.5)).toBeCloseTo(1);
@@ -774,5 +817,299 @@ describe("floor dust per look", () => {
     new THREE.Color(floorDust(ISLAMIC_LOOKS.courtyard)).getHSL(hsl, THREE.SRGBColorSpace);
     expect(hsl.h * 360).toBeGreaterThan(25); // sandy, not lavender
     expect(hsl.h * 360).toBeLessThan(60);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Spells you can see land on towers: bursts over the roof, a thicker Zap and
+// enough pieces on the lowest graphics levels.
+// ---------------------------------------------------------------------------
+
+describe("spell hits on crown towers draw over the roof", () => {
+  /** An enemy side tower at arena (3.5, 6.5): reach 1 tile, deck 2.4 up. */
+  const TOWER = { x: 3.5, y: 6.5, reach: 1, deck: 2.4, top: 3.6, radius: 1.05 };
+
+  interface Emit {
+    preset: string;
+    y: number;
+    delay: number;
+    push?: number;
+  }
+  function record(v: VfxPool): { emits: Emit[]; specs: Array<{ pool: PoolKind; s: ParticleSpec }> } {
+    const emits: Emit[] = [];
+    const specs: Array<{ pool: PoolKind; s: ParticleSpec }> = [];
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      emits.push({ preset, y, delay: opts?.delay ?? 0, push: opts?.push });
+      emit(preset, x, y, z, opts);
+    };
+    const spawn = v.spawn.bind(v);
+    v.spawn = (pool, s) => {
+      specs.push({ pool, s: { ...s } });
+      spawn(pool, s);
+    };
+    return { emits, specs };
+  }
+
+  it("a Fireball cast on a tower lands on its roof: flames, embers and chips burst there, in front of it", async () => {
+    const { ROOF_PUSH } = await import("./roof");
+    const { FIREBALL_FALL } = await import("../../spellTiming");
+    const v = new VfxPool(host());
+    const { emits, specs } = record(v);
+    castSpell(v, "fireball", 3.5, 6.5, "player", { towers: [TOWER] });
+    for (const p of ["fire-core", "embers", "debris"]) {
+      const e = emits.find((m) => m.preset === p)!;
+      expect(e.y, p).toBeGreaterThanOrEqual(TOWER.deck);
+      expect(e.push, p).toBe(ROOF_PUSH);
+      expect(e.delay, p).toBe(FIREBALL_FALL);
+    }
+    // The flash and the short shock ring over the roof, as it lands.
+    const ring = emits.find((m) => m.preset === "roof-ring")!;
+    expect(ring.y).toBeGreaterThan(TOWER.deck);
+    expect(ring.delay).toBe(FIREBALL_FALL);
+    expect(emits.some((m) => m.preset === "flash" && m.y >= TOWER.deck && m.push === ROOF_PUSH)).toBe(true);
+    // Every particle written over the roof is nudged by world units (a negative push).
+    const roof = specs.filter((p) => p.s.y >= TOWER.deck && p.s.delay >= FIREBALL_FALL - 1e-9);
+    expect(roof.length).toBeGreaterThan(10);
+    for (const p of roof) expect(p.s.push).toBe(-ROOF_PUSH);
+    // The comet falls onto the roof, not into the keep.
+    const comet = specs.find((p) => p.pool === "add" && p.s.delay === 0 && p.s.life === FIREBALL_FALL)!;
+    expect(comet.s.y + comet.s.vy * FIREBALL_FALL).toBeGreaterThanOrEqual(TOWER.deck);
+  });
+
+  it("on open ground nothing changes: the burst is on the floor, with no roof flash", () => {
+    const v = new VfxPool(host());
+    const { emits } = record(v);
+    castSpell(v, "fireball", 9, 12, "player", { towers: [TOWER] }); // the tower is out of reach
+    expect(emits.find((m) => m.preset === "fire-core")!.y).toBe(0);
+    expect(emits.some((m) => m.preset === "roof-ring")).toBe(false);
+    const w = new VfxPool(host());
+    const r2 = record(w);
+    castSpell(w, "fireball", 9, 12, "player");
+    expect(r2.emits.map((m) => m.preset)).toEqual(emits.map((m) => m.preset));
+  });
+
+  it("a hit that only reaches a tower flashes over its roof; the burst stays where it was cast", () => {
+    const v = new VfxPool(host());
+    const { emits } = record(v);
+    castSpell(v, "fireball", 3.5, 9.6, "player", { towers: [TOWER] }); // 3.1 tiles away: inside 2.5 + 1
+    expect(emits.find((m) => m.preset === "fire-core")!.y).toBe(0);
+    expect(emits.filter((m) => m.preset === "roof-ring")).toHaveLength(1);
+  });
+
+  it("every spell that hurts towers flashes over a roof it reaches; healing, rage and freeze do not", () => {
+    for (const id of ["fireball", "zap", "arrows", "tornado", "skeleton-barrel"] as CardId[]) {
+      const v = new VfxPool(host());
+      const { emits } = record(v);
+      castSpell(v, id, 3.5, 6.5, "player", { towers: [TOWER] });
+      expect(emits.filter((m) => m.preset === "roof-ring").length, id).toBe(1);
+    }
+    for (const id of ["heal", "rage", "freeze"] as CardId[]) {
+      const v = new VfxPool(host());
+      const { emits } = record(v);
+      castSpell(v, id, 3.5, 6.5, "player", { towers: [TOWER] });
+      expect(emits.some((m) => m.preset === "roof-ring"), id).toBe(false);
+    }
+  });
+
+  it("the roof's shock ring is short and in the spell's colour", async () => {
+    const { ROOF_RING_LIFE } = await import("./roof");
+    const { roofTint, ZAP_FLASH } = await import("./spells");
+    expect(PRESETS["roof-ring"][0].life).toBe(ROOF_RING_LIFE);
+    expect(ROOF_RING_LIFE).toBeLessThanOrEqual(0.35);
+    expect(roofTint("zap")).toBe(ZAP_FLASH);
+    expect(roofTint("fireball")).not.toBe(roofTint("zap"));
+  });
+
+  it("the Comet's blast lifts onto a roof it lands on, and flashes there", async () => {
+    const { cometImpact } = await import("./comet");
+    const { ROOF_PUSH } = await import("./roof");
+    const v = new VfxPool(host());
+    const { emits } = record(v);
+    cometImpact(v, 3.5, 6.5, 2, [TOWER]);
+    expect(emits.find((m) => m.preset === "fire-core")!.y).toBeGreaterThan(TOWER.deck);
+    expect(emits.find((m) => m.preset === "fire-core")!.push).toBe(ROOF_PUSH);
+    expect(emits.some((m) => m.preset === "roof-ring")).toBe(true);
+    const w = new VfxPool(host());
+    const open = record(w);
+    cometImpact(w, 9, 16, 2);
+    expect(open.emits.find((m) => m.preset === "fire-core")!.y).toBeLessThan(1);
+    expect(open.emits.some((m) => m.preset === "roof-ring")).toBe(false);
+  });
+
+  it("the particle shader nudges a negative push by world units, flat roof rings too", () => {
+    const v = new VfxPool(host());
+    const vert = (v.alpha.mesh.material as THREE.ShaderMaterial).vertexShader;
+    expect(vert).toContain("float push = aMisc.w >= 0.0 ? aMisc.w * size : -aMisc.w;");
+    // Both branches (flat and facing the camera) apply it.
+    expect(vert.match(/mv\.z \+= push;/g)).toHaveLength(2);
+    // An emit's push option becomes that negative push on every particle.
+    const got: number[] = [];
+    emitPreset({ spawn: (_k, s) => got.push(s.push), rand: Math.random, scale: () => 1 }, "roof-ring", 0, 3, 0, { push: 2 });
+    emitPreset({ spawn: (_k, s) => got.push(s.push), rand: Math.random, scale: () => 1 }, "embers", 0, 3, 0, { push: 2 });
+    expect(got.every((p) => p === -2)).toBe(true);
+  });
+
+  it("the roof flash and ring are the same from the guest's flipped view (the nudge is toward whichever camera)", async () => {
+    const { setViewSide } = await import("../common");
+    const cast = (): Emit[] => {
+      const v = new VfxPool(host());
+      const { emits } = record(v);
+      castSpell(v, "zap", 3.5, 6.5, "player", { towers: [TOWER] });
+      return emits;
+    };
+    const host1 = cast();
+    setViewSide("enemy");
+    try {
+      expect(cast()).toEqual(host1);
+    } finally {
+      setViewSide("player");
+    }
+  });
+});
+
+describe("a Zap you can see", () => {
+  it("thick, longer-lived bolts and a short blue-white ground flash under the glow limit", async () => {
+    const { MODE_GROUND, MODE_SEGMENT } = await import("../../particles");
+    const { ZAP_FLASH_LIFE, ZAP_LIFE, ZAP_WIDTH_PX } = await import("./spells");
+    const { CELL } = await import("./atlas");
+    expect(ZAP_WIDTH_PX).toBeGreaterThanOrEqual(13);
+    expect(ZAP_LIFE).toBeGreaterThanOrEqual(0.3);
+    const h = host();
+    const v = new VfxPool(h);
+    const cores: ParticleSpec[] = [];
+    const flashes: ParticleSpec[] = [];
+    const spawn = v.spawn.bind(v);
+    v.spawn = (pool, s) => {
+      if (pool === "add" && s.mode === MODE_SEGMENT && s.b0 > s.r0 * 1.3) cores.push({ ...s });
+      if (s.mode === MODE_GROUND && s.cell === CELL.SOFT && s.life === ZAP_FLASH_LIFE) flashes.push({ ...s, pool } as ParticleSpec & { pool: string });
+      spawn(pool, s);
+    };
+    castSpell(v, "zap", 9, 12, "player");
+    const wpp = v.worldPerPixel();
+    expect(Math.max(...cores.map((s) => s.size0))).toBeGreaterThanOrEqual(ZAP_WIDTH_PX * wpp - 1e-9);
+    expect(Math.max(...cores.map((s) => s.life))).toBe(ZAP_LIFE);
+    // The ground flash: blue-white (blue over red), short, laid over the floor
+    // (normal blending: it tints a pale floor blue, never adds up to white),
+    // and under the bloom threshold.
+    expect(flashes).toHaveLength(1);
+    const f = flashes[0] as ParticleSpec & { pool: string };
+    expect(f.pool).toBe("alpha");
+    expect(f.a0).toBeLessThan(1);
+    expect(f.life).toBe(ZAP_FLASH_LIFE);
+    expect(f.life).toBeLessThanOrEqual(0.2);
+    expect(f.b0).toBeGreaterThan(f.r0);
+    expect(0.2126 * f.r0 + 0.7152 * f.g0 + 0.0722 * f.b0).toBeLessThan(0.9);
+  });
+
+  it("on a tower the bolts strike its roof, in front of it", async () => {
+    const { MODE_SEGMENT } = await import("../../particles");
+    const { ROOF_PUSH } = await import("./roof");
+    const v = new VfxPool(host());
+    const segs: ParticleSpec[] = [];
+    const spawn = v.spawn.bind(v);
+    v.spawn = (pool, s) => {
+      if (s.mode === MODE_SEGMENT) segs.push({ ...s });
+      spawn(pool, s);
+    };
+    const king = { x: 9, y: 2.5, reach: 1.3, deck: 3, top: 4.4, radius: 1.41 };
+    castSpell(v, "zap", 9, 2.5, "player", { towers: [king] });
+    // The middle strike (and the re-strike) end on the deck, nudged past the keep.
+    const onRoof = segs.filter((s) => s.push === -ROOF_PUSH);
+    expect(onRoof.length).toBeGreaterThan(10);
+    for (const s of onRoof) expect(s.y - Math.abs(s.vy) / 2).toBeGreaterThanOrEqual(king.deck - 1e-6);
+  });
+
+  it("over a roof it lays one flat blue-white flash, never a stack of glows that adds up to white", async () => {
+    const { MODE_GROUND } = await import("../../particles");
+    const { ZAP_FLASH_LIFE } = await import("./spells");
+    const king = { x: 9, y: 2.5, reach: 1.3, deck: 3, top: 4.4, radius: 1.41 };
+    const glows = (x: number, y: number): { billboard: number; flat: ParticleSpec[] } => {
+      const v = new VfxPool(host());
+      let billboard = 0;
+      const flat: ParticleSpec[] = [];
+      const emit = v.emitWorld.bind(v);
+      v.emitWorld = (preset, wx, wy, wz, opts) => {
+        if (preset === "flash" && wy >= king.deck) billboard++;
+        emit(preset, wx, wy, wz, opts);
+      };
+      const spawn = v.spawn.bind(v);
+      v.spawn = (pool, s) => {
+        if (s.mode === MODE_GROUND && s.life === ZAP_FLASH_LIFE && s.y >= king.deck) flat.push({ ...s });
+        spawn(pool, s);
+      };
+      castSpell(v, "zap", x, y, "player", { towers: [king] });
+      return { billboard, flat };
+    };
+    const on = glows(9, 2.5);
+    expect(on.billboard).toBe(0);
+    expect(on.flat).toHaveLength(1);
+    expect(0.2126 * on.flat[0].r0 + 0.7152 * on.flat[0].g0 + 0.0722 * on.flat[0].b0).toBeLessThan(0.9);
+    // A Zap that only reaches the tower still flashes over its roof (the roof hit's glow).
+    const near = glows(9, 5.6);
+    expect(near.billboard).toBe(1);
+    expect(near.flat).toHaveLength(0);
+  });
+});
+
+describe("spell hits keep their pieces on the lowest graphics levels", () => {
+  function count(scale: number, id: CardId): number {
+    q.scale = scale;
+    const v = new VfxPool(host());
+    let n = 0;
+    const spawn = v.spawn.bind(v);
+    v.spawn = (pool, s) => {
+      n++;
+      spawn(pool, s);
+    };
+    castSpell(v, id, 9, 12, "player");
+    return n;
+  }
+
+  it("at half and a third of the particles, a spell still draws three quarters of its pieces or more", async () => {
+    const { SPELL_MIN_PARTICLES } = await import("./spells");
+    expect(SPELL_MIN_PARTICLES).toBeGreaterThanOrEqual(0.75);
+    for (const id of ["fireball", "zap", "arrows", "tornado", "freeze"] as CardId[]) {
+      const full = count(1, id);
+      for (const scale of [0.5, 0.35]) expect(count(scale, id), `${id} at ${scale}`).toBeGreaterThanOrEqual(Math.floor(full * 0.7));
+    }
+  });
+
+  it("everything else still thins out, and the floor lifts again once the spell is drawn", () => {
+    q.scale = 0.35;
+    const v = new VfxPool(host());
+    castSpell(v, "fireball", 9, 12, "player");
+    expect(v.scale()).toBe(0.35);
+    const got: number[] = [];
+    v.atLeast(0.75, () => got.push(v.scale()));
+    expect(got).toEqual([0.75]);
+    expect(v.scale()).toBe(0.35);
+  });
+});
+
+describe("which towers a spell reaches", () => {
+  it("the battle's own test: the other side's crown towers within the radius plus the tower's, with their roofs", async () => {
+    const { towerHits } = await import("./effects");
+    const e = (id: number, kind: string, side: string, x: number, y: number, radius: number) => ({ id, kind, side, x, y, radius, hp: 2000 });
+    const entities = [
+      e(1, "princess-tower", "enemy", 3.5, 6.5, 1),
+      e(2, "king-tower", "enemy", 9, 2.5, 1.3),
+      e(3, "princess-tower", "player", 3.5, 25.5, 1),
+      e(4, "troop", "enemy", 3.5, 7, 0.5),
+    ];
+    const b = {
+      byId: new Map(entities.map((x) => [x.id, x])),
+      towerRoofOf: (id: number) => (id === 1 ? { deck: 2.2, top: 3.4, radius: 1.05 } : null),
+    } as unknown as Parameters<typeof towerHits>[0];
+    // A Fireball (2.5) on the side tower reaches it, not the king (6.9 tiles away).
+    expect(towerHits(b, "player", 3.5, 6.5, 2.5)).toEqual([{ x: 3.5, y: 6.5, reach: 1, deck: 2.2, top: 3.4, radius: 1.05 }]);
+    // Arrows (4) between them reach both; the king's roof comes from the fallback when its view is gone.
+    const both = towerHits(b, "player", 6.5, 4.5, 4);
+    expect(both.map((t) => t.x)).toEqual([3.5, 9]);
+    expect(both[1].deck).toBeGreaterThan(2);
+    // Never the caster's own towers, never troops.
+    expect(towerHits(b, "player", 3.5, 25.5, 2.5)).toEqual([]);
+    expect(towerHits(b, "enemy", 3.5, 25.5, 2.5).map((t) => t.y)).toEqual([25.5]);
+    expect(towerHits(b, "player", 3.5, 12, 2.5)).toEqual([]);
   });
 });

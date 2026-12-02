@@ -53,7 +53,10 @@ export interface ParticleSpec {
   /** >0 stretches the quad along its screen-space velocity. */
   stretch: number;
   mode: number;
-  /** Depth nudge toward the camera, in sizes (keeps billboards off the ground). */
+  /**
+   * Depth nudge toward the camera, in sizes (keeps billboards off the
+   * ground); a negative value nudges by that many world units instead.
+   */
   push: number;
 }
 
