@@ -639,7 +639,7 @@ export class Hud {
 
   setSelected(id: CardId | null): void {
     this.selected = id;
-    if (id !== null) this.endHover(null); // a picked card has no rest tip
+    if (id !== null) this.endHover(null); // a pick takes a rest tip away at once
     for (const s of this.slots) {
       s.btn.classList.toggle("selected", id !== null && s.btn.dataset.card === id);
       if (!id) s.btn.classList.remove("dragging");
@@ -914,15 +914,17 @@ export class Hud {
 
   /**
    * A mouse over a hand card: its info once the pointer has rested
-   * HOVER_REST_MS within HOVER_SLOP_PX. Nothing while a card is held, a
-   * button is down, the card was just pressed, the match is over or Card
-   * tips is off; a pointer crossing the hand keeps moving and never gets
-   * one. Once up, it stays while the pointer is on the card.
+   * HOVER_REST_MS within HOVER_SLOP_PX. Nothing on the card that is picked,
+   * while a button is down, on a card just pressed, once the match is over
+   * or with Card tips off; a pointer crossing the hand keeps moving and
+   * never gets one. With a card picked, resting on another card still shows
+   * that one (the box sits off the board), so a child can compare before
+   * placing. Once up, it stays while the pointer is on the card.
    */
   private restHover(btn: HTMLElement, ev: PointerEvent): void {
     if (ev.pointerType !== "mouse") return;
     const id = btn.dataset.card as CardId | undefined;
-    if (!id || ev.buttons > 0 || this.selected !== null || this.pressedOn === btn || !getPrefs().cardTips || this.battle?.result) {
+    if (!id || ev.buttons > 0 || this.selected === id || this.pressedOn === btn || !getPrefs().cardTips || this.battle?.result) {
       this.endHover(null);
       return;
     }
@@ -946,7 +948,7 @@ export class Hud {
       // started the rest over (a pass over the hand on a slow tablet stays a pass).
       requestAnimationFrame(() => {
         const now = btn.dataset.card as CardId | undefined;
-        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected !== null || !this.cardBubble.hidden || this.battle?.result) return;
+        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected === now || !this.cardBubble.hidden || this.battle?.result) return;
         this.showCardBubble(now, btn, "hover");
       });
     }, HOVER_REST_MS);

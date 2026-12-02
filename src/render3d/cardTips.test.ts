@@ -1,8 +1,8 @@
 /**
  * A hand card's info in battle, only when a child asks for it: a mouse that
  * rests on a card, or a finger that holds a card still. Never for a pointer
- * crossing the hand on its way to the board, never while a card is held or
- * dragged, gone at once on a press, a pick or the pointer leaving, and off
+ * crossing the hand on its way to the board, never on the picked card or
+ * during a drag, gone at once on a press, a pick or the pointer leaving, and off
  * altogether with the Settings switch "Card tips". The info is small: the
  * name, the Sparks cost and the card's one line (who it is good against
  * and its numbers stay on the Card info screen).
@@ -220,11 +220,10 @@ describe("the mouse's rest tip on a hand card", () => {
     expect(shown(r)).toBe(false);
   });
 
-  it("goes at once on a press, picks the card as always, and stays away while the card is held", () => {
+  it("goes at once on a press, picks the card as always, and stays away from the picked card", () => {
     const b = createBattle();
     const r = rig(b);
     const id = b.player.hand.cards[1];
-    const other = r.card(b.player.hand.cards[3]);
     const card = r.card(id);
     mouseEnter(card, 150, 780);
     vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
@@ -233,12 +232,43 @@ describe("the mouse's rest tip on a hand card", () => {
     expect(shown(r)).toBe(false);
     mouseUp(card, 150, 780);
     expect(r.held()).toBe(id);
-    // Resting on the picked card, or on another card, shows nothing while one is held.
+    // Resting on the picked card shows nothing.
     mouseMove(card, 151, 780);
     vi.advanceTimersByTime(HOVER_REST_MS * 2);
     expect(shown(r)).toBe(false);
     mouseLeave(card, 200, 780);
-    mouseEnter(other, 260, 780);
+  });
+
+  it("with a card picked, resting on another card shows that card (to compare before placing); the pick stays", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const [a, , c, d] = b.player.hand.cards;
+    const card = r.card(a);
+    mouseEnter(card, 100, 780);
+    mouseDown(card, 100, 780);
+    mouseUp(card, 100, 780);
+    expect(r.held()).toBe(a);
+    mouseLeave(card, 200, 780);
+    const other = r.card(c);
+    mouseEnter(other, 220, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS - 1);
+    expect(shown(r)).toBe(false);
+    vi.advanceTimersByTime(1 + FRAME);
+    expect(shown(r)).toBe(true);
+    expect(r.info().dataset.card).toBe(c);
+    expect(r.held()).toBe(a);
+    // Leaving it takes it away; a pick of another card (a number key) does too.
+    mouseLeave(other, 220, 700);
+    expect(shown(r)).toBe(false);
+    mouseEnter(other, 220, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(true);
+    r.hud.setSelected(d);
+    expect(shown(r)).toBe(false);
+    // Now that card is the picked one: resting on it shows nothing.
+    mouseLeave(other, 220, 700);
+    const picked = r.card(d);
+    mouseEnter(picked, 260, 780);
     vi.advanceTimersByTime(HOVER_REST_MS * 2);
     expect(shown(r)).toBe(false);
   });
