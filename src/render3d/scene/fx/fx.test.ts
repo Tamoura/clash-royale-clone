@@ -981,13 +981,22 @@ describe("a Zap you can see", () => {
     const flashes: ParticleSpec[] = [];
     const spawn = v.spawn.bind(v);
     v.spawn = (pool, s) => {
-      if (pool === "add" && s.mode === MODE_SEGMENT && s.b0 > s.r0 * 1.3) cores.push({ ...s });
+      // The core layer only: added light on the bolt cell (the soft halo
+      // around it is 2.4 times as wide, the dark under-stroke is in "alpha").
+      if (pool === "add" && s.mode === MODE_SEGMENT && s.cell === CELL.BOLT) cores.push({ ...s });
       if (s.mode === MODE_GROUND && s.cell === CELL.SOFT && s.life === ZAP_FLASH_LIFE) flashes.push({ ...s, pool } as ParticleSpec & { pool: string });
       spawn(pool, s);
     };
     castSpell(v, "zap", 9, 12, "player");
     const wpp = v.worldPerPixel();
-    expect(Math.max(...cores.map((s) => s.size0))).toBeGreaterThanOrEqual(ZAP_WIDTH_PX * wpp - 1e-9);
+    // At this framing the floor (0.32 world units) is under 13 px, so the
+    // widest core is the first segment of a main bolt: ZAP_WIDTH_PX, narrowed
+    // by a quarter over the bolt's 8 segments (1 - 0.25 / 8 at the top).
+    expect(0.32 / wpp).toBeLessThan(ZAP_WIDTH_PX);
+    const widestPx = Math.max(...cores.map((s) => s.size0)) / wpp;
+    expect(widestPx).toBeCloseTo(ZAP_WIDTH_PX * (1 - 0.25 / 8), 6);
+    // Every core stays blue (blue well over red): never a pure-white stroke.
+    for (const c of cores) expect(c.b0).toBeGreaterThan(c.r0 * 1.3);
     expect(Math.max(...cores.map((s) => s.life))).toBe(ZAP_LIFE);
     // The ground flash: blue-white (blue over red), short, laid over the floor
     // (normal blending: it tints a pale floor blue, never adds up to white),
@@ -1049,6 +1058,154 @@ describe("a Zap you can see", () => {
     const near = glows(9, 5.6);
     expect(near.billboard).toBe(1);
     expect(near.flat).toHaveLength(0);
+  });
+});
+
+describe("a Zap over a roof never adds up to white with the screen flash", () => {
+  const king = { x: 9, y: 2.5, reach: 1.3, deck: 3, top: 4.4, radius: 1.41 };
+
+  it("the roof's flash, sparks, landing glows, ring and chips wait out the two-frame screen flash; the bolts strike at once", async () => {
+    const { MODE_SEGMENT } = await import("../../particles");
+    const { ROOF_PUSH } = await import("./roof");
+    const { ZAP_ROOF_DELAY, ZAP_SCREEN_FLASH, ZAP_SCREEN_FLASH_FRAMES } = await import("./spells");
+    // Two frames of screen flash at 30 fps or faster end before the roof lights up.
+    expect(ZAP_SCREEN_FLASH_FRAMES).toBe(2);
+    expect(ZAP_ROOF_DELAY).toBeGreaterThanOrEqual(ZAP_SCREEN_FLASH_FRAMES / 30);
+    expect(ZAP_ROOF_DELAY).toBeLessThanOrEqual(0.1);
+    const h = host();
+    const v = new VfxPool(h);
+    const roof: Array<{ pool: PoolKind; s: ParticleSpec }> = [];
+    const emits: Array<{ preset: string; delay: number }> = [];
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      if (y >= king.deck) emits.push({ preset, delay: opts?.delay ?? 0 });
+      emit(preset, x, y, z, opts);
+    };
+    const spawn = v.spawn.bind(v);
+    v.spawn = (pool, s) => {
+      if (s.push === -ROOF_PUSH) roof.push({ pool, s: { ...s } });
+      spawn(pool, s);
+    };
+    castSpell(v, "zap", 9, 2.5, "player", { towers: [king] });
+    v.update(0);
+    // The screen flash is still the same two frames at the same lift.
+    expect(h.flashes[0]).toBeCloseTo(ZAP_SCREEN_FLASH, 6);
+    // Bolt segments strike the roof at once...
+    const early = roof.filter((p) => p.s.delay < ZAP_ROOF_DELAY - 1e-9);
+    expect(early.some((p) => p.s.mode === MODE_SEGMENT && p.s.delay === 0)).toBe(true);
+    // ...and nothing else over the roof shows before the flash has passed.
+    for (const p of early) expect(p.s.mode).toBe(MODE_SEGMENT);
+    expect(roof.some((p) => p.s.mode !== MODE_SEGMENT)).toBe(true);
+    for (const e of emits) expect(e.delay, e.preset).toBeGreaterThanOrEqual(ZAP_ROOF_DELAY);
+    expect(emits.map((e) => e.preset)).toEqual(expect.arrayContaining(["zap-sparks", "roof-ring", "chips"]));
+  });
+
+  it("over a roof each blue core sits on a deeper dark under-stroke", async () => {
+    const { MODE_SEGMENT } = await import("../../particles");
+    const { CELL } = await import("./atlas");
+    const { ROOF_PUSH } = await import("./roof");
+    const { ZAP_ROOF_INK } = await import("./spells");
+    expect(ZAP_ROOF_INK).toBeGreaterThan(0.6);
+    const inks = (towers: (typeof king)[]): { roof: number[]; open: number[] } => {
+      const v = new VfxPool(host());
+      const out = { roof: [] as number[], open: [] as number[] };
+      const spawn = v.spawn.bind(v);
+      v.spawn = (pool, s) => {
+        if (pool === "alpha" && s.mode === MODE_SEGMENT && s.cell === CELL.BOLT) (s.push === -ROOF_PUSH ? out.roof : out.open).push(s.a0);
+        spawn(pool, s);
+      };
+      castSpell(v, "zap", 9, 2.5, "player", { towers });
+      return out;
+    };
+    const on = inks([king]);
+    expect(on.roof.length).toBeGreaterThan(10);
+    for (const a of on.roof) expect(a).toBe(ZAP_ROOF_INK);
+    // Away from any tower the bolt keeps its usual under-stroke.
+    const off = inks([]);
+    expect(off.roof).toHaveLength(0);
+    for (const a of off.open) expect(a).toBe(0.6);
+  });
+});
+
+describe("battle events reach the roof hits", () => {
+  // A stub battle view: two enemy crown towers (by the player's spells) and
+  // their roofs, as Battle3D reads them.
+  function battle() {
+    const e = (id: number, kind: string, side: string, x: number, y: number, radius: number) => ({ id, kind, side, x, y, radius, hp: 2000 });
+    const entities = [e(1, "princess-tower", "enemy", 3.5, 6.5, 1), e(2, "king-tower", "enemy", 9, 2.5, 1.3)];
+    const roofs: Record<number, { deck: number; top: number; radius: number }> = {
+      1: { deck: 2.2, top: 3.4, radius: 1.05 },
+      2: { deck: 3.0, top: 4.4, radius: 1.41 },
+    };
+    const v = new VfxPool(host());
+    const emits: Array<{ preset: string; y: number; push?: number }> = [];
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      emits.push({ preset, y, push: opts?.push });
+      emit(preset, x, y, z, opts);
+    };
+    const b = {
+      fx: v,
+      byId: new Map(entities.map((x) => [x.id, x])),
+      towerRoofOf: (id: number) => roofs[id] ?? null,
+      hitStop: { punch: () => undefined },
+      shakeCtl: { add: () => undefined },
+    };
+    return { b, v, emits };
+  }
+
+  it("a 'spell' event cast on an enemy tower flashes its ring over that tower's roof, nudged toward the camera", async () => {
+    const { fxOnEvent, initFx } = await import("./effects");
+    const { ROOF_PUSH } = await import("./roof");
+    // Played through the pool the way the battle does (initFx installs it and its flush).
+    for (const cardId of ["fireball", "arrows", "zap"] as CardId[]) {
+      const h = host();
+      const { b, emits } = battle();
+      const full = Object.assign(b, { scene: h.scene, camera: h.camera, container: h.container });
+      const v = initFx(full as unknown as Parameters<typeof initFx>[0]);
+      const emit = v.emitWorld.bind(v);
+      v.emitWorld = (preset, x, y, z, opts) => {
+        emits.push({ preset, y, push: opts?.push });
+        emit(preset, x, y, z, opts);
+      };
+      fxOnEvent(full as unknown as Parameters<typeof fxOnEvent>[0], { type: "spell", side: "player", cardId, x: 3.5, y: 6.5 });
+      // The cast waits until the frame's events are all in; the pool's next update plays it.
+      expect(emits.some((m) => m.preset === "roof-ring"), cardId).toBe(false);
+      v.update(0);
+      const ring = emits.filter((m) => m.preset === "roof-ring");
+      expect(ring.length, cardId).toBeGreaterThanOrEqual(1);
+      expect(ring[0].y, cardId).toBeGreaterThan(2.2);
+      expect(ring[0].push, cardId).toBe(ROOF_PUSH);
+    }
+  });
+
+  it("a spell on the player's own side never rings an enemy roof", async () => {
+    const { fxOnEvent, initFx } = await import("./effects");
+    const h = host();
+    const { b, emits } = battle();
+    const full = Object.assign(b, { scene: h.scene, camera: h.camera, container: h.container });
+    const v = initFx(full as unknown as Parameters<typeof initFx>[0]);
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      emits.push({ preset, y, push: opts?.push });
+      emit(preset, x, y, z, opts);
+    };
+    // Cast by the enemy on its own towers' spot: they are its own, so no roof hit.
+    fxOnEvent(full as unknown as Parameters<typeof fxOnEvent>[0], { type: "spell", side: "enemy", cardId: "fireball", x: 3.5, y: 6.5 });
+    v.update(0);
+    expect(emits.some((m) => m.preset === "roof-ring")).toBe(false);
+  });
+
+  it("the Comet's 'spell-land' event on a tower bursts and rings over its roof", async () => {
+    const { fxOnEvent } = await import("./effects");
+    const { ROOF_PUSH } = await import("./roof");
+    const { b, emits } = battle();
+    fxOnEvent(b as unknown as Parameters<typeof fxOnEvent>[0], { type: "spell-land", side: "player", cardId: "comet", x: 9, y: 2.5 });
+    const ring = emits.filter((m) => m.preset === "roof-ring");
+    expect(ring.length).toBeGreaterThanOrEqual(1);
+    expect(ring[0].y).toBeGreaterThan(3.0);
+    expect(ring[0].push).toBe(ROOF_PUSH);
+    expect(emits.find((m) => m.preset === "fire-core")!.push).toBe(ROOF_PUSH);
   });
 });
 

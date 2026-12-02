@@ -243,6 +243,18 @@ export const ZAP_FORK_LIFE = 0.26;
 export const ZAP_FLASH = 0xa9dcff;
 export const ZAP_FLASH_ALPHA = 0.7;
 export const ZAP_FLASH_LIFE = 0.16;
+/** The Zap's full-screen flash: two rendered frames at this lift (under the flash cap). */
+export const ZAP_SCREEN_FLASH = 0.22;
+export const ZAP_SCREEN_FLASH_FRAMES = 2;
+/**
+ * Seconds a Zap's light over a crown tower's roof (its flat flash, its
+ * sparks, the roof hit's flash and ring) waits: past the two-frame screen
+ * flash at 30 fps or faster, so the two never add up to a white spark on a
+ * pale roof or a white dome. The bolts still strike at once.
+ */
+export const ZAP_ROOF_DELAY = 0.07;
+/** The bolt's dark under-stroke over a roof (0.6 elsewhere). */
+export const ZAP_ROOF_INK = 0.85;
 
 /**
  * One jagged lightning path from the sky to (gx, gz), plus forks, kept
@@ -304,7 +316,9 @@ function bolt(
       const sz = width * wMul * (layer === 0 ? 1 : layer === 1 ? 2.4 : 1.9);
       s.size0 = s.size1 = sz;
       if (layer === 2) {
-        color(s, 0x0b1838, 1, 0.6, 0x0b1838, 1, 0);
+        // Over a pale roof the under-stroke is deeper, so the blue core never
+        // adds up to white while the screen flash is up.
+        color(s, 0x0b1838, 1, push ? ZAP_ROOF_INK : 0.6, 0x0b1838, 1, 0);
         v.spawn("alpha", s);
         continue;
       }
@@ -344,13 +358,14 @@ function bolt(
     py = ny;
     pz = N.z;
   }
-  // A blue glow where it lands (under the threshold: a halo, not a core).
+  // A blue glow where it lands (under the threshold: a halo, not a core);
+  // on a roof it waits out the screen flash, like the roof's own flash.
   const s = clearSpec(S);
   s.x = gx;
   s.y = base + 0.25;
   s.z = gz;
   s.life = 0.24;
-  s.delay = delay;
+  s.delay = push ? Math.max(delay, ZAP_ROOF_DELAY) : delay;
   s.size0 = 0.95;
   s.size1 = 0.5;
   s.cell = CELL.SOFT;
@@ -363,13 +378,14 @@ function bolt(
  * A Zap's short blue-white flash, flat on the ground (or a roof, nudged in
  * front of the tower), gone in ZAP_FLASH_LIFE.
  */
-export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: number, push = 0): void {
+export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: number, push = 0, delay = 0): void {
   const s = clearSpec(S);
   s.x = wx;
   s.y = wy + 0.08;
   s.z = wz;
   s.mode = MODE_GROUND;
   s.life = ZAP_FLASH_LIFE;
+  s.delay = delay;
   s.size0 = r * 1.7;
   s.size1 = r * 2.1;
   s.cell = CELL.SOFT;
@@ -404,11 +420,12 @@ export function zap(v: VfxPool, x: number, y: number, r: number, ctx: SpellConte
   bolt(v, rnd, w.x, w.z, width * 0.8, 0.11, w.x, w.z, r, roofs);
   const on = towerUnder(ctx, x, y);
   zapFlash(v, w.x, 0, w.z, r);
-  if (on) zapFlash(v, toWorld(on.x, on.y).x, on.deck, toWorld(on.x, on.y).z, Math.min(r, on.radius * 1.2), ROOF_PUSH);
+  // Over a roof, its flash and sparks wait out the screen flash (ZAP_ROOF_DELAY).
+  if (on) zapFlash(v, toWorld(on.x, on.y).x, on.deck, toWorld(on.x, on.y).z, Math.min(r, on.radius * 1.2), ROOF_PUSH, ZAP_ROOF_DELAY);
   v.emitWorld("zap-ring", w.x, 0, w.z, { radius: r });
-  v.emitWorld("zap-sparks", w.x, on ? on.deck : 0, w.z, { radius: r / 2, push: on ? ROOF_PUSH : undefined });
+  v.emitWorld("zap-sparks", w.x, on ? on.deck : 0, w.z, { radius: r / 2, push: on ? ROOF_PUSH : undefined, delay: on ? ZAP_ROOF_DELAY : 0 });
   v.decal("crack", x, y, r * 0.55, { life: 3.5, alpha: 0.7 });
-  v.flash(0.22, 2);
+  v.flash(ZAP_SCREEN_FLASH, ZAP_SCREEN_FLASH_FRAMES);
   v.shake(0.15);
 }
 
@@ -631,7 +648,8 @@ function castSpellNow(v: VfxPool, cardId: CardId, x: number, y: number, side: Si
   // Every crown tower the hit reaches flashes over its roof as it lands (the
   // Comet's lands later, with its blast).
   if (cardId !== "comet" && hurtsTowers(cardId)) {
-    const land = cardId === "mega-knight" ? SLAM_LAND : spellLandDelay(cardId);
+    // (A Zap's light over a roof waits out its screen flash.)
+    const land = cardId === "mega-knight" ? SLAM_LAND : cardId === "zap" ? ZAP_ROOF_DELAY : spellLandDelay(cardId);
     // A Zap landing on a tower lights the roof with its own flat flash instead.
     const under = cardId === "zap" ? towerUnder(ctx, x, y) : null;
     for (const t of towersStruck(ctx, x, y, r)) roofHit(v, t, roofTint(cardId), land, t !== under);
