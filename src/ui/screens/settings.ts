@@ -216,6 +216,7 @@ function creditsGroup(): HTMLElement {
   const items: [string, string][] = [
     ["Lilita One font: SIL Open Font License 1.1", "خط Lilita One: رخصة SIL للخطوط المفتوحة 1.1"],
     ["Baloo Bhaijaan 2 font: SIL Open Font License 1.1", "خط Baloo Bhaijaan 2: رخصة SIL للخطوط المفتوحة 1.1"],
+    ["Atkinson Hyperlegible font: SIL Open Font License 1.1", "خط Atkinson Hyperlegible: رخصة SIL للخطوط المفتوحة 1.1"],
     ["three.js 3D engine: MIT License", "محرك three.js ثلاثي الأبعاد: رخصة MIT"],
     [
       "All art, characters, icons, music and sounds are original or procedural.",

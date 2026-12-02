@@ -154,7 +154,7 @@ first. Nothing is sent to any server. See [docs/deploy-multiplayer.md](docs/depl
 - **Everything else is procedural**: towers, ground, river and bridges, the
   tournament court and its crowd, creatures, mounts, card buildings and every
   effect are built in code (`src/render3d/`).
-- **Fonts**: Lilita One and Baloo Bhaijaan 2 (SIL OFL 1.1), from `@fontsource`.
+- **Fonts**: Lilita One and Baloo Bhaijaan 2 (SIL OFL 1.1) for headings, Atkinson Hyperlegible and a lighter Baloo Bhaijaan 2 (SIL OFL 1.1) for sentences, from `@fontsource`.
 - **Libraries**: three.js and its meshopt decoder (MIT); `ws` for the relay (MIT).
 - The full list, with versions and hashes, is in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Every folder under

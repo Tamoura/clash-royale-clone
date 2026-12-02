@@ -1,0 +1,73 @@
+/* ============================================================
+   Reading fonts (S24), imported by src/main.ts after the tokens.
+
+   Sentences (coach tips, card descriptions, sheets, challenge lines,
+   help lines under the settings) are set in a plain reading font with
+   large, open letters; the chunky fonts stay for headings, names,
+   numbers and buttons.
+   - Classic: Atkinson Hyperlegible (regular), a font made so similar
+     letters never look alike (b d p q, I l 1, O 0).
+   - Golden Age: a lighter weight (500) of the Arabic font the game
+     already uses, Baloo Bhaijaan 2, under a family name of its own
+     ("Baloo Bhaijaan 2 Read") so the headings keep their heavy 700/800.
+
+   Both ship with the game (woff2 only, from the @fontsource packages;
+   the build copies them into assets/, and the service worker precaches
+   every file there), so nothing is fetched from outside and the game
+   reads the same offline. SIL Open Font License 1.1: THIRD_PARTY_NOTICES.md.
+   Each face only loads when a page shows its letters (unicode-range).
+   ============================================================ */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo Bhaijaan 2 Read";
+  font-style: normal;
+  font-display: swap;
+  /* The 500 weight, named as this family's regular. */
+  font-weight: 400;
+  src: url("@fontsource/baloo-bhaijaan-2/files/baloo-bhaijaan-2-arabic-500-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E,
+    U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+:root {
+  --cr-font-read: "Atkinson Hyperlegible", "Baloo Bhaijaan 2 Read", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+}
+:root[data-edition="arabic"] {
+  --cr-font-read: "Baloo Bhaijaan 2 Read", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Tahoma,
+    sans-serif;
+}
+
+/* ── What reads as a sentence ──
+   Every paragraph (coach tips, card descriptions, sheet text, hints, the
+   tutorial coach, the new cards sheet, card info's lines), plus the few
+   sentences that are not paragraphs. :where() keeps this weak, so a rule
+   that sets its own font (the problem report's plain text) still wins. */
+:where(p),
+:where(.res-tip),
+:where(.tut-coach-hint),
+:where(.challenge-blurb),
+:where(.rw-card__later),
+:where(.v2-set-how) {
+  font-family: var(--cr-font-read);
+  font-weight: 400;
+}
+
+/* ── What stays chunky inside or among them ──
+   A bold lead-in ("Coach tip") is a label; a banner is a moment, not a
+   sentence; the deck summary is numbers. */
+:where(p, .res-tip, .tut-coach-hint, .challenge-blurb, .rw-card__later) b,
+:where(p, .res-tip, .tut-coach-hint, .challenge-blurb, .rw-card__later) strong,
+:where(.ui-tier-banner__text),
+:where(.v2-deck-summary) {
+  font-family: var(--cr-font);
+}

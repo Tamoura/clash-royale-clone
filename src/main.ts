@@ -7,6 +7,9 @@ import "@fontsource/lilita-one/400.css";
 // Arabic subset only, so the classic edition never downloads it.
 import "@fontsource/baloo-bhaijaan-2/arabic-700.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-800.css";
+// Sentences read in a plain font (S24): Atkinson Hyperlegible in Classic, a
+// lighter Baloo Bhaijaan 2 in the Golden Age (styles/reading.css).
+import "./ui/styles/reading.css";
 import "./ui/style.css";
 import "./ui/styles/numbers.css";
 import { icon } from "./ui/icons";
