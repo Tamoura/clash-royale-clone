@@ -306,8 +306,12 @@ describe("the hint on the battle screen", () => {
     expect(wide).toMatch(/top: auto/);
     expect(wide).toMatch(/max-width: 100%/);
     expect(wide).not.toMatch(/right: calc\(100%/);
-    // With no room above (a short landscape phone), inside the panel's top.
+    // With no room above (a short landscape phone), inside the panel's top, saying only what to do
+    // (the full bar beside it says why), and still reading out why.
     expect(rule(':root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"]')).toMatch(/top: \d+px/);
+    const why = rule(':root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"] .sh-why');
+    expect(why).toMatch(/clip-path: inset\(50%\)/);
+    expect(why).not.toMatch(/display: none/);
   });
 
   it("a card you can't afford shows a spark and the missing number, never a plus", () => {

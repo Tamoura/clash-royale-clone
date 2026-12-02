@@ -1625,6 +1625,18 @@
   top: 6px;
   bottom: auto;
   max-width: calc(100% - 12px);
+  padding: 5px 10px;
+  font-size: var(--fs-sm);
+}
+/* Inside the panel only what to do shows ("Play a card!"), beside the full
+   bar that says why; "Sparks full!" is still read out. */
+:root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"] .sh-why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 :root[data-layout="wide"] #hud.v2 .sparks-hint.pop {
   animation: none;
