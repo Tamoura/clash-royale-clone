@@ -1435,6 +1435,9 @@
 }
 .v2-set-row--slider .v2-set-label { flex: 0 0 auto; width: 40%; }
 .v2-set-label .ui-icon { width: 24px; height: 24px; }
+/* A switch's short line under its label: how to use it (Card tips). */
+.v2-set-words { display: flex; flex-direction: column; min-width: 0; }
+.v2-set-how { color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .v2-set-value { min-width: 48px; color: var(--on-surface-dim); font-size: var(--fs-sm); text-align: end; }
 .v2-set-preview { margin-inline-start: auto; }
 .v2-team-swatch { display: inline-flex; gap: 4px; }

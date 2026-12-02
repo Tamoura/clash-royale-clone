@@ -74,4 +74,31 @@ describe("the Settings switch 'Card tips'", () => {
     sw.click();
     expect(prefs.getPrefs().cardTips).toBe(true);
   });
+
+  it("says under it how to get a tip (a hold, or the mouse resting), read out with the switch, in both editions", async () => {
+    const { longestSentence, WORDS_PER_LINE } = await import("../wordCount");
+    const howFor = async (): Promise<{ text: string; described: string | null; id: string }> => {
+      const { buildSettings } = await import("./settings");
+      const root = buildSettings() as unknown as FakeElement;
+      doc.body.appendChild(root);
+      const sw = root.querySelector('.v2-switch[data-pref="cardTips"]')!;
+      const line = sw.parentElement!.querySelector(".v2-set-how")!;
+      expect(line).not.toBeNull();
+      root.remove();
+      return { text: line.textContent, described: sw.getAttribute("aria-describedby"), id: line.id };
+    };
+    const golden = await howFor();
+    expect(golden.text).toBe("اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها.");
+    expect(golden.described).toBe(golden.id);
+    expect(golden.id).not.toBe("");
+    vi.resetModules();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    const classic = await howFor();
+    expect(classic.text).toBe("Hold a card, or rest the mouse there.");
+    for (const t of [golden.text, classic.text]) expect(longestSentence(t)).toBeLessThanOrEqual(WORDS_PER_LINE);
+    // The other switches keep their one-line rows.
+    const { buildSettings } = await import("./settings");
+    const root = buildSettings() as unknown as FakeElement;
+    expect(root.querySelector('.v2-switch[data-pref="sparksHint"]')!.getAttribute("aria-describedby")).toBeNull();
+  });
 });

@@ -34,13 +34,22 @@ function group(title: string): HTMLElement {
   return g;
 }
 
-function rowHead(ic: IconName, label: string): HTMLElement {
+/** A row's icon and label; `how` is a short line under the label, with its own id. */
+function rowHead(ic: IconName, label: string, how?: { text: string; id: string }): HTMLElement {
   const l = document.createElement("span");
   l.className = "v2-set-label";
   l.innerHTML = icon(ic);
   const t = document.createElement("span");
   t.textContent = label;
   l.appendChild(t);
+  if (how) {
+    t.className = "v2-set-words";
+    const line = document.createElement("small");
+    line.className = "v2-set-how";
+    line.id = how.id;
+    line.textContent = how.text;
+    t.appendChild(line);
+  }
   return l;
 }
 
@@ -74,16 +83,21 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 /** The settings an on/off switch can hold. */
 type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips";
 
-/** An on/off switch row (role=switch) bound to a boolean pref. */
-function switchRow(ic: IconName, label: string, key: SwitchPref): HTMLElement {
+/**
+ * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
+ * given, is a short line under the label (read out with the switch).
+ */
+function switchRow(ic: IconName, label: string, key: SwitchPref, how?: string): HTMLElement {
   const row = document.createElement("div");
   row.className = "v2-set-row";
-  row.appendChild(rowHead(ic, label));
+  const howId = `v2-set-how-${key}`;
+  row.appendChild(rowHead(ic, label, how ? { text: how, id: howId } : undefined));
   const sw = document.createElement("button");
   sw.type = "button";
   sw.className = "v2-switch";
   sw.setAttribute("role", "switch");
   sw.setAttribute("aria-label", label);
+  if (how) sw.setAttribute("aria-describedby", howId);
   sw.dataset.pref = key;
   const show = (): void => sw.setAttribute("aria-checked", String(getPrefs()[key]));
   sw.addEventListener("click", () => {
@@ -243,7 +257,15 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   // The "Sparks full! Play a card!" hint in the first battles (on by default).
   feel.appendChild(switchRow("elixir", tr("Sparks full hint", "تلميح امتلاء الشرارات"), "sparksHint"));
   // A hand card's info in battle when a mouse rests on it or a finger holds it (on by default).
-  feel.appendChild(switchRow("info", tr("Card tips", "تلميحات البطاقات"), "cardTips"));
+  // Under it, how to get one: the hold is on purpose (0.8 s), so a child may not find it alone.
+  feel.appendChild(
+    switchRow(
+      "info",
+      tr("Card tips", "تلميحات البطاقات"),
+      "cardTips",
+      tr("Hold a card, or rest the mouse there.", "اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها."),
+    ),
+  );
   feel.appendChild(
     segRow<ReduceMotion>(
       "motion",
