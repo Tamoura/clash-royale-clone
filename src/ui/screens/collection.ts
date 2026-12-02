@@ -9,6 +9,7 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { DECK, getCard, type CardId } from "../../game/cards";
+import { cardTotals } from "../../meta/collection";
 import { cardDisplayName } from "../../render/cardNames";
 import { cardPortrait } from "../../render3d/cardportraits";
 import { countAr, fmtNum } from "../i18n";
@@ -138,7 +139,9 @@ export function buildCollectionGroups(ctx: AppCtx, host: HTMLElement, redraw: ()
 
   const count = document.createElement("span");
   count.className = "v2-count";
-  count.textContent = `${fmtNum(found.length)} / ${fmtNum(found.length + locked.length)}`;
+  // The same total as Profile's "Cards found" (meta/collection.ts cardTotals).
+  const totals = cardTotals(meta.profile.owned);
+  count.textContent = `${fmtNum(totals.found)} / ${fmtNum(totals.total)}`;
   const f = section(tr("Found", "مكتشفة"), count);
   f.el.classList.add("v2-found");
   const fg = document.createElement("div");

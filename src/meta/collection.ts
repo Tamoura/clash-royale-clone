@@ -94,3 +94,17 @@ export function grantOwned(owned: CardId[], id: CardId): CardId[] {
   if (owned.includes(id)) return owned;
   return [...owned, id];
 }
+
+/**
+ * The one card total every screen shows (Profile "Cards found", the Cards
+ * tab's Found count): the cards a player can find, plus the Studio
+ * champion once it is made (it is made, never found, so it does not wait
+ * as a card still to find). `found` counts only real cards in DECK, so a
+ * stray id in an old save never pushes it past `total`.
+ */
+export function cardTotals(owned: readonly CardId[]): { found: number; total: number } {
+  const have = new Set(owned);
+  const found = DECK.filter((id) => have.has(id)).length;
+  const total = DECK.filter((id) => id !== "champion" || have.has(id)).length;
+  return { found, total };
+}
