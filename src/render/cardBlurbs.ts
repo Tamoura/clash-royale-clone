@@ -1,7 +1,7 @@
 /**
  * One kid-sized line per card, plus who it is good against and who to watch
- * out for. The battle's long-press bubble, the desktop hover tip and the
- * card info sheet all read from here.
+ * out for. The battle's card info (a mouse resting on a hand card, a finger
+ * holding one) shows the line; the card info sheet shows all of it.
  *
  * `en` names the Classic edition's cards; `ar` is written for the Golden Age
  * edition and uses its names (see cardNames.ts), so each text matches the
