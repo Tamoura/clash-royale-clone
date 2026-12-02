@@ -14,6 +14,7 @@ import {
   cancelNudge,
   cardAt,
   clearNudge,
+  coachPlace,
   controlsTop,
   newNudge,
   nudgeCopy,
@@ -425,5 +426,19 @@ describe("tutorial: short lines and a Next button", () => {
       b.click();
       expect(advanced).toBe(0);
     });
+  });
+});
+
+describe("where the coach docks", () => {
+  it("at the top while the lesson waits on the child, at the bottom between lessons", () => {
+    expect(coachPlace(true, false, true, false)).toBe("top");
+    expect(coachPlace(false, true, false, false)).toBe("top");
+    expect(coachPlace(false, false, false, false)).toBe("bottom");
+    expect(coachPlace(false, false, false, true)).toBe("bottom"); // a watch step, even on a short phone
+  });
+
+  it("a card to play while the Sparks fill: the bottom on a tall phone, the top on a short one (it covered the towers there)", () => {
+    expect(coachPlace(false, false, true, false)).toBe("bottom");
+    expect(coachPlace(false, false, true, true)).toBe("top");
   });
 });

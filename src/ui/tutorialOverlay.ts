@@ -762,6 +762,20 @@ function coachCopy(step: TutorialStep, b: BattleState, holding: boolean): [strin
   return text;
 }
 
+/** A phone this short (tall layout) has no room for the coach at the bottom while a card is to be played. */
+export const SHORT_SCREEN_H = 640;
+
+/**
+ * Where the coach docks: at the top while the lesson waits on the child (a
+ * held moment, a tap to go on), and at the bottom between lessons so the
+ * enemy towers stay in view. On a short phone, a step with a card to play
+ * docks at the top even while the Sparks fill: at the bottom it covered
+ * your towers, their numbers and the way up from the hand.
+ */
+export function coachPlace(holding: boolean, tap: boolean, acting: boolean, shortPhone: boolean): "top" | "bottom" {
+  return holding || tap || (acting && shortPhone) ? "top" : "bottom";
+}
+
 function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: boolean): void {
   const line = nudgeLine(s.nudge, holding, performance.now());
   const nudging = line !== null;
@@ -769,7 +783,8 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   const tap = step.tapToContinue || (step.id === "king" && b.player.ability === null);
   const index = typeof s.machine.step === "number" ? s.machine.step : TUTORIAL_STEP_COUNT;
   // Free-play steps dock the bubble low so the enemy towers stay in view.
-  const placement = holding || tap ? "top" : "bottom";
+  const shortPhone = document.documentElement.dataset.layout !== "wide" && window.innerHeight <= SHORT_SCREEN_H;
+  const placement = coachPlace(holding, tap, !!step.target?.(b), shortPhone);
   const key = `${en}|${tap}|${index}|${placement}`;
   if (key === s.textKey) return;
   s.textKey = key;
