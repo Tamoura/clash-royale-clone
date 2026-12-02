@@ -103,3 +103,50 @@ describe("the Settings switch 'Card tips'", () => {
     expect(root.querySelector('.v2-switch[data-pref="sparksHint"]')!.getAttribute("aria-describedby")).toBeNull();
   });
 });
+
+describe("the Settings switch 'Left-handed' (S66)", () => {
+  let doc: FakeDocument;
+  beforeEach(() => {
+    vi.resetModules();
+    doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("removeEventListener", () => {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  for (const edition of ["arabic", "normal"] as const) {
+    it(`is a switch in Feel, off by default, says what it does, and turns the tray's mirror on and off (${edition})`, async () => {
+      const mem = new Map<string, string>([["cr-clone-arena-theme", edition]]);
+      vi.stubGlobal("localStorage", {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => void mem.set(k, v),
+        removeItem: (k: string) => void mem.delete(k),
+      });
+      const { longestSentence, WORDS_PER_LINE } = await import("../wordCount");
+      const { buildSettings } = await import("./settings");
+      const prefs = await import("../prefs");
+      const root = buildSettings() as unknown as FakeElement;
+      doc.body.appendChild(root);
+      const sw = root.querySelector('.v2-switch[data-pref="leftHanded"]')!;
+      expect(sw).not.toBeNull();
+      expect(sw.getAttribute("role")).toBe("switch");
+      expect(sw.getAttribute("aria-label")).toBe(edition === "arabic" ? "اللعب باليد اليسرى" : "Left-handed");
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      // In Feel, with the card tips switch.
+      const tips = root.querySelector('.v2-switch[data-pref="cardTips"]')!;
+      expect(sw.parentElement!.parentElement).toBe(tips.parentElement!.parentElement);
+      const how = sw.parentElement!.querySelector(".v2-set-how")!;
+      expect(how.textContent).toBe(edition === "arabic" ? "ينتقل زر الملك إلى اليسار." : "KING moves to the left side.");
+      expect(longestSentence(how.textContent)).toBeLessThanOrEqual(WORDS_PER_LINE);
+      expect(sw.getAttribute("aria-describedby")).toBe(how.id);
+      sw.click();
+      expect(prefs.getPrefs().leftHanded).toBe(true);
+      expect(doc.documentElement.dataset.hand).toBe("left");
+      sw.click();
+      expect(prefs.getPrefs().leftHanded).toBe(false);
+      expect(doc.documentElement.dataset.hand).toBe("right");
+      // A setting of this tablet: never a progress key.
+      expect(mem.get("cr-clone-settings")).toContain('"leftHanded":false');
+    });
+  }
+});

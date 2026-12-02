@@ -81,7 +81,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -266,6 +266,15 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
       tr("Card tips", "تلميحات البطاقات"),
       "cardTips",
       tr("Hold a card or an enemy. Or rest the mouse on a card.", "اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة."),
+    ),
+  );
+  // Left-handed (S66, off by default): the battle tray's mirror, KING under the left thumb.
+  feel.appendChild(
+    switchRow(
+      "hand",
+      tr("Left-handed", "اللعب باليد اليسرى"),
+      "leftHanded",
+      tr("KING moves to the left side.", "ينتقل زر الملك إلى اليسار."),
     ),
   );
   feel.appendChild(

@@ -18,6 +18,9 @@
  *   when a mouse rests on the card or a finger holds it still, and an
  *   enemy's in a solo battle (ui/foeCard.ts), when it is held still or the
  *   first time the computer plays a card the child has never met.
+ * - leftHanded: the battle tray mirrored (S66): KING at the left end, Next
+ *   and the chat bubble at the right; the wide layout's panels swap sides.
+ *   CSS, through data-hand="left" on :root (styles/hud.css).
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
@@ -48,6 +51,8 @@ export interface Prefs {
   sparksHint: boolean;
   /** Card info in battle: a hand card's (a mouse resting on it, a finger holding it) and an enemy's (ui/foeCard.ts). */
   cardTips: boolean;
+  /** The battle tray mirrored for a left hand (KING at the left end). */
+  leftHanded: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -73,6 +78,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   haptics: true,
   sparksHint: true,
   cardTips: true,
+  leftHanded: false,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
@@ -116,6 +122,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     haptics: bool(r.haptics, base.haptics),
     sparksHint: bool(r.sparksHint, base.sparksHint),
     cardTips: bool(r.cardTips, base.cardTips),
+    leftHanded: bool(r.leftHanded, base.leftHanded),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),
@@ -155,6 +162,8 @@ function applyTextScale(p: Prefs): void {
     root?.style.setProperty("--text-scale", String(p.textScale));
     // For layout that changes with bigger text (3 cards a row on a narrow phone).
     if (root) root.dataset.textScale = p.textScale === 1 ? "normal" : p.textScale < 1.25 ? "large" : "larger";
+    // The battle tray's mirror for a left hand (styles/hud.css).
+    if (root) root.dataset.hand = p.leftHanded ? "left" : "right";
   } catch {
     // No DOM (tests, workers): nothing to style.
   }

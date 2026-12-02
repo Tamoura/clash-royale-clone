@@ -940,6 +940,7 @@ export class Hud {
         return box.offsetHeight;
       },
       ARABIC,
+      getPrefs().leftHanded,
     );
     box.style.width = `${Math.round(spot.width)}px`;
     box.classList.toggle("narrow", spot.width < INFO_NARROW_W);

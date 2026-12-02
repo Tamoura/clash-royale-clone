@@ -2199,3 +2199,87 @@
   bottom: auto;
   left: calc(100% + var(--tray-gap));
 }
+
+/* ══ Left-handed (S66): the tray's mirror ══
+   Settings, Feel, "Left-handed" (prefs.leftHanded, data-hand="left" on
+   :root). The tray is left to right in both editions (the battle HUD keeps
+   its physical sides), so the switch means the same in both: KING goes to
+   the left end under the left thumb, Next with the chat bubble to the
+   right end; the hand's four cards keep their order (keys 1-4). In the
+   wide layout the two panels swap sides: the hand (with Next) on the left,
+   the clock, scores, KING and the chat bubble on the right. What hangs off
+   them follows: Next's arrow points into the hand, the chat bubble's tail
+   and its faces turn round, KING's "Charging" bubble opens toward the
+   middle, and the Sparks hint's two ends swap. A card's info box needs
+   nothing: it sits on the side with more room (cardInfoSpot.ts). */
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 {
+  grid-template-columns: var(--kw) auto var(--nw);
+  grid-template-areas: "elixir elixir side" "king hand side";
+}
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .hud-next-arrow {
+  right: auto;
+  left: -9px;
+  transform: translateY(-50%) scaleX(-1);
+}
+:root[data-hand="left"]:not([data-layout="wide"]) .hud-v2 .emote-bar .emote-toggle {
+  border-radius: 10px 10px 3px 10px;
+}
+:root[data-hand="left"]:not([data-layout="wide"]) .hud-v2 .emote-tray {
+  left: auto;
+  right: calc(100% + var(--tray-gap));
+}
+/* KING at the left end: "Charging" opens to the right, toward the hand. */
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .hud-ability-bubble {
+  right: auto;
+  left: -4px;
+}
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .hud-ability-bubble::after {
+  right: auto;
+  left: 20px;
+}
+/* The hint's "start" stays the end by the side column (now the right one). */
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .sparks-hint[data-spot="start"] {
+  left: auto;
+  right: 8px;
+}
+:root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .sparks-hint[data-spot="end"] {
+  right: auto;
+  left: 8px;
+}
+/* Wide: the hand panel on the left... */
+:root[data-hand="left"][data-layout="wide"] #hud.v2 {
+  inset-inline-end: auto;
+  inset-inline-start: max(var(--hug), env(safe-area-inset-left));
+}
+/* ...the clock and scores on the right, at the screen's edge. */
+:root[data-hand="left"][data-layout="wide"] #topbar {
+  inset-inline: auto max(var(--hug), env(safe-area-inset-right));
+  grid-template-columns: 1fr auto minmax(0, auto);
+}
+:root[data-hand="left"][data-layout="wide"] #topbar .clock { grid-column: 3; justify-self: end; }
+:root[data-hand="left"][data-layout="wide"] #topbar .battle-menu { grid-column: 2; }
+:root[data-hand="left"][data-layout="wide"] #topbar .crowns { justify-self: end; }
+/* KING and the chat bubble low in the right panel. */
+:root[data-hand="left"][data-layout="wide"] #hud.v2 .hud-ability {
+  inset-inline: auto calc(max(var(--hug), env(safe-area-inset-right)) + 6px);
+}
+:root[data-hand="left"][data-layout="wide"] #hud.v2 .hud-ability-bubble {
+  left: auto;
+  right: -4px;
+}
+:root[data-hand="left"][data-layout="wide"] #hud.v2 .hud-ability-bubble::after {
+  left: auto;
+  right: 20px;
+}
+:root[data-hand="left"][data-layout="wide"] .hud-v2 .emote-bar {
+  inset-inline-start: auto;
+  inset-inline-end: max(var(--hug), env(safe-area-inset-right));
+  flex-direction: row;
+}
+:root[data-hand="left"][data-layout="wide"] .hud-v2 .emote-bar .emote-toggle {
+  border-radius: 14px 14px 4px 14px;
+}
+:root[data-hand="left"][data-layout="wide"] .sandbox-reset {
+  inset-inline-start: auto;
+  inset-inline-end: max(var(--hug), env(safe-area-inset-right));
+}

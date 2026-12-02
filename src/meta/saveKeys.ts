@@ -132,7 +132,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-settings",
     cls: D,
     shape: "json",
-    note: "settings (prefs.ts): volumes, graphics, text size, the Sparks hint and Card tips switches, the friend-game nickname id; the name and crest travel separately",
+    note: "settings (prefs.ts): volumes, graphics, text size, the Sparks hint, Card tips and Left-handed switches, the friend-game nickname id; the name and crest travel separately",
   },
   {
     key: "cr-clone-relay",
