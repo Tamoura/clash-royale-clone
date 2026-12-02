@@ -185,6 +185,26 @@ export function deathCue(ev: Extract<BattleEvent, { type: "death" }>): FallCue {
  */
 export const KING_FALL = Object.freeze({ secondAt: 0.42, length: 1.75 });
 
+/** Who fired a shot that landed: a troop, or a tower or building. */
+export type LandFamily = "troop" | "tower";
+
+/** A ranged shot reaching its target (src/audio/landings.ts finds them). */
+export interface Landing {
+  x: number;
+  y: number;
+  family: LandFamily;
+}
+
+/** Each family's landings sound at most this often (ms): towers shoot all game, so theirs are sparse. */
+export const LAND_GAP_MS: Readonly<Record<LandFamily, number>> = Object.freeze({ troop: 120, tower: 300 });
+/**
+ * The voice cap: at most this many landing sounds start in any
+ * LAND_WINDOW_SEC, however big the fight (so at most 8 a second).
+ */
+export const LAND_VOICES = 2;
+export const LAND_WINDOW_SEC = 0.25;
+/** One landing sound's length (s). */
+export const LAND_SEC = 0.1;
 
 /** A crown taken by the local side is a triumph; one taken from it is a loss. */
 export function crownCue(winner: Side, localSide: Side): "cheer" | "groan" {
@@ -342,6 +362,8 @@ export class SoundEngine {
   private jingleDelay = 0;
   /** The last deploy event heard (castCue tells a landing move from a real spell by it). */
   private lastDeploy: { cardId: CardId; side: Side; x: number; y: number; at: number } | null = null;
+  /** When the landing sounds of the last LAND_WINDOW_SEC started (audio-clock seconds): the voice cap. */
+  private landing: number[] = [];
 
   constructor(opts: { edition?: Edition } = {}) {
     this.edition = opts.edition ?? (ARABIC ? "arabic" : "classic");
@@ -1613,6 +1635,25 @@ export class SoundEngine {
     this.tone(1319, 0.09, { type: "square", vol: 0.07 });
     this.tone(1976, 0.3, { type: "triangle", vol: 0.1, delay: 0.07 });
     this.noise(0.04, { vol: 0.04, type: "highpass", filterFreq: 6000, delay: 0.07 });
+  }
+
+  /**
+   * A ranged shot lands (landings.ts finds them): a soft "thup". Each family
+   * plays at most every LAND_GAP_MS, and no more than LAND_VOICES start in
+   * any LAND_WINDOW_SEC, so a big fight never turns into a clatter.
+   */
+  onLanding(l: Landing, mySide: Side = this.localSide): void {
+    const ctx = this.ctx;
+    if (!ctx || this.sfxOff()) return;
+    const now = ctx.currentTime;
+    for (let i = this.landing.length - 1; i >= 0; i--) if (now - this.landing[i] >= LAND_WINDOW_SEC) this.landing.splice(i, 1);
+    if (this.landing.length >= LAND_VOICES) return;
+    if (this.throttled(`land-${l.family}`, LAND_GAP_MS[l.family])) return;
+    this.landing.push(now);
+    const tower = l.family === "tower";
+    this.panned(panFor(l.x, mySide), () =>
+      this.noise(LAND_SEC, { vol: tower ? 0.16 : 0.24, type: "bandpass", filterFreq: tower ? 620 : 950, q: 1.2, attack: 0.002 }),
+    );
   }
 
   private jingle(kind: "win" | "lose" | "draw"): void {

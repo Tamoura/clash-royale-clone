@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Side } from "../game/arena";
 import { createBattle, deployCard, type BattleEvent } from "../game/battle";
 import { CARDS, getCard, type CardId } from "../game/cards";
+import { tick } from "../game/sim";
 import { FakeAudioContext, fingerprint, loudestMoment, voiceOf, type Voice } from "./fakeAudio.testkit";
 
 type SoundModule = typeof import("./sound");
@@ -302,9 +303,144 @@ describe("volume settings still apply to every new sound", () => {
         death("king-tower", null),
         death("troop", "balloon"),
       ]);
+      engine.onLanding({ x: 9, y: 20, family: "troop" });
       expect(v, JSON.stringify(settings)).toEqual([]);
       expect(ctx.started.length, JSON.stringify(settings)).toBe(0);
     }
   });
 });
 
+describe("ranged hits land with a soft, capped sound", () => {
+  it("each family lands at most every LAND_GAP_MS, and no more than LAND_VOICES start in a quarter second", async () => {
+    const { engine, ctx, sound } = await engineFor();
+    const played = (family: "troop" | "tower"): boolean => {
+      const n = ctx.started.length;
+      engine.onLanding({ x: 9, y: 20, family }, "player");
+      return ctx.started.length > n;
+    };
+    expect(played("troop")).toBe(true);
+    expect(played("troop")).toBe(false); // the same moment: the gap
+    expect(played("tower")).toBe(true); // the other family
+    ctx.currentTime += sound.LAND_GAP_MS.troop / 1000 + 0.001;
+    expect(played("troop")).toBe(false); // two already in this quarter second: the cap
+    ctx.currentTime += sound.LAND_WINDOW_SEC;
+    expect(played("troop")).toBe(true);
+    // A huge fight: shots landing every 10 ms for 3 s, both families.
+    ctx.currentTime += 1;
+    const starts: number[] = [];
+    for (let i = 0; i < 300; i++) {
+      ctx.currentTime += 0.01;
+      if (played(i % 2 ? "troop" : "tower")) starts.push(ctx.currentTime);
+    }
+    expect(starts.length).toBeGreaterThan(6);
+    expect(starts.length).toBeLessThanOrEqual(Math.ceil(3 / sound.LAND_WINDOW_SEC) * sound.LAND_VOICES);
+    for (let i = sound.LAND_VOICES; i < starts.length; i++) {
+      expect(starts[i] - starts[i - sound.LAND_VOICES]).toBeGreaterThanOrEqual(sound.LAND_WINDOW_SEC - 1e-9);
+    }
+  });
+
+  it("is short, soft and panned where it lands", async () => {
+    const { engine, ctx, sound } = await engineFor();
+    engine.onLanding({ x: 2, y: 20, family: "troop" }, "player");
+    const v = ctx.started.map(voiceOf);
+    expect(v).toHaveLength(1);
+    expect(v[0].end - v[0].start).toBeLessThanOrEqual(sound.LAND_SEC + 0.06);
+    const filter = ctx.started[0].out[0] as unknown as { out: { out: { pan?: { value: number } }[] }[] };
+    expect(filter.out[0].out[0].pan?.value).toBeLessThan(0);
+  });
+});
+
+describe("finding the shots that land (landings.ts)", () => {
+  type Proj = { id: number; targetId: number; x: number; y: number; speed: number; pierce: boolean; sourceKind: string };
+  type Ent = { id: number; x: number; y: number; radius: number };
+  /** One battle, changed in place frame by frame, as the game's is. */
+  const battle = { time: 0, projectiles: [] as Proj[], entities: [] as Ent[] };
+  const state = (time: number, projectiles: Proj[], entities: Ent[]) => Object.assign(battle, { time, projectiles, entities }) as never;
+  const shot = (over: Partial<Proj> = {}): Proj => ({ id: 1, targetId: 9, x: 9, y: 10, speed: 9, pierce: false, sourceKind: "troop", ...over });
+  const target: Ent = { id: 9, x: 9, y: 14, radius: 0.5 };
+
+  it("a shot that reaches its target lands there; one whose target fell first stays silent", async () => {
+    const { LandingWatch } = await import("./landings");
+    const w = new LandingWatch();
+    const s = state(1, [shot()], [target]);
+    expect(w.update(s)).toEqual([]);
+    // 0.4 s later the shot (4 tiles away at 9 tiles a second) has gone: it landed.
+    expect(w.update(state(1.4, [], []))).toEqual([{ x: 9, y: 14, family: "troop" }]);
+    // A shot whose target fell to something else while it was far away fizzles.
+    const w2 = new LandingWatch();
+    w2.update(state(2, [shot()], [target]));
+    expect(w2.update(state(2.05, [], []))).toEqual([]);
+  });
+
+  it("towers' and buildings' shots are the tower family; line shots never land", async () => {
+    const { LandingWatch } = await import("./landings");
+    const w = new LandingWatch();
+    w.update(state(1, [shot({ sourceKind: "princess-tower" }), shot({ id: 2, sourceKind: "building" }), shot({ id: 3, pierce: true })], [target]));
+    const out = w.update(state(2, [], []));
+    expect(out.map((l) => l.family)).toEqual(["tower", "tower"]);
+  });
+
+  it("a new battle starts fresh", async () => {
+    const { LandingWatch } = await import("./landings");
+    const w = new LandingWatch();
+    w.update(state(1, [shot()], [target]));
+    // The next match: a new battle object whose clock starts again.
+    expect(w.update({ time: 5, projectiles: [], entities: [] } as never)).toEqual([]);
+    w.update(state(3, [shot()], [target]));
+    expect(w.update(state(0, [], []))).toEqual([]);
+  });
+
+  it("in a real battle, every tower shot that reaches its giant is heard landing", async () => {
+    const { LandingWatch } = await import("./landings");
+    const b = createBattle();
+    b.enemy.elixir = { amount: 10 };
+    expect(deployCard(b, "enemy", "giant", 3.5, 15)).toBe(true);
+    const w = new LandingWatch();
+    let shots = 0;
+    let landed = 0;
+    let inFlight = 0;
+    for (let i = 0; i < 30 * 25; i++) {
+      tick(b, 1 / 30);
+      for (const e of b.events.splice(0)) if (e.type === "attack" && e.ranged && e.kind !== "troop") shots++;
+      landed += w.update(b).length;
+      inFlight = b.projectiles.filter((p) => p.sourceKind !== "troop").length;
+      if (b.result) break;
+    }
+    expect(shots).toBeGreaterThan(5);
+    // Every shot fired is heard landing, but those still in the air (or
+    // fizzled on a giant that fell just before they arrived).
+    expect(landed).toBeGreaterThanOrEqual(shots - inFlight - 2);
+    expect(landed).toBeLessThanOrEqual(shots);
+  });
+});
+
+describe("the audio wiring hears shots land", () => {
+  it("the frame after a shot reaches its target plays one landing, from the local side's point of view", async () => {
+    vi.stubGlobal("navigator", { vibrate: () => true });
+    vi.stubGlobal("localStorage", undefined);
+    vi.resetModules();
+    const hooks = await import("../app/hooks");
+    const sound = await import("./sound");
+    await import("./wire");
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    const heard: unknown[] = [];
+    engine.onLanding = (l, side) => void heard.push([{ ...l }, side]);
+    const b = {
+      entities: [{ id: 9, side: "player", kind: "troop", hp: 100, x: 9, y: 20, radius: 0.5 }],
+      projectiles: [{ id: 1, targetId: 9, x: 9, y: 17, speed: 9, pierce: false, sourceKind: "troop" }],
+      time: 10,
+      overtime: false,
+      result: null,
+    };
+    hooks.emit("matchStart", { kind: "ladder", battle: b as never, mySide: "enemy", online: true, replay: false });
+    const frame = () => hooks.emit("frame", { dt: 1 / 60, presentDt: 1 / 60, alpha: 1, phase: "playing", battle: b as never });
+    frame();
+    expect(heard).toEqual([]);
+    b.projectiles = [];
+    b.time = 10.4;
+    frame();
+    expect(heard).toEqual([[{ x: 9, y: 20, family: "troop" }, "enemy"]]);
+    frame();
+    expect(heard).toHaveLength(1);
+  });
+});
