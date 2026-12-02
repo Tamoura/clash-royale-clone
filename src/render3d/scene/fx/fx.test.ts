@@ -972,6 +972,7 @@ describe("a Zap you can see", () => {
   it("thick, longer-lived bolts and a short blue-white ground flash under the glow limit", async () => {
     const { MODE_GROUND, MODE_SEGMENT } = await import("../../particles");
     const { ZAP_FLASH_LIFE, ZAP_LIFE, ZAP_WIDTH_PX } = await import("./spells");
+    const { CELL } = await import("./atlas");
     expect(ZAP_WIDTH_PX).toBeGreaterThanOrEqual(13);
     expect(ZAP_LIFE).toBeGreaterThanOrEqual(0.3);
     const h = host();
@@ -981,16 +982,20 @@ describe("a Zap you can see", () => {
     const spawn = v.spawn.bind(v);
     v.spawn = (pool, s) => {
       if (pool === "add" && s.mode === MODE_SEGMENT && s.b0 > s.r0 * 1.3) cores.push({ ...s });
-      if (pool === "add" && s.mode === MODE_GROUND) flashes.push({ ...s });
+      if (s.mode === MODE_GROUND && s.cell === CELL.SOFT && s.life === ZAP_FLASH_LIFE) flashes.push({ ...s, pool } as ParticleSpec & { pool: string });
       spawn(pool, s);
     };
     castSpell(v, "zap", 9, 12, "player");
     const wpp = v.worldPerPixel();
     expect(Math.max(...cores.map((s) => s.size0))).toBeGreaterThanOrEqual(ZAP_WIDTH_PX * wpp - 1e-9);
     expect(Math.max(...cores.map((s) => s.life))).toBe(ZAP_LIFE);
-    // The ground flash: blue-white (blue over red), short, and under the bloom threshold.
+    // The ground flash: blue-white (blue over red), short, laid over the floor
+    // (normal blending: it tints a pale floor blue, never adds up to white),
+    // and under the bloom threshold.
     expect(flashes).toHaveLength(1);
-    const f = flashes[0];
+    const f = flashes[0] as ParticleSpec & { pool: string };
+    expect(f.pool).toBe("alpha");
+    expect(f.a0).toBeLessThan(1);
     expect(f.life).toBe(ZAP_FLASH_LIFE);
     expect(f.life).toBeLessThanOrEqual(0.2);
     expect(f.b0).toBeGreaterThan(f.r0);
@@ -1015,8 +1020,9 @@ describe("a Zap you can see", () => {
     for (const s of onRoof) expect(s.y - Math.abs(s.vy) / 2).toBeGreaterThanOrEqual(king.deck - 1e-6);
   });
 
-  it("over a roof it lights one flat blue-white flash, never a stack of glows that adds up to white", async () => {
+  it("over a roof it lays one flat blue-white flash, never a stack of glows that adds up to white", async () => {
     const { MODE_GROUND } = await import("../../particles");
+    const { ZAP_FLASH_LIFE } = await import("./spells");
     const king = { x: 9, y: 2.5, reach: 1.3, deck: 3, top: 4.4, radius: 1.41 };
     const glows = (x: number, y: number): { billboard: number; flat: ParticleSpec[] } => {
       const v = new VfxPool(host());
@@ -1029,7 +1035,7 @@ describe("a Zap you can see", () => {
       };
       const spawn = v.spawn.bind(v);
       v.spawn = (pool, s) => {
-        if (pool === "add" && s.mode === MODE_GROUND && s.y >= king.deck) flat.push({ ...s });
+        if (s.mode === MODE_GROUND && s.life === ZAP_FLASH_LIFE && s.y >= king.deck) flat.push({ ...s });
         spawn(pool, s);
       };
       castSpell(v, "zap", x, y, "player", { towers: [king] });

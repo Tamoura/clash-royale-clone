@@ -237,10 +237,11 @@ export const ZAP_LIFE = 0.34;
 export const ZAP_FORK_LIFE = 0.26;
 /**
  * The short flash a Zap leaves on the ground (or a roof): a blue-white
- * glow under the bloom threshold, never a white screen.
+ * wash laid over it (normal blending, so it tints a pale floor or a white
+ * dome blue instead of adding up to white), under the bloom threshold.
  */
-export const ZAP_FLASH = 0xbfe6ff;
-export const ZAP_FLASH_HDR = 0.7;
+export const ZAP_FLASH = 0xa9dcff;
+export const ZAP_FLASH_ALPHA = 0.7;
 export const ZAP_FLASH_LIFE = 0.16;
 
 /**
@@ -360,8 +361,7 @@ function bolt(
 
 /**
  * A Zap's short blue-white flash, flat on the ground (or a roof, nudged in
- * front of the tower): additive but under the bloom threshold, gone in
- * ZAP_FLASH_LIFE.
+ * front of the tower), gone in ZAP_FLASH_LIFE.
  */
 export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: number, push = 0): void {
   const s = clearSpec(S);
@@ -374,8 +374,8 @@ export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: numb
   s.size1 = r * 2.1;
   s.cell = CELL.SOFT;
   s.push = push > 0 ? -push : 0;
-  color(s, ZAP_FLASH, ZAP_FLASH_HDR, 0.85, ZAP_FLASH, ZAP_FLASH_HDR * 0.6, 0);
-  v.spawn("add", s);
+  color(s, ZAP_FLASH, 1, ZAP_FLASH_ALPHA, ZAP_FLASH, 1, 0);
+  v.spawn("alpha", s);
 }
 
 /**
