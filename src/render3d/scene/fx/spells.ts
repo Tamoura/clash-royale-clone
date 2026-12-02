@@ -16,20 +16,19 @@ import { CELL, SMOKE_CELLS } from "./atlas";
 import type { VfxPool } from "./pool";
 import { cometCast } from "./comet";
 import { RIBBON_LINGER, RIBBON_SPACING } from "./presets";
+import { ARROW_FLIGHT, ARROW_STAGGER, FIREBALL_FALL, spellLandDelay } from "../../spellTiming";
 import * as THREE from "three";
+
+export { ARROW_FLIGHT, FIREBALL_FALL } from "../../spellTiming";
 
 /** battle.ts deployCard: the Electro Wizard lands with a zap of this radius. */
 export const EWIZ_ZAP_RADIUS = 2.5;
 /** battle.ts deployCard: the Mega Knight's landing slam radius. */
 export const MEGA_SLAM_RADIUS = 3;
-/** Seconds the fireball takes to fall before it bursts. */
-export const FIREBALL_FALL = 0.32;
 /** The falling comet's orange glow stays at the bloom threshold's edge (a halo, not a core). */
 export const COMET_GLOW_HDR = 1;
 /** The comet's small hot core: the one part over the threshold. */
 export const COMET_CORE_HDR = 1.8;
-/** Seconds an arrow volley flies. */
-export const ARROW_FLIGHT = 0.55;
 /** Seconds a Mega Knight drop takes to land (matches the spawn hop). */
 export const SLAM_LAND = 0.26;
 
@@ -86,6 +85,9 @@ export function spellRing(v: VfxPool, x: number, y: number, r: number, side: Sid
   v.decal("ring", x, y, r, { color: fxTeamColor(side), r0: r * 0.9, grow: 0.16, life, delay, alpha: 0.92 });
 }
 
+/** Where the fireball's fall starts (world units up). */
+export const FIREBALL_TOP = 6.5;
+
 /**
  * Fireball: a comet falls (a hot core above the bloom threshold inside a
  * pinwheel of three toon flame petals, shedding a smoke ribbon), then toon
@@ -95,9 +97,11 @@ export function spellRing(v: VfxPool, x: number, y: number, r: number, side: Sid
 export function fireball(v: VfxPool, x: number, y: number, r: number): void {
   const w = toWorld(x, y);
   const k = r / 2.5; // a Salvo shot is a smaller blast
-  const sx = w.x + 1.5 * k;
-  const sy = 8;
-  const sz = w.z - 4 * k;
+  // A short fall (FIREBALL_FALL) from a little lower and nearer than it
+  // was, so the comet still reads as it streaks in and bursts with the hit.
+  const sx = w.x + 1.2 * k;
+  const sy = FIREBALL_TOP;
+  const sz = w.z - 3.2 * k;
   const vx = (w.x - sx) / FIREBALL_FALL;
   const vy = (0.35 - sy) / FIREBALL_FALL;
   const vz = (w.z - sz) / FIREBALL_FALL;
@@ -352,8 +356,10 @@ export function freeze(v: VfxPool, x: number, y: number, r: number, seconds: num
 
 /**
  * Arrows: a volley of fletched arrows (an inked arrow sprite turned along
- * its flight) lobbed from the caster's side of the arena, raining over the
- * radius with floor-dust kicks where they land.
+ * its flight) plunging in from the caster's side of the arena, raining over
+ * the radius with floor-dust kicks where they land. The volley is short
+ * (ARROW_FLIGHT, all of it gone in ARROW_STAGGER steps): it lands with the
+ * hit, so it starts close and high and dives steeply.
  */
 export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side): void {
   const w = toWorld(x, y);
@@ -366,11 +372,11 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side):
     const rr = Math.sqrt(v.rand()) * r * 0.92;
     const tx = w.x + Math.cos(a) * rr;
     const tz = w.z + Math.sin(a) * rr;
-    const sx = tx + ((i % 5) - 2) * 0.55;
-    const sz = tz + dir * (8.5 + (i % 4) * 0.8);
-    const sy = 1.1;
+    const sx = tx + ((i % 5) - 2) * 0.3;
+    const sz = tz + dir * (3.6 + (i % 4) * 0.45);
+    const sy = 3.4;
     const T = ARROW_FLIGHT * (0.92 + v.rand() * 0.16);
-    const delay = i * 0.022;
+    const delay = i * ARROW_STAGGER;
     const s = clearSpec(S);
     s.x = sx;
     s.y = sy;
@@ -526,8 +532,7 @@ export function castSpell(v: VfxPool, cardId: CardId, x: number, y: number, side
   // own telegraph and impact.
   if (cardId !== "mega-knight" && cardId !== "comet") {
     const lasting = card.kind === "spell" ? Math.max(card.rageSeconds, cardId === "freeze" ? card.stunSeconds : 0) : 0;
-    const land = cardId === "fireball" ? FIREBALL_FALL : cardId === "arrows" ? ARROW_FLIGHT : 0;
-    spellRing(v, x, y, r, side, lasting > 0 ? lasting + 0.3 : SPELL_RING_LIFE, land);
+    spellRing(v, x, y, r, side, lasting > 0 ? lasting + 0.3 : SPELL_RING_LIFE, spellLandDelay(cardId));
   }
   switch (cardId) {
     case "fireball":

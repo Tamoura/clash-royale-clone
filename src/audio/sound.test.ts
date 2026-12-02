@@ -857,6 +857,24 @@ describe("side-aware cues", () => {
     expect(make.mock.results[0].value.pan.value).toBeCloseTo(-0.6);
     expect(ctx.started.length).toBeGreaterThan(0);
   });
+
+  it("a Fireball booms as its picture lands; a balloon's bomb booms at once", async () => {
+    const { sound } = await load(memoryStorage());
+    const { FIREBALL_FALL, spellLandDelay } = await import("../render3d/spellTiming");
+    const engine = new sound.SoundEngine({ edition: "classic" });
+    engine.resume();
+    const ctx = FakeAudioContext.last!;
+    // The boom is the low 180 Hz sine; the hiss before it starts with the cast.
+    const boomAt = (): number[] => ctx.started.filter((s) => s.frequency.events[0]?.v === 180).map((s) => s.startedAt);
+    const firstAt = (): number => Math.min(...ctx.started.map((s) => s.startedAt));
+    engine.onEvent({ type: "spell", side: "player", cardId: "fireball", x: 9, y: 6 });
+    expect(spellLandDelay("fireball")).toBe(FIREBALL_FALL);
+    expect(firstAt()).toBeCloseTo(0);
+    expect(boomAt()).toEqual([expect.closeTo(FIREBALL_FALL, 6)]);
+    ctx.started.length = 0;
+    engine.onEvent({ type: "death", kind: "troop", side: "enemy", cardId: "balloon", x: 9, y: 12 });
+    expect(boomAt()).toEqual([expect.closeTo(sound.FIREBALL_BOOM_AT, 6)]);
+  });
 });
 
 // ---- Volumes ----------------------------------------------------------------

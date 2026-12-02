@@ -1,6 +1,7 @@
 import { ARENA_WIDTH, type Side } from "../game/arena";
 import type { BattleEvent } from "../game/battle";
 import { getCard, type CardId } from "../game/cards";
+import { spellLandDelay } from "../render3d/spellTiming";
 import { ARABIC } from "../render3d/theme";
 import { getPrefs, onPrefs, setPrefs, type Prefs } from "../ui/prefs";
 import {
@@ -70,6 +71,8 @@ export const FULL_BAR_CUE_MS = 10_000;
 export const DUCK_DB = -8;
 export const DUCK_GAIN = Math.pow(10, DUCK_DB / 20);
 export const DUCK_SEC = 0.2;
+/** Seconds after its start that a fireball's boom sounds at the earliest (a balloon's bomb). */
+export const FIREBALL_BOOM_AT = 0.05;
 /** Stereo spread: battle sounds pan with their x, never hard left/right. */
 export const PAN_LIMIT = 0.6;
 
@@ -1017,10 +1020,16 @@ export class SoundEngine {
     this.tone(520, 0.1, { type: "triangle", slideTo: 200, vol: 0.1 });
   }
 
-  private fireball(): void {
+  /**
+   * A fireball: a hiss as it falls, then the boom. `land` is when the
+   * picture lands after the cast (the spell's short fall): the boom waits
+   * for it, so it sounds with the burst. A balloon's bomb booms at once.
+   */
+  private fireball(land = 0): void {
+    const boom = Math.max(FIREBALL_BOOM_AT, land);
     this.noise(0.25, { vol: 0.3, filterFreq: 900 });
-    this.tone(180, 0.5, { type: "sine", slideTo: 35, vol: 0.4, delay: 0.05 });
-    this.noise(0.45, { vol: 0.3, filterFreq: 350, delay: 0.06, brown: true });
+    this.tone(180, 0.5, { type: "sine", slideTo: 35, vol: 0.4, delay: boom });
+    this.noise(0.45, { vol: 0.3, filterFreq: 350, delay: boom + 0.01, brown: true });
   }
 
   private zap(): void {
@@ -1419,7 +1428,7 @@ export class SoundEngine {
         break;
       }
       case "spell":
-        if (ev.cardId === "fireball") this.fireball();
+        if (ev.cardId === "fireball") this.fireball(spellLandDelay("fireball"));
         else if (ev.cardId === "zap") this.zap();
         else if (ev.cardId === "rage") this.rage();
         else if (ev.cardId === "freeze") this.freeze();

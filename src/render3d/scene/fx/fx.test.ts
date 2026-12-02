@@ -303,6 +303,49 @@ describe("spell recipes", () => {
     expect(h.shakes).toHaveLength(1);
   });
 
+  it("every spell's picture lands within 0.15 s of its cast, as its hit shows (the battle applies it at the cast)", async () => {
+    const { ARROW_FLIGHT, FIREBALL_FALL, SPELL_LAND_MAX, spellLandDelay } = await import("../../spellTiming");
+    expect(FIREBALL_FALL).toBeGreaterThanOrEqual(0.12);
+    expect(FIREBALL_FALL).toBeLessThanOrEqual(SPELL_LAND_MAX);
+    expect(ARROW_FLIGHT).toBeGreaterThanOrEqual(0.12);
+    expect(SPELL_LAND_MAX).toBeLessThanOrEqual(0.15);
+    for (const id of Object.keys(CARDS) as CardId[]) {
+      if (getCard(id).kind !== "spell" || id === "comet") continue; // the Comet's blast is delayed by the battle itself
+      const v = new VfxPool(host());
+      const ring: number[] = [];
+      const lands: number[] = [];
+      const decal = v.decal.bind(v);
+      v.decal = (kind, x, y, r, opts) => {
+        if (kind === "ring") ring.push(opts?.delay ?? 0);
+        decal(kind, x, y, r, opts);
+      };
+      const emit = v.emitWorld.bind(v);
+      v.emitWorld = (preset, x, y, z, opts) => {
+        if (preset === "fire-core" || preset === "dust-kick") lands.push(opts?.delay ?? 0);
+        emit(preset, x, y, z, opts);
+      };
+      castSpell(v, id, 9, 12, "player");
+      // The landing ring marks the moment the picture lands.
+      expect(ring[0], id).toBe(spellLandDelay(id));
+      expect(ring[0], id).toBeLessThanOrEqual(SPELL_LAND_MAX);
+      if (lands.length) {
+        // The first blow lands within the limit; an arrow volley's last drop follows within 0.3 s.
+        expect(Math.min(...lands), id).toBeLessThanOrEqual(SPELL_LAND_MAX);
+        expect(Math.max(...lands), id).toBeLessThanOrEqual(0.3);
+      }
+    }
+    // A King's Salvo shot is a fireball too: it falls as fast.
+    const v = new VfxPool(host());
+    const cores: number[] = [];
+    const emit = v.emitWorld.bind(v);
+    v.emitWorld = (preset, x, y, z, opts) => {
+      if (preset === "fire-core") cores.push(opts?.delay ?? 0);
+      emit(preset, x, y, z, opts);
+    };
+    castSpell(v, "fireball", 9, 12, "enemy", { salvo: true });
+    expect(cores).toEqual([FIREBALL_FALL]);
+  });
+
   it("the freeze dome grows in 0.5 s and fades out with the freeze", () => {
     expect(domeGrow(0)).toBeCloseTo(0);
     expect(domeGrow(0.5)).toBeCloseTo(1);
