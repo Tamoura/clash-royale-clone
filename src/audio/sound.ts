@@ -204,7 +204,7 @@ export const LAND_GAP_MS: Readonly<Record<LandFamily, number>> = Object.freeze({
 export const LAND_VOICES = 2;
 export const LAND_WINDOW_SEC = 0.25;
 /** One landing sound's length (s). */
-export const LAND_SEC = 0.1;
+export const LAND_SEC = 0.07;
 /** The level-up chime has rung out by this many seconds. */
 export const LEVEL_UP_SEC = 0.8;
 
@@ -1657,9 +1657,11 @@ export class SoundEngine {
   }
 
   /**
-   * A ranged shot lands (landings.ts finds them): a soft "thup". Each family
-   * plays at most every LAND_GAP_MS, and no more than LAND_VOICES start in
-   * any LAND_WINDOW_SEC, so a big fight never turns into a clatter.
+   * A ranged shot lands (landings.ts finds them): a soft wooden "tok", one
+   * small falling note (lower for towers and buildings) that a child hears
+   * over the drums without it getting loud. Each family plays at most every
+   * LAND_GAP_MS, and no more than LAND_VOICES start in any
+   * LAND_WINDOW_SEC, so a big fight never turns into a clatter.
    */
   onLanding(l: Landing, mySide: Side = this.localSide): void {
     const ctx = this.ctx;
@@ -1670,9 +1672,8 @@ export class SoundEngine {
     if (this.throttled(`land-${l.family}`, LAND_GAP_MS[l.family])) return;
     this.landing.push(now);
     const tower = l.family === "tower";
-    this.panned(panFor(l.x, mySide), () =>
-      this.noise(LAND_SEC, { vol: tower ? 0.16 : 0.24, type: "bandpass", filterFreq: tower ? 620 : 950, q: 1.2, attack: 0.002 }),
-    );
+    const f = tower ? 720 : 1150;
+    this.panned(panFor(l.x, mySide), () => this.tone(f, LAND_SEC, { type: "triangle", slideTo: f * 0.55, vol: tower ? 0.06 : 0.08 }));
   }
 
   private jingle(kind: "win" | "lose" | "draw"): void {

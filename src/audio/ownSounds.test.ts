@@ -346,8 +346,10 @@ describe("ranged hits land with a soft, capped sound", () => {
     const v = ctx.started.map(voiceOf);
     expect(v).toHaveLength(1);
     expect(v[0].end - v[0].start).toBeLessThanOrEqual(sound.LAND_SEC + 0.06);
-    const filter = ctx.started[0].out[0] as unknown as { out: { out: { pan?: { value: number } }[] }[] };
-    expect(filter.out[0].out[0].pan?.value).toBeLessThan(0);
+    // A sine or triangle "tok", never a buzz, panned toward where it landed.
+    expect(["sine", "triangle"]).toContain(v[0].type);
+    const gain = ctx.started[0].out[0] as unknown as { out: { pan?: { value: number } }[] };
+    expect(gain.out[0].pan?.value).toBeLessThan(0);
   });
 });
 
