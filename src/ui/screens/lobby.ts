@@ -99,7 +99,7 @@ export function failText(reason: FailReason, flow: Flow): string {
       // pairing limit.
       return flow === "join"
         ? tr(
-            "Too many wrong codes. Wait a little while, then check the code with your friend.",
+            "Too many wrong codes. Wait a little. Then check the code with your friend.",
             "رموز خاطئة كثيرة. انتظر قليلًا، ثم تأكّد من الرمز مع صديقك.",
           )
         : tr("Too many tries. Wait a few seconds.", "محاولات كثيرة. انتظر بضع ثوانٍ.");
@@ -120,8 +120,8 @@ export function failText(reason: FailReason, flow: Flow): string {
       // The joiner may be a friend who got a "Not now" by mistake, or someone
       // with the wrong code: kind either way, and nothing about who said it.
       return tr(
-        "The other player said not now. Check the code with your friend, then try again.",
-        "قال اللاعب الآخر: ليس الآن. تأكّد من الرمز مع صديقك، ثم حاول مجددًا.",
+        "The other player said not now. Check the code with your friend.",
+        "قال اللاعب الآخر: ليس الآن. تأكّد من الرمز مع صديقك.",
       );
     case "room-closed":
       return tr("That game was closed. Ask your friend to make a new one.", "أُغلقت تلك المباراة. اطلب من صديقك أن ينشئ واحدة جديدة.");

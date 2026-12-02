@@ -3,7 +3,7 @@
  * sheets a young player meets keep every sentence to eight words or fewer,
  * in both languages (ui/wordCount.ts). A card name counts as one word.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHALLENGES, TRIAL_CHALLENGES } from "../game/challenges";
 import type { CardId } from "../game/cards";
 import { TUTORIAL_STEPS } from "../game/tutorial";
@@ -13,6 +13,7 @@ import { challengeBlurbIn, challengeNameIn } from "../render/challengeText";
 import { NEW_CARDS_LEAD, NEW_CARD_LINE } from "./newCards";
 import { MOMENT_WORDS } from "./unlockMoments";
 import { WORDS_PER_LINE, longestSentence, sentences, wordCount } from "./wordCount";
+import type { FailReason } from "../net/session";
 
 vi.mock("./cardFrame", () => ({ makeCardCanvas: () => ({}) }));
 
@@ -99,4 +100,59 @@ describe("eight words or fewer per line", () => {
     for (const w of Object.values(MOMENT_WORDS)) expectShort([...w.title, ...w.line], "moment");
     for (const f of FEATURES) expectShort([...FEATURE_LABEL[f], ...unlockGoal(f)], `road ${f}`);
   });
+});
+
+/** Every refusal the Play a friend screen can explain (the compiler checks the list is whole). */
+const FAIL_REASONS = Object.keys({
+  "bad-message": 1,
+  "update-required": 1,
+  "no-such-room": 1,
+  "room-full": 1,
+  expired: 1,
+  "rate-limited": 1,
+  "server-restart": 1,
+  "resume-failed": 1,
+  "quick-disabled": 1,
+  "not-now": 1,
+  "room-closed": 1,
+  unreachable: 1,
+} satisfies Record<FailReason, 1>) as FailReason[];
+
+describe("eight words or fewer on the Play a friend screen", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  /** The lobby's module in one edition (the edition is read from storage when it loads). */
+  async function lobbyIn(edition: "normal" | "arabic"): Promise<typeof import("./screens/lobby")> {
+    const store = new Map([["cr-clone-arena-theme", edition]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    vi.resetModules();
+    return import("./screens/lobby");
+  }
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`refusals, the door and the waits (${edition})`, async () => {
+      const lobby = await lobbyIn(edition);
+      for (const reason of FAIL_REASONS) for (const flow of ["create", "join"] as const) expectShort([lobby.failText(reason, flow)], `refusal ${reason}`);
+      // A nickname (each is three words: adjective, animal, number).
+      const guest = { nick: 9999, crest: 0 };
+      expectShort([lobby.knockQuestion(null), lobby.knockQuestion(guest), lobby.seenAsLine(9999)], "the door");
+      const views = [
+        { t: "connecting" },
+        { t: "knocking" },
+        { t: "asked", code: "LION123", id: 1, guest },
+        { t: "waiting", code: "LION123" },
+        { t: "waiting", code: "LION123", after: "letting-in" },
+        { t: "waiting", code: "LION123", after: "not-now" },
+        { t: "waiting", code: "LION123", after: "left" },
+      ] as const;
+      for (const v of views) expectShort([lobby.waitLine(v)], `wait ${v.t}`);
+    });
+  }
 });

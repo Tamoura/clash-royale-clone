@@ -177,7 +177,7 @@ describe("Play a friend: Let them in?", () => {
     s.root.querySelector('[data-answer="no"]')!.click();
     s.relay.pump();
     expect(stranger.view()).toEqual({ t: "failed", reason: "not-now" });
-    expect(s.lobby.failText("not-now", "join")).toBe("The other player said not now. Check the code with your friend, then try again.");
+    expect(s.lobby.failText("not-now", "join")).toBe("The other player said not now. Check the code with your friend.");
     expect(s.line()).toBe("OK, not now. Your code still works for your friend.");
     expect(s.root.querySelector(".lobby-code")!.textContent).toBe(code);
     expect(s.root.querySelector(".lobby-found")!.hidden).toBe(true);
@@ -220,7 +220,7 @@ describe("Play a friend: Let them in?", () => {
     expect(s.buttons().map((b) => b.textContent)).toEqual(["Cancel"]);
     relayHost.answer(false);
     s.relay.pump();
-    expect(s.line()).toBe("The other player said not now. Check the code with your friend, then try again.");
+    expect(s.line()).toBe("The other player said not now. Check the code with your friend.");
   });
 });
 
