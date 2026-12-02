@@ -16,11 +16,13 @@ import {
   HP_PLATE_GAP_PX,
   HP_PLATE_PX,
   HP_SEGMENTS,
+  PLATE_SIDE_SETTLE_MS,
   TowerHpLayer,
   hpPlateHeightPx,
   hpPlateLabel,
   hpPlateWidthPx,
   placeHpPlate,
+  plateOnSide,
   segmentStops,
   towerPlateKind,
   type HpNumberSpot,
@@ -178,6 +180,62 @@ describe("the plates' layer", () => {
     layer.update([KING], [{ x0: 150, x1: 260, y0: 0, y1: 90 }]);
     expect(layer.placed(7)!.side).toBe("left");
     expect((layer.root.children[0] as unknown as HTMLElement).dataset.side).toBe("left");
+  });
+});
+
+describe("a plate does not hop between sides for a frame (camera shake)", () => {
+  // A chip that blocks the room above the king's bar by 2 px, so its plate sits left of the bar.
+  const chip: PxBox = { x0: 0, x1: 400, y0: 0, y1: KING.top - HP_PLATE_GAP_PX - HP_PLATE_PX - HP_PLATE_CLEAR_PX + 2 };
+  // The same bar 4 px lower for a frame: above is clear now.
+  const shaken: HpNumberSpot = { ...KING, top: KING.top + 4, mid: KING.mid + 4 };
+
+  it("the side boxes match placeHpPlate's", () => {
+    expect(placeHpPlate(KING, [chip], 0, true).side).toBe("left");
+    expect(placeHpPlate(shaken, [chip], 0, true).side).toBe("above");
+    const left = plateOnSide(KING, "left", [chip], 0, true);
+    expect(left.clear).toBe(true);
+    expect(left.box).toEqual(placeHpPlate(KING, [chip], 0, true).box);
+    expect(plateOnSide(KING, "above", [chip], 0, true).clear).toBe(false);
+    expect(plateOnSide(shaken, "above", [chip], 0, true).box).toEqual(placeHpPlate(shaken, [chip], 0, true).box);
+  });
+
+  it("a one-frame shake that clears the room above keeps the plate beside its bar", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    const obstacles = [chip];
+    layer.update([KING], obstacles, 1, 1000);
+    expect(layer.placed(7)!.side).toBe("left");
+    const x0 = layer.placed(7)!.box.x0;
+    layer.update([shaken], obstacles, 1, 1016);
+    expect(layer.placed(7)!.side).toBe("left");
+    // It rides the shake on its own side (4 px down), not over to the other.
+    expect(layer.placed(7)!.box.x0).toBe(x0);
+    layer.update([KING], obstacles, 1, 1033);
+    expect(layer.placed(7)!.side).toBe("left");
+  });
+
+  it("moves once the other side has been the better one for a while", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    const obstacles = [chip];
+    layer.update([KING], obstacles, 1, 0);
+    // The bar settles lower for good (a reframe): above stays clear.
+    const lower = [{ ...shaken }, { ...shaken, top: shaken.top + 0.5, mid: shaken.mid + 0.5 }];
+    layer.update([lower[0]], obstacles, 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
+    layer.update([lower[1]], obstacles, 1, 16 + PLATE_SIDE_SETTLE_MS);
+    expect(layer.placed(7)!.side).toBe("above");
+    expect((layer.root.children[0] as unknown as HTMLElement).dataset.side).toBe("above");
+  });
+
+  it("leaves a side at once when it is no longer clear", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    layer.update([KING], [], 1, 0);
+    expect(layer.placed(7)!.side).toBe("above");
+    // A chip arrives over the room above (the phase chip): beside the bar on the same frame.
+    layer.update([KING], [chip], 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
   });
 });
 
