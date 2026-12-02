@@ -5,10 +5,11 @@
  * guest's "enemy"). The opponent's towers and troops are never collected,
  * nor buildings, a burrowed Digger or a troop that is not on stage.
  */
+import type * as THREE from "three";
 import type { Side } from "../../../game/arena";
 import type { Entity } from "../../../game/battle";
 import type { EntityView } from "../common";
-import type { SeeTower, SeeTroop } from "./seeThrough";
+import { updateSeeThrough, type SeeTower, type SeeTroop } from "./seeThrough";
 import { seeTowerOf } from "./towers";
 
 /** Head-top height (world units) when a view has none recorded. */
@@ -49,4 +50,37 @@ export function collectSee(
       troops.push(t);
     }
   }
+}
+
+/** What one battle view keeps between frames for its windows (no per-frame allocation). */
+export interface SeeFrame {
+  towers: SeeTower[];
+  troops: SeeTroop[];
+  memo: WeakMap<EntityView, SeeTroop>;
+}
+
+export function makeSeeFrame(): SeeFrame {
+  return { towers: [], troops: [], memo: new WeakMap() };
+}
+
+/**
+ * One frame of the windows, as Battle3D.render runs it before drawing:
+ * collect your towers and (when `troopsOn`) your troops, then open, fade
+ * or shut each tower's windows for a `cssW` x `cssH` canvas.
+ */
+export function seeFrame(
+  f: SeeFrame,
+  views: Iterable<[number, EntityView]>,
+  byId: ReadonlyMap<number, Entity>,
+  side: Side,
+  troopsOn: boolean,
+  camera: THREE.OrthographicCamera,
+  cssW: number,
+  cssH: number,
+  dt: number,
+  still: boolean,
+): void {
+  // Your towers are always collected, so with the troops left out every window shuts.
+  collectSee(views, byId, side, troopsOn, f.towers, f.troops, f.memo);
+  updateSeeThrough(camera, cssW, cssH, f.towers, f.troops, dt, still);
 }

@@ -9,6 +9,12 @@
    ============================================================ */
 
 .v2-ci-head { position: relative; }
+/* The hop lifts the card 10 px and grows it 6% (3 px over its top edge),
+   and the sheet's scrolling body cuts at its own top edge: the card's row
+   keeps 14 px of room over it, whether the sheet is scrolled to the top or
+   levelUp.ts brings the row into view, so the card's top edge and its cost
+   badge never go under that edge. */
+.v2-cardinfo-sheet .v2-ci-head { padding-top: 14px; }
 /* A long number swelling past the sheet's edge is cut there for a moment,
    but never makes the sheet scroll sideways. */
 .v2-cardinfo-sheet .ui-sheet__body { overflow-x: hidden; }
@@ -80,20 +86,23 @@
 }
 
 /* ── The still stamp (reduced motion only) ── */
-/* About the card's width, so it never covers the words beside the card
-   (a longer stamp wraps onto two lines). */
+/* One line, the word and its number together ("Level 2!", "المستوى ٢!"),
+   about the card's width: its text stops growing at 18 px, so even
+   "المستوى ١١!" at the largest text size stays within 12 px of each of the
+   card's sides and never covers the words beside the card. */
 .v2-lvl-stamp {
   display: none;
-  max-width: calc(100% + 8px);
+  max-width: calc(100% + 24px);
   padding: 3px 8px;
   border: 2px solid #3a2200;
   border-radius: var(--r-md);
   background: linear-gradient(180deg, #ffe07a, #f0b429);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
   color: #1a1030;
-  font-size: var(--fs-md);
+  font-size: min(var(--fs-md), 18px);
   line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
   transform: rotate(-6deg);
 }
 .v2-lvl-stamp.is-on,

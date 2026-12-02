@@ -2,7 +2,7 @@
 
 Branch `r4/spells-fx` from db75fc8. Three ideas from the round 4 list,
 "battle feel": spells land with their hit (S12), spells you can see land
-on towers (S03), and swarm puffs that don't make a white cloud (S04).
+on towers (S03), and short team-colour puffs for swarm troops (S04).
 Everything here is drawing and sound. `git diff db75fc8 -- src/game` is
 empty, SIM_VERSION and PROTOCOL_VERSION stay 3, and no storage key was
 added.
@@ -89,6 +89,25 @@ quarter second and never showed on the King.
   tints blue instead of adding up to white. The bolt core stays under
   the glow limit (`ZAP_CORE_HDR` 0.8). The two-frame screen flash is
   unchanged (0.22, under the 0.25 cap, off under reduced motion).
+- Zap over a roof (round 4 review fix): with the screen flash on top, the
+  roof flash, sparks and landing glow made the King's keep pure white
+  for the first two frames. Everything a Zap lights over a roof (its flat
+  flash, sparks, landing glows, the roof hit's ring and chips) now starts
+  0.07 s after the cast (`ZAP_ROOF_DELAY`: past two frames at 30 fps or
+  faster), and the bolts over a roof get a deeper dark under-stroke
+  (`ZAP_ROOF_INK` 0.85, was 0.6) so their blue cores stay blue. The bolts
+  still strike on the first frame. Near-white pixels in a 120 x 110 box
+  over the enemy King, frames 0 and 1, hook builds at 390x844, 60 fps
+  virtual time:
+
+  | Edition | db75fc8 | before the fix | after |
+  |---|---|---|---|
+  | Classic | 84, 95 | 670, 719 | 84, 95 |
+  | Golden Age | 487, 572 | 1229, 1323 | 423, 453 |
+
+  A Comet on the King was measured the same way and is not whiter than
+  on db75fc8 (Classic 83/61 against 64/63 at its impact frames, Golden
+  Age 186/192 against 350/453).
 - Spell hits keep at least three quarters of their pieces on every
   graphics level (`SPELL_MIN_PARTICLES`, `VfxPool.atLeast`). The two
   lowest levels cut everything else to a half and a third, as before.
@@ -115,11 +134,25 @@ the Bone Swarm rises at its real spots, and a wider drawn spread would
 have to slide back in after the entrance, which reads as the swarm
 shrinking.
 
-Still open: much of the pale mass in a Bone Swarm fight is the troops
-themselves: the Classic skeletons' cream skulls (and their bodies coming
-apart when they fall), and in the Golden Age the foot soldiers' white
-turbans, packed together and seen from above. The card limited this to
-the puffs, so the bodies were not changed.
+Not solved, and needs the owner: S04 does not get rid of the white
+cloud. The round 4 review looked at a Bone Swarm against a Giant at a
+bridge, before and after, at 390, 320 and 1024 wide, both editions, the
+lowest graphics level and the colour-blind palette. The two look almost
+the same: the tinted puffs show only as a thin blue ring for a few
+frames, and the packed swarm is still one pale blob that covers the
+Giant by the end of the fight. The mass is the troops themselves: the
+Classic skeletons' cream skulls (and their bodies coming apart when they
+fall), and in the Golden Age the foot soldiers' white turbans on the pale
+courtyard, seen from above. The card limited the change to the puffs, so
+the bodies were not changed.
+
+A follow-up card for the owner to choose from:
+- a soft team-colour cap or helmet on swarm-sized troops in place of the
+  cream skull or white turban;
+- slightly smaller or darker heads on swarm-sized troops;
+- a small team-colour ring on the ground under each swarm member.
+Any of these should be checked on the pale Golden Age courtyard on a
+320 px phone.
 
 ## How it was checked
 
@@ -149,3 +182,27 @@ the puffs, so the bodies were not changed.
   were built).
 - The shipped production build, both editions: a bot battle with Arrows,
   Zap, Comet and troops played by drags; no page or console errors.
+
+## Round 4 review fixes
+
+- Tests now cover the real event path: a 'spell' battle event sent
+  through `fxOnEvent` (with the pool's frame flush) rings over an enemy
+  roof for Fireball, Arrows and Zap, and the Comet's 'spell-land' event
+  bursts and rings over the King's roof. Deleting either tower lookup in
+  `effects.ts` now fails a test.
+- The Zap width test now reads the core layer alone (the bolt cell, added
+  light) and pins its 13 px; the old 9 px line fails it.
+- The swarm drop-in landing moved into `dropLanded()` (animate.ts) and is
+  tested: a swarm member lands with a team-colour puff and no cream dust
+  or contact ring, at most `SWARM_PUFF_CAP` at once, and a Knight still
+  gets dust and a ring.
+- Tower health numbers no longer hop above their bar and back for one
+  frame when the Fireball's landing shake moves every bar a few px (seen
+  on the Golden Age phone's far King, which stood on the fallback place
+  left of its bar): a plate keeps its side, the fallback included, until
+  another side has been the better one for 300 ms of drawn time
+  (`PLATE_SIDE_SETTLE_MS`, `towerHp.ts`; Battle3D keeps a clock of the
+  frames it draws). A kept side may come up to 4 px onto a chip
+  (`PLATE_KEEP_SLACK_PX`); one that is covered more is left at once.
+  Measured at a true 60 fps, both editions, Fireball on the King and on a
+  side tower: no plate moves more than 8 px between frames.

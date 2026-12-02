@@ -81,12 +81,22 @@ export const TRAY_GAP = 5;
  * far as the cards need and to no less than this share of them.
  */
 const TRAY_SQUEEZE_MIN = 0.4;
-/** The Next column (a mini card over the chat bubble) and the KING column, at their narrowest... */
+/**
+ * The side column (the chat bubble over the Next card) and the KING column,
+ * at their narrowest (a foldable's cover screen, under 299px)...
+ */
 const NEXT_MIN = 36;
 const KING_MIN = 46;
+/**
+ * ...from there the Next card widens with the screen, NEXT_RAMP px for each
+ * px over 299, to NEXT_PHONE (a 52 x 65 card on a 390px phone, S27); the
+ * hand's cards give up the width, and stay at least 56px from 360px up.
+ */
+const NEXT_RAMP = 0.18;
+export const NEXT_PHONE = 52;
 /** ...and with width to spare (tablets), as shares of a card up to these widths. */
-const NEXT_SHARE = 0.56;
-const NEXT_MAX = 56;
+const NEXT_SHARE = 0.66;
+const NEXT_MAX = 64;
 const KING_SHARE = 0.7;
 const KING_MAX = 62;
 /** The tall tray's bottom padding (the cost droplets hang into it), which env(safe-area-inset-bottom) replaces when larger. */
@@ -113,10 +123,10 @@ const PANEL_CHROME_H = 26;
 /** Between the hand's two columns, and between its rows (the cost droplet hangs 9px below a card). */
 const HAND_GAP_X = 10;
 const HAND_GAP_Y = 16;
-/** Inline panel: Next (a mini card over its label tab, 52px) beside the elixir bar, 14px under the hand. */
-const INLINE_FOOT = 14 + 52;
-/** Stacked panel: the Next row (label beside a mini card, 40px, then 8px) on top; the elixir row (30px, 14px under the hand) at the foot. */
-const STACKED_HEAD = 40 + 8;
+/** Inline panel: Next (a 64px card over its label tab, 72px) beside the elixir bar, 14px under the hand. */
+const INLINE_FOOT = 14 + 64 + 8;
+/** Stacked panel: the Next row (label beside a 64px card, then 10px for its arrow) on top; the elixir row (30px, 14px under the hand) at the foot. */
+const STACKED_HEAD = 64 + 10;
 const STACKED_FOOT = 14 + 30;
 
 export type LayoutMode = "tall" | "wide";
@@ -194,17 +204,18 @@ export function tallLayout(w: number, h: number, safe: Insets = ZERO_INSETS): Ba
   // Gutters and the five gaps between Next, the four cards and KING; on the
   // narrowest screens they give way first, so the cards stay finger-sized.
   const fullChrome = 2 * TRAY_GUTTER + 5 * TRAY_GAP;
-  const room = availW - NEXT_MIN - KING_MIN;
+  const nextBase = Math.min(NEXT_PHONE, NEXT_MIN + NEXT_RAMP * Math.max(0, availW - 299));
+  const room = availW - nextBase - KING_MIN;
   const fixed = Math.min(fullChrome, Math.max(TRAY_SQUEEZE_MIN * fullChrome, room - 4 * CARD_TOUCH_MIN));
   const squeeze = fixed / fullChrome;
   const byWidth = (room - fixed) / 4;
   const byHeight = Math.max(TALL_CARD_MIN, cardForHeight(TALL_CARD_H_FRAC * h));
   const cardW = Math.max(1, Math.min(byWidth, byHeight, TALL_CARD_MAX));
   // Width the cards leave over (tablets) lets Next and KING grow with them.
-  const spare = Math.max(0, availW - fixed - 4 * cardW - NEXT_MIN - KING_MIN);
+  const spare = Math.max(0, availW - fixed - 4 * cardW - nextBase - KING_MIN);
   const grow = (min: number, share: number, max: number): number =>
     min + Math.min(spare / 2, Math.max(0, Math.min(max, share * cardW) - min));
-  const nextW = grow(NEXT_MIN, NEXT_SHARE, NEXT_MAX);
+  const nextW = grow(nextBase, NEXT_SHARE, NEXT_MAX);
   const kingW = grow(KING_MIN, KING_SHARE, KING_MAX);
   const tray = trayHeight(cardW, safe);
   // styles/hud.css: the one-row band is (min-width: 600px), (min-aspect-ratio: 47/100).

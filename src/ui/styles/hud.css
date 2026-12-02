@@ -6,17 +6,20 @@
    ============================================================ */
 
 /* ══ Bottom tray ══
-   One compact strip under the board: a slim elixir rail along its top edge,
-   then a single row of Next (over the chat bubble), the four cards and KING.
-   Nothing of it floats over the board. src/ui/layout.ts sizes it (--card-w,
-   --card-h, --next-w, --king-w on :root during a battle) and predicts its
-   height for the camera: keep its numbers in step with these. The wide
-   layout turns it into a side panel (see "Battle layouts" below). */
+   One compact strip under the board: a side column at the row's start (the
+   chat bubble at its top, off the corner where palms rest, and the Next card
+   at its foot), a slim elixir rail along the top edge of the rest, then the
+   four cards and KING (S27). Nothing of it floats over the board.
+   src/ui/layout.ts sizes it (--card-w, --card-h, --next-w, --king-w on
+   :root during a battle) and predicts its height for the camera: keep its
+   numbers in step with these. The side column fits in the rail's height
+   plus the cards', so it never makes the tray taller. The wide layout
+   turns it into a side panel (see "Battle layouts" below). */
 #hud.v2 {
   /* Between battles nothing sets the sizes: a phone's own. */
   --cw: var(--card-w, 64px);
   --ch: var(--card-h, 78.5px);
-  --nw: var(--next-w, 36px);
+  --nw: var(--next-w, 52px);
   --kw: var(--king-w, 46px);
   /* The gap between the row's columns and the side gutters (layout.ts:
      TRAY_GAP, TRAY_GUTTER; squeezed only on screens under 299px wide). */
@@ -25,7 +28,7 @@
   display: grid;
   grid-template-columns: var(--nw) auto var(--kw);
   grid-template-rows: 16px var(--ch);
-  grid-template-areas: "elixir elixir elixir" "next hand king";
+  grid-template-areas: "side elixir elixir" "side hand king";
   justify-content: center;
   align-items: center;
   gap: 7px var(--tray-gap);
@@ -179,42 +182,69 @@
   font-size: min(var(--fs-xs), 13px);
 }
 
-/* ── Next card: a mini card at the row's start, its label a tab on its bottom edge ── */
+/* ── Next card: at the foot of the side column, as wide as the column (a
+   52 x 65 card on a 390px phone), its label a tab on its bottom edge and a
+   small arrow on its inner edge pointing into the hand ── */
 #hud.v2 .hud-next {
-  grid-area: next;
-  align-self: start;
+  grid-area: side;
+  align-self: end;
   justify-self: center;
   position: relative;
   pointer-events: none;
 }
 #hud.v2 .hud-next-label {
   position: absolute;
-  bottom: -6px;
+  bottom: -8px;
   left: 50%;
   z-index: 1;
   transform: translateX(-50%);
-  padding: 0 4px;
+  padding: 0 5px;
   border-radius: var(--r-pill);
   background: #0d1c4a;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
   color: var(--on-surface);
-  /* 10px on a phone, up to 12px beside a tablet's bigger cards. */
-  font-size: clamp(var(--fs-xs), calc(var(--nw) * 0.24), var(--fs-sm));
-  line-height: 12px;
+  /* 12px (13px in the Golden Age), growing with the text setting to 14px,
+     no more: a bigger tab would cover the card it names. */
+  font-size: min(var(--fs-xs), 14px);
+  line-height: 16px;
   text-shadow: none;
   white-space: nowrap;
 }
+#hud.v2 .hud-next-art {
+  position: relative;
+}
 #hud.v2 .hud-next-art canvas {
   display: block;
-  /* Half a card tall, so its tab and the chat bubble fit under it, and no
-     wider than its column (4:5, like the hand's cards). */
-  height: min(calc(var(--ch) * 0.52), calc(var(--nw) * 1.25));
+  /* The column's width at 4:5, like the hand's cards; never taller than
+     the cards' row less the chat bubble's room above it (9px with the rail). */
+  height: min(calc(var(--nw) * 1.25), calc(var(--ch) - 9px));
   width: auto;
   aspect-ratio: 4 / 5;
   box-sizing: border-box;
   border: 2px solid #e0a83c;
   border-radius: 6px;
   box-shadow: var(--elev-1);
+}
+/* The arrow: a gold chevron in a dark disc, half over the card's inner
+   edge, pointing at the hand (no reading needed). */
+#hud.v2 .hud-next-arrow {
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0d1c4a;
+  box-shadow: 0 0 0 1.5px #e0a83c;
+  transform: translateY(-50%);
+}
+#hud.v2 .hud-next-arrow svg {
+  display: block;
+  width: 10px;
+  height: 10px;
 }
 #hud.v2 .hud-next-art.slide-in {
   animation: hudNextIn var(--dur-slow) var(--ease-pop);
@@ -304,6 +334,47 @@
 }
 #hud.v2 .hud-ability.ready .hud-ability-icon {
   filter: none;
+}
+/* ── Your King's face in the ring (S27): a round portrait inside the charge
+   ring, in a rim of your team's colour (hud.ts sets --king-rim, the
+   colour-blind palette's too); a little dimmer while the power charges. ── */
+#hud.v2 .hud-ability-face {
+  display: none;
+}
+#hud.v2 .hud-ability.has-face .hud-ability-face {
+  position: absolute;
+  inset: 6px;
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--king-rim, var(--team-player));
+  background: radial-gradient(circle at 50% 35%, #34457a 0%, #141d3a 80%);
+  filter: saturate(0.75) brightness(0.85);
+  pointer-events: none;
+}
+#hud.v2 .hud-ability.has-face.ready .hud-ability-face {
+  filter: none;
+}
+#hud.v2 .hud-ability-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The power's own icon (sword, heart, bomb) as a small badge on the ring. */
+#hud.v2 .hud-ability.has-face .hud-ability-icon {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #141d3a;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+#hud.v2 .hud-ability.has-face .hud-ability-icon .ui-icon {
+  width: 14px;
+  height: 14px;
 }
 #hud.v2 .hud-ability.ready-pop {
   animation: hudKingPop 0.5s var(--ease-pop), hudKingPulse 1.4s ease-in-out 0.5s infinite;
@@ -453,10 +524,12 @@
   width: 20px;
 }
 
-/* ══ The chat bubble: in the tray, under Next (hud.ts moves #emotes there) ══ */
+/* ══ The chat bubble: at the top of the tray's side column, over the Next
+   card and off the bottom corner where palms rest (hud.ts moves #emotes
+   there) ══ */
 .hud-v2 .emote-bar {
-  grid-area: next;
-  align-self: end;
+  grid-area: side;
+  align-self: start;
   justify-self: center;
   position: static;
   display: block;
@@ -464,18 +537,20 @@
 .hud-v2 .emote-bar .emote-toggle {
   position: relative;
   display: grid;
-  width: min(var(--nw), 48px);
-  height: clamp(22px, calc(var(--ch) * 0.34), 34px);
+  width: min(var(--nw), 56px);
+  height: 30px;
   border-radius: 10px 10px 10px 3px;
 }
-/* A full 44px finger target around the small bubble. */
+/* A 48 x 48 finger target around the bubble: 9px over it reaches the
+   tray's top edge (its 6px padding and 3px border), never the board, and
+   9px under it only covers the Next card's top (which takes no touches). */
 .hud-v2 .emote-bar .emote-toggle::after {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   transform: translate(-50%, -50%);
 }
 /* Its tray of faces opens over the board, above the hand's start. */
@@ -1087,7 +1162,7 @@
   background: linear-gradient(180deg, rgba(45, 92, 192, 0.88) 0%, rgba(29, 63, 150, 0.88) 45%, rgba(20, 42, 104, 0.9) 100%);
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
-  grid-template-areas: "hand hand" "next elixir";
+  grid-template-areas: "hand hand" "side elixir";
   justify-content: stretch;
   gap: 0 10px;
 }
@@ -1113,21 +1188,28 @@
   line-height: 24px;
   font-size: min(var(--fs-md), 19px);
 }
-/* Next: a 46px mini card over its label tab (52px, 14px under the hand). */
+/* Next: a 64px card (51 x 64) over its label tab (86px, 14px under the
+   hand), its arrow on the top edge pointing up into the hand. */
 :root[data-layout="wide"] #hud.v2 .hud-next {
   align-self: start;
   justify-self: start;
-  margin: 14px 0 6px;
+  margin: 14px 0 8px;
 }
 :root[data-layout="wide"] #hud.v2 .hud-next-art canvas {
-  height: 46px;
+  height: 64px;
+}
+:root[data-layout="wide"] #hud.v2 .hud-next-arrow {
+  top: -9px;
+  right: auto;
+  left: 4px;
+  transform: rotate(-90deg);
 }
 /* Elixir: a 30px droplet on an 18px bar. Beside Next it lines up with the
-   mini card's middle (14px under the hand, then half of 46 - 30). */
+   card's middle (14px under the hand, then half of 64 - 30). */
 :root[data-layout="wide"] #hud.v2 .elixir-row {
   height: 30px;
   align-self: start;
-  margin-top: 22px;
+  margin-top: 31px;
 }
 :root[data-layout="wide"] #hud.v2 .elixir-num {
   width: 30px;
@@ -1139,28 +1221,35 @@
   border-radius: 9px;
 }
 /* Stacked panel (most panels under 240px, layout.ts): Next on its own row at
-   the top (40px, then 8px), so the elixir bar gets the panel's full width and
-   its ten segments stay readable. */
+   the top (64px, then 10px), so the elixir bar gets the panel's full width and
+   its ten segments stay readable; its arrow points down into the hand. */
 :root[data-layout="wide"][data-panel="stacked"] #hud.v2 {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto;
-  grid-template-areas: "next" "hand" "elixir";
+  grid-template-areas: "side" "hand" "elixir";
 }
 :root[data-layout="wide"][data-panel="stacked"] #hud.v2 .hud-next {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 :root[data-layout="wide"][data-panel="stacked"] #hud.v2 .hud-next-label {
   position: static;
   transform: none;
   padding: 0 6px;
-  font-size: var(--fs-xs);
+  font-size: min(var(--fs-xs), 14px);
   line-height: 16px;
 }
 :root[data-layout="wide"][data-panel="stacked"] #hud.v2 .hud-next-art canvas {
-  height: 40px;
+  height: 64px;
+}
+:root[data-layout="wide"][data-panel="stacked"] #hud.v2 .hud-next-arrow {
+  top: auto;
+  bottom: -9px;
+  right: auto;
+  left: calc(50% - 9px);
+  transform: rotate(90deg);
 }
 :root[data-layout="wide"][data-panel="stacked"] #hud.v2 .elixir-row {
   margin-top: 14px;
@@ -1224,11 +1313,11 @@
 :root[data-layout="wide"][data-slim] #topbar.v2 .menu-toggle {
   width: 40px;
 }
-/* King's ability: bottom of the left panel, above the chat bubble. */
+/* King's ability: low in the left panel, above the chat bubble. */
 :root[data-layout="wide"] #hud.v2 .hud-ability {
   position: fixed;
   inset-inline: calc(max(var(--hug), env(safe-area-inset-left)) + 6px) auto;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 92px);
   width: 56px;
   height: 56px;
   margin: 0;
@@ -1237,12 +1326,13 @@
   width: 26px;
   height: 26px;
 }
-/* Chat bubble bottom-left; its tray opens sideways (toward the board) so it
-   never covers King. DOM order is tray, toggle: row-reverse puts the toggle first. */
+/* Chat bubble low in the left panel, 24px up off the corner where palms
+   rest (S27); its tray opens sideways (toward the board) so it never covers
+   King. DOM order is tray, toggle: row-reverse puts the toggle first. */
 :root[data-layout="wide"] .hud-v2 .emote-bar {
   position: fixed;
   inset-inline-start: max(var(--hug), env(safe-area-inset-left));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 24px);
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
@@ -1250,7 +1340,7 @@
 }
 :root[data-layout="wide"] .hud-v2 .emote-bar .emote-toggle {
   width: 48px;
-  height: 44px;
+  height: 48px;
   border-radius: 14px 14px 14px 4px;
 }
 :root[data-layout="wide"] .hud-v2 .emote-tray {

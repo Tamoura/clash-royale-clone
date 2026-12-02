@@ -92,9 +92,8 @@ export interface PxBox {
 /** Where a plate went: above its bar, or beside it. */
 export type PlateSide = "above" | "left" | "right";
 
-function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number): boolean {
-  if (b.y0 < minTop + HP_PLATE_CLEAR_PX) return false;
-  const p = HP_PLATE_CLEAR_PX;
+function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number, p: number = HP_PLATE_CLEAR_PX): boolean {
+  if (b.y0 < minTop + p) return false;
   for (const o of obstacles) if (b.x0 < o.x1 + p && b.x1 > o.x0 - p && b.y0 < o.y1 + p && b.y1 > o.y0 - p) return false;
   return true;
 }
@@ -126,6 +125,45 @@ export function placeHpPlate(
   return { box: left, side: "left" };
 }
 
+/**
+ * Where a plate would stand on one given side of its bar, and whether that
+ * spot is clear (the same boxes and rules as placeHpPlate). `slack` px of
+ * the clearance may be given up (a plate keeping its side through a shake).
+ */
+export function plateOnSide(
+  s: HpNumberSpot,
+  side: PlateSide,
+  obstacles: readonly PxBox[],
+  minTop = 0,
+  arabic: boolean = ARABIC,
+  scale = 1,
+  slack = 0,
+): { box: PxBox; clear: boolean } {
+  const w = hpPlateWidthPx(hpPlateLabel(s.value, arabic).length, arabic, scale);
+  const h = hpPlateHeightPx(scale);
+  const g = HP_PLATE_GAP_PX;
+  let box: PxBox;
+  if (side === "above") box = { x0: s.x - w / 2, x1: s.x + w / 2, y0: s.top - g - h, y1: s.top - g };
+  else {
+    const y0 = Math.max(s.mid - h / 2, minTop + HP_PLATE_CLEAR_PX);
+    box = side === "left" ? { x0: s.left - g - w, x1: s.left - g, y0, y1: y0 + h } : { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + h };
+  }
+  return { box, clear: clearOf(box, obstacles, minTop, HP_PLATE_CLEAR_PX - slack) };
+}
+
+/**
+ * A plate whose side is still clear keeps it until another side has been
+ * the better one for this long (ms): a camera shake moves every bar a few
+ * px for a frame or two, and a plate that hopped above its bar and back for
+ * one frame read as a jump. A side that stops being clear is left at once.
+ */
+export const PLATE_SIDE_SETTLE_MS = 300;
+/**
+ * How far (px) a plate keeping its side may come within its clearance, or
+ * overlap a chip, before it moves: a shake moves every bar up to about 5 px.
+ */
+export const PLATE_KEEP_SLACK_PX = 6;
+
 /** The segment boundaries along a bar, as fractions of its fill. */
 export function segmentStops(n: number = HP_SEGMENTS): number[] {
   return Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) / n);
@@ -144,6 +182,13 @@ interface Plate {
   /** What it was last placed from: a still board places nothing again. */
   from: HpNumberSpot;
   obstacles: readonly PxBox[] | null;
+  /** Placed at least once (a new plate takes the best side at once). */
+  placedOnce: boolean;
+  /** The better side it is waiting to move to, and since when (ms). */
+  wantSide: PlateSide | null;
+  wantSince: number;
+  /** Its side was clear when it went there (else it stands on the fallback, left of the shield, with nothing clear). */
+  sideClear: boolean;
 }
 
 /** Moved less than this (CSS px) since a plate was placed: it stays put. */
@@ -184,7 +229,7 @@ export class TowerHpLayer {
    * of `obstacles` (CSS px from the canvas's top left), sized for the
    * Settings text size `scale` (the CSS grows the number with it).
    */
-  update(spots: readonly HpNumberSpot[], obstacles: readonly PxBox[] = [], scale = 1): void {
+  update(spots: readonly HpNumberSpot[], obstacles: readonly PxBox[] = [], scale = 1, now: number = performance.now()): void {
     const seen = this.seen;
     seen.clear();
     for (const s of spots) {
@@ -194,7 +239,22 @@ export class TowerHpLayer {
         const el = this.doc.createElement("div");
         el.className = "tower-hp";
         this.root.appendChild(el);
-        p = { el, value: NaN, chars: 0, scale, x: NaN, y: NaN, box: { x0: 0, x1: 0, y0: 0, y1: 0 }, side: "above", from: { ...s, value: NaN }, obstacles: null };
+        p = {
+          el,
+          value: NaN,
+          chars: 0,
+          scale,
+          x: NaN,
+          y: NaN,
+          box: { x0: 0, x1: 0, y0: 0, y1: 0 },
+          side: "above",
+          from: { ...s, value: NaN },
+          obstacles: null,
+          placedOnce: false,
+          wantSide: null,
+          wantSince: 0,
+          sideClear: true,
+        };
         this.plates.set(s.id, p);
       }
       const value = Math.max(0, Math.ceil(s.value));
@@ -215,7 +275,30 @@ export class TowerHpLayer {
       if (!rescaled && p.obstacles === obstacles && sameSpot(p.from, s)) continue;
       p.obstacles = obstacles;
       Object.assign(p.from, s);
-      const { box, side } = placeHpPlate(s, obstacles, 0, ARABIC, scale);
+      const best = placeHpPlate(s, obstacles, 0, ARABIC, scale);
+      let box = best.box;
+      let side = best.side;
+      if (!p.placedOnce || best.side === p.side) {
+        p.wantSide = null; // a new plate, or its side is still the best: nothing to wait for
+      } else {
+        // Hysteresis: a side that is still clear (within the slack), or the
+        // fallback a plate stood on with nothing clear, is kept until the
+        // better one has been better for PLATE_SIDE_SETTLE_MS; a side that
+        // was clear and is no longer is left at once.
+        const keep = plateOnSide(s, p.side, obstacles, 0, ARABIC, scale, PLATE_KEEP_SLACK_PX);
+        if (keep.clear || !p.sideClear) {
+          if (p.wantSide !== best.side) {
+            p.wantSide = best.side;
+            p.wantSince = now;
+          }
+          if (now - p.wantSince < PLATE_SIDE_SETTLE_MS) {
+            box = keep.box;
+            side = p.side;
+          } else p.wantSide = null;
+        } else p.wantSide = null;
+      }
+      if (!p.placedOnce || side !== p.side) p.sideClear = plateOnSide(s, side, obstacles, 0, ARABIC, scale).clear;
+      p.placedOnce = true;
       p.box = box;
       if (side !== p.side) {
         p.side = side;

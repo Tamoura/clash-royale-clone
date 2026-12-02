@@ -569,16 +569,19 @@ export function clearBakes(): void {
 
 /**
  * A unit's own toon material over its variant's atlas (own instance for
- * the hit and status tints; every unit shares one compiled program). It
- * carries a see-through window (materialSee), shut on every unit except the
- * crew of one of your towers while your own troop stands behind it.
+ * the hit and status tints; every field unit shares one compiled program).
+ * Only a tower crew's (`see`) carries a see-through window (materialSee),
+ * open while your own troop stands behind your tower: the window's drop is
+ * a discard, which costs tile-based tablet GPUs their early depth test, so
+ * field troops get a program without it (a second program, "-see", for the
+ * crews).
  */
-export function castMaterial(map: THREE.Texture, side: Side): THREE.MeshToonMaterial {
+export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boolean } = {}): THREE.MeshToonMaterial {
   castPalette(); // fill the team uniforms on first use
   const mat = new THREE.MeshToonMaterial({ map, color: 0xffffff, vertexColors: true });
   const team = TEAM_UNIFORMS[side];
-  const see = makeSeeUniforms();
-  mat.userData[SEE_KEY] = see;
+  const see = opts.see ? makeSeeUniforms() : null;
+  if (see) mat.userData[SEE_KEY] = see;
   mat.onBeforeCompile = (sh) => {
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
@@ -642,9 +645,10 @@ export function castMaterial(map: THREE.Texture, side: Side): THREE.MeshToonMate
          }
          #include <dithering_fragment>`,
       );
-    installSee(sh, see);
+    if (see) installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "cast-v4";
+  const key = see ? "cast-v4-see" : "cast-v4";
+  mat.customProgramCacheKey = () => key;
   return mat;
 }
 

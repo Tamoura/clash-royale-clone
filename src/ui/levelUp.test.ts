@@ -14,6 +14,23 @@ import { MAX_CARD_LEVEL } from "../meta/economy";
 import { cardStatsAtLevel } from "../render/cardinfo";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
 import { LEVEL_UP_MS, STAR_COUNT, grownStats, starRing } from "./levelUp";
+// Vitest blanks stylesheet imports (even ?raw), so the CSS is read from disk.
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
+
+const levelCss: string = readFileSync(new URL("./styles/levelUp.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const homeCss: string = readFileSync(new URL("./styles/home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+/** The declarations of the rule whose selector list is exactly `selector`. */
+function cssRule(css: string, selector: string): Record<string, string> {
+  const m = new RegExp(`(?:^|})\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css);
+  if (!m) throw new Error(`no rule ${selector}`);
+  const out: Record<string, string> = {};
+  for (const d of m[1].split(";")) {
+    const i = d.indexOf(":");
+    if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+  }
+  return out;
+}
 
 vi.mock("./screens/settings", () => ({ openSettings: () => {} }));
 vi.mock("./tutorialOverlay", () => ({ startTutorial: () => {}, HAND_SVG: "" }));
@@ -115,6 +132,28 @@ describe("the level-up moment's parts", () => {
     m = await import("./levelUp");
     expect(m.levelStampText(2, tr)).toBe("المستوى ٢!");
     expect(m.levelStampText(11, tr)).toBe("المستوى ١١!");
+  });
+});
+
+describe("the moment fits its sheet", () => {
+  it("the hop never rises past the card row's room under the scrolling body's top edge", () => {
+    const hop = /@keyframes lvlHop\s*\{([\s\S]*?)\n\}/.exec(levelCss)![1];
+    const rise = Math.max(...[...hop.matchAll(/translateY\((-?[\d.]+)px\)/g)].map((m) => -Number(m[1])));
+    const grow = Math.max(...[...hop.matchAll(/scale\(([\d.]+)\)/g)].map((m) => Number(m[1])));
+    // The card is a 104 px square (home.css), growing about its middle.
+    expect(cssRule(homeCss, ".v2-ci-art").width).toBe("104px");
+    const over = rise + ((grow - 1) * 104) / 2;
+    expect(over).toBeGreaterThan(10);
+    const room = parseFloat(cssRule(levelCss, ".v2-cardinfo-sheet .v2-ci-head")["padding-top"]);
+    expect(room).toBeGreaterThanOrEqual(Math.ceil(over));
+  });
+
+  it("the still stamp stays on one line, word and number together, near the card's width", () => {
+    const stamp = cssRule(levelCss, ".v2-lvl-stamp");
+    expect(stamp["white-space"]).toBe("nowrap");
+    expect(stamp["max-width"]).toBe("calc(100% + 24px)");
+    // Its text stops growing at 18 px, at least 12 px.
+    expect(stamp["font-size"]).toBe("min(var(--fs-md), 18px)");
   });
 });
 

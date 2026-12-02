@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installFakeDom } from "../ui/fakeDom.testkit";
+import scene3dSource from "./scene3d.ts?raw";
 import { ARABIC } from "./theme";
 import {
   HP_NUMBER_FONT_PX,
@@ -16,11 +17,13 @@ import {
   HP_PLATE_GAP_PX,
   HP_PLATE_PX,
   HP_SEGMENTS,
+  PLATE_SIDE_SETTLE_MS,
   TowerHpLayer,
   hpPlateHeightPx,
   hpPlateLabel,
   hpPlateWidthPx,
   placeHpPlate,
+  plateOnSide,
   segmentStops,
   towerPlateKind,
   type HpNumberSpot,
@@ -178,6 +181,108 @@ describe("the plates' layer", () => {
     layer.update([KING], [{ x0: 150, x1: 260, y0: 0, y1: 90 }]);
     expect(layer.placed(7)!.side).toBe("left");
     expect((layer.root.children[0] as unknown as HTMLElement).dataset.side).toBe("left");
+  });
+});
+
+describe("a plate does not hop between sides for a frame (camera shake)", () => {
+  // A chip that blocks the room above the king's bar by 2 px, so its plate sits left of the bar.
+  const chip: PxBox = { x0: 0, x1: 400, y0: 0, y1: KING.top - HP_PLATE_GAP_PX - HP_PLATE_PX - HP_PLATE_CLEAR_PX + 2 };
+  // The same bar 4 px lower for a frame: above is clear now.
+  const shaken: HpNumberSpot = { ...KING, top: KING.top + 4, mid: KING.mid + 4 };
+
+  it("the side boxes match placeHpPlate's", () => {
+    expect(placeHpPlate(KING, [chip], 0, true).side).toBe("left");
+    expect(placeHpPlate(shaken, [chip], 0, true).side).toBe("above");
+    const left = plateOnSide(KING, "left", [chip], 0, true);
+    expect(left.clear).toBe(true);
+    expect(left.box).toEqual(placeHpPlate(KING, [chip], 0, true).box);
+    expect(plateOnSide(KING, "above", [chip], 0, true).clear).toBe(false);
+    expect(plateOnSide(shaken, "above", [chip], 0, true).box).toEqual(placeHpPlate(shaken, [chip], 0, true).box);
+  });
+
+  it("a one-frame shake that clears the room above keeps the plate beside its bar", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    const obstacles = [chip];
+    layer.update([KING], obstacles, 1, 1000);
+    expect(layer.placed(7)!.side).toBe("left");
+    const x0 = layer.placed(7)!.box.x0;
+    layer.update([shaken], obstacles, 1, 1016);
+    expect(layer.placed(7)!.side).toBe("left");
+    // It rides the shake on its own side (4 px down), not over to the other.
+    expect(layer.placed(7)!.box.x0).toBe(x0);
+    layer.update([KING], obstacles, 1, 1033);
+    expect(layer.placed(7)!.side).toBe("left");
+  });
+
+  it("moves once the other side has been the better one for a while", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    const obstacles = [chip];
+    layer.update([KING], obstacles, 1, 0);
+    // The bar settles lower for good (a reframe): above stays clear.
+    const lower = [{ ...shaken }, { ...shaken, top: shaken.top + 0.5, mid: shaken.mid + 0.5 }];
+    layer.update([lower[0]], obstacles, 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
+    layer.update([lower[1]], obstacles, 1, 16 + PLATE_SIDE_SETTLE_MS);
+    expect(layer.placed(7)!.side).toBe("above");
+    expect((layer.root.children[0] as unknown as HTMLElement).dataset.side).toBe("above");
+  });
+
+  it("leaves a side at once when it is no longer clear", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    layer.update([KING], [], 1, 0);
+    expect(layer.placed(7)!.side).toBe("above");
+    // A chip arrives over the plate (the phase chip): beside the bar on the same frame.
+    const over: PxBox = { x0: 0, x1: 400, y0: 0, y1: KING.top - HP_PLATE_GAP_PX - 4 };
+    layer.update([KING], [over], 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
+  });
+
+  it("the battle times the wait on drawn frames (a slow tablet's shake lasts as few frames as a fast one's)", () => {
+    expect(scene3dSource).toContain("this.hpClockMs += Math.max(0, dt) * 1000;");
+    const place = scene3dSource.slice(scene3dSource.indexOf("this.hpLayer.update("));
+    expect(place.slice(0, place.indexOf(");"))).toContain("this.hpClockMs");
+  });
+
+  it("a plate on the fallback (nothing clear) waits too before taking a side that clears for a frame", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    const wall: PxBox = { x0: 0, x1: 400, y0: 0, y1: KING.top + 20 };
+    expect(placeHpPlate(KING, [wall], 0, true).side).toBe("left");
+    expect(plateOnSide(KING, "left", [wall], 0, true).clear).toBe(false);
+    layer.update([KING], [wall], 1, 0);
+    expect(layer.placed(7)!.side).toBe("left");
+    // The shake drops the bar 60 px for a frame: right under the wall, above is clear.
+    const shook: HpNumberSpot = { ...KING, top: KING.top + 60, mid: KING.mid + 60 };
+    expect(placeHpPlate(shook, [wall], 0, true).side).toBe("above");
+    layer.update([shook], [wall], 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
+    layer.update([KING], [wall], 1, 33);
+    expect(layer.placed(7)!.side).toBe("left");
+  });
+
+  it("a shake that brings the kept side a few px into its clearance, or onto a chip, does not move it", () => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    // A chip ends just clear of the plate's place left of the bar.
+    const left = plateOnSide(KING, "left", [], 0, true).box;
+    const side: PxBox = { x0: 0, x1: left.x0 - HP_PLATE_CLEAR_PX, y0: 0, y1: 400 };
+    // Something over the bar (not over the place left of it) blocks the room above.
+    const blockAbove: PxBox = { x0: KING.left, x1: 260, y0: 0, y1: KING.top - 1 };
+    expect(plateOnSide(KING, "left", [side, blockAbove], 0, true).clear).toBe(true);
+    layer.update([KING], [side, blockAbove], 1, 0);
+    expect(layer.placed(7)!.side).toBe("left");
+    // The shake moves the bar 4 px left and up: the left place comes 4 px onto the chip, above is clear.
+    const shook: HpNumberSpot = { ...KING, x: KING.x - 4, left: KING.left - 4, right: KING.right - 4, top: KING.top + 40, mid: KING.mid + 40 };
+    expect(placeHpPlate(shook, [side, blockAbove], 0, true).side).toBe("above");
+    layer.update([shook], [side, blockAbove], 1, 16);
+    expect(layer.placed(7)!.side).toBe("left");
+    // More than the slack onto the chip: it moves at once.
+    const far: HpNumberSpot = { ...shook, x: KING.x - 12, left: KING.left - 12, right: KING.right - 12 };
+    layer.update([far], [side, blockAbove], 1, 33);
+    expect(layer.placed(7)!.side).not.toBe("left");
   });
 });
 
