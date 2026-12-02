@@ -94,6 +94,11 @@ export interface EmitOpts {
   count?: number;
   /** Seconds to wait before the effect starts. */
   delay?: number;
+  /**
+   * World units every particle is nudged toward the camera (in place of the
+   * layers' own push): a burst over a tower's roof stays in front of it.
+   */
+  push?: number;
 }
 
 const SMOKE = SMOKE_CELLS;
@@ -252,6 +257,11 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   "ribbon-puff": [
     { pool: "alpha", cell: CELL.PUFF, count: 1, life: [0.26, 0.34], dir: "up", spread: 0.4, speed: [0.15, 0.35], drag: 1.5, size0: [0.24, 0.28], size1: [0.15, 0.17], spin: [-1, 1], color0: 0x7a6c62, alpha0: 0.4, alpha1: 0, push: 0.3 },
   ],
+  // A short shock ring flat over a tower's roof when a spell reaches it
+  // (spells.ts roofHit, tinted per spell): it snaps out and is gone.
+  "roof-ring": [
+    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, size0: 0.5, size1: 2, ground: true, color0: 0xffa04a, alpha0: 0.95, alpha1: 0 },
+  ],
   // Electric crackle sparks.
   "zap-sparks": [
     { pool: "add", cell: CELL.STREAK, count: 14, life: [0.15, 0.3], dir: "sphere", speed: [5, 9], height: 0.3, area: 0.6, drag: 4, gravity: 4, size0: [0.09, 0.13], size1: 0.05, stretch: 0.8, color0: 0xd8f6ff, hdr0: 2, hdr1: 1.1, alpha0: 1, alpha1: 0 },
@@ -400,7 +410,7 @@ export function emitPreset(sp: Spawner, name: string, wx: number, wy: number, wz
       s.cell = typeof cells === "number" ? cells : cells[Math.floor(rand() * cells.length)];
       s.stretch = L.stretch ?? 0;
       s.mode = L.ground ? MODE_GROUND : MODE_BILLBOARD;
-      s.push = L.push ?? 0;
+      s.push = opts?.push !== undefined && opts.push > 0 ? -opts.push : (L.push ?? 0);
       sp.spawn(L.pool, s);
     }
   }

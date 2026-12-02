@@ -24,13 +24,32 @@ import { addShake } from "../camera";
 import { CELL } from "./atlas";
 import { VfxPool } from "./pool";
 import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
-import { castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext } from "./spells";
+import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact } from "./comet";
 import { diggerEmerge } from "./burrow";
 
 /** The pool behind b.fx (initFx always installs one). */
 function V(b: Battle3D): VfxPool {
   return b.fx as VfxPool;
+}
+
+/** A crown tower's roof when the battle view has none to read (world units over its foot). */
+const ROOF_FALLBACK = { princess: { deck: 2.45, top: 3.6, radius: 1.05 }, king: { deck: 3.0, top: 4.4, radius: 1.41 } };
+
+/**
+ * The crown towers of the side a spell at arena (x, y), cast by `side`, can
+ * reach with radius `r`: where each stands and where its roof is. Read at
+ * the cast, while a tower the spell is about to fell still stands.
+ */
+export function towerHits(b: Battle3D, side: Side, x: number, y: number, r: number): TowerHit[] {
+  const out: TowerHit[] = [];
+  for (const e of b.byId.values()) {
+    if ((e.kind !== "princess-tower" && e.kind !== "king-tower") || e.side === side) continue;
+    if (Math.hypot(e.x - x, e.y - y) > r + e.radius) continue;
+    const roof = b.towerRoofOf(e.id) ?? ROOF_FALLBACK[e.kind === "king-tower" ? "king" : "princess"];
+    out.push({ x: e.x, y: e.y, reach: e.radius, deck: roof.deck, top: roof.top, radius: roof.radius });
+  }
+  return out;
 }
 
 /** A spell event held until the frame's events are all in (see flushCasts). */
@@ -780,6 +799,8 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
       if (ev.cardId === "zap" && st.ewiz && st.ewiz.side === ev.side && st.ewiz.x === ev.x && st.ewiz.y === ev.y) {
         ctx.ewiz = true;
       }
+      // The towers it reaches, read now (the widest radius this card can have).
+      ctx.towers = towerHits(b, ev.side, ev.x, ev.y, spellRadius(ev.cardId, ctx));
       st.pending.push({ cardId: ev.cardId, x: ev.x, y: ev.y, side: ev.side, ctx });
       break;
     }
@@ -805,10 +826,13 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
     case "emerge":
       diggerEmerge(v, ev.x, ev.y);
       break;
-    case "spell-land":
-      cometImpact(v, ev.x, ev.y, spellRadius(ev.cardId));
+    case "spell-land": {
+      const r = spellRadius(ev.cardId);
+      const towers = towerHits(b, ev.side, ev.x, ev.y, r);
+      v.atLeast(SPELL_MIN_PARTICLES, () => cometImpact(v, ev.x, ev.y, r, towers));
       b.hitStop.punch(0.06);
       break;
+    }
     case "death":
       if (ev.kind === "troop") {
         const style = deathStyle(ev.cardId);

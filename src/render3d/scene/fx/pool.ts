@@ -56,7 +56,7 @@ attribute vec4 aPhys;  // gravity, drag, birth, life
 attribute vec4 aSize;  // size0, size1, rot, spin
 attribute vec4 aCol0;
 attribute vec4 aCol1;
-attribute vec4 aMisc;  // cell, stretch, mode, push
+attribute vec4 aMisc;  // cell, stretch, mode, push (>= 0: in sizes; < 0: minus world units)
 varying vec2 vUv;
 varying vec4 vCol;
 void main() {
@@ -85,13 +85,17 @@ void main() {
   vUv = (vec2(cxy.x, ${ATLAS_GRID - 1}.0 - cxy.y) + uv) / ${ATLAS_GRID}.0;
   vec2 c = position.xy;
   float mode = aMisc.z;
+  // Depth nudge toward the camera: in sizes, or (negative) in world units,
+  // which keeps a burst over a tower's roof in front of its turrets.
+  float push = aMisc.w >= 0.0 ? aMisc.w * size : -aMisc.w;
   vec4 mv;
   if (mode > 0.5 && mode < 1.5) {
-    // Flat on the ground.
+    // Flat on the ground (or a roof).
     float cr = cos(rot);
     float sr = sin(rot);
     vec2 r = vec2(c.x * cr - c.y * sr, c.x * sr + c.y * cr) * size;
     mv = viewMatrix * vec4(wpos + vec3(r.x, 0.0, r.y), 1.0);
+    mv.z += push;
   } else {
     vec2 axis = vec2(cos(rot), sin(rot));
     float len = size;
@@ -118,7 +122,7 @@ void main() {
     }
     vec2 perp = vec2(-axis.y, axis.x);
     mv.xy += axis * (c.x * len + shift) + perp * (c.y * size);
-    mv.z += aMisc.w * size;
+    mv.z += push;
   }
   gl_Position = projectionMatrix * mv;
 }`;
@@ -469,8 +473,26 @@ export class VfxPool implements FxApi, Spawner {
     return this.dust;
   }
 
+  /** A floor under the particle scale while a spell hit draws (see atLeast). */
+  private floor = 0;
+
   scale(): number {
-    return particleScale();
+    return Math.max(particleScale(), this.floor);
+  }
+
+  /**
+   * Run `draw` with particle counts held at `floor` of full or more: a
+   * spell's hit keeps enough pieces to read on the lowest graphics levels
+   * (which cut everything else to a half and a third).
+   */
+  atLeast(floor: number, draw: () => void): void {
+    const was = this.floor;
+    this.floor = Math.max(was, floor);
+    try {
+      draw();
+    } finally {
+      this.floor = was;
+    }
   }
 
   spawn(kind: PoolKind, s: ParticleSpec): void {

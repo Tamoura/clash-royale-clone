@@ -68,6 +68,29 @@ describe("tower styles cover every look", () => {
     }
   });
 
+  it("every keep has a deck under its highest point, the same from both ends (spell hits burst over it)", () => {
+    for (const { look, edition } of ALL) {
+      const style = towerStyle(look, edition);
+      for (const king of [false, true]) {
+        const decks: number[] = [];
+        for (const camSide of [1, -1]) {
+          const height = king ? 2.7 : 2.15;
+          const k = craftKeep({
+            king, radius: king ? 1.28 : 0.95, height, team: 0x3b82f6, enemyTeam: camSide < 0,
+            camSide, facing: -camSide, gun: king, flair: towerFlair(0), style, dome: towerDome,
+          });
+          const tag = `${look.id} ${edition} ${king ? "king" : "princess"} ${camSide}`;
+          expect(k.crew.y, tag).toBeGreaterThan(height * 0.7);
+          expect(k.crew.y, tag).toBeLessThan(height * 1.4);
+          expect(Math.max(...k.tops.map((p) => p.y)), tag).toBeGreaterThan(k.crew.y);
+          decks.push(k.crew.y);
+          k.mesh.geometry.dispose();
+        }
+        expect(decks[0]).toBeCloseTo(decks[1]);
+      }
+    }
+  });
+
   it("builds a whole keep and ruin for every look in its edition: princess and king, both teams, both viewpoints", () => {
     for (const { look, edition } of ALL) {
       const style = towerStyle(look, edition);

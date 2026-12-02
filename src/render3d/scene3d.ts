@@ -81,10 +81,12 @@ import {
   setTowerCrewProvider,
   towerBarBoxes,
   towerHpSpots,
+  towerRoof,
   towersOnEvent,
   updateTower,
   updateTowerDeath,
   type TowerCrewProvider,
+  type TowerRoof,
 } from "./scene/views/towers";
 import { beginDeath, updateTroop, updateTroopDeath, viewsOnEvent } from "./scene/views/animate";
 import { castActiveForBattle, setLeanCamera } from "./cast/index";
@@ -679,6 +681,12 @@ export class Battle3D {
     } else {
       this.gustT = GUST_SEC;
     }
+  }
+
+  /** A standing tower's roof (world units over its foot), for spell hits that draw over it. */
+  towerRoofOf(id: number): TowerRoof | null {
+    const view = this.views.get(id);
+    return view ? towerRoof(view) : null;
   }
 
   /** Visual reactions to gameplay events. */

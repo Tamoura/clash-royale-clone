@@ -391,3 +391,20 @@ describe("tower crew seam", () => {
     expect(crewKindOf({ kind: "princess-tower", towerTroop: undefined })).toBe("tower-princess");
   });
 });
+
+describe("tower roofs (spell hits draw over them)", () => {
+  it("each keep's deck is high on the tower and under its top, the same from either end of the arena", async () => {
+    const { towerRoof } = await import("./towers");
+    for (const kind of ["princess-tower", "king-tower"] as const) {
+      const host = towerRoof(buildTowerMesh(tower("enemy", kind)))!;
+      setViewSide("enemy");
+      const guest = towerRoof(buildTowerMesh(tower("enemy", kind)))!;
+      setViewSide("player");
+      expect(host.deck, kind).toBeGreaterThan(1.8);
+      expect(host.top, kind).toBeGreaterThan(host.deck);
+      expect(host.radius, kind).toBeCloseTo((kind === "king-tower" ? 1.28 : 0.95) * TOWER_SCALE);
+      expect(guest.deck, kind).toBeCloseTo(host.deck);
+      expect(guest.radius, kind).toBeCloseTo(host.radius);
+    }
+  });
+});
