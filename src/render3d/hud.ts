@@ -113,10 +113,10 @@ const SLOW_MO = 0.35;
 export const LONG_PRESS_MS = 800;
 export const LONG_PRESS_SLOP_PX = 8;
 /**
- * A mouse resting this long, and this still, on a hand card shows its info.
- * A pointer on its way to the board crosses a card in a fraction of this and
- * a short stop to aim stays under it; a child who stops to look gets the tip
- * in a little over half a second.
+ * A mouse resting this long, and this still, on a hand card shows its info
+ * (at the next frame after it). A pointer on its way to the board crosses a
+ * card in a fraction of this and a short stop to aim stays under it; a child
+ * who stops to look gets the tip in a little over half a second.
  */
 export const HOVER_REST_MS = 600;
 export const HOVER_SLOP_PX = 6;
@@ -246,6 +246,8 @@ export class Hud {
   private hoverTimer = 0;
   private hoverX = 0;
   private hoverY = 0;
+  /** Counts every new start of a rest (and every end), so a frame-late check knows whether the rest held. */
+  private hoverGen = 0;
   /** A card the mouse pressed: no rest tip on it until the pointer leaves it. */
   private pressedOn: HTMLElement | null = null;
   /** "Sparks full! Play a card!" over the hand, and when it goes. */
@@ -935,11 +937,17 @@ export class Hud {
     this.hoverX = ev.clientX;
     this.hoverY = ev.clientY;
     window.clearTimeout(this.hoverTimer);
+    const gen = ++this.hoverGen;
     this.hoverTimer = window.setTimeout(() => {
       this.hoverTimer = 0;
-      const now = btn.dataset.card as CardId | undefined;
-      if (this.hoverBtn !== btn || !now || this.selected !== null || !this.cardBubble.hidden) return;
-      this.showCardBubble(now, btn, "hover");
+      // A busy page can hold back pointer moves while this timer runs late; they arrive
+      // before the next frame, so the tip waits for it and shows only if none of them
+      // started the rest over (a pass over the hand on a slow tablet stays a pass).
+      requestAnimationFrame(() => {
+        const now = btn.dataset.card as CardId | undefined;
+        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected !== null || !this.cardBubble.hidden) return;
+        this.showCardBubble(now, btn, "hover");
+      });
     }, HOVER_REST_MS);
   }
 
@@ -948,6 +956,7 @@ export class Hud {
     if (btn && this.hoverBtn !== btn) return;
     window.clearTimeout(this.hoverTimer);
     this.hoverTimer = 0;
+    this.hoverGen++;
     this.hoverBtn = null;
     if (this.cardBubble.dataset.via === "hover") this.hideCardBubble();
   }

@@ -104,6 +104,8 @@ function rig(battle: BattleState): Rig {
 }
 
 const shown = (r: Rig): boolean => !r.info().hidden && r.info().classList.contains("show");
+/** One frame (the fake DOM runs requestAnimationFrame on a 16 ms timer): the tip shows on the frame after the rest. */
+const FRAME = 16;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -135,6 +137,8 @@ describe("the mouse's rest tip on a hand card", () => {
     vi.advanceTimersByTime(HOVER_REST_MS - 1);
     expect(shown(r)).toBe(false);
     vi.advanceTimersByTime(1);
+    expect(shown(r)).toBe(false); // the rest is over; it shows on the next frame
+    vi.advanceTimersByTime(FRAME);
     expect(shown(r)).toBe(true);
     const info = r.info();
     expect(info.dataset.card).toBe(id);
@@ -157,16 +161,29 @@ describe("the mouse's rest tip on a hand card", () => {
     mouseEnter(card, 100, 780);
     vi.advanceTimersByTime(HOVER_REST_MS - 100);
     mouseMove(card, 100 + HOVER_SLOP_PX - 2, 781); // a wobble
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100 + FRAME);
     expect(shown(r)).toBe(true);
     mouseLeave(card, 60, 780);
     expect(shown(r)).toBe(false);
     mouseEnter(card, 100, 780);
     vi.advanceTimersByTime(HOVER_REST_MS - 100);
     mouseMove(card, 100, 780 - HOVER_SLOP_PX - 4); // a real move: the rest starts again
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100 + FRAME);
     expect(shown(r)).toBe(false);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
+    expect(shown(r)).toBe(true);
+  });
+
+  it("on a busy page, a move that arrives late (after the wait ran out, before the frame) starts the rest over", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const card = r.card(b.player.hand.cards[1]);
+    mouseEnter(card, 140, 780);
+    vi.advanceTimersByTime(HOVER_REST_MS); // the timer ran (late, say), the pointer was still moving
+    mouseMove(card, 140 + HOVER_SLOP_PX + 6, 780);
+    vi.advanceTimersByTime(FRAME);
+    expect(shown(r)).toBe(false);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
   });
 
@@ -195,7 +212,7 @@ describe("the mouse's rest tip on a hand card", () => {
     const r = rig(b);
     const card = r.card(b.player.hand.cards[2]);
     mouseEnter(card, 220, 780);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
     mouseLeave(card, 220, 700);
     expect(shown(r)).toBe(false);
@@ -210,7 +227,7 @@ describe("the mouse's rest tip on a hand card", () => {
     const other = r.card(b.player.hand.cards[3]);
     const card = r.card(id);
     mouseEnter(card, 150, 780);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
     mouseDown(card, 150, 780);
     expect(shown(r)).toBe(false);
@@ -242,7 +259,7 @@ describe("the mouse's rest tip on a hand card", () => {
     expect(shown(r)).toBe(false);
     mouseLeave(card, 160, 790);
     mouseEnter(card, 120, 790);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
   });
 
@@ -252,7 +269,7 @@ describe("the mouse's rest tip on a hand card", () => {
     const [a, , c] = b.player.hand.cards;
     const card = r.card(a);
     mouseEnter(card, 100, 780);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
     r.hud.setSelected(c); // main.ts on the key "3"
     expect(shown(r)).toBe(false);
@@ -335,7 +352,7 @@ describe("the Settings switch 'Card tips'", () => {
     const r = rig(b);
     const card = r.card(b.player.hand.cards[0]);
     mouseEnter(card, 100, 780);
-    vi.advanceTimersByTime(HOVER_REST_MS);
+    vi.advanceTimersByTime(HOVER_REST_MS + FRAME);
     expect(shown(r)).toBe(true);
     prefs.setPrefs({ cardTips: false });
     expect(shown(r)).toBe(false);
