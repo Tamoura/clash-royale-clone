@@ -22,6 +22,7 @@ import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon } from "../icons";
 import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
 import { reducedMotion } from "../prefs";
+import { rarityPips } from "../rarityPips";
 import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
@@ -336,6 +337,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     const art = document.createElement("div");
     art.className = `v2-ci-art rarity-${card.rarity}` + (p.owned ? "" : " is-locked");
     art.appendChild(cardTileCanvas(id));
+    art.appendChild(rarityPips(card.rarity));
     const cost = document.createElement("span");
     cost.className = "v2-cost";
     cost.textContent = fmtNum(card.cost);
@@ -392,7 +394,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
           label,
           ids,
           cls: `v2-ci-refs ${cls}`,
-          canvas: (ref) => makeCardCanvas(ref, { style: "tile", size: 64 }),
+          canvas: (ref) => makeCardCanvas(ref, { style: "tile", size: 64, pips: true }),
           onTap: openRef,
           tapLabel: (name) => tr(`${name}: open card`, `${name}: افتح البطاقة`),
         });
@@ -519,6 +521,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
           const art = document.createElement("div");
           art.className = "v2-tile-art";
           art.appendChild(cardTileCanvas(other));
+          art.appendChild(rarityPips(getCard(other).rarity));
           b.append(art, tileName(other));
           b.addEventListener("click", () => useCard(other));
           grid.appendChild(b);

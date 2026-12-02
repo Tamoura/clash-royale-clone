@@ -15,6 +15,7 @@ import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
+import { rarityPips } from "../ui/rarityPips";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -1539,7 +1540,11 @@ export class Hud {
     const key = document.createElement("div");
     key.className = "key-chip";
     key.textContent = String(i + 1); // keyboard shortcut hint
-    const parts: HTMLElement[] = [handCardCanvas(id, HAND_ART_W, CARD_ASPECT, HAND_ART_ZOOM), s.veil, s.need, s.cost, key];
+    // The rarity gems stand in a column in the bottom end corner, over the
+    // charge veil: clear of the cost droplet (bottom middle), the missing
+    // Sparks (middle) and the level chip (top corner).
+    const pips = rarityPips(card.rarity, { vertical: true });
+    const parts: HTMLElement[] = [handCardCanvas(id, HAND_ART_W, CARD_ASPECT, HAND_ART_ZOOM), s.veil, s.need, s.cost, pips, key];
     const me = mySide === "player" ? state.player : state.enemy;
     const lvl = me.levels[id] ?? 1;
     if (lvl > 1) {

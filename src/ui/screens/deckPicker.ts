@@ -40,6 +40,7 @@ import { button, toast } from "../components";
 import { fmtNum, sparksAr, sparksEn } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
+import { rarityPips } from "../rarityPips";
 import { setupChipRow } from "./battleSetup";
 import { cardSilhouette } from "./collection";
 import { PACE_ICON, averageCost, deckPace } from "./cardStats";
@@ -375,6 +376,7 @@ function miniDeck(ctx: AppCtx, cards: readonly CardId[], owned?: Set<CardId>): H
     const art = document.createElement("div");
     art.className = "v2-tile-art";
     art.appendChild(locked ? cardSilhouette(id) : cardTileCanvas(id));
+    art.appendChild(rarityPips(getCard(id).rarity));
     t.appendChild(art);
     t.appendChild(tileName(id));
     if (locked) {
@@ -791,6 +793,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       const art = document.createElement("div");
       art.className = "v2-tile-art";
       art.appendChild(cardTileCanvas(id));
+      art.appendChild(rarityPips(getCard(id).rarity));
       spot.appendChild(art);
       const cost = document.createElement("span");
       cost.className = "v2-cost";
@@ -847,6 +850,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       const mini = document.createElement("div");
       mini.className = `v2-tile v2-tile--mini v2-tile--static rarity-${getCard(pending).rarity}`;
       mini.appendChild(cardTileCanvas(pending));
+      mini.appendChild(rarityPips(getCard(pending).rarity));
       const text = document.createElement("p");
       text.className = "dq-swapbar__text";
       text.textContent = tr("Now tap a card in your deck to swap", "الآن اضغط بطاقة في تشكيلتك للتبديل");
@@ -909,6 +913,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     const art = document.createElement("div");
     art.className = "v2-tile-art";
     art.appendChild(cardTileCanvas(id));
+    art.appendChild(rarityPips(card.rarity));
     b.appendChild(art);
     const cost = document.createElement("span");
     cost.className = "v2-cost";

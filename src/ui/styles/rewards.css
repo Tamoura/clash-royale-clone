@@ -508,7 +508,7 @@
 }
 .rw-card--rare .rw-card__front { --rw-rarity: var(--cr-rarity-rare); }
 .rw-card--epic .rw-card__front { --rw-rarity: var(--cr-rarity-epic); }
-.rw-card--legendary .rw-card__front { --rw-rarity: var(--cr-rarity-legendary); } /* ring: styles/legendary.css */
+.rw-card--legendary .rw-card__front { --rw-rarity: var(--cr-rarity-legendary); } /* frames: styles/rarity.css */
 .rw-card__front canvas {
   width: 156px;
   height: 156px;
@@ -777,7 +777,7 @@
 }
 .rw-reveal[data-legendary] .rw-reveal__rays {
   opacity: 1;
-  background: conic-gradient(from 0deg, var(--cr-legendary-ring));
+  background: conic-gradient(from 0deg, var(--cr-legendary-rays));
   -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.55) 30%, transparent 62%), repeating-conic-gradient(#000 0deg 6deg, transparent 6deg 15deg);
   -webkit-mask-composite: source-in;
   mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.55) 30%, transparent 62%), repeating-conic-gradient(#000 0deg 6deg, transparent 6deg 15deg);

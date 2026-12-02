@@ -10,6 +10,7 @@ import {
 } from "../../game/draft";
 import { cardDisplayName } from "../../render/cardNames";
 import { fmtNum, sparksAr, sparksEn } from "../i18n";
+import { rarityPips } from "../rarityPips";
 import { cardTileCanvas, tileName } from "./common";
 import { mountSubscreen, section } from "./frame";
 
@@ -61,6 +62,7 @@ function buildDraft(ctx: AppCtx): void {
         const art = document.createElement("div");
         art.className = "v2-tile-art";
         art.appendChild(cardTileCanvas(id));
+        art.appendChild(rarityPips(card.rarity));
         btn.appendChild(art);
         const cost = document.createElement("span");
         cost.className = "v2-cost";
@@ -95,6 +97,7 @@ function buildDraft(ctx: AppCtx): void {
           const art = document.createElement("div");
           art.className = "v2-tile-art";
           art.appendChild(cardTileCanvas(id));
+          art.appendChild(rarityPips(getCard(id).rarity));
           t.appendChild(art);
           t.appendChild(tileName(id));
           g.appendChild(t);

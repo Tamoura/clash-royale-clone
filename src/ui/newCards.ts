@@ -276,7 +276,7 @@ export function buildNewCardsSheet(deps: NewCardsDeps, onClosed: () => void = ()
     const row = document.createElement("li");
     row.className = "nc-card";
     row.dataset.card = r.id;
-    const art = (deps.portrait ?? ((c: CardId) => makeCardCanvas(c, { size: 96 })))(r.id);
+    const art = (deps.portrait ?? ((c: CardId) => makeCardCanvas(c, { size: 96, pips: true })))(r.id);
     art.classList.add("nc-art");
     const text = document.createElement("div");
     text.className = "nc-text";

@@ -297,7 +297,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     const back = el("div", "rw-card__back");
     back.innerHTML = icon("crown");
     const front = el("div", "rw-card__front");
-    front.appendChild(makeCardCanvas(item.id, { style: "tile", size: 200 }));
+    front.appendChild(makeCardCanvas(item.id, { style: "tile", size: 200, pips: true }));
     front.appendChild(el("div", "rw-card__name", cardDisplayName(item.id)));
     front.appendChild(el("div", "rw-card__rarity", rarityLabel(card.rarity, tr)));
     inner.append(back, front);
@@ -444,7 +444,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     const grid = el("div", "rw-summary__grid");
     for (const item of items) {
       const cell = el("div", `rw-summary__cell rw-summary__cell--${getCard(item.id).rarity}`);
-      cell.appendChild(makeCardCanvas(item.id, { style: "tile", size: 96 }));
+      cell.appendChild(makeCardCanvas(item.id, { style: "tile", size: 96, pips: true }));
       cell.appendChild(tileName(item.id, "rw-summary__name"));
       cell.appendChild(
         el("span", "rw-summary__tag", item.isNew ? tr("New", "جديدة") : `+${fmtNum(item.shards)}`),

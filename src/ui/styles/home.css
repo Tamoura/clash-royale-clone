@@ -510,7 +510,7 @@
 .v2-tile:active { transform: scale(0.95); }
 .v2-tile.rarity-rare { --rarity: var(--cr-rarity-rare); }
 .v2-tile.rarity-epic { --rarity: var(--cr-rarity-epic); }
-.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* ring + shimmer: styles/legendary.css */
+.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* frames and gems: styles/rarity.css */
 .v2-tile-art { position: relative; aspect-ratio: 1; }
 .v2-tile canvas {
   display: block;
