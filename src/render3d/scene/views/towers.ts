@@ -16,6 +16,11 @@
  *
  * The crew comes from a provider when one is registered
  * (setTowerCrewProvider, shared rules 4), else the hand-built crew.
+ *
+ * Your own towers also keep their silhouette on the screen plane, so your
+ * troops standing behind them can show through (seeThrough.ts, S05): the
+ * keep, its cannon and a provider's crew carry the window. Enemy towers
+ * build none and never open one.
  */
 import * as THREE from "three";
 import type { BattleEvent, Entity } from "../../../game/battle";
@@ -77,6 +82,8 @@ import {
   unitHpColor,
 } from "./troops";
 import { segmentStops, towerPlateKind, type HpNumberSpot, type PlateKind, type PxBox } from "../../towerHp";
+import { clearSee, materialSee } from "../../seeThroughShader";
+import { boxSoup, coverProfile, type SeeTower } from "./seeThrough";
 
 /** The colours a crown tower wears, by the team the viewer sees it on. */
 export interface TowerTeamColors {
@@ -288,6 +295,8 @@ interface TowerRig {
   /** The scene this tower lives in (set every frame it stands). */
   b: Battle3D | null;
   collapse: Collapse | null;
+  /** Your own tower's silhouette and windows (seeThrough.ts); null for an enemy tower. */
+  see: SeeTower | null;
 }
 
 interface Collapse {
@@ -460,11 +469,60 @@ export function buildTowerMesh(e: Entity): EntityView {
     slump: king && !e.active ? 1 : 0,
     b: null,
     collapse: null,
+    see: far ? null : towerSee(root, keep, crew, camSide),
   };
   placePlate(rig, platePlacement(top, foot, PLATE_HALF, 0.2, far));
   rigs.set(root, rig);
   trackTeam({ root, team: colors.team, uniforms: [keep.uniforms], hpFill: bar.fill });
   return view as EntityView;
+}
+
+/** Crew box half-width (local units): a crew's body and bow inside the parapet. */
+const CREW_HALF = 0.38;
+
+/** A geometry's body triangles (no ink hulls), moved by (dx, dy, dz): tower-local positions. */
+function bodySoup(g: THREE.BufferGeometry, dx = 0, dy = 0, dz = 0): Float32Array {
+  const pos = g.getAttribute("position").array as ArrayLike<number>;
+  const body = Math.min(pos.length / 3, (g.userData.bodyCount as number | undefined) ?? Infinity);
+  const out = new Float32Array(body * 3);
+  for (let i = 0; i < body; i++) {
+    out[i * 3] = pos[i * 3] + dx;
+    out[i * 3 + 1] = pos[i * 3 + 1] + dy;
+    out[i * 3 + 2] = pos[i * 3 + 2] + dz;
+  }
+  return out;
+}
+
+/**
+ * Your own tower's see-through parts: its silhouette (keep, cannon at rest,
+ * a box where the crew stands) and the windows of the keep's material (the
+ * cannon shares it) and of a provider's crew.
+ */
+function towerSee(root: THREE.Group, keep: KeepBuild, crew: Crew, camSide: number): SeeTower {
+  const soups = [bodySoup(keep.mesh.geometry)];
+  if (keep.gunMesh) soups.push(bodySoup(keep.gunMesh.geometry, keep.gunAt.x, keep.gunAt.y, keep.gunAt.z));
+  soups.push(boxSoup(keep.crew.x, keep.crew.y, keep.crew.z, CREW_HALF, crew.height, CREW_HALF));
+  const windows = [keep.see];
+  if (crew.kind === "provider") {
+    crew.unit.group.traverse((o) => {
+      const w = (o as THREE.Mesh).isMesh ? materialSee((o as THREE.Mesh).material) : null;
+      if (w && !windows.includes(w)) windows.push(w);
+    });
+  }
+  return { key: root, place: { x: 0, z: 0, scale: TOWER_SCALE, camSide }, profile: coverProfile(soups, camSide), windows };
+}
+
+/**
+ * Your own standing tower's see-through record, placed where it stands this
+ * frame; null for an enemy tower, a falling one, or a view that is not a
+ * crown tower.
+ */
+export function seeTowerOf(view: EntityView): SeeTower | null {
+  const rig = rigs.get(view.root);
+  if (!rig?.see || rig.collapse) return null;
+  rig.see.place.x = view.root.position.x;
+  rig.see.place.z = view.root.position.z;
+  return rig.see;
 }
 
 /**
@@ -756,6 +814,8 @@ function startCollapse(d: DyingView, rig: TowerRig): Collapse {
   d.fadeMats = [];
   for (const m of mats) m.opacity = 1;
   for (const o of rig.plate) o.visible = false;
+  // A falling tower shows nothing through it (its chunks share the keep's material).
+  for (const w of rig.see?.windows ?? []) clearSee(w);
   rig.keep.mesh.visible = false;
   if (rig.gun) rig.gun.visible = false;
   const chunks: THREE.Object3D[] = [];

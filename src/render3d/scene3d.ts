@@ -87,6 +87,8 @@ import {
   type TowerCrewProvider,
 } from "./scene/views/towers";
 import { beginDeath, updateTroop, updateTroopDeath, viewsOnEvent } from "./scene/views/animate";
+import { updateSeeThrough, type SeeTower, type SeeTroop } from "./scene/views/seeThrough";
+import { collectSee } from "./scene/views/seeCollect";
 import { castActiveForBattle, setLeanCamera } from "./cast/index";
 import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
@@ -247,6 +249,14 @@ export class Battle3D {
   /** The towers' health numbers, over the canvas (towerHp.ts). */
   private readonly hpLayer: TowerHpLayer;
   private readonly hpSpots: HpNumberSpot[] = [];
+  /**
+   * @internal Your troops behind your own towers show through them
+   * (scene/views/seeThrough.ts). Staging and tests can switch it off.
+   */
+  readonly seeThrough = { on: true };
+  private readonly seeTowers: SeeTower[] = [];
+  private readonly seeTroops: SeeTroop[] = [];
+  private readonly seeTroopMemo = new WeakMap<EntityView, SeeTroop>();
   /** Whether the health numbers show: in a battle, not on the home diorama (setHpNumbers). */
   private hpNumbersOn = false;
   /** What the numbers keep clear of (the scoreboard's chips), CSS px over the canvas; read every HP_OBSTACLE_MS. */
@@ -860,9 +870,22 @@ export class Battle3D {
       return true;
     });
 
+    this.updateSee(dt);
     this.composer.render();
     this.placeHpNumbers();
     sampleQuality(this);
+  }
+
+  /**
+   * Windows for your troops standing behind your own towers: only YOUR
+   * standing towers and YOUR troops are passed (viewSide, so the online
+   * guest's own side too); the opponent's never are.
+   */
+  private updateSee(dt: number): void {
+    // Your towers are always collected, so with the troops left out (the home diorama, switched off) every window shuts.
+    collectSee(this.views, this.byId, viewSide, this.seeThrough.on && !this.showcase, this.seeTowers, this.seeTroops, this.seeTroopMemo);
+    const c = this.renderer.domElement;
+    updateSeeThrough(this.camera, c.clientWidth || 1, c.clientHeight || 1, this.seeTowers, this.seeTroops, dt, this.still);
   }
 
   /** Show the towers' health numbers (a battle) or not (menus, the home diorama). */
