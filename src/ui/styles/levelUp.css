@@ -75,17 +75,20 @@
 }
 
 /* ── The still stamp (reduced motion only) ── */
+/* About the card's width, so it never covers the words beside the card
+   (a longer stamp wraps onto two lines). */
 .v2-lvl-stamp {
   display: none;
-  padding: 4px 10px;
+  max-width: calc(100% + 8px);
+  padding: 3px 8px;
   border: 2px solid #3a2200;
   border-radius: var(--r-md);
   background: linear-gradient(180deg, #ffe07a, #f0b429);
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
   color: #1a1030;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   line-height: 1.2;
-  white-space: nowrap;
+  text-align: center;
   transform: rotate(-6deg);
 }
 .v2-lvl-stamp.is-on,
