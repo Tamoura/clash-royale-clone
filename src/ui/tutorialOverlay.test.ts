@@ -14,8 +14,10 @@ import {
   cancelNudge,
   cardAt,
   clearNudge,
+  coachDock,
   coachPlace,
   controlsTop,
+  enemyOnYourSide,
   newNudge,
   nudgeCopy,
   nudgeLine,
@@ -440,5 +442,54 @@ describe("where the coach docks", () => {
   it("a card to play while the Sparks fill: the bottom on a tall phone, the top on a short one (it covered the towers there)", () => {
     expect(coachPlace(false, false, true, false)).toBe("bottom");
     expect(coachPlace(false, false, true, true)).toBe("top");
+  });
+
+  it("a watch step on a short phone: the top while an enemy fights on your side, the bottom while your side is quiet", () => {
+    expect(coachPlace(false, false, false, true, true)).toBe("top");
+    expect(coachPlace(false, false, false, true, false)).toBe("bottom");
+    expect(coachPlace(false, false, false, false, true)).toBe("bottom"); // a tall phone has room below your towers
+  });
+
+  describe("on the screen (coachDock reads the window and the battle)", () => {
+    const step = (id: string) => TUTORIAL_STEPS.find((s) => s.id === id)!;
+    /** A tutorial battle; `giantAt` puts an enemy Giant at that spot. */
+    function battle(giantAt?: { x: number; y: number }) {
+      const b = createBattle();
+      prepareTutorialBattle(b);
+      if (giantAt) applyWaves(b, { ...TUTORIAL_CHALLENGE, waves: [{ at: 0, cardId: "giant", ...giantAt }] }, { next: 0 });
+      return b;
+    }
+    beforeEach(() => {
+      installFakeDom();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("a card to play while the Sparks fill (the Giant lesson): the top on a 568 px phone, the bottom on 844 or a wide screen", () => {
+      const b = battle();
+      b.player.elixir = { amount: 1 }; // not enough for the Giant yet
+      const push = step("push");
+      expect(push.target?.(b)).toBeTruthy();
+      vi.stubGlobal("innerHeight", 568);
+      expect(coachDock(push, b, false, false)).toBe("top");
+      vi.stubGlobal("innerHeight", 844);
+      expect(coachDock(push, b, false, false)).toBe("bottom");
+      vi.stubGlobal("innerHeight", 568);
+      document.documentElement.dataset.layout = "wide";
+      expect(coachDock(push, b, false, false)).toBe("bottom");
+    });
+
+    it("between lessons on a 568 px phone: the bottom while the Giant is still on their side, the top once it fights on yours", () => {
+      vi.stubGlobal("innerHeight", 568);
+      const spell = step("spell");
+      const far = battle({ x: 14.5, y: 12 });
+      expect(spell.target?.(far)).toBeNull();
+      expect(enemyOnYourSide(far)).toBe(false);
+      expect(coachDock(spell, far, false, false)).toBe("bottom");
+      const near = battle({ x: 14.5, y: 24 });
+      expect(enemyOnYourSide(near)).toBe(true);
+      expect(coachDock(spell, near, false, false)).toBe("top");
+      vi.stubGlobal("innerHeight", 844);
+      expect(coachDock(spell, near, false, false)).toBe("bottom");
+    });
   });
 });

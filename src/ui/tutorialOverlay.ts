@@ -8,6 +8,7 @@
 import "./styles/tutorial.css";
 import type { AppCtx } from "../app/ctx";
 import { on, registerSimHold } from "../app/hooks";
+import { RIVER_Y } from "../game/arena";
 import type { BattleState } from "../game/battle";
 import type { CardId } from "../game/cards";
 import {
@@ -768,12 +769,33 @@ export const SHORT_SCREEN_H = 640;
 /**
  * Where the coach docks: at the top while the lesson waits on the child (a
  * held moment, a tap to go on), and at the bottom between lessons so the
- * enemy towers stay in view. On a short phone, a step with a card to play
- * docks at the top even while the Sparks fill: at the bottom it covered
- * your towers, their numbers and the way up from the hand.
+ * enemy towers stay in view. A short phone has room for it at the bottom
+ * only over your own towers and their numbers, so there it docks at the
+ * top while a card is to be played (even while the Sparks fill) and while
+ * an enemy fights on your side (between lessons, "Your tower and Musketeer
+ * fight the Giant"). With your side quiet, a watch step stays at the
+ * bottom: the child watches the far side (the Giant coming down to the
+ * bridge, your Giant at their tower), which the top would hide.
  */
-export function coachPlace(holding: boolean, tap: boolean, acting: boolean, shortPhone: boolean): "top" | "bottom" {
-  return holding || tap || (acting && shortPhone) ? "top" : "bottom";
+export function coachPlace(
+  holding: boolean,
+  tap: boolean,
+  acting: boolean,
+  shortPhone: boolean,
+  fightOnYourSide = false,
+): "top" | "bottom" {
+  return holding || tap || (shortPhone && (acting || fightOnYourSide)) ? "top" : "bottom";
+}
+
+/** An enemy troop past the bridge, on your side (the line the lessons use for a Giant that crossed). */
+export function enemyOnYourSide(b: BattleState): boolean {
+  return b.entities.some((e) => e.side === "enemy" && e.kind === "troop" && e.hp > 0 && e.y >= RIVER_Y + 1.5);
+}
+
+/** Where the coach docks for `step` now, reading the screen (a short phone in the tall layout) and the battle. */
+export function coachDock(step: TutorialStep, b: BattleState, holding: boolean, tap: boolean): "top" | "bottom" {
+  const shortPhone = document.documentElement.dataset.layout !== "wide" && window.innerHeight <= SHORT_SCREEN_H;
+  return coachPlace(holding, tap, !!step.target?.(b), shortPhone, enemyOnYourSide(b));
 }
 
 function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: boolean): void {
@@ -782,9 +804,8 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   const [en, ar] = line ?? coachCopy(step, b, holding);
   const tap = step.tapToContinue || (step.id === "king" && b.player.ability === null);
   const index = typeof s.machine.step === "number" ? s.machine.step : TUTORIAL_STEP_COUNT;
-  // Free-play steps dock the bubble low so the enemy towers stay in view.
-  const shortPhone = document.documentElement.dataset.layout !== "wide" && window.innerHeight <= SHORT_SCREEN_H;
-  const placement = coachPlace(holding, tap, !!step.target?.(b), shortPhone);
+  // Free-play steps dock the bubble low so the enemy towers stay in view (coachPlace).
+  const placement = coachDock(step, b, holding, tap);
   const key = `${en}|${tap}|${index}|${placement}`;
   if (key === s.textKey) return;
   s.textKey = key;
