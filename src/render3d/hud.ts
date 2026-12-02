@@ -5,9 +5,8 @@ import { ABILITIES, type AbilityId } from "../game/abilities";
 import { icon, type CrestIndex, type IconName } from "../ui/icons";
 import type { Side } from "../game/arena";
 import { getCard, type CardId } from "../game/cards";
-import { cardStatLines } from "../render/cardinfo";
 import { cardDisplayName } from "../render/cardNames";
-import { blurbText, cardBlurb } from "../render/cardBlurbs";
+import { blurbText } from "../render/cardBlurbs";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait } from "./cardportraits";
@@ -16,7 +15,6 @@ import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
-import { cardRefRow } from "../ui/cardRefs";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -47,6 +45,7 @@ import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparks
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
+import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, type Box } from "./cardInfoSpot";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
@@ -104,9 +103,23 @@ export interface HudCallbacks {
 
 /** Presentation speed between the last blow and the result screen. */
 const SLOW_MO = 0.35;
-/** A press on a hand card held this long (and this still) opens its info bubble. */
-export const LONG_PRESS_MS = 450;
+/**
+ * A finger (or pen) holding a hand card this long, and this still, opens the
+ * card's info. 450 ms (a phone's own long press) also caught children who
+ * press a card and stop to choose where to drag it; 800 ms is a hold on
+ * purpose, still under a second. A mouse never opens it this way: it has
+ * the rest tip below.
+ */
+export const LONG_PRESS_MS = 800;
 export const LONG_PRESS_SLOP_PX = 8;
+/**
+ * A mouse resting this long, and this still, on a hand card shows its info
+ * (at the next frame after it). A pointer on its way to the board crosses a
+ * card in a fraction of this and a short stop to aim stays under it; a child
+ * who stops to look gets the tip in a little over half a second.
+ */
+export const HOVER_REST_MS = 600;
+export const HOVER_SLOP_PX = 6;
 /** How long the refused-drop label and the KING "Charging" bubble stay up. */
 const DROP_HINT_MS = 1200;
 const CHARGING_MS = 1500;
@@ -225,7 +238,18 @@ export class Hud {
   private readonly chipIcon: HTMLElement;
   private readonly chipHead: HTMLElement;
   private readonly chipSub: HTMLElement;
+  /** A hand card's info (the mouse's rest tip and the finger's hold bubble), and the card it is for. */
   private readonly cardBubble: HTMLElement;
+  private infoBtn: HTMLElement | null = null;
+  /** The card the mouse rests on, its rest timer and where the rest began (page px). */
+  private hoverBtn: HTMLElement | null = null;
+  private hoverTimer = 0;
+  private hoverX = 0;
+  private hoverY = 0;
+  /** Counts every new start of a rest (and every end), so a frame-late check knows whether the rest held. */
+  private hoverGen = 0;
+  /** A card the mouse pressed: no rest tip on it until the pointer leaves it. */
+  private pressedOn: HTMLElement | null = null;
   /** "Sparks full! Play a card!" over the hand, and when it goes. */
   private readonly sparksHintEl: HTMLElement;
   private readonly sparksClock = new SparksHintClock();
@@ -383,38 +407,13 @@ export class Hud {
     this.handRow.setAttribute("role", "group");
     this.handRow.setAttribute("aria-label", tr("Card hand", "البطاقات في يدك"));
 
-    // Shared stats tooltip floating above the hovered card (desktop only).
-    const tip = el("div", "card-tip", bottom);
-    const showTip = (btn: HTMLButtonElement): void => {
-      const id = btn.dataset.card as CardId | undefined;
-      if (!id || this.cardBubble.classList.contains("show")) return;
-      tip.innerHTML = "";
-      const title = document.createElement("b");
-      title.textContent = `${cardDisplayName(id)} · ${sparks(getCard(id).cost)}`;
-      tip.appendChild(title);
-      const blurb = blurbText(id);
-      if (blurb) {
-        const line = document.createElement("p");
-        line.className = "card-tip-blurb";
-        line.textContent = blurb;
-        tip.appendChild(line);
-      }
-      for (const line of cardStatLines(id)) {
-        const div = document.createElement("div");
-        div.textContent = line;
-        tip.appendChild(div);
-      }
-      const rect = btn.getBoundingClientRect();
-      const parent = bottom.getBoundingClientRect();
-      tip.style.left = `${rect.left + rect.width / 2 - parent.left}px`;
-      tip.classList.add("show");
-    };
-    const canHover =
-      typeof window !== "undefined" && !!window.matchMedia?.("(hover: hover)").matches;
-
-    // Long-press a hand card: a big info bubble above the hand (touch has no hover).
+    // A card's info: name, Sparks cost and its one line, in a small box kept
+    // off the board (cardInfoSpot.ts). A mouse gets it by resting on a card,
+    // a finger by holding a card still; the Settings switch "Card tips"
+    // turns both off.
     this.cardBubble = el("div", "card-bubble", bottom);
     this.cardBubble.setAttribute("role", "tooltip");
+    this.cardBubble.dir = ARABIC ? "rtl" : "ltr";
     this.cardBubble.hidden = true;
 
     // "Sparks full! Play a card!": a new player's gentle hint (sparksHint.ts).
@@ -426,19 +425,24 @@ export class Hud {
       const btn = el("button", "card", this.handRow);
       btn.type = "button";
       btn.setAttribute("aria-label", tr(`Card slot ${i + 1}`, `خانة البطاقة ${fmtNum(i + 1)}`));
-      if (canHover) {
-        btn.addEventListener("mouseenter", () => showTip(btn));
-        btn.addEventListener("mouseleave", () => tip.classList.remove("show"));
-      }
+      // A mouse: the info once the pointer rests on the card (restHover).
+      btn.addEventListener("pointerenter", (ev) => this.restHover(btn, ev));
+      btn.addEventListener("pointermove", (ev) => this.restHover(btn, ev));
+      btn.addEventListener("pointerleave", (ev) => {
+        if (ev.pointerType !== "mouse") return;
+        if (this.pressedOn === btn) this.pressedOn = null;
+        this.endHover(btn);
+      });
       // Select on pointerdown so the same press rolls straight into a drag
       // onto the field. Keep the (implicit) pointer capture on the card so
       // every pointermove/up of the gesture is delivered — they bubble to the
       // window handlers that move the ghost and deploy on release.
-      // Held still for LONG_PRESS_MS instead, the press shows the card's
-      // info bubble and puts the card down. If the finger then moves (young
-      // players press first and choose where to go after), the bubble closes
-      // and the card is picked up again, so letting go places it. A hold
-      // that stays still only ever shows the info.
+      // A finger held still for LONG_PRESS_MS instead shows the card's info
+      // and puts the card down. If the finger then moves (young players
+      // press first and choose where to go after), the info closes and the
+      // card is picked up again, so letting go places it. A hold that stays
+      // still only ever shows the info. With Card tips off, a hold is just a
+      // press. A mouse press never opens it (the mouse has the rest tip).
       let downX = 0;
       let downY = 0;
       let pressId = -1;
@@ -455,6 +459,9 @@ export class Hud {
       };
       btn.addEventListener("pointerdown", (ev) => {
         const id = btn.dataset.card as CardId | undefined;
+        // A press ends a rest tip, and none comes back on this card until the mouse leaves it.
+        if (ev.pointerType === "mouse") this.pressedOn = btn;
+        this.endHover(null);
         if (!id) return;
         ev.preventDefault();
         downX = ev.clientX;
@@ -463,16 +470,15 @@ export class Hud {
         pressCard = id;
         longPressed = false;
         cancelPress();
-        if (ev.button === 0) {
+        if (ev.button === 0 && ev.pointerType !== "mouse" && getPrefs().cardTips) {
           pressTimer = window.setTimeout(() => {
             pressTimer = 0;
+            if (this.battle?.result) return; // the match ended during the hold
             longPressed = true;
             tapDeselect = false;
             btn.classList.remove("dragging");
-            tip.classList.remove("show");
             this.cb.onSelectCard(null); // info, not a pick: nothing stays armed
-            this.hideSparksHint();
-            this.showCardBubble(id);
+            this.showCardBubble(id, btn, "hold");
           }, LONG_PRESS_MS);
         }
         const selecting = this.selected !== id;
@@ -599,6 +605,7 @@ export class Hud {
     window.addEventListener("resize", () => {
       this.chipFitDirty = true;
       this.placeReplayPill(true);
+      if (this.infoBtn && !this.cardBubble.hidden) this.placeCardBubble(this.infoBtn);
     });
 
     // ---- Hooks: match lifecycle, tower damage, slow-mo and pause.
@@ -617,6 +624,10 @@ export class Hud {
     onPrefs(() => {
       this.chipFitDirty = true;
       this.refreshLabels();
+      if (!getPrefs().cardTips) {
+        this.endHover(null);
+        this.hideCardBubble();
+      }
     });
     setPresentTimeScale(() => {
       if (battleMenuPausing()) return 0;
@@ -627,6 +638,10 @@ export class Hud {
 
   setSelected(id: CardId | null): void {
     this.selected = id;
+    if (id !== null) {
+      this.endHover(null); // a pick takes a rest tip away at once
+      this.hideSparksHint(); // and "Play a card!": the child is playing one
+    }
     for (const s of this.slots) {
       s.btn.classList.toggle("selected", id !== null && s.btn.dataset.card === id);
       if (!id) s.btn.classList.remove("dragging");
@@ -814,55 +829,142 @@ export class Hud {
     this.pillH = pill.offsetHeight;
   }
 
-  /** Long-press info: art, name, cost, the kid one-liner, good-vs and watch-out portraits. */
-  private showCardBubble(id: CardId): void {
+  /**
+   * A card's info, asked for by a mouse resting on it or a finger holding
+   * it: its name, its Sparks cost and its one line. Who it is good against
+   * and the numbers stay on the Card info screen. Placed off the board,
+   * beside the card in the tray or by the hand panel (cardInfoSpot.ts).
+   */
+  private showCardBubble(id: CardId, btn: HTMLElement, via: "hover" | "hold"): void {
     const box = this.cardBubble;
     box.replaceChildren();
-    const card = getCard(id);
     const head = document.createElement("div");
     head.className = "cb-head";
-    const art = handCardCanvas(id, 64);
-    art.classList.add("cb-art");
-    const text = document.createElement("div");
-    text.className = "cb-text";
     const name = document.createElement("b");
     name.className = "cb-name";
     name.textContent = cardDisplayName(id);
+    // "3 sparks", or in a narrow box the spark and "3" (the words are still read out).
+    const n = getCard(id).cost;
     const cost = document.createElement("span");
     cost.className = "cb-cost";
     cost.innerHTML = icon("elixir");
-    cost.appendChild(document.createTextNode(sparks(card.cost)));
-    text.append(name, cost);
+    const words = document.createElement("span");
+    words.className = "cb-cost-words";
+    words.textContent = sparks(n);
+    const num = document.createElement("span");
+    num.className = "cb-cost-num";
+    num.setAttribute("aria-hidden", "true");
+    num.textContent = fmtNum(n);
+    cost.append(words, num);
+    head.append(name, cost);
+    box.appendChild(head);
     const blurb = blurbText(id);
     if (blurb) {
       const p = document.createElement("p");
       p.className = "cb-blurb";
       p.dir = "auto";
       p.textContent = blurb;
-      text.appendChild(p);
-    }
-    head.append(art, text);
-    box.appendChild(head);
-    const info = cardBlurb(id);
-    // The same row card info shows (ui/cardRefs.ts), as plain pictures here.
-    const row = (label: string, ids: CardId[], cls: string): void => {
-      const r = cardRefRow({ label, ids, cls, canvas: (ref) => handCardCanvas(ref, 30) });
-      if (r) box.appendChild(r);
-    };
-    if (info) {
-      row(tr("Good vs", "قوية ضد"), info.good, "good");
-      row(tr("Watch out", "احذر من"), info.watch, "watch");
+      box.appendChild(p);
     }
     box.dataset.card = id;
+    box.dataset.via = via;
     box.hidden = false;
+    this.hideSparksHint(); // one box at a time (in the wide layout both sit above the panel)
+    this.infoBtn = btn;
+    this.placeCardBubble(btn);
     box.classList.remove("show");
     void box.offsetWidth;
     box.classList.add("show");
   }
 
+  /** Put the info box where cardInfoSpot says, for the card `btn` (page px, then the tray's own). */
+  private placeCardBubble(btn: HTMLElement): void {
+    const box = this.cardBubble;
+    const host = box.parentElement;
+    if (!host) return;
+    const t = host.getBoundingClientRect();
+    const c = btn.getBoundingClientRect();
+    if (t.width === 0 || c.width === 0) return; // nothing laid out: the stylesheet's spot
+    const rect = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    const wide = document.documentElement.dataset.layout === "wide";
+    const spot = cardInfoSpot(
+      wide ? "wide" : "tall",
+      rect(t),
+      rect(c),
+      { w: window.innerWidth, h: window.innerHeight },
+      (w, flow) => {
+        box.style.width = `${Math.round(w)}px`;
+        box.classList.toggle("narrow", w < INFO_NARROW_W);
+        box.classList.toggle("run", flow === "run");
+        return box.offsetHeight;
+      },
+      ARABIC,
+    );
+    box.style.width = `${Math.round(spot.width)}px`;
+    box.classList.toggle("narrow", spot.width < INFO_NARROW_W);
+    box.classList.toggle("run", spot.flow === "run");
+    box.style.left = `${Math.round(spot.left - t.left - host.clientLeft)}px`;
+    box.style.top = `${Math.round(spot.top - t.top - host.clientTop)}px`;
+    box.dataset.spot = spot.where;
+  }
+
   private hideCardBubble(): void {
     this.cardBubble.classList.remove("show");
     this.cardBubble.hidden = true;
+    delete this.cardBubble.dataset.via;
+    this.infoBtn = null;
+  }
+
+  /**
+   * A mouse over a hand card: its info once the pointer has rested
+   * HOVER_REST_MS within HOVER_SLOP_PX. Nothing on the card that is picked,
+   * while a button is down, on a card just pressed, once the match is over
+   * or with Card tips off; a pointer crossing the hand keeps moving and
+   * never gets one. With a card picked, resting on another card still shows
+   * that one (the box sits off the board), so a child can compare before
+   * placing. Once up, it stays while the pointer is on the card.
+   */
+  private restHover(btn: HTMLElement, ev: PointerEvent): void {
+    if (ev.pointerType !== "mouse") return;
+    const id = btn.dataset.card as CardId | undefined;
+    if (!id || ev.buttons > 0 || this.selected === id || this.pressedOn === btn || !getPrefs().cardTips || this.battle?.result) {
+      this.endHover(null);
+      return;
+    }
+    if (this.hoverBtn === btn) {
+      if (this.infoBtn === btn) return;
+      const dx = ev.clientX - this.hoverX;
+      const dy = ev.clientY - this.hoverY;
+      if (this.hoverTimer && dx * dx + dy * dy < HOVER_SLOP_PX * HOVER_SLOP_PX) return;
+    } else {
+      this.endHover(null);
+      this.hoverBtn = btn;
+    }
+    this.hoverX = ev.clientX;
+    this.hoverY = ev.clientY;
+    window.clearTimeout(this.hoverTimer);
+    const gen = ++this.hoverGen;
+    this.hoverTimer = window.setTimeout(() => {
+      this.hoverTimer = 0;
+      // A busy page can hold back pointer moves while this timer runs late; they arrive
+      // before the next frame, so the tip waits for it and shows only if none of them
+      // started the rest over (a pass over the hand on a slow tablet stays a pass).
+      requestAnimationFrame(() => {
+        const now = btn.dataset.card as CardId | undefined;
+        if (gen !== this.hoverGen || this.hoverBtn !== btn || !now || this.selected === now || !this.cardBubble.hidden || this.battle?.result) return;
+        this.showCardBubble(now, btn, "hover");
+      });
+    }, HOVER_REST_MS);
+  }
+
+  /** The rest tip ends: the mouse left `btn` (null: whatever card it was on), pressed, or a card was picked. */
+  private endHover(btn: HTMLElement | null): void {
+    if (btn && this.hoverBtn !== btn) return;
+    window.clearTimeout(this.hoverTimer);
+    this.hoverTimer = 0;
+    this.hoverGen++;
+    this.hoverBtn = null;
+    if (this.cardBubble.dataset.via === "hover") this.hideCardBubble();
   }
 
   /**
@@ -895,13 +997,21 @@ export class Hud {
   /**
    * Keep the hint off the tower numbers (on a phone the centre spot lay
    * over your own King's number): the first spot that covers none
-   * (sparksHint.ts pickHintSpot). The wide layout's hint sits beside the
-   * hand panel and needs no choice.
+   * (sparksHint.ts pickHintSpot). The wide layout's hint sits above the
+   * hand panel, over the scenery, like a card's info; on a short landscape
+   * phone with no room there, inside the panel's top (never beside the
+   * panel, over the lanes).
    */
   private placeSparksHint(): void {
     const box = this.sparksHintEl;
     delete box.dataset.spot;
-    if (typeof box.getBoundingClientRect !== "function" || document.documentElement.dataset.layout === "wide") return;
+    if (typeof box.getBoundingClientRect !== "function") return;
+    if (document.documentElement.dataset.layout === "wide") {
+      box.dataset.spot = "above";
+      const r = box.getBoundingClientRect();
+      if (r.height > 0 && r.top < INFO_EDGE) box.dataset.spot = "in";
+      return;
+    }
     const rect = (e: Element): HintBox => {
       const r = e.getBoundingClientRect();
       return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
@@ -1139,6 +1249,7 @@ export class Hud {
     window.clearTimeout(this.revealTimer);
     this.result.hide();
     closeBattleMenu();
+    this.endHover(null);
     this.hideCardBubble();
     this.hideSparksHint();
     this.abilityBubble.hidden = true;
@@ -1217,7 +1328,9 @@ export class Hud {
       if (m.leak && p) this.cb.onElixirLeak?.();
       if (!m.leak) this.hideSparksHint();
     }
-    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false);
+    // Not while a card is picked or dragged (the child is already playing one):
+    // the clock waits, and the hint can come once the card is put down.
+    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false) && this.selected === null;
     if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.
@@ -1274,6 +1387,9 @@ export class Hud {
     if (m.result && !this.resultEntered) {
       this.resultEntered = true;
       this.hideSparksHint();
+      // The match is over: a card's info has nothing left to help with.
+      this.endHover(null);
+      this.hideCardBubble();
       // Read the why at the finish itself (tower HP for a tiebreak).
       this.reason = resultReason(state, mySide, this.clockMode(state));
       this.goalCard.hidden = true;
@@ -1357,12 +1473,13 @@ export class Hud {
     const s = this.slots[i];
     const btn = s.btn;
     const card = getCard(id);
+    if (this.infoBtn === btn) this.hideCardBubble(); // its info was for the card that left
     btn.dataset.card = id;
     btn.dataset.rarity = card.rarity;
     btn.setAttribute("aria-label", tr(`${cardDisplayName(id)}, ${sparksEn(card.cost)}`, `${cardDisplayName(id)}، ${sparksAr(card.cost)}`));
     btn.classList.toggle("selected", this.selected === id);
-    // No caption on the art: the button's label, the hover tip and the
-    // long-press bubble name the card.
+    // No caption on the art: the button's label and the card's info (the
+    // mouse's rest tip, the finger's hold) name the card.
     const key = document.createElement("div");
     key.className = "key-chip";
     key.textContent = String(i + 1); // keyboard shortcut hint

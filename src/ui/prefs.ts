@@ -14,6 +14,8 @@
  * - teamPalette: unit and HUD team colours ('cb' = colour-blind pair).
  * - sparksHint: the "Sparks full! Play a card!" hint in a new player's
  *   first battles (render3d/sparksHint.ts).
+ * - cardTips: a hand card's info in battle (render3d/hud.ts), shown when a
+ *   mouse rests on the card or a finger holds it still.
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
@@ -42,6 +44,8 @@ export interface Prefs {
   haptics: boolean;
   /** The "Sparks full! Play a card!" hint in the first battles. */
   sparksHint: boolean;
+  /** A hand card's info in battle (a mouse resting on it, a finger holding it). */
+  cardTips: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -66,6 +70,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   muted: false,
   haptics: true,
   sparksHint: true,
+  cardTips: true,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
@@ -108,6 +113,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     muted: bool(r.muted, base.muted),
     haptics: bool(r.haptics, base.haptics),
     sparksHint: bool(r.sparksHint, base.sparksHint),
+    cardTips: bool(r.cardTips, base.cardTips),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),

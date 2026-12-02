@@ -58,6 +58,7 @@ describe("prefs", () => {
       muted: false,
       haptics: true,
       sparksHint: true,
+      cardTips: true,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
@@ -78,6 +79,18 @@ describe("prefs", () => {
     // An older settings blob (no switch yet) and junk both read as on.
     expect(b.sanitizePrefs({ muted: true }).sparksHint).toBe(true);
     expect(b.sanitizePrefs({ sparksHint: "no" }).sparksHint).toBe(true);
+  });
+
+  it("keeps the 'Card tips' switch in the settings blob, on unless turned off", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().cardTips).toBe(true);
+    a.setPrefs({ cardTips: false });
+    const b = await fresh(store);
+    expect(b.getPrefs().cardTips).toBe(false);
+    // An older settings blob (no switch yet) and junk both read as on.
+    expect(b.sanitizePrefs({ muted: true }).cardTips).toBe(true);
+    expect(b.sanitizePrefs({ cardTips: "no" }).cardTips).toBe(true);
   });
 
   it("round-trips through storage", async () => {

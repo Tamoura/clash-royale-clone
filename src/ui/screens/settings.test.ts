@@ -35,3 +35,70 @@ describe("the Settings switch for the 'Sparks full' hint", () => {
     expect(prefs.getPrefs().sparksHint).toBe(true);
   });
 });
+
+describe("the Settings switch 'Card tips'", () => {
+  let doc: FakeDocument;
+  beforeEach(() => {
+    vi.resetModules();
+    doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("removeEventListener", () => {});
+    const mem = new Map([["cr-clone-arena-theme", "arabic"]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is a switch in Feel beside the Sparks hint, on by default, and a tap turns the tips off and on", async () => {
+    const { buildSettings } = await import("./settings");
+    const prefs = await import("../prefs");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    const sw = root.querySelector('.v2-switch[data-pref="cardTips"]')!;
+    expect(sw).not.toBeNull();
+    expect(sw.getAttribute("role")).toBe("switch");
+    // The Golden Age edition: the label in Arabic.
+    expect(sw.getAttribute("aria-label")).toBe("تلميحات البطاقات");
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    // In the same group as the Sparks hint, right after it.
+    const hint = root.querySelector('.v2-switch[data-pref="sparksHint"]')!;
+    const hintRow = hint.parentElement!;
+    const rows = hintRow.parentElement!.children;
+    expect(rows.indexOf(sw.parentElement!)).toBe(rows.indexOf(hintRow) + 1);
+    sw.click();
+    expect(prefs.getPrefs().cardTips).toBe(false);
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    sw.click();
+    expect(prefs.getPrefs().cardTips).toBe(true);
+  });
+
+  it("says under it how to get a tip (a hold, or the mouse resting), read out with the switch, in both editions", async () => {
+    const { longestSentence, WORDS_PER_LINE } = await import("../wordCount");
+    const howFor = async (): Promise<{ text: string; described: string | null; id: string }> => {
+      const { buildSettings } = await import("./settings");
+      const root = buildSettings() as unknown as FakeElement;
+      doc.body.appendChild(root);
+      const sw = root.querySelector('.v2-switch[data-pref="cardTips"]')!;
+      const line = sw.parentElement!.querySelector(".v2-set-how")!;
+      expect(line).not.toBeNull();
+      root.remove();
+      return { text: line.textContent, described: sw.getAttribute("aria-describedby"), id: line.id };
+    };
+    const golden = await howFor();
+    expect(golden.text).toBe("اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها.");
+    expect(golden.described).toBe(golden.id);
+    expect(golden.id).not.toBe("");
+    vi.resetModules();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    const classic = await howFor();
+    expect(classic.text).toBe("Hold a card, or rest the mouse there.");
+    for (const t of [golden.text, classic.text]) expect(longestSentence(t)).toBeLessThanOrEqual(WORDS_PER_LINE);
+    // The other switches keep their one-line rows.
+    const { buildSettings } = await import("./settings");
+    const root = buildSettings() as unknown as FakeElement;
+    expect(root.querySelector('.v2-switch[data-pref="sparksHint"]')!.getAttribute("aria-describedby")).toBeNull();
+  });
+});

@@ -216,9 +216,10 @@ describe("card info in pictures", () => {
       expect(row.querySelector(".cb-label")?.textContent).toBe("Good vs");
     });
 
-    it("are built in one place for the battle bubble and card info", () => {
+    it("are built in one place, card info, and never in the battle's card tips", () => {
+      // The battle's card info is a small box (name, cost, one line): the rows left it.
       const hudSrc = readFileSync(new URL("../../render3d/hud.ts", import.meta.url), "utf8") as string;
-      expect(hudSrc).toMatch(/cardRefRow\(\{ label, ids, cls, canvas:/);
+      expect(hudSrc).not.toMatch(/cardRefRow|cardBlurb\(/);
       // No second copy of the row's parts.
       expect(hudSrc).not.toMatch(/className = "cb-mini"|className = "cb-label"/);
       const infoSrc = readFileSync(new URL("./cardInfo.ts", import.meta.url), "utf8") as string;

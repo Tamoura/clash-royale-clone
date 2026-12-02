@@ -156,14 +156,15 @@ describe("a long press on a hand card in battle", () => {
     expect(card.classList.contains("dragging")).toBe(false);
   });
 
-  it("with a mouse, the drag after a long press keeps the card held for the field to place", () => {
+  it("with a mouse, a press held still opens nothing (the mouse has the rest tip), and the drag places the card", () => {
     const b = createBattle();
     const r = rig(b);
     const id = b.player.hand.cards[2];
     const card = r.card(id);
     down(card, 200, 760, "mouse");
-    vi.advanceTimersByTime(LONG_PRESS_MS);
-    expect(bubbleOpen(r)).toBe(true);
+    vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+    expect(bubbleOpen(r)).toBe(false);
+    expect(r.held()).toBe(id); // still the press's pick
     move(200, 600, "mouse");
     expect(bubbleOpen(r)).toBe(false);
     let placed: CardId | null = null;
@@ -171,7 +172,26 @@ describe("a long press on a hand card in battle", () => {
       placed = r.held(); // main.ts's field listener deploys the held card here
     });
     expect(placed).toBe(id);
+    expect(r.log).toEqual([`select ${id}`]);
+  });
+
+  it("a finger that stops to choose for less than the hold time drags on as if it never paused", () => {
+    const b = createBattle();
+    const r = rig(b);
+    const id = b.player.hand.cards[1];
+    const card = r.card(id);
+    down(card, 140, 760);
+    // 600 ms still: the old 450 ms hold opened the info here.
+    expect(LONG_PRESS_MS).toBeGreaterThan(600);
+    vi.advanceTimersByTime(600);
     expect(bubbleOpen(r)).toBe(false);
+    expect(r.held()).toBe(id);
+    move(150, 600);
+    move(160, 450);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(bubbleOpen(r)).toBe(false);
+    liftOnCard(card, 160, 450);
+    expect(r.log).toEqual([`select ${id}`, `place ${id}`]);
   });
 
   it("a quick drag with no pause still places the card, and the info never opens", () => {

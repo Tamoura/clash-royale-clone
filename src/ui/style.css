@@ -558,32 +558,6 @@ button.card canvas {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
-/* Stat tooltip (hover only, desktop) */
-.card-tip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  display: none;
-  background: rgba(13, 19, 34, 0.96);
-  border: 2px solid var(--cr-gold-border);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font-size: var(--fs-xs);
-  color: var(--cr-text-mid);
-  white-space: nowrap;
-  z-index: 6;
-  pointer-events: none;
-  text-align: left;
-}
-.card-tip.show {
-  display: block;
-}
-.card-tip b {
-  color: var(--cr-text-gold);
-  display: block;
-  margin-bottom: 2px;
-}
-
 /* ── Card animations ── */
 button.card.dealt {
   animation: cardDeal 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
