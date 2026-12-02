@@ -37,6 +37,7 @@ import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
 import { cardTileCanvas } from "./common";
+import { dailyTileSub } from "./dailyTile";
 import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckPicker";
 import { buildEditionGate } from "./editionGate";
 import {
@@ -589,31 +590,6 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
 
 // ---- Events tab ------------------------------------------------------------------------
 
-/**
- * Milliseconds until the daily battle's date key changes. Searches the key
- * function itself, so it follows whatever day boundary daily.ts uses.
- */
-export function msUntilDailyReset(now: number, key: (d: Date) => string = dateKey): number {
-  const today = key(new Date(now));
-  let lo = now;
-  let hi = now + 36 * 3_600_000;
-  if (key(new Date(hi)) === today) return hi - now;
-  while (hi - lo > 1000) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (key(new Date(mid)) === today) lo = mid;
-    else hi = mid;
-  }
-  return hi - now;
-}
-
-function clock(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const pad = (n: number): string => fmtNum(n).padStart(2, fmtNum(0));
-  return `${fmtNum(h)}:${pad(m)}:${pad(s % 60)}`;
-}
-
 interface TileOpts {
   key: string;
   icon: IconName;
@@ -682,20 +658,12 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       ctx.startDaily();
     },
   });
-  const dailySub = daily.querySelector("small")!;
-  const tick = (): void => {
-    const left = clock(msUntilDailyReset(Date.now()));
-    dailySub.textContent = done
-      ? tr(`Done today. New in ${left}`, `أُنجزت اليوم. الجديدة بعد ${left}`)
-      : tr(`+${fmtNum(100)} gold. Ends in ${left}`, `+${fmtNum(100)} ذهب. تنتهي بعد ${left}`);
-  };
-  tick();
+  // What it gives, or that a new one comes tomorrow: no clock (dailyTile.ts).
+  daily.querySelector("small")!.textContent = dailyTileSub(tr, done);
   if (done) {
     daily.classList.add("is-done");
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
-  const timer = window.setInterval(tick, 1000);
-  slotCleanups.push(() => window.clearInterval(timer));
   grid.appendChild(daily);
   grid.appendChild(
     eventTile(ctx, {
