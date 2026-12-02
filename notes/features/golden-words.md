@@ -95,6 +95,10 @@ goes over the checklist at the end, and the words change in one place each.
   `src/net/codewords.ts`), so "lion ٤٩٨" joins LION498. The relay sees the
   same code; the number of codes and the wrong-code limit are unchanged.
 - Deck codes already read both digit sets (`src/meta/deckCode.ts`).
+- Stop-gap (review fix): new codes leave out MULE, GOAT, OWL, TOAD, LYNX,
+  PUMA, CARP and MOLE; eight animals every child knows take their places,
+  so the number of codes is the same, and old codes still join
+  (`src/net/codewords.ts`, `round3-fixes.md`).
 - Next step (not built): friendly Arabic animal words with pictures, chosen
   by the native reader.
 

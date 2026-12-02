@@ -31,6 +31,9 @@ and a return from another tab re-arms the governor.
   moment: if a grown-up picked a level in Settings meanwhile (or the try one
   level up kept Medium), nothing shows and the one-time flag stays unset, so
   a real drop to Low later still gets its note.
+  Since round 3 it waits for a visit to Home that nothing else has taken
+  (a new thing's moment, the New cards sheet, the first-chest pointer, a
+  sheet) and for any other message to fade (`round3-fixes.md`).
 - Settings > Display > Graphics: the Auto choice says what it picked,
   "Auto (now: Low)" / "تلقائي (الآن: منخفض)" (or Medium / High), read fresh
   each time Settings opens. On a phone it shows as "Auto" over a smaller

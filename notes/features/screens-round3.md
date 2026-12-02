@@ -73,8 +73,7 @@ The battle rules (`src/game`) did not change. No save is lost.
 
 ## Known gaps
 
-- The battle long-press bubble (`hud.ts`) was not changed to use the new
-  shared row; both use the same class names and look the same.
-- The Daily tile's countdown is left for idea S34.
+- The battle long-press bubble now builds its row with the same code
+  (`cardRefRow`), and the Daily tile has no clock (`round3-fixes.md`).
 - The edition gate's own text belongs to the Golden Age words track.
 - Every new Arabic line is on the checklist for the family's Arabic reader.

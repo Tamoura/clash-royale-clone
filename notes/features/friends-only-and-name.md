@@ -343,8 +343,9 @@ names "Quokkaz"/"Wombatz" (Classic) and "ريحانة"/"سلمان" (Golden Age)
 - One person waits at the door at a time; someone else typing the code
   meanwhile reads "That game already has two players." The host's answer
   (either one) frees the door.
-- Room codes can still be animal words that are rude in Arabic (GOAT,
-  for example); that is the room-code track's job (S46).
+- New room codes no longer use the animal words that read badly in Arabic
+  (GOAT, MULE, OWL) or that few children know; old codes still join
+  (`round3-fixes.md`). The Arabic twins with pictures are S46's next step.
 
 ### Arabic checklist (for the native reader)
 
