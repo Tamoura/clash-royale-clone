@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CODE_DIGITS, CODE_WORDS, makeCodeGen, normalizeCode } from "../net/codewords";
+import { CODE_DIGITS, CODE_WORDS, RETIRED_CODE_WORDS, makeCodeGen, normalizeCode } from "../net/codewords";
 import { CODE_PATTERN } from "../net/validate";
 import { mulberry32 } from "../net/session";
 import { cleanCode, opponentDisplayName, opponentFallbackName } from "../match/online";
@@ -21,8 +21,9 @@ describe("lobby code sanitizer", () => {
     expect(sanitizeCode("lion4o")).toBe("LION40");
     expect(sanitizeCode("LIONIO")).toBe("LION10");
     expect(sanitizeCode("fox-o7")).toBe("FOX07");
-    // The words themselves keep their letters (LION, GOAT, MOLE, TOAD, OWL…).
-    for (const w of CODE_WORDS) expect(sanitizeCode(w.toLowerCase())).toBe(w);
+    // The words themselves keep their letters (LION, HORSE, DOVE, and the
+    // retired GOAT, MOLE, TOAD, OWL… that older codes still use).
+    for (const w of [...CODE_WORDS, ...RETIRED_CODE_WORDS]) expect(sanitizeCode(w.toLowerCase())).toBe(w);
   });
 
   it("reads Arabic-Indic and Eastern Arabic digits as the code's digits", () => {
@@ -108,9 +109,15 @@ describe("three-digit room codes", () => {
   const gen = makeCodeGen(mulberry32(11));
   const codes = Array.from({ length: 400 }, gen);
 
-  it("are what new rooms get (LION042)", () => {
-    for (const c of codes) expect(c).toMatch(/^[A-Z]{3,4}\d{3}$/);
-    expect(new Set(OLD_WORDS)).toEqual(new Set(CODE_WORDS));
+  it("are what new rooms get (LION042, CAMEL042)", () => {
+    for (const c of codes) expect(c).toMatch(/^[A-Z]{3,5}\d{3}$/);
+    // The words that replaced retired ones (CAMEL for GOAT…) start with no
+    // old word, so a page cached before the change leaves them as typed.
+    for (const w of CODE_WORDS) {
+      if (OLD_WORDS.includes(w)) continue;
+      for (const old of OLD_WORDS) expect(w.startsWith(old), `${w} starts with ${old}`).toBe(false);
+    }
+    expect(codes.some((c) => !OLD_WORDS.some((w) => c.startsWith(w)))).toBe(true);
   });
 
   it("pass the code box, the Join button, invite links and the relay unchanged", () => {

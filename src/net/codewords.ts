@@ -1,26 +1,41 @@
-/** Friendly, unambiguous animal words kids can read aloud and type. */
+/**
+ * Friendly, unambiguous animal words kids can read aloud and type: what new
+ * room codes are made of. Twenty words, so the number of codes stays 20,000.
+ */
 export const CODE_WORDS = [
   "LION",
   "BEAR",
   "WOLF",
   "FROG",
   "DEER",
-  "GOAT",
+  "CAMEL",
   "HAWK",
   "SEAL",
   "CRAB",
-  "LYNX",
-  "MOLE",
-  "TOAD",
+  "HORSE",
+  "TIGER",
+  "WHALE",
   "DUCK",
   "FOX",
-  "OWL",
-  "PUMA",
-  "MULE",
+  "DOVE",
+  "PANDA",
+  "BEE",
   "SWAN",
-  "CARP",
+  "CAT",
   "WASP",
 ] as const;
+
+/**
+ * Words older codes used that new codes leave out: in Arabic some read as
+ * an insult or a bad omen (mule, goat, owl), toad and frog are one word,
+ * and few young children know the Arabic for lynx, puma, carp or mole.
+ * Each gave its place in {@link CODE_WORDS} to an animal every child knows.
+ * A code made with one of them still joins (normalizeCode reads them).
+ */
+export const RETIRED_CODE_WORDS = ["GOAT", "LYNX", "MOLE", "TOAD", "OWL", "PUMA", "MULE", "CARP"] as const;
+
+/** Every word a code the relay may still hold can start with: new and retired. */
+const KNOWN_CODE_WORDS: readonly string[] = [...CODE_WORDS, ...RETIRED_CODE_WORDS];
 
 /** Digits after the word in a new room code (LION042). */
 export const CODE_NUMBER_DIGITS = 3;
@@ -85,7 +100,7 @@ export function westernDigits(raw: string): string {
  */
 export function normalizeCode(raw: string): string {
   const up = westernDigits(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const word = CODE_WORDS.find((w) => up.startsWith(w));
+  const word = KNOWN_CODE_WORDS.find((w) => up.startsWith(w));
   if (!word) return up;
   const digits = up
     .slice(word.length)
