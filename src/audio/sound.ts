@@ -205,6 +205,8 @@ export const LAND_VOICES = 2;
 export const LAND_WINDOW_SEC = 0.25;
 /** One landing sound's length (s). */
 export const LAND_SEC = 0.1;
+/** The level-up chime has rung out by this many seconds. */
+export const LEVEL_UP_SEC = 0.8;
 
 /** A crown taken by the local side is a triumph; one taken from it is a loss. */
 export function crownCue(winner: Side, localSide: Side): "cheer" | "groan" {
@@ -1635,6 +1637,23 @@ export class SoundEngine {
     this.tone(1319, 0.09, { type: "square", vol: 0.07 });
     this.tone(1976, 0.3, { type: "triangle", vol: 0.1, delay: 0.07 });
     this.noise(0.04, { vol: 0.04, type: "highpass", filterFreq: 6000, delay: 0.07 });
+  }
+
+  /**
+   * A card levels up: three notes rising, ringing like small bells, and a
+   * little sparkle after the last. Upgrades only: rewards keep claim()'s
+   * coin chime. Ends by LEVEL_UP_SEC.
+   */
+  levelUp(): void {
+    if (this.throttled("level-up", 250)) return;
+    const notes = this.edition === "arabic" ? [587, 740, 880] : [784, 988, 1175];
+    notes.forEach((f, i) => {
+      const last = i === notes.length - 1;
+      this.tone(f, last ? 0.5 : 0.18, { type: "triangle", vol: 0.09, delay: i * 0.11 });
+      this.tone(f * 2, last ? 0.36 : 0.12, { type: "sine", vol: 0.035, delay: i * 0.11 + 0.005 });
+    });
+    this.noise(0.4, { vol: 0.035, type: "highpass", filterFreq: 7000, delay: 0.24, attack: 0.08 });
+    this.duckFor(0.9);
   }
 
   /**

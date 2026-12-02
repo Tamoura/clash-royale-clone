@@ -304,6 +304,7 @@ describe("volume settings still apply to every new sound", () => {
         death("troop", "balloon"),
       ]);
       engine.onLanding({ x: 9, y: 20, family: "troop" });
+      engine.levelUp();
       expect(v, JSON.stringify(settings)).toEqual([]);
       expect(ctx.started.length, JSON.stringify(settings)).toBe(0);
     }
@@ -411,6 +412,28 @@ describe("finding the shots that land (landings.ts)", () => {
     // fizzled on a giant that fell just before they arrived).
     expect(landed).toBeGreaterThanOrEqual(shots - inFlight - 2);
     expect(landed).toBeLessThanOrEqual(shots);
+  });
+});
+
+describe("the level-up chime (S35)", () => {
+  it("is three notes rising, over by LEVEL_UP_SEC, and not the coin chime", async () => {
+    for (const edition of ["classic", "arabic"] as const) {
+      const { engine, ctx, sound } = await engineFor(edition);
+      engine.levelUp();
+      const v = ctx.started.map(voiceOf);
+      const notes = v.filter((x) => !x.noise && x.type === "triangle");
+      expect(notes).toHaveLength(3);
+      expect(notes[1].freqs[0]).toBeGreaterThan(notes[0].freqs[0]);
+      expect(notes[2].freqs[0]).toBeGreaterThan(notes[1].freqs[0]);
+      expect(notes[1].start).toBeGreaterThan(notes[0].start);
+      const t0 = Math.min(...v.map((x) => x.start));
+      expect(Math.max(...v.map((x) => x.end)) - t0).toBeLessThanOrEqual(sound.LEVEL_UP_SEC);
+      ctx.currentTime += 2;
+      const n = ctx.started.length;
+      engine.claim();
+      const coin = ctx.started.slice(n).map(voiceOf);
+      expect(fingerprint(coin, coin[0].start)).not.toBe(fingerprint(v, t0));
+    }
   });
 });
 
