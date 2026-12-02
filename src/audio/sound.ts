@@ -71,7 +71,7 @@ export const FULL_BAR_CUE_MS = 10_000;
 export const DUCK_DB = -8;
 export const DUCK_GAIN = Math.pow(10, DUCK_DB / 20);
 export const DUCK_SEC = 0.2;
-/** Seconds after its start that a fireball's boom sounds at the earliest (a balloon's bomb). */
+/** Seconds after its start that a fireball's boom sounds at the earliest. */
 export const FIREBALL_BOOM_AT = 0.05;
 /** Stereo spread: battle sounds pan with their x, never hard left/right. */
 export const PAN_LIMIT = 0.6;
@@ -118,6 +118,98 @@ export function waveCue(ev: BattleEvent): WaveCue | null {
       return null;
   }
 }
+
+/**
+ * Each card's own cast sound, by card id: what a 'spell' event plays. That
+ * is every spell, plus the troops whose landing is a move of its own (the
+ * Thunder Knight's slam, the Lightning Wizard's crackle as it lands). No
+ * card borrows another card's sound: only Arrows plays the Arrows volley.
+ * The Comet's cast is its incoming whoosh (waveCue). The Mirror is left
+ * out on purpose: the battle reports a mirrored play as the card it
+ * copies, so it sounds like that card.
+ */
+export const CAST_CUES = {
+  fireball: "fireball",
+  arrows: "arrows",
+  zap: "zap",
+  rage: "rage",
+  freeze: "freeze",
+  heal: "heal",
+  tornado: "tornado",
+  "skeleton-barrel": "barrel",
+  comet: "whoosh",
+  "mega-knight": "slam",
+  "electro-wizard": "spark-landing",
+} as const satisfies Partial<Record<CardId, string>>;
+
+export type CastCue = (typeof CAST_CUES)[keyof typeof CAST_CUES] | "spell";
+
+/**
+ * The cast sound for a 'spell' event. `landing` is the card whose deploy
+ * at the very same spot came just before it (the Lightning Wizard's landing
+ * zap is reported as a Zap at its feet, so it is told apart this way). A
+ * spell id with no entry (a card added later) gets a soft generic swish,
+ * never the Arrows volley.
+ */
+export function castCue(cardId: CardId, landing: CardId | null = null): CastCue {
+  const table = CAST_CUES as Partial<Record<CardId, CastCue>>;
+  return (landing !== null ? table[landing] : undefined) ?? table[cardId] ?? "spell";
+}
+
+/** What a death sounds like: see deathCue. */
+export type FallCue = "troop" | "troop-small" | "bomb" | "crumble" | "crumble-small" | "crunch" | "side-tower" | "king";
+
+/**
+ * Which fall a death plays: a building crunches (it never plays a tower's
+ * collapse), a side tower falls with a short crown chime, and the King's
+ * tower falls in two steps. The Balloon drops its own bomb, Stone Golems
+ * crumble, small troops squeak and the rest fall with one soft note.
+ */
+export function deathCue(ev: Extract<BattleEvent, { type: "death" }>): FallCue {
+  switch (ev.kind) {
+    case "king-tower":
+      return "king";
+    case "princess-tower":
+      return "side-tower";
+    case "building":
+      return "crunch";
+    default:
+      if (ev.cardId === "balloon") return "bomb";
+      if (ev.cardId === "stone-golem") return "crumble";
+      if (ev.cardId === "pebble-golem") return "crumble-small";
+      return ev.cardId === "skeletons" ? "troop-small" : "troop";
+  }
+}
+
+/**
+ * The King's tower falls in two steps (a crack, then the fall): the second
+ * starts `secondAt` seconds in, and the sound has rung out by `length`. A
+ * celebration timed to the fall can wait for these.
+ */
+export const KING_FALL = Object.freeze({ secondAt: 0.42, length: 1.75 });
+
+/** Who fired a shot that landed: a troop, or a tower or building. */
+export type LandFamily = "troop" | "tower";
+
+/** A ranged shot reaching its target (src/audio/landings.ts finds them). */
+export interface Landing {
+  x: number;
+  y: number;
+  family: LandFamily;
+}
+
+/** Each family's landings sound at most this often (ms): towers shoot all game, so theirs are sparse. */
+export const LAND_GAP_MS: Readonly<Record<LandFamily, number>> = Object.freeze({ troop: 120, tower: 300 });
+/**
+ * The voice cap: at most this many landing sounds start in any
+ * LAND_WINDOW_SEC, however big the fight (so at most 8 a second).
+ */
+export const LAND_VOICES = 2;
+export const LAND_WINDOW_SEC = 0.25;
+/** One landing sound's length (s). */
+export const LAND_SEC = 0.07;
+/** The level-up chime has rung out by this many seconds. */
+export const LEVEL_UP_SEC = 0.8;
 
 /** A crown taken by the local side is a triumph; one taken from it is a loss. */
 export function crownCue(winner: Side, localSide: Side): "cheer" | "groan" {
@@ -273,6 +365,10 @@ export class SoundEngine {
   private finalOn = false;
   /** Seconds the next result jingle waits (the time-up stroke sounds first). */
   private jingleDelay = 0;
+  /** The last deploy event heard (castCue tells a landing move from a real spell by it). */
+  private lastDeploy: { cardId: CardId; side: Side; x: number; y: number; at: number } | null = null;
+  /** When the landing sounds of the last LAND_WINDOW_SEC started (audio-clock seconds): the voice cap. */
+  private landing: number[] = [];
 
   constructor(opts: { edition?: Edition } = {}) {
     this.edition = opts.edition ?? (ARABIC ? "arabic" : "classic");
@@ -851,7 +947,7 @@ export class SoundEngine {
   private tone(
     freq: number,
     duration: number,
-    opts: { type?: OscillatorType; vol?: number; slideTo?: number; delay?: number; out?: AudioNode } = {},
+    opts: { type?: OscillatorType; vol?: number; slideTo?: number; delay?: number; out?: AudioNode; attack?: number } = {},
   ): void {
     const ctx = this.ensure();
     if (!ctx || this.sfxOff()) return;
@@ -978,10 +1074,13 @@ export class SoundEngine {
           this.tone(1000 + (i % 2) * 350, 0.07, { type: "sine", vol: 0.1 * vol, delay: i * 0.06 });
         }
         break;
-      case "pekka":
-      case "mini-pekka": // metal clank + servo hum
+      case "pekka": // metal clank + servo hum
         this.noise(0.07, { vol: 0.2 * vol, filterFreq: 3500 });
         this.tone(220, 0.3, { type: "sawtooth", slideTo: 330, vol: 0.1 * vol, delay: 0.05 });
+        break;
+      case "mini-pekka": // its little cousin: a lighter clink and a quick, higher whirr
+        this.noise(0.045, { vol: 0.15 * vol, type: "bandpass", filterFreq: 5200, q: 2 });
+        this.tone(390, 0.16, { type: "triangle", slideTo: 620, vol: 0.09 * vol, delay: 0.04 });
         break;
       case "wizard": // confident "ha!" with a fire hiss
         this.tone(300, 0.14, { type: "square", slideTo: 200, vol: 0.14 * vol });
@@ -1023,7 +1122,8 @@ export class SoundEngine {
   /**
    * A fireball: a hiss as it falls, then the boom. `land` is when the
    * picture lands after the cast (the spell's short fall): the boom waits
-   * for it, so it sounds with the burst. A balloon's bomb booms at once.
+   * for it, so it sounds with the burst. (The Balloon's death plays its own
+   * bomb(), at once.)
    */
   private fireball(land = 0): void {
     const boom = Math.max(FIREBALL_BOOM_AT, land);
@@ -1056,6 +1156,130 @@ export class SoundEngine {
     for (let i = 0; i < 3; i++) {
       this.noise(0.1, { vol: 0.12, filterFreq: 5000, delay: i * 0.07 });
       this.tone(1400 - i * 200, 0.08, { type: "square", slideTo: 500, vol: 0.05, delay: i * 0.07 });
+    }
+  }
+
+  /** Heal: warm notes rising up a major chord, with a soft shimmer on top. */
+  private heal(): void {
+    const notes = this.edition === "arabic" ? [294, 370, 440, 587] : [392, 494, 587, 784];
+    notes.forEach((f, i) => {
+      const at = i * 0.085;
+      this.tone(f, 0.42, { type: "sine", vol: 0.085, delay: at, attack: 0.025 });
+      this.tone(f * 2, 0.26, { type: "triangle", vol: 0.022, delay: at + 0.01, attack: 0.02 });
+    });
+    this.noise(0.6, { vol: 0.03, type: "highpass", filterFreq: 6500, delay: 0.15, attack: 0.2 });
+  }
+
+  /**
+   * Tornado: one band of wind swinging up and down as it turns, swelling in
+   * and out, with a thin whistle riding the swirl. Five nodes.
+   */
+  private tornado(): void {
+    const ctx = this.ensure();
+    const out = this.out;
+    const buffer = this.noiseWhite;
+    if (!ctx || !out || !buffer || this.sfxOff()) return;
+    const t0 = ctx.currentTime;
+    const len = 1.15;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 2.6;
+    band.frequency.value = 420;
+    band.frequency.setValueAtTime(420, t0);
+    const swings = [1250, 520, 1500, 600, 1300, 480];
+    swings.forEach((f, i) => band.frequency.exponentialRampToValueAtTime(f, t0 + (i + 1) * (len / (swings.length + 0.5))));
+    const wind = ctx.createGain();
+    wind.gain.value = 0;
+    wind.gain.setValueAtTime(0.0001, t0);
+    wind.gain.linearRampToValueAtTime(0.26, t0 + 0.3);
+    wind.gain.setValueAtTime(0.26, t0 + 0.7);
+    wind.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+    src.connect(band).connect(wind).connect(out);
+    src.start(t0, Math.random() * (buffer.duration - len - 0.05), len + 0.05);
+    const whistle = ctx.createOscillator();
+    whistle.type = "sine";
+    whistle.frequency.value = 520;
+    whistle.frequency.setValueAtTime(520, t0);
+    [880, 610, 960, 660, 820].forEach((f, i) => whistle.frequency.exponentialRampToValueAtTime(f, t0 + (i + 1) * 0.2));
+    const thin = ctx.createGain();
+    thin.gain.value = 0;
+    thin.gain.setValueAtTime(0.0001, t0);
+    thin.gain.linearRampToValueAtTime(0.03, t0 + 0.35);
+    thin.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+    whistle.connect(thin).connect(out);
+    whistle.start(t0);
+    whistle.stop(t0 + len + 0.03);
+  }
+
+  /** The Bone Barrel lands: a hollow wooden thunk and its staves clattering apart. */
+  private barrel(): void {
+    this.tone(190, 0.16, { type: "triangle", slideTo: 118, vol: 0.24 });
+    this.noise(0.09, { vol: 0.18, type: "bandpass", filterFreq: 650, q: 3.5 });
+    this.tone(330, 0.07, { type: "sine", slideTo: 260, vol: 0.08, delay: 0.01 });
+    for (let i = 0; i < 3; i++) {
+      this.noise(0.035, { vol: 0.08, type: "bandpass", filterFreq: 1900 + i * 450, q: 3, delay: 0.1 + i * 0.055 });
+    }
+  }
+
+  /**
+   * The Thunder Knight's slam: a heavy thud into the ground, armour and
+   * all, a beat after its landing thump (so the two never stack).
+   */
+  private slam(): void {
+    const d = 0.06;
+    this.tone(92, 0.5, { type: "sine", slideTo: 36, vol: 0.22, delay: d });
+    this.noise(0.45, { vol: 0.16, filterFreq: 240, brown: true, delay: d });
+    this.noise(0.12, { vol: 0.1, type: "bandpass", filterFreq: 1300, q: 1.2, delay: d });
+    this.tone(176, 0.16, { type: "triangle", slideTo: 96, vol: 0.1, delay: d });
+  }
+
+  /**
+   * The Lightning Wizard lands: three little crackles and a falling spark
+   * over its deploy thump, no buzz (its landing used to play the Zap).
+   */
+  private sparkLanding(): void {
+    for (let i = 0; i < 3; i++) {
+      this.noise(0.03, { vol: 0.09, type: "highpass", filterFreq: 4200 + i * 900, delay: i * 0.045 });
+    }
+    this.tone(1500, 0.14, { type: "sine", slideTo: 700, vol: 0.08 });
+  }
+
+  /** A spell with no sound of its own yet: a soft magic swish (never the Arrows volley). */
+  private spellSwish(): void {
+    this.noise(0.3, { vol: 0.1, type: "bandpass", filterFreq: 900, sweepTo: 2600, q: 1.4, attack: 0.08 });
+    this.tone(660, 0.25, { type: "triangle", slideTo: 990, vol: 0.06, delay: 0.05 });
+  }
+
+  /** A 'spell' event's own sound (castCue). */
+  private cast(cue: CastCue): void {
+    switch (cue) {
+      case "fireball":
+        // The boom waits for the falling picture to land (spellTiming.ts).
+        return this.fireball(spellLandDelay("fireball"));
+      case "zap":
+        return this.zap();
+      case "rage":
+        return this.rage();
+      case "freeze":
+        return this.freeze();
+      case "arrows":
+        return this.arrows();
+      case "heal":
+        return this.heal();
+      case "tornado":
+        return this.tornado();
+      case "barrel":
+        return this.barrel();
+      case "slam":
+        return this.slam();
+      case "spark-landing":
+        return this.sparkLanding();
+      case "whoosh":
+        return this.whoosh();
+      default:
+        return this.spellSwish();
     }
   }
 
@@ -1112,10 +1336,73 @@ export class SoundEngine {
     this.tone(70, 0.4, { type: "sawtooth", slideTo: 45, vol: 0.08 * vol, delay: 0.05 });
   }
 
-  private towerDown(): void {
-    this.noise(0.9, { vol: 0.38, filterFreq: 260, brown: true });
-    this.noise(0.5, { vol: 0.16, filterFreq: 1800, sweepTo: 300, delay: 0.05 });
-    this.tone(120, 0.6, { type: "sawtooth", slideTo: 40, vol: 0.22 });
+  /** A building falls: a short crunch of breaking timber and stone, no tower rumble. */
+  private crunch(): void {
+    if (this.throttled("crunch", 120)) return;
+    this.noise(0.22, { vol: 0.2, type: "bandpass", filterFreq: 900, q: 1.1, sweepTo: 360 });
+    for (let i = 0; i < 4; i++) {
+      this.noise(0.03, { vol: 0.11, type: "bandpass", filterFreq: 2400 - i * 300, q: 2.5, delay: 0.03 + i * 0.05 });
+    }
+    this.tone(130, 0.24, { type: "sine", slideTo: 62, vol: 0.18 });
+  }
+
+  /**
+   * A side tower falls: a shorter collapse than the King's, then a short
+   * crown chime, bright and rising when the local side took the crown, soft
+   * and falling when it lost one. The chime sits in the crown call's own
+   * chord, so the two ring together.
+   */
+  private sideTowerFall(lost: boolean): void {
+    // The low parts swell in over 20 ms, under the crown call's first note.
+    this.noise(0.6, { vol: 0.25, filterFreq: 300, brown: true, attack: 0.02 });
+    this.noise(0.35, { vol: 0.12, filterFreq: 1800, sweepTo: 350, delay: 0.04 });
+    this.tone(110, 0.45, { type: "sine", slideTo: 46, vol: 0.17, attack: 0.02 });
+    const arabic = this.edition === "arabic";
+    const bell = lost ? (arabic ? [880, 740] : [1047, 880]) : arabic ? [1175, 1760] : [1568, 2093];
+    bell.forEach((f, i) => this.tone(f, 0.5, { type: "triangle", vol: lost ? 0.04 : 0.05, delay: 0.32 + i * 0.12 }));
+  }
+
+  /**
+   * The King's tower falls in two steps (KING_FALL): the keep cracks, then
+   * comes down in a deeper, longer fall with stones settling after it.
+   * Public, so a celebration can play it again in time with itself.
+   */
+  kingFall(): void {
+    this.tone(130, 0.3, { type: "sine", slideTo: 70, vol: 0.16, attack: 0.02 });
+    this.noise(0.25, { vol: 0.15, type: "bandpass", filterFreq: 1500, q: 0.9, sweepTo: 600 });
+    this.noise(0.3, { vol: 0.14, filterFreq: 300, brown: true, attack: 0.02 });
+    const d = KING_FALL.secondAt;
+    this.tone(85, 1.1, { type: "sine", slideTo: 30, vol: 0.19, delay: d, attack: 0.02 });
+    this.noise(1.2, { vol: 0.19, filterFreq: 240, brown: true, delay: d, attack: 0.02 });
+    for (let i = 0; i < 5; i++) {
+      this.noise(0.04, { vol: 0.09, type: "bandpass", filterFreq: 2600 - i * 250, q: 2, delay: d + 0.15 + i * 0.09 });
+    }
+  }
+
+  /** The Balloon's bomb: a pop, then a muffled cartoon whump (its own, not the Fireball's). */
+  private bomb(): void {
+    this.noise(0.05, { vol: 0.16, type: "bandpass", filterFreq: 1800, q: 0.8 });
+    this.tone(150, 0.38, { type: "sine", slideTo: 46, vol: 0.3, delay: 0.03 });
+    this.noise(0.32, { vol: 0.2, filterFreq: 420, brown: true, delay: 0.03 });
+  }
+
+  /** A death's own fall (deathCue). */
+  private fall(cue: FallCue, lost: boolean): void {
+    switch (cue) {
+      case "king":
+        return this.kingFall();
+      case "side-tower":
+        return this.sideTowerFall(lost);
+      case "crunch":
+        return this.crunch();
+      case "bomb":
+        return this.bomb();
+      case "crumble":
+      case "crumble-small":
+        return this.crumble(cue === "crumble");
+      default:
+        return this.death(cue === "troop-small");
+    }
   }
 
   /** Your King wakes: an alarm horn. Theirs wakes: a short defiant roar. */
@@ -1363,6 +1650,43 @@ export class SoundEngine {
     this.noise(0.04, { vol: 0.04, type: "highpass", filterFreq: 6000, delay: 0.07 });
   }
 
+  /**
+   * A card levels up: three notes rising, ringing like small bells, and a
+   * little sparkle after the last. Upgrades only: rewards keep claim()'s
+   * coin chime. Ends by LEVEL_UP_SEC.
+   */
+  levelUp(): void {
+    if (this.throttled("level-up", 250)) return;
+    const notes = this.edition === "arabic" ? [587, 740, 880] : [784, 988, 1175];
+    notes.forEach((f, i) => {
+      const last = i === notes.length - 1;
+      this.tone(f, last ? 0.5 : 0.18, { type: "triangle", vol: 0.09, delay: i * 0.11 });
+      this.tone(f * 2, last ? 0.36 : 0.12, { type: "sine", vol: 0.035, delay: i * 0.11 + 0.005 });
+    });
+    this.noise(0.4, { vol: 0.035, type: "highpass", filterFreq: 7000, delay: 0.24, attack: 0.08 });
+    this.duckFor(0.9);
+  }
+
+  /**
+   * A ranged shot lands (landings.ts finds them): a soft wooden "tok", one
+   * small falling note (lower for towers and buildings) that a child hears
+   * over the drums without it getting loud. Each family plays at most every
+   * LAND_GAP_MS, and no more than LAND_VOICES start in any
+   * LAND_WINDOW_SEC, so a big fight never turns into a clatter.
+   */
+  onLanding(l: Landing, mySide: Side = this.localSide): void {
+    const ctx = this.ctx;
+    if (!ctx || this.sfxOff()) return;
+    const now = ctx.currentTime;
+    for (let i = this.landing.length - 1; i >= 0; i--) if (now - this.landing[i] >= LAND_WINDOW_SEC) this.landing.splice(i, 1);
+    if (this.landing.length >= LAND_VOICES) return;
+    if (this.throttled(`land-${l.family}`, LAND_GAP_MS[l.family])) return;
+    this.landing.push(now);
+    const tower = l.family === "tower";
+    const f = tower ? 720 : 1150;
+    this.panned(panFor(l.x, mySide), () => this.tone(f, LAND_SEC, { type: "triangle", slideTo: f * 0.55, vol: tower ? 0.06 : 0.08 }));
+  }
+
   private jingle(kind: "win" | "lose" | "draw"): void {
     this.playMusic("none");
     const arabic = this.edition === "arabic";
@@ -1405,12 +1729,23 @@ export class SoundEngine {
     this.panned(pan, () => this.dispatch(ev, mySide));
   }
 
+  /**
+   * The card deployed at the spot a 'spell' event names, in this same batch
+   * of events (a troop's landing move is reported right after its deploy).
+   */
+  private landingOf(ev: Extract<BattleEvent, { type: "spell" }>): CardId | null {
+    const d = this.lastDeploy;
+    const ctx = this.ctx;
+    if (!d || !ctx || d.side !== ev.side || d.x !== ev.x || d.y !== ev.y) return null;
+    return ctx.currentTime - d.at <= 0.05 ? d.cardId : null;
+  }
+
   private dispatch(ev: BattleEvent, mySide: Side): void {
+    if (ev.type === "deploy") this.lastDeploy = { cardId: ev.cardId, side: ev.side, x: ev.x, y: ev.y, at: this.ctx?.currentTime ?? 0 };
     const wave = waveCue(ev);
     if (wave === "pop") return this.pop();
     if (wave === "whoosh") return this.whoosh();
     if (wave === "boom") return this.boom();
-    if (wave === "crumble" || wave === "crumble-small") return this.crumble(wave === "crumble");
     switch (ev.type) {
       case "ability":
         this.ability();
@@ -1428,11 +1763,7 @@ export class SoundEngine {
         break;
       }
       case "spell":
-        if (ev.cardId === "fireball") this.fireball(spellLandDelay("fireball"));
-        else if (ev.cardId === "zap") this.zap();
-        else if (ev.cardId === "rage") this.rage();
-        else if (ev.cardId === "freeze") this.freeze();
-        else this.arrows();
+        this.cast(castCue(ev.cardId, this.landingOf(ev)));
         break;
       case "attack":
         if (ev.kind !== "troop") this.towerShot();
@@ -1440,9 +1771,7 @@ export class SoundEngine {
         else this.melee();
         break;
       case "death":
-        if (ev.kind !== "troop") this.towerDown();
-        else if (ev.cardId === "balloon") this.fireball(); // death bomb
-        else this.death(ev.cardId === "skeletons");
+        this.fall(deathCue(ev), ev.side === mySide);
         break;
       case "crown":
         this.crown(crownCue(ev.winner, mySide));

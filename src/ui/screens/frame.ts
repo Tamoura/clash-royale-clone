@@ -95,7 +95,7 @@ export function openSheet(o: SheetOpts & { className?: string }): { el: HTMLElem
   return s;
 }
 
-type UiSound = "uiTap" | "uiBack" | "claim";
+type UiSound = "uiTap" | "uiBack" | "claim" | "levelUp";
 /** Optional UI sounds (the audio package adds them; absent = silent). */
 export function sfx(ctx: AppCtx, name: UiSound): void {
   try {

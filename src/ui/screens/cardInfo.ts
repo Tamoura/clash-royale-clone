@@ -20,6 +20,8 @@ import { cardRefRow } from "../cardRefs";
 import { badge, button, progressBar, toast } from "../components";
 import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon } from "../icons";
+import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
+import { reducedMotion } from "../prefs";
 import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
@@ -232,6 +234,8 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
   const content = document.createElement("div");
   content.className = "v2-cardinfo";
   let swapping = false;
+  /** The level-up moment playing on the sheet, if any (S35). */
+  let moment: LevelUpMoment | null = null;
 
   const changed = (): void => {
     refreshTopBars(ctx);
@@ -263,9 +267,19 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.profile = res.profile;
     meta.cardLevels = meta.profile.levels;
     ctx.persistProfile();
-    sfx(ctx, "claim");
-    toast(tr(`${cardDisplayName(id)} is now level ${fmtNum(p.level + 1)}!`, `${cardDisplayName(id)} الآن في المستوى ${fmtNum(p.level + 1)}!`), "success");
+    const level = meta.cardLevels[id] ?? p.level + 1;
+    // The upgrade's own rising chime (rewards keep the coin chime).
+    sfx(ctx, "levelUp");
+    toast(tr(`${cardDisplayName(id)} is now level ${fmtNum(level)}!`, `${cardDisplayName(id)} الآن في المستوى ${fmtNum(level)}!`), "success");
     changed();
+    // The moment plays on the sheet as it now stands, at the new level.
+    moment?.stop();
+    moment = playLevelUp(content, {
+      level,
+      grown: grownStats(cardStatsAtLevel(id, p.level), cardStatsAtLevel(id, level)),
+      calm: reducedMotion(),
+      tr,
+    });
   }
 
   async function craft(missing: number): Promise<void> {
@@ -309,6 +323,8 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
   }
 
   function render(): void {
+    moment?.stop();
+    moment = null;
     content.innerHTML = "";
     const card = getCard(id);
     const p = cardProgress(ctx, id);

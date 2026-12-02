@@ -858,7 +858,7 @@ describe("side-aware cues", () => {
     expect(ctx.started.length).toBeGreaterThan(0);
   });
 
-  it("a Fireball booms as its picture lands; a balloon's bomb booms at once", async () => {
+  it("a Fireball booms as its picture lands; a balloon's own bomb sounds at once", async () => {
     const { sound } = await load(memoryStorage());
     const { FIREBALL_FALL, spellLandDelay } = await import("../render3d/spellTiming");
     const engine = new sound.SoundEngine({ edition: "classic" });
@@ -872,8 +872,13 @@ describe("side-aware cues", () => {
     expect(firstAt()).toBeCloseTo(0);
     expect(boomAt()).toEqual([expect.closeTo(FIREBALL_FALL, 6)]);
     ctx.started.length = 0;
+    // The Balloon drops its own bomb (own sounds, S57), not the Fireball's boom.
+    // It never waits for a fireball's fall: all of it starts by FIREBALL_BOOM_AT.
     engine.onEvent({ type: "death", kind: "troop", side: "enemy", cardId: "balloon", x: 9, y: 12 });
-    expect(boomAt()).toEqual([expect.closeTo(sound.FIREBALL_BOOM_AT, 6)]);
+    expect(boomAt()).toEqual([]);
+    expect(ctx.started.length).toBeGreaterThan(0);
+    expect(firstAt()).toBeCloseTo(0);
+    expect(Math.max(...ctx.started.map((s) => s.startedAt))).toBeLessThanOrEqual(sound.FIREBALL_BOOM_AT);
   });
 });
 

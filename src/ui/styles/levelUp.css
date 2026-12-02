@@ -1,0 +1,109 @@
+/* ============================================================
+   The level-up moment in card info (src/ui/levelUp.ts): the card hops,
+   a ring of gold stars bursts around it, and the new level and the
+   numbers that grew swell for a moment in green. All of it is over in
+   1.1 s. With reduced motion none of that moves: a still "Level 2!"
+   stamp sits over the card instead, shown by a class and taken away by
+   a timer (never an animation, which the tablet's reduced-motion setting
+   would cut to nothing).
+   ============================================================ */
+
+.v2-ci-head { position: relative; }
+/* A long number swelling past the sheet's edge is cut there for a moment,
+   but never makes the sheet scroll sideways. */
+.v2-cardinfo-sheet .ui-sheet__body { overflow-x: hidden; }
+
+/* Sits exactly over the card picture: on the sheet's panel, placed from the
+   card's box (levelUp.ts), or else in the card's row (104 px, centred). */
+.v2-lvl-layer {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.v2-lvl-layer:not(.is-placed) {
+  inset-inline-start: 0;
+  top: 50%;
+  width: 104px;
+  height: 104px;
+  margin-top: -52px;
+}
+
+/* ── The hop ── */
+@keyframes lvlHop {
+  0% { transform: none; }
+  30% { transform: translateY(-10px) scale(1.06); }
+  55% { transform: translateY(0) scale(0.97); }
+  75% { transform: translateY(-3px) scale(1.01); }
+  100% { transform: none; }
+}
+.v2-ci-art.is-levelup { animation: lvlHop 0.55s ease-out; }
+/* A legendary keeps its turning ring while it hops. */
+.v2-ci-art.rarity-legendary.is-levelup:not(.is-locked) { animation: crLegSpin 5s linear infinite, lvlHop 0.55s ease-out; }
+
+/* ── The ring of stars: each flies out from the card's edge and fades ── */
+@keyframes lvlStar {
+  0% { opacity: 1; transform: translate(-50%, -50%) translate(calc(var(--x) * 0.45), calc(var(--y) * 0.45)) scale(0.5); }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1); }
+}
+.v2-lvl-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s, 16px);
+  height: var(--s, 16px);
+  opacity: 0;
+  background: #ffd23f;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: lvlStar 0.75s ease-out var(--delay, 0ms) both;
+}
+
+/* ── The new level and the numbers that grew: a swell in green, from
+   where each line's text starts (levelUp.ts sets the origin) ── */
+@keyframes lvlGrow {
+  0% { transform: scale(1); }
+  35% { transform: scale(var(--grow, 1.3)); }
+  100% { transform: scale(1); }
+}
+.v2-ci-level.is-grow,
+.v2-ci-stat__num.is-grow {
+  color: #7ee2a0;
+  transform-origin: left center;
+  animation: lvlGrow 0.9s ease-out;
+}
+/* The stat lines are long: a smaller swell keeps them in their own box. */
+.v2-ci-stat__num.is-grow { --grow: 1.18; }
+[dir="rtl"] .v2-ci-level.is-grow {
+  transform-origin: right center;
+}
+
+/* ── The still stamp (reduced motion only) ── */
+/* About the card's width, so it never covers the words beside the card
+   (a longer stamp wraps onto two lines). */
+.v2-lvl-stamp {
+  display: none;
+  max-width: calc(100% + 8px);
+  padding: 3px 8px;
+  border: 2px solid #3a2200;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #ffe07a, #f0b429);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+  color: #1a1030;
+  font-size: var(--fs-md);
+  line-height: 1.2;
+  text-align: center;
+  transform: rotate(-6deg);
+}
+.v2-lvl-stamp.is-on,
+.v2-calm .v2-lvl-stamp,
+:root[data-reduce-motion] .v2-lvl-stamp {
+  display: block;
+}
+/* The tablet asks for less motion even though the game's own setting is
+   off: the stars and the swell would be cut to nothing, so the stamp shows. */
+@media (prefers-reduced-motion: reduce) {
+  .v2-lvl-stamp { display: block; }
+  .v2-lvl-star { display: none; }
+}
