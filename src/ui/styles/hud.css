@@ -1626,7 +1626,8 @@
    the chat bubble it covers step out of sight instead of peeking out cut in
    half at its edge; they come back when it goes. */
 #hud.v2.info-over-next .hud-next,
-#hud.v2.info-over-chat .emote-toggle {
+#hud.v2.info-over-chat .emote-toggle,
+#hud.v2.hint-over-next .hud-next {
   visibility: hidden;
 }
 
@@ -1655,6 +1656,12 @@
 }
 #hud.v2 .sparks-hint[hidden] {
   display: none;
+}
+/* One box at a time: while the chat bubble's menu of faces is open (it
+   opens over the hand's start, where the hint sits on a phone), the hint
+   waits out of sight. */
+#hud.v2:has(.emote-bar.open) .sparks-hint {
+  visibility: hidden;
 }
 #hud.v2 .sparks-hint .ui-icon {
   width: 20px;

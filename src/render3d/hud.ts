@@ -41,7 +41,7 @@ import {
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
-import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparksHintParts, type HintBox } from "./sparksHint";
+import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
@@ -1055,16 +1055,20 @@ export class Hud {
     const box = this.sparksHintEl;
     delete box.dataset.spot;
     if (typeof box.getBoundingClientRect !== "function") return;
-    if (document.documentElement.dataset.layout === "wide") {
-      box.dataset.spot = "above";
-      const r = box.getBoundingClientRect();
-      if (r.height > 0 && r.top < INFO_EDGE) box.dataset.spot = "in";
-      return;
-    }
     const rect = (e: Element): HintBox => {
       const r = e.getBoundingClientRect();
       return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
     };
+    if (document.documentElement.dataset.layout === "wide") {
+      box.dataset.spot = "above";
+      const r = box.getBoundingClientRect();
+      if (r.height > 0 && r.top < INFO_EDGE) box.dataset.spot = "in";
+      // Inside the panel's top (a short landscape phone) it lies across the
+      // Next card at the panel's head (round 4's bigger one): the Next card
+      // steps out of sight while the hint is up, as under a card's info.
+      box.parentElement?.classList.toggle("hint-over-next", box.dataset.spot === "in" && meets(rect(box), rect(this.nextWrap)));
+      return;
+    }
     const plates = Array.from(document.querySelectorAll("#tower-hp .tower-hp"))
       .map(rect)
       .filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
@@ -1076,6 +1080,7 @@ export class Hud {
 
   private hideSparksHint(): void {
     window.clearTimeout(this.sparksHintTimer);
+    this.sparksHintEl.parentElement?.classList.remove("hint-over-next");
     this.sparksHintEl.hidden = true;
     this.sparksHintEl.classList.remove("pop");
     this.nudgedSlot?.classList.remove("spark-nudge");

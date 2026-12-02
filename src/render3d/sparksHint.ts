@@ -60,7 +60,8 @@ export interface HintBox {
   y1: number;
 }
 
-const meets = (a: HintBox, b: HintBox): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** Whether two boxes overlap (touching edges do not). */
+export const meets = (a: HintBox, b: HintBox): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /**
  * The first spot whose box (`boxAt(spot)`) meets none of the tower

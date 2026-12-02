@@ -314,6 +314,60 @@ describe("the hint on the battle screen", () => {
     expect(why).not.toMatch(/display: none/);
   });
 
+  describe("beside the hand tray's Next card and chat bubble (round 4's hand tray)", () => {
+    type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number; x: number; y: number };
+    const at = (left: number, top: number, w: number, h: number): Rect => ({ left, top, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top });
+    const place = (e: { getBoundingClientRect: () => Rect } | null, r: Rect): void => {
+      if (!e) throw new Error("not built");
+      e.getBoundingClientRect = () => ({ ...r });
+    };
+    /** An 844 x 390 phone on its side: the stacked hand panel, the Next card at its head. */
+    function landscape(hintTop: number): { s: ReturnType<typeof screen>; host: { classList: { contains(c: string): boolean } } } {
+      doc.documentElement.dataset.layout = "wide";
+      const s = screen(true);
+      const hint = doc.querySelector(".sparks-hint")!;
+      // Above the panel when there is room (hintTop), else 6 px inside its top.
+      (hint as unknown as { getBoundingClientRect: () => Rect }).getBoundingClientRect = () =>
+        hint.dataset.spot === "in" ? at(594, 49, 116, 30) : at(594, hintTop, 116, 30);
+      place(doc.querySelector(".hud-next") as never, at(575, 55, 94, 64));
+      return { s, host: hint.parentNode as never };
+    }
+
+    it("inside the panel's top it would lie across the Next card: the card steps out of sight until the hint goes", () => {
+      const { s, host } = landscape(2);
+      const b = createBattle();
+      b.time = 5;
+      sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+      expect(s.hint().shown).toBe(true);
+      expect(doc.querySelector(".sparks-hint")!.dataset.spot).toBe("in");
+      expect(host.classList.contains("hint-over-next")).toBe(true);
+      vi.advanceTimersByTime(SPARKS_HINT_MS);
+      expect(s.hint().shown).toBe(false);
+      expect(host.classList.contains("hint-over-next")).toBe(false);
+    });
+
+    it("above the panel it leaves the Next card in view", () => {
+      const { s, host } = landscape(300);
+      const b = createBattle();
+      b.time = 5;
+      sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+      expect(s.hint().shown).toBe(true);
+      expect(doc.querySelector(".sparks-hint")!.dataset.spot).toBe("above");
+      expect(host.classList.contains("hint-over-next")).toBe(false);
+    });
+
+    it("the stylesheet hides the Next card under it, and the hint itself while the chat bubble's faces are open", () => {
+      const css = (readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+      const declsOf = (sel: string): string => {
+        const m = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((r) => r[1].split(",").map((x) => x.trim()).includes(sel));
+        expect(m, sel).toBeDefined();
+        return m![2];
+      };
+      expect(declsOf("#hud.v2.hint-over-next .hud-next")).toMatch(/visibility: hidden/);
+      expect(declsOf("#hud.v2:has(.emote-bar.open) .sparks-hint")).toMatch(/visibility: hidden/);
+    });
+  });
+
   it("a card you can't afford shows a spark and the missing number, never a plus", () => {
     const s = screen(true);
     const b = createBattle();
