@@ -40,6 +40,12 @@
         width: min(100vw, max(52vh, 420px));
         margin: 0 auto;
       }
+      /* Tablet menus (src/ui/styles/tablet.css): the whole window. */
+      @media (min-width: 760px) and (min-height: 600px) {
+        #app {
+          width: 100%;
+        }
+      }
       /* ── Boot splash: drawn before any script or font loads, and up until
          the game's first frame (main.ts adds body.booted). The boot script
          below adds a calm "still loading" line after 12 s and a big "Tap to

@@ -187,6 +187,9 @@ import { problemLog } from "./app/problemLog";
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
 import "./audio/wire";
 import "./ui/keepSafeWire";
+// The tablet menus (S28): the last stylesheet, so its rules win over the
+// phone rules they adjust. Keep it the last import.
+import "./ui/styles/tablet.css";
 
 // Apply edition-aware CSS variables before any DOM is rendered.
 applyEditionTokens(STORED_EDITION);
