@@ -450,6 +450,24 @@ export function setFrozen(b: Battle3D, anim: TroopAnim, rig: TroopRig, e: Entity
   if (!frozen) b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
 }
 
+/**
+ * A troop dropped in from the sky touches the ground: one of a swarm lands
+ * with a quick soft puff in its team's colour (a few at a time, swarmFx.ts);
+ * anything else with a ring of floor dust and a contact ring, and a heavy
+ * one shakes the camera a little.
+ */
+export function dropLanded(b: Battle3D, view: Pick<EntityView, "spawnColor" | "spawnBurst">, e: Entity, heavy: boolean): void {
+  const color = view.spawnColor ?? 0xd9cdb8;
+  const burst = view.spawnBurst ?? 0.45;
+  if (swarmSized(e)) {
+    swarmPuff(b, e.x, e.y, e.side, false);
+  } else {
+    b.fx.emit("dust", e.x, e.y, { radius: burst, color });
+    contactRing(b, e.x, e.y, Math.min(0.85, burst + e.radius * 0.4), color);
+  }
+  if (heavy) shake(b, 0.14);
+}
+
 /** Camera kick that honours the reduced-motion preference. */
 function shake(b: Battle3D, amount: number): void {
   if (!reducedMotion()) addShake(b, amount);
@@ -544,16 +562,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       const landAt = anim.dropDelay + DROP_FALL;
       if (!anim.landed && before < landAt && view.spawnT >= landAt) {
         anim.landed = true;
-        const color = view.spawnColor ?? 0xd9cdb8;
-        const burst = view.spawnBurst ?? 0.45;
-        if (swarmSized(e)) {
-          // One of a swarm: a quick soft puff in its team's colour, a few at a time.
-          swarmPuff(b, e.x, e.y, e.side, false);
-        } else {
-          b.fx.emit("dust", e.x, e.y, { radius: burst, color });
-          contactRing(b, e.x, e.y, Math.min(0.85, burst + e.radius * 0.4), color);
-        }
-        if (anim.arch.weight === "heavy") shake(b, 0.14);
+        dropLanded(b, view, e, anim.arch.weight === "heavy");
       }
     } else if (!view.root.visible) {
       view.root.visible = true;

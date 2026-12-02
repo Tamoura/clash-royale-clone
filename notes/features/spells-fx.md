@@ -2,7 +2,7 @@
 
 Branch `r4/spells-fx` from db75fc8. Three ideas from the round 4 list,
 "battle feel": spells land with their hit (S12), spells you can see land
-on towers (S03), and swarm puffs that don't make a white cloud (S04).
+on towers (S03), and short team-colour puffs for swarm troops (S04).
 Everything here is drawing and sound. `git diff db75fc8 -- src/game` is
 empty, SIM_VERSION and PROTOCOL_VERSION stay 3, and no storage key was
 added.
@@ -115,11 +115,25 @@ the Bone Swarm rises at its real spots, and a wider drawn spread would
 have to slide back in after the entrance, which reads as the swarm
 shrinking.
 
-Still open: much of the pale mass in a Bone Swarm fight is the troops
-themselves: the Classic skeletons' cream skulls (and their bodies coming
-apart when they fall), and in the Golden Age the foot soldiers' white
-turbans, packed together and seen from above. The card limited this to
-the puffs, so the bodies were not changed.
+Not solved, and needs the owner: S04 does not get rid of the white
+cloud. The round 4 review looked at a Bone Swarm against a Giant at a
+bridge, before and after, at 390, 320 and 1024 wide, both editions, the
+lowest graphics level and the colour-blind palette. The two look almost
+the same: the tinted puffs show only as a thin blue ring for a few
+frames, and the packed swarm is still one pale blob that covers the
+Giant by the end of the fight. The mass is the troops themselves: the
+Classic skeletons' cream skulls (and their bodies coming apart when they
+fall), and in the Golden Age the foot soldiers' white turbans on the pale
+courtyard, seen from above. The card limited the change to the puffs, so
+the bodies were not changed.
+
+A follow-up card for the owner to choose from:
+- a soft team-colour cap or helmet on swarm-sized troops in place of the
+  cream skull or white turban;
+- slightly smaller or darker heads on swarm-sized troops;
+- a small team-colour ring on the ground under each swarm member.
+Any of these should be checked on the pale Golden Age courtyard on a
+320 px phone.
 
 ## How it was checked
 

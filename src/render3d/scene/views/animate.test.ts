@@ -3,7 +3,8 @@ import type { BattleEvent, Entity } from "../../../game/battle";
 import { getCard } from "../../../game/cards";
 import { buildTroop } from "../../characters3d";
 import type { Battle3D } from "../../scene3d";
-import { isFrozen, setFrozen, viewsOnEvent, type TroopAnim } from "./animate";
+import { SWARM_PUFF_CAP } from "../../swarmFx";
+import { dropLanded, isFrozen, setFrozen, viewsOnEvent, type TroopAnim } from "./animate";
 
 /** Just enough of a battle view for the status code. */
 function fakeScene(time: number) {
@@ -97,5 +98,41 @@ describe("sun-offset blob shadows (art bible 5: L1-L4 have no real troop shadow)
     expect(o.stretch).toBeGreaterThan(1);
     // Taller units throw it further.
     expect(Math.hypot(sunBlobOffset(3.6, false).x, sunBlobOffset(3.6, false).z)).toBeGreaterThan(Math.hypot(o.x, o.z));
+  });
+});
+
+describe("a troop dropped in from the sky lands", () => {
+  function landing() {
+    const emit = vi.fn();
+    const b = { fx: { emit, now: 4 } } as unknown as Battle3D;
+    const names = (): string[] => emit.mock.calls.map((c) => c[0] as string);
+    return { b, emit, names };
+  }
+  const unit = (id: "skeleton-army" | "bats" | "knight"): Entity => {
+    const card = getCard(id);
+    if (card.kind !== "troop") throw new Error(id);
+    return { kind: "troop", side: "player", x: 4, y: 20, radius: card.unit.radius, cardId: id } as unknown as Entity;
+  };
+
+  it("one of a swarm lands with a soft team-colour puff, not the cream dust and contact ring", () => {
+    for (const id of ["skeleton-army", "bats"] as const) {
+      const { b, names } = landing();
+      dropLanded(b, {}, unit(id), false);
+      expect(names(), id).toEqual(["swarm-puff"]);
+    }
+  });
+
+  it("a whole swarm landing at once shows only a few puffs (the gate)", () => {
+    const { b, names } = landing();
+    for (let i = 0; i < 15; i++) dropLanded(b, {}, unit("skeleton-army"), false);
+    expect(names().filter((n) => n === "swarm-puff")).toHaveLength(SWARM_PUFF_CAP);
+    expect(names().some((n) => n === "dust" || n === "contact")).toBe(false);
+  });
+
+  it("a Knight still lands with floor dust and a contact ring in its spawn colour", () => {
+    const { b, emit, names } = landing();
+    dropLanded(b, { spawnColor: 0x123456, spawnBurst: 0.5 }, unit("knight"), false);
+    expect(names()).toEqual(["dust", "contact"]);
+    for (const c of emit.mock.calls) expect((c[3] as { color: number }).color).toBe(0x123456);
   });
 });
