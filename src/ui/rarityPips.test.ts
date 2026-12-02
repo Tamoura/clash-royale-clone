@@ -132,8 +132,8 @@ describe("the gems", () => {
     expect(homeCss).toMatch(/\.v2-tile-up \{[^}]*top: 2px;[^}]*inset-inline-end: 2px;/);
     // The battle hand: a column in the bottom corner, right in Classic and
     // left in the Golden Age, never under 6 px wide.
-    expect(rarityCss).toMatch(/#hud\.v2 button\.card \.rarity-pips \{[^}]*bottom: 4px;[^}]*right: 4px;/);
-    expect(rarityCss).toMatch(/:root\[data-edition="arabic"\] #hud\.v2 button\.card \.rarity-pips \{[^}]*left: 4px;/);
+    expect(rarityCss).toMatch(/#hud\.v2 button\.card \.rarity-pips \{[^}]*bottom: 3px;[^}]*right: -2px;/);
+    expect(rarityCss).toMatch(/:root\[data-edition="arabic"\] #hud\.v2 button\.card \.rarity-pips \{[^}]*left: -2px;/);
     expect(rarityCss).toMatch(/#hud\.v2 button\.card \.rarity-pips svg \{[^}]*width: clamp\(6px,/);
   });
 });

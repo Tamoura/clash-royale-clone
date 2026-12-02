@@ -221,23 +221,25 @@
 /* ── Battle hand: every card's gems, and a still ribbon or tile border on
    a legendary (the v2 hand's art covers the button, so the frame is its
    border). ── */
+/* The column stands on the card's side frame, set into it like jewels, so
+   even a 44 px card keeps 3 px between it and the cost droplet. */
 #hud.v2 button.card .rarity-pips {
   --pip-h: auto;
-  bottom: 4px;
-  right: 4px;
+  bottom: 3px;
+  right: -2px;
   left: auto;
   z-index: 3;
 }
 #hud.v2 button.card .rarity-pips svg {
   /* An eighth of the card's width: 8 px on a 390 phone's 63 px card (a
      gem 6 x 9 px), never under 6 px, 10 px on the side panels' big cards.
-     Four gems stand 44 px tall there, under the level chip. */
-  width: clamp(6px, calc(var(--cw, 64px) * 0.13), 10px);
+     Four gems stand 42 px tall there, under the level chip. */
+  width: clamp(6px, calc(var(--cw, 64px) * 0.12), 10px);
   height: auto;
 }
 :root[data-edition="arabic"] #hud.v2 button.card .rarity-pips {
   right: auto;
-  left: 4px;
+  left: -2px;
 }
 #hud.v2 button.card[data-rarity="legendary"]:not(.selected):not(.dragging) {
   border-color: transparent;
