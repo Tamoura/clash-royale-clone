@@ -7,12 +7,13 @@
  *   card, on the side with more room. The finger or pointer stays on the
  *   card; the box covers the other cards, Next or KING while it is up, its
  *   foot at the card row's foot (over the cost droplets). When its words
- *   need more height there than
- *   the tray has (a 320 px phone, large text), it goes across the tray from
- *   the tray's top edge instead, over the Sparks rail and the hand: wider,
- *   so fewer lines, and still off the board. If that is still too tall,
- *   the name runs into the words on one flow (no line of its own); only
- *   when even that is too tall does it rise past the tray, by what it lacks.
+ *   need more height there than the tray has (a 320 px phone, Golden Age,
+ *   large text), the name first runs into the words on one flow (no line
+ *   of its own), still beside the card. Only if that is still too tall
+ *   does it go across the tray from the tray's top edge, over the Sparks
+ *   rail and the hand: wider, so fewer lines, and still off the board
+ *   (stacked, or run in when stacked is too tall); only when even that is
+ *   too tall does it rise past the tray, by what it lacks.
  * - Wide layout (the hand panel beside the board): above the panel, over
  *   the scenery, when it fits there; else inside the panel, over the other
  *   row of cards.
@@ -85,7 +86,13 @@ export function cardInfoSpot(
   const width = Math.min(INFO_MAX_W, room);
   const left = onRight ? card.right + INFO_GAP : card.left - INFO_GAP - width;
   const foot = Math.min(card.bottom + DROPLET_HANG, tray.bottom - 3);
-  const beside: InfoSpot = { left, top: Math.max(INFO_EDGE, foot - heightFor(width, "stack")), width, where: "beside", flow: "stack" };
+  const besideAt = (flow: InfoFlow): InfoSpot => ({ left, top: Math.max(INFO_EDGE, foot - heightFor(width, flow)), width, where: "beside", flow });
+  let beside = besideAt("stack");
+  if (tray.top - beside.top <= INFO_RISE_SLIM) return beside;
+  // Beside, with the name running into the words: one line shorter, and the
+  // other cards, Next and the Sparks rail stay in view (across hides them all).
+  const besideRun = besideAt("run");
+  if (besideRun.top > beside.top) beside = besideRun;
   const besideRise = tray.top - beside.top;
   if (besideRise <= INFO_RISE_SLIM) return beside;
   // Across the tray, from its top edge down over the Sparks rail and the hand.

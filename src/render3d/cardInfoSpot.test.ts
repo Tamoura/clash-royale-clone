@@ -194,6 +194,21 @@ describe("a phone's tray: beside the card, never on the board", () => {
     });
   }
 
+  it("a little too tall beside the card with the name on its own line: still beside, the name run into the words", () => {
+    const { tray, cards } = tallTray(320, 568);
+    const card = cards[1];
+    const foot = Math.min(card.bottom + 9, tray.bottom - 3);
+    const room = foot - tray.top; // up to the tray's top edge
+    // Beside: stacked rises 12px past the tray (more than the board's rim allows); run in, 2px inside.
+    const spot = cardInfoSpot("tall", tray, card, { w: 320, h: 568 }, (bw, flow) => (bw > 250 ? 60 : flow === "stack" ? room + 12 : room - 2));
+    expect(spot.where).toBe("beside");
+    expect(spot.flow).toBe("run");
+    expect(spot.top).toBe(tray.top + 2);
+    // The other cards, Next and the Sparks rail stay in view: it is no wider than the room beside the card.
+    expect(spot.width).toBeLessThan(320 - 2 * INFO_EDGE);
+    expect(overlaps(spot, room - 2, card)).toBe(false);
+  });
+
   it("too tall beside a card (a 320 px phone, large text): across the tray from its top edge", () => {
     const { tray, cards } = tallTray(320, 568);
     const model = (bw: number, flow: InfoFlow): number => boxHeight(longestLines(bw, 1.3, false, flow), 1.3, false, flow);
