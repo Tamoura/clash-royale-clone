@@ -38,6 +38,6 @@
     "@fontsource/lilita-one": "^5.3.0",
     "@types/three": "^0.184.1",
     "three": "^0.184.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.0"
   }
 }
