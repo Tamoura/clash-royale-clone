@@ -1183,8 +1183,8 @@ export class SoundEngine {
     const wind = ctx.createGain();
     wind.gain.value = 0;
     wind.gain.setValueAtTime(0.0001, t0);
-    wind.gain.linearRampToValueAtTime(0.2, t0 + 0.3);
-    wind.gain.setValueAtTime(0.2, t0 + 0.7);
+    wind.gain.linearRampToValueAtTime(0.26, t0 + 0.3);
+    wind.gain.setValueAtTime(0.26, t0 + 0.7);
     wind.gain.exponentialRampToValueAtTime(0.001, t0 + len);
     src.connect(band).connect(wind).connect(out);
     src.start(t0, Math.random() * (buffer.duration - len - 0.05), len + 0.05);
@@ -1196,7 +1196,7 @@ export class SoundEngine {
     const thin = ctx.createGain();
     thin.gain.value = 0;
     thin.gain.setValueAtTime(0.0001, t0);
-    thin.gain.linearRampToValueAtTime(0.025, t0 + 0.35);
+    thin.gain.linearRampToValueAtTime(0.03, t0 + 0.35);
     thin.gain.exponentialRampToValueAtTime(0.001, t0 + len);
     whistle.connect(thin).connect(out);
     whistle.start(t0);
