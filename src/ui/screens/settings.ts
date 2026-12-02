@@ -72,7 +72,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips";
 
 /** An on/off switch row (role=switch) bound to a boolean pref. */
 function switchRow(ic: IconName, label: string, key: SwitchPref): HTMLElement {
@@ -242,6 +242,8 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   }
   // The "Sparks full! Play a card!" hint in the first battles (on by default).
   feel.appendChild(switchRow("elixir", tr("Sparks full hint", "تلميح امتلاء الشرارات"), "sparksHint"));
+  // A hand card's info in battle when a mouse rests on it or a finger holds it (on by default).
+  feel.appendChild(switchRow("info", tr("Card tips", "تلميحات البطاقات"), "cardTips"));
   feel.appendChild(
     segRow<ReduceMotion>(
       "motion",
