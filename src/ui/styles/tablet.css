@@ -98,7 +98,7 @@
     min-height: 0;
     /* Room for shadows and focus rings inside the scrolling box. */
     margin-inline: -6px;
-    padding: 4px 6px var(--sp-4);
+    padding: 4px 6px var(--sp-2);
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -111,7 +111,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "title" "slots" "tiles" "tools";
-    row-gap: var(--sp-3);
+    row-gap: var(--sp-2);
   }
   .v2-col .v2-deck > .v2-section-head { display: contents; }
   .v2-col .v2-deck > .v2-section-head > h3 { grid-area: title; }
@@ -179,8 +179,10 @@
 @media (min-width: 760px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
   .v2-split--cards,
   .v2-split--deck {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3.2fr);
   }
+  /* The columns scroll on their own: the tab panel's own margins can be slim. */
+  .v2-home .v2-panel:has(> .v2-split--scroll) { padding-block: var(--sp-3); }
 }
 
 /* An upright tablet: two columns leave room, so the Battle tab's window
