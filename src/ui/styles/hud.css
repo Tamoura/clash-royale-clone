@@ -1606,12 +1606,25 @@
   from { opacity: 0; transform: translateY(8px) scale(0.85); }
   to   { opacity: 1; transform: none; }
 }
+/* Wide layout: above the hand panel, over the scenery, like a card's info
+   (never beside the panel, over the lanes). On a short landscape phone with
+   no room above, inside the panel's top (render3d/hud.ts placeSparksHint). */
 :root[data-layout="wide"] #hud.v2 .sparks-hint {
-  left: auto;
-  right: calc(100% + 12px);
-  bottom: auto;
-  top: 0;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  top: auto;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  white-space: normal;
+  text-wrap: balance;
   transform: none;
+}
+:root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"] {
+  top: 6px;
+  bottom: auto;
+  max-width: calc(100% - 12px);
 }
 :root[data-layout="wide"] #hud.v2 .sparks-hint.pop {
   animation: none;

@@ -45,7 +45,7 @@ import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, pickHintSpot, sparks
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
-import { INFO_NARROW_W, cardInfoSpot, type Box } from "./cardInfoSpot";
+import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, type Box } from "./cardInfoSpot";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
 
@@ -478,7 +478,6 @@ export class Hud {
             tapDeselect = false;
             btn.classList.remove("dragging");
             this.cb.onSelectCard(null); // info, not a pick: nothing stays armed
-            this.hideSparksHint();
             this.showCardBubble(id, btn, "hold");
           }, LONG_PRESS_MS);
         }
@@ -639,7 +638,10 @@ export class Hud {
 
   setSelected(id: CardId | null): void {
     this.selected = id;
-    if (id !== null) this.endHover(null); // a pick takes a rest tip away at once
+    if (id !== null) {
+      this.endHover(null); // a pick takes a rest tip away at once
+      this.hideSparksHint(); // and "Play a card!": the child is playing one
+    }
     for (const s of this.slots) {
       s.btn.classList.toggle("selected", id !== null && s.btn.dataset.card === id);
       if (!id) s.btn.classList.remove("dragging");
@@ -867,6 +869,7 @@ export class Hud {
     box.dataset.card = id;
     box.dataset.via = via;
     box.hidden = false;
+    this.hideSparksHint(); // one box at a time (in the wide layout both sit above the panel)
     this.infoBtn = btn;
     this.placeCardBubble(btn);
     box.classList.remove("show");
@@ -994,13 +997,21 @@ export class Hud {
   /**
    * Keep the hint off the tower numbers (on a phone the centre spot lay
    * over your own King's number): the first spot that covers none
-   * (sparksHint.ts pickHintSpot). The wide layout's hint sits beside the
-   * hand panel and needs no choice.
+   * (sparksHint.ts pickHintSpot). The wide layout's hint sits above the
+   * hand panel, over the scenery, like a card's info; on a short landscape
+   * phone with no room there, inside the panel's top (never beside the
+   * panel, over the lanes).
    */
   private placeSparksHint(): void {
     const box = this.sparksHintEl;
     delete box.dataset.spot;
-    if (typeof box.getBoundingClientRect !== "function" || document.documentElement.dataset.layout === "wide") return;
+    if (typeof box.getBoundingClientRect !== "function") return;
+    if (document.documentElement.dataset.layout === "wide") {
+      box.dataset.spot = "above";
+      const r = box.getBoundingClientRect();
+      if (r.height > 0 && r.top < INFO_EDGE) box.dataset.spot = "in";
+      return;
+    }
     const rect = (e: Element): HintBox => {
       const r = e.getBoundingClientRect();
       return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
@@ -1317,7 +1328,9 @@ export class Hud {
       if (m.leak && p) this.cb.onElixirLeak?.();
       if (!m.leak) this.hideSparksHint();
     }
-    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false);
+    // Not while a card is picked or dragged (the child is already playing one):
+    // the clock waits, and the hint can come once the card is put down.
+    const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false) && this.selected === null;
     if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.

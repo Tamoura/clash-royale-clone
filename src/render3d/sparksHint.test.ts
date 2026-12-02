@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBattle, type BattleState } from "../game/battle";
 import { BATTLE_DURATION } from "../game/sim";
-import { installFakeDom, type FakeDocument } from "../ui/fakeDom.testkit";
-import type { Hud } from "./hud";
+import { FakeEvent, installFakeDom, type FakeDocument } from "../ui/fakeDom.testkit";
+import { LONG_PRESS_MS, type Hud } from "./hud";
 import { hudModel, type HandSlotModel } from "./hudModel";
 import {
   SPARKS_HINT_AFTER,
@@ -248,6 +248,66 @@ describe("the hint on the battle screen", () => {
     b.time = 5;
     sitFull(s.hud, b, 10);
     expect(s.hint().shown).toBe(false);
+  });
+
+  it("waits while a card is picked (the child is already playing one), and comes once it is put down", () => {
+    const s = screen(true);
+    const b = createBattle();
+    b.time = 5;
+    sitFull(s.hud, b, 1);
+    s.hud.setSelected(b.player.hand.cards[0]);
+    sitFull(s.hud, b, SPARKS_HINT_AFTER + 2);
+    expect(s.hint().shown).toBe(false);
+    s.hud.setSelected(null);
+    sitFull(s.hud, b, 1 / 30);
+    expect(s.hint()).toEqual({ shown: true, text: sparksHintText() });
+  });
+
+  it("goes at once when a card is picked", () => {
+    const s = screen(true);
+    const b = createBattle();
+    b.time = 5;
+    sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+    expect(s.hint().shown).toBe(true);
+    s.hud.setSelected(b.player.hand.cards[1]);
+    expect(s.hint().shown).toBe(false);
+    expect(doc.querySelectorAll("button.card.spark-nudge")).toHaveLength(0);
+  });
+
+  it("gives way to a card's info: one box at a time", () => {
+    const s = screen(true);
+    const b = createBattle();
+    b.time = 5;
+    sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+    expect(s.hint().shown).toBe(true);
+    const card = doc.querySelector(`button.card[data-card="${b.player.hand.cards[0]}"]`)!;
+    card.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 7, pointerType: "touch", button: 0, clientX: 100, clientY: 780 }));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(doc.querySelector(".card-bubble")!.hidden).toBe(false);
+    expect(s.hint().shown).toBe(false);
+  });
+
+  it("in the wide layout sits above the hand panel, never beside it over the lanes", () => {
+    doc.documentElement.dataset.layout = "wide";
+    const s = screen(true);
+    const b = createBattle();
+    b.time = 5;
+    sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+    expect(s.hint().shown).toBe(true);
+    expect(doc.querySelector(".sparks-hint")!.dataset.spot).toBe("above");
+    const css = (readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = (sel: string): string => {
+      const at = css.indexOf(`${sel} {`);
+      expect(at, sel).toBeGreaterThanOrEqual(0);
+      return css.slice(at, css.indexOf("}", at));
+    };
+    const wide = rule(':root[data-layout="wide"] #hud.v2 .sparks-hint');
+    expect(wide).toMatch(/bottom: calc\(100% \+ \d+px\)/);
+    expect(wide).toMatch(/top: auto/);
+    expect(wide).toMatch(/max-width: 100%/);
+    expect(wide).not.toMatch(/right: calc\(100%/);
+    // With no room above (a short landscape phone), inside the panel's top.
+    expect(rule(':root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"]')).toMatch(/top: \d+px/);
   });
 
   it("a card you can't afford shows a spark and the missing number, never a plus", () => {
