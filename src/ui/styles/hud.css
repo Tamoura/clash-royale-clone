@@ -2181,3 +2181,21 @@
   font-weight: 800;
   unicode-bidi: isolate;
 }
+
+/* ══ The chat faces inside the tray (round 5) ══
+   The chat bubble's menu of faces opened over the board above the hand's
+   start, where it covered your King's health number on a tall phone. It
+   now opens inside the tray, beside the side column, over the Sparks rail
+   and the cards' tops (they wait while a face is picked), never over the
+   board. The wide layout keeps its sideways tray in the panel's corner. */
+:root:not([data-layout="wide"]) .hud-v2 .emote-bar {
+  position: relative;
+  /* style.css's floating-bubble offsets would move it now that it is positioned. */
+  inset: auto;
+}
+:root:not([data-layout="wide"]) .hud-v2 .emote-tray {
+  /* The bubble sits 6px under the tray's top: the faces 4px under it. */
+  top: -2px;
+  bottom: auto;
+  left: calc(100% + var(--tray-gap));
+}
