@@ -80,6 +80,17 @@ describe("the overtime clock on a phone", () => {
     expect(word["white-space"]).toBe("nowrap");
   });
 
+  it("on a 320 px phone with bigger text shows only the time, the word kept for screen readers", () => {
+    // Measured at 320 x 640, 130% text: the word left "Builder Bot" as "Buil…"; without it the name reads whole.
+    const narrow = media("(max-width: 339px) and (min-aspect-ratio: 47/100)").join("\n");
+    const word = decls(narrow, ':root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .clock.overtime .clock-word');
+    expect(word["clip-path"]).toBe("inset(50%)");
+    expect(word.position).toBe("absolute");
+    expect(word.display).toBeUndefined();
+    // Normal text keeps the word (no rule for it).
+    expect(narrow).not.toMatch(/data-text-scale="normal"\]\s*#topbar\.v2 \.clock\.overtime \.clock-word/);
+  });
+
   it("reads as one line, word then time, everywhere else", () => {
     expect(decls(css, "#topbar.v2 .clock-word")["margin-inline-end"]).toBe("0.3em");
     expect(decls(css, "#topbar.v2 .clock-word[hidden]").display).toBe("none");

@@ -981,6 +981,19 @@
   :root[data-layout="tall"] #topbar.v2 .crowns { padding-inline-end: 6px; }
   :root[data-layout="tall"] #topbar.v2 .clock.overtime { font-size: var(--fs-xs); }
   :root[data-layout="tall"] #topbar.v2 .menu-toggle { width: 44px; }
+  /* With bigger text the word OVERTIME left the opponent's name a few
+     letters ("Buil…"). Here the clock shows only the time, in its overtime
+     colour; the chip under it says what overtime means, and the word is
+     still read out. */
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .clock.overtime .clock-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* A name in a tight spot (the one-row band, a narrow side panel) shows as
    much as fits on one line, then an ellipsis: it may break anywhere, so it
