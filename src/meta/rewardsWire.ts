@@ -229,21 +229,21 @@ function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLEleme
     art.innerHTML = icon("trophy");
     title.textContent = tr("Season over!", "انتهى الموسم!");
     sub.textContent = tr(
-      `${seasonName(item.key)}: best ${item.best} trophies`,
+      `${seasonName(item.key)}: best ${fmtNum(item.best)} trophies`,
       `${seasonName(item.key)}: أفضل ${fmtNum(item.best)} ${nounAfterAr(item.best, "trophy")}`,
     );
     cta = button({
       variant: "cta",
       icon: "coin",
       label: `+${fmtNum(item.gold)}`,
-      ariaLabel: tr(`Collect ${item.gold} gold`, `استلم ${fmtNum(item.gold)} ذهب`),
+      ariaLabel: tr(`Collect ${fmtNum(item.gold)} gold`, `استلم ${fmtNum(item.gold)} ذهب`),
       onClick: () => {
         const got = takeInbox(item.id);
         if (got?.kind !== "season") return;
         grantCurrency(ctx, got.gold, 0);
         rewardSound(ctx).claim?.();
         buzz("claim");
-        toast(tr(`Season reward: +${got.gold} gold`, `مكافأة الموسم: +${fmtNum(got.gold)} ذهب`), "success");
+        toast(tr(`Season reward: +${fmtNum(got.gold)} gold`, `مكافأة الموسم: +${fmtNum(got.gold)} ذهب`), "success");
         refresh();
       },
     });

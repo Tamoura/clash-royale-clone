@@ -97,7 +97,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
       state === "max"
         ? tr(`${name}, max level`, `${name}، أعلى مستوى`)
         : tr(
-            `${name}, level ${p.level}, ${p.shards} of ${p.need} shards${state === "ready" ? ", ready to upgrade" : ""}`,
+            `${name}, level ${fmtNum(p.level)}, ${fmtNum(p.shards)} of ${fmtNum(p.need ?? 0)} shards${state === "ready" ? ", ready to upgrade" : ""}`,
             `${name}، المستوى ${fmtNum(p.level)}، ${fmtNum(p.shards)} من ${fmtNum(p.need ?? 0)} شظايا${state === "ready" ? "، جاهزة للترقية" : ""}`,
           ),
     );
@@ -121,7 +121,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     art.appendChild(lock);
     const goal = findable
       ? tr("It can drop from chests now.", "قد تظهر في الصناديق الآن.")
-      : tr(`Unlocks at ${where.trophies} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
+      : tr(`Unlocks at ${fmtNum(where.trophies)} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
     b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
   }
   b.addEventListener("click", onTap);

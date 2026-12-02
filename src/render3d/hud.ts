@@ -1561,7 +1561,7 @@ export class Hud {
   }
 }
 
-/** The words of a settlement line: "First clear! +50 <coin>" reads "First clear!". */
+/** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */
 export function rewardWords(text: string | null): string | null {
   if (!text) return null;
   const words = text

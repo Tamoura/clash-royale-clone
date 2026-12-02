@@ -86,7 +86,7 @@ export function arenaLockBadge(ctx: AppCtx, f: Feature): HTMLElement {
   b.title = ctx.tr(en, ar);
   b.setAttribute(
     "aria-label",
-    ctx.tr(`Unlocks at ${a.name}, ${a.trophies} trophies`, `يُفتح في ${a.ar} عند ${fmtNum(a.trophies)} كأس`),
+    ctx.tr(`Unlocks at ${a.name}, ${fmtNum(a.trophies)} trophies`, `يُفتح في ${a.ar} عند ${fmtNum(a.trophies)} كأس`),
   );
   const name = document.createElement("span");
   name.className = "v2-lock__arena";

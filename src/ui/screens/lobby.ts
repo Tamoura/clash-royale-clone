@@ -118,7 +118,11 @@ export function failText(reason: FailReason, flow: Flow): string {
       // Only an old page could ask for a stranger; online is friends-only.
       return tr("Online games are with friends only. Make a game or type your friend's code.", "اللعب عبر الإنترنت مع الأصدقاء فقط. أنشئ مباراة أو اكتب رمز صديقك.");
     case "unreachable":
-      return tr("Couldn't reach the game server.", "تعذّر الوصول إلى خادم اللعبة.");
+      // A next step a child can take: a grown-up checks the connection.
+      return tr(
+        "Couldn't reach the game server. Ask a grown-up to check the Wi-Fi.",
+        "تعذّر الوصول إلى خادم اللعبة. اطلب من أحد الكبار أن يتفقّد الواي فاي.",
+      );
     case "not-now":
       // The joiner may be a friend who got a "Not now" by mistake, or someone
       // with the wrong code: kind either way, and nothing about who said it.

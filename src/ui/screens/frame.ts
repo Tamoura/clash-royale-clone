@@ -358,8 +358,8 @@ function paintTabBadges(ctx: AppCtx, nav: HTMLElement, counts: Record<HomeTab, n
       b.setAttribute(
         "aria-label",
         id === "cards"
-          ? tr(`${label}: ${n} upgrade${n === 1 ? "" : "s"} ready`, `${label}: ${fmtNum(n)} ترقية جاهزة`)
-          : tr(`${label}: ${n} reward${n === 1 ? "" : "s"} to claim`, `${label}: ${fmtNum(n)} مكافأة للاستلام`),
+          ? tr(`${label}: ${fmtNum(n)} upgrade${n === 1 ? "" : "s"} ready`, `${label}: ${fmtNum(n)} ترقية جاهزة`)
+          : tr(`${label}: ${fmtNum(n)} reward${n === 1 ? "" : "s"} to claim`, `${label}: ${fmtNum(n)} مكافأة للاستلام`),
       );
   }
 }
@@ -476,7 +476,7 @@ export function claimButton(ctx: AppCtx, state: ClaimState, reward: number, onCl
     b.setAttribute("aria-label", tr("Claimed", "تم الاستلام"));
   } else if (state === "claimable") {
     b.innerHTML = `${icon("coin")}<span>${fmtNum(reward)}</span>`;
-    b.setAttribute("aria-label", tr(`Claim ${reward} gold`, `استلم ${fmtNum(reward)} ذهب`));
+    b.setAttribute("aria-label", tr(`Claim ${fmtNum(reward)} gold`, `استلم ${fmtNum(reward)} ذهب`));
     b.addEventListener("click", () => {
       sfx(ctx, "claim");
       onClaim();
@@ -484,7 +484,7 @@ export function claimButton(ctx: AppCtx, state: ClaimState, reward: number, onCl
   } else {
     b.innerHTML = `${icon("lock")}<span>${fmtNum(reward)}</span>`;
     b.disabled = true;
-    b.setAttribute("aria-label", tr(`Locked: ${reward} gold when complete`, `مقفل: ${fmtNum(reward)} ذهب عند الإكمال`));
+    b.setAttribute("aria-label", tr(`Locked: ${fmtNum(reward)} gold when complete`, `مقفل: ${fmtNum(reward)} ذهب عند الإكمال`));
   }
   return b;
 }
