@@ -22,6 +22,10 @@ import type { Battle3D } from "../../scene3d";
 import { cameraZForView, disposeDeep, toWorld, viewSide } from "../common";
 import { CELL, SMOKE_CELLS } from "./atlas";
 import type { VfxPool } from "./pool";
+import { ROOF_PUSH, roofHit, towerUnder, towersStruck, type TowerHit } from "./roof";
+
+/** The Comet's flash and shock ring over a roof it reaches. */
+export const COMET_ROOF_TINT = 0xff8a3c;
 
 /** World height the rock starts its fall from. */
 export const COMET_SKY_HEIGHT = 10;
@@ -352,17 +356,24 @@ export function cometCast(v: VfxPool, x: number, y: number, r: number): void {
  * billows, rock chunks and embers thrown wide, a crater under a scorch, and
  * a heavy camera kick with a two-frame flash.
  */
-export function cometImpact(v: VfxPool, x: number, y: number, r: number): void {
+export function cometImpact(v: VfxPool, x: number, y: number, r: number, towers: readonly TowerHit[] = []): void {
   const w = toWorld(x, y);
   // Some of the blast sits up off the ground, so it still reads when the
-  // target is a tower (whose body hides anything at its foot).
-  v.emitWorld("flash", w.x, 0.8, w.z, { radius: 1, color: 0xffa860 });
+  // target is a tower (whose body hides anything at its foot). Landing on a
+  // tower, the flash, the flames, the chunks and the embers burst over its
+  // roof, in front of its turrets; every tower it reaches flashes there too.
+  const ctx = { towers };
+  const on = towerUnder(ctx, x, y);
+  const up = on ? on.deck : 0;
+  const push = on ? ROOF_PUSH : undefined;
+  for (const t of towersStruck(ctx, x, y, r)) roofHit(v, t, COMET_ROOF_TINT);
+  v.emitWorld("flash", w.x, up + 0.8, w.z, { radius: 1, color: 0xffa860, push });
   v.emitWorld("shockwave", w.x, 0, w.z, { radius: r * 1.35 });
   v.emitWorld("shockwave", w.x, 0, w.z, { radius: r * 2, color: 0xff7a2a, delay: 0.08 });
-  v.emitWorld("fire-core", w.x, 0.9, w.z, { radius: 1.4 });
+  v.emitWorld("fire-core", w.x, up + 0.9, w.z, { radius: 1.4, push });
   v.emitWorld("fire-billow", w.x, 0.6, w.z, { radius: 1.3 });
-  v.emitWorld("debris", w.x, 1.2, w.z, { radius: 1.4, color: 0x4a3b34, count: 16 });
-  v.emitWorld("embers", w.x, 1.4, w.z, { radius: 1.5 });
+  v.emitWorld("debris", w.x, up + 1.2, w.z, { radius: 1.4, color: 0x4a3b34, count: 16, push });
+  v.emitWorld("embers", w.x, up + 1.4, w.z, { radius: 1.5, push });
   v.emitWorld("embers", w.x, 0.5, w.z, { radius: 1.1, delay: 0.12 });
   // A glowing ember bed in the crater for a moment.
   const s = clearSpec(S);

@@ -340,10 +340,14 @@ export function segmentTicks(width: number, height: number): THREE.Mesh {
   return ticks;
 }
 
+/** Keep radii (local units, before TOWER_SCALE). */
+const KING_RADIUS = 1.28;
+const PRINCESS_RADIUS = 0.95;
+
 export function buildTowerMesh(e: Entity): EntityView {
   const root = new THREE.Group();
   const king = e.kind === "king-tower";
-  const radius = king ? 1.28 : 0.95;
+  const radius = king ? KING_RADIUS : PRINCESS_RADIUS;
   const height = king ? 2.7 : 2.15; // the same massing in both editions
   const colors = towerTeamColors(e.side);
   const camSide = viewSide === "player" ? 1 : -1;
@@ -474,6 +478,26 @@ export function buildTowerMesh(e: Entity): EntityView {
 export function towerPlateInfo(view: EntityView): { top: number; foot: number; spot: PlateSpot; camSide: number; far: boolean } | null {
   const rig = rigs.get(view.root);
   return rig && rig.spot ? { top: rig.top, foot: rig.foot, spot: rig.spot, camSide: rig.camSide, far: rig.far } : null;
+}
+
+/** A tower's roof in world units over its foot (spell hits draw above it). */
+export interface TowerRoof {
+  /** The deck the crew stands on, inside the parapet. */
+  deck: number;
+  /** The highest point: a turret cone, dome, canopy or flag tip. */
+  top: number;
+  /** The keep's radius. */
+  radius: number;
+}
+
+/** Where a tower view's roof is (null: not a tower). The same for every viewpoint. */
+export function towerRoof(view: EntityView): TowerRoof | null {
+  const rig = rigs.get(view.root);
+  if (!rig) return null;
+  const deck = rig.keep.crew.y * TOWER_SCALE;
+  let top = deck;
+  for (const p of rig.keep.tops) top = Math.max(top, p.y * TOWER_SCALE);
+  return { deck, top, radius: (rig.king ? KING_RADIUS : PRINCESS_RADIUS) * TOWER_SCALE };
 }
 
 /** The keep's uniforms (team colour, damage stage) for a tower view. */

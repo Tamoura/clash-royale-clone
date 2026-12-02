@@ -59,7 +59,7 @@ import {
   type EntityView,
 } from "../common";
 import { addShake } from "../camera";
-import { contactRing, damagePopup, emitSparks, megaSlam } from "../fx/effects";
+import { contactRing, damagePopup, emitSparks, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
 import { fxTeamColor } from "../fx/spells";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
@@ -546,8 +546,13 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
         anim.landed = true;
         const color = view.spawnColor ?? 0xd9cdb8;
         const burst = view.spawnBurst ?? 0.45;
-        b.fx.emit("dust", e.x, e.y, { radius: burst, color });
-        contactRing(b, e.x, e.y, Math.min(0.85, burst + e.radius * 0.4), color);
+        if (swarmSized(e)) {
+          // One of a swarm: a quick soft puff in its team's colour, a few at a time.
+          swarmPuff(b, e.x, e.y, e.side, false);
+        } else {
+          b.fx.emit("dust", e.x, e.y, { radius: burst, color });
+          contactRing(b, e.x, e.y, Math.min(0.85, burst + e.radius * 0.4), color);
+        }
         if (anim.arch.weight === "heavy") shake(b, 0.14);
       }
     } else if (!view.root.visible) {
