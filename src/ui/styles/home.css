@@ -1320,6 +1320,8 @@
 .v2-rarity--epic { background: var(--cr-rarity-epic); color: #fff; }
 .v2-rarity--legendary { background: var(--cr-rarity-legendary); color: #1a1030; }
 .v2-ci-level { font-size: var(--fs-lg); line-height: var(--lh-lg); text-shadow: var(--cr-outline); }
+/* What the rarity means ("Special: found less often."), under the badges. */
+.v2-ci-rarity-line { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--on-surface-dim); }
 /* Card info stats as pictures (screens/cardInfo.ts statGrid): a picture
    and a word, a five-step bar against cards of the same kind, and the
    exact number small underneath. Two per row on phones. */

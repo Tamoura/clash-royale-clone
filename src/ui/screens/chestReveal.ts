@@ -90,7 +90,7 @@ export function rarityLabel(r: Rarity, tr: AppCtx["tr"]): string {
     case "rare":
       return tr("Rare", "نادرة");
     default:
-      return tr("Common", "عادية");
+      return tr("Common", "شائعة");
   }
 }
 

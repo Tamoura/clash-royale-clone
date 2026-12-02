@@ -22,7 +22,7 @@ import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon } from "../icons";
 import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
 import { reducedMotion } from "../prefs";
-import { rarityPips } from "../rarityPips";
+import { RARITY_LINE, rarityPips } from "../rarityPips";
 import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
@@ -355,6 +355,12 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     const kind = card.kind === "spell" ? tr("Spell", "حيلة") : card.kind === "building" ? tr("Building", "مبنى") : tr("Troop", "وحدة");
     tags.appendChild(badge(kind));
     meta.appendChild(tags);
+    // What the rarity means: special, never stronger (rarityPips.ts).
+    const rl = document.createElement("p");
+    rl.className = "v2-ci-rarity-line";
+    rl.dir = "auto";
+    rl.textContent = tr(...RARITY_LINE[card.rarity]);
+    meta.appendChild(rl);
     const lvl = document.createElement("div");
     lvl.className = "v2-ci-level";
     lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تُعثر عليها بعد");

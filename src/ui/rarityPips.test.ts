@@ -14,12 +14,18 @@ import { legendaryTwinkles } from "./cardFrame";
 import {
   PIP_COUNT,
   PIP_FILL,
+  RARITY_LINE,
   gemShare,
   pipBox,
   pipStripSize,
   pipsSvg,
   rarityPips,
 } from "./rarityPips";
+import { WORDS_PER_LINE, longestSentence } from "./wordCount";
+import type { AppCtx } from "../app/ctx";
+import { rarityLabel as revealWord } from "./screens/chestReveal";
+import { rarityLabel as infoWord } from "./screens/cardInfo";
+import cardInfoSource from "./screens/cardInfo.ts?raw";
 
 const strip = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const tokens: string = strip(readFileSync(new URL("./tokens.css", import.meta.url), "utf8"));
@@ -206,5 +212,36 @@ describe("frames of our own", () => {
       expect(rarityCss).toContain(`${root} .rarity-legendary::after`);
     }
     expect(rarityCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.rarity-legendary::after/);
+  });
+});
+
+describe("words about rarity", () => {
+  it("say special, never stronger, in short lines", () => {
+    for (const r of RARITIES) {
+      const [en, ar] = RARITY_LINE[r];
+      expect(en).not.toMatch(/strong|power|better|best|weak/i);
+      expect(ar).not.toMatch(/قوي|أقوى|أفضل|ضعيف/);
+      expect(longestSentence(en)).toBeLessThanOrEqual(WORDS_PER_LINE);
+      expect(longestSentence(ar)).toBeLessThanOrEqual(WORDS_PER_LINE);
+    }
+    for (const r of ["rare", "epic", "legendary"] as const) {
+      expect(RARITY_LINE[r][0]).toMatch(/special/i);
+      expect(RARITY_LINE[r][1]).toContain("مميزة");
+    }
+    // A common card is never called plain or ordinary.
+    expect(RARITY_LINE.common.join(" ")).not.toMatch(/plain|ordinary|basic|عادية/i);
+  });
+
+  it("card info shows the line under the rarity badge", () => {
+    expect(cardInfoSource).toMatch(/rl\.className = "v2-ci-rarity-line";[\s\S]{0,80}rl\.textContent = tr\(\.\.\.RARITY_LINE\[card\.rarity\]\);/);
+    expect(homeCss).toMatch(/\.v2-ci-rarity-line \{[^}]*font-size: var\(--fs-sm\);/);
+  });
+
+  it("each rarity has one name, the same in card info and the chest reveal (common is never 'ordinary')", () => {
+    for (const pick of [0, 1] as const) {
+      const tr = (en: string, ar: string): string => (pick ? ar : en);
+      for (const r of RARITIES) expect(revealWord(r, tr), r).toBe(infoWord({ tr } as unknown as AppCtx, r));
+    }
+    expect(revealWord("common", (_en, ar) => ar)).toBe("شائعة");
   });
 });

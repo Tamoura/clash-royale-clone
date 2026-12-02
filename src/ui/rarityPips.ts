@@ -26,6 +26,19 @@
  */
 import type { Rarity } from "../game/cards";
 
+/**
+ * What a rarity means, in a child's words: how often a card turns up, and
+ * that the rarer ones are special. Never "stronger": rarity changes nothing
+ * in battle, and a younger child's common cards are as good to play.
+ * Shown under the rarity badge in card info.
+ */
+export const RARITY_LINE: Readonly<Record<Rarity, readonly [string, string]>> = {
+  common: ["Found often.", "تجدها كثيرًا."],
+  rare: ["Special: found less often.", "مميزة: تجدها أقل."],
+  epic: ["Special: found rarely.", "مميزة: تجدها نادرًا."],
+  legendary: ["Very special: hardest to find.", "مميزة جدًا: الأصعب في إيجادها."],
+};
+
 /** How many gems each rarity shows. */
 export const PIP_COUNT: Readonly<Record<Rarity, number>> = {
   common: 1,
