@@ -438,9 +438,16 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   messages; an old relay does not understand new ones. `/healthz` shows the
   relay's `v`. (On Render the game and the relay always ship together.)
   With the default setup one push updates both copies, and Render goes live
-  only after the Pages job, so after a breaking change the Pages copy says
-  `update-required` until Render's build finishes (several minutes; a refresh
-  will not help sooner). Push such changes when nobody is playing.
+  only after the Pages job. Until Render's build finishes (several minutes;
+  a refresh will not help sooner) a new Pages page meets the old relay:
+  - after a breaking change (a new version) the old relay answers
+    `update-required`, and the page says "New version — reload";
+  - after a change that keeps the version but sends something the old
+    relay does not know (nicknames and "Let them in?" did this), the old
+    relay answers `bad-message`, and the page says "The game server may be
+    updating. Try again in a few minutes."
+
+  Push such changes when nobody is playing.
 
 ---
 

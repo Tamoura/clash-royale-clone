@@ -108,7 +108,10 @@ export function failText(reason: FailReason, flow: Flow): string {
     case "update-required":
       return tr("New version — reload", "إصدار جديد — أعد التحميل");
     case "bad-message":
-      return tr("The game server didn't understand us. Reload and try again.", "لم يفهمنا خادم اللعبة. أعد التحميل وحاول مجددًا.");
+      // Mostly a new page meeting a relay that is still being updated (the
+      // same protocol version, a message it does not know yet): waiting is
+      // what helps, a reload does not (docs/deploy-multiplayer.md (i)).
+      return tr("The game server may be updating. Try again in a few minutes.", "ربما يجري تحديث خادم اللعبة. حاول مجددًا بعد بضع دقائق.");
     case "resume-failed":
       return tr("Couldn't rejoin that match.", "تعذّرت العودة إلى تلك المباراة.");
     case "quick-disabled":

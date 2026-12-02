@@ -242,6 +242,20 @@ describe("Play a friend in the Golden Age", () => {
   });
 });
 
+describe("Play a friend while the game server updates", () => {
+  // A new page that meets a relay still being updated (same protocol
+  // version) is answered "bad-message": the line says to wait, since a
+  // reload does not help until the relay is new too.
+  it("the bad-message line asks to wait a few minutes, in both editions", async () => {
+    const en = await openLobby("normal");
+    for (const flow of ["create", "join"] as const) {
+      expect(en.lobby.failText("bad-message", flow)).toBe("The game server may be updating. Try again in a few minutes.");
+    }
+    const ar = await openLobby("arabic");
+    expect(ar.lobby.failText("bad-message", "join")).toBe("ربما يجري تحديث خادم اللعبة. حاول مجددًا بعد بضع دقائق.");
+  });
+});
+
 describe("Play a friend: no clock", () => {
   it("the screen keeps no ticking timer or elapsed-time display", () => {
     expect(lobbySource).not.toMatch(/setInterval|fmtTime|formatTime|lobby-status__time/);
