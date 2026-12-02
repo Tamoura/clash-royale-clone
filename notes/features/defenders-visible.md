@@ -43,8 +43,12 @@ troop shows through in its own colours, face and all.
   ordered-dither threshold. Dropped pixels write no depth, so every layer
   of the tower drops the same pixels and the troop, drawn as usual, shows.
   With no window open the shader returns at once.
-- `towerCraft.ts` (keep material) and `cast/bake.ts` (cast material, so
-  tower crews) install it. Program keys: `tower-keep-v2`, `cast-v4`. The
+- `towerCraft.ts` (keep material) and `cast/bake.ts` (a tower crew's cast
+  material only: `castMaterial(map, side, { see: true })`, asked for by
+  the crew provider) install it. Program keys: `tower-keep-v2`,
+  `cast-v4-see` for crews; field troops, portraits and the ghost compile
+  `cast-v4` with no window and no discard, so tile-based tablet GPUs keep
+  their early depth test for every troop draw (round 4 review). The
   shadow pass is unchanged.
 - `scene/views/seeThrough.ts`: "is it hidden". Each of your towers keeps
   its outline on the screen plane (rows of screen-up height with their
@@ -56,8 +60,11 @@ troop shows through in its own colours, face and all.
 - `scene/views/seeCollect.ts`: picks YOUR standing towers and YOUR troops
   on stage each frame. `towers.ts` builds the outline for your own towers
   only (`seeTowerOf` is null for an enemy tower or a falling one).
-- `scene3d.ts` runs it each frame just before drawing.
-  `scene.seeThrough.on` (internal) switches it off for staging.
+- `scene3d.ts` runs it each frame just before drawing, through
+  `seeFrame()` in `seeCollect.ts` (collect, then open, fade or shut).
+  `scene.seeThrough.on` (internal) switches it off for staging. Tests pin
+  both the frame (your Knight behind your left tower opens that tower's
+  window and only that one) and that `render()` calls it before it draws.
 
 ## Window or see-through outline: tried both, measured
 
