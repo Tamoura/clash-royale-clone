@@ -182,6 +182,16 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.BONE, count: 6, life: [0.5, 0.65], dir: "up", spread: 1.1, speed: [2.2, 3.6], height: 0.4, gravity: 12, size0: [0.24, 0.32], size1: [0.2, 0.26], spin: [-14, 14], color0: 0xe9dfc8, color1: 0xd6cab0, alpha0: 1, alpha1: 0.2 },
     { pool: "alpha", cell: SMOKE, count: 2, life: 0.45, dir: "up", spread: 1, speed: 0.6, height: 0.2, drag: 2, size0: 0.3, size1: 0.7, color0: 0xcfc7b8, alpha0: 0.7, alpha1: 0, push: 0.5, tint: false, floor: true },
   ],
+  // A swarm member lands or falls (swarmFx.ts): a small, quick puff the
+  // caller tints a soft team colour (a tinted sand in the Golden Age), gone
+  // within SWARM_PUFF_LIFE, never a cream cloud.
+  "swarm-puff": [
+    { pool: "alpha", cell: SMOKE, count: 3, min: 2, life: [0.24, 0.34], dir: "up", spread: 1.1, speed: [0.5, 0.9], area: 0.15, height: 0.15, drag: 2.5, size0: [0.2, 0.26], size1: [0.42, 0.52], spin: [-1, 1], color0: 0x7f93bb, alpha0: 0.8, alpha1: 0, push: 0.5, scales: false },
+  ],
+  // A Classic swarm skeleton falling apart: three ivory bones, quickly gone.
+  "swarm-bones": [
+    { pool: "alpha", cell: CELL.BONE, count: 3, life: [0.26, 0.34], dir: "up", spread: 1.1, speed: [2, 3.2], height: 0.35, gravity: 14, size0: [0.2, 0.26], size1: [0.16, 0.2], spin: [-14, 14], color0: 0xe9dfc8, color1: 0xd6cab0, alpha0: 1, alpha1: 0.2, tint: false, scales: false },
+  ],
   // Hot embers thrown up from fire (sparks: allowed past the threshold).
   embers: [
     { pool: "add", cell: CELL.EMBER, count: 12, life: [0.6, 1.1], dir: "up", spread: 1.2, speed: [2.5, 5.5], area: 0.4, height: 0.3, drag: 1.4, gravity: 3, size0: [0.12, 0.2], size1: 0.04, color0: 0xffb347, color1: 0xff3d00, hdr0: 2.2, hdr1: 1.1, alpha0: 1, alpha1: 0 },

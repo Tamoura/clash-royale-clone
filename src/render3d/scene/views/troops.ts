@@ -14,6 +14,7 @@ import { getCard, type CardId } from "../../../game/cards";
 import { buildBuildingRig, buildTroop, type TroopRig } from "../../characters3d";
 import { bakeRig } from "../../rigBake";
 import { spawnRecipe } from "../../spawnfx";
+import { SWARM_RADIUS } from "../../swarmFx";
 import { FLYER_DISC_OPACITY, FLYER_DISC_SCALE, makeTeamDisc, refreshTeamDisc } from "../../teamBase";
 import { applyTeam, teamColor, teamCss, teamPalette } from "../../teamColors";
 import { onPrefs, type TeamPalette } from "../../../ui/prefs";
@@ -678,7 +679,6 @@ export function hpBarVisible(view: EntityView, e: Entity): boolean {
 export function isSwarmSized(e: Entity): boolean {
   return e.radius <= SWARM_RADIUS;
 }
-const SWARM_RADIUS = 0.3;
 
 /**
  * Whether a card has a see-through preview rig: troops only. Buildings and
