@@ -212,3 +212,20 @@ the button works again after; the top level; crafting keeps the coin chime.
 
 - المستوى ٢! (Level 2!): the still level-up stamp, the same words as the
   card's level line (المستوى ٢) with an exclamation mark. Best effort.
+  The stamp now always stays on one line (word and number together, its
+  text stopping at 18 px); before the round 4 fix, at 130% text on a
+  320 px phone, it broke into "المستوى" and then "٢!" on a line of its own.
+  Please check that the one-line form reads well, and say if a line break
+  between the word and the number would ever be acceptable.
+
+## Round 4 fixes (review)
+
+- The hop's top edge: at the top of the hop the card's top border and cost
+  badge went under the sheet's scrolling edge. The card's row now keeps
+  14 px of room above it (`.v2-cardinfo-sheet .v2-ci-head`), and the scroll
+  that brings it into view keeps that room. Checked on the shipped build
+  with every animation held at 120 ms: the card's top stays 2.3 px inside
+  the edge at 390 and 320 wide, 130% text too.
+- The still stamp: one line, at most 18 px text, up to 12 px wider than
+  the card on each side. "المستوى ١١!" at 130% on a 320 phone measured
+  106 px across the tilted box over the 104 px card.
