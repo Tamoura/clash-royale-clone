@@ -1699,6 +1699,12 @@
 #hud.v2 .sparks-hint[data-spot="start"] {
   left: 8px;
 }
+/* No spot free of a tower number (a 320 px phone with the largest text):
+   the words wait out of sight; the cheapest card's pulse and the full bar
+   say it alone (render3d/hud.ts placeSparksHint). */
+#hud.v2 .sparks-hint[data-spot="none"] {
+  visibility: hidden;
+}
 #hud.v2 .sparks-hint[data-spot="end"] {
   left: auto;
   right: 8px;
