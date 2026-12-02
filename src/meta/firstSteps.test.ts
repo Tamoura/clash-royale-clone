@@ -31,6 +31,8 @@ describe("first steps: trophy battles for the calm first Home", () => {
   });
 
   it("counts each trophy battle, and the New cards sheet waits for five", () => {
+    // The plan's number, written out: five trophy battles.
+    expect(NEW_CARDS_AFTER_BATTLES).toBe(5);
     let s = seedFirstSteps({ wins: 0, losses: 0, tutorialPaid: true });
     expect(hasTrophyWin(s)).toBe(false);
     s = recordTrophyBattle(s, false);
@@ -39,8 +41,9 @@ describe("first steps: trophy battles for the calm first Home", () => {
     expect(hasTrophyWin(s)).toBe(true);
     for (let i = s.battles; i < NEW_CARDS_AFTER_BATTLES - 1; i++) s = recordTrophyBattle(s, false);
     expect(newCardsDue(s)).toBe(false);
+    expect(s.battles).toBe(4);
     s = recordTrophyBattle(s, false);
-    expect(s.battles).toBe(NEW_CARDS_AFTER_BATTLES);
+    expect(s.battles).toBe(5);
     expect(newCardsDue(s)).toBe(true);
   });
 
