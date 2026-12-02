@@ -251,7 +251,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   const nickText = el("span", "lobby-me__nick-text");
   const reroll = button({
     variant: "icon",
-    icon: "dice",
+    icon: "shuffle",
     ariaLabel: tr("New nickname", "لقب جديد"),
     onClick: () => {
       newNick();
@@ -301,7 +301,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
               : id === "mega"
                 ? tr("Mega", "هائل")
                 : tr("Crazy", "جنون"),
-        icon: id === "crazy" ? "dice" : id === "classic" ? undefined : "bolt",
+        icon: id === "crazy" ? "shuffle" : id === "classic" ? undefined : "bolt",
         blurb: tr(g.blurb, g.blurbAr),
       };
     }),

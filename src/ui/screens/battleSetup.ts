@@ -59,7 +59,7 @@ const MODE_TEXT: Record<string, { en: string; ar: string; icon: IconName }> = {
   triple: { en: "Triple", ar: "ثلاثي", icon: "elixir" },
   mega: { en: "Mega", ar: "هائل", icon: "bolt" },
   mirror: { en: "Mirror", ar: "مرآة", icon: "users" },
-  crazy: { en: "Crazy", ar: "جنون", icon: "dice" },
+  crazy: { en: "Crazy", ar: "جنون", icon: "shuffle" },
   sandbox: { en: "Sandbox", ar: "تجربة", icon: "wrench" },
 };
 const TOWER_ICON: Record<TowerTroopId, IconName> = { princess: "arrow", cannoneer: "burst", duchess: "sword" };
@@ -124,8 +124,8 @@ const FEATURE_ICON: Record<Feature, IconName> = {
   triple: "elixir",
   mirror: "users",
   mega: "bolt",
-  crazy: "dice",
-  draft: "dice",
+  crazy: "shuffle",
+  draft: "cards",
 };
 
 /** The goal that opens `f`, in short words: [English, Arabic]. */

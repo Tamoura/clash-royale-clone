@@ -6,7 +6,7 @@
 export type IconName =
   | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
   | "sound" | "mute" | "chest" | "calendar" | "shop" | "profile" | "events"
-  | "dice" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
+  | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
   | "elixir" | "check" | "lock" | "back" | "settings" | "share" | "copy"
@@ -80,7 +80,9 @@ const PATHS: Record<IconName, string> = {
   shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
   events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
-  dice: `<rect ${O} fill="#f6f1e6" x="3" y="3" width="18" height="18" rx="4"/><g fill="#1a1030"><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></g>`,
+  // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.
+  // There is no dice picture anywhere: dice look like gambling.
+  shuffle: line("M3.5 7h3.5c4.5 0 6.5 10 11 10h2.5M3.5 17h3.5c4.5 0 6.5-10 11-10h2.5M18 4l3 3-3 3M18 14l3 3-3 3", "#7fd8ff"),
   puzzle: `<path ${O} fill="#3ee07a" d="M4 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H4z"/>`,
   hammer: `<path ${O} fill="#b87a2e" d="m11 10 2.2 2.2L5 20.4 2.8 18.2z"/><path ${O} fill="#9aa7b8" d="m10 4 5-1.5 6.5 6.5L20 14l-3-1-2 2-5-5 2-2z"/>`,
   book: `<path ${O} fill="#4f8cff" d="M4 4h9a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path ${O} fill="#e8413b" d="M20 4h-4v17a3 3 0 0 1 3-3h1z"/>`,

@@ -656,7 +656,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   grid.appendChild(
     eventTile(ctx, {
       key: "draft",
-      icon: "dice",
+      icon: "cards",
       title: tr("Draft", "الانتقاء"),
       sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",

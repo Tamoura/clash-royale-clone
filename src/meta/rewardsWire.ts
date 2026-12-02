@@ -151,7 +151,7 @@ function resultLines(ctx: AppCtx, s: MatchEndPayload): HTMLElement | null {
     box.appendChild(line("chest", tr("Draft run complete! A Rare Chest waits at Home", "اكتملت سلسلة الانتقاء! صندوق نادر بانتظارك"), "rw-result__line--draft"));
   } else if (s.kind === "draft" && !s.online && !s.replay && res.draftWins > 0) {
     box.appendChild(
-      line("dice", tr(`Draft run: ${res.draftWins}/${DRAFT_RUN_WINS} wins`, `سلسلة الانتقاء: ${fmtNum(res.draftWins)}/${fmtNum(DRAFT_RUN_WINS)} انتصارات`)),
+      line("cards", tr(`Draft run: ${fmtNum(res.draftWins)}/${fmtNum(DRAFT_RUN_WINS)} wins`, `سلسلة الانتقاء: ${fmtNum(res.draftWins)}/${fmtNum(DRAFT_RUN_WINS)} انتصارات`)),
     );
   }
   return box.childElementCount > 0 ? box : null;

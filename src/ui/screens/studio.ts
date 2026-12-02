@@ -307,7 +307,7 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
         {},
       ),
     );
-    preset("dice", tr("Surprise", "مفاجأة"), () => {
+    preset("sparkle", tr("Surprise", "مفاجأة"), () => {
       const L = CHAMPION_LIMITS;
       const ri = (lo: number, hi: number): number => lo + Math.floor(Math.random() * (hi - lo + 1));
       for (let tries = 0; tries < 40; tries++) {
