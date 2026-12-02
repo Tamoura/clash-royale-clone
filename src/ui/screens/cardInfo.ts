@@ -95,7 +95,9 @@ export interface StatCell {
  */
 export function statCells(id: CardId, a: CardLevelStats, b: CardLevelStats | null, tr: (en: string, ar: string) => string): StatCell[] {
   // Seconds in full in Arabic ("كل ١٫١ ثانية"): young readers do not know "ث".
-  const every = (v: number): string => tr(` · every ${fmtNum(v)}\u00a0s`, ` · كل ${measureAr(v, "second", "acc")}`);
+  // The Arabic comma, not a middle dot: beside a number a dot reads as the
+  // dot-like Arabic zero ("٢٥٢ ·" looked like ٢٥٢٠).
+  const every = (v: number): string => tr(` · every ${fmtNum(v)}\u00a0s`, `، كل ${measureAr(v, "second", "acc")}`);
   const out: StatCell[] = [];
   for (const key of statKeysFor(id)) {
     const step = statStep(id, key) ?? 1;

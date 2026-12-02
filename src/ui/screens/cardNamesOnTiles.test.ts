@@ -180,6 +180,9 @@ describe("card info in pictures", () => {
         if (c.key === "damage" && st.hitSpeed !== null) {
           expect(c.value, id).toContain(`كل ${measureAr(st.hitSpeed, "second", "acc")}`);
           expect(c.value, id).not.toMatch(/\sث$/);
+          // The Arabic comma after the damage: a middle dot beside a number reads as the dot-like zero.
+          expect(c.value, id).toMatch(/^[\u0660-\u0669\u066C]+، كل /);
+          expect(c.value, id).not.toContain("·");
         }
       }
     }
