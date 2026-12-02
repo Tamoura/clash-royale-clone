@@ -18,7 +18,8 @@ import {
   type SeeTroop,
   type TroopPlace,
 } from "./seeThrough";
-import { collectSee } from "./seeCollect";
+import { collectSee, makeSeeFrame, seeFrame } from "./seeCollect";
+import scene3dSource from "../../scene3d.ts?raw";
 import { screenUp } from "./towerStyles";
 
 /** A Knight-sized troop at arena tile (x, y): foot on the ground, head-top 1.9, radius 0.5. */
@@ -308,4 +309,37 @@ describe("the windows open, fade and close", () => {
 it("TOWER_SCALE is what the windows assume for a tower's local units", () => {
   const t = seeTowerOf(placedTower(towerEntity(1, "player", "princess-tower", 3.5, 25.5)))!;
   expect(t.place.scale).toBe(TOWER_SCALE);
+});
+
+describe("every drawn frame opens the windows (Battle3D.render)", () => {
+  it("one frame with your Knight behind your left tower opens that tower's window, and only that one", () => {
+    const ents = [
+      towerEntity(1, "player", "princess-tower", 3.5, 25.5),
+      towerEntity(2, "player", "princess-tower", 14.5, 25.5),
+      towerEntity(3, "player", "king-tower", 9, 29.5),
+      troopEntity(10, "player", 3.5, 23),
+    ];
+    const views = new Map<number, EntityView>();
+    for (const e of ents) views.set(e.id, e.kind === "troop" ? troopView(e.x, e.y) : placedTower(e));
+    const byId = new Map(ents.map((e) => [e.id, e]));
+    const f = makeSeeFrame();
+    seeFrame(f, views, byId, "player", true, battleCamera(), 390, 844, 1, true);
+    const left = seeTowerOf(views.get(1)!)!;
+    expect(left.windows[0].uSeeN.value).toBe(1);
+    expect(seeTowerOf(views.get(2)!)!.windows[0].uSeeN.value).toBe(0);
+    expect(seeTowerOf(views.get(3)!)!.windows[0].uSeeN.value).toBe(0);
+    // Switched off (or the home diorama): the next frame shuts it.
+    seeFrame(f, views, byId, "player", false, battleCamera(), 390, 844, 1, true);
+    expect(left.windows[0].uSeeN.value).toBe(0);
+  });
+
+  it("render() runs the windows' frame before it draws", () => {
+    const render = scene3dSource.slice(scene3dSource.indexOf("  render(dt: number"));
+    const body = render.slice(0, render.indexOf("\n  }\n"));
+    const see = body.indexOf("this.updateSee(dt);");
+    expect(see).toBeGreaterThan(0);
+    expect(see).toBeLessThan(body.indexOf("this.composer.render();"));
+    const update = scene3dSource.slice(scene3dSource.indexOf("  private updateSee(dt: number): void {"));
+    expect(update.slice(0, update.indexOf("\n  }\n"))).toContain("seeFrame(this.see,");
+  });
 });

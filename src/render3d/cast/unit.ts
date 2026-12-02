@@ -56,7 +56,7 @@ export interface KitUnit {
 }
 
 /** Assemble a unit of a baked variant for a (viewer-relative) side. */
-export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side: Side, swarmKey: string): KitUnit {
+export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side: Side, swarmKey: string, crew = false): KitUnit {
   const group = new THREE.Group();
   group.name = "kitTroop";
   group.scale.setScalar(v.scale);
@@ -74,7 +74,8 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     else group.add(bones[i]);
   });
   const skeleton = new THREE.Skeleton(bones, src.inverses.map((m) => m.clone()));
-  const material = castMaterial(b.atlas, side);
+  // Only a tower's crew can show your troop through it (the see-through window).
+  const material = castMaterial(b.atlas, side, { see: crew });
   const mesh = new THREE.SkinnedMesh(b.geometry, material);
   mesh.name = "kitBody";
   mesh.bind(skeleton, new THREE.Matrix4());

@@ -50,7 +50,7 @@ describe("the window in the shaders", () => {
     expect(sh.fragmentShader).toContain("if (uSeeN == 0) return 0.0;");
   });
 
-  it("the keep and the cast each carry their own windows, shut by default", () => {
+  it("the keep and a tower crew's cast material each carry their own windows, shut by default", () => {
     const keep = keepMaterial(new THREE.Texture(), 0x3366ff);
     const sh = toon();
     keep.material.onBeforeCompile(sh as never, undefined as never);
@@ -62,14 +62,29 @@ describe("the window in the shaders", () => {
     keep.depth.onBeforeCompile(dsh as never, undefined as never);
     expect(dsh.fragmentShader).not.toContain("seeCut");
 
-    const a = castMaterial(new THREE.Texture(), "player");
-    const b = castMaterial(new THREE.Texture(), "enemy");
+    const a = castMaterial(new THREE.Texture(), "player", { see: true });
+    const b = castMaterial(new THREE.Texture(), "enemy", { see: true });
     expect(materialSee(a)).not.toBeNull();
     expect(materialSee(a)).not.toBe(materialSee(b));
     expect(materialSee(a)!.uSeeN.value).toBe(0);
     const csh = toon();
     a.onBeforeCompile(csh as never, undefined as never);
     expect(csh.uniforms.uSeeN).toBe(materialSee(a)!.uSeeN);
+    expect(csh.fragmentShader).toContain("discard;");
+  });
+
+  it("a field troop's cast material has no window and no discard (tile GPUs keep their early depth test)", () => {
+    const field = castMaterial(new THREE.Texture(), "player");
+    expect(materialSee(field)).toBeNull();
+    const sh = toon();
+    field.onBeforeCompile(sh as never, undefined as never);
+    expect(sh.fragmentShader).not.toContain("seeCut");
+    expect(sh.fragmentShader).not.toContain("discard");
+    expect(sh.uniforms.uSeeN).toBeUndefined();
+    // The two compile to different programs, so a crew's never serves a troop.
+    const crew = castMaterial(new THREE.Texture(), "player", { see: true });
+    expect(field.customProgramCacheKey()).not.toBe(crew.customProgramCacheKey());
+    expect(castMaterial(new THREE.Texture(), "enemy").customProgramCacheKey()).toBe(field.customProgramCacheKey());
   });
 
   it("the ordered dither spreads 16 thresholds evenly over each 4 x 4 block", () => {

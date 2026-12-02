@@ -67,8 +67,8 @@ export function bakedOf(cardId: string, edition: Edition = currentEdition()): Ba
  * A posed, animated unit of a card for a (viewer-relative) side, or null
  * without the pack or a variant (see roster.ts makeKitTroop).
  */
-export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true): KitUnit | null {
-  return castRoster()?.makeKitTroop(cardId, team, edition, swarm) ?? null;
+export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true, crew = false): KitUnit | null {
+  return castRoster()?.makeKitTroop(cardId, team, edition, swarm, crew) ?? null;
 }
 
 /** The translucent deploy preview of a card's character (yours), or null without the pack. */

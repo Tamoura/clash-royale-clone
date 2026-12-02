@@ -8,6 +8,7 @@ import { BONES, BONE_INDEX, clips, type Source } from "./loader";
 import { LEAN, LEAN_DEG, SWARM_SHARE, VIEW_DIR, joinSwarm, leanQuaternion, mixerHz, setLeanCamera, swarmLeader, swarmSize } from "./animate";
 import { championVariant, signatureSafe } from "./champion";
 import { makeUnit } from "./unit";
+import { materialSee } from "../seeThroughShader";
 import { EXTRA_MAX_LIGHTNESS, extraColor, gradeHsl, type Baked } from "./bake";
 import { drape } from "./props";
 import { mountColors } from "./mounts";
@@ -255,18 +256,25 @@ function fakeSource(): Source {
   return { rig: bones[0], image: null as unknown as CanvasImageSource, bones, inverses: bones.map(() => new THREE.Matrix4()), remap: [] };
 }
 
-function fakeUnit(id: string, swarm: string) {
+function fakeUnit(id: string, swarm: string, crew = false) {
   for (const name of ["Idle", "Walking_A", "1H_Melee_Attack_Chop", "Hit_A", "Death_A"]) {
     if (!clips.has(name)) clips.set(name, new THREE.AnimationClip(name, 1, []));
   }
   const geometry = new THREE.BufferGeometry();
   const baked: Baked = { geometry, top: 2.3, halfWidth: 0.6, bodyCount: 0, vertices: 0, atlas: new THREE.Texture() };
-  const u = makeUnit(id, CLASSIC.knight, baked, fakeSource(), "player", swarm);
+  const u = makeUnit(id, CLASSIC.knight, baked, fakeSource(), "player", swarm, crew);
   joinSwarm(u);
   return u;
 }
 
 describe("cast units", () => {
+  it("only a tower crew's material carries the see-through window; a field troop's does not", () => {
+    const troop = fakeUnit("knight", "");
+    const crew = fakeUnit("tower-princess", "", true);
+    expect(materialSee(troop.mesh.material as THREE.Material)).toBeNull();
+    expect(materialSee(crew.mesh.material as THREE.Material)).not.toBeNull();
+  });
+
   it("is one skinned draw on its own 23-bone skeleton", () => {
     const u = fakeUnit("knight", "");
     const meshes: THREE.Mesh[] = [];

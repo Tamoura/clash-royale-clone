@@ -89,8 +89,7 @@ import {
   type TowerRoof,
 } from "./scene/views/towers";
 import { beginDeath, updateTroop, updateTroopDeath, viewsOnEvent } from "./scene/views/animate";
-import { updateSeeThrough, type SeeTower, type SeeTroop } from "./scene/views/seeThrough";
-import { collectSee } from "./scene/views/seeCollect";
+import { makeSeeFrame, seeFrame } from "./scene/views/seeCollect";
 import { castActiveForBattle, setLeanCamera } from "./cast/index";
 import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
@@ -256,9 +255,7 @@ export class Battle3D {
    * (scene/views/seeThrough.ts). Staging and tests can switch it off.
    */
   readonly seeThrough = { on: true };
-  private readonly seeTowers: SeeTower[] = [];
-  private readonly seeTroops: SeeTroop[] = [];
-  private readonly seeTroopMemo = new WeakMap<EntityView, SeeTroop>();
+  private readonly see = makeSeeFrame();
   /** Whether the health numbers show: in a battle, not on the home diorama (setHpNumbers). */
   private hpNumbersOn = false;
   /** What the numbers keep clear of (the scoreboard's chips), CSS px over the canvas; read every HP_OBSTACLE_MS. */
@@ -890,10 +887,9 @@ export class Battle3D {
    * guest's own side too); the opponent's never are.
    */
   private updateSee(dt: number): void {
-    // Your towers are always collected, so with the troops left out (the home diorama, switched off) every window shuts.
-    collectSee(this.views, this.byId, viewSide, this.seeThrough.on && !this.showcase, this.seeTowers, this.seeTroops, this.seeTroopMemo);
+    // The troops are left out on the home diorama or when switched off, so every window shuts.
     const c = this.renderer.domElement;
-    updateSeeThrough(this.camera, c.clientWidth || 1, c.clientHeight || 1, this.seeTowers, this.seeTroops, dt, this.still);
+    seeFrame(this.see, this.views, this.byId, viewSide, this.seeThrough.on && !this.showcase, this.camera, c.clientWidth || 1, c.clientHeight || 1, dt, this.still);
   }
 
   /** Show the towers' health numbers (a battle) or not (menus, the home diorama). */

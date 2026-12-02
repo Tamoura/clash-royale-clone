@@ -52,13 +52,14 @@ export function bakedOf(cardId: string, edition: Edition = currentEdition()): Ba
  * A posed, animated unit of a card for a (viewer-relative) side, or null
  * without the pack or a variant. Field units of one card and side share
  * their pose once a swarm reaches SWARM_SHARE (`swarm` false: crews,
- * portraits, the ghost).
+ * portraits, the ghost). Only a tower's crew (`crew`) gets the
+ * see-through window in its material.
  */
-export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true): KitUnit | null {
+export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true, crew = false): KitUnit | null {
   const v = variantOf(cardId, edition);
   if (!castLoaded() || !v) return null;
   const b = bakeVariant(bakeKey(cardId, edition), v);
-  const u = makeUnit(cardId, v, b, sources.get(v.file)!, team, swarm ? `${edition}:${cardId}:${team}` : "");
+  const u = makeUnit(cardId, v, b, sources.get(v.file)!, team, swarm ? `${edition}:${cardId}:${team}` : "", crew);
   joinSwarm(u);
   return u;
 }

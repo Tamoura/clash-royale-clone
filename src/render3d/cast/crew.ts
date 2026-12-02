@@ -43,7 +43,8 @@ const E = new THREE.Euler();
 export const towerCrewProvider = {
   make(kind: CrewKind, side: Side, edition: Edition): CrewUnit | null {
     if (!hasKitTroop(kind, edition)) return null;
-    const unit = makeKitTroop(kind, side, edition, false);
+    // A crew's material carries the see-through window (S05); field troops' do not.
+    const unit = makeKitTroop(kind, side, edition, false, true);
     if (!unit) return null;
     unit.group.scale.setScalar(unit.scale * CREW_SCALE);
     const lean = new THREE.Group();
