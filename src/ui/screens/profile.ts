@@ -120,7 +120,8 @@ function playerCard(ctx: AppCtx): HTMLElement {
     stat("trophy", fmtNum(meta.profile.trophies), tr("Trophies", "الكؤوس")),
     stat("star", fmtNum(best), tr("Best season", "أفضل موسم")),
     stat("crown-filled", fmtNum(meta.achievements.counters.wins), tr("Wins", "انتصارات")),
-    stat("skull", fmtNum(loadLosses()), tr("Losses", "هزائم")),
+    // A gentle shield for losses, never a skull (the camp lost its skulls this round too).
+    stat("shield", fmtNum(loadLosses()), tr("Losses", "هزائم")),
     stat("cards", countFraction(cards.found, cards.total, ARABIC), tr("Cards found", "بطاقات مكتشفة")),
     stat("gift", fmtNum(meta.achievements.counters.chests), tr("Gifts opened", "هدايا مفتوحة")),
   );

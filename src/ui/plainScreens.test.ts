@@ -162,6 +162,12 @@ describe("one card total everywhere", () => {
     expect(profileSrc).toContain("countFraction(cards.found, cards.total, ARABIC)");
     expect(profileSrc).not.toMatch(/DECK\.length/);
   });
+
+  it("Me's stats show no skull: Losses wear a gentle shield", () => {
+    const profileSrc = readFileSync(new URL("./screens/profile.ts", import.meta.url), "utf8") as string;
+    expect(profileSrc).not.toMatch(/stat\("skull"/);
+    expect(profileSrc).toContain('stat("shield", fmtNum(loadLosses())');
+  });
 });
 
 describe("plain words", () => {
