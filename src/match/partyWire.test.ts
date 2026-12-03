@@ -40,7 +40,7 @@ describe("a party battle in main.ts", () => {
 
   it("only startParty sets a party; every other start clears it; Play again keeps it", () => {
     expect(ctxEntry("startParty")).toContain("party = { mode: play.mode, deck: play.deck ? [...play.deck] : null };");
-    for (const name of ["startLadder", "startDaily", "startDraft", "startChallenge", "startReplay", "openLobby"]) {
+    for (const name of ["startLadder", "startDaily", "startDraft", "startChallenge", "startReplay", "startWarmUp", "openLobby"]) {
       expect(ctxEntry(name), name).toContain("party = null");
     }
     // restart() replays the battle it was in: it never clears the party.
