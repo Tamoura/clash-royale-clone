@@ -19,6 +19,7 @@
  * unit, no portrait), exactly as when the pack failed.
  */
 import type { Side } from "../../game/arena";
+import type { ChampionDef } from "../../game/customcard";
 import type { TeamPalette } from "../../ui/prefs";
 import { ARABIC } from "../theme";
 import { leaveSwarm } from "./animate";
@@ -69,6 +70,25 @@ export function bakedOf(cardId: string, edition: Edition = currentEdition()): Ba
  */
 export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true, crew = false): KitUnit | null {
   return castRoster()?.makeKitTroop(cardId, team, edition, swarm, crew) ?? null;
+}
+
+/**
+ * The Champion Studio's preview of an unsaved design, built as the battle
+ * builds a saved champion (see roster.ts makeChampionUnit). null for a
+ * flyer or until the pack is in.
+ */
+export function makeChampionUnit(def: ChampionDef, edition: Edition = currentEdition()): KitUnit | null {
+  return castRoster()?.makeChampionUnit(def, edition) ?? null;
+}
+
+/** A design's bake key and whether it is cached (null until the pack is in). */
+export function championBake(def: ChampionDef, edition: Edition = currentEdition()): { key: string; baked: boolean } | null {
+  return castRoster()?.championBake(def, edition) ?? null;
+}
+
+/** Drop a bake the Studio made for a look that was never saved (no unit may still use it). */
+export function forgetChampionBake(key: string): void {
+  castRoster()?.forgetChampionBake(key);
 }
 
 /** The translucent deploy preview of a card's character (yours), or null without the pack. */

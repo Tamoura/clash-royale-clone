@@ -44,12 +44,14 @@ outer ring, is not used: the outer ring is procedural, so there is no
 ## Fonts (SIL Open Font License 1.1)
 
 Bundled from the `@fontsource` npm packages (the font files are copied into
-the build's `assets/`).
+the build's `assets/`). The sentence fonts (`src/ui/styles/reading.css`) ship
+as woff2 files only.
 
 | Font | Package | Copyright | Licence |
 |---|---|---|---|
 | Lilita One | `@fontsource/lilita-one` 5.3.0 | Copyright (c) 2011 Juan Montoreano, with Reserved Font Name "Lilita One" | SIL OFL 1.1 |
-| Baloo Bhaijaan 2 (Arabic, 700 and 800) | `@fontsource/baloo-bhaijaan-2` 5.3.0 | Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2) | SIL OFL 1.1 |
+| Baloo Bhaijaan 2 (Arabic, 700 and 800; 500 for sentences in the Golden Age, named "Baloo Bhaijaan 2 Read" in the game's CSS) | `@fontsource/baloo-bhaijaan-2` 5.3.0 | Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2) | SIL OFL 1.1 |
+| Atkinson Hyperlegible (Latin, 400; sentences in Classic) | `@fontsource/atkinson-hyperlegible` 5.3.0 | Copyright 2020 Braille Institute of America, Inc. | SIL OFL 1.1 |
 
 The full licence text ships with each package (`node_modules/@fontsource/*/LICENSE`)
 and is at https://openfontlicense.org.

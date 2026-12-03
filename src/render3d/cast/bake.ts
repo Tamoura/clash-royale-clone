@@ -554,6 +554,25 @@ export function bakeVariant(key: string, v: Variant): Baked {
   return out;
 }
 
+/** Whether a bake is cached under this key. */
+export function hasBake(key: string): boolean {
+  return baked.has(key);
+}
+
+/**
+ * Drop one cached bake and its atlas: the Champion Studio's previews of
+ * looks that were tried and never saved. Only when no unit uses it.
+ */
+export function forgetBake(key: string): void {
+  const b = baked.get(key);
+  if (!b) return;
+  b.geometry.dispose();
+  b.ghost?.dispose();
+  textures.get(key)?.dispose();
+  baked.delete(key);
+  textures.delete(key);
+}
+
 /** Drop every baked geometry and atlas (tests, hot reload). */
 export function clearBakes(): void {
   for (const b of baked.values()) {

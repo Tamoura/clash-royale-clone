@@ -45,8 +45,6 @@
   100% { transform: none; }
 }
 .v2-ci-art.is-levelup { animation: lvlHop 0.55s ease-out; }
-/* A legendary keeps its turning ring while it hops. */
-.v2-ci-art.rarity-legendary.is-levelup:not(.is-locked) { animation: crLegSpin 5s linear infinite, lvlHop 0.55s ease-out; }
 
 /* ── The ring of stars: each flies out from the card's edge and fades ── */
 @keyframes lvlStar {

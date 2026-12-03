@@ -81,7 +81,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -216,6 +216,7 @@ function creditsGroup(): HTMLElement {
   const items: [string, string][] = [
     ["Lilita One font: SIL Open Font License 1.1", "خط Lilita One: رخصة SIL للخطوط المفتوحة 1.1"],
     ["Baloo Bhaijaan 2 font: SIL Open Font License 1.1", "خط Baloo Bhaijaan 2: رخصة SIL للخطوط المفتوحة 1.1"],
+    ["Atkinson Hyperlegible font: SIL Open Font License 1.1", "خط Atkinson Hyperlegible: رخصة SIL للخطوط المفتوحة 1.1"],
     ["three.js 3D engine: MIT License", "محرك three.js ثلاثي الأبعاد: رخصة MIT"],
     [
       "All art, characters, icons, music and sounds are original or procedural.",
@@ -256,14 +257,30 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   }
   // The "Sparks full! Play a card!" hint in the first battles (on by default).
   feel.appendChild(switchRow("elixir", tr("Sparks full hint", "تلميح امتلاء الشرارات"), "sparksHint"));
-  // A hand card's info in battle when a mouse rests on it or a finger holds it (on by default).
-  // Under it, how to get one: the hold is on purpose (0.8 s), so a child may not find it alone.
+  // Card info in battle (on by default): a hand card's when a mouse rests on it or a finger
+  // holds it, an enemy's when it is held (a solo battle pauses for it), and a new enemy's
+  // picture card (ui/foeCard.ts). Under it, how to get one: the hold is on purpose (0.8 s),
+  // so a child may not find it alone.
   feel.appendChild(
     switchRow(
       "info",
       tr("Card tips", "تلميحات البطاقات"),
       "cardTips",
-      tr("Hold a card, or rest the mouse there.", "اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها."),
+      tr("Hold a card or an enemy. Or rest the mouse on a card.", "اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة."),
+    ),
+  );
+  // Left-handed (S66, off by default): the battle tray's mirror. Its line
+  // holds for both battle layouts (styles/hud.css): a phone or an upright
+  // tablet puts KING at the left end and Next at the right; a screen on its
+  // side puts the hand panel with Next on the left and KING on the right. A
+  // menu cannot know which one the next battle uses (the tablet may turn),
+  // so the line names what is true in both: KING and Next trade sides.
+  feel.appendChild(
+    switchRow(
+      "hand",
+      tr("Left-handed", "اللعب باليد اليسرى"),
+      "leftHanded",
+      tr("KING and Next swap sides.", "يتبادل زر الملك والتالية مكانيهما."),
     ),
   );
   feel.appendChild(

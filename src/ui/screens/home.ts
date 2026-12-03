@@ -21,18 +21,19 @@ import { dateKey } from "../../game/daily";
 import { trophyProgress } from "../../meta/arenas";
 import { addShards } from "../../meta/collection";
 import { SHARD_GOLD_PRICE, shardGoldPrice, spendGold, upgradeCost } from "../../meta/economy";
-import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { claimQuest, isComplete, loadQuests, questDef, saveQuests } from "../../meta/quests";
 import { type Feature } from "../../meta/unlocks";
 import { isDailyDone } from "../../match/rewards";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC, EDITION_CHOSEN } from "../../render3d/theme";
 import { button, toast } from "../components";
+import { rarityPips } from "../rarityPips";
 import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
+import { homeWindowVh } from "../tabletMenus";
 import { HAND_SVG } from "../tutorialOverlay";
-import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
@@ -47,6 +48,7 @@ import {
   buildTabBar,
   buildTopBar,
   claimButton,
+  columnScroll,
   getHomeTab,
   goalRow,
   isFeatureNew,
@@ -55,15 +57,18 @@ import {
   newBadge,
   refreshTabBadges,
   refreshTopBars,
+  restoreColumnScroll,
   section,
   setHomeTab,
   sfx,
+  splitColumns,
   tabIndex,
   toastNewUnlocks,
   type ClaimState,
   type HomeTab,
 } from "./frame";
 import { buildProfileTab } from "./profile";
+import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
 
 // Cleanups returned by home-slot providers (and tab timers); run when the
 // tab is redrawn, the home is rebuilt, or another screen opens.
@@ -92,9 +97,6 @@ export function buildHome(ctx: AppCtx): void {
   buildEditionGate(ctx);
 }
 
-/** Window height on the Battle tab, as a fraction of the viewport. */
-const WINDOW_VH = 0.38;
-
 /** The home shell; the active tab persists while the app runs. */
 export function buildHomeShell(ctx: AppCtx): void {
   const { pickerRoot, scene, stage } = ctx;
@@ -113,7 +115,10 @@ export function buildHomeShell(ctx: AppCtx): void {
 
   const goTab = (t: HomeTab): void => {
     if (t === getHomeTab()) {
-      panel.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+      const behavior: ScrollBehavior = reducedMotion() ? "auto" : "smooth";
+      panel.scrollTo({ top: 0, behavior });
+      // A tablet's Cards columns scroll on their own: back to the top too.
+      panel.querySelectorAll<HTMLElement>(".v2-split--scroll .v2-col").forEach((c) => c.scrollTo({ top: 0, behavior }));
       return;
     }
     sfx(ctx, "uiTap");
@@ -144,6 +149,7 @@ export function buildHomeShell(ctx: AppCtx): void {
     shell.dataset.tab = tab;
     drawWindow(ctx, win, tab === "battle");
     const keep = from === null ? panel.scrollTop : 0;
+    const keepCols = from === null ? columnScroll(panel) : [];
     panel.innerHTML = "";
     const redraw = (): void => drawTab(null);
     if (tab === "battle") battleTab(ctx, panel, redraw);
@@ -152,6 +158,7 @@ export function buildHomeShell(ctx: AppCtx): void {
     else if (tab === "events") eventsTab(ctx, panel);
     else buildProfileTab(ctx, panel, (host) => fillSlot("profile", host), redraw);
     panel.scrollTop = keep;
+    restoreColumnScroll(panel, keepCols);
     // Every redraw follows a change (a claim, an upgrade, a purchase): recount.
     refreshTabBadges(ctx);
     const to = tabIndex(tab);
@@ -170,14 +177,25 @@ export function buildHomeShell(ctx: AppCtx): void {
   drawTab(null);
 
   // Fit the diorama to the Battle-tab window once the shell is laid out;
-  // the strip on other tabs keeps the same framing (no camera jump).
-  requestAnimationFrame(() => {
+  // the strip on other tabs keeps the same framing (no camera jump). A
+  // tablet turned the other way up fits it again for the new window.
+  const fit = (): void => {
+    if (!scene.showcase) return; // a battle has started since
     const h = stage.clientHeight || 1;
     const top = win.getBoundingClientRect().top;
     const banner = win.querySelector<HTMLElement>(".v2-arena")?.offsetHeight ?? 96;
-    const bottom = top + window.innerHeight * WINDOW_VH - banner - 8;
+    const bottom = top + window.innerHeight * homeWindowVh(window.innerWidth, window.innerHeight) - banner - 8;
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
-  });
+  };
+  requestAnimationFrame(fit);
+  const refit = (): void => {
+    if (!shell.isConnected || !scene.showcase) {
+      window.removeEventListener("resize", refit);
+      return;
+    }
+    requestAnimationFrame(fit);
+  };
+  window.addEventListener("resize", refit);
 
   // New things arrive one at a time: Sandbox and Challenges each get a
   // picture moment, but not over the first-chest pointer.
@@ -226,39 +244,31 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
 
 // ---- Battle tab ---------------------------------------------------------------------
 
-/** One tap: the saved deck and setup straight into a bot match. */
-function startBattle(ctx: AppCtx): void {
-  const { meta } = ctx;
-  if (!isOwnedDeck(meta.playerDeck, ownedSet(meta.profile.owned))) {
-    // The saved deck is not playable (e.g. a card was deleted): fix it first.
-    ctx.openDeckPicker({ mode: "battle" });
-    return;
-  }
-  enforceUnlocks(ctx);
-  sfx(ctx, "uiTap");
-  ctx.closeDeckPicker();
-  ctx.startLadder();
-}
+/** One tap: the saved deck and setup straight into a bot match (battleSetup.ts startSetupBattle). */
+const startBattle = startSetupBattle;
 
 function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;
+  // On a tablet: Battle, its setup and the reward hub in one column, the
+  // chest slots and daily quests beside them (one column on a phone).
+  const { a, b } = splitColumns(panel, "battle");
   const go = document.createElement("button");
   go.type = "button";
   go.className = "battle-btn home-battle";
   go.setAttribute("aria-label", tr("Start a battle against the bot", "ابدأ معركة ضد الروبوت"));
   go.innerHTML = `${icon("sword")}<span>${tr("Battle", "قتال")}</span>`;
   go.addEventListener("click", () => startBattle(ctx));
-  panel.appendChild(go);
-  panel.appendChild(setupChipRow(ctx, redraw));
+  a.appendChild(go);
+  a.appendChild(setupChipRow(ctx, redraw));
 
-  fillSlot("battle-top", panel);
+  fillSlot("battle-top", a);
   const guide = chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests);
   // While the hand points at the first chest, the other chest calls to
   // action (the free chest's glow) go quiet.
   panel.classList.toggle("is-chest-guide", guide >= 0);
-  panel.appendChild(chestRow(ctx, guide));
-  panel.appendChild(questBoard(ctx, redraw));
-  fillSlot("battle-bottom", panel);
+  b.appendChild(chestRow(ctx, guide));
+  b.appendChild(questBoard(ctx, redraw));
+  fillSlot("battle-bottom", b);
 }
 
 // ---- First-chest pointer ------------------------------------------------------------
@@ -379,9 +389,15 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
 
 // ---- Cards tab ------------------------------------------------------------------------
 
+/** The shortest the Cards tab's deck pictures get beside a tablet's collection (their height over their width). */
+const DECK_COLUMN_ART_MIN = 0.7;
+
 function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
   const deck = meta.playerDeck;
+  // On a tablet: the deck (and the Studio) beside the collection, each
+  // scrolling on its own, mirrored in the Golden Age (deck on the right).
+  const { a, b } = splitColumns(panel, "cards", true);
 
   const tools = document.createElement("div");
   tools.className = "v2-deck-tools";
@@ -419,7 +435,12 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     }
   }
   d.el.appendChild(grid);
-  panel.appendChild(d.el);
+  a.appendChild(d.el);
+  // A tablet's deck column scrolls on its own with Edit pinned at its foot:
+  // where two-line names (bigger text, the Golden Age) would push the last
+  // row under Edit, the pictures get a little shorter instead (tileFit.ts).
+  // On a phone nothing is pinned and the pictures stay square.
+  keepFitted([a, grid], () => fitTileArt(grid, pinnedButtonTop(a, tools), DECK_COLUMN_ART_MIN, a));
 
   // Champion Studio entry
   const studio = document.createElement("button");
@@ -434,9 +455,9 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     sfx(ctx, "uiTap");
     ctx.openStudio();
   });
-  panel.appendChild(studio);
+  a.appendChild(studio);
 
-  buildCollectionGroups(ctx, panel, redraw);
+  buildCollectionGroups(ctx, b, redraw);
 }
 
 /**
@@ -463,7 +484,7 @@ export function avgCostChip(ctx: AppCtx, deck: readonly CardId[]): HTMLElement {
   chip.setAttribute("role", "img");
   chip.setAttribute(
     "aria-label",
-    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
+    tr(`Average cost ${fmtNum(avg)} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
   );
   return chip;
 }
@@ -502,12 +523,14 @@ export function craftOffers(
 
 function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
+  // On a tablet: the shard workshop beside the chests.
+  const cols = splitColumns(panel, "shop");
   const s = section(tr("Shard workshop", "ورشة الشظايا"));
   s.el.classList.add("v2-shop");
   const hint = document.createElement("p");
   hint.className = "v2-hint";
   hint.textContent = tr(
-    `Short on shards? Craft them for ${SHARD_GOLD_PRICE} gold each, ${shardGoldPrice("legendary")} for a Legendary.`,
+    `Short on shards? Craft them for ${fmtNum(SHARD_GOLD_PRICE)} gold each, ${fmtNum(shardGoldPrice("legendary"))} for a Legendary.`,
     `تنقصك شظايا؟ اصنعها مقابل ${fmtNum(SHARD_GOLD_PRICE)} ذهب لكل واحدة، و${fmtNum(shardGoldPrice("legendary"))} للأسطورية.`,
   );
   s.el.appendChild(hint);
@@ -525,6 +548,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     art.type = "button";
     art.className = `v2-tile v2-tile--mini rarity-${getCard(o.id).rarity}`;
     art.appendChild(cardTileCanvas(o.id));
+    art.appendChild(rarityPips(getCard(o.id).rarity));
     art.setAttribute("aria-label", tr(`${cardDisplayName(o.id)} card info`, `معلومات ${cardDisplayName(o.id)}`));
     art.addEventListener("click", () => openCardInfo(ctx, o.id, { onChange: redraw }));
     row.appendChild(art);
@@ -544,7 +568,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     buy.type = "button";
     buy.className = "v2-buy";
     buy.innerHTML = `${icon("coin")}<span>${fmtNum(o.price)}</span>`;
-    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
+    buy.setAttribute("aria-label", tr(`Craft ${fmtNum(o.missing)} shards for ${fmtNum(o.price)} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
     buy.disabled = meta.profile.gold < o.price;
     buy.addEventListener("click", async () => {
       if (o.price >= CONFIRM_GOLD) {
@@ -568,23 +592,23 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     row.appendChild(buy);
     s.el.appendChild(row);
   }
-  panel.appendChild(s.el);
+  cols.a.appendChild(s.el);
 
   const chests = document.createElement("button");
   chests.type = "button";
   chests.className = "v2-feature-card v2-feature-card--chests";
   chests.innerHTML = `<span class="v2-feature-icon">${icon("chest")}</span><span class="v2-feature-text"><b></b><small></small></span>${icon("back", "v2-chev")}`;
   chests.querySelector("b")!.textContent = tr("Chest room", "غرفة الصناديق");
-  chests.querySelector("small")!.textContent = tr("Win ladder battles to earn chests", "انتصر في معارك السلّم لتربح الصناديق");
+  chests.querySelector("small")!.textContent = tr("Win trophy battles to earn chests", "انتصر في معارك الكؤوس لتربح الصناديق");
   chests.addEventListener("click", () => {
     sfx(ctx, "uiTap");
     ctx.openChests();
   });
-  panel.appendChild(chests);
+  cols.b.appendChild(chests);
 
   const slot = document.createElement("div");
   slot.className = "v2-slot";
-  panel.appendChild(slot);
+  cols.b.appendChild(slot);
   fillSlot("shop", slot);
 }
 
@@ -635,6 +659,8 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
 
 function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   const { tr } = ctx;
+  // On a tablet: the event tiles beside the Crown Pass track.
+  const cols = splitColumns(panel, "events");
   const grid = document.createElement("div");
   grid.className = "v2-events";
   grid.appendChild(
@@ -642,7 +668,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "challenges",
       icon: "puzzle",
       title: tr("Challenges", "التحديات"),
-      sub: tr("Puzzles with first-clear gold", "ألغاز بذهب لأول إنجاز"),
+      sub: tr("Puzzles with a first win bonus", "ألغاز ومكافأة أول فوز"),
       feature: "challenges",
       onTap: () => ctx.openChallenges(),
     }),
@@ -668,7 +694,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   grid.appendChild(
     eventTile(ctx, {
       key: "draft",
-      icon: "dice",
+      icon: "cards",
       title: tr("Draft", "الانتقاء"),
       sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",
@@ -681,7 +707,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "replay",
       icon: "tv",
       title: tr("Last battle", "آخر معركة"),
-      sub: hasReplay ? tr("Watch your last ladder match", "شاهد آخر مباراة سلّم") : tr("Play a ladder battle to record one", "العب معركة سلّم لتسجيلها"),
+      sub: hasReplay ? tr("Watch your last trophy battle", "شاهد آخر معركة كؤوس") : tr("Play a trophy battle to record one", "العب معركة كؤوس لتسجيلها"),
       disabled: !hasReplay,
       onTap: () => {
         ctx.closeDeckPicker();
@@ -689,11 +715,11 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       },
     }),
   );
-  panel.appendChild(grid);
+  cols.a.appendChild(grid);
   const strip = roadStrip(ctx);
-  if (strip) panel.appendChild(strip);
+  if (strip) cols.a.appendChild(strip);
   const slot = document.createElement("div");
   slot.className = "v2-slot";
-  panel.appendChild(slot);
+  cols.b.appendChild(slot);
   fillSlot("events", slot);
 }

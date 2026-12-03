@@ -60,7 +60,9 @@ const DROPLET_HANG = 9;
 /**
  * The box's spot. `heightFor(width, flow)` is the box's height at that
  * width and flow (it is measured: the words wrap). `rtl` breaks a tie
- * toward the reading end.
+ * toward the reading end. `mirror` is the left-handed tray (S66): the tray
+ * itself is mirrored, so the side with more room already follows it; the
+ * tie flips too, so the mirrored tray's box is the exact mirror image.
  */
 export function cardInfoSpot(
   mode: "tall" | "wide",
@@ -69,13 +71,14 @@ export function cardInfoSpot(
   view: { w: number; h: number },
   heightFor: (width: number, flow: InfoFlow) => number,
   rtl = false,
+  mirror = false,
 ): InfoSpot {
   if (mode === "wide") return wideSpot(tray, card, view, heightFor);
   const lo = Math.max(tray.left, 0) + INFO_EDGE;
   const hi = Math.min(tray.right, view.w) - INFO_EDGE;
   const leftRoom = card.left - INFO_GAP - lo;
   const rightRoom = hi - (card.right + INFO_GAP);
-  const onRight = rightRoom === leftRoom ? !rtl : rightRoom > leftRoom;
+  const onRight = rightRoom === leftRoom ? rtl === mirror : rightRoom > leftRoom;
   const room = onRight ? rightRoom : leftRoom;
   if (room < INFO_MIN_W) {
     // No room beside the card (a hand that is not a row): the whole tray width, its foot on the tray's top.

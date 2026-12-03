@@ -4,9 +4,13 @@ import { cardDisplayName } from "../../render/cardNames";
 import { makeCardCanvas } from "../cardFrame";
 import { queueNameFit } from "./nameFit";
 
-/** Card tile canvas reused in the deck tray and collection grid. */
-export function cardTileCanvas(id: CardId): HTMLCanvasElement {
-  return makeCardCanvas(id, { style: "tile", size: 128 });
+/**
+ * Card tile canvas reused in the deck tray and collection grid. `pips`
+ * paints the rarity gems into it, for a tile with no picture box of its
+ * own (a .v2-tile-art box gets the DOM gems, rarityPips.ts).
+ */
+export function cardTileCanvas(id: CardId, pips = false): HTMLCanvasElement {
+  return makeCardCanvas(id, { style: "tile", size: 128, pips });
 }
 
 /**

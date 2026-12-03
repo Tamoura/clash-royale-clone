@@ -1,13 +1,16 @@
 /**
- * Character Studio: design your one champion card — stats, capabilities
- * and a look — with a live 3D preview and a computed elixir price.
+ * Character Studio: design your one champion card (how strong it is, its
+ * powers and its look) with a live 3D preview and a computed Sparks price.
+ * Round 5 (S29): presets are picture cards, the number sliders are three
+ * picture steps (small, medium, big) that store exact values, the
+ * drop-downs are big chips, and the preview is the champion as the battle
+ * builds it. A champion saved before the steps loads and saves unchanged.
  */
 import * as THREE from "three";
 import type { AppCtx } from "../../app/ctx";
 import {
   CHAMPION_LIMITS,
   CHAMPION_PALETTE,
-  DEFAULT_CHAMPION,
   MAX_CHAMPION_COST,
   championCostInfo,
   deleteChampion,
@@ -16,16 +19,38 @@ import {
   normalizeChampion,
   saveChampion,
   type ChampionDef,
+  type FaceMood,
+  type Headgear,
+  type WeaponKind,
 } from "../../game/customcard";
 import { clampDeckToOwned, ownedSet } from "../../meta/progress";
 import { invalidatePortrait } from "../../render3d/cardportraits";
+import { animateKitTroop, castLoaded, castReady, championBake, forgetChampionBake, makeChampionUnit, type KitUnit } from "../../render3d/cast/index";
 import { animateTroop, buildChampionRig, type TroopRig } from "../../render3d/characters3d";
 import { disposeDeep } from "../../render3d/scene3d";
 import { on } from "../../app/hooks";
-import { button } from "../components";
-import { fmtNum, sparksAr, sparksEn, tr } from "../i18n";
+import { button, segmented } from "../components";
+import { fmtNum, measureAr, sparksAr, sparksEn, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
+import { reducedMotion } from "../prefs";
+import { PACE_ICON } from "./cardStats";
 import { ask, mountSubscreen } from "./frame";
+import {
+  FACE_CHOICES,
+  HEADGEAR_CHOICES,
+  PRESETS,
+  REACH_CHOICES,
+  SPEED_CHOICES,
+  STUDIO_STEPS,
+  WEAPON_CHOICES,
+  applyPreset,
+  nearestStep,
+  stepOf,
+  surprise,
+  withStep,
+  type StepIndex,
+  type StepStat,
+} from "./studioSteps";
 
 // ---- Character Studio ----------------------------------------------------
 // Design a card: pick stats, capabilities, and a look. Elixir cost is not
@@ -108,7 +133,7 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
 
   const costBadge = document.createElement("div");
   costBadge.className = "studio-cost";
-  costBadge.title = tr("Cost in sparks — worked out from the design", "الكلفة بالشرارات — محسوبة من التصميم");
+  costBadge.title = tr("Cost in Sparks: worked out from the design", "الكلفة بالشرارات: محسوبة من التصميم");
   previewPane.appendChild(costBadge);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -122,7 +147,8 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
   previewPane.appendChild(summary);
 
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a5070, 1.3));
+  const hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a5070, 1.3);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xfff2d8, 2.2);
   key.position.set(3, 5, 5);
   scene.add(key);
@@ -133,33 +159,102 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
   scene.add(pivot);
   const camera = new THREE.PerspectiveCamera(30, 230 / 250, 0.1, 30);
 
+  // The preview is the champion as the battle builds it (S29): the cast
+  // character from the same variant and bake once the pack is in, and the
+  // procedural rig for a flyer (the battle keeps it for flyers too) or
+  // until the pack arrives.
+  let unit: KitUnit | null = null;
   let rig: TroopRig | null = null;
-  function rebuildRig(): void {
+  let shownKey = "";
+  /** Bakes this visit made for looks never saved: dropped when the look changes or the Studio closes. */
+  const madeHere = new Set<string>();
+  const savedKey = (): string | null => (hasSavedChampion() ? championBake(loadChampion())?.key ?? null : null);
+  const forgetUnsaved = (k: string | null): void => {
+    if (!k || !madeHere.has(k) || k === savedKey()) return;
+    madeHere.delete(k);
+    forgetChampionBake(k);
+  };
+  let unitKey: string | null = null;
+  /** Take the shown model down; its bake goes too unless the next model uses it (`keep`). */
+  function dropModel(keep: string | null = null): void {
+    if (unit) {
+      pivot.remove(unit.group);
+      disposeDeep(unit.group);
+      unit = null;
+      if (unitKey !== keep) forgetUnsaved(unitKey);
+      unitKey = null;
+    }
     if (rig) {
       pivot.remove(rig.group);
       disposeDeep(rig.group);
+      rig = null;
     }
-    rig = buildChampionRig(cur);
-    pivot.add(rig.group);
-    const h = (rig.hover ?? 0) + rig.height;
+  }
+  function rebuildModel(): void {
+    const bake = championBake(cur);
+    const k = `${castLoaded() ? "cast" : "rig"}|${bake?.key ?? ""}|${cur.abilities.flying}|${previewLookKey(cur)}`;
+    if (k === shownKey) return;
+    shownKey = k;
+    dropModel(bake?.key ?? null);
+    const kit = makeChampionUnit(cur);
+    let h: number;
+    if (kit && bake) {
+      if (!bake.baked) madeHere.add(bake.key);
+      unit = kit;
+      unitKey = bake.key;
+      kit.group.rotation.y = 0;
+      pivot.add(kit.group);
+      h = kit.height;
+    } else {
+      rig = buildChampionRig(cur);
+      pivot.add(rig.group);
+      h = (rig.hover ?? 0) + rig.height;
+    }
+    // The cast's bright palettes wash out under the rigs' studio light: softer for them (as on card portraits).
+    const k2 = unit ? 0.72 : 1;
+    hemi.intensity = 1.3 * k2;
+    key.intensity = 2.2 * k2;
+    rim.intensity = 1.2 * k2;
     camera.position.set(0, h * 0.62, h * 2.5);
     camera.lookAt(0, h * 0.5, 0);
   }
 
-  let walking = true;
+  // Reduced motion: a still three-quarter view, standing.
+  const calm = reducedMotion();
+  let walking = !calm;
   const t0 = performance.now();
+  let last = t0;
   const loop = (): void => {
     studioAnim = requestAnimationFrame(loop);
-    const t = (performance.now() - t0) / 1000;
-    if (rig) animateTroop(rig, { moving: walking, swing: 0, time: t, phase: 0 });
-    pivot.rotation.y = 0.55 + t * 0.5;
+    const now = performance.now();
+    const t = (now - t0) / 1000;
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (unit) animateKitTroop(unit, { moving: walking, attacking: false, cooldown: 1, hitSpeed: cur.hitSpeed, rate: 1, frozen: false }, dt);
+    else if (rig) animateTroop(rig, { moving: walking, swing: 0, time: t, phase: 0 });
+    pivot.rotation.y = calm ? 0.55 : 0.55 + t * 0.5;
     renderer.render(scene, camera);
   };
   loop();
   studioCleanup = () => {
-    if (rig) disposeDeep(rig.group);
+    dropModel();
+    // Every look tried here and not saved: its bake goes too.
+    for (const k of [...madeHere]) forgetUnsaved(k);
     renderer.dispose();
   };
+  // The pack may still be loading: the cast character takes over when it lands.
+  let open = true;
+  const prevCleanup = studioCleanup;
+  studioCleanup = () => {
+    open = false;
+    prevCleanup();
+  };
+  void castReady().then((ok) => {
+    if (open && ok) {
+      shownKey = "";
+      rebuildModel();
+    }
+  });
 
   // -- Controls --------------------------------------------------------
   const controls = document.createElement("div");
@@ -170,8 +265,8 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
   function refresh(): void {
     cur = normalizeChampion(cur);
     const info = championCostInfo(cur);
-    // Over budget: show the HONEST price in red — a design worth more
-    // than the elixir bar can pay is blocked, never discounted to 10.
+    // Over budget: show the HONEST price in red: a design worth more
+    // than the Sparks bar can pay is blocked, never discounted to 10.
     costBadge.textContent = fmtNum(info.overBudget ? info.raw : info.cost);
     costBadge.classList.toggle("over", info.overBudget);
     const speedName: Record<ChampionDef["speed"], [string, string]> = {
@@ -179,26 +274,29 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
       medium: ["medium", "متوسط"],
       fast: ["fast", "سريع"],
     };
+    // The Arabic lines take the Arabic comma between their parts, never
+    // " · ": that dot is the shape of the Arabic zero (٠), so "٢٦٠ · ضرر"
+    // read as ٢٦٠٠ (card info does the same: "١٤٠، كل ٣ ثوانٍ").
     const bits = [
       tr(
-        `${cur.count > 1 ? `×${fmtNum(cur.count)} · ` : ""}${fmtNum(cur.hp)} HP · ${fmtNum(cur.damage)} damage`,
-        `${cur.count > 1 ? `×${fmtNum(cur.count)} · ` : ""}${fmtNum(cur.hp)} صحة · ${fmtNum(cur.damage)} ضرر`,
+        `${cur.count > 1 ? `×${fmtNum(cur.count)} · ` : ""}${fmtNum(cur.hp)} health · ${fmtNum(cur.damage)} damage`,
+        `${cur.count > 1 ? `×${fmtNum(cur.count)}، ` : ""}${fmtNum(cur.hp)} صحة، ${fmtNum(cur.damage)} ضرر`,
       ),
       tr(
-        `every ${fmtNum(Number(cur.hitSpeed.toFixed(1)))}s · ${cur.range <= 1 ? "melee" : `range ${fmtNum(cur.range)}`} · ${speedName[cur.speed][0]}`,
-        `كل ${fmtNum(Number(cur.hitSpeed.toFixed(1)))}\u00a0ث · ${cur.range <= 1 ? "التحام" : `مدى ${fmtNum(cur.range)}`} · ${speedName[cur.speed][1]}`,
+        `every ${fmtNum(Number(cur.hitSpeed.toFixed(1)))} s · ${cur.range <= 1 ? "close up" : `reach ${fmtNum(cur.range)}`} · ${speedName[cur.speed][0]}`,
+        `كل ${measureAr(Number(cur.hitSpeed.toFixed(1)), "second", "acc")}، ${cur.range <= 1 ? "قريب" : `المدى ${fmtNum(cur.range)}`}، ${speedName[cur.speed][1]}`,
       ),
     ];
     const caps = Object.entries(cur.abilities)
       .filter(([, on]) => on)
       .map(([k]) => capText(k as keyof ChampionDef["abilities"]));
-    if (caps.length) bits.push(caps.join(" · "));
+    if (caps.length) bits.push(caps.join(tr(" · ", "، ")));
     if (info.overBudget) {
       bits.push(
         `<span class="studio-warning">` +
           tr(
-            `Worth ${sparksEn(info.raw)}, but the bar only holds ${fmtNum(MAX_CHAMPION_COST)}. Tone it down to save.`,
-            `يستحق ${sparksAr(info.raw, "acc")}، والحد الأقصى ${fmtNum(MAX_CHAMPION_COST)}. خفّف القوة للحفظ.`,
+            `Worth ${sparksEn(info.raw)}, but the bar only holds ${fmtNum(MAX_CHAMPION_COST)}. Pick smaller to save.`,
+            `يستحق ${sparksAr(info.raw, "acc")}، والحد الأقصى ${fmtNum(MAX_CHAMPION_COST)}. اختر الأصغر للحفظ.`,
           ) +
           `</span>`,
       );
@@ -209,22 +307,37 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
       ? tr(`Too powerful (worth ${fmtNum(info.raw)})`, `قوي جدًا (${fmtNum(info.raw)})`)
       : tr("Save champion", "احفظ البطل");
     for (const r of refreshers) r();
-    rebuildRig();
+    rebuildModel();
   }
 
-  function row(label: string): HTMLElement {
-    const r = document.createElement("label");
-    r.className = "studio-row";
+  /** A titled row of choices (a group, not a <label>: a tap on its title never presses a choice). */
+  function group(label: string, cls = ""): HTMLElement {
+    const r = document.createElement("div");
+    r.className = `studio-row studio-row--choices${cls ? ` ${cls}` : ""}`;
+    r.setAttribute("role", "group");
+    r.setAttribute("aria-label", label);
     const l = document.createElement("span");
+    l.className = "studio-row__label";
     l.textContent = label;
     r.appendChild(l);
     controls.appendChild(r);
     return r;
   }
 
+  function heading(text: string): void {
+    const h = document.createElement("div");
+    h.className = "studio-section";
+    h.textContent = text;
+    controls.appendChild(h);
+  }
+
   // Name.
   {
-    const r = row(tr("Name", "الاسم"));
+    const r = document.createElement("label");
+    r.className = "studio-row";
+    const l = document.createElement("span");
+    l.textContent = tr("Name", "الاسم");
+    r.appendChild(l);
     const input = document.createElement("input");
     input.type = "text";
     input.maxLength = CHAMPION_LIMITS.nameLength;
@@ -233,163 +346,121 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
       cur.name = input.value || "Champion"; // name never affects the price
     });
     r.appendChild(input);
+    controls.appendChild(r);
   }
 
-  function slider(
-    label: string,
-    min: number,
-    max: number,
-    step: number,
-    get: () => number,
-    set: (v: number) => void,
-    fmt: (v: number) => string = (v) => fmtNum(v),
-  ): void {
-    const r = row(label);
-    const out = document.createElement("b");
-    const input = document.createElement("input");
-    input.type = "range";
-    input.className = "v2-range";
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
-    input.value = String(get());
-    input.addEventListener("input", () => {
-      set(Number(input.value));
-      refresh();
-    });
-    refreshers.push(() => {
-      out.textContent = fmt(get());
-      input.value = String(get());
-      input.style.setProperty("--fill", `${((get() - min) / (max - min)) * 100}%`);
-    });
-    r.appendChild(input);
-    r.appendChild(out);
-  }
-
-  // One-tap starting points — each showcases a different corner of the
-  // pricing model; Surprise rerolls until the design fits the budget.
+  // One-tap starting points as picture cards. Surprise makes a random
+  // design from the choices on screen (a sparkle: there are no dice).
+  heading(tr("Pick a hero type", "اختر نوع البطل"));
   {
-    const r = row(tr("Presets", "قوالب"));
-    const rowEl = document.createElement("div");
-    rowEl.className = "studio-presets";
-    const preset = (ic: IconName, label: string, apply: () => void): void => {
+    const cards = document.createElement("div");
+    cards.className = "studio-preset-cards";
+    for (const p of PRESETS) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "studio-walk v2-chipbtn";
-      b.innerHTML = `${icon(ic)}<span></span>`;
-      b.querySelector("span")!.textContent = label;
+      b.className = `studio-preset studio-preset--${p.id}`;
+      b.dataset.preset = p.id;
+      b.innerHTML = `<span class="studio-preset__pic">${icon(p.icon)}</span>`;
+      const name = document.createElement("span");
+      name.className = "studio-preset__name";
+      name.textContent = tr(...p.name);
+      b.appendChild(name);
       b.addEventListener("click", (e) => {
         e.preventDefault();
-        apply();
+        cur = p.id === "surprise" ? surprise(cur) : applyPreset(cur, p.id);
         refresh();
       });
-      rowEl.appendChild(b);
-    };
-    const setAll = (p: Partial<ChampionDef>, caps: Partial<ChampionDef["abilities"]>): void => {
-      Object.assign(cur, p);
-      cur.abilities = { ...normalizeChampion(DEFAULT_CHAMPION).abilities, ...caps };
-    };
-    preset("shield", tr("Tank", "درع"), () =>
-      setAll(
-        { count: 1, hp: 3400, damage: 230, hitSpeed: 1.6, range: 0.8, speed: "slow" },
-        { buildingsOnly: true },
-      ),
-    );
-    preset("target", tr("Sniper", "قنّاص"), () =>
-      setAll(
-        { count: 1, hp: 380, damage: 170, hitSpeed: 1.4, range: 8, speed: "medium" },
-        { targetsAir: true },
-      ),
-    );
-    preset("users", tr("Swarm", "حشد"), () =>
-      setAll(
-        { count: 5, hp: 160, damage: 80, hitSpeed: 1.0, range: 0.8, speed: "fast" },
-        {},
-      ),
-    );
-    preset("dice", tr("Surprise", "مفاجأة"), () => {
-      const L = CHAMPION_LIMITS;
-      const ri = (lo: number, hi: number): number => lo + Math.floor(Math.random() * (hi - lo + 1));
-      for (let tries = 0; tries < 40; tries++) {
-        setAll(
-          {
-            count: ri(1, 5),
-            hp: ri(L.hp.min / 50, 3000 / 50) * 50,
-            damage: ri(L.damage.min / 10, 50) * 10,
-            hitSpeed: 0.9 + ri(0, 17) * 0.1,
-            range: Math.random() < 0.5 ? 0.8 : ri(3, 8),
-            speed: (["slow", "medium", "fast"] as const)[ri(0, 2)],
-          },
-          {},
-        );
-        for (const k of Object.keys(cur.abilities) as (keyof ChampionDef["abilities"])[]) {
-          cur.abilities[k] = Math.random() < 0.22;
-        }
-        cur = normalizeChampion(cur);
-        if (!championCostInfo(cur).overBudget) break;
-      }
-    });
-    r.appendChild(rowEl);
-  }
-
-  slider(tr("Units", "الوحدات"), CHAMPION_LIMITS.count.min, CHAMPION_LIMITS.count.max, 1,
-    () => cur.count, (v) => (cur.count = v));
-  slider(tr("HP", "الصحة"), CHAMPION_LIMITS.hp.min, CHAMPION_LIMITS.hp.max, 50,
-    () => cur.hp, (v) => (cur.hp = v));
-  slider(tr("Damage", "الضرر"), CHAMPION_LIMITS.damage.min, CHAMPION_LIMITS.damage.max, 10,
-    () => cur.damage, (v) => (cur.damage = v));
-  slider(tr("Hit every", "يضرب كل"), CHAMPION_LIMITS.hitSpeed.min, CHAMPION_LIMITS.hitSpeed.max, 0.1,
-    () => cur.hitSpeed, (v) => (cur.hitSpeed = v), (v) => tr(`${fmtNum(Number(v.toFixed(1)))}s`, `${fmtNum(Number(v.toFixed(1)))}\u00a0ث`));
-
-  function select<T extends string | number>(
-    label: string,
-    options: { value: T; text: string }[],
-    get: () => T,
-    set: (v: T) => void,
-  ): void {
-    const r = row(label);
-    const sel = document.createElement("select");
-    for (const o of options) {
-      const opt = document.createElement("option");
-      opt.value = String(o.value);
-      opt.textContent = o.text;
-      sel.appendChild(opt);
+      cards.appendChild(b);
     }
-    sel.value = String(get());
-    sel.addEventListener("change", () => {
-      const v = options.find((o) => String(o.value) === sel.value)!.value;
-      set(v);
-      refresh();
-    });
-    refreshers.push(() => (sel.value = String(get())));
-    r.appendChild(sel);
+    controls.appendChild(cards);
   }
 
-  select<number>(
+  // The sliders as three picture steps: small, medium, big. Each step is an
+  // exact stored value (studioSteps.ts); an older champion's value between
+  // steps stays as it is, with the nearest step outlined.
+  heading(tr("How strong?", "ما مدى قوته؟"));
+  function steps(stat: StepStat, label: string, opts: readonly { label: string; icon: IconName }[]): void {
+    const r = group(label, `studio-row--steps studio-steps--${stat}`);
+    const valueOf = (): number => cur[stat];
+    const seg = segmented<number>({
+      options: opts.map((o, i) => ({ value: i, label: o.label, icon: o.icon })),
+      value: stepOf(stat, valueOf()) ?? -1,
+      ariaLabel: label,
+      onChange: (i) => {
+        cur = withStep(cur, stat, i as StepIndex);
+        refresh();
+      },
+    });
+    seg.classList.add("studio-steps");
+    refreshers.push(() => {
+      const exact = stepOf(stat, valueOf());
+      seg.setValue(exact ?? -1);
+      const near = exact === null ? nearestStep(stat, valueOf()) : -1;
+      seg.querySelectorAll<HTMLButtonElement>(".ui-seg__opt").forEach((b, i) => {
+        b.classList.toggle("is-near", i === near);
+        if (i === near) {
+          b.tabIndex = 0;
+          b.setAttribute("aria-description", tr("Close to your champion's own value", "قريب من قيمة بطلك"));
+        } else b.removeAttribute("aria-description");
+      });
+    });
+    r.appendChild(seg);
+  }
+  const SIZES: [string, string][] = [
+    ["Small", "صغير"],
+    ["Medium", "متوسط"],
+    ["Big", "كبير"],
+  ];
+  // How many: the picture draws the number (one figure, three, five), so a
+  // child who reads the picture and not the digit still sees 1, 3 or 5.
+  const COUNT_ICON: readonly IconName[] = ["person", "people-3", "people-5"];
+  steps("count", tr("How many", "كم واحدًا"), STUDIO_STEPS.count.map((n, i) => ({ label: fmtNum(n), icon: COUNT_ICON[i] })));
+  steps("hp", tr("Health", "الصحة"), SIZES.map(([en, ar]) => ({ label: tr(en, ar), icon: "heart" as IconName })));
+  steps("damage", tr("Damage", "الضرر"), SIZES.map(([en, ar]) => ({ label: tr(en, ar), icon: "sword" as IconName })));
+  steps("hitSpeed", tr("Hits", "الضربات"), [
+    { label: tr("Slow", "بطيئة"), icon: "turtle" },
+    { label: tr("Medium", "متوسطة"), icon: "boot" },
+    { label: tr("Fast", "سريعة"), icon: "rabbit" },
+  ]);
+
+  /** A drop-down's choices as big chips. */
+  function chips<T extends string | number>(label: string, cls: string, options: readonly { value: T; text: string; icon?: IconName }[], get: () => T, set: (v: T) => void): void {
+    const r = group(label, `studio-row--chips ${cls}`);
+    const seg = segmented<T>({
+      options: options.map((o) => ({ value: o.value, label: o.text, icon: o.icon })),
+      value: get(),
+      ariaLabel: label,
+      onChange: (v) => {
+        set(v);
+        refresh();
+      },
+    });
+    seg.classList.add("studio-chips");
+    refreshers.push(() => seg.setValue(get()));
+    r.appendChild(seg);
+  }
+
+  chips<number>(
     tr("Reach", "المدى"),
-    [
-      { value: 0.8, text: tr("Melee", "التحام") },
-      ...[3, 4, 5, 6, 7, 8].map((n) => ({ value: n, text: tr(`${n} tiles`, `${fmtNum(n)} بلاطات`) })),
-    ],
+    "studio-chips--reach",
+    REACH_CHOICES.map((n) =>
+      n <= 1
+        ? { value: n, text: tr("Close up", "قريب"), icon: "sword" as IconName }
+        : { value: n, text: tr(`${fmtNum(n)} tiles`, measureAr(n, "tile")), icon: "bow" as IconName },
+    ),
     () => cur.range,
     (v) => (cur.range = v),
   );
-  select<ChampionDef["speed"]>(
+  chips<ChampionDef["speed"]>(
     tr("Speed", "السرعة"),
-    [
-      { value: "slow", text: tr("Slow", "بطيء") },
-      { value: "medium", text: tr("Medium", "متوسط") },
-      { value: "fast", text: tr("Fast", "سريع") },
-    ],
+    "studio-chips--speed",
+    SPEED_CHOICES.map((v) => ({ value: v, text: tr(...SPEED_TEXT[v]), icon: PACE_ICON[v] })),
     () => cur.speed,
     (v) => (cur.speed = v),
   );
 
-  // Capabilities — each priced into the elixir cost.
-  const capsHead = document.createElement("div");
-  capsHead.className = "studio-section";
-  capsHead.textContent = tr("Capabilities (each adds to the price)", "القدرات (كل قدرة تزيد السعر)");
-  controls.appendChild(capsHead);
+  // Powers: each one priced into the Sparks cost.
+  heading(tr("Powers (each costs more Sparks)", "القدرات (كل قدرة تزيد الشرارات)"));
   const capsGrid = document.createElement("div");
   capsGrid.className = "studio-caps";
   controls.appendChild(capsGrid);
@@ -397,8 +468,8 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "studio-cap v2-toggle";
-    chip.innerHTML = `${icon(CAP_ICON[cap])}<span></span>`;
-    chip.querySelector("span")!.textContent = capText(cap);
+    chip.innerHTML = icon(CAP_ICON[cap]);
+    chip.appendChild(document.createElement("span")).textContent = capText(cap);
     chip.addEventListener("click", () => {
       if (chip.disabled) return;
       cur.abilities[cap] = !cur.abilities[cap];
@@ -415,14 +486,11 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
     capsGrid.appendChild(chip);
   }
 
-  // Appearance.
-  const lookHead = document.createElement("div");
-  lookHead.className = "studio-section";
-  lookHead.textContent = tr("Appearance (free — style is never priced)", "المظهر (مجاني — لا يؤثر في السعر)");
-  controls.appendChild(lookHead);
+  // Looks: free, never priced.
+  heading(tr("Look (free!)", "المظهر (مجاني!)"));
 
   function swatches(label: string, get: () => number, set: (v: number) => void): void {
-    const r = row(label);
+    const r = group(label);
     const rowEl = document.createElement("div");
     rowEl.className = "studio-swatches";
     for (const c of CHAMPION_PALETTE) {
@@ -447,54 +515,36 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
   swatches(tr("Outfit", "الزي"), () => cur.look.body, (v) => (cur.look.body = v));
   swatches(tr("Trim", "الزخرفة"), () => cur.look.trim, (v) => (cur.look.trim = v));
 
-  select<ChampionDef["look"]["headgear"]>(
+  chips<ChampionDef["look"]["headgear"]>(
     tr("Headgear", "غطاء الرأس"),
-    [
-      { value: "helmet", text: tr("Helmet", "خوذة") },
-      { value: "hood", text: tr("Hood", "قلنسوة") },
-      { value: "crown", text: tr("Crown", "تاج") },
-      { value: "horns", text: tr("Horns", "قرون") },
-      { value: "turban", text: tr("Turban", "عمامة") },
-      { value: "none", text: tr("None", "بدون") },
-    ],
+    "studio-chips--look",
+    HEADGEAR_CHOICES.map((v) => ({ value: v, text: tr(...HEADGEAR_TEXT[v]) })),
     () => cur.look.headgear,
     (v) => (cur.look.headgear = v),
   );
-  select<ChampionDef["look"]["weapon"]>(
+  chips<ChampionDef["look"]["weapon"]>(
     tr("Weapon", "السلاح"),
-    [
-      { value: "sword", text: tr("Sword", "سيف") },
-      { value: "axe", text: tr("Axe", "فأس") },
-      { value: "hammer", text: tr("Hammer", "مطرقة") },
-      { value: "spear", text: tr("Spear", "رمح") },
-      { value: "bow", text: tr("Bow", "قوس") },
-      { value: "staff", text: tr("Staff", "عصا") },
-      { value: "none", text: tr("Fists", "قبضات") },
-    ],
+    "studio-chips--look",
+    WEAPON_CHOICES.map((v) => ({ value: v, text: tr(...WEAPON_TEXT[v]) })),
     () => cur.look.weapon,
     (v) => (cur.look.weapon = v),
   );
-  select<ChampionDef["look"]["mood"]>(
+  chips<ChampionDef["look"]["mood"]>(
     tr("Face", "الوجه"),
-    [
-      { value: "brave", text: tr("Brave", "شجاع") },
-      { value: "angry", text: tr("Angry", "غاضب") },
-      { value: "cute", text: tr("Cute", "لطيف") },
-      { value: "wicked", text: tr("Wicked", "شرير") },
-      { value: "calm", text: tr("Calm", "هادئ") },
-    ],
+    "studio-chips--look",
+    FACE_CHOICES.map((v) => ({ value: v, text: tr(...FACE_TEXT[v]) })),
     () => cur.look.mood,
     (v) => (cur.look.mood = v),
   );
 
   {
-    const r = row(tr("Preview", "المعاينة"));
+    const r = group(tr("Preview", "المعاينة"));
     const b = document.createElement("button");
     b.type = "button";
     b.className = "studio-walk v2-chipbtn";
     const paint = (): void => {
-      b.innerHTML = `${icon(walking ? "pause" : "play")}<span></span>`;
-      b.querySelector("span")!.textContent = walking ? tr("Walking", "يمشي") : tr("Standing", "واقف");
+      b.innerHTML = icon(walking ? "pause" : "play");
+      b.appendChild(document.createElement("span")).textContent = walking ? tr("Walking", "يمشي") : tr("Standing", "واقف");
     };
     paint();
     b.addEventListener("click", (e) => {
@@ -540,6 +590,42 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
 
   refresh();
 }
+
+/** The look a preview shows (the bake key covers the cast; the rig also draws the face). */
+function previewLookKey(d: ChampionDef): string {
+  const l = d.look;
+  return `${l.body}:${l.trim}:${l.headgear}:${l.weapon}:${l.mood}:${d.count}:${d.range}`;
+}
+
+const SPEED_TEXT: Record<ChampionDef["speed"], [string, string]> = {
+  slow: ["Slow", "بطيء"],
+  medium: ["Medium", "متوسط"],
+  fast: ["Fast", "سريع"],
+};
+const HEADGEAR_TEXT: Record<Headgear, [string, string]> = {
+  helmet: ["Helmet", "خوذة"],
+  hood: ["Hood", "قلنسوة"],
+  crown: ["Crown", "تاج"],
+  horns: ["Horns", "قرون"],
+  turban: ["Turban", "عمامة"],
+  none: ["None", "بدون"],
+};
+const WEAPON_TEXT: Record<WeaponKind, [string, string]> = {
+  sword: ["Sword", "سيف"],
+  axe: ["Axe", "فأس"],
+  hammer: ["Hammer", "مطرقة"],
+  spear: ["Spear", "رمح"],
+  bow: ["Bow", "قوس"],
+  staff: ["Staff", "عصا"],
+  none: ["Fists", "قبضات"],
+};
+const FACE_TEXT: Record<FaceMood, [string, string]> = {
+  brave: ["Brave", "شجاع"],
+  angry: ["Angry", "غاضب"],
+  cute: ["Cute", "لطيف"],
+  wicked: ["Wicked", "شرير"],
+  calm: ["Calm", "هادئ"],
+};
 
 const CAP_ICON: Record<keyof ChampionDef["abilities"], IconName> = {
   flying: "wing",

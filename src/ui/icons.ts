@@ -6,12 +6,12 @@
 export type IconName =
   | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
   | "sound" | "mute" | "chest" | "calendar" | "shop" | "profile" | "events"
-  | "dice" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
+  | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
   | "elixir" | "check" | "lock" | "back" | "settings" | "share" | "copy"
   | "handshake" | "save" | "bolt" | "wrench" | "upgrade" | "flag" | "music"
-  | "sfx" | "wifi"
+  | "sfx" | "wifi" | "close"
   // Game glyphs
   | "crown-filled" | "crown-empty" | "skull" | "wing" | "snow" | "pause" | "info"
   // Profile crests (prefs.crest picks one)
@@ -25,11 +25,25 @@ export type IconName =
   // Placement: the verdict pip over the finger and the "lane opened" padlock
   | "place-yes" | "place-no" | "place-wait" | "unlock"
   // Card info stat pictures and the deck's pace (slow, medium, fast)
-  | "boot" | "bow" | "feet" | "turtle" | "rabbit";
+  | "boot" | "bow" | "feet" | "turtle" | "rabbit"
+  // Settings: the Left-handed switch (an open left hand)
+  | "hand"
+  // Champion Studio, How many: one figure, three, five (the picture draws the number)
+  | "person" | "people-3" | "people-5";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 const O = 'stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+
+/** One little figure: its head at (x, y), `s` its size (1: a "users" figure), `body` its shirt. */
+const fig = (x: number, y: number, s: number, body: string): string => {
+  const n = (v: number): number => Math.round(v * 100) / 100;
+  const w = n(6 * s);
+  return (
+    `<path ${O} fill="${body}" d="M${n(x - w)} ${n(y + 11.5 * s)}a${w} ${n(5.5 * s)} 0 0 1 ${n(2 * w)} 0z"/>` +
+    `<circle ${O} fill="#ffd9a8" cx="${x}" cy="${y}" r="${n(3.3 * s)}"/>`
+  );
+};
 
 /** Line glyphs: a dark under-stroke with a light stroke on top, so thin shapes keep the outline. */
 const line = (d: string, color = "#fff"): string =>
@@ -80,7 +94,9 @@ const PATHS: Record<IconName, string> = {
   shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
   events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
-  dice: `<rect ${O} fill="#f6f1e6" x="3" y="3" width="18" height="18" rx="4"/><g fill="#1a1030"><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></g>`,
+  // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.
+  // There is no dice picture anywhere: dice look like gambling.
+  shuffle: line("M3.5 7h3.5c4.5 0 6.5 10 11 10h2.5M3.5 17h3.5c4.5 0 6.5-10 11-10h2.5M18 4l3 3-3 3M18 14l3 3-3 3", "#7fd8ff"),
   puzzle: `<path ${O} fill="#3ee07a" d="M4 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H4z"/>`,
   hammer: `<path ${O} fill="#b87a2e" d="m11 10 2.2 2.2L5 20.4 2.8 18.2z"/><path ${O} fill="#9aa7b8" d="m10 4 5-1.5 6.5 6.5L20 14l-3-1-2 2-5-5 2-2z"/>`,
   book: `<path ${O} fill="#4f8cff" d="M4 4h9a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path ${O} fill="#e8413b" d="M20 4h-4v17a3 3 0 0 1 3-3h1z"/>`,
@@ -97,6 +113,8 @@ const PATHS: Record<IconName, string> = {
   check: line("m4.5 12.5 5 5 10-11", "#3ee07a"),
   lock: `${line("M8 10.5V7.5a4 4 0 0 1 8 0v3", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M12 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   back: line("M19 12H6m5-6-6 6 6 6"),
+  // Every sheet's big X (components.ts sheet): a bold cross, not a letter.
+  close: line("M6.5 6.5l11 11M17.5 6.5l-11 11"),
   settings: `<path ${O} fill="#9aa7b8" d="M19.4 10.1 22.1 10.3 22.1 13.7 19.4 13.9 18.5 15.9 20.3 17.9 17.9 20.3 15.9 18.5 13.9 19.4 13.7 22.1 10.3 22.1 10.1 19.4 8.1 18.5 6.1 20.3 3.7 17.9 5.5 15.9 4.6 13.9 1.9 13.7 1.9 10.3 4.6 10.1 5.5 8.1 3.7 6.1 6.1 3.7 8.1 5.5 10.1 4.6 10.3 1.9 13.7 1.9 13.9 4.6 15.9 5.5 17.9 3.7 20.3 6.1 18.5 8.1z"/><circle ${O} fill="#2d3b66" cx="12" cy="12" r="3.4"/>`,
   share: `${line("m7 12 10-5.5M7 12l10 5.5", "#dfe7f2")}<circle ${O} fill="#4f8cff" cx="6" cy="12" r="3"/><circle ${O} fill="#3ee07a" cx="18" cy="6" r="3"/><circle ${O} fill="#ffd23f" cx="18" cy="18" r="3"/>`,
   copy: `<rect ${O} fill="#9aa7b8" x="3.5" y="3" width="12" height="14" rx="2"/><rect ${O} fill="#dfe7f2" x="8.5" y="7" width="12" height="14" rx="2"/>`,
@@ -169,6 +187,14 @@ const PATHS: Record<IconName, string> = {
   feet: `<ellipse ${O} fill="#ffd9a8" cx="8" cy="15" rx="3" ry="4.6"/><ellipse ${O} fill="#ffd9a8" cx="16" cy="9.5" rx="3" ry="4.6"/><g fill="#ffd9a8" stroke="#1a1030" stroke-width="1"><circle cx="6.4" cy="9" r="1.1"/><circle cx="9.2" cy="8.8" r="1.1"/><circle cx="14.4" cy="3.6" r="1.1"/><circle cx="17.2" cy="3.4" r="1.1"/></g>`,
   // A slow deck: a turtle.
   turtle: `<ellipse ${O} fill="#8fd18f" cx="20" cy="15" rx="2.6" ry="2.2"/><path ${O} fill="#8fd18f" d="M5 17.5v3h3v-3zM14 17.5v3h3v-3z"/><path ${O} fill="#3ea35b" d="M2.5 17.5a8.5 8 0 0 1 17 0z"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M7 17.5l2-4.5h4l2 4.5M9 13l2-3.5 2 3.5"/><circle fill="#1a1030" cx="20.6" cy="14.4" r=".7"/>`,
+  // Left-handed (Settings): an open left hand, its thumb on the right as you look at it.
+  hand: `<path ${O} fill="#ffd9a8" d="M6 12.5V6.2a1.5 1.5 0 0 1 3 0v4.3V4.4a1.5 1.5 0 0 1 3 0v6.1V5.2a1.5 1.5 0 0 1 3 0v6.6l1.9-2.4a1.6 1.6 0 0 1 2.5 2l-3.6 5.4A6.5 6.5 0 0 1 10.6 21H10a4 4 0 0 1-4-4z"/>`,
+  // Champion Studio, How many: the number of figures is the number (1, 3, 5).
+  person: fig(12, 7.4, 1.15, "#e8413b"),
+  "people-3": fig(6.4, 6.8, 0.8, "#4f8cff") + fig(17.6, 6.8, 0.8, "#3ea35b") + fig(12, 10.4, 0.95, "#e8413b"),
+  "people-5":
+    fig(8, 4.8, 0.62, "#4f8cff") + fig(16, 4.8, 0.62, "#3ea35b") +
+    fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
   // A fast deck: a running rabbit.
   rabbit: `<path ${O} fill="#f6f1e6" d="M13.5 9.5c-.8-3-.2-6 1-6.5s1.5 2.5 1.3 6.3"/><path ${O} fill="#f6f1e6" d="M16 9.6c.3-3.2 1.4-5.6 2.6-5.6s1.2 3-.4 6"/><ellipse ${O} fill="#f6f1e6" cx="10" cy="15.5" rx="7" ry="4.5"/><circle ${O} fill="#f6f1e6" cx="16.5" cy="11.5" r="3.6"/><circle fill="#1a1030" cx="17.6" cy="11" r=".8"/><circle ${O} fill="#ffc2d6" cx="3.4" cy="14" r="1.6"/><path ${O} fill="#f6f1e6" d="M6 18.5 3.5 21h4l1.5-2zM13 19l1 2h3.5l-1.5-2.5z"/>${line("M1.5 9.5h4M1 12h3", "#8fd8ff")}`,
 };

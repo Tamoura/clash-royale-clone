@@ -5,8 +5,10 @@
  * --gutter-w, --gap-w and --hand-cols for the CSS (styles/hud.css), --band
  * (tall: the measured scoreboard band), and the matching frame for the
  * camera. Menus and the
- * home diorama keep their phone-width column (no data-layout at all, and
- * the tray falls back to the stylesheet's own sizes).
+ * home diorama keep their phone-width column on a phone (no data-layout at
+ * all, and the tray falls back to the stylesheet's own sizes); on a tablet
+ * they use the whole window (styles/tablet.css, which keys its menu-only
+ * rules on that same missing data-layout).
  *
  * Tall mode measures the scoreboard band floating over the top of the
  * board and frames the board under it (a little below the middle of what

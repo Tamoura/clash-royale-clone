@@ -19,10 +19,11 @@ import { makeCardCanvas } from "../cardFrame";
 import { cardRefRow } from "../cardRefs";
 import { badge, button, progressBar, toast } from "../components";
 import { countAr, fmtNum, measureAr, sparks } from "../i18n";
-import { icon } from "../icons";
+import { icon, type IconName } from "../icons";
 import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
 import { reducedMotion } from "../prefs";
-import { STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
+import { RARITY_LINE, rarityPips } from "../rarityPips";
+import { PACE_ICON, STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
 
@@ -150,6 +151,57 @@ export function cardInfoTraits(lines: readonly string[]): string[] {
     .filter(Boolean);
 }
 
+/** One picture line of a card that has no numbers of its own. */
+export interface HowLine {
+  icon: IconName;
+  text: string;
+}
+
+/**
+ * Mirror copies another card, so it has no health, damage or area of its
+ * own: its info says what it does in three picture lines instead of stat
+ * bars (battle.ts effectiveCard: the last card you played, not a Mirror,
+ * at that card's cost + 1; nothing to copy before your first card).
+ * null for every other card.
+ */
+export function howItWorks(id: CardId, tr: (en: string, ar: string) => string): HowLine[] | null {
+  if (id !== "mirror") return null;
+  return [
+    { icon: "copy", text: tr("Copies the last card you played.", "تنسخ آخر بطاقة لعبتها.") },
+    { icon: "elixir", text: tr("Costs that card's Sparks, plus 1.", "تكلّف شرارات تلك البطاقة وشرارةً إضافية.") },
+    { icon: "hourglass", text: tr("Play another card first.", "العب بطاقة أخرى أولًا.") },
+  ];
+}
+
+/**
+ * Who a card's "Hits" row names. Rage and Heal hit nobody: they help your
+ * own troops in their circle (cards.ts rageSeconds, heal), so their row says
+ * that instead of "Everything in the area".
+ */
+export function targetsRow(id: CardId, a: CardLevelStats, tr: (en: string, ar: string) => string): { label: string; words: string; icons: readonly IconName[] } {
+  const card = getCard(id);
+  if (card.kind === "spell" && a.damage === null && (card.heal > 0 || card.rageSeconds > 0)) {
+    return { label: tr("Helps", "يساعد"), words: tr("Your troops in the area", "جنودك في المنطقة"), icons: ["users"] };
+  }
+  return { label: tr("Hits", "يضرب"), words: tr(...TARGET_WORD[a.targets]), icons: TARGET_ICONS[a.targets] };
+}
+
+/** The picture lines block (howItWorks). */
+function howBlock(lines: HowLine[]): HTMLElement {
+  const list = document.createElement("ul");
+  list.className = "v2-ci-how";
+  for (const l of lines) {
+    const li = document.createElement("li");
+    li.innerHTML = icon(l.icon);
+    const t = document.createElement("span");
+    t.dir = "auto";
+    t.textContent = l.text;
+    li.appendChild(t);
+    list.appendChild(li);
+  }
+  return list;
+}
+
 /** The five-step bar: `step` lit segments of STAT_STEPS. */
 function statBar(step: number, spoken: string): HTMLElement {
   const bar = document.createElement("span");
@@ -183,7 +235,9 @@ function statGrid(ctx: AppCtx, id: CardId, a: CardLevelStats, b: CardLevelStats 
     const num = document.createElement("span");
     num.className = "v2-ci-stat__num";
     num.dir = "auto";
-    num.textContent = c.value;
+    // Speed also gets its picture: a turtle, a boot or a rabbit (the deck pace's).
+    if (c.key === "speed" && a.speed) num.insertAdjacentHTML("beforeend", icon(PACE_ICON[a.speed], "v2-ci-pace"));
+    num.append(c.value);
     if (c.up) {
       const up = document.createElement("b");
       up.className = "is-up";
@@ -201,6 +255,7 @@ function statGrid(ctx: AppCtx, id: CardId, a: CardLevelStats, b: CardLevelStats 
   // Who it hits: small pictures (feet for ground, a wing for air, a tower
   // for buildings), with the words beside them.
   if (!(a.kind !== "spell" && a.damage === null)) {
+    const row = targetsRow(id, a, tr);
     const cell = document.createElement("div");
     cell.className = "v2-ci-stat v2-ci-stat--targets";
     cell.dataset.stat = "targets";
@@ -208,15 +263,15 @@ function statGrid(ctx: AppCtx, id: CardId, a: CardLevelStats, b: CardLevelStats 
     head.className = "v2-ci-stat__head";
     head.innerHTML = icon("target");
     const label = document.createElement("span");
-    label.textContent = tr("Hits", "يضرب");
+    label.textContent = row.label;
     head.appendChild(label);
     const pics = document.createElement("span");
     pics.className = "v2-ci-targets";
     pics.setAttribute("aria-hidden", "true");
-    pics.innerHTML = TARGET_ICONS[a.targets].map((n) => icon(n)).join("");
+    pics.innerHTML = row.icons.map((n) => icon(n)).join("");
     const num = document.createElement("span");
     num.className = "v2-ci-stat__num";
-    num.textContent = tr(...TARGET_WORD[a.targets]);
+    num.textContent = row.words;
     cell.append(head, pics, num);
     grid.appendChild(cell);
   }
@@ -336,6 +391,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     const art = document.createElement("div");
     art.className = `v2-ci-art rarity-${card.rarity}` + (p.owned ? "" : " is-locked");
     art.appendChild(cardTileCanvas(id));
+    art.appendChild(rarityPips(card.rarity));
     const cost = document.createElement("span");
     cost.className = "v2-cost";
     cost.textContent = fmtNum(card.cost);
@@ -353,6 +409,12 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     const kind = card.kind === "spell" ? tr("Spell", "حيلة") : card.kind === "building" ? tr("Building", "مبنى") : tr("Troop", "وحدة");
     tags.appendChild(badge(kind));
     meta.appendChild(tags);
+    // What the rarity means: special, never stronger (rarityPips.ts).
+    const rl = document.createElement("p");
+    rl.className = "v2-ci-rarity-line";
+    rl.dir = "auto";
+    rl.textContent = tr(...RARITY_LINE[card.rarity]);
+    meta.appendChild(rl);
     const lvl = document.createElement("div");
     lvl.className = "v2-ci-level";
     lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تُعثر عليها بعد");
@@ -392,7 +454,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
           label,
           ids,
           cls: `v2-ci-refs ${cls}`,
-          canvas: (ref) => makeCardCanvas(ref, { style: "tile", size: 64 }),
+          canvas: (ref) => makeCardCanvas(ref, { style: "tile", size: 64, pips: true }),
           onTap: openRef,
           tapLabel: (name) => tr(`${name}: open card`, `${name}: افتح البطاقة`),
         });
@@ -407,7 +469,9 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     // exact number small underneath, and what the next level adds.
     const now = cardStatsAtLevel(id, p.level);
     const next = p.owned && p.need !== null ? cardStatsAtLevel(id, p.level + 1) : null;
-    content.appendChild(statGrid(ctx, id, now, next));
+    // Mirror has no numbers of its own: picture lines say what it does.
+    const how = howItWorks(id, tr);
+    content.appendChild(how ? howBlock(how) : statGrid(ctx, id, now, next));
     if (now.count > 1) {
       const count = document.createElement("p");
       count.className = "v2-ci-count";
@@ -457,15 +521,17 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         const price = missing * shardGoldPrice(card.rarity);
         const hint = document.createElement("p");
         hint.className = "v2-ci-hint";
+        // One shard, or more: "1 more shard ... craft it", "3 more shards ... craft them".
+        const one = missing === 1;
         hint.textContent = tr(
-          `${fmtNum(missing)} more shards needed. Win chests, or craft them with gold.`,
+          `${fmtNum(missing)} more ${one ? "shard" : "shards"} needed. Win chests, or craft ${one ? "it" : "them"} with gold.`,
           `ما زالت تنقصك ${countAr(missing, "shard")}. اربح الصناديق أو اصنعها بالذهب.`,
         );
         actions.appendChild(hint);
         const c = button({
           variant: "secondary",
           icon: "hammer",
-          label: tr(`Craft ${fmtNum(missing)} shards (${fmtNum(price)} gold)`, `اصنع ${countAr(missing, "shard", "acc")} (${fmtNum(price)} ذهب)`),
+          label: tr(`Craft ${fmtNum(missing)} ${one ? "shard" : "shards"} (${fmtNum(price)} gold)`, `اصنع ${countAr(missing, "shard", "acc")} (${fmtNum(price)} ذهب)`),
           onClick: () => void craft(missing),
         });
         c.disabled = ctx.meta.profile.gold < price;
@@ -519,6 +585,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
           const art = document.createElement("div");
           art.className = "v2-tile-art";
           art.appendChild(cardTileCanvas(other));
+          art.appendChild(rarityPips(getCard(other).rarity));
           b.append(art, tileName(other));
           b.addEventListener("click", () => useCard(other));
           grid.appendChild(b);

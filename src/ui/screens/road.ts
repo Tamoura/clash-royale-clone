@@ -165,7 +165,7 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
     waiting.length > 0
       ? tr(`${waiting.length} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`, `${fmtNum(waiting.length)} مكافأة بانتظارك. اضغط استلم!`)
       : next
-        ? tr(`Win battles to reach ${next.at} trophies for the next reward.`, `انتصر لتبلغ ${countAr(next.at, "trophy", "acc")} وتنال المكافأة التالية.`)
+        ? tr(`Win battles to reach ${fmtNum(next.at)} trophies for the next reward.`, `انتصر لتبلغ ${countAr(next.at, "trophy", "acc")} وتنال المكافأة التالية.`)
         : tr("You reached the end of the trail. Legend!", "بلغت قمة السلّم. أسطورة!");
   screen.appendChild(intro);
 

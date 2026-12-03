@@ -98,7 +98,7 @@ export function pickSwapOut(incoming: CardId, deck: readonly CardId[]): Promise<
         "aria-label",
         tr(`Swap out ${cardName} (${sparksEn(card.cost)})`, `أخرج ${cardName} (${sparksAr(card.cost)})`),
       );
-      b.appendChild(makeCardCanvas(id, { style: "tile", size: 96 }));
+      b.appendChild(makeCardCanvas(id, { style: "tile", size: 96, pips: true }));
       const label = document.createElement("span");
       label.className = "rw-swap__name";
       label.textContent = cardName;

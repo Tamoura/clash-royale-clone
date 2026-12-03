@@ -35,7 +35,8 @@ body {
   display: flex;
   flex-direction: column;
   /* Menus keep a phone-width column (never under 420px, so landscape phones
-     get a usable one); battles fill the screen (see below). */
+     get a usable one); battles fill the screen (see below), and so do the
+     menus on a tablet (styles/tablet.css). */
   width: min(100vw, max(52vh, 420px));
   margin: 0 auto;
 }
@@ -1223,7 +1224,7 @@ button.card.ready-pop {
   animation: none;
 }
 #deckpicker .battle-btn.join {
-  font-size: calc(18px * var(--text-scale));
+  font-size: calc(18px * var(--text-scale-menu));
   padding: 8px 24px;
   animation: none;
 }
@@ -1293,7 +1294,7 @@ button.card.ready-pop {
   box-shadow: var(--cr-panel-shadow);
 }
 #deckpicker .home-arena-name {
-  font-size: calc(clamp(18px, 4.5vw, 24px) * var(--text-scale));
+  font-size: calc(clamp(18px, 4.5vw, 24px) * var(--text-scale-menu));
   font-weight: bold;
   color: var(--cr-text-gold);
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
@@ -1657,7 +1658,7 @@ button.card.ready-pop {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(22px * var(--text-scale));
+  font-size: calc(22px * var(--text-scale-menu));
   font-weight: bold;
   color: #fff;
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);

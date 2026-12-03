@@ -1265,6 +1265,13 @@ function buildSkeleton(): TroopRig {
   skull.add(sphere(0.09, 0x1f2430, 0.11, 0.04, 0.24));
   skull.add(box(0.16, 0.07, 0.1, BONEDK, 0, -0.22, 0.12)); // jaw
   for (const s of [-1, 1]) skull.add(box(0.03, 0.06, 0.03, 0xffffff, s * 0.05, -0.18, 0.22)); // goofy teeth
+  // Swarm rule (cast/rules.ts): a team hood tipped back over the skull, clear of the sockets, so a packed swarm reads by side.
+  const hood = new THREE.Mesh(
+    cachedGeo("skull-hood", () => new THREE.SphereGeometry(0.32, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.45).rotateX(-0.35)),
+    toon(BONEDK),
+  );
+  hood.name = "skull-hood";
+  skull.add(teamPart(hood));
 
   const offArm = new THREE.Group();
   offArm.position.set(-0.16, 0.42, 0);

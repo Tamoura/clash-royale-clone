@@ -1,0 +1,287 @@
+/* ============================================================
+   Card rarity (S09), imported by src/ui/cardFrame.ts.
+
+   Rarity reads without colour: every card picture carries 1 to 4 gems
+   (src/ui/rarityPips.ts) in its bottom end corner, and the special
+   rarities get frames of our own, drawn here:
+   - Classic: a kite-tail ribbon, diagonal bands like a kite's tail.
+   - Golden Age: a zellige tile border, small two-tone diamonds. No
+     script, no crescents.
+   Common cards keep a plain grey frame. Rare is copper (well apart from
+   the legendary gold, also for colour-blind eyes), epic purple and
+   legendary gold.
+
+   Every frame is still paint: a gradient under a transparent border, with
+   no animation, filter or mask, so it costs nothing after it is drawn.
+   The old turning rainbow ring is gone. A legendary keeps one soft sweep
+   of light in menus (never in the battle hand), off with reduced motion
+   and on the lowest graphics level (:root[data-gfx="low"], set from the
+   battle's graphics level in main.ts). On that level the battle hand's
+   frames are plain too.
+   ============================================================ */
+
+/* ── The frame patterns, per edition ──
+   Each token is a whole background layer (image, then position / size),
+   painted under a transparent border: `var(--frame-x) border-box`. */
+:root {
+  --frame-rare: repeating-linear-gradient(135deg, #df5320 0 6px, #ffb48f 6px 8px) 0 0 / auto;
+  --frame-epic: repeating-linear-gradient(135deg, #b950e8 0 5px, #ecc4ff 5px 7px) 0 0 / auto;
+  --frame-legendary: repeating-linear-gradient(
+      135deg,
+      #ffd54a 0 5px,
+      #fff6cc 5px 7px,
+      #ffd54a 7px 12px,
+      #5cc8ff 12px 14px
+    )
+    0 0 / auto;
+  /* The battle hand's legendary: the same ribbon, a little finer. */
+  --frame-legendary-hand: repeating-linear-gradient(
+      135deg,
+      #ffd54a 0 4px,
+      #fff6cc 4px 6px,
+      #ffd54a 6px 10px,
+      #5cc8ff 10px 12px
+    )
+    0 0 / auto;
+}
+:root[data-edition="arabic"] {
+  --frame-rare: repeating-conic-gradient(from 45deg, #df5320 0 25%, #f6dcc0 0 50%) 0 0 / 7px 7px;
+  --frame-epic: repeating-conic-gradient(from 45deg, #b950e8 0 25%, #1fc2b8 0 50%) 0 0 / 7px 7px;
+  --frame-legendary: repeating-conic-gradient(from 45deg, #f2c649 0 25%, #1f8fd7 0 50%) 0 0 / 8px 8px;
+  --frame-legendary-hand: repeating-conic-gradient(from 45deg, #f2c649 0 25%, #1f8fd7 0 50%) 0 0 / 7px 7px;
+}
+
+/* ── The gems ── */
+.rarity-pips {
+  position: absolute;
+  z-index: 2;
+  bottom: 3px;
+  inset-inline-end: 3px;
+  display: block;
+  line-height: 0;
+  pointer-events: none;
+  color: var(--cr-rarity-common);
+}
+.rarity-pips svg {
+  display: block;
+  width: auto;
+  height: var(--pip-h, 11px);
+}
+.rarity-pips--rare { color: var(--cr-rarity-rare); }
+.rarity-pips--epic { color: var(--cr-rarity-epic); }
+.rarity-pips--legendary { color: var(--cr-rarity-legendary); }
+
+/* Tiles: the gems grow a little with the tile (it is a size container),
+   never under 10 px tall (a gem about 8 px). */
+.v2-tile-art .rarity-pips { --pip-h: clamp(10px, 15cqi, 13px); }
+.v2-tile--mini .v2-tile-art .rarity-pips { --pip-h: 10px; bottom: 2px; inset-inline-end: 2px; }
+.v2-ci-art .rarity-pips { --pip-h: 15px; bottom: 4px; inset-inline-end: 4px; }
+/* A locked tile's "In chests" / trophies line moves up off the gems. */
+.v2-tile.is-locked .v2-tile-lock { bottom: calc(clamp(10px, 15cqi, 13px) + 5px); }
+/* Not found yet: the gems are there, dimmed with the rest of the tile. */
+.v2-tile.is-locked .rarity-pips,
+.v2-ci-art.is-locked .rarity-pips { opacity: 0.7; }
+/* In the deck builder a chosen tile's art fades; its gems fade with it. */
+.v2-tile.is-chosen .rarity-pips { opacity: 0.65; }
+
+/* ── Frames: menus (collection, deck, deck builder, draft, card info) ── */
+.v2-tile.rarity-rare:not(.is-locked),
+.v2-ci-art.rarity-rare {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    var(--frame-rare) border-box;
+}
+.v2-tile.rarity-epic:not(.is-locked),
+.v2-ci-art.rarity-epic {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    var(--frame-epic) border-box;
+}
+.v2-tile.rarity-legendary,
+.v2-ci-art.rarity-legendary {
+  --rarity: var(--cr-rarity-legendary);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    var(--frame-legendary) border-box;
+}
+.v2-ci-art.rarity-legendary:not(.is-locked) {
+  box-shadow: 0 0 14px var(--cr-legendary-glow), 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+/* Locked (not found yet): a legendary shows its frame, dimmed and still. */
+.v2-tile.rarity-legendary.is-locked,
+.v2-ci-art.rarity-legendary.is-locked {
+  background:
+    linear-gradient(var(--surface-1), var(--surface-1)) padding-box,
+    var(--frame-legendary) border-box;
+  opacity: 0.85;
+}
+
+/* Card info: the "Legendary" badge, gold with a lighter middle. */
+.ui-badge.v2-rarity--legendary {
+  background: linear-gradient(90deg, var(--cr-rarity-legendary), color-mix(in srgb, var(--cr-rarity-legendary) 55%, #fff), var(--cr-rarity-legendary));
+  color: #1a1030;
+  box-shadow: 0 0 10px var(--cr-legendary-glow);
+}
+
+/* ── Frames: chest reveal card, its summary, the pass picker, the deck swap ── */
+.rw-card--rare .rw-card__front,
+.rw-card--epic .rw-card__front,
+.rw-card--legendary .rw-card__front {
+  border: 4px solid transparent;
+  padding: 4px 4px 2px;
+  box-shadow: var(--elev-3);
+}
+.rw-card--rare .rw-card__front {
+  background:
+    linear-gradient(180deg, var(--surface-2), var(--surface-1)) padding-box,
+    var(--frame-rare) border-box;
+}
+.rw-card--epic .rw-card__front {
+  background:
+    linear-gradient(180deg, var(--surface-2), var(--surface-1)) padding-box,
+    var(--frame-epic) border-box;
+}
+.rw-card--legendary .rw-card__front {
+  --rw-rarity: var(--cr-rarity-legendary);
+  background:
+    linear-gradient(180deg, var(--surface-2), var(--surface-1)) padding-box,
+    var(--frame-legendary) border-box;
+}
+.rw-card--legendary .rw-card__rarity {
+  background: linear-gradient(90deg, var(--cr-rarity-legendary), color-mix(in srgb, var(--cr-rarity-legendary) 50%, #fff), var(--cr-rarity-legendary));
+}
+.rw-card--legendary.is-flipped {
+  filter: drop-shadow(0 0 30px var(--cr-legendary-glow)) drop-shadow(0 0 12px var(--cr-rarity-legendary));
+}
+
+.rw-summary__cell--rare,
+.rw-summary__cell--epic,
+.rw-summary__cell--legendary,
+.rw-pick__card--rare,
+.rw-pick__card--epic,
+.rw-pick__card--legendary,
+.rw-swap__card.rarity-rare,
+.rw-swap__card.rarity-epic,
+.rw-swap__card.rarity-legendary {
+  position: relative;
+  border: 2px solid transparent;
+  box-shadow: none;
+}
+.rw-summary__cell--legendary,
+.rw-pick__card--legendary {
+  --rw-rarity: var(--cr-rarity-legendary);
+  overflow: hidden;
+  box-shadow: 0 0 10px var(--cr-legendary-glow);
+}
+.rw-summary__cell--rare,
+.rw-swap__card.rarity-rare {
+  background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, var(--frame-rare) border-box;
+}
+.rw-summary__cell--epic,
+.rw-swap__card.rarity-epic {
+  background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, var(--frame-epic) border-box;
+}
+.rw-summary__cell--legendary,
+.rw-swap__card.rarity-legendary {
+  background: linear-gradient(var(--surface-1), var(--surface-1)) padding-box, var(--frame-legendary) border-box;
+}
+.rw-pick__card--rare {
+  background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--frame-rare) border-box;
+}
+.rw-pick__card--epic {
+  background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--frame-epic) border-box;
+}
+.rw-pick__card--legendary {
+  background: linear-gradient(var(--surface-2), var(--surface-2)) padding-box, var(--frame-legendary) border-box;
+}
+
+/* ── The sweep of light on a legendary (menus only) ── */
+@keyframes crLegShine {
+  0%, 58% { transform: translateX(-130%) skewX(-12deg); }
+  86%, 100% { transform: translateX(130%) skewX(-12deg); }
+}
+.v2-tile.rarity-legendary:not(.is-locked)::after,
+.v2-ci-art.rarity-legendary:not(.is-locked)::after,
+.rw-card--legendary .rw-card__front::after,
+.rw-summary__cell--legendary::after,
+.rw-pick__card--legendary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 36%, var(--cr-legendary-shine) 50%, transparent 64%);
+  transform: translateX(-130%) skewX(-12deg);
+  animation: crLegShine 3.8s ease-in-out infinite;
+}
+
+/* ── Battle hand: every card's gems, and a still ribbon or tile border on
+   a legendary (the v2 hand's art covers the button, so the frame is its
+   border). ── */
+/* The column stands on the card's side frame, set into it like jewels, so
+   even a 44 px card keeps 3 px between it and the cost droplet. */
+#hud.v2 button.card .rarity-pips {
+  --pip-h: auto;
+  bottom: 3px;
+  right: -2px;
+  left: auto;
+  z-index: 3;
+}
+#hud.v2 button.card .rarity-pips svg {
+  /* An eighth of the card's width: 8 px on a 390 phone's 63 px card (a
+     gem 6 x 9 px), never under 6 px, 10 px on the side panels' big cards.
+     Four gems stand 42 px tall there, under the level chip. */
+  width: clamp(6px, calc(var(--cw, 64px) * 0.12), 10px);
+  height: auto;
+}
+:root[data-edition="arabic"] #hud.v2 button.card .rarity-pips {
+  right: auto;
+  left: -2px;
+}
+#hud.v2 button.card[data-rarity="legendary"]:not(.selected):not(.dragging) {
+  border-color: transparent;
+  background:
+    linear-gradient(#0d1426, #0d1426) padding-box,
+    var(--frame-legendary-hand) border-box;
+  box-shadow: 0 0 8px var(--cr-legendary-glow);
+}
+button.card[data-rarity="legendary"]:not(.selected):not(.dragging) {
+  box-shadow:
+    var(--cr-card-shadow),
+    inset 0 0 0 1.5px var(--cr-rarity-legendary),
+    0 0 9px var(--cr-legendary-glow);
+}
+/* Lowest graphics level: a plain gold border, no glow. */
+:root[data-gfx="low"] #hud.v2 button.card[data-rarity="legendary"]:not(.selected):not(.dragging) {
+  border-color: var(--cr-rarity-legendary);
+  background: #0d1426;
+  box-shadow: none;
+}
+
+/* ── Calm: no sweep (reduced motion, and the lowest graphics level) ── */
+.v2-calm .rarity-legendary::after,
+.is-calm .rw-card--legendary .rw-card__front::after,
+.is-calm .rw-summary__cell--legendary::after,
+.is-calm .rw-pick__card--legendary::after,
+.v2-calm .rw-pick__card--legendary::after,
+:root[data-reduce-motion] .rarity-legendary::after,
+:root[data-reduce-motion] .rw-card--legendary .rw-card__front::after,
+:root[data-reduce-motion] .rw-summary__cell--legendary::after,
+:root[data-reduce-motion] .rw-pick__card--legendary::after,
+:root[data-gfx="low"] .rarity-legendary::after,
+:root[data-gfx="low"] .rw-card--legendary .rw-card__front::after,
+:root[data-gfx="low"] .rw-summary__cell--legendary::after,
+:root[data-gfx="low"] .rw-pick__card--legendary::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rarity-legendary::after,
+  .rw-card--legendary .rw-card__front::after,
+  .rw-summary__cell--legendary::after,
+  .rw-pick__card--legendary::after {
+    display: none;
+  }
+}

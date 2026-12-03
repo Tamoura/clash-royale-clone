@@ -225,7 +225,7 @@
   padding: var(--sp-1);
   padding-inline-end: var(--sp-1);
   border: 2px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--r-pill);
+  border-radius: 24px;
   background: rgba(4, 10, 32, 0.5);
   color: var(--on-surface);
   font: inherit;
@@ -247,8 +247,19 @@
   white-space: nowrap;
 }
 .v2-setup-chip span { overflow: hidden; text-overflow: ellipsis; }
+/* The chips wrap to a second line rather than hide a label (round 5:
+   "Tower: Princess", "King: Royal Rally" are words, not bare pictures). */
+.v2-setup-chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.v2-setup-chips .v2-setup-chip { max-width: 100%; }
 .v2-setup-chip .ui-icon { width: 18px; height: 18px; }
 .v2-setup-more {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -258,7 +269,6 @@
   background: var(--accent);
 }
 .v2-setup-more .ui-icon { width: 22px; height: 22px; }
-.v2-setup-chip.is-icon { padding: 6px 8px; }
 .v2-setup-more { position: relative; }
 .v2-setup-more.has-new::after {
   content: "";
@@ -510,7 +520,7 @@
 .v2-tile:active { transform: scale(0.95); }
 .v2-tile.rarity-rare { --rarity: var(--cr-rarity-rare); }
 .v2-tile.rarity-epic { --rarity: var(--cr-rarity-epic); }
-.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* ring + shimmer: styles/legendary.css */
+.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* frames and gems: styles/rarity.css */
 .v2-tile-art { position: relative; aspect-ratio: 1; }
 .v2-tile canvas {
   display: block;
@@ -1098,6 +1108,23 @@
 .v2-draft-steps i.is-done { background: var(--success); }
 .v2-draft-steps i.is-now { background: var(--accent); }
 .v2-draft-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+/* "Your deck" after the last pick: eight big pictures, four a row from a
+   390 px phone up (three on the narrowest), wider on tablets. */
+.v2-draft-deck .v2-hint { margin: 0 0 var(--sp-2); }
+.v2-draft-deck__grid { gap: var(--sp-3); max-width: 640px; margin-inline: auto; }
+/* Short phones: the line goes and the rows close up, so the cards keep the
+   room above Go!. */
+@media (max-height: 700px) {
+  .v2-draft-deck .v2-hint { display: none; }
+  .v2-draft-deck__grid { gap: var(--sp-2); }
+}
+/* tileFit.ts (draft.ts fitDeckArt): on a short phone the pictures get
+   shorter (--tile-art, their height over their width) until all eight
+   cards sit above Go!, two-line names and all. A shorter picture keeps its
+   middle and the top of a head. Square wherever there is room. */
+.v2-draft-deck .v2-tile-art { aspect-ratio: 1 / var(--tile-art, 1); min-height: 0; overflow: hidden; }
+.v2-draft-deck .v2-tile-art canvas { object-fit: cover; object-position: 50% 30%; }
+.v2-draft-go { font-size: var(--fs-xl); }
 
 /* ── Character Studio (touch targets) ────────────────────── */
 .v2-studio .studio-wrap { width: 100%; }
@@ -1181,6 +1208,83 @@
   box-shadow: 0 0 0 3px var(--surface-0), 0 0 0 5px var(--accent);
 }
 .v2-studio .studio-delete { align-self: center; color: var(--danger); }
+/* Studio as picture choices (S29, studio.ts). A row of choices puts its
+   title above the choices, full width. */
+.v2-studio .studio-row--choices {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+}
+.v2-studio .studio-row--choices > .studio-row__label { min-width: 0; width: auto; text-align: start; }
+.v2-studio .studio-section {
+  margin-top: var(--sp-3);
+  color: var(--accent);
+  font-family: var(--cr-font);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+/* Presets as picture cards: a big picture on its own colour, the name under it. */
+.v2-studio .studio-preset-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.v2-studio .studio-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 92px;
+  padding: var(--sp-2) 4px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--on-surface);
+  font: inherit;
+  font-family: var(--cr-font);
+  font-size: var(--fs-sm);
+  line-height: 1.15;
+  cursor: pointer;
+  box-shadow: var(--elev-1);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.v2-studio .studio-preset:active { transform: scale(0.96); }
+.v2-studio .studio-preset__pic {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #5a7bd8, #2c3e8a);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+}
+.v2-studio .studio-preset--sniper .studio-preset__pic { background: linear-gradient(160deg, #2fae8f, #136455); }
+.v2-studio .studio-preset--swarm .studio-preset__pic { background: linear-gradient(160deg, #e0904a, #8a4a1c); }
+.v2-studio .studio-preset--surprise .studio-preset__pic { background: linear-gradient(160deg, #b77be8, #5b2a8c); }
+.v2-studio .studio-preset__pic .ui-icon { width: 34px; height: 34px; }
+.v2-studio .studio-preset__name { overflow-wrap: anywhere; text-align: center; }
+/* Three picture steps: the picture grows from small to big. */
+.v2-studio .studio-steps .ui-seg__opt {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+  font-size: var(--fs-sm);
+}
+.v2-studio .studio-steps .ui-seg__opt .ui-icon { width: 26px; height: 26px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(1) .ui-icon { width: 16px; height: 16px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(2) .ui-icon { width: 24px; height: 24px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(3) .ui-icon { width: 34px; height: 34px; }
+/* How many: one size for all three; the number of figures is the number. */
+.v2-studio .studio-steps--count .ui-seg__opt .ui-icon { width: 40px; height: 40px; }
+/* An older champion's value between two steps: the nearest step is outlined, not chosen. */
+.v2-studio .ui-seg__opt.is-near { outline: 2px dashed var(--accent); outline-offset: -4px; color: var(--on-surface); }
+/* Drop-downs as big chips that wrap. */
+.v2-studio .studio-chips .ui-seg__group { flex-wrap: wrap; }
+.v2-studio .studio-chips .ui-seg__opt { flex: 1 1 auto; min-height: 48px; padding-inline: var(--sp-3); }
+.v2-studio .studio-chips .ui-seg__opt .ui-icon { width: 22px; height: 22px; }
+.v2-studio .studio-steps .ui-seg__blurb,
+.v2-studio .studio-chips .ui-seg__blurb { display: none; }
+
 
 /* Range inputs: 28px thumbs on a 44px hit area */
 .v2-range {
@@ -1245,6 +1349,14 @@
 
 /* Battle setup */
 .v2-setup { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* Start stays in reach at the foot of the sheet while the choices scroll. */
+.v2-setup-start {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  margin-top: var(--sp-2);
+  box-shadow: 0 -10px 16px var(--surface-1), var(--elev-2);
+}
 .v2-setup-group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .v2-setup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .v2-setup-head h3 {
@@ -1320,6 +1432,8 @@
 .v2-rarity--epic { background: var(--cr-rarity-epic); color: #fff; }
 .v2-rarity--legendary { background: var(--cr-rarity-legendary); color: #1a1030; }
 .v2-ci-level { font-size: var(--fs-lg); line-height: var(--lh-lg); text-shadow: var(--cr-outline); }
+/* What the rarity means ("Special: found less often."), under the badges. */
+.v2-ci-rarity-line { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--on-surface-dim); }
 /* Card info stats as pictures (screens/cardInfo.ts statGrid): a picture
    and a word, a five-step bar against cards of the same kind, and the
    exact number small underneath. Two per row on phones. */
@@ -1367,6 +1481,28 @@
   font-variant-numeric: tabular-nums;
 }
 .v2-ci-stat__num .is-up { color: #7ee2a0; font-weight: 400; }
+/* Speed's own picture beside its word: a turtle, a boot or a rabbit. */
+.v2-ci-pace { width: 22px; height: 22px; vertical-align: -5px; margin-inline-end: 4px; }
+/* Mirror: what it does in picture lines instead of stat bars (cardInfo.ts howItWorks). */
+.v2-ci-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v2-ci-how li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+.v2-ci-how .ui-icon { flex: none; width: 28px; height: 28px; }
 .v2-ci-targets { display: flex; gap: 4px; }
 .v2-ci-targets .ui-icon { width: 24px; height: 24px; }
 .v2-ci-count {

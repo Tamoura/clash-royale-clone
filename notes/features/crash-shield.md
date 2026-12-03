@@ -241,7 +241,9 @@ appears in a read-only box below, selected (`select()` and then
 reliably select a text field on `select()`; this path is reached on an http
 LAN address, which has no `navigator.clipboard`), and `execCommand("copy")`
 is tried, with a toast either way. Not tried on a real iOS device. Small print: "Problems are kept on this
-device only. Nothing is ever sent anywhere." and the `?oops=1` test switch.
+device only. Nothing is ever sent anywhere." (Round 5 took the `?oops=1`
+line off the sheet: a child could read it. The switch is described below,
+for builders only.)
 The chrome is in the edition's language (Arabic-Indic digits through
 fmtNum); recorded technical lines stay exactly as recorded, left to right.
 

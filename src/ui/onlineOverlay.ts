@@ -156,6 +156,30 @@ export function rttBand(ms: number): "good" | "ok" | "bad" {
 }
 
 /**
+ * The connection as 1 to 3 bars, like a phone's signal (no milliseconds on
+ * screen): 3 good, 2 ok, 1 slow, 0 with no link at all (rtt < 0).
+ */
+export function connectionBars(rtt: number): 0 | 1 | 2 | 3 {
+  if (rtt < 0) return 0;
+  const band = rttBand(rtt);
+  return band === "good" ? 3 : band === "ok" ? 2 : 1;
+}
+
+/** The bars in words, for a screen reader. */
+export function connectionWords(bars: 0 | 1 | 2 | 3): string {
+  switch (bars) {
+    case 0:
+      return tr("Connection lost", "انقطع الاتصال");
+    case 1:
+      return tr("Connection: slow, 1 of 3 bars", "الاتصال: بطيء");
+    case 2:
+      return tr("Connection: OK, 2 of 3 bars", "الاتصال: مقبول");
+    case 3:
+      return tr("Connection: good, 3 of 3 bars", "الاتصال: جيد");
+  }
+}
+
+/**
  * What the overlay card shows for a session view (null: no card). quick: a
  * quick-match stranger ("your opponent"); a friend game says "your friend".
  */
@@ -315,7 +339,6 @@ const PIP_VIEWS = new Set<SessionView["t"]>(["playing", "stalled", "peerDropped"
 export class OnlineOverlay {
   private readonly root: HTMLElement;
   private readonly pip: HTMLElement;
-  private readonly pipText: HTMLElement;
   private readonly scrim: HTMLElement;
   private readonly card: HTMLElement;
   private readonly cardIcon: HTMLElement;
@@ -342,7 +365,7 @@ export class OnlineOverlay {
     root.className = "online-overlay";
     root.hidden = true;
     root.innerHTML =
-      `<div class="oo-pip" hidden><i class="oo-pip__dot"></i><span class="oo-pip__text"></span></div>` +
+      `<div class="oo-pip" role="img" hidden><i class="oo-pip__bar"></i><i class="oo-pip__bar"></i><i class="oo-pip__bar"></i></div>` +
       `<div class="oo-scrim" hidden></div>` +
       `<div class="oo-card" role="status" aria-live="polite" hidden>` +
       `<div class="oo-card__icon"></div><div class="oo-card__title"></div>` +
@@ -351,7 +374,6 @@ export class OnlineOverlay {
     const q = (sel: string): HTMLElement => root.querySelector<HTMLElement>(sel)!;
     this.root = root;
     this.pip = q(".oo-pip");
-    this.pipText = q(".oo-pip__text");
     this.scrim = q(".oo-scrim");
     this.card = q(".oo-card");
     this.cardIcon = q(".oo-card__icon");
@@ -537,14 +559,11 @@ export class OnlineOverlay {
     }
     const band = rtt < 0 ? "bad" : rttBand(rtt);
     this.pip.dataset.q = band;
-    const ms = Math.round(rtt);
-    this.pipText.textContent = rtt < 0 ? "—" : tr(`${ms} ms`, `${fmtNum(ms)} م.ث`);
-    this.pip.setAttribute(
-      "aria-label",
-      rtt < 0
-        ? tr("Connection lost", "انقطع الاتصال")
-        : tr(`Connection: ${ms} milliseconds`, `الاتصال: ${fmtNum(ms)} ملّي ثانية`),
-    );
+    // 1 to 3 bars, like a phone's signal: a child reads bars, not milliseconds.
+    const bars = connectionBars(rtt);
+    this.pip.dataset.bars = String(bars);
+    this.pip.querySelectorAll<HTMLElement>(".oo-pip__bar").forEach((b, i) => b.classList.toggle("is-on", i < bars));
+    this.pip.setAttribute("aria-label", connectionWords(bars));
   }
 
   private run(a: Action): void {

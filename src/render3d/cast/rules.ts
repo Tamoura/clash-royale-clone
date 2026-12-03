@@ -2,7 +2,8 @@
  * TEAM RULE of the cast (art bible 6), as data the bake and the tests share:
  *
  * - team colour goes ONLY on the largest back-visible cloth (cape, mantle,
- *   hood or tabard), plus the team disc;
+ *   hood or tabard), plus the team disc, and on a swarm member's headgear
+ *   (SWARM RULE below);
  * - signature colours are fixed per card and never change with the team;
  * - no signature colour falls in either team's hue family: within 25° of a
  *   team hue at saturation above 0.45 and lightness 0.25-0.75. Skin tones
@@ -46,6 +47,19 @@ export const HAIR_SWATCH: Partial<Record<FileId, Swatch>> = {
   rogue: "1,0",
   rogue_hooded: "1,0",
 };
+
+/**
+ * SWARM RULE. Swarm-sized troops (swarmFx.ts isSwarmCard: the Bone Swarm's
+ * fifteen, Skeletons, the skeletons a Witch, a Tombstone or a Bone Barrel
+ * brings) fight packed so tight that the battle camera sees mostly the tops
+ * of their heads. Bare cream skulls and white turbans there made one pale
+ * cloud over the fight, hiding the Giant and whose swarm it was. So a swarm
+ * member wears its team on its head (a hood or a turban: cloth) and has a
+ * smaller head than the cast's HEAD_SCALE, and a packed swarm reads as many
+ * small soldiers of one side. Drawing only: where they stand and what they
+ * hit never change.
+ */
+export const SWARM_HEAD_SCALE = 0.9;
 
 /** Degrees either side of a team hue that a signature colour must stay out of. */
 export const TEAM_HUE_SPREAD = 25;

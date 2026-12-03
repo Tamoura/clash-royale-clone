@@ -620,4 +620,41 @@ describe("the info box over the tray's side column (round 4's hand tray)", () =>
     expect(shown(r)).toBe(false);
     expect(host.classList.contains("info-over-next")).toBe(false);
   });
+
+  /**
+   * Left-handed (S66): the live HUD hands the switch to cardInfoSpot, which
+   * breaks a tie the other way. A card in the tray's middle has the same
+   * room on both sides: the box opens toward the reading side for a
+   * right-handed child (right in Classic, left in the Golden Age) and to
+   * the other side with Left-handed on.
+   */
+  for (const edition of ["normal", "arabic"] as const) {
+    for (const leftHanded of [false, true]) {
+      it(`a card with the same room on both sides (${edition}, ${leftHanded ? "Left-handed" : "right-handed"}): the box opens on the ${(edition === "normal") !== leftHanded ? "right" : "left"}`, async () => {
+        const mem = new Map<string, string>([["cr-clone-arena-theme", edition]]);
+        vi.stubGlobal("localStorage", {
+          getItem: (k: string) => mem.get(k) ?? null,
+          setItem: (k: string, v: string) => void mem.set(k, v),
+          removeItem: (k: string) => void mem.delete(k),
+        });
+        vi.resetModules();
+        HudClass = (await import("./hud")).Hud;
+        prefs = await import("../ui/prefs");
+        expect((await import("./theme")).ARABIC).toBe(edition === "arabic");
+        prefs.setPrefs({ leftHanded });
+        const { r, b } = phoneTray();
+        const card = r.card(b.player.hand.cards[1]);
+        // 163.625 + 62.75 / 2 = 195, the middle of the 390 px tray: 151.625 px free on each side.
+        place(card, at(163.625, 757, 62.75, 77));
+        fingerDown(card, 195, 790);
+        vi.advanceTimersByTime(LONG_PRESS_MS);
+        expect(shown(r)).toBe(true);
+        expect(r.info().dataset.spot).toBe("beside");
+        // 6 px off the card's right edge (226.375), or ending 6 px off its left edge at the tray's 6 px margin.
+        const onRight = (edition === "normal") !== leftHanded;
+        expect(parseFloat(r.info().style.left)).toBe(onRight ? 232 : 6);
+        fingerUp(card, 195, 790);
+      });
+    }
+  }
 });
