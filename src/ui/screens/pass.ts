@@ -1,8 +1,9 @@
 /**
  * Crown Pass screens: the progress pill on the Battle tab, the horizontal
  * 30-tier track on the Events tab (and its own screen), the shard picker,
- * and the season history on the Profile tab. Claims pay at once; chests
- * open with the full reveal.
+ * and the season history on the Profile tab. Claims pay at once; gifts
+ * open with the full reveal. The month shows by name only: no days-left
+ * count, no clock.
  */
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
@@ -17,7 +18,6 @@ import {
   passProgress,
   passRewards,
   savePass,
-  seasonDaysLeft,
   shardChoices,
   unlockNextEmote,
   unlockTowerFlair,
@@ -31,10 +31,11 @@ import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts, screenHeader, sheet, toast, walletChips } from "../components";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
-import { passBarLine, passPillLine, seasonLeftText } from "../passText";
+import { giftArt, giftName, sizeOfChest } from "../giftLook";
+import { passBarLine, passPillLine } from "../passText";
 import { reducedMotion } from "../prefs";
-import { buzz, chestArt, chestLabel, rarityLabel, rewardSound } from "./chestReveal";
-import { grantCurrency, openChestFlow } from "./chests";
+import { buzz, rarityLabel, rewardSound } from "./chestReveal";
+import { earnAndOpen, grantGold } from "./chests";
 
 /** The pass for the current season (the season key checked at boot). */
 export function currentPass(ctx: AppCtx): PassState {
@@ -61,10 +62,8 @@ function rewardLabel(r: PassReward, tr: AppCtx["tr"]): string {
   switch (r.kind) {
     case "gold":
       return tr("Gold", "ذهب");
-    case "gems":
-      return tr("Gems", "جواهر");
     case "chest":
-      return chestLabel(r.chest, tr);
+      return giftName(sizeOfChest(r.chest), tr);
     case "shards":
       return tr("Shards of your choice", "شظايا من اختيارك");
     case "flair":
@@ -82,11 +81,8 @@ function rewardArt(r: PassReward): HTMLElement {
     case "gold":
       art.innerHTML = `${icon("coin")}<b>${fmtNum(r.amount)}</b>`;
       break;
-    case "gems":
-      art.innerHTML = `${icon("gem")}<b>${fmtNum(r.amount)}</b>`;
-      break;
     case "chest":
-      art.appendChild(chestArt(r.chest, "rw-chest--tiny"));
+      art.appendChild(giftArt(sizeOfChest(r.chest), "rw-gift--tiny"));
       break;
     case "shards":
       art.innerHTML = `${icon("cards")}<b>+${fmtNum(r.amount.common)}</b>`;
@@ -156,8 +152,9 @@ function pickShardCard(ctx: AppCtx, t: number, amount: Record<Rarity, number>): 
 /**
  * Claim tier t: shard tiers ask for a card first (dismissing keeps the tier
  * unclaimed), then the claim is saved before anything is paid, so a reload
- * can never pay it twice. Gold and gems burst from `from` (the Claim
- * button) into the wallet; chests open with the reveal.
+ * can never pay it twice. Gold bursts from `from` (the Claim button) into
+ * the wallet; a gift is made (its contents decided now) and opens with the
+ * reveal.
  */
 export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOMRect): Promise<boolean> {
   const { tr, meta } = ctx;
@@ -177,18 +174,12 @@ export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOM
   const notes: string[] = [];
   const chests: ("free" | "rare")[] = [];
   let gold = 0;
-  let gems = 0;
   for (const r of res.rewards) {
     switch (r.kind) {
       case "gold":
-        grantCurrency(ctx, r.amount, 0);
+        grantGold(ctx, r.amount);
         gold += r.amount;
         notes.push(`+${fmtNum(r.amount)} ${tr("gold", "ذهب")}`);
-        break;
-      case "gems":
-        grantCurrency(ctx, 0, r.amount);
-        gems += r.amount;
-        notes.push(`+${fmtNum(r.amount)} ${tr("gems", "جواهر")}`);
         break;
       case "shards": {
         if (!shardCard) break;
@@ -215,9 +206,9 @@ export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOM
     }
   }
   if (notes.length > 0) toast(notes.join(" · "), "success");
-  if (from && (gold > 0 || gems > 0)) await rewardBursts(from, gold, gems, { gold: meta.profile.gold, gems: meta.profile.gems });
+  if (from && gold > 0) await rewardBursts(from, gold, { gold: meta.profile.gold });
   for (const c of chests) {
-    await openChestFlow(ctx, { kind: "bonus", rarity: c }, tr(`Crown Pass · Tier ${t}`, `تذكرة التاج، المستوى ${fmtNum(t)}`));
+    await earnAndOpen(ctx, sizeOfChest(c), "pass", tr(`Crown Pass · Tier ${t}`, `تذكرة التاج، المستوى ${fmtNum(t)}`));
   }
   return true;
 }
@@ -265,8 +256,9 @@ export function passPill(ctx: AppCtx): HTMLElement {
 // ---- Track (Events tab and the pass screen) -----------------------------------------
 
 /**
- * The pass card: title, season clock, progress, and the horizontal 30-tier
- * track scrolled to the player's tier. `after` runs after a claim.
+ * The pass card: title, the month's name (no days-left count), progress,
+ * and the horizontal 30-tier track scrolled to the player's tier. `after`
+ * runs after a claim.
  */
 export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
   const { tr } = ctx;
@@ -285,8 +277,7 @@ export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
   const h = document.createElement("h3");
   h.textContent = tr("Crown Pass", "تذكرة التاج");
   const sub = document.createElement("span");
-  const days = seasonDaysLeft(new Date());
-  sub.textContent = `${seasonName(pass.key)}${tr(" · ", "، ")}${seasonLeftText(days, ARABIC)}`;
+  sub.textContent = seasonName(pass.key);
   titles.append(h, sub);
   head.appendChild(titles);
   const free = document.createElement("span");
@@ -455,7 +446,7 @@ function buildPass(ctx: AppCtx): void {
       title: tr("Crown Pass", "تذكرة التاج"),
       onBack: () => ctx.openHome(),
       backLabel: tr("Back", "رجوع"),
-      trailing: walletChips(ctx.meta.profile.gold, ctx.meta.profile.gems),
+      trailing: walletChips(ctx.meta.profile.gold),
     }),
   );
   screen.appendChild(passTrack(ctx, () => buildPass(ctx)));

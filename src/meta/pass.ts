@@ -3,7 +3,9 @@
  * real match (ladder, events, online) fills it; each 10 crowns opens one of
  * 30 tiers, and each tier pays once. The pass is keyed by the season key
  * (calendar month): on a new month the old pass is archived and a fresh
- * one starts. Stored in 'cr-clone-pass'.
+ * one starts. Tiers the child opened but never claimed are not lost: the
+ * fresh pass remembers them (`owed`) and the Season over card pays them
+ * (passLeftovers, rewardsWire.ts). Stored in 'cr-clone-pass'.
  *
  * Permanent unlocks it pays (tower flair, emotes) live in their own keys so
  * the monthly reset never takes them away.
@@ -24,6 +26,12 @@ export interface PassArchiveEntry {
   tier: number;
 }
 
+/** Tiers an earlier month's pass opened but the child never claimed. */
+export interface PassOwed {
+  key: string;
+  tiers: number[];
+}
+
 export interface PassState {
   /** Season key (YYYY-MM) this pass belongs to. */
   key: string;
@@ -32,11 +40,13 @@ export interface PassState {
   claimed: number[];
   /** Earlier seasons' passes, newest first. */
   archive: PassArchiveEntry[];
+  /** Earlier months' opened but unclaimed tiers, still to be paid (the Season over card). */
+  owed?: PassOwed[];
 }
 
 export type PassReward =
   | { kind: "gold"; amount: number }
-  | { kind: "gems"; amount: number }
+  /** A gift: "free" is a small gift, "rare" a big one (internal ids kept from the old chests). */
   | { kind: "chest"; chest: "free" | "rare" }
   /** Shards for one owned card the player picks from three. */
   | { kind: "shards"; amount: Record<Rarity, number> }
@@ -47,17 +57,20 @@ export type PassReward =
 
 // ---- Rewards ----------------------------------------------------------------
 
-/** What tier t (1..30) pays. Gems every 5 tiers; cosmetics at 10, 20 and 30. */
+/**
+ * What tier t (1..30) pays. Every 5th tier is a big gift (it paid gems
+ * before gifts); cosmetics at 10, 20 and 30.
+ */
 export function passRewards(t: number): PassReward[] {
   if (t < 1 || t > PASS_TIERS) return [];
   const late = t > 15;
   switch (t % 5) {
     case 0: {
-      const gems: PassReward = { kind: "gems", amount: t === PASS_TIERS ? 20 : 10 };
-      if (t === 10) return [gems, { kind: "flair", tier: 1 }];
-      if (t === 20) return [gems, { kind: "emote" }];
-      if (t === 30) return [gems, { kind: "flair", tier: 2 }];
-      return [gems];
+      const big: PassReward = { kind: "chest", chest: "rare" };
+      if (t === 10) return [big, { kind: "flair", tier: 1 }];
+      if (t === 20) return [big, { kind: "emote" }];
+      if (t === 30) return [big, { kind: "flair", tier: 2 }];
+      return [big];
     }
     case 2:
       return [{ kind: "chest", chest: t >= 12 && t % 10 === 2 ? "rare" : "free" }];
@@ -122,13 +135,69 @@ export function claimTier(state: PassState, t: number): { state: PassState; rewa
 /**
  * The pass for season `key`. A pass from an earlier season is archived
  * (newest first, capped) and replaced by a fresh one; `rolled` says so.
+ * Its opened but unclaimed tiers move to the fresh pass's `owed` list, so
+ * they are paid later, never lost.
  */
 export function ensurePassSeason(state: PassState | null, key: string): { state: PassState; rolled: boolean } {
   if (!state) return { state: freshPass(key), rolled: false };
   if (state.key === key) return { state, rolled: false };
   const entry: PassArchiveEntry = { key: state.key, crowns: state.crowns, tier: tierOf(state.crowns) };
   const archive = [entry, ...state.archive.filter((a) => a.key !== state.key)].slice(0, PASS_ARCHIVE_MAX);
-  return { state: freshPass(key, archive), rolled: true };
+  const fresh = freshPass(key, archive);
+  const waiting = claimableTiers(state);
+  const owed = [...(state.owed ?? []), ...(waiting.length > 0 ? [{ key: state.key, tiers: waiting }] : [])];
+  return { state: owed.length > 0 ? { ...fresh, owed } : fresh, rolled: true };
+}
+
+/** Everything an earlier month's unclaimed tiers pay, decided once (the Season over card shows it). */
+export interface PassLeftovers {
+  /** Tiers paid, all months together. */
+  tiers: number;
+  gold: number;
+  /** Shard tiers: the default card is the first card the picker would have offered (a deck card). */
+  shards: { card: CardId; n: number }[];
+  /** Gift tiers, by size ("free" small, "rare" big). */
+  gifts: ("free" | "rare")[];
+  /** The best tower flair among them (0: none). */
+  flair: number;
+  /** New emotes among them. */
+  emotes: number;
+}
+
+/** What `owed` tiers pay. Shard tiers go to a sensible default card (see PassLeftovers). */
+export function passLeftovers(owed: readonly PassOwed[], owned: readonly CardId[], deck: readonly CardId[]): PassLeftovers {
+  const out: PassLeftovers = { tiers: 0, gold: 0, shards: [], gifts: [], flair: 0, emotes: 0 };
+  for (const o of owed) {
+    for (const t of o.tiers) {
+      out.tiers += 1;
+      for (const r of passRewards(t)) {
+        switch (r.kind) {
+          case "gold":
+            out.gold += r.amount;
+            break;
+          case "chest":
+            out.gifts.push(r.chest);
+            break;
+          case "shards": {
+            const card = shardChoices(owned, deck, o.key, t)[0];
+            if (!card) break;
+            const n = r.amount[CARDS[card].rarity];
+            const same = out.shards.find((s) => s.card === card);
+            if (same) same.n += n;
+            else out.shards.push({ card, n });
+            break;
+          }
+          case "flair":
+            out.flair = Math.max(out.flair, r.tier);
+            break;
+          case "emote":
+            out.emotes += 1;
+            break;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function sanitizePass(raw: unknown): PassState | null {
@@ -145,12 +214,24 @@ function sanitizePass(raw: unknown): PassState | null {
         .map((a) => ({ key: a.key, crowns: Math.max(0, Math.floor(a.crowns)), tier: tierOf(a.crowns) }))
         .slice(0, PASS_ARCHIVE_MAX)
     : [];
-  return {
+  const owed = Array.isArray(r.owed)
+    ? r.owed
+        .filter((o): o is PassOwed => !!o && typeof o.key === "string" && /^\d{4}-\d{2}$/.test(o.key) && Array.isArray(o.tiers))
+        .map((o) => ({
+          key: o.key,
+          tiers: [...new Set(o.tiers.filter((t): t is number => Number.isInteger(t) && t >= 1 && t <= PASS_TIERS))].sort((a, b) => a - b),
+        }))
+        .filter((o) => o.tiers.length > 0)
+        .slice(0, PASS_ARCHIVE_MAX)
+    : [];
+  const state: PassState = {
     key: r.key,
     crowns: Number.isFinite(crowns) ? Math.min(PASS_MAX_CROWNS, Math.max(0, Math.floor(crowns))) : 0,
     claimed: claimed.sort((a, b) => a - b),
     archive,
   };
+  if (owed.length > 0) state.owed = owed;
+  return state;
 }
 
 /** The saved pass for season `key` (rolled over if it belongs to an older month). */
@@ -247,12 +328,4 @@ export function unlockNextEmote(kv: KV | null = defaultKV()): { id: string; glyp
 export function unlockedEmoteGlyphs(kv: KV | null = defaultKV()): string[] {
   const have = new Set(emotesUnlocked(kv));
   return PASS_EMOTES.filter((e) => have.has(e.id)).map((e) => e.glyph);
-}
-
-// ---- Season clock -----------------------------------------------------------
-
-/** Whole days left in the season of `now` (local calendar month), at least 1. */
-export function seasonDaysLeft(now: Date): number {
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return Math.max(1, Math.ceil((end.getTime() - now.getTime()) / 86_400_000));
 }

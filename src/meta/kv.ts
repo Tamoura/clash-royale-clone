@@ -6,6 +6,19 @@
 export interface KV {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  /** localStorage has it; a store without it gets an empty value written instead (removeKey). */
+  removeItem?(key: string): void;
+}
+
+/** Remove a key (or, on a store that cannot remove, leave it empty). Never throws. */
+export function removeKey(key: string, kv: KV | null = defaultKV()): void {
+  try {
+    if (!kv || kv.getItem(key) === null) return;
+    if (kv.removeItem) kv.removeItem(key);
+    else kv.setItem(key, "");
+  } catch {
+    // blocked storage: the conversion's record says it is done, so a left-over key is never read again
+  }
 }
 
 /** The page's localStorage, or null where there is none (node tests). */
@@ -43,6 +56,9 @@ export function memoryKV(seed: Record<string, string> = {}): KV & { data: Record
     getItem: (k) => (k in data ? data[k] : null),
     setItem: (k, v) => {
       data[k] = v;
+    },
+    removeItem: (k) => {
+      delete data[k];
     },
   };
 }

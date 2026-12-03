@@ -7,6 +7,7 @@ import type { Side } from "../game/arena";
 import { getCard, type CardId } from "../game/cards";
 import { cardDisplayName } from "../render/cardNames";
 import { blurbText } from "../render/cardBlurbs";
+import type { Gift } from "../meta/gifts";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait, kingPortrait } from "./cardportraits";
@@ -77,10 +78,8 @@ export interface HudCallbacks {
   onAbility?(): void;
   /** "OK" on the result screen (and Leave from a free-exit menu). */
   onHome?(): void;
-  /** "Open chest" on the result screen. */
-  onOpenChest?(): void;
-  /** A chest can be opened right now (shows "Open chest"). */
-  chestReady?(): boolean;
+  /** "Open" on the result screen's gift (its id). */
+  onOpenGift?(id: string): void;
   /** The match is online: no pause, and "Play again" reads "Rematch". */
   isOnline?(): boolean;
   /** The opponent's banner; null falls back to setOpponentName() or "Bot". */
@@ -703,16 +702,23 @@ export class Hud {
 
   /** Reward summary text (settlement); only its words are shown, numbers count up. */
   private reward: string | null = null;
-  /** Chest won this match (shown on the result screen), or null. */
-  private rewardChest: "free" | "rare" | null = null;
+  /** The gift this match earned (shown on the result screen), or null. */
+  private rewardGift: Gift | null = null;
+  /** The fixed reward a loss pays (gold), or 0. */
+  private rewardBonus = 0;
 
   setReward(text: string | null): void {
     this.reward = text;
-    if (text === null) this.rewardChest = null;
+    if (text === null) {
+      this.rewardGift = null;
+      this.rewardBonus = 0;
+    }
   }
 
-  setRewardChest(rarity: "free" | "rare" | null): void {
-    this.rewardChest = rarity;
+  /** The gift a ladder match earned (null: none) and a loss's fixed gold. */
+  setRewardGift(gift: Gift | null, bonusGold = 0): void {
+    this.rewardGift = gift;
+    this.rewardBonus = Math.max(0, Math.floor(bonusGold));
   }
 
   /**
@@ -1499,7 +1505,7 @@ export class Hud {
     const now = this.cb.wallet?.() ?? null;
     const goldDelta = now && this.walletAtStart ? now.gold - this.walletAtStart.gold : null;
     const online = this.cb.isOnline?.() ?? end?.online ?? false;
-    const chest = this.rewardChest;
+    const gift = this.rewardGift;
     this.result.show(
       {
         outcome: m.result.outcome,
@@ -1509,7 +1515,8 @@ export class Hud {
         theirName: this.enemyName.textContent ?? tr("Bot", "الروبوت"),
         trophyDelta: ladder && end ? end.trophyDelta : null,
         goldDelta: goldDelta && goldDelta > 0 ? goldDelta : null,
-        chest,
+        gift: ladder ? gift : null,
+        lossBonus: ladder && this.rewardBonus > 0 ? this.rewardBonus : null,
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
         cheer,
@@ -1519,25 +1526,25 @@ export class Hud {
         tip,
         mySide: this.mySide,
         online,
-        chestReady: this.cb.chestReady?.() ?? false,
       },
       {
         onOk: () => {
-          if (chest) {
+          if (gift) {
             try {
+              // Home's shelf shows the gift saved for later (and points at it once).
               sessionStorage.setItem("cr-clone-pulse-chest", "1");
             } catch {
-              // storage blocked: the chest simply does not pulse
+              // storage blocked: the shelf simply does not point
             }
           }
           this.dismiss();
           (this.cb.onHome ?? this.cb.onRestart)();
         },
         onAgain: () => this.cb.onRestart(),
-        onOpenChest: this.cb.onOpenChest
-          ? () => {
+        onOpenGift: this.cb.onOpenGift
+          ? (id) => {
               this.dismiss();
-              this.cb.onOpenChest?.();
+              this.cb.onOpenGift?.(id);
             }
           : undefined,
       },

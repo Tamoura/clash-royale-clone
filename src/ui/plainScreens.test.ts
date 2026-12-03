@@ -60,7 +60,7 @@ function ctxAt(tr: AppCtx["tr"], trophies = 0, owned: CardId[] = DEFAULT_DECK.sl
     tr,
     sound: {},
     meta: {
-      profile: { trophies, owned, chests: [], gold: 0, gems: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
+      profile: { trophies, owned, gold: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
       achievements: { counters: { bestTrophies: trophies, wins: 0, chests: 0 }, claimed: [] },
       season: { best: trophies, key: "2026-12", history: [] },
       cardLevels: {},
@@ -169,7 +169,7 @@ describe("plain words", () => {
 
   it("trophy battles and the first win bonus, never 'ladder' or 'first clear' on screen", () => {
     const home = source("./screens/home.ts");
-    expect(home).toContain('"Win trophy battles to earn chests"');
+    expect(home).toContain('"Every win brings a gift"');
     expect(home).toContain('"Puzzles with a first win bonus"');
     expect(home).toContain('"Watch your last trophy battle"');
     expect(source("../match/rewards.ts")).toContain("First win bonus! +");
@@ -247,10 +247,10 @@ describe("plain words", () => {
       return { hint: info.querySelector(".v2-ci-hint")!.textContent, craft: craft?.textContent ?? "" };
     };
     const one = sheet(need - 1);
-    expect(one.hint).toBe("1 more shard needed. Win chests, or craft it with gold.");
+    expect(one.hint).toBe("1 more shard needed. Open gifts, or craft it with gold.");
     expect(one.craft).toMatch(/^Craft 1 shard \(/);
     const three = sheet(need - 3);
-    expect(three.hint).toBe("3 more shards needed. Win chests, or craft them with gold.");
+    expect(three.hint).toBe("3 more shards needed. Open gifts, or craft them with gold.");
     expect(three.craft).toMatch(/^Craft 3 shards \(/);
   });
 

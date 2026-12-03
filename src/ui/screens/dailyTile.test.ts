@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { longestSentence } from "../wordCount";
+import { DAILY_BATTLE_GOLD } from "../../meta/economy";
+import { fmtNum } from "../i18n";
 import { dailyTileSub } from "./dailyTile";
 
 const en = (e: string): string => e;
@@ -21,6 +23,14 @@ describe("Daily battle tile", () => {
     expect(dailyTileSub(en, false)).toMatch(/^Today's battle: \+\S+ gold$/);
     expect(dailyTileSub(ar, false)).toMatch(/^معركة اليوم: \+\S+ ذهب$/);
     for (const tr of [en, ar]) for (const done of [false, true]) expect(dailyTileSub(tr, done)).not.toMatch(CLOCK);
+  });
+
+  it("names the gold the Daily battle really pays", () => {
+    expect(dailyTileSub(en, false)).toBe(`Today's battle: +${fmtNum(DAILY_BATTLE_GOLD)} gold`);
+    // The payout and the tile read the same number (no literal 100 left behind).
+    const rewards = read("../../match/rewards.ts");
+    expect(rewards).toContain("gold: meta.profile.gold + DAILY_BATTLE_GOLD");
+    expect(rewards).not.toMatch(/gold \+ 100\b/);
   });
 
   it("once played, says a new one comes tomorrow", () => {

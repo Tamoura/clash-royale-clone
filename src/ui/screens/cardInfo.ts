@@ -524,8 +524,8 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         // One shard, or more: "1 more shard ... craft it", "3 more shards ... craft them".
         const one = missing === 1;
         hint.textContent = tr(
-          `${fmtNum(missing)} more ${one ? "shard" : "shards"} needed. Win chests, or craft ${one ? "it" : "them"} with gold.`,
-          `ما زالت تنقصك ${countAr(missing, "shard")}. اربح الصناديق أو اصنعها بالذهب.`,
+          `${fmtNum(missing)} more ${one ? "shard" : "shards"} needed. Open gifts, or craft ${one ? "it" : "them"} with gold.`,
+          `ما زالت تنقصك ${countAr(missing, "shard")}. افتح الهدايا أو اصنعها بالذهب.`,
         );
         actions.appendChild(hint);
         const c = button({

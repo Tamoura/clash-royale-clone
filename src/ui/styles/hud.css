@@ -754,7 +754,7 @@
   color: var(--danger);
 }
 
-/* Earned chest in its slot */
+/* The earned gift (what is inside, and Open), or a loss's fixed reward */
 #overlay.v2 .res-chest {
   display: flex;
   align-items: center;
@@ -784,13 +784,27 @@
   width: 46px;
   height: 46px;
 }
-#overlay.v2 .res-chest.rare .res-chest-slot .ui-icon {
-  filter: hue-rotate(200deg) saturate(1.4);
-}
 #overlay.v2 .res-chest-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+/* On a narrow phone the Open button moves under the words instead of
+   squeezing them into a thin column. */
+#overlay.v2 .res-gift {
+  flex-wrap: wrap;
+}
+#overlay.v2 .res-gift .res-chest-text {
+  flex: 1 1 9.5em;
+}
+#overlay.v2 .res-gift .res-open-gift {
+  flex: none;
+  margin-inline-start: auto;
+}
+#overlay.v2 .res-bonus .res-chest-text b {
+  font-size: var(--fs-md);
 }
 #overlay.v2 .res-chest-text b {
   font-weight: 400;
@@ -826,13 +840,6 @@
 #overlay.v2 .res-actions .ui-btn {
   width: 100%;
   padding-inline: var(--sp-3);
-}
-#overlay.v2 .res-open-chest {
-  animation: resChestGlow 1.8s ease-in-out infinite;
-}
-@keyframes resChestGlow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 210, 80, 0)); }
-  50%      { filter: drop-shadow(0 0 10px rgba(255, 210, 80, 0.75)); }
 }
 
 /* Battle report (folded) */
@@ -975,8 +982,7 @@
   transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  #hud.v2 .hud-ability.ready,
-  #overlay.v2 .res-open-chest {
+  #hud.v2 .hud-ability.ready {
     animation: none;
   }
 }
@@ -2113,8 +2119,7 @@
 /* ── The in-game "Reduce motion" setting (ui/motionAttr.ts sets
    :root[data-reduce-motion]): the same stills as the OS-level blocks above,
    plus the placement pieces and the error shake. ── */
-:root[data-reduce-motion] #hud.v2 .hud-ability.ready,
-:root[data-reduce-motion] #overlay.v2 .res-open-chest {
+:root[data-reduce-motion] #hud.v2 .hud-ability.ready {
   animation: none;
 }
 :root[data-reduce-motion] .drop-hint,

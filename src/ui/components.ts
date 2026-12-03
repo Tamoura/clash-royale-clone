@@ -405,14 +405,15 @@ export function toast(text: string, tone: Tone = "neutral", ms = TOAST_MS): HTML
 
 // ---- Reward bursts: coins fly into the wallet, which counts up ----------------
 
-export type WalletKind = "gold" | "gems";
+/** Gold is the one currency (gems became gold in the gifts round). */
+export type WalletKind = "gold";
 
 export interface Point {
   x: number;
   y: number;
 }
 
-/** Coins (or gems) that fly for a reward: 4 for a little, up to 12 for a lot. */
+/** Coins that fly for a reward: 4 for a little, up to 12 for a lot. */
 export function burstCount(amount: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
   return Math.max(4, Math.min(12, Math.round(3 + Math.log2(amount + 1) * 1.2)));
@@ -450,10 +451,9 @@ export function walletValue(from: number, to: number, landed: number, n: number)
   return Math.round(from + (to - from) * k);
 }
 
-/** Wallet counters, most specific first: tagged wallets, the top bar chip, a chest-room pill. */
+/** Wallet counters, most specific first: tagged wallets, the top bar chip, a header pill. */
 const WALLET_SELECTORS: Record<WalletKind, string[]> = {
   gold: ['[data-wallet="gold"]', ".v2-topbar .v2-chip--gold", ".rw-chips .rw-pill:nth-child(1)"],
-  gems: ['[data-wallet="gems"]', ".v2-topbar .v2-chip--gems", ".rw-chips .rw-pill:nth-child(2)"],
 };
 
 function onScreen(n: Element): boolean {
@@ -461,7 +461,7 @@ function onScreen(n: Element): boolean {
   return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
 }
 
-/** The wallet counter for gold or gems on screen now (the last mounted one wins), or null. */
+/** The gold counter on screen now (the last mounted one wins), or null. */
 export function walletTarget(kind: WalletKind): HTMLElement | null {
   for (const sel of WALLET_SELECTORS[kind]) {
     const all = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter(
@@ -472,16 +472,13 @@ export function walletTarget(kind: WalletKind): HTMLElement | null {
   return null;
 }
 
-/** A gold and gems wallet (header trailing) that reward bursts fly into. */
-export function walletChips(gold: number, gems: number): HTMLElement {
+/** The gold wallet (header trailing) that reward bursts fly into. */
+export function walletChips(gold: number): HTMLElement {
   const chips = el("div", "rw-chips rw-wallet");
-  const pill = (kind: WalletKind, n: number): HTMLElement => {
-    const p = el("span", "rw-pill");
-    p.dataset.wallet = kind;
-    p.innerHTML = `${icon(kind === "gold" ? "coin" : "gem")}<b>${fmtNum(n)}</b>`;
-    return p;
-  };
-  chips.append(pill("gold", gold), pill("gems", gems));
+  const p = el("span", "rw-pill");
+  p.dataset.wallet = "gold";
+  p.innerHTML = `${icon("coin")}<b>${fmtNum(gold)}</b>`;
+  chips.append(p);
   return chips;
 }
 
@@ -509,7 +506,7 @@ const rectOf = (from: Element | DOMRect): DOMRect => (from instanceof Element ? 
 const centre = (r: DOMRect): Point => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
 /**
- * Fly a burst of coins (or gems) from a claim button into the wallet
+ * Fly a burst of coins from a claim button into the wallet
  * counter, which ticks up as they land and ends on `total`. The wallet is
  * looked up after the caller's re-render, so callers pay first, rebuild,
  * then call this. With reduced motion (or no wallet on screen) the counter
@@ -538,7 +535,7 @@ export function rewardBurst(o: BurstOpts): Promise<void> {
       const STAGGER = 55;
       for (let i = 0; i < n; i++) {
         const coin = el("span", `rw-burst__coin rw-burst__coin--${o.kind}`);
-        coin.innerHTML = icon(o.kind === "gold" ? "coin" : "gem");
+        coin.innerHTML = icon("coin");
         layer.appendChild(coin);
         const frames: Keyframe[] = [];
         for (let f = 0; f <= 10; f++) {
@@ -674,16 +671,8 @@ export function badge(text: string, tone: Tone = "neutral"): HTMLElement {
   return el("span", `ui-badge ui-badge--${tone}`, text);
 }
 
-/** Gold and gems bursts from one claim, side by side; resolves when both have landed. */
-export function rewardBursts(
-  from: Element | DOMRect,
-  gold: number,
-  gems: number,
-  totals: { gold: number; gems: number },
-): Promise<void> {
-  const r = rectOf(from);
-  const jobs: Promise<void>[] = [];
-  if (gold > 0) jobs.push(rewardBurst({ from: r, kind: "gold", amount: gold, total: totals.gold }));
-  if (gems > 0) jobs.push(rewardBurst({ from: r, kind: "gems", amount: gems, total: totals.gems }));
-  return Promise.all(jobs).then(() => undefined);
+/** The gold burst from one claim; resolves when it has landed. */
+export function rewardBursts(from: Element | DOMRect, gold: number, totals: { gold: number }): Promise<void> {
+  if (!(gold > 0)) return Promise.resolve();
+  return rewardBurst({ from: rectOf(from), kind: "gold", amount: gold, total: totals.gold });
 }

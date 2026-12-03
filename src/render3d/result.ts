@@ -1,14 +1,17 @@
 /**
  * The match result screen, played as a short timeline: the ribbon drops,
- * each crown fills in turn, trophies and gold count up, the earned chest
- * lands in its slot, then the reward extras other features add. The
- * buttons work from the first frame; the battle report waits, folded, at
- * the bottom. Under reduced motion everything appears at once.
+ * each crown fills in turn, trophies and gold count up, the earned gift
+ * lands (with what is inside and an Open button; untouched, it waits on
+ * Home's "Saved for later" shelf), then the reward extras other features
+ * add. The buttons work from the first frame; the battle report waits,
+ * folded, at the bottom. Under reduced motion everything appears at once.
  */
 import "../ui/styles/rewards.css";
 import { existingSoundEngine } from "../audio/sound";
 import type { Side } from "../game/arena";
+import type { Gift } from "../meta/gifts";
 import { button } from "../ui/components";
+import { giftArt, giftInside, giftName } from "../ui/giftLook";
 import { fmtNum, tr } from "../ui/i18n";
 import { icon } from "../ui/icons";
 import { reducedMotion } from "../ui/prefs";
@@ -26,8 +29,10 @@ export interface ResultData {
   trophyDelta: number | null;
   /** Gold earned; null or 0 hides the row. */
   goldDelta: number | null;
-  /** The chest this match put in a slot, if any. */
-  chest: "free" | "rare" | null;
+  /** The gift this match earned (already saved on the shelf), if any. */
+  gift: Gift | null;
+  /** A ladder loss's fixed reward in gold (null: none). */
+  lossBonus?: number | null;
   /** One short line about a special reward ("First win bonus!"). */
   note: string | null;
   /** Why the match ended this way (a challenge goal, a tower-HP tiebreak), or null. */
@@ -42,14 +47,13 @@ export interface ResultData {
   mySide: Side;
   /** Online match: "Play again" reads "Rematch". */
   online: boolean;
-  /** A chest can be opened right now. */
-  chestReady: boolean;
 }
 
 export interface ResultActions {
   onOk(): void;
   onAgain(): void;
-  onOpenChest?(): void;
+  /** Open the match's gift now (it waits on the shelf otherwise). */
+  onOpenGift?(id: string): void;
 }
 
 const CROWN_STEP_MS = 250;
@@ -211,15 +215,32 @@ export class ResultScreen {
     if (d.goldDelta) reward("coin", d.goldDelta, tr("Gold", "الذهب"), "up");
     if (counters.length) panel.appendChild(rewards);
 
-    // The chest that just landed in a slot.
+    // The gift this match earned: what is inside, and Open now (or it waits).
     let chestEl: HTMLElement | null = null;
-    if (d.chest) {
-      chestEl = el("div", `res-chest ${d.chest}`);
+    if (d.gift) {
+      const g = d.gift;
+      chestEl = el("div", `res-chest res-gift ${g.size}`);
       const slot = el("span", "res-chest-slot");
-      slot.innerHTML = icon("chest");
+      slot.appendChild(giftArt(g.size, "rw-gift--mini"));
       const text = el("span", "res-chest-text");
-      text.appendChild(el("b", "", d.chest === "rare" ? tr("Rare Chest", "صندوق نادر") : tr("Wooden Chest", "صندوق خشبي")));
-      text.appendChild(el("small", "", tr("Added to your chest slots", "أُضيف إلى خانات صناديقك")));
+      text.appendChild(el("b", "", giftName(g.size)));
+      text.appendChild(giftInside(g));
+      text.appendChild(el("small", "", tr("Open it now, or later on Home.", "افتحها الآن أو لاحقًا من الرئيسية.")));
+      chestEl.append(slot, text);
+      if (act.onOpenGift) {
+        const open = button({ variant: "cta", icon: "gift", label: tr("Open", "افتح"), onClick: () => act.onOpenGift?.(g.id) });
+        open.classList.add("res-open-gift");
+        open.setAttribute("aria-label", `${tr("Open", "افتح")} ${giftName(g.size)}`);
+        chestEl.appendChild(open);
+      }
+      panel.appendChild(chestEl);
+    } else if (d.lossBonus) {
+      // A loss always pays the same small reward (never a chance of one).
+      chestEl = el("div", "res-chest res-bonus");
+      const slot = el("span", "res-chest-slot");
+      slot.innerHTML = icon("coin");
+      const text = el("span", "res-chest-text");
+      text.appendChild(el("b", "", tr(`Good try bonus: +${fmtNum(d.lossBonus)} gold`, `مكافأة المحاولة: +${fmtNum(d.lossBonus)} ذهب`)));
       chestEl.append(slot, text);
       panel.appendChild(chestEl);
     }
@@ -234,11 +255,6 @@ export class ResultScreen {
 
     // Buttons: the next step is always one tap away.
     const actions = el("div", "res-actions");
-    if (d.chestReady && act.onOpenChest) {
-      const open = button({ variant: "cta", size: "lg", icon: "chest", label: tr("Open chest", "افتح الصندوق"), onClick: () => act.onOpenChest?.() });
-      open.classList.add("res-open-chest");
-      actions.appendChild(open);
-    }
     const again = button({
       variant: "secondary",
       size: "lg",

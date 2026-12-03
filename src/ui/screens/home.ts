@@ -5,10 +5,11 @@
  *
  * Tabs:
  * - Battle: one tap on Battle starts a bot match with the saved deck and
- *   setup; the chip row under it opens Battle Setup. Chests and daily
- *   quests sit between the 'battle-top' and 'battle-bottom' slots.
+ *   setup; the chip row under it opens Battle Setup. The gift shelf, the
+ *   next card on the trail and the quests sit between the 'battle-top'
+ *   and 'battle-bottom' slots.
  * - Cards: the deck, the Champion Studio entry, then the collection.
- * - Shop: shard crafting, the chest room and the 'shop' slot.
+ * - Shop: shard crafting, the Gifts screen and the 'shop' slot.
  * - Events: Challenges, Daily, Draft and the last-battle replay.
  * - Profile: identity, record, achievements and Settings.
  */
@@ -32,11 +33,11 @@ import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { homeWindowVh } from "../tabletMenus";
-import { HAND_SVG } from "../tutorialOverlay";
 import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
+import { giftGuideShowing, giftShelf, nextCardGoal } from "./chests";
 import { cardTileCanvas } from "./common";
 import { dailyTileSub } from "./dailyTile";
 import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckPicker";
@@ -198,9 +199,8 @@ export function buildHomeShell(ctx: AppCtx): void {
   window.addEventListener("resize", refit);
 
   // New things arrive one at a time: Sandbox and Challenges each get a
-  // picture moment, but not over the first-chest pointer.
-  const guiding =
-    chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests) >= 0;
+  // picture moment, but not over the first-gift pointer.
+  const guiding = giftGuideShowing();
   toastNewUnlocks(ctx, {
     busy: guiding,
     show: {
@@ -250,7 +250,7 @@ const startBattle = startSetupBattle;
 function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;
   // On a tablet: Battle, its setup and the reward hub in one column, the
-  // chest slots and daily quests beside them (one column on a phone).
+  // gift shelf, the next card and the quests beside them (one column on a phone).
   const { a, b } = splitColumns(panel, "battle");
   const go = document.createElement("button");
   go.type = "button";
@@ -262,101 +262,21 @@ function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   a.appendChild(setupChipRow(ctx, redraw));
 
   fillSlot("battle-top", a);
-  const guide = chestGuideSlot(readStore("session", CHEST_PULSE_KEY), readStore("local", CHEST_TAPPED_KEY), ctx.meta.profile.chests);
-  // While the hand points at the first chest, the other chest calls to
-  // action (the free chest's glow) go quiet.
-  panel.classList.toggle("is-chest-guide", guide >= 0);
-  b.appendChild(chestRow(ctx, guide));
+  // The gifts saved for later (none: nothing shows) and the next card on
+  // the trail: two self-contained pieces (ui/screens/chests.ts).
+  const shelf = giftShelf(ctx, redraw);
+  if (shelf) b.appendChild(shelf);
+  const goal = nextCardGoal(ctx);
+  if (goal) b.appendChild(goal);
   b.appendChild(questBoard(ctx, redraw));
   fillSlot("battle-bottom", b);
 }
 
-// ---- First-chest pointer ------------------------------------------------------------
-
-/** Set (this session) by the tutorial win and by a result screen that granted a chest. */
-export const CHEST_PULSE_KEY = "cr-clone-pulse-chest";
-/** Set once the kid has tapped a chest slot: the pointer never shows again. */
-export const CHEST_TAPPED_KEY = "cr-clone-chest-tapped";
-
 /**
- * The chest slot the pointer hand bounces over: the first slot holding a
- * chest, while a chest was just earned (the session flag) and the kid has
- * never tapped a chest slot. -1 = no pointer.
+ * The quest board: up to three goals, gold on claim. Nothing expires: a
+ * finished quest waits to be collected, and a collected one makes room
+ * for a new quest the next day.
  */
-export function chestGuideSlot(
-  pulse: string | null,
-  tapped: string | null,
-  chests: readonly (object | null | undefined)[],
-): number {
-  if (pulse !== "1" || tapped === "1") return -1;
-  return chests.slice(0, 4).findIndex((c) => c !== null && c !== undefined);
-}
-
-function readStore(kind: "session" | "local", key: string): string | null {
-  try {
-    return (kind === "session" ? sessionStorage : localStorage).getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/** The first tap on a chest ends the guidance for good. */
-function noteChestTapped(): void {
-  try {
-    localStorage.setItem(CHEST_TAPPED_KEY, "1");
-    sessionStorage.removeItem(CHEST_PULSE_KEY);
-  } catch {
-    // storage blocked: the pointer just shows again next time
-  }
-}
-
-/** Chest slots under the Battle button (tap to open the chest room). */
-function chestRow(ctx: AppCtx, guide = -1): HTMLElement {
-  const { tr } = ctx;
-  const row = document.createElement("div");
-  row.className = "home-chests v2-chests";
-  const now = Date.now();
-  for (let i = 0; i < 4; i++) {
-    const slot = ctx.meta.profile.chests[i] ?? null;
-    const cell = document.createElement("button");
-    cell.type = "button";
-    cell.className = "home-chest" + (slot ? ` ${slot.rarity}` : " empty");
-    if (!slot) {
-      cell.innerHTML = `<span class="home-chest-label">${tr("Empty", "فارغ")}</span>`;
-      cell.setAttribute("aria-label", tr("Empty chest slot", "خانة صندوق فارغة"));
-    } else {
-      const left = slot.readyAt - now;
-      const label =
-        left <= 0
-          ? tr("Open!", "افتح!")
-          : left < 3_600_000
-            ? tr(`${fmtNum(Math.ceil(left / 60000))}m`, `${fmtNum(Math.ceil(left / 60000))}\u00a0د`)
-            : tr(`${fmtNum(Math.ceil(left / 3_600_000))}h`, `${fmtNum(Math.ceil(left / 3_600_000))}\u00a0س`);
-      cell.innerHTML = `${icon("chest")}<span class="home-chest-label">${label}</span>`;
-      cell.setAttribute("aria-label", left <= 0 ? tr("Chest ready to open", "صندوق جاهز للفتح") : tr(`Chest: ${label}`, `صندوق: ${label}`));
-      if (left <= 0) cell.classList.add("ready");
-    }
-    if (i === guide) {
-      // A bouncing glove (the tutorial's own) points down at the new chest.
-      cell.classList.add("is-guided");
-      const hand = document.createElement("span");
-      hand.className = "home-chest-hand";
-      hand.setAttribute("aria-hidden", "true");
-      hand.innerHTML = HAND_SVG;
-      cell.appendChild(hand);
-      cell.setAttribute("aria-description", tr("Your new chest: tap it!", "صندوقك الجديد: اضغطه!"));
-    }
-    cell.addEventListener("click", () => {
-      sfx(ctx, "uiTap");
-      if (slot) noteChestTapped();
-      ctx.openChests();
-    });
-    row.appendChild(cell);
-  }
-  return row;
-}
-
-/** Daily quest board: three goals, gold on claim, fresh every day. */
 function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
   const { meta, tr } = ctx;
   const today = dateKey(new Date());
@@ -365,8 +285,14 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
     saveQuests(meta.quests);
   }
   const quests = meta.quests;
-  const s = section(tr("Daily quests", "مهام اليوم"));
+  const s = section(tr("Quests", "المهام"));
   s.el.classList.add("v2-board", "quest-board");
+  if (quests.claimed.length > 0) {
+    const note = document.createElement("p");
+    note.className = "v2-hint quest-board__note";
+    note.textContent = tr("A new quest comes tomorrow for each one you collect.", "تأتي مهمة جديدة غدًا مكان كل مهمة تستلمها.");
+    s.el.appendChild(note);
+  }
   for (const id of quests.active) {
     const def = questDef(id);
     if (!def) continue;
@@ -523,7 +449,7 @@ export function craftOffers(
 
 function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
-  // On a tablet: the shard workshop beside the chests.
+  // On a tablet: the shard workshop beside the gifts.
   const cols = splitColumns(panel, "shop");
   const s = section(tr("Shard workshop", "ورشة الشظايا"));
   s.el.classList.add("v2-shop");
@@ -597,9 +523,9 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const chests = document.createElement("button");
   chests.type = "button";
   chests.className = "v2-feature-card v2-feature-card--chests";
-  chests.innerHTML = `<span class="v2-feature-icon">${icon("chest")}</span><span class="v2-feature-text"><b></b><small></small></span>${icon("back", "v2-chev")}`;
-  chests.querySelector("b")!.textContent = tr("Chest room", "غرفة الصناديق");
-  chests.querySelector("small")!.textContent = tr("Win trophy battles to earn chests", "انتصر في معارك الكؤوس لتربح الصناديق");
+  chests.innerHTML = `<span class="v2-feature-icon">${icon("gift")}</span><span class="v2-feature-text"><b></b><small></small></span>${icon("back", "v2-chev")}`;
+  chests.querySelector("b")!.textContent = tr("Your gifts", "هداياك");
+  chests.querySelector("small")!.textContent = tr("Every win brings a gift", "كل فوز يجلب هدية");
   chests.addEventListener("click", () => {
     sfx(ctx, "uiTap");
     ctx.openChests();

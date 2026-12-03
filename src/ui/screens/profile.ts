@@ -121,7 +121,7 @@ function playerCard(ctx: AppCtx): HTMLElement {
     stat("crown-filled", fmtNum(meta.achievements.counters.wins), tr("Wins", "انتصارات")),
     stat("skull", fmtNum(loadLosses()), tr("Losses", "هزائم")),
     stat("cards", countFraction(cards.found, cards.total, ARABIC), tr("Cards found", "بطاقات مكتشفة")),
-    stat("chest", fmtNum(meta.achievements.counters.chests), tr("Chests opened", "صناديق مفتوحة")),
+    stat("gift", fmtNum(meta.achievements.counters.chests), tr("Gifts opened", "هدايا مفتوحة")),
   );
   card.appendChild(stats);
 

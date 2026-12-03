@@ -110,7 +110,8 @@ export interface ArabicNoun {
 
 /** The counted nouns the Golden Age says with a number (a native reader checks them). */
 export const AR_NOUNS = {
-  gem: { one: "جوهرة واحدة", two: "جوهرتان", twoAcc: "جوهرتين", few: "جواهر", many: "جوهرةً", hundred: "جوهرة" },
+  gift: { one: "هدية واحدة", two: "هديتان", twoAcc: "هديتين", few: "هدايا", many: "هديةً", hundred: "هدية" },
+  reward: { one: "مكافأة واحدة", two: "مكافأتان", twoAcc: "مكافأتين", few: "مكافآت", many: "مكافأةً", hundred: "مكافأة" },
   day: { one: "يوم واحد", two: "يومان", twoAcc: "يومين", few: "أيام", many: "يومًا", hundred: "يوم" },
   trophy: { one: "كأس واحدة", two: "كأسان", twoAcc: "كأسين", few: "كؤوس", many: "كأسًا", hundred: "كأس" },
   shard: { one: "شظية واحدة", two: "شظيتان", twoAcc: "شظيتين", few: "شظايا", many: "شظيةً", hundred: "شظية" },

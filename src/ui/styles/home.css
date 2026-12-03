@@ -284,18 +284,11 @@
 }
 .v2-setup-holder { width: 100%; }
 
-.v2-home .home-chests .home-chest { min-height: 64px; }
-/* First chest: a bouncing glove points at it (home.ts chestGuideSlot)… */
-.v2-home .home-chest.is-guided {
-  position: relative;
-  overflow: visible;
-  z-index: 2;
-  border-color: var(--accent);
-}
 /*
- * The glove sits inside the cell's top end corner and points down at the
- * chest, so it never covers the tile above (there is only a thin gap) or
- * the next slot. It bobs along its own finger, toward the chest.
+ * First gift: a bouncing glove points at the first gift on the shelf
+ * (ui/screens/chests.ts giftGuide). It sits inside the gift's top end
+ * corner and points down at it, so it never covers the tile above or the
+ * next gift. It bobs along its own finger, toward the gift.
  */
 .home-chest-hand {
   --hand-turn: 225deg; /* finger down and toward the start side */
@@ -319,13 +312,6 @@
 @media (prefers-reduced-motion: reduce) {
   .home-chest-hand { animation: none; }
 }
-/* …and the free chest's glow goes quiet until that first tap. */
-.v2-home .is-chest-guide .rw-free,
-.v2-home .is-chest-guide .rw-free.is-ready,
-.v2-home .is-chest-guide .rw-free.is-ready .rw-chest {
-  animation: none;
-}
-.v2-home .is-chest-guide .rw-free { filter: saturate(0.45) brightness(0.85); }
 
 /* ── Sections and boards ─────────────────────────────────── */
 .v2-section {
