@@ -10,7 +10,8 @@ import ts from "typescript";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS } from "../meta/achievements";
-import { giftCount, giftName, leftLine } from "./giftLook";
+import { giftCount, giftName, insideWords, leftLine, shardChip, shardWords } from "./giftLook";
+import { readyLine } from "./screens/road";
 import { fmtNum } from "./i18n";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -96,5 +97,38 @@ describe("gift words", () => {
   it("no countdown or days-left words in the reward screens", () => {
     const clocky = /\b(Next in|Ends in|days left|ends tomorrow)\b|التالي بعد|باقٍ|ينتهي غدًا/;
     expect(SHOWN.filter((s) => clocky.test(s.text)).map((s) => `${s.where}: ${s.text}`)).toEqual([]);
+  });
+});
+
+describe("counted nouns in the gift and Trail words (S32)", () => {
+  const ar = (_en: string, a: string): string => a;
+  const en = (e: string): string => e;
+
+  it("shards always say 'shards' on the chip, so +16 is never read as 16 new cards", () => {
+    // (fmtNum writes the edition's digits; under Node that is the Golden Age.)
+    expect(shardChip(16, en)).toBe(`+${fmtNum(16)} shards`);
+    expect(shardChip(1, en)).toBe("+1 shard");
+    expect(shardChip(16, ar)).toBe("+١٦ شظيةً");
+    expect(shardChip(5, ar)).toBe("+٥ شظايا");
+    expect(shardChip(2, ar)).toBe("شظيتان");
+    expect(shardChip(1, ar)).toBe("شظية واحدة");
+  });
+
+  it("a gift's spoken words count the shards with the noun's right form", () => {
+    expect(shardWords(18, ar)).toBe("١٨ شظيةً");
+    expect(shardWords(3, ar)).toBe("٣ شظايا");
+    const g = { gold: 120, card: null, shards: { knight: 10, archers: 8 } };
+    expect(insideWords(g, ar)).toBe("١٢٠ ذهب، ١٨ شظيةً");
+    expect(insideWords(g, en)).toBe(`${fmtNum(120)} gold, ${fmtNum(18)} shards`);
+    expect(insideWords({ ...g, shards: { knight: 2 } }, ar)).toBe("١٢٠ ذهب، شظيتان");
+  });
+
+  it("the Trophy Trail card counts its waiting rewards with the noun's right form", () => {
+    expect(readyLine(1, en)).toBe("1 reward!");
+    expect(readyLine(23, en)).toBe(`${fmtNum(23)} rewards!`);
+    expect(readyLine(1, ar)).toBe("مكافأة واحدة!");
+    expect(readyLine(2, ar)).toBe("مكافأتان!");
+    expect(readyLine(5, ar)).toBe("٥ مكافآت!");
+    expect(readyLine(23, ar)).toBe("٢٣ مكافأةً!");
   });
 });

@@ -65,12 +65,26 @@ export function shardCount(shards: Partial<Record<CardId, number>>): number {
   return Object.values(shards).reduce<number>((n, v) => n + (v ?? 0), 0);
 }
 
+/** A count of shards in words: "1 shard", "16 shards"; "شظيتان", "١٦ شظيةً" (the noun agrees with its number). */
+export function shardWords(n: number, tr: Tr = uiTr): string {
+  return tr(n === 1 ? "1 shard" : `${fmtNum(n)} shards`, countAr(n, "shard"));
+}
+
+/**
+ * The shards on a gift's chip: "+16 shards" / "+١٦ شظيةً", always with the
+ * word, so "+16" is never read as sixteen new cards. One or two read as
+ * words alone in Arabic ("شظيتان"), where a plus sign before a word looks odd.
+ */
+export function shardChip(n: number, tr: Tr = uiTr): string {
+  return tr(`+${shardWords(n, (en) => en)}`, n <= 2 ? countAr(n, "shard") : `+${countAr(n, "shard")}`);
+}
+
 /** What is inside, as words (an aria-label, a toast). */
 export function insideWords(g: Pick<Gift, "gold" | "card" | "shards">, tr: Tr = uiTr): string {
   const parts = [tr(`${fmtNum(g.gold)} gold`, `${fmtNum(g.gold)} ذهب`)];
   if (g.card) parts.push(tr(`new card: ${cardDisplayName(g.card)}`, `بطاقة جديدة: ${cardDisplayName(g.card)}`));
   const s = shardCount(g.shards);
-  if (s > 0) parts.push(tr(`${fmtNum(s)} shards`, `${fmtNum(s)} شظايا`));
+  if (s > 0) parts.push(shardWords(s, tr));
   return parts.join(tr(", ", "، "));
 }
 
@@ -93,7 +107,7 @@ export function giftInside(g: Pick<Gift, "gold" | "card" | "shards">, tr: Tr = u
   chip("coin", fmtNum(g.gold));
   if (g.card) chip("star", cardDisplayName(g.card), "rw-inside__chip--card");
   const s = shardCount(g.shards);
-  if (s > 0) chip("cards", `+${fmtNum(s)}`);
+  if (s > 0) chip("cards", shardChip(s, tr));
   row.setAttribute("aria-label", insideWords(g, tr));
   return row;
 }

@@ -83,6 +83,11 @@ export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
 
 // ---- Home entry -------------------------------------------------------------------
 
+/** How many Trail rewards wait, as the hub card says it: "3 rewards!" / "٣ مكافآت!". */
+export function readyLine(ready: number, tr: AppCtx["tr"]): string {
+  return tr(ready === 1 ? "1 reward!" : `${fmtNum(ready)} rewards!`, `${countAr(ready, "reward")}!`);
+}
+
 /** The Trail tab's button into the road: next node, or how many rewards wait. */
 export function roadButton(ctx: AppCtx): HTMLElement {
   const { tr } = ctx;
@@ -100,7 +105,7 @@ export function roadButton(ctx: AppCtx): HTMLElement {
   sub.className = "rw-hubcard__sub";
   sub.textContent =
     ready > 0
-      ? tr(ready === 1 ? "1 reward!" : `${ready} rewards!`, `${fmtNum(ready)} مكافأة!`)
+      ? readyLine(ready, tr)
       : next
         ? `${tr("Next", "التالي")} ${fmtNum(next.at)}`
         : tr("Trail complete", "اكتمل السلّم");
@@ -154,7 +159,10 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
   const next = nextRoadNode(trophies);
   intro.textContent =
     waiting.length > 0
-      ? tr(`${waiting.length} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`, `${fmtNum(waiting.length)} مكافأة بانتظارك. اضغط استلم!`)
+      ? tr(
+          `${fmtNum(waiting.length)} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`,
+          `${countAr(waiting.length, "reward")} بانتظارك. اضغط استلم!`,
+        )
       : next
         ? tr(`Win battles to reach ${fmtNum(next.at)} trophies for the next reward.`, `انتصر لتبلغ ${countAr(next.at, "trophy", "acc")} وتنال المكافأة التالية.`)
         : tr("You reached the end of the trail. Legend!", "بلغت قمة السلّم. أسطورة!");
