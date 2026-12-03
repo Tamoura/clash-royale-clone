@@ -36,6 +36,7 @@ function deckCard(ctx: AppCtx, id: CardId): HTMLElement {
   const art = document.createElement("div");
   art.className = "v2-tile-art";
   art.appendChild(cardTileCanvas(id));
+  art.appendChild(rarityPips(card.rarity));
   t.appendChild(art);
   const cost = document.createElement("span");
   cost.className = "v2-cost";
