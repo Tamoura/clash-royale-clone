@@ -116,6 +116,7 @@ export const AR_NOUNS = {
   shard: { one: "شظية واحدة", two: "شظيتان", twoAcc: "شظيتين", few: "شظايا", many: "شظيةً", hundred: "شظية" },
   tile: { one: "مربع واحد", two: "مربعان", twoAcc: "مربعين", few: "مربعات", many: "مربعًا", hundred: "مربع" },
   second: { one: "ثانية واحدة", two: "ثانيتان", twoAcc: "ثانيتين", few: "ثوانٍ", many: "ثانيةً", hundred: "ثانية" },
+  challenge: { one: "تحدٍّ واحد", two: "تحديان", twoAcc: "تحديين", few: "تحديات", many: "تحديًا", hundred: "تحدٍّ" },
 } as const satisfies Record<string, ArabicNoun>;
 
 export type ArabicNounId = keyof typeof AR_NOUNS;
