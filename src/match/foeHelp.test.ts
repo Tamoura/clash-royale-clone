@@ -105,6 +105,15 @@ describe("Beat it with: a card from the good-vs data, only one the child owns", 
     // Never a mocking or scary word.
     for (const line of [a.line[0], b.line[0], KING_TIP[0]]) expect(line).not.toMatch(/\b(fail|lose|wrong|bad|dumb|silly)\b/i);
   });
+
+  it("the Arabic names the enemy, never 'him' or 'her': many Golden Age names are feminine", () => {
+    const a = foeCardWords(true, "knight");
+    const b = foeCardWords(false, null);
+    expect(a.line[1]).toBe("اهزم العدو بهذه:");
+    expect(b.line[1]).toBe("راقب ما يفعله العدو، ثم جرّب بطاقة!");
+    // No pronoun ending that picks the enemy's gender on the verb (اهزمه / اهزمها).
+    for (const line of [a.line[1], b.line[1]]) expect(line).not.toMatch(/اهزمه|اهزمها|تفعله/);
+  });
 });
 
 describe("how often (so a battle never stutters)", () => {

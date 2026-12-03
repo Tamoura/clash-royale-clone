@@ -122,13 +122,18 @@ export interface FoeCardWords {
   line: [string, string];
 }
 
-/** What the picture card says for `foe` (named by its picture and name) with `counter` (null: none owned). */
+/**
+ * What the picture card says for `foe` (named by its picture and name) with
+ * `counter` (null: none owned). The Arabic names the enemy (العدو) instead
+ * of a pronoun: many Golden Age names are feminine (صاحبة القوس, سيّافة,
+ * طائرة نارية), and "اهزمه" (beat him) would read wrong under them.
+ */
 export function foeCardWords(isNew: boolean, counter: CardId | null): FoeCardWords {
   return {
     badge: isNew ? ["New!", "جديد!"] : null,
     line: counter
-      ? ["Beat it with:", "اهزمه بهذه:"]
-      : ["Watch what it does, then try a card!", "راقب ما يفعله، ثم جرّب بطاقة!"],
+      ? ["Beat it with:", "اهزم العدو بهذه:"]
+      : ["Watch what it does, then try a card!", "راقب ما يفعله العدو، ثم جرّب بطاقة!"],
   };
 }
 
