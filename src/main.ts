@@ -113,7 +113,8 @@ import {
   tierProfile,
   type Tier,
 } from "./match/difficulty";
-import { loadMode } from "./match/modes";
+import { loadMode, type GameMode } from "./match/modes";
+import type { PartyPlay } from "./match/party";
 import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
   clearOnline,
@@ -433,8 +434,21 @@ let championBotMatch = false;
 
 // ---- Game modes ----------------------------------------------------------
 
+/**
+ * A party battle (match/party.ts, the Events tab's Party modes): its mode
+ * and deck hold for that battle and its Play again; any other start clears
+ * it, so the saved Battle setup (meta.gameMode) is what the Home Battle
+ * button plays.
+ */
+let party: PartyPlay | null = null;
+
+/** The ruleset of the ladder battle being set up or played: the party's, else the saved one. */
+function activeMode(): GameMode {
+  return party?.mode ?? meta.gameMode;
+}
+
 function isSandbox(): boolean {
-  return meta.gameMode.id === "sandbox";
+  return activeMode().id === "sandbox";
 }
 
 // ---- Special solo battles (draft / challenge / daily) --------------------
@@ -672,12 +686,14 @@ function startLadder(): void {
   leaveOnline();
   battleKind = "ladder";
   activeChallenge = null;
+  const gameMode = activeMode();
   // Crazy mode rerolls a scrambled card set each match; other modes use stock.
-  setCardOverrides(meta.gameMode.id === "crazy" ? crazyCards() : null);
+  setCardOverrides(gameMode.id === "crazy" ? crazyCards() : null);
   const archetype = pickArchetype();
   // Mirror mode: player and bot share one random deck for a pure-skill match.
-  const shared = meta.gameMode.mirror ? botDeck() : null;
-  const myDeck = shared ?? meta.playerDeck;
+  const shared = gameMode.mirror ? botDeck() : null;
+  // A party's Mixed-up deck, else the saved deck.
+  const myDeck = shared ?? party?.deck ?? meta.playerDeck;
   const foeDeck = shared ?? botDeck(archetype);
   const tier = currentTier();
   const streak = currentStreak();
@@ -694,7 +710,7 @@ function startLadder(): void {
     myDeck,
     foeDeck,
     { player: meta.cardLevels, enemy: foeLevels },
-    meta.gameMode.elixirRate,
+    gameMode.elixirRate,
     towers,
     abilities,
   );
@@ -743,7 +759,7 @@ function startLadder(): void {
   sandboxResetBtn.style.display = isSandbox() ? "" : "none";
   // Crazy mode scrambles card stats each match, so it can't replay.
   recording =
-    isSandbox() || meta.gameMode.id === "crazy"
+    isSandbox() || gameMode.id === "crazy"
       ? null
       : {
           v: 3,
@@ -751,7 +767,7 @@ function startLadder(): void {
           enemyDeck: [...foeDeck],
           playerLevels: { ...meta.cardLevels },
           enemyLevels: { ...foeLevels },
-          elixirRate: meta.gameMode.elixirRate ?? 1,
+          elixirRate: gameMode.elixirRate ?? 1,
           botSeed,
           botProfile: banded,
           opponent: baseName,
@@ -1030,16 +1046,39 @@ function forfeitMatch(): void {
 window.addEventListener("pointerdown", () => audio.resume(), { passive: true });
 
 const ctx: AppCtx = {
-  // Every battle start passes the cast gate (afterCastGate, above).
-  startLadder: () => afterCastGate(startLadder),
-  startDaily: () => afterCastGate(startDaily),
+  // Every battle start passes the cast gate (afterCastGate, above). Only a
+  // party start sets a party; every other start clears it (Play again keeps it).
+  startLadder: () =>
+    afterCastGate(() => {
+      party = null;
+      startLadder();
+    }),
+  startParty: (play) =>
+    afterCastGate(() => {
+      party = { mode: play.mode, deck: play.deck ? [...play.deck] : null };
+      startLadder();
+    }),
+  startDaily: () =>
+    afterCastGate(() => {
+      party = null;
+      startDaily();
+    }),
   startDraft: (mine, bot) =>
     afterCastGate(() => {
+      party = null;
       draftDecks = { mine, bot };
       startSpecialBattle("draft", mine, bot, draftBotName());
     }),
-  startChallenge: (ch) => afterCastGate(() => startChallenge(ch)),
-  startReplay: () => afterCastGate(startReplay),
+  startChallenge: (ch) =>
+    afterCastGate(() => {
+      party = null;
+      startChallenge(ch);
+    }),
+  startReplay: () =>
+    afterCastGate(() => {
+      party = null;
+      startReplay();
+    }),
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
@@ -1047,7 +1086,10 @@ const ctx: AppCtx = {
   openChallenges: () => openChallenges(ctx),
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
-  openLobby: (opts) => openFriendLobby(ctx, meta.playerDeck.slice(), opts),
+  openLobby: (opts) => {
+    party = null; // a friend game plays the lobby's mode
+    openFriendLobby(ctx, meta.playerDeck.slice(), opts);
+  },
   scene,
   sound: audio,
   hud,
