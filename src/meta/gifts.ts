@@ -330,6 +330,23 @@ export function earnGift(
 /** Extra gold every ladder loss (or draw) pays, in place of the old 35% chance of a chest. */
 export const LOSS_BONUS_GOLD = 20;
 
+/** Whole days from one YYYY-MM-DD to another (negative when `b` is earlier). */
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * Is `today` a new day for the first win's big gift? A later day is. A
+ * clock set a day back (and forward again) is not, so flipping the date
+ * never brings big gift after big gift. A date further back than that
+ * means the last one was wrong (a clock that was set ahead): the big gift
+ * comes again rather than waiting for that day.
+ */
+export function newWinDay(last: string, today: string): boolean {
+  if (!last || today > last) return true;
+  return daysBetween(today, last) > 1;
+}
+
 /**
  * The gift (or the fixed reward) a ladder match pays. A win makes a gift;
  * the first win of the day makes a big one (it never expires: it simply
@@ -346,9 +363,10 @@ export function matchGift(
   played = true,
 ): { state: GiftState; gift: Gift | null; bonusGold: number } {
   if (!won) return { state, gift: null, bonusGold: played ? LOSS_BONUS_GOLD : 0 };
-  const firstToday = state.firstWin !== today;
+  const firstToday = newWinDay(state.firstWin, today);
   const res = earnGift(state, firstToday ? "big" : "small", firstToday ? "first-win" : "win", p);
-  return { state: { ...res.state, firstWin: today }, gift: res.gift, bonusGold: 0 };
+  // The day only moves on with a big gift: a small one (a clock set back) leaves it.
+  return { state: { ...res.state, firstWin: firstToday ? today : state.firstWin }, gift: res.gift, bonusGold: 0 };
 }
 
 // ---- Opening ---------------------------------------------------------------------------------------

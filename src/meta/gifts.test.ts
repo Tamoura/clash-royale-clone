@@ -13,6 +13,7 @@ import {
   loadGifts,
   makeGift,
   matchGift,
+  newWinDay,
   nextTrailCard,
   payGift,
   readGifts,
@@ -135,6 +136,27 @@ describe("gifts: what a match pays", () => {
     const nextDay = matchGift(second.state, true, "2026-12-04", P);
     expect(nextDay.gift?.size).toBe("big");
     expect(nextDay.state.shelf).toHaveLength(3);
+  });
+
+  it("changing the tablet's date back and forth never makes win after win a big gift", () => {
+    const d3 = matchGift(freshGifts(), true, "2026-12-03", P);
+    expect(d3.gift?.size).toBe("big");
+    // A day back, then today again, then a day back: small gifts (the reviewer's flip).
+    const back = matchGift(d3.state, true, "2026-12-02", P);
+    expect(back.gift?.size).toBe("small");
+    const again = matchGift(back.state, true, "2026-12-03", P);
+    expect(again.gift?.size).toBe("small");
+    const back2 = matchGift(again.state, true, "2026-12-02", P);
+    expect(back2.gift?.size).toBe("small");
+    // The real next day brings the big gift as ever.
+    expect(matchGift(back2.state, true, "2026-12-04", P).gift?.size).toBe("big");
+    // A clock that was set far ahead (a win on 1 Jan 2099) does not hold the big gift back until then.
+    const ahead = matchGift(d3.state, true, "2099-01-01", P);
+    expect(matchGift(ahead.state, true, "2026-12-05", P).gift?.size).toBe("big");
+    expect(newWinDay("", "2026-12-03")).toBe(true);
+    expect(newWinDay("2026-12-03", "2026-12-03")).toBe(false);
+    expect(newWinDay("2026-12-03", "2026-12-01")).toBe(true);
+    expect(newWinDay("2026-12-31", "2027-01-01")).toBe(true);
   });
 
   it("a match given up or left by a reload pays no Good try bonus (it cannot be collected by leaving)", () => {
