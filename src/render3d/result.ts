@@ -27,7 +27,7 @@ export interface ResultData {
   theirName: string;
   /** Trophies won or lost; null when the match was not a ladder match. */
   trophyDelta: number | null;
-  /** Gold earned; null or 0 hides the row. */
+  /** Gold earned this match, the loss's Good try bonus included; null or 0 hides the row. */
   goldDelta: number | null;
   /** The gift this match earned (already saved on the shelf), if any. */
   gift: Gift | null;
@@ -47,6 +47,18 @@ export interface ResultData {
   mySide: Side;
   /** Online match: "Play again" reads "Rematch". */
   online: boolean;
+}
+
+/**
+ * The gold the match itself paid, for the gold row: the Good try bonus has
+ * its own row under it, so it is taken out here and a child adding the two
+ * gets the gold that really came in (15 + 20, not 35 + 20). Null: no row.
+ */
+export function goldWithoutBonus(d: Pick<ResultData, "goldDelta" | "gift" | "lossBonus">): number | null {
+  if (!d.goldDelta) return null;
+  const bonus = !d.gift && d.lossBonus ? d.lossBonus : 0;
+  const rest = d.goldDelta - bonus;
+  return rest > 0 ? rest : null;
 }
 
 export interface ResultActions {
@@ -212,7 +224,8 @@ export class ResultScreen {
     if (d.trophyDelta !== null) {
       reward("trophy", d.trophyDelta, tr("Trophies", "الكؤوس"), d.trophyDelta < 0 ? "down" : "up");
     }
-    if (d.goldDelta) reward("coin", d.goldDelta, tr("Gold", "الذهب"), "up");
+    const battleGold = goldWithoutBonus(d);
+    if (battleGold) reward("coin", battleGold, tr("Gold", "الذهب"), "up");
     if (counters.length) panel.appendChild(rewards);
 
     // The gift this match earned: what is inside, and Open now (or it waits).

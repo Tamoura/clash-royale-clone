@@ -147,10 +147,28 @@ describe("the result screen's gift", () => {
       screen.show({ ...base, outcome: "loss", myCrowns: 0, theirCrowns: 1, trophyDelta: 0, gift: null, lossBonus: 20 }, acts);
       expect(root.querySelector(".res-gift")).toBeNull();
       expect(root.querySelector(".res-bonus")!.textContent).toContain("٢٠");
+      // The gold row shows the battle's own gold (50 came in, 20 of it the bonus): 30 + 20, never 50 + 20.
+      const goldRow = root.querySelectorAll(".res-reward.up").find((r) => r.getAttribute("aria-label")?.startsWith("الذهب"));
+      expect(goldRow?.getAttribute("aria-label")).toMatch(/^الذهب \+?٣٠$/);
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();
     }
+  });
+});
+
+describe("the gold row after a loss (S31)", () => {
+  it("leaves out the Good try bonus, which has its own row", async () => {
+    const { goldWithoutBonus } = await import("./result");
+    // After a loss gold went 2,101 to 2,136: 15 for the battle, 20 the bonus.
+    expect(goldWithoutBonus({ goldDelta: 35, gift: null, lossBonus: 20 })).toBe(15);
+    // Only the bonus came in: no gold row, just the bonus row.
+    expect(goldWithoutBonus({ goldDelta: 20, gift: null, lossBonus: 20 })).toBeNull();
+    // A win (a gift, no bonus) and a match with no bonus show all the gold.
+    const gift = { id: "g1", size: "small" as const, from: "win" as const, gold: 60, card: null, shards: {} };
+    expect(goldWithoutBonus({ goldDelta: 47, gift, lossBonus: null })).toBe(47);
+    expect(goldWithoutBonus({ goldDelta: 15, gift: null, lossBonus: null })).toBe(15);
+    expect(goldWithoutBonus({ goldDelta: null, gift: null, lossBonus: 20 })).toBeNull();
   });
 });
 
