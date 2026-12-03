@@ -13,7 +13,7 @@ import type { Entity } from "../../../game/battle";
 import { getCard, type CardId } from "../../../game/cards";
 import { buildBuildingRig, buildTroop, type TroopRig } from "../../characters3d";
 import { bakeRig } from "../../rigBake";
-import { spawnRecipe } from "../../spawnfx";
+import { spawnRecipeFor } from "../../spawnfx";
 import { SWARM_RADIUS } from "../../swarmFx";
 import { FLYER_DISC_OPACITY, FLYER_DISC_SCALE, makeTeamDisc, refreshTeamDisc } from "../../teamBase";
 import { applyTeam, teamColor, teamCss, teamPalette } from "../../teamColors";
@@ -646,7 +646,8 @@ export function buildTroopMesh(e: Entity): EntityView {
   root.add(bar.group);
   trackTeam({ root, side: team, disc, hpFill: bar.fill });
 
-  const deploy = spawnRecipe(e.cardId);
+  // A camp's units hop out of its door; everyone else enters their own way.
+  const deploy = spawnRecipeFor(e.cardId, e.sourceCardId);
   return {
     root,
     rig,

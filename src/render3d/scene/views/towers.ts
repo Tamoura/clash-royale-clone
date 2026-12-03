@@ -69,7 +69,8 @@ import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
-import { contactRing, crownPop, emitSparks, kingWakeBurst, puff } from "../fx/effects";
+import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst, puff } from "../fx/effects";
+import { isCamp } from "../../spawnfx";
 import { floorDust } from "../fx/pool";
 import { attackSwing, isFrozen } from "./animate";
 import {
@@ -975,6 +976,11 @@ export function towersOnEvent(b: Battle3D, ev: BattleEvent): void {
   switch (ev.type) {
     case "death": {
       if (ev.kind === "troop") break;
+      // A camp folds up in a puff of canvas scraps; any other building or a tower falls in dust.
+      if (ev.kind === "building" && isCamp(ev.cardId)) {
+        campFold(b, ev.x, ev.y);
+        break;
+      }
       puff(b, ev.x, ev.y, 0x8b7c69, 1.6);
       if (ev.kind === "building") break;
       const king = ev.kind === "king-tower";

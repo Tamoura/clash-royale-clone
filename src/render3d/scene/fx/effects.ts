@@ -691,6 +691,21 @@ export function deflate(b: Battle3D, ax: number, ay: number, color: number): voi
   V(b).emit("deflate", ax, ay, { color });
 }
 
+/** A camp's canvas: the Classic Bone Camp's patched cream, the Golden Age tent's. */
+export function campCanvas(): number {
+  return arabic ? 0xf0e4c8 : 0xeadcbc;
+}
+
+/**
+ * A camp (the Tombstone card: the Bone Camp, the Golden Age المعسكر) folds
+ * up: a low puff of its dust and scraps of its canvas fluttering down, never
+ * a tower's collapse.
+ */
+export function campFold(b: Battle3D, ax: number, ay: number): void {
+  puff(b, ax, ay, 0x8b7c69, 1.2);
+  V(b).emit("deflate", ax, ay, { color: campCanvas() });
+}
+
 /** Whether world (x, z) is on a tower's footprint (its hits print larger). */
 function onTower(b: Battle3D, x: number, z: number): boolean {
   for (const e of b.byId.values()) {
