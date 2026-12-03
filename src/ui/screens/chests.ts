@@ -1,335 +1,325 @@
 /**
- * Chest room: the free 4-hour chest and the four chest slots with live
- * timers and gem skips. Every opening (slot, free chest, or a bonus chest
- * from the Trophy Trail, the Crown Pass or a Draft run) goes through
- * openChestFlow, which pays the chest and plays the card-by-card reveal.
- * The tiles are reused by the Home slots (Shop and Battle tabs).
+ * Gifts on screen: opening one (from the result screen, the shelf, a
+ * Trophy Trail or Crown Pass claim), the "Saved for later" shelf, the
+ * "Next card on your trail" goal, and the Gifts screen (ctx.openChests,
+ * the old chest room's place). No slots, no timers, no gems: a gift shows
+ * what is inside before it opens, and opens whenever the child likes.
+ *
+ * Home pieces for the Home layout (the next round lays Home out):
+ * - giftShelf(ctx, after): the saved gifts, or null when there are none.
+ * - nextCardGoal(ctx): the next card on the trail, or null when every card is found.
  */
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
 import { recordChest as recordChestAch, saveAchievements } from "../../meta/achievements";
 import {
-  claimFreeChest,
-  ensureFirstChestCard,
-  freeChestReadyAt,
-  isChestReady,
-  type ChestRarity,
-  type ChestRewards,
-  type ChestSlot,
-} from "../../meta/chests";
-import { CHEST_SKIP_GEMS } from "../../meta/economy";
-import { tryOpenChest } from "../../meta/progress";
+  earnGift,
+  loadGifts,
+  payGift,
+  saveGifts,
+  takeGift,
+  trailGoal,
+  type Gift,
+  type GiftFrom,
+  type GiftSize,
+} from "../../meta/gifts";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC } from "../../render3d/theme";
-import { confirm, screenHeader, toast } from "../components";
+import { makeCardCanvas } from "../cardFrame";
+import { screenHeader, toast, walletChips } from "../components";
+import { giftArt, giftCount, giftInside, giftName, insideWords } from "../giftLook";
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
-import { chestArt, chestLabel, playChestReveal, rewardSound } from "./chestReveal";
+import { HAND_SVG } from "../tutorialOverlay";
+import { playChestReveal } from "./chestReveal";
 
-// ---- Formatting -------------------------------------------------------------
+// ---- Paying and opening ------------------------------------------------------------
 
-/** Time left as "2h 05m" / "4m 09s" / "12s" (Arabic units in the Islamic edition). */
-export function fmtRemain(ms: number, tr: AppCtx["tr"]): string {
-  if (ms <= 0) return tr("Ready!", "جاهز!");
-  const s = Math.ceil(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  if (h > 0) return tr(`${h}h ${pad(m)}m`, `${fmtNum(h)}\u00a0س ${fmtNum(m)}\u00a0د`);
-  if (m > 0) return tr(`${m}m ${pad(sec)}s`, `${fmtNum(m)}\u00a0د ${fmtNum(sec)}\u00a0ث`);
-  return tr(`${sec}s`, `${fmtNum(sec)}\u00a0ث`);
+/** Add gold to the profile and save. */
+export function grantGold(ctx: AppCtx, gold: number): void {
+  const { meta } = ctx;
+  meta.profile = { ...meta.profile, gold: meta.profile.gold + Math.max(0, Math.floor(gold)) };
+  ctx.persistProfile();
 }
 
-function currencyChips(ctx: AppCtx): HTMLElement {
-  const chips = document.createElement("div");
-  chips.className = "rw-chips";
-  chips.innerHTML =
-    `<span class="rw-pill">${icon("coin")}<b>${fmtNum(ctx.meta.profile.gold)}</b></span>` +
-    `<span class="rw-pill">${icon("gem")}<b>${fmtNum(ctx.meta.profile.gems)}</b></span>`;
-  return chips;
+/** The profile a gift decides its contents from. */
+function giftProfile(ctx: AppCtx): { trophies: number; owned: AppCtx["meta"]["profile"]["owned"]; deck: AppCtx["meta"]["playerDeck"] } {
+  const { meta } = ctx;
+  return { trophies: meta.profile.trophies, owned: meta.profile.owned, deck: meta.playerDeck };
 }
 
-// ---- Opening ----------------------------------------------------------------
-
-export type ChestSource =
-  | { kind: "slot"; index: number; skipWithGems?: boolean }
-  /** A chest paid out on the spot (free chest, road, pass, draft run). */
-  | { kind: "bonus"; rarity: ChestRarity };
+/** Make a gift (its contents decided now) and put it on the shelf. */
+export function earnGiftNow(ctx: AppCtx, size: GiftSize, from: GiftFrom): Gift {
+  const res = earnGift(loadGifts(), size, from, giftProfile(ctx));
+  saveGifts(res.state);
+  return res.gift;
+}
 
 /**
- * Pay a chest into the profile (counting it for achievements, with the
- * first-ever chest's guaranteed new card) without any UI. Returns the
- * rewards, or the reason it could not open ('locked', 'gems', 'empty').
+ * Pay a gift from the shelf into the profile (counting it for the
+ * achievements) without any UI. The profile is saved before the gift
+ * leaves the shelf: a gift can never be lost half way. Null when the gift
+ * is not on the shelf (already opened).
  */
-export function payChest(
-  ctx: AppCtx,
-  source: ChestSource,
-): { ok: true; rarity: ChestRarity; rewards: ChestRewards } | { ok: false; reason: string } {
+export function payShelfGift(ctx: AppCtx, id: string): { gift: Gift; paid: ReturnType<typeof payGift>["paid"] } | null {
   const { meta } = ctx;
+  const state = loadGifts();
+  const taken = takeGift(state, id);
+  if (!taken) return null;
   const base = { ...meta.profile, deck: meta.playerDeck, levels: meta.cardLevels };
-  // A bonus chest opens through the same path as a slot: a virtual slot
-  // after the real four, dropped again once it is paid.
-  const bonus: ChestSlot | null = source.kind === "bonus" ? { rarity: source.rarity, readyAt: 0 } : null;
-  const chests = bonus ? [...base.chests, bonus] : base.chests;
-  const index = bonus ? chests.length - 1 : source.kind === "slot" ? source.index : -1;
-  const slot = chests[index];
-  if (!slot) return { ok: false, reason: "empty" };
-  const res = tryOpenChest({ ...base, chests }, index, Date.now(), undefined, {
-    skipWithGems: source.kind === "slot" && !!source.skipWithGems,
-  });
-  if (!res.ok || !res.rewards) return { ok: false, reason: res.reason ?? "empty" };
-  const first = ensureFirstChestCard(res.profile, res.rewards, meta.achievements.counters.chests);
-  const profile = bonus ? { ...first.profile, chests: base.chests.slice() } : first.profile;
+  const { profile, paid } = payGift(base, taken.gift);
   meta.profile = profile;
   meta.cardLevels = profile.levels;
   meta.playerDeck = profile.deck;
   ctx.persistProfile();
+  saveGifts(taken.state);
   meta.achievements = recordChestAch(meta.achievements);
   saveAchievements(meta.achievements);
-  return { ok: true, rarity: slot.rarity, rewards: first.rewards };
+  return { gift: taken.gift, paid };
 }
 
 /**
- * Open a chest and play its reveal. Resolves true once the player has
- * collected it; false (after a toast) when it could not open.
+ * Open a gift from the shelf and play its reveal. Resolves true once the
+ * child has collected it; false when it was already opened.
  */
-export async function openChestFlow(ctx: AppCtx, source: ChestSource, title?: string): Promise<boolean> {
+export async function openGiftFlow(ctx: AppCtx, id: string, title?: string): Promise<boolean> {
   const { tr } = ctx;
-  const paid = payChest(ctx, source);
-  if (!paid.ok) {
-    toast(
-      paid.reason === "gems"
-        ? tr("Not enough gems", "لا تكفي الجواهر")
-        : paid.reason === "locked"
-          ? tr("Still locked", "ما زال مقفلًا")
-          : tr("Nothing to open", "لا شيء لفتحه"),
-      "danger",
-    );
+  const res = payShelfGift(ctx, id);
+  if (!res) {
+    toast(tr("Already opened", "فُتحت من قبل"), "accent");
     return false;
   }
-  await playChestReveal(ctx, { rarity: paid.rarity, rewards: paid.rewards, title });
-  if (paid.rewards.newCard) {
-    toast(`${tr("New:", "جديد:")} ${cardDisplayName(paid.rewards.newCard)}`, "success");
-  }
+  await playChestReveal(ctx, { size: res.gift.size, rewards: res.paid, title });
+  if (res.paid.newCard) toast(`${tr("New:", "جديد:")} ${cardDisplayName(res.paid.newCard)}`, "success");
   return true;
 }
 
-/** Add gold and gems to the profile and save. */
-export function grantCurrency(ctx: AppCtx, gold = 0, gems = 0): void {
-  const { meta } = ctx;
-  meta.profile = {
-    ...meta.profile,
-    gold: meta.profile.gold + Math.max(0, Math.floor(gold)),
-    gems: meta.profile.gems + Math.max(0, Math.floor(gems)),
-  };
-  ctx.persistProfile();
+/** Earn a gift and open it at once (a Trophy Trail or Crown Pass claim). */
+export async function earnAndOpen(ctx: AppCtx, size: GiftSize, from: GiftFrom, title?: string): Promise<boolean> {
+  const gift = earnGiftNow(ctx, size, from);
+  return openGiftFlow(ctx, gift.id, title);
 }
 
-/** Ask before spending gems, then open a locked slot early. */
-export async function skipChestFlow(ctx: AppCtx, index: number): Promise<boolean> {
-  const { tr, meta } = ctx;
-  if (meta.profile.gems < CHEST_SKIP_GEMS) {
-    toast(tr("Not enough gems", "لا تكفي الجواهر"), "danger");
-    return false;
+// ---- Home pieces --------------------------------------------------------------------
+
+/** Where a gift came from, in a few words. */
+export function giftFromLabel(from: GiftFrom, tr: AppCtx["tr"]): string {
+  switch (from) {
+    case "first-win":
+      return tr("First win today", "أول فوز اليوم");
+    case "win":
+      return tr("A win", "فوز");
+    case "trail":
+      return tr("Trophy Trail", "سلّم الكؤوس");
+    case "pass":
+      return tr("Crown Pass", "تذكرة التاج");
+    case "draft":
+      return tr("Draft run", "سلسلة الانتقاء");
+    case "season":
+      return tr("Last month", "الشهر الماضي");
+    case "free":
+    case "saved":
+      return tr("Kept for you", "محفوظة لك");
   }
-  const ok = await confirm({
-    title: tr("Open now?", "افتحه الآن؟"),
-    body: tr(
-      `Skip the timer for ${fmtNum(CHEST_SKIP_GEMS)} gems? You have ${fmtNum(meta.profile.gems)}.`,
-      `تخطَّ المؤقت مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}؟ لديك ${fmtNum(meta.profile.gems)}.`,
-    ),
-    okLabel: tr(`Open (${fmtNum(CHEST_SKIP_GEMS)} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`),
-    cancelLabel: tr("Wait", "انتظر"),
-  });
-  if (!ok) return false;
-  return openChestFlow(ctx, { kind: "slot", index, skipWithGems: true });
 }
 
-/** Claim the free 4-hour chest and reveal it. */
-export async function freeChestFlow(ctx: AppCtx): Promise<boolean> {
+/** One saved gift: its picture, name, what is inside, and a tap to open it. */
+function shelfItem(ctx: AppCtx, gift: Gift, after: () => void, guided: boolean): HTMLButtonElement {
   const { tr } = ctx;
-  const now = Date.now();
-  if (now < freeChestReadyAt()) {
-    toast(tr("Still locked", "ما زال مقفلًا"), "danger");
-    return false;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `rw-shelf__gift rw-shelf__gift--${gift.size}` + (guided ? " is-guided" : "");
+  b.dataset.gift = gift.id;
+  b.appendChild(giftArt(gift.size, "rw-gift--slot"));
+  const text = document.createElement("span");
+  text.className = "rw-shelf__text";
+  const name = document.createElement("b");
+  name.textContent = giftName(gift.size, tr);
+  const from = document.createElement("small");
+  from.textContent = giftFromLabel(gift.from, tr);
+  text.append(name, from, giftInside(gift, tr));
+  b.appendChild(text);
+  b.setAttribute("aria-label", `${tr("Open", "افتح")} ${giftName(gift.size, tr)}: ${insideWords(gift, tr)}`);
+  b.addEventListener("click", () => {
+    b.disabled = true;
+    noteGiftTapped();
+    void openGiftFlow(ctx, gift.id).then(() => after());
+  });
+  return b;
+}
+
+/** Set once the kid has opened a gift from the shelf: Home's pointer hand never shows again. */
+export const GIFT_TAPPED_KEY = "cr-clone-chest-tapped";
+/** Set (this session) by the tutorial win and by a result screen with a gift: Home points at the shelf. */
+export const GIFT_PULSE_KEY = "cr-clone-pulse-chest";
+
+function noteGiftTapped(): void {
+  try {
+    localStorage.setItem(GIFT_TAPPED_KEY, "1");
+    sessionStorage.removeItem(GIFT_PULSE_KEY);
+  } catch {
+    // storage blocked: the pointer just shows again next time
   }
-  claimFreeChest(now);
-  return openChestFlow(ctx, { kind: "bonus", rarity: "free" }, tr("Free Chest", "الصندوق المجاني"));
 }
-
-// ---- Live timers --------------------------------------------------------------
-
-/** Re-run fn every second while el is on screen. */
-function everySecond(el: HTMLElement, fn: () => void): void {
-  const id = window.setInterval(() => {
-    if (!el.isConnected) {
-      window.clearInterval(id);
-      return;
-    }
-    fn();
-  }, 1000);
-}
-
-// ---- Tiles (also used by the Home slots) ------------------------------------------
 
 /**
- * The free-chest tile: claimable now, or counting down to the next one.
- * `compact` is the small Battle-tab version. `after` runs once a chest was
- * collected (to refresh the host screen).
+ * Whether Home's pointer hand bounces over the first saved gift: a gift
+ * was just earned (the session flag), the kid has never opened one from
+ * the shelf, and one is waiting.
  */
-export function freeChestTile(ctx: AppCtx, after: () => void, compact = false): HTMLElement {
-  const { tr } = ctx;
-  const tile = document.createElement("button");
-  tile.type = "button";
-  tile.className = "rw-free" + (compact ? " rw-free--compact" : "");
-  tile.appendChild(chestArt("free", "rw-chest--mini"));
-  const text = document.createElement("span");
-  text.className = "rw-free__text";
-  const name = document.createElement("b");
-  name.textContent = tr("Free Chest", "صندوق مجاني");
-  const status = document.createElement("span");
-  status.className = "rw-free__status";
-  text.append(name, status);
-  tile.appendChild(text);
-  const render = (): void => {
-    const left = freeChestReadyAt() - Date.now();
-    const ready = left <= 0;
-    tile.classList.toggle("is-ready", ready);
-    status.textContent = ready
-      ? tr("Ready! Tap to open", "جاهز! اضغط للفتح")
-      : `${tr("Next in", "التالي بعد")} ${fmtRemain(left, tr)}`;
-    tile.setAttribute(
-      "aria-label",
-      ready ? tr("Open the free chest", "افتح الصندوق المجاني") : `${tr("Free Chest", "صندوق مجاني")}: ${status.textContent}`,
-    );
-  };
-  render();
-  everySecond(tile, render);
-  tile.addEventListener("click", () => {
-    if (freeChestReadyAt() > Date.now()) {
-      rewardSound(ctx).sting?.();
-      toast(`${tr("Free Chest", "صندوق مجاني")}: ${status.textContent}`);
-      return;
-    }
-    tile.disabled = true;
-    void freeChestFlow(ctx).then((done) => {
-      tile.disabled = false;
-      if (done) after();
-    });
-  });
-  return tile;
+export function giftGuide(pulse: string | null, tapped: string | null, waiting: number): boolean {
+  return pulse === "1" && tapped !== "1" && waiting > 0;
 }
 
-/** One chest slot card: art, rarity, live timer and its Open / gem-skip button. */
-function slotCard(ctx: AppCtx, index: number, after: () => void, compact: boolean): HTMLElement {
-  const { tr } = ctx;
-  const slot = ctx.meta.profile.chests[index] ?? null;
-  const cell = document.createElement("div");
-  cell.className = "rw-slot" + (compact ? " rw-slot--compact" : "");
-  if (!slot) {
-    cell.classList.add("is-empty");
-    const hole = document.createElement("div");
-    hole.className = "rw-slot__hole";
-    hole.innerHTML = icon("chest");
-    const label = document.createElement("span");
-    label.className = "rw-slot__label";
-    label.textContent = compact ? tr("Empty", "فارغ") : tr("Win a battle to fill", "انتصر لتملأها");
-    cell.append(hole, label);
-    return cell;
+function readStore(kind: "session" | "local", key: string): string | null {
+  try {
+    return (kind === "session" ? sessionStorage : localStorage).getItem(key);
+  } catch {
+    return null;
   }
-  cell.classList.add(`rw-slot--${slot.rarity}`);
-  const art = chestArt(slot.rarity, "rw-chest--slot");
-  const name = document.createElement("span");
-  name.className = "rw-slot__label";
-  name.textContent = slot.rarity === "rare" ? tr("Rare", "نادر") : tr("Wooden", "خشبي");
-  const timer = document.createElement("span");
-  timer.className = "rw-slot__timer";
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "rw-slot__btn";
-  cell.append(art, name, timer, btn);
-  const render = (): void => {
-    const now = Date.now();
-    const ready = isChestReady(slot, now);
-    cell.classList.toggle("is-ready", ready);
-    timer.textContent = fmtRemain(slot.readyAt - now, tr);
-    btn.innerHTML = ready
-      ? `<span>${tr("Open", "افتح")}</span>`
-      : compact
-        ? `${icon("gem")}<span>${fmtNum(CHEST_SKIP_GEMS)}</span>`
-        : `${icon("gem")}<span>${tr(`Open (${fmtNum(CHEST_SKIP_GEMS)} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`)}</span>`;
-    btn.classList.toggle("is-skip", !ready);
-    btn.setAttribute(
-      "aria-label",
-      ready
-        ? `${tr("Open", "افتح")} ${chestLabel(slot.rarity, tr)}`
-        : `${chestLabel(slot.rarity, tr)}: ${timer.textContent}. ${tr(`Open now for ${fmtNum(CHEST_SKIP_GEMS)} gems`, `افتحه الآن مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}`)}`,
-    );
-  };
-  render();
-  everySecond(cell, render);
-  btn.addEventListener("click", () => {
-    btn.disabled = true;
-    const ready = isChestReady(slot, Date.now());
-    const flow = ready ? openChestFlow(ctx, { kind: "slot", index }) : skipChestFlow(ctx, index);
-    void flow.then((done) => {
-      btn.disabled = false;
-      if (done) after();
-    });
+}
+
+/** Is the pointer hand showing over the shelf now? */
+export function giftGuideShowing(): boolean {
+  return giftGuide(readStore("session", GIFT_PULSE_KEY), readStore("local", GIFT_TAPPED_KEY), loadGifts().shelf.length);
+}
+
+/**
+ * The "Saved for later" shelf: every gift waiting, oldest first, in one
+ * row that scrolls sideways. No limit and no clock. Null when the shelf is
+ * empty. `after` runs once a gift was opened (to redraw the host).
+ */
+export function giftShelf(ctx: AppCtx, after: () => void): HTMLElement | null {
+  const { tr } = ctx;
+  const shelf = loadGifts().shelf;
+  if (shelf.length === 0) return null;
+  const box = document.createElement("section");
+  box.className = "rw-shelf";
+  if (ARABIC) box.dir = "rtl";
+  const head = document.createElement("h3");
+  head.className = "rw-section rw-shelf__head";
+  head.innerHTML = icon("gift");
+  const title = document.createElement("span");
+  title.textContent = tr("Saved for later", "محفوظة لوقت لاحق");
+  const count = document.createElement("span");
+  count.className = "rw-shelf__count";
+  count.textContent = giftCount(shelf.length, tr);
+  head.append(title, count);
+  box.appendChild(head);
+  const row = document.createElement("div");
+  row.className = "rw-shelf__row";
+  const guided = giftGuideShowing();
+  shelf.forEach((g, i) => {
+    const item = shelfItem(ctx, g, after, guided && i === 0);
+    if (guided && i === 0) {
+      const hand = document.createElement("span");
+      hand.className = "home-chest-hand";
+      hand.setAttribute("aria-hidden", "true");
+      hand.innerHTML = HAND_SVG;
+      item.appendChild(hand);
+      item.setAttribute("aria-description", tr("Your new gift: tap it!", "هديتك الجديدة: اضغطها!"));
+    }
+    row.appendChild(item);
   });
-  return cell;
+  box.appendChild(row);
+  return box;
 }
 
-/** The four chest slots (2x2 in the room, a row of 4 when compact). */
-export function chestSlotsGrid(ctx: AppCtx, after: () => void, compact = false): HTMLElement {
-  const grid = document.createElement("div");
-  grid.className = "rw-slots" + (compact ? " rw-slots--compact" : "");
-  for (let i = 0; i < 4; i++) grid.appendChild(slotCard(ctx, i, after, compact));
-  return grid;
+/**
+ * "Next card on your trail": the card the gifts bring next, and how many
+ * gifts away it is (or the trophies that open it). Null when every card is
+ * found. A plain goal: no odds, nothing hidden.
+ */
+export function nextCardGoal(ctx: AppCtx): HTMLElement | null {
+  const { tr, meta } = ctx;
+  const goal = trailGoal(loadGifts(), meta.profile.trophies, meta.profile.owned);
+  if (!goal) return null;
+  const box = document.createElement("section");
+  box.className = "rw-goal";
+  if (ARABIC) box.dir = "rtl";
+  const art = document.createElement("span");
+  art.className = "rw-goal__art";
+  art.appendChild(makeCardCanvas(goal.card, { style: "tile", size: 64, pips: true }));
+  const text = document.createElement("span");
+  text.className = "rw-goal__text";
+  const head = document.createElement("small");
+  head.textContent = tr("Next card on your trail", "البطاقة التالية في طريقك");
+  const name = document.createElement("b");
+  name.textContent = cardDisplayName(goal.card);
+  const when = document.createElement("span");
+  when.className = "rw-goal__when";
+  if ("gifts" in goal) {
+    when.textContent =
+      goal.gifts === 1
+        ? tr("It comes in your next gift!", "تأتي في هديتك القادمة!")
+        : tr(`It comes in ${fmtNum(goal.gifts)} gifts.`, `تأتي بعد ${countAr(goal.gifts, "gift", "acc")}.`);
+  } else {
+    when.textContent = tr(
+      `Reach ${fmtNum(goal.trophies)} trophies to find it.`,
+      `ابلغ ${countAr(goal.trophies, "trophy", "acc")} لتجدها.`,
+    );
+  }
+  text.append(head, name, when);
+  box.append(art, text);
+  if ("gifts" in goal) {
+    // The steps as dots: one lit per gift already on the way.
+    const dots = document.createElement("span");
+    dots.className = "rw-goal__dots";
+    dots.setAttribute("aria-hidden", "true");
+    const total = 3;
+    const lit = Math.max(0, total - goal.gifts);
+    for (let i = 0; i < total; i++) {
+      const d = document.createElement("i");
+      if (i < lit) d.className = "is-lit";
+      dots.appendChild(d);
+    }
+    text.appendChild(dots);
+  }
+  box.setAttribute("aria-label", `${head.textContent}: ${name.textContent}. ${when.textContent}`);
+  return box;
 }
 
-// ---- The chest room -------------------------------------------------------------
+// ---- The Gifts screen --------------------------------------------------------------------
 
 export function openChests(ctx: AppCtx): void {
-  buildChests(ctx);
+  buildGifts(ctx);
   ctx.showPicker("chests");
 }
 
-function buildChests(ctx: AppCtx): void {
+function buildGifts(ctx: AppCtx): void {
   const { pickerRoot, tr } = ctx;
   pickerRoot.innerHTML = "";
   const screen = document.createElement("div");
-  // rw-chest-room: on a tablet its four slots sit in one row (styles/tablet.css).
-  screen.className = "rw-screen rw-chest-room" + (reducedMotion() ? " is-calm" : "");
+  screen.className = "rw-screen rw-gift-room" + (reducedMotion() ? " is-calm" : "");
   if (ARABIC) screen.dir = "rtl";
   pickerRoot.appendChild(screen);
-
   screen.appendChild(
     screenHeader({
-      title: tr("Chests", "الصناديق"),
+      title: tr("Gifts", "الهدايا"),
       onBack: () => ctx.openHome(),
       backLabel: tr("Back", "رجوع"),
-      trailing: currencyChips(ctx),
+      trailing: walletChips(ctx.meta.profile.gold),
     }),
   );
   const refresh = (): void => {
-    if (pickerRoot.contains(screen)) buildChests(ctx);
+    if (pickerRoot.contains(screen)) buildGifts(ctx);
   };
-  screen.appendChild(freeChestTile(ctx, refresh));
-
-  const head = document.createElement("h3");
-  head.className = "rw-section";
-  head.textContent = tr("Chest slots", "خانات الصناديق");
-  screen.appendChild(head);
-  screen.appendChild(chestSlotsGrid(ctx, refresh));
-
+  const goal = nextCardGoal(ctx);
+  if (goal) screen.appendChild(goal);
+  const shelf = giftShelf(ctx, refresh);
+  if (shelf) screen.appendChild(shelf);
+  else {
+    const empty = document.createElement("p");
+    empty.className = "rw-note";
+    empty.textContent = tr("No gifts waiting. Win a battle to earn one!", "لا هدايا بانتظارك. انتصر في معركة لتربح واحدة!");
+    screen.appendChild(empty);
+  }
   const note = document.createElement("p");
   note.className = "rw-note";
   note.textContent = tr(
-    `Win battles to fill your slots. Can't wait? Open a chest early for ${fmtNum(CHEST_SKIP_GEMS)} gems.`,
-    `انتصر في المعارك لتملأ خاناتك. لا تستطيع الانتظار؟ افتح صندوقًا مبكرًا مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}.`,
+    "Every win brings a gift. Open it now or keep it for later. Your first win each day brings a big one.",
+    "كل فوز يجلب هدية. افتحها الآن أو احفظها لوقت لاحق. أول فوز كل يوم يجلب هدية كبيرة.",
   );
   screen.appendChild(note);
 }

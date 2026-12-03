@@ -208,6 +208,7 @@ describe("KING", () => {
     expect(btn.classList.contains("ready")).toBe(true);
     expect(rule("#hud.v2 .hud-ability.ready").animation).toBe("hudKingPulse 1.4s ease-in-out infinite");
     expect(hudCss).toMatch(/:root\[data-reduce-motion\] #hud\.v2 \.hud-ability\.ready/);
-    expect(hudCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*#hud\.v2 \.hud-ability\.ready,/);
+    // The KING's selector opens the reduced-motion block (alone now: the old "Open chest" glow beside it is gone).
+    expect(hudCss).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*#hud\.v2 \.hud-ability\.ready\s*[,{]/);
   });
 });

@@ -67,7 +67,7 @@ describe("the result ribbon and the line after a loss", () => {
         theirName: "روبوت دبدوب",
         trophyDelta: 0,
         goldDelta: 5,
-        chest: null,
+        gift: null,
         note: null,
         reason: null,
         extras: [],
@@ -76,7 +76,6 @@ describe("the result ribbon and the line after a loss", () => {
         tip: "نصيحة لطيفة",
         mySide: "player" as const,
         online: false,
-        chestReady: false,
       };
       const acts = { onOk: () => {}, onAgain: () => {} };
       screen.show({ ...base, outcome: "loss", myCrowns: 1, theirCrowns: 2, cheer: "أخذت تاجًا واحدًا!" }, acts);
@@ -92,6 +91,59 @@ describe("the result ribbon and the line after a loss", () => {
       screen.show({ ...base, outcome: "win", myCrowns: 2, theirCrowns: 0, cheer: "x" }, acts);
       expect(root.querySelector(".res-cheer")).toBeNull();
       expect(root.querySelector(".res-ribbon")!.textContent).toBe("انتصار");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+});
+
+describe("the result screen's gift", () => {
+  it("shows what is inside before it opens, with Open now; a loss shows its fixed reward instead", async () => {
+    vi.resetModules();
+    const doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    try {
+      const { ResultScreen } = await import("./result");
+      const { buildResultStats } = await import("./hudModel");
+      const { createBattle } = await import("../game/battle");
+      const { cardDisplayName } = await import("../render/cardNames");
+      const root = doc.createElement("div");
+      doc.body.appendChild(root);
+      const screen = new ResultScreen(root as never);
+      const base = {
+        myName: "You",
+        theirName: "Bot",
+        trophyDelta: 30,
+        goldDelta: 50,
+        note: null,
+        reason: null,
+        extras: [],
+        stats: buildResultStats(createBattle(), "player"),
+        timeline: [],
+        tip: null,
+        mySide: "player" as const,
+        online: false,
+      };
+      const opened: string[] = [];
+      const acts = { onOk: () => {}, onAgain: () => {}, onOpenGift: (id: string) => void opened.push(id) };
+      const gift = { id: "g7", size: "big" as const, from: "first-win" as const, gold: 120, card: "zap" as const, shards: { knight: 8, archers: 8 } };
+      screen.show({ ...base, outcome: "win", myCrowns: 3, theirCrowns: 0, gift }, acts);
+      const row = root.querySelector(".res-gift")!;
+      expect(row).not.toBeNull();
+      expect(row.querySelector(".rw-gift")).not.toBeNull(); // our own gift art, never a chest
+      expect(row.querySelector(".rw-chest")).toBeNull();
+      const inside = row.querySelector(".rw-inside")!.textContent;
+      expect(inside).toContain("١٢٠"); // the gold, in the edition's digits (the Golden Age under Node)
+      expect(inside).toContain(cardDisplayName("zap")); // the new card, by name
+      expect(row.querySelector(".res-open-gift")).not.toBeNull();
+      (row.querySelector(".res-open-gift") as unknown as { click(): void }).click();
+      expect(opened).toEqual(["g7"]);
+      expect(root.textContent).not.toMatch(/Chest|صندوق|جوهر|gem/i);
+      // A loss: no gift, the same small reward every time.
+      screen.show({ ...base, outcome: "loss", myCrowns: 0, theirCrowns: 1, trophyDelta: 0, gift: null, lossBonus: 20 }, acts);
+      expect(root.querySelector(".res-gift")).toBeNull();
+      expect(root.querySelector(".res-bonus")!.textContent).toContain("٢٠");
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();

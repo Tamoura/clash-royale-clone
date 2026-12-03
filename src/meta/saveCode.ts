@@ -21,7 +21,9 @@
  * Loading is careful: only registered progress keys are kept, values must
  * be strings of a sane size and the shape their key expects (JSON parses,
  * numbers are numbers); the app's own loaders, sanitisers and migrations
- * then run on the reload that follows. Before anything is replaced, this
+ * then run on the reload that follows (a save from before gifts is
+ * converted then, the same way as on its own tablet: giftConvert.ts).
+ * Before anything is replaced, this
  * device's progress is written to 'cr-clone-save-backup', so the last load
  * can be undone; an undo swaps the backup with what is here now, so the
  * undo can be undone too and no progress is ever thrown away by it.
@@ -32,6 +34,8 @@
 import { ARENA_THEME_KEY } from "../render3d/theme";
 import { PREFS_KEY, CREST_COUNT, sanitizePlayerName, sanitizePrefs } from "../ui/prefs";
 import { arenaIndexAt } from "./arenas";
+import { convertOldSave } from "./giftConvert";
+import { loadGifts } from "./gifts";
 import { memoryKV } from "./kv";
 import { loadProfile } from "./progress";
 import { PROGRESS_KEYS, PROGRESS_PREFIXES, isProgressKey, saveKeyDef, valueFits } from "./saveKeys";
@@ -1344,8 +1348,10 @@ export interface SaveSummary {
   arena: number;
   /** Cards owned. */
   cards: number;
+  /** Gold, with any old gems already turned into gold (giftConvert.ts). */
   gold: number;
-  gems: number;
+  /** Gifts saved for later (old chests count as the gifts they become). */
+  gifts: number;
   /** '' when the kid never set one. */
   name: string;
   edition: "normal" | "arabic" | null;
@@ -1353,18 +1359,20 @@ export interface SaveSummary {
 
 /**
  * What the game would show for these keys, read through the game's own
- * profile loader (so a save from before the profile migration reads the
- * way it will after the reload).
+ * loaders on a copy (so a save from before the profile migration, or from
+ * before gifts, reads the way it will after the reload).
  */
-export function summarize(data: Pick<SaveData, "keys" | "who">): SaveSummary {
-  const p = loadProfile(memoryKV({ ...data.keys }));
+export function summarize(data: Pick<SaveData, "keys" | "who">, now = Date.now()): SaveSummary {
+  const kv = memoryKV({ ...data.keys });
+  convertOldSave(kv, now);
+  const p = loadProfile(kv);
   const ed = data.keys[ARENA_THEME_KEY];
   return {
     trophies: p.trophies,
     arena: arenaIndexAt(p.trophies),
     cards: p.owned.length,
     gold: p.gold,
-    gems: p.gems,
+    gifts: loadGifts(kv).shelf.length,
     name: data.who?.name ?? "",
     edition: ed === "normal" || ed === "arabic" ? ed : null,
   };

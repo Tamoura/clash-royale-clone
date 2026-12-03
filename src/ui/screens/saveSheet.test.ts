@@ -108,8 +108,11 @@ describe("Backup & move on the page", () => {
     expect(c).not.toBeNull();
     const cells = (row: string) => c.querySelectorAll(`tr[data-row="${row}"] td`).map((td) => td.textContent);
     expect(cells("trophies")).toEqual([fmtNum(1450), fmtNum(120)]);
-    expect(cells("gold")).toEqual([fmtNum(5200), fmtNum(80)]);
-    expect(cells("gems")).toEqual([fmtNum(30), fmtNum(0)]);
+    // An old save's 30 gems show as the 300 gold they become; no gem row at all.
+    expect(cells("gold")).toEqual([fmtNum(5200 + 300), fmtNum(80)]);
+    expect(cells("gems")).toEqual([]);
+    // Neither side ever claimed its free chest: each shows as a gift waiting.
+    expect(cells("gifts")).toEqual([fmtNum(1), fmtNum(1)]);
     expect(cells("name")).toEqual(["Zaid", "Mira"]);
     const buttons = c.querySelectorAll(".v2-save-actions button");
     expect(buttons[0].classList.contains("v2-save-keep")).toBe(true);

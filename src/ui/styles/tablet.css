@@ -58,16 +58,6 @@
   }
   .v2-home .home-battle { min-height: 76px; }
 
-  /* Chest slots keep their size: they no longer grow into big boxes
-     with small labels. */
-  .v2-home .home-chests .home-chest {
-    aspect-ratio: auto;
-    min-height: 0;
-    height: clamp(84px, 11vh, 108px);
-  }
-  .v2-home .home-chests .home-chest .ui-icon { width: 44px; height: 44px; }
-  .v2-home .home-chest-label { font-size: var(--fs-sm); }
-  .rw-slot--compact .rw-slot__label { font-size: var(--fs-sm); }
 
   /* ── Two columns ── */
   .v2-split {
@@ -169,11 +159,9 @@
     padding-inline: max(var(--sp-4), calc((100% - 560px) / 2));
   }
 
-  /* ── The chest room, the Trophy Trail and the Crown Pass ── */
+  /* ── The Gifts screen, the Trophy Trail and the Crown Pass ── */
   .rw-screen { max-width: 760px; }
-  .rw-chest-room { max-width: 920px; }
-  /* Four chest slots in one row, each keeping a sensible size. */
-  .rw-chest-room .rw-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rw-gift-room { max-width: 920px; }
 
   /* ── Sheets (card info, settings, battle setup) ── */
   .v2-sheet .ui-sheet__panel { width: min(100vw, 640px); }

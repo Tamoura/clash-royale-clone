@@ -1,12 +1,11 @@
 /**
- * Soft currency helpers and card upgrade costs by rarity.
- * Kid-safe: gems are earned only (no IAP).
+ * Gold helpers and card upgrade costs by rarity. Gold is the only currency:
+ * it is earned by playing and never bought (nothing is ever sold).
  */
 import type { Rarity } from "../game/cards";
 import { arenaForTrophies } from "./arenas";
 
 export const START_GOLD = 100;
-export const START_GEMS = 0;
 export const MAX_CARD_LEVEL = 11;
 
 /** Gold granted after a solo match. */
@@ -41,8 +40,15 @@ export function trophyLossAt(trophies: number): number {
   return Math.max(0, Math.min(-MATCH_TROPHIES.loss, t - floor));
 }
 
-/** Gems to skip a chest timer. */
-export const CHEST_SKIP_GEMS = 10;
+/**
+ * Gold each old gem turns into, once (giftConvert.ts). Gems only ever paid
+ * to skip a chest's wait: 10 of them opened one chest early, and a chest
+ * held about 60 (Wooden) to 120 (Rare) gold. 10 gold a gem pays 100 for
+ * those 10 gems, between the two, and is a round number a child can check
+ * (37 gems become 370 gold). The Crown Pass's 10-gem tiers sat between
+ * gold tiers paying 80 to 300, so no child ends up with less.
+ */
+export const GEM_GOLD = 10;
 
 /** Gold for the Daily battle, once a day (match/rewards.ts and the Events tile say the same number). */
 export const DAILY_BATTLE_GOLD = 100;
@@ -122,17 +128,6 @@ export function earnGold(current: number, amount: number): number {
 }
 
 export function spendGold(current: number, amount: number): number | null {
-  const have = clampNonNeg(current);
-  const need = clampNonNeg(amount);
-  if (have < need) return null;
-  return have - need;
-}
-
-export function earnGems(current: number, amount: number): number {
-  return clampNonNeg(current) + clampNonNeg(amount);
-}
-
-export function spendGems(current: number, amount: number): number | null {
   const have = clampNonNeg(current);
   const need = clampNonNeg(amount);
   if (have < need) return null;

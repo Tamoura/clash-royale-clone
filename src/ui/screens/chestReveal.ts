@@ -1,10 +1,11 @@
 /**
- * The chest-opening moment: a full-screen sequence over everything (at
- * --z-modal). The chest drops in and shakes, bursts open in light, the gold
- * and gems count up, then each card flips (on tap, or by itself after
- * 700ms) with a rarity flash. A new card gets a NEW CARD! ribbon; shards
- * show as +N with the progress bar toward the card's next level. A tap
- * moves on, a long press skips to the summary.
+ * The gift-opening moment: a full-screen sequence over everything (at
+ * --z-modal). The gift drops in and wiggles once, its ribbon pops open in
+ * light, the gold counts up, then each card shows face up (the child saw
+ * what was inside before opening, so nothing waits face down and nothing
+ * builds suspense). A new card gets a NEW CARD! ribbon; shards show as +N
+ * with the progress bar toward the card's next level. A tap moves on, a
+ * long press skips to the summary.
  *
  * Nothing in the sequence itself can change the deck: the taps that move
  * it on land in the middle of the screen, so "Add to deck" waits for the
@@ -15,12 +16,13 @@
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
 import { getCard, type CardId, type Rarity } from "../../game/cards";
-import type { ChestRarity, ChestRewards } from "../../meta/chests";
+import type { GiftPaid, GiftSize } from "../../meta/gifts";
 import { upgradeCost } from "../../meta/economy";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC } from "../../render3d/theme";
 import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts } from "../components";
+import { giftArt, giftName } from "../giftLook";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
@@ -94,25 +96,11 @@ export function rarityLabel(r: Rarity, tr: AppCtx["tr"]): string {
   }
 }
 
-export function chestLabel(r: ChestRarity, tr: AppCtx["tr"]): string {
-  return r === "rare" ? tr("Rare Chest", "صندوق نادر") : tr("Wooden Chest", "صندوق خشبي");
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
-}
-
-/** CSS-painted chest (shared with the chest room tiles). */
-export function chestArt(rarity: ChestRarity, extra = ""): HTMLElement {
-  const chest = el("div", `rw-chest rw-chest--${rarity} ${extra}`.trim());
-  chest.setAttribute("aria-hidden", "true");
-  chest.innerHTML =
-    '<div class="rw-chest__shadow"></div><div class="rw-chest__base"></div>' +
-    '<div class="rw-chest__lid"><i></i></div><div class="rw-chest__lock"></div>';
-  return chest;
 }
 
 /** Count a number up in el's text over ms (instantly when calm). */
@@ -142,7 +130,7 @@ interface LootCard {
  * then a new card, and anything legendary last of all (its shards, then a
  * new legendary), so the legendary build-up is always the finale.
  */
-export function revealOrder(rewards: ChestRewards): LootCard[] {
+export function revealOrder(rewards: Pick<GiftPaid, "newCard" | "shards">): LootCard[] {
   const items: LootCard[] = (Object.entries(rewards.shards) as [CardId, number][])
     .filter(([id, n]) => n > 0 && id !== rewards.newCard)
     .map(([id, n]) => ({ id, isNew: false, shards: n }));
@@ -158,21 +146,21 @@ export function revealOrder(rewards: ChestRewards): LootCard[] {
 // ---- The sequence -----------------------------------------------------------------
 
 export interface RevealOpts {
-  rarity: ChestRarity;
-  rewards: ChestRewards;
-  /** Heading override (defaults to the chest's name). */
+  size: GiftSize;
+  rewards: GiftPaid;
+  /** Heading override (defaults to the gift's name). */
   title?: string;
 }
 
 const LONG_PRESS_MS = 550;
-const AUTO_FLIP_MS = 700;
-/** A legendary card waits face down this long while the light builds (a tap flips it sooner). */
-export const LEGENDARY_BUILD_MS = 1900;
 
-/** How long a card waits face down before it flips by itself. */
-export function flipDelay(rarity: Rarity, calm: boolean): number {
-  if (rarity !== "legendary") return AUTO_FLIP_MS;
-  return calm ? AUTO_FLIP_MS + 300 : LEGENDARY_BUILD_MS;
+/**
+ * How long a card waits face down before it shows: never. The child saw
+ * the gift's contents before opening it, so there is no suspense to build
+ * (and no near-miss flash) for any card, a legendary included.
+ */
+export function flipDelay(_rarity: Rarity, _calm: boolean): number {
+  return 0;
 }
 
 /** Play the reveal; resolves when the player closes the summary. */
@@ -183,22 +171,22 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
   const items = revealOrder(o.rewards);
 
   const root = el("div", "rw-reveal");
-  root.dataset.rarity = o.rarity;
+  root.dataset.rarity = o.size === "big" ? "rare" : "free";
   root.dataset.stage = "chest";
   if (calm) root.classList.add("is-calm");
   if (ARABIC) root.dir = "rtl";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", o.title ?? chestLabel(o.rarity, tr));
+  root.setAttribute("aria-label", o.title ?? giftName(o.size, tr));
 
   const rays = el("div", "rw-reveal__rays");
   const flash = el("div", "rw-reveal__flash");
   const head = el("div", "rw-reveal__head");
-  const title = el("h2", "rw-reveal__title", o.title ?? chestLabel(o.rarity, tr));
+  const title = el("h2", "rw-reveal__title", o.title ?? giftName(o.size, tr));
   const left = el("div", "rw-reveal__left");
   head.append(title, left);
   const stage = el("div", "rw-reveal__stage");
-  const chest = chestArt(o.rarity, "rw-chest--hero");
+  const chest = giftArt(o.size, "rw-gift--hero");
   const burst = el("div", "rw-reveal__burst");
   stage.append(burst, chest);
   const loot = el("div", "rw-loot");
@@ -207,14 +195,6 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
   const goldNum = el("span", "rw-loot__num", "+0");
   goldRow.appendChild(goldNum);
   loot.appendChild(goldRow);
-  let gemsNum: HTMLElement | null = null;
-  if (o.rewards.gems > 0) {
-    const gemsRow = el("div", "rw-loot__row rw-loot__row--gems");
-    gemsRow.innerHTML = icon("gem");
-    gemsNum = el("span", "rw-loot__num", "+0");
-    gemsRow.appendChild(gemsNum);
-    loot.appendChild(gemsRow);
-  }
   const cardHost = el("div", "rw-reveal__card");
   const summary = el("div", "rw-summary");
   const hint = el("div", "rw-reveal__hint", tr("Tap to continue · hold to skip", "اضغط للمتابعة · اضغط مطولًا للتخطي"));
@@ -274,25 +254,22 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     left.textContent = n > 0 ? tr(`${n} left`, `باقي ${fmtNum(n)}`) : "";
   };
 
-  // The legendary moment: the room turns gold, rays speed up and sparkles
-  // rise round the face-down card; the flip bursts them out.
-  let buildSparks: HTMLElement | null = null;
-  const legendaryStage = (stage: "build" | "reveal" | null): void => {
+  // A legendary card is celebrated when it shows (the room turns gold and
+  // sparkles burst), never built up to while it hides: it never hides.
+  const legendaryStage = (stage: "reveal" | null): void => {
     if (stage) root.dataset.legendary = stage;
     else delete root.dataset.legendary;
-    buildSparks?.remove();
-    buildSparks = null;
     if (calm || !stage) return;
-    if (stage === "build") buildSparks = mountSparkles(root, { count: 22, seed: 11, mode: "rise", className: "rw-sparks--build" });
-    else mountSparkles(root, { count: 26, seed: 29, mode: "burst", className: "rw-sparks--reveal", lifeMs: 1400 });
+    mountSparkles(root, { count: 26, seed: 29, mode: "burst", className: "rw-sparks--reveal", lifeMs: 1400 });
   };
 
   const showCard = (item: LootCard, remaining: number): { flip: () => void; el: HTMLElement } => {
     const card = getCard(item.id);
     cardHost.innerHTML = "";
     const legendary = card.rarity === "legendary";
-    legendaryStage(legendary ? "build" : null);
-    const wrap = el("div", `rw-card rw-card--${card.rarity}${item.isNew ? " is-new" : ""}${legendary ? " is-building" : ""}`);
+    legendaryStage(null);
+    // Face up from the start: the card turns without a spin (is-shown).
+    const wrap = el("div", `rw-card rw-card--${card.rarity}${item.isNew ? " is-new" : ""} is-shown`);
     const inner = el("div", "rw-card__inner");
     const back = el("div", "rw-card__back");
     back.innerHTML = icon("crown");
@@ -308,12 +285,8 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
 
     const flip = (): void => {
       if (wrap.classList.contains("is-flipped")) return;
-      wrap.classList.remove("is-building");
       wrap.classList.add("is-flipped");
       flash.dataset.rarity = card.rarity;
-      flash.classList.remove("is-on");
-      void flash.offsetWidth;
-      flash.classList.add("is-on");
       snd.cardFlip?.(card.rarity);
       if (legendary) {
         legendaryStage("reveal");
@@ -437,9 +410,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     summary.innerHTML = "";
     summary.appendChild(el("div", "rw-summary__title", tr("You got", "حصلت على")));
     const cur = el("div", "rw-summary__currency");
-    cur.innerHTML =
-      `<span class="rw-pill">${icon("coin")}<b>+${fmtNum(o.rewards.gold)}</b></span>` +
-      (o.rewards.gems > 0 ? `<span class="rw-pill">${icon("gem")}<b>+${fmtNum(o.rewards.gems)}</b></span>` : "");
+    cur.innerHTML = `<span class="rw-pill">${icon("coin")}<b>+${fmtNum(o.rewards.gold)}</b></span>`;
     summary.appendChild(cur);
     const grid = el("div", "rw-summary__grid");
     for (const item of items) {
@@ -478,40 +449,34 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
   };
 
   const run = async (): Promise<void> => {
-    // 1) The chest lands and shakes.
+    // 1) The gift lands and wiggles once (a happy hop, not a drum roll).
     if (!calm) {
-      for (let i = 0; i < 3 && !skipped; i++) {
-        await wait(i === 0 ? 420 : 340);
-        if (skipped) break;
-        chest.classList.remove("is-shaking");
-        void chest.offsetWidth;
+      await wait(420);
+      if (!skipped) {
         chest.classList.add("is-shaking");
         snd.chestShake?.();
-        if (i === 0) buzz("claim");
+        buzz("claim");
+        await wait(360);
       }
-      await wait(320);
     } else {
       buzz("claim");
       await wait(400);
     }
-    // 2) It bursts open in light.
+    // 2) The ribbon pops open in light.
     root.dataset.stage = "open";
     chest.classList.remove("is-shaking");
     chest.classList.add("is-open");
     snd.chestOpen?.();
     await wait(calm ? 250 : 520);
-    // 3) Gold and gems count up.
+    // 3) The gold counts up.
     root.dataset.stage = "loot";
     countUp(goldNum, o.rewards.gold, 600, calm || skipped);
-    if (gemsNum) countUp(gemsNum, o.rewards.gems, 600, calm || skipped);
     await wait(950);
-    // 4) Card by card.
+    // 4) Card by card, each face up at once.
     for (let n = 0; n < items.length && !skipped; n++) {
       root.dataset.stage = "card";
       const item = items[n];
       const view = showCard(item, items.length - n - 1);
-      view.el.addEventListener("click", () => view.flip());
-      await wait(flipDelay(getCard(item.id).rarity, calm));
       view.flip();
       if (skipped) break;
       // A new card waits for the player; shards move on by themselves.
@@ -524,10 +489,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
     document.removeEventListener("keydown", onKey, true);
     root.classList.add("is-leaving");
     window.setTimeout(() => root.remove(), calm ? 0 : 220);
-    // The gold (and gems) fly into the wallet of the screen underneath.
-    if (collectFrom) {
-      const { gold, gems } = meta.profile;
-      void rewardBursts(collectFrom, o.rewards.gold, o.rewards.gems, { gold, gems });
-    }
+    // The gold flies into the wallet of the screen underneath.
+    if (collectFrom) void rewardBursts(collectFrom, o.rewards.gold, { gold: meta.profile.gold });
   });
 }

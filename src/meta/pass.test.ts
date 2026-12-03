@@ -14,9 +14,9 @@ import {
   freshPass,
   loadPass,
   passProgress,
+  passLeftovers,
   passRewards,
   savePass,
-  seasonDaysLeft,
   seasonPayout,
   shardChoices,
   tierOf,
@@ -68,11 +68,12 @@ describe("crown pass maths", () => {
     expect(claimTier(p, 1.5)).toBeNull();
   });
 
-  it("pays gems every 5 tiers and cosmetics at 10, 20 and 30", () => {
+  it("pays a big gift every 5 tiers (where gems were), never gems, and cosmetics at 10, 20 and 30", () => {
     for (let t = 1; t <= PASS_TIERS; t++) {
-      const kinds = passRewards(t).map((r) => r.kind);
-      expect(kinds.length, `tier ${t}`).toBeGreaterThan(0);
-      expect(kinds.includes("gems"), `tier ${t}`).toBe(t % 5 === 0);
+      const rewards = passRewards(t);
+      expect(rewards.length, `tier ${t}`).toBeGreaterThan(0);
+      expect(rewards.some((r) => (r.kind as string) === "gems"), `tier ${t}`).toBe(false);
+      if (t % 5 === 0) expect(rewards[0], `tier ${t}`).toEqual({ kind: "chest", chest: "rare" });
     }
     expect(passRewards(10)).toContainEqual({ kind: "flair", tier: 1 });
     expect(passRewards(20)).toContainEqual({ kind: "emote" });
@@ -90,9 +91,52 @@ describe("crown pass maths", () => {
     expect(seasonPayout(-5)).toBe(100);
   });
 
-  it("counts the days left in the month", () => {
-    expect(seasonDaysLeft(new Date(2026, 9, 6, 12))).toBe(26);
-    expect(seasonDaysLeft(new Date(2026, 9, 31, 23))).toBe(1);
+});
+
+describe("crown pass tiers are never lost when the month changes", () => {
+  it("a rolled pass remembers the tiers earned but not claimed, month by month", () => {
+    // 120 crowns open 12 tiers; 2 were claimed.
+    let p = addCrowns(freshPass("2026-11"), 120);
+    p = claimTier(p, 1)!.state;
+    p = claimTier(p, 2)!.state;
+    const next = ensurePassSeason(p, "2026-12").state;
+    expect(next.owed).toEqual([{ key: "2026-11", tiers: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }]);
+    expect(next.crowns).toBe(0);
+    // Not paid yet and another month goes by: both months stay owed.
+    const later = ensurePassSeason(addCrowns(next, 20), "2027-01").state;
+    expect(later.owed).toEqual([
+      { key: "2026-11", tiers: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      { key: "2026-12", tiers: [1, 2] },
+    ]);
+    // Nothing owed when every opened tier was claimed.
+    expect(ensurePassSeason(claimTier(addCrowns(freshPass("2026-11"), 10), 1)!.state, "2026-12").state.owed).toBeUndefined();
+  });
+
+  it("the owed list survives saving and loading, and junk in it is dropped", () => {
+    const kv = memoryKV();
+    savePass({ ...freshPass("2026-12"), owed: [{ key: "2026-11", tiers: [3, 4, 99, 3] }, { key: "nope", tiers: [1] }] }, kv);
+    expect(loadPass("2026-12", kv).owed).toEqual([{ key: "2026-11", tiers: [3, 4] }]);
+  });
+
+  it("leftovers add up every tier's reward; a shard tier goes to the first card the picker would offer", () => {
+    const owned: CardId[] = [...DEFAULT_DECK, "zap", "cannon"];
+    const owed = [{ key: "2026-11", tiers: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }];
+    const left = passLeftovers(owed, owned, DEFAULT_DECK);
+    expect(left.tiers).toBe(10);
+    // Gold tiers 4, 6, 9, 11: 40 + 10 t each.
+    expect(left.gold).toBe([4, 6, 9, 11].reduce((n, t) => n + 40 + 10 * t, 0));
+    // Gift tiers: 5 and 10 big (they paid gems before), 7 small, 12 big.
+    expect(left.gifts).toEqual(["rare", "free", "rare", "rare"]);
+    // Shard tiers 3 and 8: each to its picker's first card (a deck card).
+    const c3 = shardChoices(owned, DEFAULT_DECK, "2026-11", 3)[0];
+    const c8 = shardChoices(owned, DEFAULT_DECK, "2026-11", 8)[0];
+    expect(DEFAULT_DECK).toContain(c3);
+    const total = left.shards.reduce((n, s) => n + s.n, 0);
+    expect(left.shards.map((s) => s.card).sort()).toEqual([...new Set([c3, c8])].sort());
+    expect(total).toBeGreaterThan(0);
+    expect(left.flair).toBe(1); // tier 10's gilded towers
+    expect(left.emotes).toBe(0);
+    expect(passLeftovers([], owned, DEFAULT_DECK)).toEqual({ tiers: 0, gold: 0, shards: [], gifts: [], flair: 0, emotes: 0 });
   });
 });
 

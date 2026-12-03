@@ -10,7 +10,7 @@
  * (starting a challenge needs AppCtx.startChallenge). Closing it, by
  * "Got it", the close button, Escape or a "Try it", sets the seen flag in
  * storage, so it shows once per profile. It waits while Home's pointer hand
- * guides a brand-new player to their first chest (first-hour onboarding).
+ * guides a brand-new player to their first gift (first-hour onboarding).
  *
  * The calm first Home: it is for players who started before these cards
  * arrived, or after five trophy battles (meta/firstSteps.ts). A brand-new
@@ -29,7 +29,7 @@ import { makeCardCanvas } from "./cardFrame";
 import { button, trapOrder } from "./components";
 import { formatNum } from "./i18n";
 import { icon } from "./icons";
-import { CHEST_PULSE_KEY, CHEST_TAPPED_KEY, chestGuideSlot } from "./screens/home";
+import { giftGuideShowing } from "./screens/chests";
 import { reducedMotion } from "./prefs";
 import { newCardsDue } from "../meta/firstSteps";
 import { firstSteps } from "./firstStepsWire";
@@ -98,14 +98,14 @@ function tutored(store: SeenStore | null): boolean {
 /** Where a card the player does not own yet comes from. */
 export interface LockInfo {
   text: string;
-  /** Its arena is reached: it can drop from chests now (else it is still locked). */
+  /** Its arena is reached: it can come in a gift now (else it is still locked). */
   findable: boolean;
 }
 
 /**
  * For a card the player does not own yet: "Unlocks in Fossil Hollow (200
- * trophies)" while its arena is ahead, "Find it in chests" once the player
- * stands in it (the collection's "In chests"). null for an owned card.
+ * trophies)" while its arena is ahead, "It comes in a gift" once the player
+ * stands in it (the collection's "In gifts"). null for an owned card.
  */
 export function lockInfo(
   id: CardId,
@@ -115,7 +115,7 @@ export function lockInfo(
 ): LockInfo | null {
   if (owned.has(id)) return null;
   const n = unlockTrophiesFor(id);
-  if (trophies >= n) return { text: tr("Find it in chests", "ابحث عنها في الصناديق"), findable: true };
+  if (trophies >= n) return { text: tr("It comes in a gift", "تأتي في هدية"), findable: true };
   return {
     text: tr(
       `Unlocks in ${arenaNameForUnlock(id)} (${formatNum(n, false)} trophies)`,
@@ -176,9 +176,9 @@ export interface NewCardsDeps {
   startTrial: (ch: Challenge) => void;
   /** Cards the player owns: the others get an "Unlocks in ..." line. */
   owned: () => ReadonlySet<CardId>;
-  /** The player's trophies (a reached arena's card reads "Find it in chests"). */
+  /** The player's trophies (a reached arena's card reads "It comes in a gift"). */
   trophies: () => number;
-  /** True while something on Home needs the kid first (the first-chest pointer). */
+  /** True while something on Home needs the kid first (the first-gift pointer). */
   guiding?: () => boolean;
   /** The save is older than the first-steps record, or has five trophy battles (defaults to true). */
   due?: () => boolean;
@@ -290,7 +290,7 @@ export function buildNewCardsSheet(deps: NewCardsDeps, onClosed: () => void = ()
     if (r.lock) {
       const l = document.createElement("small");
       l.className = "nc-lock" + (r.lock.findable ? " is-findable" : "");
-      l.innerHTML = icon(r.lock.findable ? "chest" : "lock");
+      l.innerHTML = icon(r.lock.findable ? "gift" : "lock");
       l.appendChild(document.createTextNode(r.lock.text));
       text.appendChild(l);
     }
@@ -360,26 +360,13 @@ export function installNewCards(deps: NewCardsDeps): () => void {
   });
 }
 
-/** Is Home's pointer hand bouncing over the first chest now? (home.ts chestGuideSlot) */
-function chestGuideShowing(chests: readonly (object | null | undefined)[]): boolean {
-  let pulse: string | null = null;
-  let tapped: string | null = null;
-  try {
-    pulse = sessionStorage.getItem(CHEST_PULSE_KEY);
-    tapped = localStorage.getItem(CHEST_TAPPED_KEY);
-  } catch {
-    return false;
-  }
-  return chestGuideSlot(pulse, tapped, chests) >= 0;
-}
-
 /** Wire the sheet to the app: "Try it" leaves Home and starts the trial. */
 export function registerNewCards(ctx: AppCtx): () => void {
   return installNewCards({
     tr: ctx.tr,
     owned: () => new Set(ctx.meta.profile.owned),
     trophies: () => ctx.meta.profile.trophies,
-    guiding: () => chestGuideShowing(ctx.meta.profile.chests) || momentOpen(),
+    guiding: () => giftGuideShowing() || momentOpen(),
     due: () => newCardsDue(firstSteps()),
     startTrial: (ch) => {
       ctx.closeDeckPicker();

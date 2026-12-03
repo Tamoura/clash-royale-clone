@@ -5,7 +5,7 @@
  */
 export type IconName =
   | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
-  | "sound" | "mute" | "chest" | "calendar" | "shop" | "profile" | "events"
+  | "sound" | "mute" | "chest" | "gift" | "calendar" | "shop" | "profile" | "events"
   | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
@@ -90,6 +90,8 @@ const PATHS: Record<IconName, string> = {
   sound: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="none" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>`,
   mute: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="none" stroke="#e8413b" d="m15.5 9 5 6m0-6-5 6"/>`,
   chest: `<path ${O} fill="#b87a2e" d="M3 11h18v9H3z"/><path ${O} fill="#d99a42" d="M3 11a9 6 0 0 1 18 0z"/><path ${O} fill="#ffd23f" d="M10 10h4v5h-4zM3 11h18v1.8H3z"/>`,
+  // A gift: a wrapped box with a ribbon and a bow (our own reward look, never a chest).
+  gift: `<path ${O} fill="#4f8cff" d="M4.5 11h15v10h-15z"/><path ${O} fill="#7fb0ff" d="M3 8h18v3.5H3z"/><path ${O} fill="#ffd23f" d="M10.6 8h2.8v13h-2.8z"/><path ${O} fill="#ffd23f" d="M12 8C10 4.2 6 3.8 6 6.1S9.6 8 12 8zM12 8c2-3.8 6-4.2 6-1.9S14.4 8 12 8z"/>`,
   calendar: `<rect ${O} fill="#f6f1e6" x="3" y="5" width="18" height="16" rx="2"/><path ${O} fill="#e8413b" d="M3 5h18v4.5H3z"/><path ${O} fill="none" d="M8 3v4M16 3v4"/><path fill="#1a1030" d="M7 12h3v3H7zM11 12h3v3h-3zM15 12h3v3h-3zM7 16h3v3H7z"/>`,
   shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,

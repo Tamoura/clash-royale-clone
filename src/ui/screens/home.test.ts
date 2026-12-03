@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { shardGoldPrice, upgradeCost } from "../../meta/economy";
-import { chestGuideSlot, craftOffers } from "./home";
+import { craftOffers } from "./home";
+import { giftGuide } from "./chests";
 
-describe("chestGuideSlot: the first-chest pointer", () => {
-  const chest = { rarity: "free", readyAt: 0 };
-  it("points at the first slot holding a chest after a chest was earned", () => {
-    expect(chestGuideSlot("1", null, [chest, null, null, null])).toBe(0);
-    expect(chestGuideSlot("1", null, [null, chest, chest, null])).toBe(1);
+describe("giftGuide: the first-gift pointer (it points at the shelf; the chest slots are gone)", () => {
+  it("points at the shelf after a gift was earned while one waits", () => {
+    expect(giftGuide("1", null, 1)).toBe(true);
+    expect(giftGuide("1", null, 4)).toBe(true);
   });
-  it("stays away once the kid has tapped a chest, or with no fresh chest", () => {
-    expect(chestGuideSlot("1", "1", [chest, null, null, null])).toBe(-1);
-    expect(chestGuideSlot(null, null, [chest, null, null, null])).toBe(-1);
-    expect(chestGuideSlot("1", null, [null, null, null, null])).toBe(-1);
-    expect(chestGuideSlot("1", null, [])).toBe(-1);
+  it("stays away once the kid has opened a gift there, with no fresh gift, or an empty shelf", () => {
+    expect(giftGuide("1", "1", 1)).toBe(false);
+    expect(giftGuide(null, null, 1)).toBe(false);
+    expect(giftGuide("1", null, 0)).toBe(false);
   });
 });
 

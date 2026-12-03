@@ -225,8 +225,8 @@ export function lockBadge(ctx: AppCtx, f: Feature): HTMLElement {
 // ---- Resource bar ---------------------------------------------------------------
 
 /**
- * Top bar: the player chip (crest, name, trophies; opens Profile), gold,
- * gems and the Settings gear.
+ * Top bar: the player chip (crest, name, trophies; opens Profile), gold
+ * (the one currency) and the Settings gear.
  */
 export function buildTopBar(ctx: AppCtx, goTab: (t: HomeTab) => void): HTMLElement {
   const { tr } = ctx;
@@ -274,13 +274,11 @@ function fillTopBar(ctx: AppCtx, bar: HTMLElement): void {
   }
   const res = bar.querySelector<HTMLElement>(".v2-res");
   if (res) {
-    res.innerHTML =
-      `<span class="v2-chip v2-chip--gold" aria-label="${ctx.tr("Gold", "ذهب")}">${icon("coin")}<b>${fmtNum(profile.gold)}</b></span>` +
-      `<span class="v2-chip v2-chip--gems" aria-label="${ctx.tr("Gems", "جواهر")}">${icon("gem")}<b>${fmtNum(profile.gems)}</b></span>`;
+    res.innerHTML = `<span class="v2-chip v2-chip--gold" aria-label="${ctx.tr("Gold", "ذهب")}">${icon("coin")}<b>${fmtNum(profile.gold)}</b></span>`;
   }
 }
 
-/** Re-read gold, gems, trophies, name and crest into every mounted top bar (and the tab badges). */
+/** Re-read gold, trophies, name and crest into every mounted top bar (and the tab badges). */
 export function refreshTopBars(ctx: AppCtx): void {
   document.querySelectorAll<HTMLElement>(".v2-topbar").forEach((bar) => fillTopBar(ctx, bar));
   refreshTabBadges(ctx);

@@ -12,7 +12,7 @@
  *   last load": switching back and forth never throws progress away.
  *
  * The confirm screen shows what the save holds next to what this tablet
- * has now (trophies, arena, cards, gold, gems; the name and the edition
+ * has now (trophies, arena, cards, gold, gifts; the name and the edition
  * when they differ), and "Keep my progress" is the big default, as in the
  * confirm({ emphasis: "cancel" }) pattern. Loading backs up this tablet's
  * progress, writes the save, then reloads so the game's own loaders and
@@ -509,7 +509,7 @@ export function compareTable(load: SaveSummary, here: SaveSummary, loadHead: str
   row("flag", tr("Arena", "الساحة"), arenaCell(load.arena, load.edition), arenaCell(here.arena, here.edition), "arena");
   row("cards", tr("Cards", "البطاقات"), fmtNum(load.cards), fmtNum(here.cards), "cards");
   row("coin", tr("Gold", "الذهب"), fmtNum(load.gold), fmtNum(here.gold), "gold");
-  row("gem", tr("Gems", "الجواهر"), fmtNum(load.gems), fmtNum(here.gems), "gems");
+  row("gift", tr("Gifts", "الهدايا"), fmtNum(load.gifts), fmtNum(here.gifts), "gifts");
   if (load.edition && load.edition !== here.edition) {
     row(null, tr("Edition", "النسخة"), editionName(load.edition), editionName(here.edition), "edition");
   }

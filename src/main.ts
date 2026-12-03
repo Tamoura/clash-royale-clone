@@ -145,10 +145,10 @@ import { showPhaseGlow } from "./ui/phaseGlow";
 import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
-import { isChestReady } from "./meta/chests";
+import { convertOldSave } from "./meta/giftConvert";
 import { trophyLossAt } from "./meta/economy";
 import { openChallenges } from "./ui/screens/challenges";
-import { openChests } from "./ui/screens/chests";
+import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
 import { openDraft } from "./ui/screens/draft";
@@ -318,9 +318,16 @@ sandboxResetBtn.setAttribute("aria-label", tr("Reset the sandbox battle", "أع�
 sandboxResetBtn.style.display = "none";
 stage.appendChild(sandboxResetBtn);
 
-// ---- Meta progression (gold/gems/owned/chests) --------------------------
+// ---- Meta progression (gold/owned/cards; gifts in meta/gifts.ts) --------
 // One shared object: screens read and update it through ctx.meta.
 
+// The one save conversion of the gifts round (gems to gold, old chests to
+// gifts), before anything reads the profile. A save that has it is left alone.
+try {
+  convertOldSave(localStorage, Date.now());
+} catch (err) {
+  console.error("[gifts] save conversion failed", err);
+}
 const loadedProfile = loadProfile(localStorage);
 // ---- Seasons: monthly soft-reset above the 1000-trophy floor ------------
 const seasonRoll = checkSeason(loadSeason(), seasonKey(new Date()), loadedProfile.trophies);
@@ -949,8 +956,13 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
   onHome: openHome,
-  onOpenChest: () => ctx.openChests(),
-  chestReady: () => meta.profile.chests.some((c) => c !== null && isChestReady(c, Date.now())),
+  // The result screen's gift: Home underneath, the gift opening over it.
+  onOpenGift: (id) => {
+    openHome();
+    void openGiftFlow(ctx, id).then(() => {
+      if (screenNow === "home") openHome();
+    });
+  },
   isOnline: () => onlineSession() !== null,
   // Online opponents are labelled by the online module (hud.setCallbacks).
   opponentLabel: () =>
@@ -1070,7 +1082,7 @@ const ctx: AppCtx = {
     sandboxResetBtn.style.display = "none";
   },
 };
-// Reward loop (chests, Trophy Trail, Crown Pass): hooks and Home slots.
+// Reward loop (gifts, Trophy Trail, Crown Pass): hooks and Home slots.
 registerRewards(ctx);
 registerNewCards(ctx);
 
@@ -1087,8 +1099,7 @@ trophyChip.className = "crowns player meta-chip";
 function refreshMetaChips(): void {
   trophyChip.innerHTML =
     `🏆 <span>${meta.profile.trophies}</span>` +
-    ` · 🪙 <span>${meta.profile.gold}</span>` +
-    ` · 💎 <span>${meta.profile.gems}</span>`;
+    ` · 🪙 <span>${meta.profile.gold}</span>`;
 }
 refreshMetaChips();
 

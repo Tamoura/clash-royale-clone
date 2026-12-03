@@ -3,7 +3,7 @@ import { checkSeason } from "./achievements";
 import { ARENAS } from "./arenas";
 import { memoryKV } from "./kv";
 import { claim, claimable, freshRoad, loadRoad, nextRoadNode, saveRoad, ROAD_KEY, type RoadState } from "./road";
-import { ROAD, ROAD_GATES, roadSections } from "./roadRewards";
+import { ROAD, ROAD_GATES, nodeGold, roadNode, roadSections } from "./roadRewards";
 
 function claimAll(state: RoadState, reached: number): RoadState {
   for (const n of claimable(reached, state.claimed)) {
@@ -27,8 +27,13 @@ describe("trophy trail table", () => {
     for (let i = 1; i < ROAD.length; i++) expect(ROAD[i].gold!).toBeGreaterThanOrEqual(ROAD[i - 1].gold!);
   });
 
-  it("pays gems every 250 trophies and a rare chest at every arena gate", () => {
-    for (const n of ROAD) expect(!!n.gems).toBe(n.at % 250 === 0);
+  it("pays bonus gold every 250 trophies (the gems it paid, at 10 gold each) and a big gift at every arena gate", () => {
+    for (const n of ROAD) expect(!!n.bonus).toBe(n.at % 250 === 0);
+    expect(roadNode(250)!.bonus).toBe(50);
+    expect(roadNode(1000)!.bonus).toBe(100);
+    expect(roadNode(3000)!.bonus).toBe(200);
+    expect(nodeGold(roadNode(250)!)).toBe(roadNode(250)!.gold! + 50);
+    for (const n of ROAD) expect("gems" in n).toBe(false);
     for (const a of ARENAS.filter((x) => x.trophies > 0)) {
       const gate = ROAD.find((n) => n.at === a.trophies)!;
       expect(gate.gate).toBe(a.id);

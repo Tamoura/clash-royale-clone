@@ -240,12 +240,10 @@ describe("the layout", () => {
     expect(main).not.toMatch(/\.v2-grid--deck\s*\{[^}]*grid-template-columns/);
   });
 
-  it("chest slots keep a set height and a bigger label instead of growing into big boxes", () => {
-    const chest = decls(main, ".v2-home .home-chests .home-chest");
-    expect(chest["aspect-ratio"]).toBe("auto");
-    expect(chest.height).toBe("clamp(84px, 11vh, 108px)");
-    expect(decls(main, ".v2-home .home-chest-label")["font-size"]).toBe("var(--fs-sm)");
-    expect(decls(main, ".rw-chest-room .rw-slots")["grid-template-columns"]).toBe("repeat(4, minmax(0, 1fr))");
+  it("the Gifts screen keeps a sensible width (the chest slots it replaced are gone)", () => {
+    expect(decls(main, ".rw-gift-room")["max-width"]).toBe("920px");
+    expect(main).not.toContain(".home-chests");
+    expect(main).not.toContain(".rw-slots");
   });
 
   it("on its side the far corners of the arena world fade into the menu colour", () => {

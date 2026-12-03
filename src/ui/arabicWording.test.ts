@@ -1,6 +1,6 @@
 /**
  * The Golden Age wording pass: numbers agree with the nouns they count
- * ("١٠ جواهر", "٣١ يومًا"), gold is ذهب everywhere, a card's level reads
+ * ("٣ هدايا", "٣١ يومًا"), gold is ذهب everywhere, a card's level reads
  * "مستوى ١", and big numbers carry the same thousands separator (١٬٠٠٠)
  * wherever they are typed into the text.
  */
@@ -11,8 +11,6 @@ import ts from "typescript";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AR_NOUNS, countAr, formatNum, measureAr, nounAfterAr } from "./i18n";
-import { seasonLeftText } from "./passText";
-import { CHEST_SKIP_GEMS } from "../meta/economy";
 import { ACHIEVEMENTS } from "../meta/achievements";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
@@ -41,13 +39,15 @@ const ALL = literals();
 
 describe("Arabic counts agree with their nouns", () => {
   it("one, two, three to ten, eleven to ninety-nine, hundreds", () => {
-    expect(countAr(1, "gem")).toBe("جوهرة واحدة");
-    expect(countAr(2, "gem")).toBe("جوهرتان");
-    expect(countAr(2, "gem", "acc")).toBe("جوهرتين");
-    expect(countAr(10, "gem")).toBe("١٠ جواهر");
+    expect(countAr(1, "gift")).toBe("هدية واحدة");
+    expect(countAr(2, "gift")).toBe("هديتان");
+    expect(countAr(2, "gift", "acc")).toBe("هديتين");
+    expect(countAr(10, "gift")).toBe("١٠ هدايا");
     expect(countAr(31, "day")).toBe("٣١ يومًا");
     expect(countAr(5, "day")).toBe("٥ أيام");
-    expect(countAr(100, "gem")).toBe("١٠٠ جوهرة");
+    expect(countAr(100, "gift")).toBe("١٠٠ هدية");
+    expect(countAr(10, "reward")).toBe("١٠ مكافآت");
+    expect(countAr(12, "reward")).toBe("١٢ مكافأةً");
     expect(countAr(103, "shard")).toBe("١٠٣ شظايا");
     expect(countAr(111, "shard")).toBe("١١١ شظيةً");
     expect(countAr(1000, "trophy")).toBe("١٬٠٠٠ كأس");
@@ -81,21 +81,15 @@ describe("Arabic counts agree with their nouns", () => {
     }
   });
 
-  it("skipping a chest costs '١٠ جواهر', never '١٠ جوهرة'", () => {
-    expect(CHEST_SKIP_GEMS).toBe(10);
-    expect(countAr(CHEST_SKIP_GEMS, "gem", "acc")).toBe("١٠ جواهر");
-    const chests = readFileSync(`${ROOT}src/ui/screens/chests.ts`, "utf8") as string;
-    expect(chests).not.toMatch(/fmtNum\(CHEST_SKIP_GEMS\)\} جوهرة/);
-    expect((chests.match(/countAr\(CHEST_SKIP_GEMS, "gem"/g) ?? []).length).toBe(5);
+  it("there are no gems and no chests in anything a player reads (gifts round)", () => {
+    // Gems became gold and chests became gifts: no word for either is left
+    // in the app's strings (the old save keys are ids, not words).
+    expect(ALL.filter((l) => /جوهر|جواهر|صندوق|صناديق/.test(l.text)).map((l) => `${l.where}: ${l.text}`)).toEqual([]);
+    expect("gem" in AR_NOUNS).toBe(false);
   });
 
-  it("the Crown Pass says '٣١ يومًا' left, and 'ends tomorrow' on the last day", () => {
-    expect(seasonLeftText(31, true)).toBe("باقٍ ٣١ يومًا");
-    expect(seasonLeftText(7, true)).toBe("باقٍ ٧ أيام");
-    expect(seasonLeftText(2, true)).toBe("باقٍ يومان");
-    expect(seasonLeftText(1, true)).toBe("ينتهي غدًا");
-    expect(seasonLeftText(31, false)).toBe("31 days left");
-    expect(seasonLeftText(1, false)).toBe("ends tomorrow");
+  it("no days-left count anywhere: the Crown Pass names its month only", () => {
+    expect(ALL.filter((l) => /باقٍ|days left|ends tomorrow|ينتهي غدًا/.test(l.text)).map((l) => `${l.where}: ${l.text}`)).toEqual([]);
   });
 });
 
