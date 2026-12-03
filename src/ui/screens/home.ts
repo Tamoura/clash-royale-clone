@@ -68,6 +68,7 @@ import {
   type HomeTab,
 } from "./frame";
 import { buildProfileTab } from "./profile";
+import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
 
 // Cleanups returned by home-slot providers (and tab timers); run when the
 // tab is redrawn, the home is rebuilt, or another screen opens.
@@ -388,6 +389,9 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
 
 // ---- Cards tab ------------------------------------------------------------------------
 
+/** The shortest the Cards tab's deck pictures get beside a tablet's collection (their height over their width). */
+const DECK_COLUMN_ART_MIN = 0.7;
+
 function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr, meta } = ctx;
   const deck = meta.playerDeck;
@@ -432,6 +436,11 @@ function cardsTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   }
   d.el.appendChild(grid);
   a.appendChild(d.el);
+  // A tablet's deck column scrolls on its own with Edit pinned at its foot:
+  // where two-line names (bigger text, the Golden Age) would push the last
+  // row under Edit, the pictures get a little shorter instead (tileFit.ts).
+  // On a phone nothing is pinned and the pictures stay square.
+  keepFitted([a, grid], () => fitTileArt(grid, pinnedButtonTop(a, tools), DECK_COLUMN_ART_MIN, a));
 
   // Champion Studio entry
   const studio = document.createElement("button");

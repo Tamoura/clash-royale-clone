@@ -221,6 +221,25 @@ describe("the layout", () => {
     expect(decls(main, ".v2-col .v2-deck .v2-deck-tools .ui-btn")["min-height"]).toBe("56px");
   });
 
+  it("the deck's pictures may get shorter (tileFit.ts) so its last row never ends under the pinned Edit", () => {
+    const art = decls(main, ".v2-col .v2-deck .v2-grid--deck .v2-tile-art");
+    expect(art["aspect-ratio"]).toBe("1 / var(--tile-art, 1)");
+    // An aspect-ratio box would otherwise never get shorter than its picture.
+    expect(art["min-height"]).toBe("0");
+    expect(art.overflow).toBe("hidden");
+    expect(decls(main, ".v2-col .v2-deck .v2-grid--deck .v2-tile-art canvas")["object-fit"]).toBe("cover");
+    // Home asks for it on the Cards tab's deck, against the pinned Edit row.
+    expect(raw("./screens/home.ts")).toMatch(/keepFitted\(\[a, grid\], \(\) => fitTileArt\(grid, pinnedButtonTop\(a, tools\), DECK_COLUMN_ART_MIN, a\)\)/);
+  });
+
+  it("an upright tablet shows the deck three a row, as big as the collection's cards; on its side four", () => {
+    const upright = blocks(tablet, `@media ${TABLET_MENUS} and (max-aspect-ratio: 1/1)`).join("\n");
+    expect(decls(upright, ".v2-split--cards .v2-col--a .v2-grid--deck")["grid-template-columns"]).toBe("repeat(3, minmax(0, 1fr))");
+    const side = blocks(tablet, `@media ${TABLET_MENUS} and (min-aspect-ratio: 1/1)`).join("\n");
+    expect(side).not.toContain(".v2-grid--deck");
+    expect(main).not.toMatch(/\.v2-grid--deck\s*\{[^}]*grid-template-columns/);
+  });
+
   it("chest slots keep a set height and a bigger label instead of growing into big boxes", () => {
     const chest = decls(main, ".v2-home .home-chests .home-chest");
     expect(chest["aspect-ratio"]).toBe("auto");

@@ -136,6 +136,12 @@
     min-height: 56px;
     font-size: var(--fs-md);
   }
+  /* Where two-line names (bigger text, the Golden Age) would push the last
+     row under the pinned Edit, the deck's pictures get a little shorter
+     instead (home.ts, tileFit.ts: --tile-art, their height over their
+     width), cropped to their middle. Square wherever there is room. */
+  .v2-col .v2-deck .v2-grid--deck .v2-tile-art { aspect-ratio: 1 / var(--tile-art, 1); min-height: 0; overflow: hidden; }
+  .v2-col .v2-deck .v2-grid--deck .v2-tile-art canvas { object-fit: cover; object-position: 50% 30%; }
 
   /* More cards a row where the collection has the room. */
   .v2-split--cards .v2-col--b .v2-grid,
@@ -196,6 +202,10 @@
    frames the arena in it). */
 @media (min-width: 760px) and (min-height: 600px) and (max-aspect-ratio: 1/1) {
   .v2-home .home-window:not(.is-strip) { height: 46vh; }
+  /* The Cards tab's deck, the cards a child edits most: three a row in its
+     half of the screen, as big as the collection's cards beside it (four a
+     row made them phone-sized, with half the column empty below). */
+  .v2-split--cards .v2-col--a .v2-grid--deck { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* A tablet on its side (or a laptop): the arena world is a square of
