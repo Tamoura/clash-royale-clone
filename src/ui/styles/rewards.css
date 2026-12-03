@@ -961,6 +961,23 @@
 .rw-hubcard--pass .rw-minibar {
   margin-top: 2px;
 }
+/* The Trophy Trail button at the top of the Trail tab (S20): one wide row,
+   its trophy at the start, its name and what waits beside it. */
+.rw-home--trail .rw-hubcard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "art title" "art sub";
+  align-items: center;
+  justify-items: start;
+  column-gap: var(--sp-3);
+  min-height: 72px;
+  padding: var(--sp-2) var(--sp-4);
+  text-align: start;
+}
+.rw-home--trail .rw-hubcard__art { grid-area: art; }
+.rw-home--trail .rw-hubcard__art .ui-icon { width: 40px; height: 40px; }
+.rw-home--trail .rw-hubcard b { grid-area: title; align-self: end; font-size: var(--fs-md); }
+.rw-home--trail .rw-hubcard__sub { grid-area: sub; align-self: start; font-size: var(--fs-sm); }
 .rw-inbox {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1053,6 +1070,10 @@
   font-size: var(--fs-xs);
   color: var(--on-surface-dim);
 }
+/* The head keeps its count and link on one line each; the title wraps first. */
+.rw-shelf__head > span:first-of-type { min-width: 0; }
+.rw-shelf__count,
+.rw-shelf__all { flex: none; white-space: nowrap; }
 /* Home's "See all": the Gifts screen with every gift at once. */
 .rw-shelf__all {
   min-height: 44px;
