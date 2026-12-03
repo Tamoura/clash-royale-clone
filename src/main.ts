@@ -88,6 +88,7 @@ import { seasonName } from "./ui/screens/pass";
 import { loadQuests } from "./meta/quests";
 import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
+import { registerWardrobe } from "./ui/screens/wardrobe";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import {
@@ -1115,6 +1116,8 @@ const ctx: AppCtx = {
 // Reward loop (chests, Trophy Trail, Crown Pass): hooks and Home slots.
 registerRewards(ctx);
 registerNewCards(ctx);
+// Your tower looks (S36): handed to the towers before every battle and on Home.
+registerWardrobe(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 

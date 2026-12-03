@@ -1,7 +1,7 @@
 /**
  * Profile tab: the player card (editable name, crest picker, trophies,
- * best season, wins and losses), lifetime achievements, the 'profile'
- * slot and a Settings button. Name and crest live in prefs, so the top
+ * best season, wins and losses), the Tower wardrobe's card, lifetime
+ * achievements, the 'profile' slot and a Settings button. Name and crest live in prefs, so the top
  * bar, result screen and online lobbies all read the same identity.
  */
 import type { AppCtx } from "../../app/ctx";
@@ -18,6 +18,7 @@ import { claimButton, crestIcon, goalRow, refreshTopBars, section, splitColumns,
 import { seasonName } from "./pass";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
+import { wardrobeEntry } from "./wardrobe";
 
 // ---- Losses: wins already live in the achievement counters ------------------
 
@@ -207,6 +208,8 @@ export function buildProfileTab(
   // On a tablet: you (name, crest, record) beside the achievements.
   const { a, b } = splitColumns(host, "profile");
   a.appendChild(playerCard(ctx));
+  // The Tower wardrobe (S36): self-contained in wardrobe.ts.
+  a.appendChild(wardrobeEntry(ctx));
   b.appendChild(achievementsBoard(ctx, rerender));
   const slot = document.createElement("div");
   slot.className = "v2-slot";
