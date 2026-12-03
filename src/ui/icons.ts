@@ -6,8 +6,8 @@
 import { sparksCss } from "./sparksColors";
 
 export type IconName =
-  | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
-  | "sound" | "mute" | "chest" | "gift" | "calendar" | "shop" | "profile" | "events"
+  | "crown" | "sword" | "trophy" | "coin" | "home" | "cards"
+  | "sound" | "mute" | "chest" | "gift" | "calendar" | "profile" | "events"
   | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
@@ -88,7 +88,6 @@ const PATHS: Record<IconName, string> = {
   sword: `<path ${O} fill="#dfe7f2" d="M14.5 3H21v6.5L10.5 20 4 13.5z"/><path ${O} fill="#b87a2e" d="m3 15 6 6-2 1.5L1.5 17z"/><path ${O} fill="#ffd23f" d="m6.5 11 6.5 6.5-1.8 1.8L4.7 12.8z"/>`,
   trophy: `<path ${O} fill="#ffd23f" d="M7 3h10v5a5 5 0 0 1-10 0z"/><path ${O} fill="none" d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3"/><path ${O} fill="#f2a31b" d="M10 13h4v3h-4zM7.5 17h9v4h-9z"/>`,
   coin: `<circle ${O} fill="#ffd23f" cx="12" cy="12" r="9"/><circle fill="none" stroke="#f2a31b" stroke-width="1.6" cx="12" cy="12" r="6"/><path fill="#fff6c9" d="M9 7.5a6 6 0 0 1 4-1.3l-.4 1.8A4 4 0 0 0 10 9z"/>`,
-  gem: `<path ${O} fill="#3ee07a" d="M6 4h12l4 6-10 11L2 10z"/><path fill="#b8ffd2" d="M6 4h6L8 10H2z"/><path fill="#1fa856" d="M12 21 16 10h6z"/>`,
   home: `<path ${O} fill="#e8413b" d="M2.5 11.5 12 3l9.5 8.5z"/><path ${O} fill="#f6e7c8" d="M5 11h14v10H5z"/><path ${O} fill="#8a5a30" d="M10 14h4v7h-4z"/>`,
   cards: `<rect ${O} fill="#4f8cff" x="3" y="5" width="11" height="15" rx="2" transform="rotate(-10 8.5 12.5)"/><rect ${O} fill="#ffd23f" x="10" y="4" width="11" height="15" rx="2" transform="rotate(8 15.5 11.5)"/>`,
   sound: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="none" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>`,
@@ -97,7 +96,6 @@ const PATHS: Record<IconName, string> = {
   // A gift: a wrapped box with a ribbon and a bow (our own reward look, never a chest).
   gift: `<path ${O} fill="#4f8cff" d="M4.5 11h15v10h-15z"/><path ${O} fill="#7fb0ff" d="M3 8h18v3.5H3z"/><path ${O} fill="#ffd23f" d="M10.6 8h2.8v13h-2.8z"/><path ${O} fill="#ffd23f" d="M12 8C10 4.2 6 3.8 6 6.1S9.6 8 12 8zM12 8c2-3.8 6-4.2 6-1.9S14.4 8 12 8z"/>`,
   calendar: `<rect ${O} fill="#f6f1e6" x="3" y="5" width="18" height="16" rx="2"/><path ${O} fill="#e8413b" d="M3 5h18v4.5H3z"/><path ${O} fill="none" d="M8 3v4M16 3v4"/><path fill="#1a1030" d="M7 12h3v3H7zM11 12h3v3h-3zM15 12h3v3h-3zM7 16h3v3H7z"/>`,
-  shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
   events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
   // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.

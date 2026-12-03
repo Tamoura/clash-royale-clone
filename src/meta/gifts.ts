@@ -11,7 +11,7 @@
  * - Shards go round the child's own cards in a fixed order (deck cards
  *   first; a big gift adds one card from the rest of the collection).
  *   Legendary shards are not in the round: they come from Crown Pass picks
- *   and the shard workshop, as before.
+ *   and from growing a card with gold in its card info (there is no Shop).
  * - New cards come along the card trail: every CARD_EVERY-th gift brings
  *   the next card in unlock order that the child's arena has opened (the
  *   very first gift ever always brings one). Home shows that card and how

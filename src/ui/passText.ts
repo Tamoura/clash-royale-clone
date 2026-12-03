@@ -27,13 +27,6 @@ export function countFraction(n: number, of: number, arabic: boolean): string {
   return arabic ? `${LRI}${s}${PDI}` : s;
 }
 
-/** The Battle-tab pill: "Tier 1 · 2/10" / "المستوى ١، ٢ من ١٠". */
-export function passPillLine(tier: number, into: number, need: number, arabic: boolean): string {
-  return arabic
-    ? `المستوى ${formatNum(tier, true)}، ${passFraction(into, need, true)}`
-    : `Tier ${formatNum(tier, false)} · ${passFraction(into, need, false)}`;
-}
-
 /** The track's bar label after the crown icon: "2 / 10 · next tier 1" / "٢ من ١٠، المستوى التالي ١". */
 export function passBarLine(into: number, need: number, nextTier: number, arabic: boolean): string {
   return arabic

@@ -16,7 +16,7 @@ describe("icons", () => {
     const wanted: IconName[] = [
       "elixir", "check", "lock", "back", "settings", "share", "copy", "handshake", "save",
       "bolt", "wrench", "shuffle", "heart", "upgrade", "flag", "music", "sfx", "wifi",
-      "crown-filled", "crown-empty", "skull", "wing", "snow", "trophy", "chest", "gem",
+      "crown-filled", "crown-empty", "skull", "wing", "snow", "trophy", "chest", "gift",
       "coin", "play", "pause", "home", "info", "star",
     ];
     for (let i = 0; i < 12; i++) wanted.push(`crest-${i}` as IconName);
