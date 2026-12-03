@@ -101,7 +101,8 @@ export function cardStatLines(id: CardId): string[] {
   if (u.flying) traits.push(tr("flies", "يطير"));
   if (u.targetsAir) traits.push(tr("hits air", "يضرب الجو"));
   if (u.targetsBuildingsOnly) traits.push(tr("targets buildings", "يستهدف المباني"));
-  if (u.splashRadius > 0) traits.push(tr("splash", "ضرر منطقة"));
+  // Plain words for area damage (S26): the target and everyone around it.
+  if (u.splashRadius > 0) traits.push(tr("hits a whole group", "يضرب مجموعة كاملة"));
   if (u.pierce) traits.push(tr("pierces", "يخترق"));
   if (u.recoil > 0) traits.push(tr("recoil kick", "ارتداد"));
   if (u.chargeDistance > 0) traits.push(tr("charges (2x)", `شحنة (×${ar(2)})`));

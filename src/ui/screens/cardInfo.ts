@@ -521,15 +521,17 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
         const price = missing * shardGoldPrice(card.rarity);
         const hint = document.createElement("p");
         hint.className = "v2-ci-hint";
+        // One shard, or more: "1 more shard ... craft it", "3 more shards ... craft them".
+        const one = missing === 1;
         hint.textContent = tr(
-          `${fmtNum(missing)} more shards needed. Win chests, or craft them with gold.`,
+          `${fmtNum(missing)} more ${one ? "shard" : "shards"} needed. Win chests, or craft ${one ? "it" : "them"} with gold.`,
           `ما زالت تنقصك ${countAr(missing, "shard")}. اربح الصناديق أو اصنعها بالذهب.`,
         );
         actions.appendChild(hint);
         const c = button({
           variant: "secondary",
           icon: "hammer",
-          label: tr(`Craft ${fmtNum(missing)} shards (${fmtNum(price)} gold)`, `اصنع ${countAr(missing, "shard", "acc")} (${fmtNum(price)} ذهب)`),
+          label: tr(`Craft ${fmtNum(missing)} ${one ? "shard" : "shards"} (${fmtNum(price)} gold)`, `اصنع ${countAr(missing, "shard", "acc")} (${fmtNum(price)} ذهب)`),
           onClick: () => void craft(missing),
         });
         c.disabled = ctx.meta.profile.gold < price;

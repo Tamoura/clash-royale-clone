@@ -218,6 +218,41 @@ describe("plain words", () => {
     expect(tile.getAttribute("aria-label")).toMatch(/Unlocks at \d{1,3},\d{3} trophies\.|It can drop/);
   });
 
+  it("card info says 'hits a whole group', never the lone word 'splash'", async () => {
+    await boot("normal");
+    const { cardStatLines } = await import("../render/cardinfo");
+    const { cardInfoTraits } = await import("./screens/cardInfo");
+    for (const id of DECK) expect(cardInfoTraits(cardStatLines(id)).join(" · "), id).not.toMatch(/splash/i);
+    // The Wizard's fireballs hit everyone around their target.
+    expect(cardInfoTraits(cardStatLines("wizard")).join(" · ")).toContain("hits a whole group");
+    await boot("arabic");
+    const arLines = (await import("../render/cardinfo")).cardStatLines("wizard").join(" ");
+    expect(arLines).toContain("يضرب مجموعة كاملة");
+    expect(arLines).not.toContain("ضرر منطقة");
+  });
+
+  it("one shard is a shard: '1 more shard needed', 'Craft 1 shard'; more are shards", async () => {
+    const { tr } = await boot("normal");
+    const { openCardInfo } = await import("./screens/cardInfo");
+    const { upgradeCost } = await import("../meta/economy");
+    const need = upgradeCost("common", 1)!.shards;
+    const sheet = (have: number): { hint: string; craft: string } => {
+      doc = installFakeDom();
+      const ctx = ctxAt(tr);
+      (ctx.meta.profile as { shards: Record<string, number> }).shards = { knight: have };
+      openCardInfo(ctx, "knight");
+      const info = doc.querySelector(".v2-cardinfo")!;
+      const craft = info.querySelectorAll("button").find((b) => /Craft/.test(b.textContent));
+      return { hint: info.querySelector(".v2-ci-hint")!.textContent, craft: craft?.textContent ?? "" };
+    };
+    const one = sheet(need - 1);
+    expect(one.hint).toBe("1 more shard needed. Win chests, or craft it with gold.");
+    expect(one.craft).toMatch(/^Craft 1 shard \(/);
+    const three = sheet(need - 3);
+    expect(three.hint).toBe("3 more shards needed. Win chests, or craft them with gold.");
+    expect(three.craft).toMatch(/^Craft 3 shards \(/);
+  });
+
   it("the server error says what to do next", async () => {
     await boot("normal");
     const lobby = await import("./screens/lobby");
