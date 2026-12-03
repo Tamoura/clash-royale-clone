@@ -23,6 +23,7 @@ import {
 } from "./look/material";
 import { currentQuality } from "./quality";
 import { ARABIC, THEME } from "./theme";
+import { SPARKS } from "../ui/sparksColors";
 import { cameraZForView } from "./scene/common";
 import { rigArchetype, type AttackStyle, type QuadGait, type Weight } from "./anim/archetypes";
 import { BASE_CADENCE, hopScale, legPhase, stepSquash } from "./anim/gait";
@@ -3560,16 +3561,17 @@ function buildCollectorRig(): BuildingRig {
   const rim = cyl(0.6, 0.6, 0.12, 0xffffff, 0, 0.92, 0);
   rim.name = "rim-band";
   g.add(teamPart(rim));
-  // The well's glow (pink-magenta, under the bloom threshold) and the spark
-  // it makes: a four-pointed crystal (the Sparks resource), not a drop.
-  const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(0xd946ef, 2));
+  // The well's glow (the Sparks mint, under the bloom threshold) and the
+  // spark it makes: a four-pointed crystal (the Sparks resource), not a drop.
+  const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(SPARKS.main, 2));
+  brew.name = "sparks-brew";
   brew.position.y = 0.96;
   g.add(brew);
   const drop = new THREE.Mesh(cachedGeo("spark-crystal", () => {
     const geo = new THREE.OctahedronGeometry(0.18, 0);
     geo.scale(0.8, 1.45, 0.8);
     return geo;
-  }), glow(0xe879f9, 2));
+  }), glow(SPARKS.light, 2));
   drop.name = "elixir-drop";
   drop.position.y = 1.3;
   g.add(drop);

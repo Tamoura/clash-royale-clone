@@ -1,5 +1,6 @@
 import type { CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
+import { sparksCss } from "../ui/sparksColors";
 
 /**
  * Hand-drawn vector characters, replacing emoji placeholders.
@@ -804,14 +805,15 @@ function drawCollector(ctx: Ctx, _anim: Anim): void {
   ctx.moveTo(-5.4, 4);
   ctx.lineTo(5.4, 4);
   ctx.stroke();
-  // glowing surface + the four-pointed spark it makes (the Sparks resource)
-  outlined(ctx, "#d946ef", () => {
+  // glowing surface + the four-pointed spark it makes (the Sparks resource),
+  // in the Sparks mint
+  outlined(ctx, sparksCss("main"), () => {
     ctx.beginPath();
     ctx.ellipse(0, -3, 5.6, 1.8, 0, 0, Math.PI * 2);
   });
   const g = ctx.createRadialGradient(0, -8.5, 0.5, 0, -8.5, 3.6);
-  g.addColorStop(0, "#f5d0fe");
-  g.addColorStop(1, "#d946ef");
+  g.addColorStop(0, sparksCss("rim"));
+  g.addColorStop(1, sparksCss("mid"));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(0, -12.4);
