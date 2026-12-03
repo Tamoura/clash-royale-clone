@@ -36,7 +36,7 @@ const OLD_EN: [string, RegExp][] = [
   ["P.E.K.K.A", /P\.E\.K\.K\.A|PEKKA/],
   [
     "another game's card names",
-    /Hog Rider|Mega Knight|Electro Wizard|Royal Giant|Skeleton Barrel|Skeleton Arm(y|ies)|Magic Archer|Elixir Collector|Minions?\b|Executioner|Iron Guard/,
+    /Hog Rider|Mega Knight|Electro Wizard|Royal Giant|Skeleton Barrel|Skeleton Arm(y|ies)|Magic Archer|Elixir Collector|Minions?\b|Executioner|Iron Guard|Tombstones?\b/,
   ],
   ["another game's arena names", /Training Camp|Goblin Stadium|Bone Pit|Barbarian Bowl|Playhouse|Spell Valley|Builder's Workshop|Royal Arena|Frozen Peak|Jungle Arena|Legendary Peak/],
   ["another game's feature names", /Trophy Road|Princess towers?|Dagger Duchess|Bridge Spam|Hog Rush|Mega Drop/i],
@@ -136,6 +136,8 @@ describe("the game's own names: no old or coined name in player-facing text", ()
     for (const slip of [
       "Crown Rush",
       "Hog Rider",
+      "Tombstone",
+      "Place a Tombstone",
       "P.E.K.K.A",
       "Mini P.E.K.K.A",
       "Elixir",
