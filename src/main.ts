@@ -7,6 +7,9 @@ import "@fontsource/lilita-one/400.css";
 // Arabic subset only, so the classic edition never downloads it.
 import "@fontsource/baloo-bhaijaan-2/arabic-700.css";
 import "@fontsource/baloo-bhaijaan-2/arabic-800.css";
+// Sentences read in a plain font (S24): Atkinson Hyperlegible in Classic, a
+// lighter Baloo Bhaijaan 2 in the Golden Age (styles/reading.css).
+import "./ui/styles/reading.css";
 import "./ui/style.css";
 import "./ui/styles/numbers.css";
 import { icon } from "./ui/icons";
@@ -54,6 +57,7 @@ import { isDoubleElixir, tick } from "./game/sim";
 import { Hud } from "./render3d/hud";
 import { Battle3D, setTowerFlair, type CanvasRect } from "./render3d/scene3d";
 import type { PxBox } from "./render3d/towerHp";
+import { QUALITY_LEVELS } from "./render3d/quality";
 import {
   ARENA_THEME_KEY,
   ARABIC,
@@ -163,7 +167,7 @@ import {
   previewBox,
   type ScreenRect,
 } from "./render3d/hudModel";
-import { applyMotionAttr } from "./ui/motionAttr";
+import { applyGfxAttr, applyMotionAttr } from "./ui/motionAttr";
 import { SPARKS_HINT_BATTLES } from "./render3d/sparksHint";
 import { pickBotLoadout, type BotLoadout } from "./match/botLoadout";
 import {
@@ -481,6 +485,17 @@ try {
   // boot splash down; the throw stops the boot here.
   showNoWebgl(document);
   throw new Error("WebGL unavailable");
+}
+// The lowest graphics level keeps the card frames plain (styles/rarity.css):
+// <html data-gfx="low">, set now from the level this device starts at and
+// again whenever the governor moves (checked after each battle render).
+let gfxLevel = scene.quality.index;
+applyGfxAttr(document.documentElement, gfxLevel, QUALITY_LEVELS.length);
+function syncGfxAttr(): void {
+  const i = scene.quality.index;
+  if (i === gfxLevel) return;
+  gfxLevel = i;
+  applyGfxAttr(document.documentElement, i, QUALITY_LEVELS.length);
 }
 // Battles fill the screen (tall or wide, see ui/layout.ts); menus keep the column.
 const layout = installLayout(scene, topbar);
@@ -1725,6 +1740,7 @@ function frameBody(now: number): void {
     console.warn(`[placement] the board is drawn for '${scene.viewpoint}' but you play '${localSide()}' (dev viewpoint aid or staged view)`);
   }
   if (shouldRender(now)) scene.render(scaledDt);
+  syncGfxAttr();
   hud.update(battle, localSide());
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }

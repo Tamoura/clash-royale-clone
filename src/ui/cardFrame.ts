@@ -5,20 +5,22 @@
  * and main.ts (128 px flat-color tile) so both the battle hand and deck-builder
  * tiles receive identical portrait framing and lighting.
  */
-import "./styles/legendary.css";
+import "./styles/rarity.css";
 import { getCard, type CardId, type Rarity } from "../game/cards";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait } from "../render3d/cardportraits";
 import { ARABIC } from "../render3d/theme";
+import { drawRarityPips } from "./rarityPips";
 
 // ---- Legendary frame ------------------------------------------------------------
 //
-// The animated part of the legendary frame is CSS (styles/legendary.css,
-// keyed on the rarity class every tile already carries: .rarity-legendary,
-// .rw-card--legendary...). The canvas adds what must survive anywhere a card
-// is drawn, even with motion off: a warm halo behind the portrait, a gold
-// inner rim and a few twinkles.
+// The frames are CSS (styles/rarity.css, keyed on the rarity class every
+// tile already carries: .rarity-legendary, .rw-card--legendary...): a
+// kite-tail ribbon in Classic, a zellige tile border in the Golden Age,
+// both still. The canvas adds what must survive anywhere a card is drawn,
+// even with motion off: a warm halo behind the portrait, a gold inner rim
+// and a few twinkles, kept off the bottom corners where the rarity gems go.
 
 export function isLegendaryRarity(r: Rarity): boolean {
   return r === "legendary";
@@ -45,12 +47,13 @@ export function legendaryTwinkles(id: string, count = 4): Twinkle[] {
     h = Math.imul(h ^ (h >>> 13), 3266489909);
     return ((h ^= h >>> 16) >>> 0) / 4294967296;
   };
-  // Four bands round the edge: top-left, top-right, bottom-right, left.
+  // Four bands round the edge: top-left, top-right, right and left, above
+  // the bottom corners (the rarity gems sit in one of them).
   const anchors: [number, number][] = [
     [0.16, 0.14],
     [0.84, 0.16],
-    [0.86, 0.8],
-    [0.14, 0.62],
+    [0.87, 0.5],
+    [0.13, 0.6],
   ];
   const out: Twinkle[] = [];
   for (let i = 0; i < count; i++) {
@@ -117,6 +120,12 @@ export interface CardFrameOptions {
    * - "hud"  – radial gradient backdrop centred on the portrait (battle HUD).
    */
   style?: CardFrameStyle;
+  /**
+   * Paint the rarity gems (rarityPips.ts) into the picture's bottom end
+   * corner. For tiles whose picture is this canvas alone; tiles with a
+   * picture box (.v2-tile-art, .v2-ci-art) add the DOM gems instead.
+   */
+  pips?: boolean;
 }
 
 /**
@@ -178,6 +187,7 @@ export function makeCardCanvas(id: CardId, opts: CardFrameOptions = {}): HTMLCan
     drawCardArt(ctx, id, S / 2, S * 0.54, S * 0.5);
   }
   if (legendary) legendaryFinish(ctx, id, S);
+  if (opts.pips) drawRarityPips(ctx, getCard(id).rarity, S, S, ARABIC);
 
   return canvas;
 }

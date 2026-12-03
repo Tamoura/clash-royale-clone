@@ -149,7 +149,7 @@ function showArenaUp(ctx: AppCtx, arena: (typeof ARENAS)[number]): void {
     for (const id of arena.unlocks.slice(0, 4)) {
       const cell = document.createElement("div");
       cell.className = "arena-up-cardcell";
-      cell.appendChild(cardTileCanvas(id));
+      cell.appendChild(cardTileCanvas(id, true));
       const n = document.createElement("span");
       n.textContent = cardDisplayName(id);
       cell.appendChild(n);

@@ -85,7 +85,7 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   row.dataset.id = ch.id;
   row.dataset.stars = String(stars);
   if (ch.trial) {
-    const art = makeCardCanvas(ch.trial, { size: 96 });
+    const art = makeCardCanvas(ch.trial, { size: 96, pips: true });
     art.className = "v2-challenge-card";
     row.appendChild(art);
   } else {

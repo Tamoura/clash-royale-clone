@@ -132,7 +132,7 @@ function pickShardCard(ctx: AppCtx, t: number, amount: Record<Rarity, number>): 
       const b = document.createElement("button");
       b.type = "button";
       b.className = `rw-pick__card rw-pick__card--${rarity}`;
-      b.appendChild(makeCardCanvas(id, { style: "tile", size: 112 }));
+      b.appendChild(makeCardCanvas(id, { style: "tile", size: 112, pips: true }));
       const name = document.createElement("span");
       name.className = "rw-pick__name";
       name.textContent = cardDisplayName(id);

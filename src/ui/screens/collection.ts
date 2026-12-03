@@ -13,6 +13,7 @@ import { cardDisplayName } from "../../render/cardNames";
 import { cardPortrait } from "../../render3d/cardportraits";
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
+import { rarityPips } from "../rarityPips";
 import { cardTileCanvas, tileName } from "./common";
 import { currentArenaIndex, mountSubscreen, section } from "./frame";
 import { cardProgress, openCardInfo, unlockArena } from "./cardInfo";
@@ -64,6 +65,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
   const art = document.createElement("div");
   art.className = "v2-tile-art";
   art.appendChild(p.owned ? cardTileCanvas(id) : cardSilhouette(id));
+  art.appendChild(rarityPips(card.rarity));
   b.appendChild(art);
   const cost = document.createElement("span");
   cost.className = "v2-cost";

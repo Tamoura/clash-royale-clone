@@ -28,6 +28,7 @@ import { isDailyDone } from "../../match/rewards";
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC, EDITION_CHOSEN } from "../../render3d/theme";
 import { button, toast } from "../components";
+import { rarityPips } from "../rarityPips";
 import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
@@ -525,6 +526,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     art.type = "button";
     art.className = `v2-tile v2-tile--mini rarity-${getCard(o.id).rarity}`;
     art.appendChild(cardTileCanvas(o.id));
+    art.appendChild(rarityPips(getCard(o.id).rarity));
     art.setAttribute("aria-label", tr(`${cardDisplayName(o.id)} card info`, `معلومات ${cardDisplayName(o.id)}`));
     art.addEventListener("click", () => openCardInfo(ctx, o.id, { onChange: redraw }));
     row.appendChild(art);

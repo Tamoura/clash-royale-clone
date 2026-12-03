@@ -510,7 +510,7 @@
 .v2-tile:active { transform: scale(0.95); }
 .v2-tile.rarity-rare { --rarity: var(--cr-rarity-rare); }
 .v2-tile.rarity-epic { --rarity: var(--cr-rarity-epic); }
-.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* ring + shimmer: styles/legendary.css */
+.v2-tile.rarity-legendary { --rarity: var(--cr-rarity-legendary); } /* frames and gems: styles/rarity.css */
 .v2-tile-art { position: relative; aspect-ratio: 1; }
 .v2-tile canvas {
   display: block;
@@ -1320,6 +1320,8 @@
 .v2-rarity--epic { background: var(--cr-rarity-epic); color: #fff; }
 .v2-rarity--legendary { background: var(--cr-rarity-legendary); color: #1a1030; }
 .v2-ci-level { font-size: var(--fs-lg); line-height: var(--lh-lg); text-shadow: var(--cr-outline); }
+/* What the rarity means ("Special: found less often."), under the badges. */
+.v2-ci-rarity-line { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--on-surface-dim); }
 /* Card info stats as pictures (screens/cardInfo.ts statGrid): a picture
    and a word, a five-step bar against cards of the same kind, and the
    exact number small underneath. Two per row on phones. */
