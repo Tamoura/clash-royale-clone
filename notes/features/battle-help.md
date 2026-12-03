@@ -180,7 +180,7 @@ tip is a once-ever coach tip and is not covered.
     no hook), real touch: Settings' Left-handed switch tapped on (Classic
     390, Golden Age 320 at 130%, Golden Age 768 tablet; 1440 with a
     mouse), the tray mirrored in battle; the bot then played a card the
-    child had never met (Digger, Wizard, Elixir Collector): the card came,
+    child had never met (Digger, Wizard, Spark Well): the card came,
     the clock stood still for 2 s, OK went on, the card was remembered.
     Card tips off: 40 s of battle, no card. Reduced motion with the
     colour-blind palette: the card and a still ring.

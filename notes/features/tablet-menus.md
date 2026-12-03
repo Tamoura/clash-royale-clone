@@ -163,7 +163,8 @@ work exactly as before.
 - Not tried on a real tablet: Safari's `:has()` (the Cards panel's own
   scroll) needs iOS 15.4 or later; older ones scroll the panel as a whole,
   which still works.
-- The Events tab's Draft tile uses a dice picture (from before this round).
+- Closed when round 5 was put together: the Events tab's Draft tile no
+  longer uses a dice picture (the screens part gave it the cards picture).
 
 ## Arabic words to check
 
