@@ -1542,6 +1542,11 @@
 .rw-tier__art .rw-gift--tiny {
   font-size: 9px; /* art: not text */
 }
+/* A trim tier: the trim as the Tower wardrobe draws it. */
+.rw-tier__art--flair .v2-look-art {
+  width: 34px;
+  height: 34px;
+}
 .rw-tier__emote {
   font-size: 26px; /* art: not text */
   line-height: 1;

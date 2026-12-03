@@ -24,6 +24,7 @@ import {
   type PassState,
 } from "../../meta/pass";
 import { passTrim } from "../../meta/wardrobe";
+import { lookArt } from "./wardrobe";
 import { cardDisplayName } from "../../render/cardNames";
 import { setTowerFlair } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
@@ -82,7 +83,7 @@ function rewardLabel(r: PassReward, tr: AppCtx["tr"]): string {
 }
 
 /** The visual for one reward inside a tier tile. */
-function rewardArt(r: PassReward): HTMLElement {
+export function rewardArt(r: PassReward): HTMLElement {
   const art = document.createElement("span");
   art.className = `rw-tier__art rw-tier__art--${r.kind}`;
   switch (r.kind) {
@@ -96,7 +97,8 @@ function rewardArt(r: PassReward): HTMLElement {
       art.innerHTML = `${icon("cards")}<b>+${fmtNum(r.amount.common)}</b>`;
       break;
     case "flair":
-      art.innerHTML = `${icon("crown")}<b>${r.tier === 2 ? "II" : "I"}</b>`;
+      // The trim itself, drawn as the Tower wardrobe draws it (no crown, no numeral).
+      art.innerHTML = lookArt("trim", passTrim(r.tier).id);
       break;
     case "emote": {
       // An emote is the emoji itself: show the one this tier unlocks.

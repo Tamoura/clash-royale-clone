@@ -43,6 +43,24 @@ describe("the Crown Pass names its tower decoration as the wardrobe does", () =>
     expect(flairLabel(2, ar)).toContain(lookDef("trim", "ruby")!.name[1]);
   });
 
+  it("a trim tier shows the trim as the wardrobe draws it, never a crown with I or II", async () => {
+    const { installFakeDom } = await import("../fakeDom.testkit");
+    installFakeDom();
+    const { rewardArt } = await import("./pass");
+    const { lookArt } = await import("./wardrobe");
+    for (const tier of [1, 2] as const) {
+      const art = rewardArt({ kind: "flair", tier }) as unknown as { innerHTML: string; textContent: string; className: string };
+      expect(art.className).toContain("rw-tier__art--flair");
+      expect(art.innerHTML).toBe(lookArt("trim", passTrim(tier).id));
+      expect(art.innerHTML).not.toMatch(/<b>I{1,2}<\/b>|crown/);
+      expect(art.textContent).toBe("");
+    }
+    // Gold and Gold-and-ruby are told apart by the ruby.
+    expect(lookArt("trim", "ruby")).toContain("#d61f4a");
+    expect(lookArt("trim", "gold")).not.toContain("#d61f4a");
+    vi.unstubAllGlobals();
+  });
+
   it("the old 'Gilded towers' and 'Jeweled towers' words are gone from the pass and the payout", async () => {
     const files = import.meta.glob<string>(["./pass.ts", "../../meta/rewardsWire.ts"], { query: "?raw", import: "default", eager: true });
     expect(Object.keys(files)).toHaveLength(2);
