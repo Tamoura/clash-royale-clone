@@ -167,15 +167,45 @@ export function beard(color: number, size = 1, y = 1.36): Extra[] {
   ];
 }
 
-/** A wrapped turban: three stacked rolls and a crown cap, with an optional plume or jewel at the front. */
-export function turban(color: number, wrap: number, y = HEAD_TOP - 0.18, r = 0.5, jewel?: number): Extra[] {
+/**
+ * A wrapped turban: three stacked rolls and a crown cap, with an optional
+ * plume or jewel at the front. `color` (the outer roll and the crown) may be
+ * the team's: a turban is cloth. The middle roll (`wrap`) stays fixed.
+ */
+export function turban(color: Paint, wrap: number, y = HEAD_TOP - 0.18, r = 0.5, jewel?: number): Extra[] {
+  const cloth = color === "team" || color === "teamDark";
   const out: Extra[] = [
-    x("head", color, () => torus(r, 0.13, 0, y, 0, Math.PI / 2, 18)),
+    x("head", color, () => torus(r, 0.13, 0, y, 0, Math.PI / 2, 18), { cloth }),
     x("head", wrap, () => torus(r * 0.86, 0.12, 0, y + 0.17, 0, Math.PI / 2 - 0.08, 18)),
-    x("head", color, () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.9)),
+    x("head", color, () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.9), { cloth }),
   ];
   if (jewel !== undefined) out.push(x("head", jewel, () => ball(0.08, 0, y + 0.14, r * 1.05, 1, 1.2, 0.6, 8)));
   return out;
+}
+
+/** The Classic skeleton's skull, in the skeleton pack's rest pose: its centre and half-width (before the head scale). */
+export const SKULL_Y = 1.75;
+export const SKULL_R = 0.45;
+/** How far the skull hood is tipped back (radians): it covers the back of the skull and leaves the face clear. */
+export const HOOD_TILT = 0.35;
+
+/**
+ * A soft team hood for a small skeleton (swarm rule, rules.ts): a dome a
+ * little wider than the skull, tipped back so it covers the crown and the
+ * back of the skull down to the nape and stops above the eyes, a rolled cuff
+ * round its rim and a knot on top in the darker team shade. All cloth.
+ */
+export function skullHood(): Extra[] {
+  const r = SKULL_R * 1.11;
+  const cut = 0.55; // of the half-circle from the pole: the rim sits a little below the skull's middle
+  const tip = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(-HOOD_TILT).translate(0, SKULL_Y, -0.02);
+  const rimR = r * Math.sin(Math.PI * cut);
+  const rimY = r * Math.cos(Math.PI * cut);
+  return [
+    x("head", "team", () => tip(new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * cut)), { cloth: true }),
+    x("head", "teamDark", () => tip(new THREE.TorusGeometry(rimR, 0.08, 6, 16).rotateX(Math.PI / 2).translate(0, rimY, 0)), { cloth: true }),
+    x("head", "teamDark", () => tip(new THREE.SphereGeometry(0.13, 8, 6).translate(0, r, 0)), { cloth: true }),
+  ];
 }
 
 /** A pointed turban helmet: a steel dome with a spike over a cloth wrap (Golden Age soldiers). */

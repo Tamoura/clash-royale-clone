@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { THEME } from "../theme";
 import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headCloth, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP } from "./props";
+import { SWARM_HEAD_SCALE } from "./rules";
 import type { Variant } from "./types";
 
 const TURQ = THEME.turquoise;
@@ -332,14 +333,17 @@ export const GOLDEN: Record<string, Variant> = {
     back: ["gold fluted helmet with a spike", "teal-and-gold pauldrons", "team cape"],
   },
   skeletons: {
-    // MILITIA: tiny turbaned spearmen.
+    // MILITIA: tiny turbaned spearmen. Swarm rule (rules.ts): the turban
+    // is in the team's colour round a sand roll, and the head is smaller,
+    // so a packed swarm reads as many small soldiers of one side.
     file: "rogue",
     scale: 0.7,
     props: ["Rogue_Cape"],
     team: /Cape/,
     paint: { "1,0": 0x4a3020, "0,1": SAND, "1,1": "team" },
+    headScale: SWARM_HEAD_SCALE,
     extras: [
-      ...turban(CREAM, SAND, HEAD_TOP - 0.18, 0.5),
+      ...turban("team", SAND, HEAD_TOP - 0.18, 0.5),
       inHand(0x8a5a2e, () => cyl(0.045, 0.05, 2.0, 0, 0.55, 0, 6)),
       inHand(0xd8e2ec, () => cone(0.09, 0.3, 0, 1.68, 0, 0, 0, 6)),
     ],
@@ -347,7 +351,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Running_A",
     attack: "1H_Melee_Attack_Stab",
     strike: 0.4,
-    back: ["white turban", "spear standing tall past the head"],
+    back: ["team-colour turban round a sand roll", "spear standing tall past the head"],
   },
   "royal-giant": {
     // BOMBARDIER: a bare-bellied siege giant hoisting an ornate bronze bombard.
