@@ -204,6 +204,20 @@ tip is a once-ever coach tip and is not covered.
 - Pictures at DPR 2 for the owner (and the seams' before/after at DPR 1):
   the round 5 scratch folder `r5/scratch-battle-help/owner/`.
 
+## Review fixes (after integration)
+
+- The Left-handed line (see above): true in both layouts now, checked in
+  a bot battle on the production build, both editions: at 390 x 844 KING
+  goes from the right end to the left and Next from the left to the
+  right; at 1024 x 768 KING goes from the left panel to the right and the
+  hand panel with Next from the right to the left.
+- The new-enemy card's Arabic line names the enemy (checklist below). On
+  a hook build, Golden Age, 320 x 640, 130% text: the card is still 105 px
+  tall and the line is one line.
+- A Hud test now holds a card with the same room on both sides, with
+  Left-handed on and off, in both editions, so the switch must reach the
+  info box's placement (it failed when the HUD passed false instead).
+
 ## Still open
 
 - Wide layout, a phone on its side (844 x 390): the chat faces still open
@@ -233,8 +247,13 @@ Every Arabic line is best effort. English meaning in brackets.
 - اضغط على بطاقة {name} المضيئة، ثم على البقعة! (Tap the glowing {name} card, then the spot!)
 - الآن اضغط على البقعة المضيئة! (Now tap the glowing spot!)
 - جديد! (New!)
-- اهزمه بهذه: (Beat it with this:), followed by the card's picture and name.
-- راقب ما يفعله، ثم جرّب بطاقة! (Watch what it does, then try a card!)
+- اهزم العدو بهذه: (Beat the enemy with this:), followed by the card's
+  picture and name. Was اهزمه بهذه: ("beat him"), which read wrong under
+  the many feminine Golden Age names (صاحبة القوس, سيّافة, طائرة نارية), so
+  the line names the enemy instead of choosing him or her. A per-card
+  gender (اهزمه / اهزمها) is the other way, if the reader prefers it.
+- راقب ما يفعله العدو، ثم جرّب بطاقة! (Watch what the enemy does, then try a
+  card!; was راقب ما يفعله، for the same reason).
 - ضرب الملك يوقظه. أسقط برجًا جانبيًا أولًا! (Hitting the King wakes him. Take a side tower first!)
 - حسنًا! (OK!) on the card's button.
 - اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة. (Hold a card or an enemy. Or rest the mouse on a card.), the line under Card tips.

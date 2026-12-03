@@ -144,13 +144,58 @@ Other words a child could see, left as they are:
 - The battle tooltip text still says "radius" and "HP", but card info only
   shows its trait lines, so neither reaches the screen.
 
+## Review fixes (after integration)
+
+- **Your deck fits above Go! on a short phone.** The line above ("Classic
+  fits") was true only when no name wrapped: at 320 x 640 a two-line name
+  (Stone Golem, Lightning Wizard, most Golden Age names) pushed the last
+  row 9 to 25 px under Go! in Classic, and up to 68 px in the Golden Age.
+  The pictures now get shorter until every row fits
+  (`src/ui/screens/tileFit.ts`, from `draft.ts`; cropped to the middle,
+  keeping the top of a head; never under 0.6 of the width), and the rows
+  close up under 700 px of height. Measured on the production build at
+  320 x 640 with four two-line names forced in: Classic 100% and 130% and
+  Golden Age 100% all end 6 px or more above Go!. A 390 x 844 phone keeps
+  square pictures.
+- **How many draws its number.** 1, 3 and 5 all showed the same
+  two-person picture; they now show one figure, three and five (new icons
+  `person`, `people-3`, `people-5`), all 40 px.
+- **Golden Age line under the Studio preview**: the Arabic comma between
+  its parts. The " · " dot is the shape of the Arabic zero, so
+  "٢٦٠ · ضرر" read as ٢٦٠٠. It now reads "×٢، ١٬٧٥٠ صحة، ٢٦٠ ضرر".
+  Classic keeps its dots.
+- **Card info**: the lone trait "splash" reads "hits a whole group"; one
+  missing shard reads "1 more shard needed. Win chests, or craft it with
+  gold." and "Craft 1 shard".
+- **Tests that could not see a bug**: the English thousands check now
+  reads whole files (a `tr(` with its words on the next line, like the
+  season card's "best 3,200 trophies", slipped past it), and a new
+  `studioScreen.test.ts` opens the real Studio with each champion saved on
+  8fcfbcc, presses Save untouched and checks the stored text is byte for
+  byte the same, both editions (a Studio that rounded a saved value on
+  open now fails it).
+- Gates after all the round 5 review fixes (battle help, tablet menus and
+  these): `npx tsc --noEmit` clean; `npx vitest run` 232 files, 3,486
+  tests, all passing; `npm run build:all` OK; `git diff 8fcfbcc --
+  src/game` empty. Shipped `dist` 3,216,629 bytes (8fcfbcc 3,130,698;
+  the review fixes add no pictures or fonts: the new figures are inline
+  drawings). `perf:budget` on a hook build of the fixed source: all four
+  runs within every gate; draw calls empty 98 / 102 / 105 / 111 and fight
+  176 / 180 / 197 / 203 (Classic 390, Classic 1440, Golden Age 390, Golden
+  Age 1440; 8fcfbcc 98 / 102 / 105 / 111 and 176 / 178 / 197 / 203);
+  triangles empty identical, fight within 1% (Classic +5.4k, the swarm
+  hoods from earlier in round 5).
+
 ## Still open
 
 - Mirror can still be upgraded for gold, though its level changes nothing
   (the copy fights at your own level of the copied card). That is an
   economy rule, not a word: left for the owner.
-- At 320 x 640 the Golden Age's two-line card names push the last row of
-  "Your deck" about 30 px under Go! (a short scroll). Classic fits.
+- At 320 x 640 with 130% text in the Golden Age the pictures reach their
+  floor and the last row of "Your deck" still ends 37 px under Go!: its
+  pictures show, its names are under the bar, and the deck scrolls.
+- The Studio's power chip still says "Splash" / "ضرر منطقة"; card info
+  now says "hits a whole group". Left as the chip's short name.
 - The Studio preview under reduced motion was not checked in a browser.
 - The preset numbers moved onto the steps, so their prices changed: Tank
   4 Sparks (was 4), Sniper 3 (was 2), Swarm 4 (was 3).
@@ -182,7 +227,13 @@ Draft
 - تشكيلتك (Your deck, the screen title); هذه البطاقات الثماني تقاتل معك. (These eight cards fight for you.)
 - هيا! (Go!); هيا! قاتل بهذه التشكيلة (Go! Battle with this deck, spoken)
 
+Card info (review fixes)
+- يضرب مجموعة كاملة (hits a whole group; was ضرر منطقة, "area damage")
+
 Champion Studio
+- The line under the preview now parts its pieces with the Arabic comma،
+  for example "×٢، ١٬٧٥٠ صحة، ٢٦٠ ضرر" and "كل ١٫٧ ثانية، المدى ٤، سريع"
+  (was " · ", which looks like the Arabic zero). Please check it reads well.
 - اختر نوع البطل (Pick a hero type); ما مدى قوته؟ (How strong?)
 - كم واحدًا (How many); الضربات (Hits)
 - صغير / متوسط / كبير (Small / Medium / Big); بطيئة / متوسطة / سريعة (Slow / Medium / Fast hits, feminine for ضربات)

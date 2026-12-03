@@ -27,8 +27,8 @@ work exactly as before.
   Studio) beside the whole collection, each column scrolling on its own.
   The deck editor does the same, so a picked card and the spot to swap it
   into are both in view. On a tablet on its side the deck's column is the
-  narrower one; at 1024 x 768 all eight cards and Edit fit in both
-  editions.
+  narrower one. On an upright tablet the deck shows three a row, as big as
+  the collection's cards beside it (see "Review fixes" below).
 - **Main buttons low.** Edit sits under the deck's cards, big (56 px), and
   stays in sight even when bigger text makes the deck taller than its
   column. Measured at the six sizes, both editions, 100% and 130% text:
@@ -128,6 +128,30 @@ work exactly as before.
 - Pictures for the owner (DPR 2, before | after): Home's Battle tab and the
   Cards tab at 1024 x 768, 820 x 1180 and 1440 x 900, both editions, in the
   scratch folder `r5/scratch-tablet-menus` (`owner2-<edition>-<size>-<tab>.png`).
+
+## Review fixes (after integration)
+
+- **Upright tablet: bigger deck cards.** Four a row in its half made the
+  deck phone-sized (82 x 130 at 820 x 1180; 8fcfbcc had 134 x 178) with
+  about 400 px of its column empty. It now takes three a row, the size of
+  the collection's cards beside it: 112 x 160 at 820 x 1180 (Golden Age
+  112 x 168), 103 x 151 at 768 x 1024. On its side the deck stays four a
+  row.
+- **No deck card under Edit.** The earlier line "at 1024 x 768 all eight
+  cards and Edit fit in both editions" held only in Classic: in the Golden
+  Age the second row's two-line names ended 4 px under the pinned Edit row
+  (39 px at 130% text, 5 px at 1180 x 820 with 130%). Now, wherever the
+  deck would end under the pinned Edit, its pictures get a little shorter
+  (`src/ui/screens/tileFit.ts`, called from the Cards tab in `home.ts`:
+  the grid gets `--tile-art`, the picture is cropped to its middle, never
+  under 0.7 of its width). Square wherever there is room; phones never.
+  Measured with the reviewers' probe on the production build, the six
+  tablet sizes, both editions, 100% and 130%: 0 px hidden everywhere
+  (Golden Age 1024 x 768: pictures at 0.93 of their width at 100%, 0.70
+  at 130%).
+- Tests: `tabletMenus.test.ts` (the upright rule, the picture rule) and
+  `src/ui/screens/tileFit.test.ts` (where Edit sits once pinned, a fit with
+  the measured Golden Age numbers, phones untouched).
 
 ## Still open
 
