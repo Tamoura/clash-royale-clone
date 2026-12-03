@@ -9,7 +9,8 @@
  * outside both team hue families (see rules.ts).
  */
 import * as THREE from "three";
-import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, inHand, musket, pack, quiver, sash, tabard, teamFront, torus, x, HEAD_TOP } from "./props";
+import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, inHand, musket, pack, quiver, sash, skullHood, tabard, teamFront, torus, x, HEAD_TOP } from "./props";
+import { SWARM_HEAD_SCALE } from "./rules";
 import type { Variant } from "./types";
 
 const GOLD = 0xf2c65a;
@@ -165,11 +166,14 @@ export const CLASSIC: Record<string, Variant> = {
     props: ["Skeleton_Blade"],
     team: /Cloak/,
     paint: { "1,1": 0xfff7ea },
+    // Swarm rule (rules.ts): a soft team hood over the skull and a smaller head, so a packed Bone Swarm reads as many small soldiers.
+    headScale: SWARM_HEAD_SCALE,
+    extras: skullHood(),
     idle: "Idle",
     walk: "Running_A",
     attack: "1H_Melee_Attack_Chop",
     strike: 0.4,
-    back: ["bare skull", "bone blade held out", "ragged team hood-cloak"],
+    back: ["team hood with a knot on top", "bone blade held out", "ragged team hood-cloak"],
   },
   witch: {
     file: "mage",

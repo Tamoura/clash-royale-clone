@@ -2,15 +2,17 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CLASSIC } from "./variants.classic";
 import { GOLDEN } from "./variants.golden";
-import { CLOTH_MESH, CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, inTeamFamily, teamHues, teamRuleViolations } from "./rules";
+import { CLOTH_MESH, CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, SWARM_HEAD_SCALE, inTeamFamily, teamHues, teamRuleViolations } from "./rules";
 import { MESH_SWATCHES, MESH_VERTS, SWATCH_HEX } from "./palettes";
 import { BONES, BONE_INDEX, clips, type Source } from "./loader";
 import { LEAN, LEAN_DEG, SWARM_SHARE, VIEW_DIR, joinSwarm, leanQuaternion, mixerHz, setLeanCamera, swarmLeader, swarmSize } from "./animate";
 import { championVariant, signatureSafe } from "./champion";
 import { makeUnit } from "./unit";
 import { materialSee } from "../seeThroughShader";
-import { EXTRA_MAX_LIGHTNESS, extraColor, gradeHsl, type Baked } from "./bake";
-import { drape } from "./props";
+import { EXTRA_MAX_LIGHTNESS, HEAD_SCALE, extraColor, gradeHsl, type Baked } from "./bake";
+import { SKULL_R, SKULL_Y, drape, skullHood } from "./props";
+import { isSwarmCard } from "../swarmFx";
+import { CARDS, type CardId } from "../../game/cards";
 import { mountColors } from "./mounts";
 import type { Edition, Extra, Variant } from "./types";
 import { DEFAULT_CHAMPION, type ChampionDef } from "../../game/customcard";
@@ -129,6 +131,91 @@ describe("cast team rule", () => {
       expect(inTeamFamily(signatureSafe(hex))).toBe(false);
     }
     expect(signatureSafe(0x1f8f86)).toBe(0x1f8f86);
+  });
+});
+
+/** Highest point of an extra's geometry (rest pose, before the head scale). */
+function extraTop(x: Extra): number {
+  const g = x.geo();
+  g.computeBoundingBox();
+  const top = g.boundingBox!.max.y;
+  g.dispose();
+  return top;
+}
+
+const isTeamPaint = (p: Extra["color"]): boolean => p === "team" || p === "teamDark";
+
+describe("cast swarm rule (a packed swarm reads as many small soldiers of one side)", () => {
+  const swarmIds = (roster: Record<string, Variant>): string[] =>
+    (Object.keys(CARDS) as CardId[]).filter((id) => isSwarmCard(id) && roster[id] !== undefined);
+
+  it("covers the Bone Swarm and Skeletons in both editions", () => {
+    for (const [, roster] of EDITIONS) expect(swarmIds(roster)).toEqual(expect.arrayContaining(["skeletons", "skeleton-army"]));
+  });
+
+  it("every swarm-sized cast troop wears its team on its head, as cloth", () => {
+    for (const [ed, roster] of EDITIONS) {
+      for (const id of swarmIds(roster)) {
+        const head = (roster[id].extras ?? []).filter((x) => x.bone === "head");
+        expect(head.some((x) => x.color === "team" && x.cloth), `${ed}:${id}`).toBe(true);
+        for (const x of head) if (isTeamPaint(x.color)) expect(x.cloth, `${ed}:${id} team headgear is cloth`).toBe(true);
+      }
+    }
+  });
+
+  it("the top of a swarm member's head is its team colour, never a pale skull or white turban", () => {
+    const hsl = { h: 0, s: 0, l: 0 };
+    for (const [ed, roster] of EDITIONS) {
+      for (const id of swarmIds(roster)) {
+        const head = (roster[id].extras ?? []).filter((x) => x.bone === "head");
+        const top = head.reduce((a, b) => (extraTop(b) > extraTop(a) ? b : a));
+        expect(isTeamPaint(top.color), `${ed}:${id} topmost headgear`).toBe(true);
+        for (const x of head) {
+          if (typeof x.color !== "number") continue;
+          new THREE.Color().setHex(x.color).getHSL(hsl, THREE.SRGBColorSpace);
+          expect(hsl.l, `${ed}:${id} head extra #${x.color.toString(16)}`).toBeLessThanOrEqual(0.8);
+        }
+      }
+    }
+  });
+
+  it("gives swarm members a smaller head than the rest of the cast", () => {
+    expect(SWARM_HEAD_SCALE).toBeLessThan(1);
+    expect(SWARM_HEAD_SCALE).toBeLessThan(HEAD_SCALE);
+    for (const [ed, roster] of EDITIONS) {
+      for (const id of swarmIds(roster)) expect(roster[id].headScale, `${ed}:${id}`).toBe(SWARM_HEAD_SCALE);
+      expect(roster.knight.headScale ?? HEAD_SCALE, `${ed}: other troops keep their heads`).toBe(HEAD_SCALE);
+    }
+  });
+
+  it("the Classic skull hood covers the crown and the back of the skull and leaves the face clear", () => {
+    // The skeleton pack's eyes sit at y 1.58 to 1.70, z 0.22 to 0.30 (rest pose); the skull tops out near 2.17.
+    const EYES_TOP = 1.7;
+    const [dome, cuff, knot] = skullHood().map((x) => x.geo());
+    const pos = dome.getAttribute("position");
+    const v = new THREE.Vector3();
+    let frontLow = Infinity;
+    let backLow = Infinity;
+    let top = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      if (v.z > 0.25) frontLow = Math.min(frontLow, v.y);
+      if (v.z < -0.25) backLow = Math.min(backLow, v.y);
+      top = Math.max(top, v.y);
+    }
+    expect(top).toBeGreaterThan(SKULL_Y + SKULL_R);
+    expect(frontLow).toBeGreaterThan(EYES_TOP + 0.05);
+    expect(backLow).toBeLessThan(SKULL_Y - 0.15);
+    cuff.computeBoundingBox();
+    knot.computeBoundingBox();
+    // The rolled cuff never comes down over the eyes either; the knot sits on top.
+    const cp = cuff.getAttribute("position");
+    for (let i = 0; i < cp.count; i++) {
+      v.fromBufferAttribute(cp, i);
+      if (v.z > 0.25) expect(v.y).toBeGreaterThan(EYES_TOP);
+    }
+    expect(knot.boundingBox!.max.y).toBeGreaterThan(top);
+    for (const g of [dome, cuff, knot]) g.dispose();
   });
 });
 
