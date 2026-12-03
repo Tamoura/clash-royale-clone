@@ -27,6 +27,8 @@ import { castRoster } from "./loader";
 import type { Baked } from "./bake";
 import type { KitUnit } from "./unit";
 import type { Edition, Variant } from "./types";
+import type { CrewOutfit } from "./outfits";
+import type { CrewKind } from "./crew";
 
 export type { KitUnit } from "./unit";
 export type { Edition, Variant } from "./types";
@@ -70,6 +72,11 @@ export function bakedOf(cardId: string, edition: Edition = currentEdition()): Ba
  */
 export function makeKitTroop(cardId: string, team: Side, edition: Edition = currentEdition(), swarm = true, crew = false): KitUnit | null {
   return castRoster()?.makeKitTroop(cardId, team, edition, swarm, crew) ?? null;
+}
+
+/** A tower crew in a wardrobe outfit, or null without the pack (see roster.ts makeKitCrew). */
+export function makeKitCrew(kind: CrewKind, team: Side, edition: Edition, outfit: CrewOutfit): KitUnit | null {
+  return castRoster()?.makeKitCrew(kind, team, edition, outfit) ?? null;
 }
 
 /**

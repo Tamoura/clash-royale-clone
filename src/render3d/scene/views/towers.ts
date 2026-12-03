@@ -17,6 +17,13 @@
  * The crew comes from a provider when one is registered
  * (setTowerCrewProvider, shared rules 4), else the hand-built crew.
  *
+ * Your own towers wear your wardrobe looks (setTowerLooks, S36): a trim, a
+ * banner pattern and the crew's outfit. They are only drawn: what a tower
+ * does is the sim's. The computer's towers keep the arena's decoration
+ * (the flair tier, as before the wardrobe); a friend's towers wear the
+ * default look, so in a friend game each player sees their own looks on
+ * their side and nothing crosses the network.
+ *
  * Your own towers also keep their silhouette on the screen plane, so your
  * troops standing behind them can show through (seeThrough.ts, S05): the
  * keep, its cannon and a provider's crew carry the window. Enemy towers
@@ -59,12 +66,17 @@ import {
   screenUp,
   towerDamageStage,
   towerFlair,
+  trimFlair,
   towerStyle,
   UP_Y,
   UP_Z,
   type PlateSpot,
+  type TowerBanner,
   type TowerEdition,
+  type TowerFlair,
+  type TowerTrim,
 } from "./towerStyles";
+import type { CrewOutfit } from "../../cast/outfits";
 import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
@@ -114,6 +126,40 @@ export function setTowerFlair(tier: number): void {
   TOWER_FLAIR = Math.max(0, Math.min(2, Math.floor(tier)));
 }
 
+/** Your own towers' wardrobe looks (S36). */
+export interface TowerLooks {
+  trim: TowerTrim;
+  banner: TowerBanner;
+  outfit: CrewOutfit;
+}
+
+/** The looks set for your side, or null before the wardrobe sets any (the flair tier then). */
+let OWN_LOOKS: TowerLooks | null = null;
+/** The other side is a friend: their towers wear the default look, not the arena's flair. */
+let FOE_PLAIN = false;
+
+/**
+ * Set the looks your own towers wear (the wardrobe sets them before each
+ * battle and on Home), and whether the other side is a friend (`friend`:
+ * their towers then wear the default look). They apply at tower build
+ * time; null goes back to the flair tier on every tower, as before.
+ */
+export function setTowerLooks(looks: TowerLooks | null, friend = false): void {
+  OWN_LOOKS = looks ? { ...looks } : null;
+  FOE_PLAIN = looks !== null && friend;
+}
+
+/**
+ * The looks a tower of viewer team `team` wears: on your side your
+ * wardrobe's; on the other side the arena's flair tier (the computer), or
+ * the default look (a friend). Banners and outfits are only ever yours.
+ */
+export function looksFor(team: Side): { flair: TowerFlair; banner: TowerBanner; outfit: CrewOutfit } {
+  if (team !== "player") return { flair: towerFlair(FOE_PLAIN ? 0 : TOWER_FLAIR), banner: "usual", outfit: "usual" };
+  if (!OWN_LOOKS) return { flair: towerFlair(TOWER_FLAIR), banner: "usual", outfit: "usual" };
+  return { flair: trimFlair(OWN_LOOKS.trim), banner: OWN_LOOKS.banner, outfit: OWN_LOOKS.outfit };
+}
+
 /** Towers stand 1.1x (their true 3x3 / 4x4 footprints with a landmark bump). */
 export const TOWER_SCALE = 1.1;
 
@@ -144,7 +190,8 @@ export interface TowerCrewUnit {
  * cannot build, and the tower then keeps the hand-built crew.
  */
 export interface TowerCrewProvider {
-  make(kind: TowerCrewKind, side: Side, edition: TowerEdition): TowerCrewUnit | null;
+  /** `outfit`: a wardrobe outfit for your own crews (left out: the usual clothes). */
+  make(kind: TowerCrewKind, side: Side, edition: TowerEdition, outfit?: CrewOutfit): TowerCrewUnit | null;
   animate(unit: TowerCrewUnit, s: TowerCrewState, dt: number): void;
   dispose(unit: TowerCrewUnit): void;
 }
@@ -176,12 +223,15 @@ type Crew =
   | { kind: "provider"; unit: TowerCrewUnit; provider: TowerCrewProvider; height: number }
   | { kind: "fallback"; rig: TroopRig; height: number };
 
-/** Build the crew for a tower: the provider's, else the hand-built one (baked like a field troop). */
-function buildCrew(e: Entity, team: Side): Crew {
+/**
+ * Build the crew for a tower: the provider's (in `outfit`), else the
+ * hand-built one (baked like a field troop, in its usual clothes).
+ */
+function buildCrew(e: Entity, team: Side, outfit: CrewOutfit = "usual"): Crew {
   const kind = crewKindOf(e);
   const p = crewProvider;
   if (p) {
-    const unit = p.make(kind, team, ARABIC ? "golden" : "classic");
+    const unit = outfit === "usual" ? p.make(kind, team, ARABIC ? "golden" : "classic") : p.make(kind, team, ARABIC ? "golden" : "classic", outfit);
     if (unit) return { kind: "provider", unit, provider: p, height: unit.height / TOWER_SCALE };
   }
   const king = kind === "tower-king";
@@ -310,6 +360,11 @@ interface Collapse {
 
 const rigs = new WeakMap<THREE.Object3D, TowerRig>();
 
+/** True for a crown tower's view (its rig is known here). */
+export function isTowerView(view: Pick<EntityView, "root">): boolean {
+  return rigs.has(view.root);
+}
+
 /** Plate half-height (local units): the level shield is its tallest part. */
 export const PLATE_HALF = 0.3;
 /** How far in front of the tower (toward the camera) the plate floats, local units. */
@@ -364,7 +419,9 @@ export function buildTowerMesh(e: Entity): EntityView {
   const facing = e.side === "player" ? -1 : 1;
   const edition: TowerEdition = arabic ? "golden" : "classic";
   const style = towerStyle(LOOK, edition);
-  const crew = buildCrew(e, colors.team);
+  // Your wardrobe looks on your side; the default on the other (S36).
+  const looks = looksFor(colors.team);
+  const crew = buildCrew(e, colors.team, looks.outfit);
 
   const keep = craftKeep({
     king,
@@ -375,7 +432,8 @@ export function buildTowerMesh(e: Entity): EntityView {
     camSide,
     facing,
     gun: king || e.towerTroop === "cannoneer",
-    flair: towerFlair(TOWER_FLAIR),
+    flair: looks.flair,
+    banner: looks.banner,
     style,
     dome: towerDome,
     crewHeight: crew.height,

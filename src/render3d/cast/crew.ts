@@ -11,7 +11,8 @@
 import * as THREE from "three";
 import type { Side } from "../../game/arena";
 import { animateKitTroop, leanQuaternion, VIEW_DIR } from "./animate";
-import { disposeKitTroop, hasKitTroop, makeKitTroop, type KitUnit } from "./index";
+import { disposeKitTroop, hasKitTroop, makeKitCrew, type KitUnit } from "./index";
+import type { CrewOutfit } from "./outfits";
 import type { Edition } from "./types";
 
 export type CrewKind = "tower-princess" | "tower-king" | "cannoneer" | "duchess";
@@ -39,12 +40,16 @@ export interface CrewUnit {
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler();
 
-/** The tower crew provider (shared rules 4). `side` is the viewer-relative team the crew wears. */
+/**
+ * The tower crew provider (shared rules 4). `side` is the viewer-relative
+ * team the crew wears; `outfit` is a wardrobe outfit (your own towers only,
+ * towers.ts decides), the usual clothes when left out.
+ */
 export const towerCrewProvider = {
-  make(kind: CrewKind, side: Side, edition: Edition): CrewUnit | null {
+  make(kind: CrewKind, side: Side, edition: Edition, outfit: CrewOutfit = "usual"): CrewUnit | null {
     if (!hasKitTroop(kind, edition)) return null;
     // A crew's material carries the see-through window (S05); field troops' do not.
-    const unit = makeKitTroop(kind, side, edition, false, true);
+    const unit = makeKitCrew(kind, side, edition, outfit);
     if (!unit) return null;
     unit.group.scale.setScalar(unit.scale * CREW_SCALE);
     const lean = new THREE.Group();
