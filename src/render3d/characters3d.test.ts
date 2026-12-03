@@ -965,3 +965,31 @@ describe("card buildings (art bible 7)", () => {
     });
   }
 });
+
+describe("swarm rule on the fallback rigs (cast/rules.ts)", () => {
+  it("the Classic fallback skeleton wears a team hood over its skull (swarm rule), clear of its eye sockets", async () => {
+    const rig = (await editionBuilder("classic"))("skeletons");
+    const skull = rig.group.getObjectByName("skull")!;
+    const hood = skull.children.find((o) => o.userData.part === "skull-hood") as THREE.Mesh | undefined;
+    expect(hood).toBeDefined();
+    expect(isTeamPart(hood!)).toBe(true);
+    // The sockets reach y 0.13 on the skull, at its front (z about 0.24): the hood's front rim stays above them.
+    const pos = hood!.geometry.getAttribute("position");
+    let frontLow = Infinity;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      if (v.z > 0.2) frontLow = Math.min(frontLow, v.y);
+    }
+    expect(frontLow).toBeGreaterThan(0.13);
+  });
+
+  it("the Golden Age fallback militia's turban is team cloth (swarm rule)", async () => {
+    const rig = (await editionBuilder("islamic"))("skeletons");
+    let team = 0;
+    rig.group.traverse((o) => {
+      if (isTeamPart(o)) team++;
+    });
+    expect(team).toBeGreaterThan(0);
+  });
+});
