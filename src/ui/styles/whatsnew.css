@@ -1,0 +1,188 @@
+/* "What's new" and "Welcome back!" (src/ui/whatsNew.ts): one calm sheet
+   over Home, led by pictures made of the game's own icons. Logical
+   properties throughout, so the Golden Age mirrors it. */
+
+.wn-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(var(--sp-3), env(safe-area-inset-top, 0px)) var(--sp-3) max(var(--sp-3), env(safe-area-inset-bottom, 0px));
+  background: var(--scrim, rgba(4, 8, 18, 0.66));
+  animation: wn-fade var(--dur-med, 200ms) var(--ease-out, ease-out) both;
+}
+
+.wn-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 3px solid var(--cr-gold-border, #e8b84b);
+  border-radius: var(--r-lg, 18px);
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent, #ffd23f) 20%, transparent), transparent 70%),
+    var(--surface-1, #14203a);
+  color: var(--on-surface, #fff);
+  font-family: var(--cr-font, inherit);
+  box-shadow: var(--elev-3, 0 12px 32px rgba(0, 0, 0, 0.5));
+  animation: wn-rise var(--dur-slow, 320ms) var(--ease-out, ease-out) both;
+}
+.wn-sheet * { box-sizing: border-box; }
+
+.wn-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.wn-mark .ui-icon { width: 32px; height: 32px; display: block; }
+.wn-title {
+  margin: 0;
+  font-size: var(--fs-xl, 28px);
+  font-weight: 400;
+  line-height: var(--lh-xl, 1.15);
+  color: var(--cr-text-gold, #ffd23f);
+  text-shadow: var(--cr-outline, 0 2px 0 #1a1030);
+}
+.wn-x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--on-surface, #fff);
+  cursor: pointer;
+}
+.wn-x .ui-icon { width: 26px; height: 26px; }
+.wn-lead {
+  margin: var(--sp-1) 0 var(--sp-2);
+  font-size: var(--fs-md, 17px);
+  line-height: var(--lh-md, 1.3);
+}
+.wn-sub {
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-sm, 14px);
+  font-weight: 400;
+  color: var(--accent, #ffd23f);
+}
+
+/* The update's pictures, one row each: the picture first, then its words. */
+.wn-list,
+.wn-cards,
+.wn-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wn-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.wn-item {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 6px var(--sp-2);
+  border-radius: var(--r-md, 12px);
+  background: color-mix(in srgb, var(--surface-2, #1d2a47) 92%, transparent);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.1);
+}
+.wn-item__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wn-item__text b { font-size: var(--fs-md, 17px); font-weight: 400; line-height: 1.15; text-shadow: var(--cr-outline); }
+.wn-item__text span { font-size: var(--fs-sm, 14px); line-height: var(--lh-sm, 1.35); color: var(--on-surface-dim, #c9d3e6); }
+
+/* Pictures: 64 px squares drawn with the game's icons. */
+.wn-pic {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 64px;
+  height: 56px;
+  border-radius: var(--r-md, 12px);
+  background: rgba(0, 0, 0, 0.3);
+}
+.wn-pic i { display: grid; place-items: center; font-style: normal; }
+.wn-pic .ui-icon { width: 100%; height: 100%; display: block; }
+/* The little tab bar: a screen with four tabs along its foot, Battle lit. */
+.wn-pic--tabs {
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0 55%, #0f1c46 55%);
+}
+.wn-tab { flex: 1; height: 22px; border-radius: 5px; }
+.wn-tab .ui-icon { width: 12px; height: 12px; }
+.wn-tab.is-on { height: 26px; background: linear-gradient(180deg, #4a7de0, #1e3d8a); }
+:root[data-edition="arabic"] .wn-pic--tabs { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0 55%, #0b3a44 55%); }
+:root[data-edition="arabic"] .wn-tab.is-on { background: linear-gradient(180deg, #2ab8ae, #0e7c84); }
+/* A card, an up arrow and a coin: grow a card with gold. */
+.wn-card { width: 26px; height: 30px; }
+.wn-up { width: 16px; height: 16px; }
+.wn-coin { width: 18px; height: 18px; }
+.wn-coin--big { width: 40px; height: 40px; }
+.wn-pic--gift .wn-gift { font-size: 13px; /* art: not text */ }
+
+/* Welcome back: the new cards' pictures, and new names. */
+.wn-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.wn-cardpic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 72px;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wn-cardpic canvas { width: 64px; height: 64px; border-radius: var(--r-sm, 8px); }
+.wn-names { display: flex; flex-direction: column; gap: var(--sp-1); }
+.wn-name { display: flex; align-items: center; gap: var(--sp-2); }
+.wn-name canvas { width: 44px; height: 44px; flex: none; border-radius: var(--r-sm, 8px); }
+.wn-name__text { display: flex; flex-direction: column; min-width: 0; }
+.wn-name__text b { font-size: var(--fs-md, 17px); font-weight: 400; }
+.wn-name__text small { font-size: var(--fs-xs, 12px); color: var(--on-surface-dim, #c9d3e6); }
+
+.wn-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.wn-foot .ui-btn { width: 100%; margin: 0; min-height: 48px; }
+.wn-warm-line {
+  margin: calc(-1 * var(--sp-1)) 0 0;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--on-surface-dim, #c9d3e6);
+}
+
+/* Calm mode (Reduce motion: On): it simply appears. */
+.wn-calm,
+.wn-calm .wn-sheet { animation: none; }
+
+@keyframes wn-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes wn-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}

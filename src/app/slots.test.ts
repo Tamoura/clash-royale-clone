@@ -17,7 +17,7 @@ const summary = { kind: "ladder", winner: "player", myCrowns: 3 } as unknown as 
 describe("home slots", () => {
   it("renders nothing when the slot is empty", () => {
     const host = fakeHost();
-    const cleanup = slots.renderHomeSlots("shop", host);
+    const cleanup = slots.renderHomeSlots("trail", host);
     expect(host.items).toEqual([]);
     expect(() => cleanup()).not.toThrow();
   });

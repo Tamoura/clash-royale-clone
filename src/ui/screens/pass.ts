@@ -1,9 +1,8 @@
 /**
- * Crown Pass screens: the progress pill on the Battle tab, the horizontal
- * 30-tier track on the Events tab (and its own screen), the shard picker,
- * and the season history on the Profile tab. Claims pay at once; gifts
- * open with the full reveal. The month shows by name only: no days-left
- * count, no clock.
+ * The Crown Pass: the horizontal 30-tier track on the Trail tab (its one
+ * place, S20), the shard picker, and the season history on the Me tab.
+ * Claims pay at once; gifts open with the full reveal. The month shows by
+ * name only: no days-left count, no clock.
  */
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
@@ -28,12 +27,11 @@ import { cardDisplayName } from "../../render/cardNames";
 import { setTowerFlair } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
 import { makeCardCanvas } from "../cardFrame";
-import { button, rewardBursts, screenHeader, sheet, toast, walletChips } from "../components";
+import { button, rewardBursts, sheet, toast } from "../components";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
-import { passBarLine, passPillLine } from "../passText";
-import { reducedMotion } from "../prefs";
+import { passBarLine } from "../passText";
 import { buzz, rarityLabel, rewardSound } from "./chestReveal";
 import { earnAndOpen, grantGold } from "./chests";
 
@@ -213,47 +211,7 @@ export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOM
   return true;
 }
 
-// ---- Pill (Battle tab) ----------------------------------------------------------
-
-/** Battle-tab pill: tier, crowns toward the next tier, and a dot when tiers wait. */
-export function passPill(ctx: AppCtx): HTMLElement {
-  const { tr } = ctx;
-  const pass = currentPass(ctx);
-  const p = passProgress(pass);
-  const waiting = claimableTiers(pass).length;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "rw-hubcard rw-hubcard--pass" + (waiting > 0 ? " is-ready" : "");
-  const art = document.createElement("span");
-  art.className = "rw-hubcard__art";
-  art.innerHTML = icon("crown-filled");
-  const title = document.createElement("b");
-  title.textContent = tr("Crown Pass", "تذكرة التاج");
-  const sub = document.createElement("span");
-  sub.className = "rw-hubcard__sub";
-  sub.textContent = p.maxed ? tr("Complete!", "اكتملت!") : passPillLine(p.tier, p.into, p.need, ARABIC);
-  const bar = document.createElement("span");
-  bar.className = "rw-minibar";
-  const fill = document.createElement("i");
-  fill.style.width = `${Math.round((p.into / p.need) * 100)}%`;
-  bar.appendChild(fill);
-  btn.append(art, title, sub, bar);
-  if (waiting > 0) {
-    const dot = document.createElement("span");
-    dot.className = "rw-dot";
-    dot.textContent = fmtNum(waiting);
-    btn.appendChild(dot);
-  }
-  btn.setAttribute(
-    "aria-label",
-    `${tr("Crown Pass", "تذكرة التاج")}: ${sub.textContent}${waiting > 0 ? `. ${tr(`${waiting} to claim`, `${fmtNum(waiting)} للاستلام`)}` : ""}`,
-  );
-  btn.dataset.crowns = String(pass.crowns);
-  btn.addEventListener("click", () => openPass(ctx));
-  return btn;
-}
-
-// ---- Track (Events tab and the pass screen) -----------------------------------------
+// ---- Track (the Trail tab) -----------------------------------------------------------
 
 /**
  * The pass card: title, the month's name (no days-left count), progress,
@@ -375,7 +333,7 @@ export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
   return card;
 }
 
-/** Profile tab: past seasons with best trophies and the pass tier reached. */
+/** Me tab: past seasons with best trophies and the pass tier reached. */
 export function seasonHistory(ctx: AppCtx): HTMLElement {
   const { tr, meta } = ctx;
   const pass = currentPass(ctx);
@@ -425,30 +383,4 @@ export function seasonHistory(ctx: AppCtx): HTMLElement {
     box.appendChild(note);
   }
   return box;
-}
-
-// ---- The pass screen ------------------------------------------------------------
-
-export function openPass(ctx: AppCtx): void {
-  buildPass(ctx);
-  ctx.showPicker("pass");
-}
-
-function buildPass(ctx: AppCtx): void {
-  const { pickerRoot, tr } = ctx;
-  pickerRoot.innerHTML = "";
-  const screen = document.createElement("div");
-  screen.className = "rw-screen" + (reducedMotion() ? " is-calm" : "");
-  if (ARABIC) screen.dir = "rtl";
-  pickerRoot.appendChild(screen);
-  screen.appendChild(
-    screenHeader({
-      title: tr("Crown Pass", "تذكرة التاج"),
-      onBack: () => ctx.openHome(),
-      backLabel: tr("Back", "رجوع"),
-      trailing: walletChips(ctx.meta.profile.gold),
-    }),
-  );
-  screen.appendChild(passTrack(ctx, () => buildPass(ctx)));
-  screen.appendChild(seasonHistory(ctx));
 }

@@ -188,9 +188,10 @@ export function giftGuideShowing(): boolean {
 /**
  * The "Saved for later" shelf: every gift waiting, oldest first, in one
  * row that scrolls sideways. No limit and no clock. Null when the shelf is
- * empty. `after` runs once a gift was opened (to redraw the host).
+ * empty. `after` runs once a gift was opened (to redraw the host). With
+ * `seeAll` (Home), the head ends in a "See all" link to the Gifts screen.
  */
-export function giftShelf(ctx: AppCtx, after: () => void): HTMLElement | null {
+export function giftShelf(ctx: AppCtx, after: () => void, seeAll?: () => void): HTMLElement | null {
   const { tr } = ctx;
   const shelf = loadGifts().shelf;
   if (shelf.length === 0) return null;
@@ -207,6 +208,15 @@ export function giftShelf(ctx: AppCtx, after: () => void): HTMLElement | null {
   count.textContent = giftCount(shelf.length, tr);
   head.append(title, count);
   box.appendChild(head);
+  if (seeAll) {
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "rw-shelf__all";
+    all.textContent = tr("See all", "عرض الكل");
+    all.setAttribute("aria-label", tr("See all your gifts", "اعرض كل هداياك"));
+    all.addEventListener("click", seeAll);
+    head.appendChild(all);
+  }
   const row = document.createElement("div");
   row.className = "rw-shelf__row";
   const guided = giftGuideShowing();

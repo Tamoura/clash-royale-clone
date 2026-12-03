@@ -58,7 +58,7 @@ describe("every card picture has its gems", () => {
     }
     // The scan saw the tiles it guards (collection, deck builder, card info, chest, battle hand...).
     expect(calls.length).toBeGreaterThanOrEqual(15);
-    for (const f of ["collection.ts", "deckPicker.ts", "draft.ts", "cardInfo.ts", "chestReveal.ts", "pass.ts", "deckSwap.ts", "home.ts", "challenges.ts", "newCards.ts", "rewards.ts", "foeCard.ts"]) {
+    for (const f of ["collection.ts", "deckPicker.ts", "draft.ts", "cardInfo.ts", "chestReveal.ts", "pass.ts", "deckSwap.ts", "chests.ts", "challenges.ts", "newCards.ts", "rewards.ts", "foeCard.ts"]) {
       expect(calls.some((c) => c.includes(`/${f}:`)), f).toBe(true);
     }
   });

@@ -102,7 +102,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-chests-earned", cls: P, shape: "number", note: "old chests-earned count: read once, then cleared (giftConvert.ts)" },
   { key: "cr-clone-free-chest-at", cls: P, shape: "number", note: "old free chest time: a ready one becomes a gift once, then cleared (giftConvert.ts)" },
   { key: "cr-clone-legendary-pity", cls: P, shape: "number", note: "old legendary counter: cleared once, gifts have no hidden counter (giftConvert.ts)" },
-  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (rewardsWire.ts)" },
+  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (inbox.ts, rewardsWire.ts)" },
   { key: "cr-clone-draft-run", cls: P, shape: "json", note: "the draft run in progress (rewardsWire.ts)" },
   { key: "cr-clone-challenges-done", cls: P, shape: "json", note: "challenges already cleared (match/rewards.ts)" },
   { key: "cr-clone-daily-done", cls: P, shape: "text", note: "the day the daily was cleared (match/rewards.ts)" },
@@ -182,6 +182,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-gfx-memory", cls: D, shape: "json", note: "graphics level this device settled on (auto graphics)" },
   { key: "cr-clone-gfx-note-seen", cls: D, shape: "text", note: "graphics note shown (auto graphics)" },
   { key: "cr-clone-offline-ready-seen", cls: D, shape: "text", note: "'ready to play offline' note shown (offline boot)" },
+  // ---- Round 6: What's new and Welcome back (S37), this tablet only
+  { key: "cr-clone-news-seen", cls: D, shape: "text", note: "the newest What's new sheet shown on this tablet (ui/whatsNew.ts): a one-time notice about this device" },
+  {
+    key: "cr-clone-last-played",
+    cls: D,
+    shape: "json",
+    note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

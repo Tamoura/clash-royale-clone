@@ -215,7 +215,7 @@ describe("tab badges", () => {
   it("counts claimable road, pass, achievement and quest rewards", () => {
     const p = { ...profile, owned: [...profile.owned], gold: 0 };
     const none = badgeCounts({ profile: p, levels: {} });
-    expect(none).toEqual({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0 });
+    expect(none).toEqual({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 });
 
     const pass = { ...freshPass("2026-11"), crowns: 35, claimed: [2] };
     const ach = freshAchievements();
@@ -241,13 +241,35 @@ describe("tab badges", () => {
     expect(badgeCounts({ profile: p, levels: {}, achievements: claimedAll }).achievements).toBe(c.achievements - 1);
   });
 
-  it("puts each count on the tab that holds it", () => {
-    expect(tabBadges({ upgrades: 2, road: 1, pass: 3, achievements: 4, quests: 1 })).toEqual({
-      shop: 0,
-      cards: 2,
-      battle: 5,
-      events: 0,
-      profile: 4,
+  it("lights one dot on the tab whose own screen has something to collect", () => {
+    expect(tabBadges({ upgrades: 2, road: 1, pass: 3, achievements: 4, quests: 1, inbox: 0 })).toEqual({
+      cards: false,
+      battle: true,
+      events: true,
+      profile: true,
     });
+    // Battle: quests to collect or a payout waiting on Home.
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 1 }).battle).toBe(true);
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 1, inbox: 0 }).battle).toBe(true);
+    // Trail: the Trophy Trail or the Crown Pass.
+    expect(tabBadges({ upgrades: 0, road: 1, pass: 0, achievements: 0, quests: 0, inbox: 0 }).events).toBe(true);
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 1, achievements: 0, quests: 0, inbox: 0 }).events).toBe(true);
+  });
+
+  it("never lights a dot for nothing, and an upgrade is not a reward waiting", () => {
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 })).toEqual({
+      cards: false,
+      battle: false,
+      events: false,
+      profile: false,
+    });
+    expect(tabBadges({ upgrades: 9, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 }).cards).toBe(false);
+  });
+
+  it("counts the payouts waiting on Home, never below zero", () => {
+    const p = { owned: [], shards: {}, gold: 0 };
+    expect(badgeCounts({ profile: p, levels: {}, inbox: 2 }).inbox).toBe(2);
+    expect(badgeCounts({ profile: p, levels: {} }).inbox).toBe(0);
+    expect(badgeCounts({ profile: p, levels: {}, inbox: -3 }).inbox).toBe(0);
   });
 });

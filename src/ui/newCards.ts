@@ -34,6 +34,7 @@ import { reducedMotion } from "./prefs";
 import { newCardsDue } from "../meta/firstSteps";
 import { firstSteps } from "./firstStepsWire";
 import { momentOpen } from "./unlockMoments";
+import { homeSheetOpen } from "./whatsNew";
 import { ARABIC } from "../render3d/theme";
 import "./styles/newcards.css";
 
@@ -366,7 +367,8 @@ export function registerNewCards(ctx: AppCtx): () => void {
     tr: ctx.tr,
     owned: () => new Set(ctx.meta.profile.owned),
     trophies: () => ctx.meta.profile.trophies,
-    guiding: () => giftGuideShowing() || momentOpen(),
+    // The first-gift pointer, a new thing's moment, or What's new / Welcome back (whatsNew.ts) first.
+    guiding: () => giftGuideShowing() || momentOpen() || homeSheetOpen(),
     due: () => newCardsDue(firstSteps()),
     startTrial: (ch) => {
       ctx.closeDeckPicker();

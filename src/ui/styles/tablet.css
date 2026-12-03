@@ -41,13 +41,16 @@
     inset: 0;
   }
   .v2-topbar { padding-inline: var(--sp-5); }
-  /* The tab bar spans the window; its five tabs stay together. */
+  /* The tab bar spans the window; its four tabs stay together. */
   .v2-home .home-tabs,
   .v2-screen .home-tabs {
     padding-inline: max(6px, calc((100% - 760px) / 2));
   }
 
   /* ── Home ── */
+  /* The Battle tab's window keeps its share of a tablet's height (the
+     phone rule shrinks it to fit the quests: home.css). */
+  .v2-home .home-window:not(.is-strip) { height: 38vh; }
   .v2-arena.home-arena-banner { max-width: 440px; }
   /* The tab panel: the window's width up to 1120 px, then a sheet with
      the arena's scenery on both sides. */

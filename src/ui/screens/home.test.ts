@@ -1,7 +1,12 @@
+// The project ships no Node typings (browser code only), hence the directive.
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { shardGoldPrice, upgradeCost } from "../../meta/economy";
-import { craftOffers } from "./home";
 import { giftGuide } from "./chests";
+import { TABS } from "./frame";
+
+const ROOT = decodeURIComponent(new URL("../../../", import.meta.url).pathname);
+const read = (f: string): string => readFileSync(`${ROOT}${f}`, "utf8");
 
 describe("giftGuide: the first-gift pointer (it points at the shelf; the chest slots are gone)", () => {
   it("points at the shelf after a gift was earned while one waits", () => {
@@ -15,19 +20,28 @@ describe("giftGuide: the first-gift pointer (it points at the shelf; the chest s
   });
 });
 
-describe("craftOffers: the Shop's shard workshop", () => {
-  it("charges the same per-rarity price as card info (legendary shards are dear)", () => {
-    const offers = craftOffers({
-      cardLevels: { digger: 3 },
-      playerDeck: ["digger"],
-      profile: { owned: ["knight", "digger"], shards: {} },
-    });
-    const digger = offers.find((o) => o.id === "digger")!;
-    const knight = offers.find((o) => o.id === "knight")!;
-    expect(digger.missing).toBe(upgradeCost("legendary", 3)!.shards);
-    expect(digger.price).toBe(digger.missing * shardGoldPrice("legendary"));
-    expect(knight.price).toBe(knight.missing * shardGoldPrice("common"));
-    // Deck cards still lead, even when they cost more.
-    expect(offers[0].id).toBe("digger");
+describe("four tabs of our own, and no Shop (S20)", () => {
+  it("Cards, Battle, Trail and Me, in that order (the Golden Age mirrors it with dir=rtl)", () => {
+    expect(TABS.map(([id]) => id)).toEqual(["cards", "battle", "events", "profile"]);
+    expect(TABS.map(([, , en]) => en)).toEqual(["Cards", "Battle", "Trail", "Me"]);
+    expect(TABS.map(([, , , ar]) => ar)).toEqual(["البطاقات", "قتال", "الرحلة", "أنا"]);
+  });
+
+  it("has no Shop tab or Shop slot anywhere", () => {
+    const words = TABS.flatMap(([id, , en, ar]) => [id, en, ar]);
+    expect(words).not.toContain("shop");
+    expect(words).not.toContain("Shop");
+    expect(words).not.toContain("المتجر");
+    expect(read("src/app/slots.ts")).not.toMatch(/"shop"/);
+    expect(read("src/ui/screens/home.ts")).not.toMatch(/shopTab|Shard workshop|ورشة الشظايا/);
+  });
+
+  it("growing a card with gold lives in that card's info only", () => {
+    const ui = (readdirSync(`${ROOT}src/ui`, { recursive: true, encoding: "utf8" }) as string[])
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith(".testkit.ts"))
+      .filter((f) => /\bspendGold\(|\bshardGoldPrice\(/.test(read(`src/ui/${f}`)));
+    expect(ui.map((f) => f.replace(/\\/g, "/"))).toEqual(["screens/cardInfo.ts"]);
+    const info = read("src/ui/screens/cardInfo.ts");
+    expect(info).toMatch(/async function craft\(missing: number\)/);
   });
 });

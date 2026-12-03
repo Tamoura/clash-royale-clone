@@ -2651,7 +2651,7 @@ button.card.locked {
 .home-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #0f1c46, #081130);
