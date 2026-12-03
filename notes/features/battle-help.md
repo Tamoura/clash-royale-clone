@@ -202,7 +202,7 @@ tip is a once-ever coach tip and is not covered.
     early and a held card's info at 390 (both editions), 768, 844x390 and
     1440; the three seams before and after.
 - Pictures at DPR 2 for the owner (and the seams' before/after at DPR 1):
-  `/tmp/claude-0/-home-user-clash-royale-clone/66a59f48-236a-5b22-882b-e5121637246b/scratchpad/r5/scratch-battle-help/owner/`.
+  the round 5 scratch folder `r5/scratch-battle-help/owner/`.
 
 ## Still open
 
