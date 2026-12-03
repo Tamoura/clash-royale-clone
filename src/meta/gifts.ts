@@ -58,6 +58,27 @@ export interface GiftConversion {
   gifts: number;
   /** All steps written (gold, old keys cleared). */
   done: boolean;
+  /**
+   * The old slot chests that became gifts, by kind. An older build still
+   * open in another tab can write its chest list back after the
+   * conversion; only chests beyond these are new (giftConvert.ts).
+   */
+  slots?: { free: number; rare: number };
+  /** The latest pass over old keys that an older build wrote back after the conversion (giftConvert.ts). */
+  back?: GiftReclaim;
+}
+
+/** One pass over old keys written back after the conversion: like the conversion, a record first, then the writes. */
+export interface GiftReclaim {
+  /** Passes so far (1 = the first). */
+  n: number;
+  /** Gems that came back and turned into gold. */
+  gems: number;
+  /** The gold the profile must hold after this pass (an absolute target, so finishing it twice is safe). */
+  gold: number;
+  /** New gifts made from chests that came back. */
+  gifts: number;
+  done: boolean;
 }
 
 export interface GiftState {
@@ -130,7 +151,13 @@ function cleanConversion(raw: unknown): GiftConversion | undefined {
   const c = raw as Partial<GiftConversion>;
   if (c.v !== 1) return undefined;
   const n = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
-  return { v: 1, gems: n(c.gems), gold: n(c.gold), gifts: n(c.gifts), done: c.done === true };
+  const out: GiftConversion = { v: 1, gems: n(c.gems), gold: n(c.gold), gifts: n(c.gifts), done: c.done === true };
+  if (c.slots && typeof c.slots === "object") out.slots = { free: n(c.slots.free), rare: n(c.slots.rare) };
+  const b = c.back;
+  if (b && typeof b === "object") {
+    out.back = { n: n(b.n), gems: n(b.gems), gold: n(b.gold), gifts: n(b.gifts), done: b.done === true };
+  }
+  return out;
 }
 
 /** A stored gift state, cleaned (junk gifts dropped, numbers made sane), or null when there is none. */

@@ -148,7 +148,7 @@ import { showPhaseGlow } from "./ui/phaseGlow";
 import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
-import { convertOldSave } from "./meta/giftConvert";
+import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
 import { trophyLossAt } from "./meta/economy";
 import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
@@ -325,9 +325,12 @@ stage.appendChild(sandboxResetBtn);
 // One shared object: screens read and update it through ctx.meta.
 
 // The one save conversion of the gifts round (gems to gold, old chests to
-// gifts), before anything reads the profile. A save that has it is left alone.
+// gifts), before anything reads the profile. A save that has it only gets
+// old keys an older tab wrote back since. When something was converted, a
+// tab of an older build still open is nudged to reload before it can write
+// its old profile back.
 try {
-  convertOldSave(localStorage, Date.now());
+  if (convertOldSave(localStorage, Date.now()).ran) nudgeOlderTabs(localStorage);
 } catch (err) {
   console.error("[gifts] save conversion failed", err);
 }

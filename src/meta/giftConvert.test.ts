@@ -10,14 +10,14 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_DECK, type CardId } from "../game/cards";
 import { checkSeason } from "./achievements";
 import { GEM_GOLD } from "./economy";
-import { OLD_KEYS, INBOX_KEY, convertOldSave } from "./giftConvert";
+import { BACKUP_SLOT_KEY, OLD_KEYS, INBOX_KEY, convertOldSave, nudgeOlderTabs } from "./giftConvert";
 import { SAVE_A, SAVE_B, SAVE_C } from "./giftConvert.testkit";
 import { CARD_EVERY, GIFTS_KEY, loadGifts, readGifts, saveGifts, type GiftState } from "./gifts";
 import { memoryKV } from "./kv";
 import { PASS_KEY, claimableTiers, loadPass, passLeftovers, type PassState } from "./pass";
 import { STORAGE_KEYS, loadProfile } from "./progress";
 import { refreshQuests, sanitizeQuests } from "./quests";
-import { applySave, decodeSave, encodeSave, gatherSave, summarize, type SaveData, type SaveStore } from "./saveCode";
+import { SAVE_BACKUP_KEY, applySave, decodeSave, encodeSave, gatherSave, summarize, type SaveData, type SaveStore } from "./saveCode";
 import { clearOwed, decideOwed } from "./seasonGifts";
 
 /** A localStorage stand-in (removeItem, length, key) like a fresh tablet. */
@@ -94,7 +94,8 @@ describe("save A (Classic, 30 Nov): gems, four chests mid-timer, a free chest wa
     expect(gifts.made).toBe(1 + 5);
     // The old keys are gone; nothing about gems remains.
     for (const k of Object.values(OLD_KEYS)) expect(kv.getItem(k), k).toBeNull();
-    expect(gifts.conv).toEqual({ v: 1, gems: 37, gold: 1244, gifts: 5, done: true });
+    // The record also keeps which slot chests became gifts (two Rare, two Wooden), so a list an older tab writes back is not paid twice.
+    expect(gifts.conv).toEqual({ v: 1, gems: 37, gold: 1244, gifts: 5, done: true, slots: { free: 2, rare: 2 } });
   });
 
   it("runs exactly once: running it again changes nothing", async () => {
@@ -271,5 +272,178 @@ describe("older saves and codes", () => {
     expect(loadGifts(again)).toEqual(loadGifts(kv));
     expect(loadProfile(again).gold).toBe(1244);
     expect(CARD_EVERY).toBe(3);
+  });
+});
+
+describe("an older tab left open over the update writes its old profile back", () => {
+  /**
+   * What a tab of the build before gifts (6a916e7) writes when it next
+   * saves: the profile it read before the conversion (saveProfile there
+   * writes gold, gems and the chest list), plus what it did since.
+   */
+  function oldTabWrites(kv: ReturnType<typeof memoryKV>, keys: Record<string, string>, extra: Partial<Record<string, string>>): void {
+    for (const k of ["cr-clone-gold", "cr-clone-gems", "cr-clone-chests", "cr-clone-owned", "cr-clone-shards", "cr-clone-levels", "cr-clone-trophies", "cr-clone-deck"]) {
+      if (keys[k] !== undefined) kv.setItem(k, keys[k]);
+    }
+    for (const [k, v] of Object.entries(extra)) if (v !== undefined) kv.setItem(k, v);
+  }
+
+  it("save A: the old tab opens its free chest after the conversion; the next boot pays the gems' gold again, once", async () => {
+    const kv = await paste(SAVE_A.code);
+    const old = { ...kv.data }; // what the old tab read at its start: 874 gold, 37 gems, four chests
+    convertOldSave(kv, DEC_3);
+    expect(loadProfile(kv).gold).toBe(1244);
+    const shelf = loadGifts(kv).shelf.map((g) => g.id);
+    // The old tab opens its Free Chest (+59 gold) and saves its whole profile.
+    oldTabWrites(kv, old, { "cr-clone-gold": "933", "cr-clone-free-chest-at": String(DEC_3 + 4 * 3_600_000), "cr-clone-legendary-pity": "1" });
+    expect(kv.getItem(OLD_KEYS.gems)).toBe("37");
+    // The next boot of this build.
+    const res = convertOldSave(kv, DEC_3 + 60_000);
+    expect(res).toEqual({ ran: true, gemsToGold: 370, gifts: 0 });
+    expect(loadProfile(kv).gold).toBe(1303); // 1244 + 59: never below the gold before the conversion plus 37 gems x 10
+    expect(loadProfile(kv).gold).toBeGreaterThanOrEqual(874 + 37 * GEM_GOLD);
+    // Its four chests were gifts already: none is paid twice, and the shelf is as it was.
+    expect(loadGifts(kv).shelf.map((g) => g.id)).toEqual(shelf);
+    for (const k of Object.values(OLD_KEYS)) expect(kv.getItem(k), k).toBeNull();
+    expect(readGifts(kv)?.conv).toMatchObject({ done: true, gold: 1244, back: { n: 1, gems: 37, gold: 1303, gifts: 0, done: true } });
+    // Safe to run again.
+    const snapshot = { ...kv.data };
+    expect(convertOldSave(kv, DEC_3 + 120_000).ran).toBe(false);
+    expect(kv.data).toEqual(snapshot);
+  });
+
+  it("save A: the same write-back again later (the old tab saved twice) pays once per write-back, never the converted chests", async () => {
+    const kv = await paste(SAVE_A.code);
+    const old = { ...kv.data };
+    convertOldSave(kv, DEC_3);
+    oldTabWrites(kv, old, { "cr-clone-gold": "933" });
+    convertOldSave(kv, DEC_3 + 1);
+    expect(loadProfile(kv).gold).toBe(1303);
+    // It spent 10 gems on a chest and wrote again (its gold had the chest's 60 in it).
+    oldTabWrites(kv, old, { "cr-clone-gold": "993", "cr-clone-gems": "27" });
+    expect(convertOldSave(kv, DEC_3 + 2)).toEqual({ ran: true, gemsToGold: 270, gifts: 0 });
+    expect(loadProfile(kv).gold).toBe(993 + 270);
+    expect(readGifts(kv)?.conv?.back).toMatchObject({ n: 2, gems: 27, done: true });
+    expect(loadGifts(kv).shelf).toHaveLength(5);
+  });
+
+  it("save B: chests the old tab earned after the conversion become gifts; the one already converted does not", async () => {
+    const kv = await paste(SAVE_B.code);
+    const old = { ...kv.data };
+    const before = JSON.parse(old["cr-clone-chests"]) as ({ rarity: string } | null)[];
+    expect(before.filter(Boolean).map((c) => c!.rarity)).toEqual(["free"]);
+    convertOldSave(kv, SAVE_B.made + 30 * 60_000);
+    expect(loadGifts(kv).shelf).toHaveLength(1);
+    // Two more wins in the old tab: a Rare and a Wooden chest join the one it had.
+    const later = [before.find(Boolean), { rarity: "rare", readyAt: SAVE_B.made + 9e6 }, { rarity: "free", readyAt: SAVE_B.made + 9e6 }, null];
+    oldTabWrites(kv, old, { "cr-clone-chests": JSON.stringify(later), "cr-clone-gold": "560" });
+    expect(convertOldSave(kv, SAVE_B.made + 3_600_000)).toEqual({ ran: true, gemsToGold: 0, gifts: 2 });
+    expect(loadGifts(kv).shelf.map((g) => [g.size, g.from])).toEqual([
+      ["small", "saved"],
+      ["big", "saved"],
+      ["small", "saved"],
+    ]);
+    expect(loadProfile(kv).gold).toBe(560); // no gems: the gold the old tab wrote stays
+    expect(readGifts(kv)?.conv?.slots).toEqual({ free: 2, rare: 1 });
+    // The same list written back once more is not paid again.
+    oldTabWrites(kv, old, { "cr-clone-chests": JSON.stringify(later) });
+    expect(convertOldSave(kv, SAVE_B.made + 7_200_000).gifts).toBe(0);
+    expect(loadGifts(kv).shelf).toHaveLength(3);
+  });
+
+  it("a Draft run chest an old tab put in the inbox after the conversion becomes a gift", async () => {
+    const kv = await paste(SAVE_A.code);
+    convertOldSave(kv, DEC_3);
+    const inbox = [{ id: "draft-9", kind: "chest", rarity: "rare", source: "draft" }];
+    kv.setItem(INBOX_KEY, JSON.stringify(inbox));
+    expect(convertOldSave(kv, DEC_3 + 1).gifts).toBe(1);
+    expect(loadGifts(kv).shelf.at(-1)).toMatchObject({ size: "big", from: "draft" });
+    expect(JSON.parse(kv.getItem(INBOX_KEY)!)).toEqual([]);
+  });
+
+  it("an old build that reads the converted save writes empty keys back: they are only cleared", async () => {
+    const kv = await paste(SAVE_A.code);
+    convertOldSave(kv, DEC_3);
+    const gold = loadProfile(kv).gold;
+    kv.setItem(OLD_KEYS.gems, "0");
+    kv.setItem(OLD_KEYS.chests, JSON.stringify([null, null, null, null]));
+    kv.setItem(OLD_KEYS.freeChestAt, String(DEC_3 + 9e6));
+    expect(convertOldSave(kv, DEC_3 + 1).ran).toBe(false);
+    expect(loadProfile(kv).gold).toBe(gold);
+    for (const k of Object.values(OLD_KEYS)) expect(kv.getItem(k), k).toBeNull();
+    expect(readGifts(kv)?.conv?.back).toBeUndefined();
+  });
+
+  it("a pass over written-back gems cut off half way finishes on the next boot without paying twice", async () => {
+    const kv = await paste(SAVE_A.code);
+    const old = { ...kv.data };
+    convertOldSave(kv, DEC_3);
+    oldTabWrites(kv, old, { "cr-clone-gold": "933" });
+    // The record landed (target 1303), then the tab died before the gold was written.
+    const st = readGifts(kv)!;
+    saveGifts({ ...st, conv: { ...st.conv!, back: { n: 1, gems: 37, gold: 1303, gifts: 0, done: false } } }, kv);
+    convertOldSave(kv, DEC_3 + 1);
+    convertOldSave(kv, DEC_3 + 2);
+    expect(loadProfile(kv).gold).toBe(1303); // never 933 + 370 + 370
+    expect(kv.getItem(OLD_KEYS.gems)).toBeNull();
+    expect(readGifts(kv)?.conv?.back?.done).toBe(true);
+  });
+
+  it("a code copied after an older tab wrote back loads with the gems' gold, as the next boot would pay it", async () => {
+    const kv = await paste(SAVE_A.code);
+    const old = { ...kv.data };
+    convertOldSave(kv, DEC_3);
+    oldTabWrites(kv, old, { "cr-clone-gold": "933" });
+    const code = await encodeSave(gatherSave(kv, DEC_3));
+    const res = await decodeSave(code);
+    if (!res.ok) throw new Error(res.reason);
+    expect(summarize(res.data, DEC_3).gold).toBe(1303);
+  });
+});
+
+describe("older tabs are asked to reload right after a conversion", () => {
+  /** A store that records every write to the backup slot, as another tab's storage events would see them. */
+  function watched(seed: Record<string, string> = {}): { kv: ReturnType<typeof memoryKV>; seen: (string | null)[] } {
+    const kv = memoryKV(seed);
+    const seen: (string | null)[] = [];
+    const set = kv.setItem;
+    const remove = kv.removeItem!;
+    kv.setItem = (k, v) => {
+      if (k === BACKUP_SLOT_KEY) seen.push(v);
+      set(k, v);
+    };
+    kv.removeItem = (k) => {
+      if (k === BACKUP_SLOT_KEY) seen.push(null);
+      remove(k);
+    };
+    return { kv, seen };
+  }
+
+  it("is the backup slot every build since the save round listens to", () => {
+    expect(BACKUP_SLOT_KEY).toBe(SAVE_BACKUP_KEY);
+  });
+
+  it("with an Undo copy kept: the slot changes for a moment and ends exactly as it was", () => {
+    const copy = JSON.stringify({ g: "crown-rush", f: 1, at: DEC_3, k: { "cr-clone-gold": "10" }, b: "load" });
+    const { kv, seen } = watched({ [BACKUP_SLOT_KEY]: copy });
+    nudgeOlderTabs(kv);
+    expect(seen.length).toBe(2);
+    expect(seen[0]).not.toBe(copy); // the change another tab's reload listener reacts to
+    expect(kv.getItem(BACKUP_SLOT_KEY)).toBe(copy);
+  });
+
+  it("with no Undo copy: a mark is written and removed, so no Undo button appears", () => {
+    const { kv, seen } = watched();
+    nudgeOlderTabs(kv);
+    expect(seen).toEqual(["{}", null]);
+    expect(kv.getItem(BACKUP_SLOT_KEY)).toBeNull();
+  });
+
+  it("never throws on a full or blocked store", () => {
+    const kv = memoryKV();
+    kv.setItem = () => {
+      throw new Error("full");
+    };
+    expect(() => nudgeOlderTabs(kv)).not.toThrow();
   });
 });
