@@ -274,20 +274,23 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
       medium: ["medium", "متوسط"],
       fast: ["fast", "سريع"],
     };
+    // The Arabic lines take the Arabic comma between their parts, never
+    // " · ": that dot is the shape of the Arabic zero (٠), so "٢٦٠ · ضرر"
+    // read as ٢٦٠٠ (card info does the same: "١٤٠، كل ٣ ثوانٍ").
     const bits = [
       tr(
         `${cur.count > 1 ? `×${fmtNum(cur.count)} · ` : ""}${fmtNum(cur.hp)} health · ${fmtNum(cur.damage)} damage`,
-        `${cur.count > 1 ? `×${fmtNum(cur.count)} · ` : ""}${fmtNum(cur.hp)} صحة · ${fmtNum(cur.damage)} ضرر`,
+        `${cur.count > 1 ? `×${fmtNum(cur.count)}، ` : ""}${fmtNum(cur.hp)} صحة، ${fmtNum(cur.damage)} ضرر`,
       ),
       tr(
         `every ${fmtNum(Number(cur.hitSpeed.toFixed(1)))} s · ${cur.range <= 1 ? "close up" : `reach ${fmtNum(cur.range)}`} · ${speedName[cur.speed][0]}`,
-        `كل ${measureAr(Number(cur.hitSpeed.toFixed(1)), "second", "acc")} · ${cur.range <= 1 ? "قريب" : `المدى ${fmtNum(cur.range)}`} · ${speedName[cur.speed][1]}`,
+        `كل ${measureAr(Number(cur.hitSpeed.toFixed(1)), "second", "acc")}، ${cur.range <= 1 ? "قريب" : `المدى ${fmtNum(cur.range)}`}، ${speedName[cur.speed][1]}`,
       ),
     ];
     const caps = Object.entries(cur.abilities)
       .filter(([, on]) => on)
       .map(([k]) => capText(k as keyof ChampionDef["abilities"]));
-    if (caps.length) bits.push(caps.join(" · "));
+    if (caps.length) bits.push(caps.join(tr(" · ", "، ")));
     if (info.overBudget) {
       bits.push(
         `<span class="studio-warning">` +
@@ -465,8 +468,8 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "studio-cap v2-toggle";
-    chip.innerHTML = `${icon(CAP_ICON[cap])}<span></span>`;
-    chip.querySelector("span")!.textContent = capText(cap);
+    chip.innerHTML = icon(CAP_ICON[cap]);
+    chip.appendChild(document.createElement("span")).textContent = capText(cap);
     chip.addEventListener("click", () => {
       if (chip.disabled) return;
       cur.abilities[cap] = !cur.abilities[cap];
@@ -540,8 +543,8 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
     b.type = "button";
     b.className = "studio-walk v2-chipbtn";
     const paint = (): void => {
-      b.innerHTML = `${icon(walking ? "pause" : "play")}<span></span>`;
-      b.querySelector("span")!.textContent = walking ? tr("Walking", "يمشي") : tr("Standing", "واقف");
+      b.innerHTML = icon(walking ? "pause" : "play");
+      b.appendChild(document.createElement("span")).textContent = walking ? tr("Walking", "يمشي") : tr("Standing", "واقف");
     };
     paint();
     b.addEventListener("click", (e) => {
