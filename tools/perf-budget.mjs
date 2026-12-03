@@ -8,7 +8,13 @@
 //                              [--max-triangles N] [--max-empty-triangles N]
 //                              [--max-textures N]
 //   node tools/perf-budget.mjs --matrix [--url ...] [--arena <id>] [gate flags] [--zone]
+//                              [--quality high|medium|low] [--seed '{"cr-clone-...": ...}']
 //   npm run perf:budget            (the --matrix run on its own dev server)
+//
+// --quality pins the graphics level (default high, L0, the most expensive;
+// low is L4, the cheapest). --seed puts progress in localStorage before the
+// page loads (JSON: key -> value, a non-string value is stored as JSON), for
+// example a player whose towers wear wardrobe looks (meta/wardrobe.ts).
 //
 // --zone (report only, never a gate) also reads the empty battle with the
 // placement map up (setZoneVisible(true) for a troop, as holding a Knight
@@ -42,6 +48,8 @@ const opt = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const MATRIX = args.includes("--matrix");
+const QUALITY = ["high", "medium", "low"].includes(opt("quality", "high")) ? opt("quality", "high") : "high";
+const SEED = JSON.parse(opt("seed", "{}"));
 const ZONE = args.includes("--zone");
 const ARENA = opt("arena", null);
 const limit = (name, fallback) => {
@@ -98,11 +106,12 @@ async function measure(browser, { edition, view }, errors) {
   try {
     const page = await ctx.newPage();
     await page.setViewport(view);
-    await page.evaluateOnNewDocument((ed) => {
+    await page.evaluateOnNewDocument((ed, seed) => {
       localStorage.setItem("cr-clone-arena-theme", ed);
       localStorage.setItem("cr-clone-tutored", "1");
       localStorage.setItem("cr-clone-newcards-seen", "1");
-    }, edition);
+      for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+    }, edition, SEED);
     page.on("pageerror", (e) => errors.push(`${edition} ${viewName(view)}: ${e.message}`));
     // The battle-start gate (main.ts) latches the cast for the whole battle,
     // so start only once the pack is in (DEV logs "cast: pack ready") or has
@@ -116,7 +125,7 @@ async function measure(browser, { edition, view }, errors) {
         else if (text.startsWith("cast: pack failed")) done((castState = "procedural"));
       });
     });
-    await page.goto(`${base}/?quality=high${ARENA ? `&arena=${ARENA}` : ""}`, { waitUntil: "load", timeout: 120000 });
+    await page.goto(`${base}/?quality=${QUALITY}${ARENA ? `&arena=${ARENA}` : ""}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForFunction(() => window.__cr, { timeout: 120000 });
     await Promise.race([castSettled, wait(45000)]);
     await wait(1500);
@@ -182,7 +191,7 @@ async function measure(browser, { edition, view }, errors) {
       polling: 50,
     });
     const fight = await frame();
-    return { edition, view: viewName(view), cast: castState ?? "timeout", empty, ...(emptyZone ? { emptyZone } : {}), fight };
+    return { edition, view: viewName(view), quality: QUALITY, cast: castState ?? "timeout", empty, ...(emptyZone ? { emptyZone } : {}), fight };
   } finally {
     await ctx.close();
   }
