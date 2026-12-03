@@ -237,7 +237,10 @@
   .v2-home .rw-goal { gap: var(--sp-2); padding-block: 4px; }
   .v2-home .rw-goal__art,
   .v2-home .rw-goal__art canvas { width: 40px; height: 40px; }
-  .v2-home .rw-goal__text { display: block; }
+  /* isolate: the Golden Age's "plaintext" text rule would otherwise find
+     no letter of its own here (its name and its line are isolates) and
+     lay the line out left to right, the name after the sentence. */
+  .v2-home .rw-goal .rw-goal__text { display: block; unicode-bidi: isolate; }
   .v2-home .rw-goal__text small { display: block; }
   .v2-home .rw-goal__text b,
   .v2-home .rw-goal__when { display: inline; }

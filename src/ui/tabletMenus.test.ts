@@ -220,6 +220,11 @@ describe("Home's window onto the arena", () => {
     const phone = blocks(home, "@media (max-width: 759.98px), (max-height: 599.98px)").join("\n");
     expect(decls(phone, ".v2-home .home-window:not(.is-strip) .home-arena-next").display).toBe("none");
     expect(decls(phone, ".v2-home .home-window:not(.is-strip) .v2-arena").display).toBe("grid");
+    // The next card's name and its line share a row; isolated, so in the
+    // Golden Age the row reads right to left, the name first.
+    const goal = decls(phone, ".v2-home .rw-goal .rw-goal__text");
+    expect(goal.display).toBe("block");
+    expect(goal["unicode-bidi"]).toBe("isolate");
     // Its twin of the tablet size is the same one tabletMenus.ts uses.
     expect(TABLET_MIN_W - 0.02).toBe(759.98);
     expect(TABLET_MIN_H - 0.02).toBe(599.98);
