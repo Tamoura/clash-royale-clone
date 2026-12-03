@@ -45,6 +45,7 @@ import { giftArt } from "./giftLook";
 import { icon, type IconName } from "./icons";
 import { reducedMotion } from "./prefs";
 import { giftGuideShowing } from "./screens/chests";
+import { TABS } from "./tabNames";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -85,9 +86,10 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
     id: "2026-12-tabs-and-gifts",
     items: [
       {
+        // The picture is the new tab bar itself, with the four names.
         pic: "tabs",
         title: ["New tabs", "أقسام جديدة"],
-        line: ["Cards, Battle, Trail and Me. The Crown Pass is in Trail.", "البطاقات، قتال، الرحلة، أنا. تذكرة التاج في الرحلة."],
+        line: ["The Crown Pass is in Trail.", "تذكرة التاج في الرحلة."],
       },
       {
         pic: "gift",
@@ -216,14 +218,28 @@ export function homeSheetOpen(): boolean {
 
 // ---- The pictures ---------------------------------------------------------------
 
-function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement): HTMLElement {
+/** A picture drawn wide, across the row under its title (the tab bar, with its names). */
+export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs"]);
+
+function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement, tr: (en: string, ar: string) => string): HTMLElement {
   const box = document.createElement("span");
   box.className = `wn-pic wn-pic--${pic}`;
   box.setAttribute("aria-hidden", "true");
   if (pic === "tabs") {
-    // A little tab bar: the four tabs' own pictures, Battle lit.
-    const icons: IconName[] = ["cards", "sword", "flag", "profile"];
-    for (const ic of icons) box.insertAdjacentHTML("beforeend", `<i class="wn-tab${ic === "sword" ? " is-on" : ""}">${icon(ic)}</i>`);
+    // The new tab bar as the foot of the screen shows it: each tab's own
+    // picture and name, Battle lit (the same list the real bar is built from).
+    for (const [id, ic, en, ar] of TABS) {
+      const tab = document.createElement("i");
+      tab.className = "wn-tab" + (id === "battle" ? " is-on" : "");
+      tab.innerHTML = icon(ic);
+      const name = document.createElement("span");
+      name.textContent = tr(en, ar);
+      tab.appendChild(name);
+      box.appendChild(tab);
+    }
+  } else if (pic === "sparks") {
+    // The Sparks bar in its new mint, as a battle shows it: the spark and a filling bar.
+    box.innerHTML = `<i class="wn-sparkdrop">${icon("elixir")}</i><i class="wn-sparkbar"><i class="wn-sparkbar__fill"></i></i>`;
   } else if (pic === "grow") {
     box.innerHTML = `<i class="wn-card">${icon("cards")}</i><i class="wn-up">${icon("upgrade")}</i><i class="wn-coin">${icon("coin")}</i>`;
   } else if (pic === "gift") {
@@ -232,8 +248,8 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     // The card's own new picture: the camp tent.
     box.appendChild(portrait("tombstone", 80));
   } else {
-    // One of the game's icons, big: the Sparks drop, Party modes' flags, a tower.
-    const ic: IconName = pic === "sparks" ? "elixir" : pic === "party" ? "bunting" : "tower";
+    // One of the game's icons, big: Party modes' flags, a tower.
+    const ic: IconName = pic === "party" ? "bunting" : "tower";
     box.innerHTML = `<i class="wn-big">${icon(ic)}</i>`;
   }
   return box;
@@ -382,14 +398,17 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
     more.className = "wn-more";
     for (const item of items) {
       const li = document.createElement("li");
-      li.className = "wn-item" + (item.line ? "" : " wn-item--small");
+      const wide = WIDE_PICS.has(item.pic);
+      li.className = "wn-item" + (item.line ? "" : " wn-item--small") + (wide ? " wn-item--wide" : "");
       li.dataset.pic = item.pic;
-      li.appendChild(newsPic(item.pic, portrait));
+      const pic = newsPic(item.pic, portrait, tr);
+      if (!wide) li.appendChild(pic);
       const text = document.createElement("span");
       text.className = "wn-item__text";
       const b = document.createElement("b");
       b.textContent = tr(...item.title);
       text.appendChild(b);
+      if (wide) text.appendChild(pic); // under its title, across the row
       if (item.line) {
         const p = document.createElement("span");
         p.textContent = tr(...item.line);

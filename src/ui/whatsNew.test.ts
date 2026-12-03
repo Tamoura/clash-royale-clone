@@ -89,7 +89,14 @@ describe("What's new", () => {
     expect(s!.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic)).toEqual(["sparks", "camp", "party", "wardrobe"]);
     // Where things moved, gifts right away, one coin and no Shop.
     const text = textOf(s);
-    expect(text).toContain("Cards, Battle, Trail and Me.");
+    // The new tab bar is drawn with its four names (no longer a line of text),
+    // across the row under its title, Battle lit; the Sparks picture is the mint bar.
+    const item = (pic: string): FakeElement => s!.querySelectorAll(".wn-item").find((i) => i.dataset.pic === pic)!;
+    const tabsPic = item("tabs").querySelector(".wn-pic--tabs")!;
+    expect(tabsPic.querySelectorAll(".wn-tab").map((t) => t.textContent)).toEqual(["Cards", "Battle", "Trail", "Me"]);
+    expect(tabsPic.querySelectorAll(".wn-tab.is-on").map((t) => t.textContent)).toEqual(["Battle"]);
+    expect(item("tabs").classList.contains("wn-item--wide")).toBe(true);
+    expect(item("sparks").querySelector(".wn-pic--sparks")!.innerHTML).toContain("wn-sparkbar__fill");
     expect(text).toContain("The Crown Pass is in Trail.");
     expect(text).toContain("Just gold, no Shop");
     expect(text).toContain("You lost nothing.");

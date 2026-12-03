@@ -115,18 +115,60 @@
 }
 .wn-pic i { display: grid; place-items: center; font-style: normal; }
 .wn-pic .ui-icon { width: 100%; height: 100%; display: block; }
-/* The little tab bar: a screen with four tabs along its foot, Battle lit. */
+/* The new tab bar, drawn wide under its title: the four tabs' pictures
+   and names, as the foot of the screen shows them, Battle lit. */
+.wn-item--wide { grid-template-columns: minmax(0, 1fr); }
 .wn-pic--tabs {
-  align-items: flex-end;
-  gap: 2px;
+  width: 100%;
+  height: auto;
+  margin: 4px 0 2px;
+  align-items: stretch;
+  gap: 4px;
   padding: 4px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0 55%, #0f1c46 55%);
+  background: #0f1c46;
 }
-.wn-tab { flex: 1; height: 22px; border-radius: 5px; }
-.wn-tab .ui-icon { width: 12px; height: 12px; }
-.wn-tab.is-on { height: 26px; background: linear-gradient(180deg, #4a7de0, #1e3d8a); }
-:root[data-edition="arabic"] .wn-pic--tabs { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0 55%, #0b3a44 55%); }
+.wn-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 2px 3px;
+  border-radius: 8px;
+}
+.wn-pic .wn-tab .ui-icon { width: 22px; height: 22px; }
+.wn-tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.15;
+  color: var(--on-surface-dim, #c9d3e6);
+}
+.wn-tab.is-on { background: linear-gradient(180deg, #4a7de0, #1e3d8a); }
+.wn-tab.is-on span { color: #fff; }
+:root[data-edition="arabic"] .wn-pic--tabs { background: #0b3a44; }
 :root[data-edition="arabic"] .wn-tab.is-on { background: linear-gradient(180deg, #2ab8ae, #0e7c84); }
+/* The Sparks bar in its new mint: the spark over a filling bar. */
+.wn-pic--sparks { flex-direction: column; gap: 3px; }
+.wn-sparkdrop { width: 20px; height: 20px; }
+.wn-sparkbar {
+  width: 34px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid #0d1c4a;
+  border-radius: 5px;
+  background: #10142a;
+  overflow: hidden;
+}
+.wn-sparkbar__fill {
+  display: block;
+  width: 70%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--cr-elixir-light) 0%, var(--cr-elixir-mid) 40%, var(--cr-elixir-dark) 100%);
+}
 /* A card, an up arrow and a coin: grow a card with gold. */
 .wn-card { width: 26px; height: 30px; }
 .wn-up { width: 16px; height: 16px; }

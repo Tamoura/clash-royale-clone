@@ -9,6 +9,7 @@
  * mirrors on its own.
  */
 import type { AppCtx } from "../../app/ctx";
+import { TABS, type HomeTab } from "../tabNames";
 import { dateKey } from "../../game/daily";
 import { arenaIndexAt } from "../../meta/arenas";
 import { loadInbox } from "../../meta/inbox";
@@ -35,32 +36,16 @@ import { MOMENT_FEATURES, buildMoment, momentDue } from "../unlockMoments";
 import { ARABIC } from "../../render3d/theme";
 import { badge, confirm, screenHeader, sheet, toast, type ConfirmOpts, type SheetOpts } from "../components";
 import { fmtNum } from "../i18n";
-import { icon, type CrestIndex, type IconName } from "../icons";
+import { icon, type CrestIndex } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
 import "../styles/home.css";
 import "../styles/decks.css";
 
-/**
- * The four bottom tabs (S20). Their ids stay the code's own names ("events"
- * is the Trail tab, "profile" the Me tab); children read the labels.
- * There is no Shop: nothing is sold, and growing a card with gold lives in
- * that card's info.
- */
-export type HomeTab = "cards" | "battle" | "events" | "profile";
-
-/**
- * Bottom tabs in visual order (mirrored by dir=rtl in Arabic): Cards,
- * Battle (Home, with Play a friend), Trail (the Trophy Trail, the Crown
- * Pass and the events) and Me (you, your achievements, Settings).
- */
-export const TABS: ReadonlyArray<readonly [HomeTab, IconName, string, string]> = [
-  ["cards", "cards", "Cards", "البطاقات"],
-  ["battle", "sword", "Battle", "قتال"],
-  ["events", "flag", "Trail", "الرحلة"],
-  ["profile", "profile", "Me", "أنا"],
-];
+// The four bottom tabs (S20): their ids, pictures and names live in
+// ../tabNames.ts (the What's new sheet draws the same bar).
+export { TABS, type HomeTab } from "../tabNames";
 
 let homeTab: HomeTab = "battle";
 export const getHomeTab = (): HomeTab => homeTab;
