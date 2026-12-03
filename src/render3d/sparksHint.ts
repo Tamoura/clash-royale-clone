@@ -65,14 +65,36 @@ export const meets = (a: HintBox, b: HintBox): boolean => a.x0 < b.x1 && b.x0 < 
 
 /**
  * The first spot whose box (`boxAt(spot)`) meets none of the tower
- * numbers `plates`; the centre when every spot meets one.
+ * numbers `plates`; null when every spot meets one (a 320 px phone with
+ * the largest text, where no spot is free): the words then wait out of
+ * sight and the cheapest card's pulse and the full bar say it alone. It
+ * used to fall back to the middle, over your King's number.
  */
-export function pickHintSpot(boxAt: (spot: HintSpot) => HintBox, plates: readonly HintBox[]): HintSpot {
+export function pickHintSpot(boxAt: (spot: HintSpot) => HintBox, plates: readonly HintBox[]): HintSpot | null {
   for (const spot of HINT_SPOTS) {
     const box = boxAt(spot);
     if (!plates.some((p) => meets(box, p))) return spot;
   }
-  return "center";
+  return null;
+}
+
+/** A hint at the hand's end is never narrower than this (its two short lines still fit). */
+export const HINT_SIDE_MIN_W = 80;
+/** Kept between a hint at the hand's end and a tower number beside it (px). */
+export const HINT_PLATE_GAP = 4;
+
+/**
+ * How wide a hint at the hand's end may be so it stops short of the tower
+ * numbers it would reach across (its outer edge, `anchor`, stays put): the
+ * room up to the nearest one in its row, or null when none is in its way
+ * or the room left is under HINT_SIDE_MIN_W. Narrower, its words take
+ * another line; the Hud measures it again and checks it once more.
+ */
+export function sideRoom(box: HintBox, anchor: "left" | "right", plates: readonly HintBox[], gap = HINT_PLATE_GAP): number | null {
+  const inWay = plates.filter((p) => meets(box, p));
+  if (inWay.length === 0) return null;
+  const room = anchor === "left" ? Math.min(...inWay.map((p) => p.x0)) - gap - box.x0 : box.x1 - (Math.max(...inWay.map((p) => p.x1)) + gap);
+  return room >= HINT_SIDE_MIN_W ? room : null;
 }
 
 /** Counts the time at a full bar and says when to show the hint. */

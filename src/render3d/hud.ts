@@ -13,6 +13,7 @@ import { cardPortrait, kingPortrait } from "./cardportraits";
 import { on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
 import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
+import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import { rarityPips } from "../ui/rarityPips";
@@ -42,7 +43,7 @@ import {
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
-import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot, sparksHintParts, type HintBox } from "./sparksHint";
+import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot, sideRoom, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
@@ -650,7 +651,8 @@ export class Hud {
       if (!this.abilityBtn.hidden) this.showKingFace();
     });
     setPresentTimeScale(() => {
-      if (battleMenuPausing()) return 0;
+      // The battle menu and a battle help card (S30) pause a solo battle.
+      if (battleMenuPausing() || foeHelpPausing()) return 0;
       return this.revealAt > 0 && performance.now() < this.revealAt ? SLOW_MO : 1;
     });
     this.refreshLabels();
@@ -939,6 +941,7 @@ export class Hud {
         return box.offsetHeight;
       },
       ARABIC,
+      getPrefs().leftHanded,
     );
     box.style.width = `${Math.round(spot.width)}px`;
     box.classList.toggle("narrow", spot.width < INFO_NARROW_W);
@@ -1061,6 +1064,7 @@ export class Hud {
       return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
     };
     if (document.documentElement.dataset.layout === "wide") {
+      box.style.maxWidth = "";
       box.dataset.spot = "above";
       const r = box.getBoundingClientRect();
       if (r.height > 0 && r.top < INFO_EDGE) box.dataset.spot = "in";
@@ -1073,10 +1077,25 @@ export class Hud {
     const plates = Array.from(document.querySelectorAll("#tower-hp .tower-hp"))
       .map(rect)
       .filter((r) => r.x1 > r.x0 && r.y1 > r.y0);
-    box.dataset.spot = pickHintSpot((spot) => {
-      box.dataset.spot = spot;
-      return rect(box);
+    // At the hand's ends the words may narrow to stop short of a number beside
+    // them (a 320 px phone with large text); with no spot free they wait out of
+    // sight, and the cheapest card's pulse and the full bar say it alone.
+    const spot = pickHintSpot((at) => {
+      box.dataset.spot = at;
+      box.style.maxWidth = "";
+      let r = rect(box);
+      if (at !== "center") {
+        const anchor = (r.x0 + r.x1) / 2 < window.innerWidth / 2 ? "left" : "right";
+        const room = sideRoom(r, anchor, plates);
+        if (room !== null) {
+          box.style.maxWidth = `${Math.floor(room)}px`;
+          r = rect(box);
+        }
+      }
+      return r;
     }, plates);
+    if (spot === null) box.style.maxWidth = "";
+    box.dataset.spot = spot ?? "none";
   }
 
   private hideSparksHint(): void {

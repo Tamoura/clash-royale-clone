@@ -1,0 +1,177 @@
+/* ============================================================
+   Battle help (src/ui/foeCard.ts, S30): a small picture card that pauses
+   a solo battle: a new enemy ("New! Beat it with: ..."), an enemy held
+   still, or the once-ever King tip. It sits over the hand's tray (or by
+   the hand panel), never over the board; a light dim says "paused" and a
+   ring on the board shows which one. Script sets the card's spot and the
+   ring's.
+   ============================================================ */
+.foe-help {
+  position: fixed;
+  inset: 0;
+  /* Over the board and the HUD; under sheets and dialogs. */
+  z-index: 45;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.fc-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 20, 0.32);
+}
+.fc-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 0 2px rgba(13, 19, 34, 0.85), 0 0 14px rgba(246, 193, 78, 0.55);
+  pointer-events: none;
+  animation: fcRing 1.4s ease-in-out infinite;
+}
+.fc-ring[hidden] {
+  display: none;
+}
+@keyframes fcRing {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.08; }
+}
+/* Reduced motion: the ring stands still (the global rule would cut the
+   animation anyway; this says so on purpose). */
+.foe-help.still .fc-ring {
+  animation: none;
+}
+
+/* A tall tray under the card: its cards, Next, the chat bubble and KING
+   wait out of sight while the card is up, so none peeks out cut in half
+   at the card's edge (the battle is paused; they come back with it). */
+:root.foe-open[data-layout="tall"] #hud.v2 > * {
+  visibility: hidden;
+}
+
+/* Script sets its left, top and width (foeCardSpot); its height is its own. */
+.foe-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--r-md);
+  border: 2px solid var(--cr-gold-border);
+  background: rgba(13, 19, 34, 0.97);
+  box-shadow: var(--elev-2);
+  color: var(--on-surface);
+  text-align: start;
+}
+.fc-pic {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+.foe-card.narrow {
+  gap: 6px;
+  padding: 5px 6px;
+}
+.foe-card.narrow .fc-pic {
+  width: 48px;
+  height: 48px;
+}
+.foe-card.narrow .fc-ok {
+  min-width: 44px;
+  padding: 0 8px;
+}
+.fc-pic canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px var(--cr-gold-border);
+}
+.fc-pic.is-king {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #34457a 0%, #141d3a 72%);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.fc-pic.is-king .ui-icon {
+  width: 36px;
+  height: 36px;
+}
+/* "New!": a small ribbon over the picture's top corner. */
+.fc-new {
+  position: absolute;
+  top: -8px;
+  inset-inline-start: -6px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: #1f1303;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px #1f1303;
+}
+.fc-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fc-name {
+  font-size: var(--fs-md);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.fc-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+.fc-line.fc-tip {
+  display: block;
+  font-size: var(--fs-md);
+}
+.fc-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fc-counter canvas {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1.5px var(--cr-gold-border);
+}
+.fc-counter b {
+  color: var(--accent);
+}
+.fc-ok {
+  flex: none;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #ffd96b, #f0a823);
+  box-shadow: 0 3px 0 #9a5a0c, var(--elev-1);
+  color: #2a1602;
+  font-family: var(--cr-font);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: pointer;
+}
+.fc-ok:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}

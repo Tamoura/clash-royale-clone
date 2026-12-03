@@ -103,7 +103,7 @@ function clearOf(b: PxBox, obstacles: readonly PxBox[], minTop: number, p: numbe
  * clear of the `obstacles` (the scoreboard's chips) and of the screen's
  * top (`minTop`); else on the bar's row (nudged down off the screen's top
  * edge if it must), left of its shield, else right of its end. When none
- * is clear, left of the shield all the same.
+ * is clear: the fallback (fallbackPlate).
  */
 export function placeHpPlate(
   s: HpNumberSpot,
@@ -122,6 +122,42 @@ export function placeHpPlate(
   if (clearOf(left, obstacles, minTop)) return { box: left, side: "left" };
   const right: PxBox = { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + h };
   if (clearOf(right, obstacles, minTop)) return { box: right, side: "right" };
+  return fallbackPlate(s, obstacles, minTop, arabic, scale);
+}
+
+/**
+ * The plate's spot when no side of its bar is clear (a 320 px phone with
+ * the largest text: the far King's bar sits under the opponent's name chip
+ * and beside the clock). Left of the shield, moved down just off the chips
+ * it meets there, by at most one plate's height, when that clears them;
+ * else the same on the right; else left of the shield on the bar's row, as
+ * before. It used to stand on the row at once, touching the chip above.
+ */
+export function fallbackPlate(
+  s: HpNumberSpot,
+  obstacles: readonly PxBox[],
+  minTop = 0,
+  arabic: boolean = ARABIC,
+  scale = 1,
+): { box: PxBox; side: PlateSide } {
+  const w = hpPlateWidthPx(hpPlateLabel(s.value, arabic).length, arabic, scale);
+  const h = hpPlateHeightPx(scale);
+  const g = HP_PLATE_GAP_PX;
+  const y0 = Math.max(s.mid - h / 2, minTop + HP_PLATE_CLEAR_PX);
+  const left: PxBox = { x0: s.left - g - w, x1: s.left - g, y0, y1: y0 + h };
+  const right: PxBox = { x0: s.right + g, x1: s.right + g + w, y0, y1: y0 + h };
+  for (const [box, side] of [
+    [left, "left"],
+    [right, "right"],
+  ] as const) {
+    const p = HP_PLATE_CLEAR_PX;
+    const met = obstacles.filter((o) => box.x0 < o.x1 + p && box.x1 > o.x0 - p && box.y0 < o.y1 + p && box.y1 > o.y0 - p);
+    if (met.length === 0) continue;
+    const down = Math.max(...met.map((o) => o.y1 + p)) - box.y0;
+    if (down <= 0 || down > h) continue;
+    const moved: PxBox = { ...box, y0: box.y0 + down, y1: box.y1 + down };
+    if (clearOf(moved, obstacles, minTop)) return { box: moved, side };
+  }
   return { box: left, side: "left" };
 }
 
@@ -285,7 +321,10 @@ export class TowerHpLayer {
         // fallback a plate stood on with nothing clear, is kept until the
         // better one has been better for PLATE_SIDE_SETTLE_MS; a side that
         // was clear and is no longer is left at once.
-        const keep = plateOnSide(s, p.side, obstacles, 0, ARABIC, scale, PLATE_KEEP_SLACK_PX);
+        // A plate on the fallback keeps the fallback's own spot (moved off the chips) while it waits.
+        const keep = p.sideClear
+          ? plateOnSide(s, p.side, obstacles, 0, ARABIC, scale, PLATE_KEEP_SLACK_PX)
+          : { ...fallbackPlate(s, obstacles, 0, ARABIC, scale), clear: false };
         if (keep.clear || !p.sideClear) {
           if (p.wantSide !== best.side) {
             p.wantSide = best.side;

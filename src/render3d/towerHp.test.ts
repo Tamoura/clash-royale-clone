@@ -19,6 +19,7 @@ import {
   HP_SEGMENTS,
   PLATE_SIDE_SETTLE_MS,
   TowerHpLayer,
+  fallbackPlate,
   hpPlateHeightPx,
   hpPlateLabel,
   hpPlateWidthPx,
@@ -324,5 +325,48 @@ describe("bigger text in Settings", () => {
     expect(el.style.width).toBe(`${hpPlateWidthPx(4)}px`);
     expect(layer.placed(7)!.box).toEqual(small);
     expect(layer.label(7)).toBe(hpPlateLabel(4008));
+  });
+});
+
+describe("no side clear (a 320 px phone with the largest text): off the chip it would touch (round 5)", () => {
+  // Classic, 320 x 640, 130% text: the far King's bar under the opponent's name chip, beside the clock.
+  const scale = 1.3;
+  const s: HpNumberSpot = { id: 1, x: 160, top: 60, mid: 66.6, left: 126, right: 194, value: 4008 };
+  const banner: PxBox = { x0: 6, x1: 89, y0: 9, y1: 51 };
+  const clock: PxBox = { x0: 178, x1: 262, y0: 8, y1: 60 };
+
+  it("no side of its bar is clear", () => {
+    for (const side of ["above", "left", "right"] as const) expect(plateOnSide(s, side, [banner, clock], 0, false, scale).clear, side).toBe(false);
+  });
+
+  it("left of the shield, moved down just off the chip above it (it stood touching it)", () => {
+    const { box, side } = placeHpPlate(s, [banner, clock], 0, false, scale);
+    expect(side).toBe("left");
+    expect(box.y0).toBeCloseTo(banner.y1 + HP_PLATE_CLEAR_PX, 6);
+    expect(box.x1).toBeCloseTo(s.left - HP_PLATE_GAP_PX, 6);
+    // The fallback that touched it: the row's own spot.
+    const row = plateOnSide(s, "left", [banner, clock], 0, false, scale).box;
+    expect(row.y0).toBeCloseTo(banner.y1, 6);
+    expect(fallbackPlate(s, [banner, clock], 0, false, scale).box).toEqual(box);
+  });
+
+  it("never moves more than a plate's height; with nowhere clear it stands on the row as before", () => {
+    const tall: PxBox = { x0: 0, x1: 320, y0: 0, y1: 140 };
+    const { box, side } = placeHpPlate(s, [tall], 0, false, scale);
+    expect(side).toBe("left");
+    expect(box).toEqual(plateOnSide(s, "left", [tall], 0, false, scale).box);
+  });
+
+  it("the layer keeps the moved spot while a better side settles in", () => {
+    installFakeDom();
+    const parent = document.createElement("div");
+    const layer = new TowerHpLayer(parent);
+    layer.update([s], [banner, clock], scale, 0);
+    const moved = layer.placed(1)!.box;
+    expect(moved.y0).toBeCloseTo(banner.y1 + HP_PLATE_CLEAR_PX, 6);
+    // The clock goes (a shake, a layout change): above is clear now, but the plate waits PLATE_SIDE_SETTLE_MS on its moved spot.
+    layer.update([{ ...s, mid: 66.7 }], [banner], scale, 10);
+    expect(layer.placed(1)!.box.y0).toBeCloseTo(moved.y0, 0);
+    vi.unstubAllGlobals();
   });
 });

@@ -55,6 +55,9 @@ const HAND_PX = 58;
 interface View {
   key: string;
   holding: boolean;
+  /** How the glove shows this lesson (stepGesture), and whether its card is already picked. */
+  gesture: "tap" | "drag";
+  picked: boolean;
   /** Mask cut-outs: card/anchor rectangles and the target tile. */
   rects: DOMRect[];
   tile: { x: number; y: number; r: number } | null;
@@ -183,13 +186,17 @@ export function nudgeCopy(
   target: CardId | null,
   pressed: string | null,
   name: (id: CardId) => string,
+  picked = false,
 ): [string, string] | null {
   if (target) {
     const n = name(target);
     if (pressed === target) return null;
-    return pressed
-      ? [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم بطاقة ${n} المضيئة!`]
-      : [`Drag the glowing ${n} card onto the spot!`, `اسحب بطاقة ${n} المضيئة إلى البقعة المضيئة!`];
+    if (pressed) return [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم بطاقة ${n} المضيئة!`];
+    // Tap first (S30): the card, then the spot. With the card already
+    // picked, only the spot is left to tap.
+    return picked
+      ? ["Now tap the glowing spot!", "الآن اضغط على البقعة المضيئة!"]
+      : [`Tap the glowing ${n} card, then the spot!`, `اضغط على بطاقة ${n} المضيئة، ثم على البقعة!`];
   }
   if (step.anchor === "ability") {
     return pressed
@@ -268,11 +275,12 @@ export function pressNudge(
   pressed: string | null,
   now: number,
   name: (id: CardId) => string,
+  picked = false,
 ): { fresh: boolean; target: CardId | null } | null {
   const step = machine.current;
   if (!step) return null;
   const target = step.target?.(b)?.cardId ?? null;
-  const copy = nudgeCopy(step, target, pressed, name);
+  const copy = nudgeCopy(step, target, pressed, name, picked);
   if (!copy) return null;
   return { fresh: sayNudge(st, copy, now), target };
 }
@@ -547,12 +555,14 @@ function computeView(s: Session, b: BattleState, step: TutorialStep): View {
   let tile: View["tile"] = null;
   let card: DOMRect | null = null;
   let anchor: DOMRect | null = null;
+  let picked = false;
   if (target) {
     tile = tileOnScreen(s.ctx, target);
     const btn = canPlay(b, target.cardId) ? cardButton(target.cardId) : null;
     if (btn) {
       card = btn.getBoundingClientRect();
       rects.push(card);
+      picked = btn.classList.contains("selected");
     }
   } else if (step.anchor) {
     const a = anchorElement(step.anchor);
@@ -571,8 +581,9 @@ function computeView(s: Session, b: BattleState, step: TutorialStep): View {
     window.innerWidth,
     window.innerHeight,
     target?.cardId ?? "",
+    picked ? "picked" : "",
   ].join("|");
-  return { key, holding, rects, tile, card, cardId: target?.cardId ?? null, anchor };
+  return { key, holding, gesture: stepGesture(step), picked, rects, tile, card, cardId: target?.cardId ?? null, anchor };
 }
 
 function stopAnims(s: Session): void {
@@ -589,6 +600,53 @@ function handAt(x: number, y: number, scale = 1, down = false): string {
   return (
     `translate(${x}px, ${y}px) rotate(${down ? 180 : 0}deg) scale(${scale}) ` +
     `translate(${-HAND_TIP.x * k}px, ${-HAND_TIP.y * k}px)`
+  );
+}
+
+/**
+ * The tap-first lesson's glove (S30): it taps the card, hops over to the
+ * tile and taps it there. Once the card is picked, it only taps the tile.
+ * Under reduced motion it rests on the next thing to tap.
+ */
+function tapGlove(s: Session, card: DOMRect, tile: { x: number; y: number }, picked: boolean, still: boolean): void {
+  const from = { x: card.left + card.width / 2, y: card.top + card.height * 0.45 };
+  const to = { x: tile.x, y: tile.y };
+  if (still) {
+    const at = picked ? to : from;
+    s.hand.style.transform = handAt(at.x, at.y);
+    s.hand.style.opacity = "1";
+    return;
+  }
+  if (picked) {
+    s.anims.push(
+      s.hand.animate(
+        [
+          { transform: handAt(to.x, to.y - 14, 1), opacity: 1 },
+          { transform: handAt(to.x, to.y, 0.86), opacity: 1, offset: 0.45 },
+          { transform: handAt(to.x, to.y - 14, 1), opacity: 1 },
+        ],
+        { duration: 1100, iterations: Infinity, easing: "ease-in-out" },
+      ),
+    );
+    return;
+  }
+  // Tap, lift and hop (a lifted glove is a little bigger), tap again.
+  const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 40 };
+  s.anims.push(
+    s.hand.animate(
+      [
+        { transform: handAt(from.x, from.y - 14, 1), opacity: 0, offset: 0 },
+        { transform: handAt(from.x, from.y - 14, 1), opacity: 1, offset: 0.08 },
+        { transform: handAt(from.x, from.y, 0.86), opacity: 1, offset: 0.18 },
+        { transform: handAt(from.x, from.y - 14, 1), opacity: 1, offset: 0.28 },
+        { transform: handAt(mid.x, mid.y, 1.12), opacity: 1, offset: 0.46 },
+        { transform: handAt(to.x, to.y - 14, 1), opacity: 1, offset: 0.62 },
+        { transform: handAt(to.x, to.y, 0.86), opacity: 1, offset: 0.72 },
+        { transform: handAt(to.x, to.y - 14, 1), opacity: 1, offset: 0.84 },
+        { transform: handAt(to.x, to.y - 14, 1), opacity: 0, offset: 1 },
+      ],
+      { duration: 2600, iterations: Infinity, easing: "ease-in-out" },
+    ),
   );
 }
 
@@ -641,7 +699,9 @@ function drawView(s: Session, v: View): void {
   s.ghost.hidden = true;
   s.hand.hidden = !(v.card || v.anchor);
   const still = reducedMotion();
-  if (v.card && v.tile) {
+  if (v.card && v.tile && v.gesture === "tap") {
+    tapGlove(s, v.card, v.tile, v.picked, still);
+  } else if (v.card && v.tile) {
     const from = { x: v.card.left + v.card.width / 2, y: v.card.top + v.card.height * 0.45 };
     const to = { x: v.tile.x, y: v.tile.y };
     const art = v.cardId ? cardButton(v.cardId)?.querySelector("canvas") : null;
@@ -710,14 +770,39 @@ function drawView(s: Session, v: View): void {
  * calls the resource Sparks (elixir in the sim).
  */
 const STEP_TEXT: Readonly<Record<string, [string, string]>> = {
-  deploy: ["Drag the Knight onto the glowing tile!", "اسحب الفارس إلى المربع المضيء!"],
-  defend: ["Something big is coming! Drop the Musketeer here.", "شيء ضخم قادم! ضع الإنكشاري هنا."],
+  // Tap first (S30): tapping is easy at every age, dragging is not. The
+  // first lesson teaches tap the card, then tap the tile; dragging still
+  // works and the next lesson says so (STEP_HINT).
+  deploy: ["Tap the Knight, then tap the glowing tile!", "اضغط على الفارس، ثم على المربع المضيء!"],
+  defend: ["Something big is coming! Put the Musketeer here.", "شيء ضخم قادم! ضع الإنكشاري هنا."],
   elixir: ["These are your sparks. Every card costs some.", "هذه شراراتك. كل بطاقة تكلّف بعضها."],
   spell: ["Throw your Fireball on the bunch of enemies!", "ألقِ قذيفة نفط على الأعداء المتجمّعين!"],
   push: ["Send the Giant over the bridge to attack!", "أرسل فيل الحرب عبر الجسر لتهاجم!"],
   king: ["Their King woke up! Tap your King power now.", "استيقظ ملكهم! اضغط قوة ملكك الآن."],
   win: ["Now bring down the King tower to win!", "أنهِ المعركة: أسقط برج الملك لتفوز!"],
 };
+
+/**
+ * A small second line under a lesson's own, while its card is to be played:
+ * the Musketeer lesson, right after the tap-first Knight lesson, says that
+ * dragging works too.
+ */
+const STEP_HINT: Readonly<Record<string, [string, string]>> = {
+  defend: ["You can drag the card there too.", "يمكنك أيضًا سحب البطاقة إلى هناك."],
+};
+
+/** A lesson's small second line ([English, Arabic]), or null. */
+export function stepHint(step: Pick<TutorialStep, "id">): [string, string] | null {
+  return STEP_HINT[step.id] ?? null;
+}
+
+/**
+ * How the glove shows a card lesson: "tap" taps the card, then hops to the
+ * tile and taps it (the first lesson, S30); "drag" drags the card there.
+ */
+export function stepGesture(step: Pick<TutorialStep, "id">): "tap" | "drag" {
+  return step.id === "deploy" ? "tap" : "drag";
+}
 
 /** Free-play lines between lessons (the sim's idleText), as the screen shows them. */
 const IDLE_TEXT: Readonly<Record<string, [string, string]>> = {
@@ -806,14 +891,16 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   const index = typeof s.machine.step === "number" ? s.machine.step : TUTORIAL_STEP_COUNT;
   // Free-play steps dock the bubble low so the enemy towers stay in view (coachPlace).
   const placement = coachDock(step, b, holding, tap);
-  const key = `${en}|${tap}|${index}|${placement}`;
+  // The lesson's small second line, while its card is to be played (not over a nudge).
+  const hint = !nudging && holding && step.target?.(b) ? stepHint(step) : null;
+  const key = `${en}|${tap}|${index}|${placement}|${hint ? hint[0] : ""}`;
   if (key === s.textKey) return;
   s.textKey = key;
   s.coachText.textContent = tr(en, ar);
   s.coach.classList.toggle("nudge", nudging);
   // A callout continues with a big Next button (a tap anywhere still works).
-  s.coachHint.textContent = "";
-  s.coachHint.hidden = true;
+  s.coachHint.textContent = hint ? tr(...hint) : "";
+  s.coachHint.hidden = hint === null;
   s.coach.dataset.place = placement;
   s.dots.querySelectorAll("i").forEach((d, i) => {
     d.className = i < index ? "done" : i === index ? "now" : "";
@@ -943,7 +1030,9 @@ function nudge(s: Session, b: BattleState, ev: PointerEvent): void {
     rect: n.getBoundingClientRect(),
   }));
   const pressed = cardAt(cards, ev.clientX, ev.clientY);
-  const r = pressNudge(s.nudge, s.machine, b, pressed, performance.now(), cardDisplayName);
+  const target = s.machine.current?.target?.(b)?.cardId ?? null;
+  const picked = target !== null && cardButton(target)?.classList.contains("selected") === true;
+  const r = pressNudge(s.nudge, s.machine, b, pressed, performance.now(), cardDisplayName, picked);
   if (!r) return;
   s.nudge.pointer = ev.pointerId;
   s.nudge.lost = false;

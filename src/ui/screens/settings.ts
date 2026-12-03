@@ -81,7 +81,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -257,14 +257,25 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   }
   // The "Sparks full! Play a card!" hint in the first battles (on by default).
   feel.appendChild(switchRow("elixir", tr("Sparks full hint", "تلميح امتلاء الشرارات"), "sparksHint"));
-  // A hand card's info in battle when a mouse rests on it or a finger holds it (on by default).
-  // Under it, how to get one: the hold is on purpose (0.8 s), so a child may not find it alone.
+  // Card info in battle (on by default): a hand card's when a mouse rests on it or a finger
+  // holds it, an enemy's when it is held (a solo battle pauses for it), and a new enemy's
+  // picture card (ui/foeCard.ts). Under it, how to get one: the hold is on purpose (0.8 s),
+  // so a child may not find it alone.
   feel.appendChild(
     switchRow(
       "info",
       tr("Card tips", "تلميحات البطاقات"),
       "cardTips",
-      tr("Hold a card, or rest the mouse there.", "اضغط مطولًا على بطاقة، أو أبقِ الفأرة فوقها."),
+      tr("Hold a card or an enemy. Or rest the mouse on a card.", "اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة."),
+    ),
+  );
+  // Left-handed (S66, off by default): the battle tray's mirror, KING under the left thumb.
+  feel.appendChild(
+    switchRow(
+      "hand",
+      tr("Left-handed", "اللعب باليد اليسرى"),
+      "leftHanded",
+      tr("KING moves to the left side.", "ينتقل زر الملك إلى اليسار."),
     ),
   );
   feel.appendChild(

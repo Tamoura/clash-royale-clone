@@ -269,6 +269,42 @@ describe("a phone's tray: beside the card, never on the board", () => {
   });
 });
 
+describe("left-handed (S66): the mirrored tray's box is the mirror image", () => {
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [820, 1180],
+  ] as const) {
+    it(`${w} x ${h}: every card, both editions, the same box on the other side`, () => {
+      const { tray, cards } = tallTray(w, h);
+      // The mirrored tray (KING at the left end, Next and the chat bubble at the right) is
+      // the same boxes flipped: hud.css swaps the side column and KING's columns.
+      const flip = (b: Box): Box => ({ left: w - b.right, right: w - b.left, top: b.top, bottom: b.bottom });
+      for (const scale of [1, 1.3]) {
+        for (const arabic of [false, true]) {
+          const height = (bw: number, flow: InfoFlow): number => boxHeight(longestLines(bw, scale, arabic, flow), scale, arabic, flow);
+          for (const card of cards) {
+            const a = cardInfoSpot("tall", tray, card, { w, h }, height, arabic, false);
+            const b = cardInfoSpot("tall", flip(tray), flip(card), { w, h }, height, arabic, true);
+            expect(b.width).toBeCloseTo(a.width, 6);
+            expect(b.left).toBeCloseTo(w - (a.left + a.width), 6);
+            expect(b.top).toBeCloseTo(a.top, 6);
+            expect([b.where, b.flow]).toEqual([a.where, a.flow]);
+          }
+        }
+      }
+    });
+  }
+
+  it("a tie flips with the mirror, in both reading directions", () => {
+    const tray = { left: 0, right: 400, top: 700, bottom: 820 };
+    const card = { left: 170, right: 230, top: 730, bottom: 810 };
+    const at = (rtl: boolean, mirror: boolean): number => cardInfoSpot("tall", tray, card, { w: 400, h: 820 }, () => 60, rtl, mirror).left;
+    expect(at(false, true)).toBeLessThan(card.left);
+    expect(at(true, true)).toBeGreaterThan(card.left);
+  });
+});
+
 describe("the wide hand panel: by the panel, never beside it over the lanes", () => {
   for (const [w, h] of [
     [1440, 900],

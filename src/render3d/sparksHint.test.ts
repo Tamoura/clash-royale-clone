@@ -13,6 +13,9 @@ import {
   SparksHintClock,
   cheapestPlayable,
   pickHintSpot,
+  sideRoom,
+  HINT_PLATE_GAP,
+  HINT_SIDE_MIN_W,
   sparksHintParts,
   sparksHintText,
   type HintBox,
@@ -125,9 +128,27 @@ describe("where the hint sits", () => {
     expect(pickHintSpot((s) => spots[s], [...plates, { x0: 10, y0: 520, x1: 40, y1: 540 }])).toBe("end");
   });
 
-  it("stays in the middle when every spot meets a number", () => {
+  // Changed on purpose (round 5): the middle covered your King's number on a
+  // 320 px phone with the largest text (Golden Age); now no spot at all.
+  it("finds no spot when every spot meets a number (the words then wait; the card's pulse says it)", () => {
     const everywhere: HintBox = { x0: 0, y0: 500, x1: 320, y1: 520 };
-    expect(pickHintSpot((s) => spots[s], [everywhere])).toBe("center");
+    expect(pickHintSpot((s) => spots[s], [everywhere])).toBeNull();
+    const css = (readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(/#hud\.v2 \.sparks-hint\[data-spot="none"\] \{([^}]*)\}/.exec(css)?.[1]).toMatch(/visibility: hidden/);
+  });
+
+  it("at the hand's end, narrows to stop short of the number beside it (its outer edge stays put)", () => {
+    // Golden Age, 320 x 640, 130% text: the left end's box reached 2 px onto your King's number.
+    const king: HintBox = { x0: 126, y0: 487, x1: 194, y1: 518 };
+    const princess: HintBox = { x0: 40, y0: 434, x1: 108, y1: 465 };
+    const start: HintBox = { x0: 8, y0: 479, x1: 128, y1: 529 };
+    expect(sideRoom(start, "left", [king, princess])).toBe(126 - HINT_PLATE_GAP - 8);
+    const end: HintBox = { x0: 192, y0: 479, x1: 312, y1: 529 };
+    expect(sideRoom(end, "right", [king])).toBe(312 - (194 + HINT_PLATE_GAP));
+    // Nothing in the way: no limit. Too little room: no use narrowing.
+    expect(sideRoom(start, "left", [princess])).toBeNull();
+    expect(sideRoom({ x0: 8, y0: 479, x1: 128, y1: 529 }, "left", [{ x0: 60, y0: 487, x1: 120, y1: 518 }])).toBeNull();
+    expect(HINT_SIDE_MIN_W).toBeGreaterThanOrEqual(80);
   });
 
   it("at the hand's end says only what to do, and still reads out why", () => {
@@ -312,6 +333,60 @@ describe("the hint on the battle screen", () => {
     const why = rule(':root[data-layout="wide"] #hud.v2 .sparks-hint[data-spot="in"] .sh-why');
     expect(why).toMatch(/clip-path: inset\(50%\)/);
     expect(why).not.toMatch(/display: none/);
+  });
+
+  describe("a 320 px phone with the largest text (round 5): never over a tower number", () => {
+    type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number; x: number; y: number };
+    const at = (x0: number, y0: number, x1: number, y1: number): Rect => ({ left: x0, top: y0, right: x1, bottom: y1, width: x1 - x0, height: y1 - y0, x: x0, y: y0 });
+    /** Golden Age, 320 x 640, 130% text: the tower numbers and where the hint's box lands at each spot. */
+    function phone(kingPlate: Rect): { s: ReturnType<typeof screen>; hint: { dataset: Record<string, string>; style: Record<string, string> } } {
+      doc.documentElement.dataset.layout = "tall";
+      vi.stubGlobal("innerWidth", 320);
+      const layer = doc.createElement("div");
+      layer.id = "tower-hp";
+      doc.body.appendChild(layer);
+      for (const r of [at(40, 434, 108, 465), at(213, 434, 281, 465), kingPlate]) {
+        const p = doc.createElement("div");
+        p.className = "tower-hp";
+        (p as unknown as { getBoundingClientRect: () => Rect }).getBoundingClientRect = () => r;
+        layer.appendChild(p);
+      }
+      const s = screen(true);
+      const hint = doc.querySelector(".sparks-hint")!;
+      // Measured in the browser: the middle spans the hand; an end is 120 px wide, two lines
+      // (50 px), and three lines (75 px) when narrowed under about 100 px.
+      (hint as unknown as { getBoundingClientRect: () => Rect }).getBoundingClientRect = () => {
+        const max = parseFloat(hint.style.maxWidth || "") || 120;
+        const w = Math.min(120, max);
+        const h = w < 100 ? 75 : 50;
+        if (hint.dataset.spot === "start") return at(8, 529 - h, 8 + w, 529);
+        if (hint.dataset.spot === "end") return at(312 - w, 529 - h, 312, 529);
+        return at(14, 491, 306, 532);
+      };
+      return { s, hint: hint as never };
+    }
+
+    it("at the hand's end, narrowed to stop short of your King's number (it reached 2 px onto it)", () => {
+      const { s, hint } = phone(at(126, 487, 194, 518));
+      const b = createBattle();
+      b.time = 5;
+      sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+      expect(s.hint().shown).toBe(true);
+      expect(hint.dataset.spot).toBe("start");
+      expect(hint.style.maxWidth).toBe(`${126 - HINT_PLATE_GAP - 8}px`);
+    });
+
+    it("no spot free of a number: the words wait out of sight (the middle covered your King's number)", () => {
+      // A wider King's number leaves no room at either end.
+      const { s, hint } = phone(at(60, 470, 260, 530));
+      const b = createBattle();
+      b.time = 5;
+      sitFull(s.hud, b, SPARKS_HINT_AFTER + 0.5);
+      expect(hint.dataset.spot).toBe("none");
+      expect(hint.style.maxWidth).toBe("");
+      // The cheapest card still breathes.
+      expect(doc.querySelectorAll("button.card.spark-nudge")).toHaveLength(1);
+    });
   });
 
   describe("beside the hand tray's Next card and chat bubble (round 4's hand tray)", () => {

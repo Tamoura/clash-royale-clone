@@ -59,6 +59,8 @@ describe("prefs", () => {
       haptics: true,
       sparksHint: true,
       cardTips: true,
+      // Added on purpose (S66): the Left-handed switch, off by default.
+      leftHanded: false,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
@@ -91,6 +93,22 @@ describe("prefs", () => {
     // An older settings blob (no switch yet) and junk both read as on.
     expect(b.sanitizePrefs({ muted: true }).cardTips).toBe(true);
     expect(b.sanitizePrefs({ cardTips: "no" }).cardTips).toBe(true);
+  });
+
+  it("keeps the 'Left-handed' switch in the settings blob, off unless turned on, and marks :root for the tray's mirror", async () => {
+    const store = memoryStorage();
+    const root = { dataset: {} as Record<string, string>, style: { setProperty: () => {} } };
+    vi.stubGlobal("document", { documentElement: root });
+    const a = await fresh(store);
+    expect(a.getPrefs().leftHanded).toBe(false);
+    expect(root.dataset.hand).toBe("right");
+    a.setPrefs({ leftHanded: true });
+    expect(root.dataset.hand).toBe("left");
+    const b = await fresh(store);
+    expect(b.getPrefs().leftHanded).toBe(true);
+    // An older settings blob (no switch yet) and junk both read as off.
+    expect(b.sanitizePrefs({ muted: true }).leftHanded).toBe(false);
+    expect(b.sanitizePrefs({ leftHanded: "yes" }).leftHanded).toBe(false);
   });
 
   it("round-trips through storage", async () => {
