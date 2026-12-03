@@ -49,6 +49,11 @@ export interface AppCtx {
   startDraft(mine: CardId[], bot: CardId[]): void;
   startChallenge(ch: Challenge): void;
   startReplay(): void;
+  /**
+   * A warm-up match (the Welcome back sheet, S37): the saved deck against
+   * the gentlest bot (Warm-up), level cards, no trophies and no gift.
+   */
+  startWarmUp(): void;
 
   // ---- Screens
   openHome(): void;

@@ -182,6 +182,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-gfx-memory", cls: D, shape: "json", note: "graphics level this device settled on (auto graphics)" },
   { key: "cr-clone-gfx-note-seen", cls: D, shape: "text", note: "graphics note shown (auto graphics)" },
   { key: "cr-clone-offline-ready-seen", cls: D, shape: "text", note: "'ready to play offline' note shown (offline boot)" },
+  // ---- Round 6: What's new and Welcome back (S37), this tablet only
+  { key: "cr-clone-news-seen", cls: D, shape: "text", note: "the newest What's new sheet shown on this tablet (ui/whatsNew.ts): a one-time notice about this device" },
+  {
+    key: "cr-clone-last-played",
+    cls: D,
+    shape: "json",
+    note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

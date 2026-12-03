@@ -88,6 +88,7 @@ import { seasonName } from "./ui/screens/pass";
 import { loadQuests } from "./meta/quests";
 import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
+import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import {
@@ -671,6 +672,10 @@ function restart(): void {
     startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, draftBotName());
     return;
   }
+  if (battleKind === "warmup") {
+    startWarmUp();
+    return;
+  }
   startLadder();
 }
 
@@ -827,12 +832,16 @@ function startReplay(): void {
   announceMatchStart();
 }
 
-/** Solo battle with explicit decks; never moves trophies/chests. */
+/**
+ * Solo battle with explicit decks; never moves trophies/chests. `tier`: the
+ * bot's level (the warm-up's gentlest one), else the player's own.
+ */
 function startSpecialBattle(
   kind: BattleKind,
   mine: CardId[],
   theirs: CardId[],
   opponentName: string,
+  tier?: Tier,
 ): void {
   battleKind = kind;
   clearOnline();
@@ -849,7 +858,7 @@ function startSpecialBattle(
   );
   recording = null;
   replaying = false;
-  bot = createBot(Date.now() & 0xffff, tierProfile(currentTier()));
+  bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
   hud.setReward(null);
   hud.setOpponentName(opponentName);
@@ -872,6 +881,16 @@ function startChallenge(ch: Challenge): void {
   // The goal is the clock: "SURVIVE 0:45" and a goal card (the tutorial's
   // endless surviveFor keeps the normal clock).
   hud.setClockGoal(battle, challengeClock(ch.surviveFor));
+}
+
+/**
+ * The Welcome back sheet's warm-up match (S37): the saved deck against the
+ * gentlest bot ("Warm-up"), level cards as in every special battle, no
+ * trophies, no gift, nothing recorded for "Last battle".
+ */
+function startWarmUp(): void {
+  activeChallenge = null;
+  startSpecialBattle("warmup", meta.playerDeck.slice(), botDeck(pickArchetype()), tr("Warm-up Bot", "روبوت الإحماء"), "practice");
 }
 
 function startDaily(): void {
@@ -1052,6 +1071,7 @@ const ctx: AppCtx = {
     }),
   startChallenge: (ch) => afterCastGate(() => startChallenge(ch)),
   startReplay: () => afterCastGate(startReplay),
+  startWarmUp: () => afterCastGate(startWarmUp),
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
@@ -1084,6 +1104,8 @@ const ctx: AppCtx = {
 };
 // Reward loop (gifts, Trophy Trail, Crown Pass): hooks and Home slots.
 registerRewards(ctx);
+// What's new and Welcome back (S37): before the New cards sheet, which waits for them.
+registerHomeSheet(ctx);
 registerNewCards(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
@@ -1161,6 +1183,9 @@ function legacyPlayed(): boolean {
 // any trophies) keep their level.
 ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
+// What's new is for children who knew the game before this update: a
+// player whose guided battle is still ahead counts it as seen (S37).
+settleNewsAtBoot(localStorage, tutorialDone());
 // A first-time player (edition picked) learns in the guided battle first.
 if (EDITION_CHOSEN && !tutorialDone()) {
   startTutorial(ctx); // the guided battle comes first, even for a ?join= link
