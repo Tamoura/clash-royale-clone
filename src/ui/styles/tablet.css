@@ -171,6 +171,12 @@
 
   /* ── Sheets (card info, settings, battle setup) ── */
   .v2-sheet .ui-sheet__panel { width: min(100vw, 640px); }
+
+  /* ── The Champion Studio ──
+     Its choices column (300 px beside the preview, style.css) grows with
+     the menu text step, so the picture cards keep whole words: at the
+     step "Surprise" no longer breaks inside the word. */
+  .v2-studio .studio-controls { max-width: calc(300px * var(--text-scale-menu)); }
 }
 
 /* On its side the screen is short: the deck's column is the narrower,

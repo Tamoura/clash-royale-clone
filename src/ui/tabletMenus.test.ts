@@ -234,6 +234,13 @@ describe("the layout", () => {
     expect(decls(side, ".home-shell").background).toMatch(/^radial-gradient\( ?ellipse \d+vh \d+vh at 50% \d+vh, transparent/);
   });
 
+  it("the Studio's choices column grows with the menu text, so its picture cards keep whole words", () => {
+    // The phone rule (style.css) caps the column beside the preview; the tablet scales that cap.
+    const phone = decls(noComments(raw("./style.css")), ".studio-controls")["max-width"];
+    expect(phone).toBe("300px");
+    expect(decls(main, ".v2-studio .studio-controls")["max-width"]).toBe(`calc(${phone} * var(--text-scale-menu))`);
+  });
+
   it("is the last stylesheet the game loads, so it wins over the phone rules", () => {
     const main = raw("../main.ts") as string;
     const imports = [...main.matchAll(/^import\s+(?:[^;]*?from\s+)?"([^"]+)";/gm)].map((m) => m[1]);
