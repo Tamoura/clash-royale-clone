@@ -182,7 +182,8 @@ describe("plain words", () => {
 
   it("English numbers have a thousands separator too", () => {
     // Every English line that puts a raw ${number} before a counted word.
-    const raw = /tr\(\s*`[^`]*\$\{(?!fmtNum|fmtTime|en\(|formatNum)[^}]*\}\s*(trophies|gold|gems|shards|HP|damage|wins|cards|sparks)\b/;
+    // Read over the whole file, so a tr( whose words start on the next line is seen too.
+    const raw = /tr\(\s*`[^`]*\$\{(?!fmtNum|fmtTime|en\(|formatNum)[^}]*\}\s*(trophies|gold|gems|shards|HP|damage|wins|cards|sparks)\b/g;
     const files: string[] = [];
     const walk = (dir: URL): void => {
       for (const name of readdirSync(dir) as string[]) {
@@ -197,11 +198,14 @@ describe("plain words", () => {
     files.push(new URL("../render/cardinfo.ts", import.meta.url).pathname, new URL("../render3d/hudModel.ts", import.meta.url).pathname);
     const bad: string[] = [];
     for (const f of files) {
-      (readFileSync(f, "utf8") as string).split("\n").forEach((line, i) => {
-        if (raw.test(line)) bad.push(`${f.split("/src/")[1]}:${i + 1}`);
-      });
+      const text = readFileSync(f, "utf8") as string;
+      for (const m of text.matchAll(raw)) bad.push(`${f.split("/src/")[1]}:${text.slice(0, m.index).split("\n").length}`);
     }
     expect(bad).toEqual([]);
+    // The scan sees a tr( split over lines (the season card's "best 3,200 trophies" is one).
+    const split = "tr(\n      `${seasonName(item.key)}: best ${item.best} trophies`,";
+    expect([...split.matchAll(raw)].length).toBe(1);
+    expect(source("../meta/rewardsWire.ts")).toContain("best ${fmtNum(item.best)} trophies");
   });
 
   it("'best 3,200 trophies', '1,000 gold': English groups thousands", async () => {

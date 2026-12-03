@@ -253,11 +253,11 @@ export function tiebreakInfo(state: BattleState, side: Side): { mine: number; th
 /** "Crowns tied: your weakest tower had N HP, theirs had M" (a draw reads the same). */
 export function tiebreakText(t: { mine: number; theirs: number }): string {
   // A tower on 0.3 HP is still standing: round up, never show 0.
-  const n = fmtNum(Math.max(1, Math.ceil(t.mine)));
-  const m = fmtNum(Math.max(1, Math.ceil(t.theirs)));
+  const n = Math.max(1, Math.ceil(t.mine));
+  const m = Math.max(1, Math.ceil(t.theirs));
   return tr(
-    `Crowns tied: your weakest tower had ${n} HP, theirs had ${m}`,
-    `تعادل في التيجان: أضعف أبراجك كان فيه ${n} نقطة صحة، وأضعف أبراجهم ${m}`,
+    `Crowns tied: your weakest tower had ${fmtNum(n)} HP, theirs had ${fmtNum(m)}`,
+    `تعادل في التيجان: أضعف أبراجك كان فيه ${fmtNum(n)} نقطة صحة، وأضعف أبراجهم ${fmtNum(m)}`,
   );
 }
 
