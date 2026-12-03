@@ -247,11 +247,14 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
 /** One tap: the saved deck and setup straight into a bot match (battleSetup.ts startSetupBattle). */
 const startBattle = startSetupBattle;
 
-function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
+export function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;
-  // On a tablet: Battle, Play a friend, the setup and the quests in one
-  // column, the gifts saved for later and the next card beside them. On a
-  // phone one column in that order, so the quests show without scrolling.
+  // On a tablet: Battle, Play a friend, the setup and any payout waiting
+  // (the Season over card) in one column; the quests at the top of the
+  // other, with the gifts saved for later and the next card under them, so
+  // all three quests show on a tablet on its side, whatever waits beside
+  // Battle. On a phone one column in the same order (a, then b): Battle,
+  // the setup, the quests, the gifts, the next card.
   const { a, b } = splitColumns(panel, "battle");
   const play = document.createElement("div");
   play.className = "home-play-row";
@@ -266,7 +269,7 @@ function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   a.appendChild(setupChipRow(ctx, redraw));
 
   fillSlot("battle-top", a);
-  a.appendChild(questBoard(ctx, redraw));
+  b.appendChild(questBoard(ctx, redraw));
   // The gifts saved for later (none: nothing shows) and the next card on
   // the trail: two self-contained pieces (ui/screens/chests.ts). The shelf's
   // "See all" opens the Gifts screen.
