@@ -358,17 +358,13 @@
 }
 .v2-setup-more .ui-icon { width: 22px; height: 22px; }
 .v2-setup-more { position: relative; }
-.v2-setup-more.has-new::after {
-  content: "";
+/* New setup options: the word NEW (never a red dot, which on Home means
+   something to collect). */
+.v2-setup-more .v2-new {
   position: absolute;
-  top: -1px;
-  inset-inline-end: -1px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: var(--danger);
-  animation: v2Bob 1.6s ease-in-out infinite;
+  top: -9px;
+  inset-inline-end: -12px;
+  pointer-events: none;
 }
 .v2-setup-holder { width: 100%; }
 

@@ -303,12 +303,36 @@ describe("Normal, and setup chips that say what they are", () => {
     expect(row.innerHTML).toContain("King: Royal Rally");
     expect(row.innerHTML).toMatch(/^<span class="v2-setup-chips">/);
     expect(row.innerHTML).not.toContain("is-icon");
+    // Nothing new here: the sliders button carries no NEW pill.
+    expect(row.querySelector(".v2-setup-more")!.querySelector(".v2-new")).toBeNull();
     await boot("arabic");
     const setupAr = await import("./screens/battleSetup");
     const { towerTroopName } = await import("../render/towerTroopText");
     const { tr: trAr } = await import("./i18n");
     expect(setupAr.towerChipLabel(ctxAt(trAr), "princess")).toBe(`البرج: ${towerTroopName("princess")}`);
     expect(setupAr.kingChipLabel(ctxAt(trAr), "rally")).toMatch(/^الملك: /);
+  });
+});
+
+describe("new setup options say NEW in words (S20: a red dot means something to collect)", () => {
+  it("the sliders button carries a NEW pill, never a dot", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      // A record with nothing seen yet: every setup option unlocked here is new.
+      const { tr } = await boot(edition, { "cr-clone-seen-unlocks": JSON.stringify({ toasted: [], seen: [] }) });
+      const setup = await import("./screens/battleSetup");
+      const frame = await import("./screens/frame");
+      const ctx = ctxAt(tr, 99_999);
+      expect(frame.isFeatureNew(ctx, "abilities")).toBe(true);
+      const row = setup.setupChipRow(ctx, () => {}) as unknown as FakeElement;
+      const more = row.querySelector(".v2-setup-more")!;
+      const pill = more.querySelector(".v2-new")!;
+      expect(pill).not.toBeNull();
+      expect(pill.textContent).toBe(edition === "normal" ? "NEW" : "جديد");
+      expect(row.getAttribute("aria-description")).toBe(edition === "normal" ? "New options unlocked" : "خيارات جديدة مفتوحة");
+    }
+    const css = (readFileSync(new URL("./styles/home.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/\.v2-setup-more\.has-new::after/);
+    expect(css).toMatch(/\.v2-setup-more \.v2-new \{/);
   });
 });
 
