@@ -34,11 +34,20 @@ export function loadInbox(): InboxItem[] {
     : [];
 }
 
+/**
+ * Add a payout. Its gifts are already on the shelf and its pass tiers
+ * already forgotten by the pass, so it is never dropped: an id already
+ * waiting (the same month rolled over twice after the tablet's clock was
+ * changed, with the first card not yet collected) gets a fresh one
+ * ("season-2026-12-2").
+ */
 export function pushInbox(item: InboxItem): void {
   const raw = readJson<unknown>(INBOX_KEY, []);
   const items = Array.isArray(raw) ? raw : [];
-  if (items.some((i) => i && typeof i === "object" && (i as InboxItem).id === item.id)) return;
-  writeJson(INBOX_KEY, [...items, item]);
+  const taken = new Set(items.map((i) => (i && typeof i === "object" ? (i as InboxItem).id : null)));
+  let id = item.id;
+  for (let n = 2; taken.has(id); n++) id = `${item.id}-${n}`;
+  writeJson(INBOX_KEY, [...items, { ...item, id }]);
 }
 
 /** Remove an inbox item (after it was paid). */
