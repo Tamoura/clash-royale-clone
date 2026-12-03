@@ -206,7 +206,7 @@ export function codeLockedText(tr: AppCtx["tr"], names: string[]): string {
     );
   }
   return tr(
-    `${fmtNum(names.length)} cards are still locked: ${list}. You'll pick others for those spots.`,
+    `${names.length} cards are still locked: ${list}. You'll pick others for those spots.`,
     `${fmtNum(names.length)} من البطاقات ما زالت مقفلة: ${list}. ستختار غيرها لتلك الخانات.`,
   );
 }

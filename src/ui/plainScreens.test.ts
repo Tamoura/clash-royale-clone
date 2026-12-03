@@ -183,7 +183,8 @@ describe("plain words", () => {
   it("English numbers have a thousands separator too", () => {
     // Every English line that puts a raw ${number} before a counted word.
     // Read over the whole file, so a tr( whose words start on the next line is seen too.
-    const raw = /tr\(\s*`[^`]*\$\{(?!fmtNum|fmtTime|en\(|formatNum)[^}]*\}\s*(trophies|gold|gems|shards|HP|damage|wins|cards|sparks)\b/g;
+    // A deck's locked cards are at most eight (deckPicker.ts codeLockedText), never a thousand.
+    const raw = /tr\(\s*`[^`]*\$\{(?!fmtNum|fmtTime|en\(|formatNum|names\.length\})[^}]*\}\s*(trophies|gold|gems|shards|HP|damage|wins|cards|sparks)\b/g;
     const files: string[] = [];
     const walk = (dir: URL): void => {
       for (const name of readdirSync(dir) as string[]) {
