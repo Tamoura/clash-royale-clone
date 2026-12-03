@@ -198,7 +198,7 @@ const PATHS: Record<IconName, string> = {
     fig(8, 4.8, 0.62, "#4f8cff") + fig(16, 4.8, 0.62, "#3ea35b") +
     fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
   // Party modes: a string of three little flags, no writing on them.
-  bunting: `${line("M2 5.2c6.5 3.4 13.5 3.4 20 0", "#9aa7b8")}<path ${O} fill="#e8413b" d="M3.2 6.1 8.4 7.6 5 13.6z"/><path ${O} fill="#ffd23f" d="M9.4 7.9h5.2L12 14.4z"/><path ${O} fill="#3ee07a" d="M15.6 7.6l5.2-1.5-1.8 7.5z"/>`,
+  bunting: `<path fill="none" stroke="#1a1030" stroke-width="2.6" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path fill="none" stroke="#f6ecd6" stroke-width="1.1" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path ${O} fill="#e8413b" d="M2.6 5.5 9 7.3 5.4 16z"/><path ${O} fill="#ffd23f" d="M9.3 7.5h5.4L12 18z"/><path ${O} fill="#3ee07a" d="M15 7.3l6.4-1.8-2.8 10.5z"/>`,
   // The Mixed-up deck: three cards fanned out, each its own colour.
   mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.
