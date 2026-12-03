@@ -107,7 +107,7 @@ describe("eight words or fewer per line", () => {
 
   it("sheets: What's new and Welcome back", async () => {
     const { NEWS, SHEET_WORDS } = await import("./whatsNew");
-    for (const u of NEWS) for (const i of u.items) expectShort([...i.title, ...i.line], `what's new ${u.id} ${i.pic}`);
+    for (const u of NEWS) for (const i of u.items) expectShort([...i.title, ...(i.line ?? [])], `what's new ${u.id} ${i.pic}`);
     for (const [k, w] of Object.entries(SHEET_WORDS)) expectShort(w, `welcome ${k}`);
   });
 });

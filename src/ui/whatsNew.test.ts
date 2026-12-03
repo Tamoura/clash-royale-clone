@@ -81,14 +81,24 @@ describe("What's new", () => {
     expect(s).not.toBeNull();
     expect(s!.querySelector(".wn-title")!.textContent).toBe("What's new");
     const items = s!.querySelectorAll(".wn-item");
-    expect(items.map((i) => i.dataset.pic)).toEqual(["tabs", "grow", "gift", "gold"]);
+    expect(items.map((i) => i.dataset.pic)).toEqual(["tabs", "gift", "grow", "sparks", "camp", "party", "wardrobe"]);
     for (const i of items) expect(i.querySelector(".wn-pic")).not.toBeNull();
-    // Where things moved, no Shop, gifts right away, one coin.
+    // The changes a child must know get a row with a line; the smaller news
+    // are small tiles (a picture and a few words) so it stays one screen.
+    expect(s!.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(["tabs", "gift", "grow"]);
+    expect(s!.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic)).toEqual(["sparks", "camp", "party", "wardrobe"]);
+    // Where things moved, gifts right away, one coin and no Shop.
     const text = textOf(s);
     expect(text).toContain("Cards, Battle, Trail and Me.");
     expect(text).toContain("The Crown Pass is in Trail.");
-    expect(text).toContain("No Shop");
+    expect(text).toContain("Just gold, no Shop");
+    expect(text).toContain("You lost nothing.");
     expect(text).toContain("Gifts open right away");
+    // The rest of this update: the Sparks colour, the camp's new name, Party modes, the wardrobe.
+    expect(text).toContain("New Sparks colour");
+    expect(text).toContain("New name: Bone Camp");
+    expect(text).toContain("Party modes in Trail");
+    expect(text).toContain("Tower wardrobe in Me");
     // No warm-up on a plain What's new.
     expect(s!.querySelector(".wn-warm")).toBeNull();
     (s!.querySelector(".wn-done") as FakeElement).click();
@@ -96,6 +106,19 @@ describe("What's new", () => {
     expect(store.data[wn.NEWS_SEEN_KEY]).toBe(wn.latestNews()!.id);
     visit();
     expect(sheet()).toBeNull();
+  });
+
+  it("in the Golden Age: the same news in Arabic, without the Classic camp's new name", async () => {
+    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic" });
+    visit();
+    const s = sheet()!;
+    expect(s.querySelector(".wn-title")!.textContent).toBe("ما الجديد");
+    expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(["tabs", "gift", "grow", "sparks", "party", "wardrobe"]);
+    expect(wn.newsItemsFor(wn.latestNews()!, true).some((i) => i.pic === "camp")).toBe(false);
+    expect(wn.newsItemsFor(wn.latestNews()!, false).some((i) => i.pic === "camp")).toBe(true);
+    const text = textOf(s);
+    for (const w of ["ذهب فقط، بلا متجر", "لم تخسر شيئًا.", "لون جديد للشرارات", "أنماط المرح في الرحلة", "خزانة الأبراج في قسم أنا"]) expect(text).toContain(w);
+    expect(text).not.toMatch(/[A-Za-z]/);
   });
 
   it("a brand-new player never sees it: nothing they know has changed", async () => {
@@ -287,7 +310,7 @@ describe("the sheets' words", () => {
   it("say eight words or fewer a sentence, in both languages", async () => {
     const { wn } = await boot(PLAYED);
     const lines = [
-      ...wn.NEWS.flatMap((u) => u.items.flatMap((i) => [...i.title, ...i.line])),
+      ...wn.NEWS.flatMap((u) => u.items.flatMap((i) => [...i.title, ...(i.line ?? [])])),
       ...Object.values(wn.SHEET_WORDS).flat(),
     ];
     for (const l of lines) expect(longestSentence(l), l).toBeLessThanOrEqual(WORDS_PER_LINE);
@@ -295,7 +318,7 @@ describe("the sheets' words", () => {
 
   it("never name chests or gems (they are gone), in either edition", async () => {
     const { wn } = await boot(PLAYED);
-    const all = [...wn.NEWS.flatMap((u) => u.items.flatMap((i) => [...i.title, ...i.line])), ...Object.values(wn.SHEET_WORDS).flat()];
+    const all = [...wn.NEWS.flatMap((u) => u.items.flatMap((i) => [...i.title, ...(i.line ?? [])])), ...Object.values(wn.SHEET_WORDS).flat()];
     for (const l of all) expect(l).not.toMatch(/\b(chests?|gems?)\b|صندوق|صناديق|جوهر|جواهر/i);
   });
 

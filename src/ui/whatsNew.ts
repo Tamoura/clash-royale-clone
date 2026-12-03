@@ -50,15 +50,21 @@ import "./styles/whatsnew.css";
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
 export const NEWS_SEEN_KEY = "cr-clone-news-seen";
 
-/** A picture made of the game's own drawn icons and gift art (no image files). */
-export type NewsPic = "tabs" | "grow" | "gift" | "gold";
+/** A picture made of the game's own drawn icons, gift art and card art (no image files). */
+export type NewsPic = "tabs" | "grow" | "gift" | "sparks" | "camp" | "party" | "wardrobe";
 
 export interface NewsItem {
   pic: NewsPic;
   /** [English, Arabic]: a few words. */
   title: readonly [string, string];
-  /** [English, Arabic]: eight words or fewer a sentence. */
-  line: readonly [string, string];
+  /**
+   * [English, Arabic]: eight words or fewer a sentence. Left out for a small
+   * tile (a picture and its few words, two to a row under the others), so an
+   * update with many changes still fits one phone screen.
+   */
+  line?: readonly [string, string];
+  /** Shown in this edition only: a change the other edition never had. */
+  edition?: "classic" | "golden";
 }
 
 export interface NewsUpdate {
@@ -73,7 +79,9 @@ export interface NewsUpdate {
  */
 export const NEWS: readonly NewsUpdate[] = Object.freeze([
   {
-    // Round 6: four tabs of our own, no Shop, gifts that open right away, one coin.
+    // Round 6: four tabs of our own, gifts that open right away, one coin and
+    // no Shop; then, smaller: the Sparks colour, the Classic camp's new name
+    // and look, Party modes and the Tower wardrobe.
     id: "2026-12-tabs-and-gifts",
     items: [
       {
@@ -82,23 +90,29 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         line: ["Cards, Battle, Trail and Me. The Crown Pass is in Trail.", "البطاقات، قتال، الرحلة، أنا. تذكرة التاج في الرحلة."],
       },
       {
-        pic: "grow",
-        title: ["No Shop", "لا متجر"],
-        line: ["Tap a card to grow it with gold.", "اضغط على بطاقة لترقيتها بالذهب."],
-      },
-      {
         pic: "gift",
         title: ["Gifts open right away", "الهدايا تُفتح فورًا"],
         line: ["Every win brings a gift. No waiting.", "كل فوز يجلب هدية. بلا انتظار."],
       },
       {
-        pic: "gold",
-        title: ["Just gold", "ذهب فقط"],
-        line: ["One coin for everything. You lost nothing.", "عملة واحدة لكل شيء. لم تخسر شيئًا."],
+        pic: "grow",
+        title: ["Just gold, no Shop", "ذهب فقط، بلا متجر"],
+        line: ["You lost nothing. Tap a card to grow it with gold.", "لم تخسر شيئًا. اضغط على بطاقة لترقيتها بالذهب."],
       },
+      { pic: "sparks", title: ["New Sparks colour", "لون جديد للشرارات"] },
+      // Classic only: the Golden Age camp kept its name and its look (المعسكر).
+      { pic: "camp", title: ["New name: Bone Camp", "المعسكر"], edition: "classic" },
+      { pic: "party", title: ["Party modes in Trail", "أنماط المرح في الرحلة"] },
+      { pic: "wardrobe", title: ["Tower wardrobe in Me", "خزانة الأبراج في قسم أنا"] },
     ],
   },
 ] as NewsUpdate[]);
+
+/** An update's items for one edition, in order. */
+export function newsItemsFor(update: NewsUpdate, arabic: boolean = ARABIC): NewsItem[] {
+  const ed = arabic ? "golden" : "classic";
+  return update.items.filter((i) => !i.edition || i.edition === ed);
+}
 
 /** The words the sheets use: [English, Arabic]. Eight words or fewer a sentence. */
 export const SHEET_WORDS = Object.freeze({
@@ -202,7 +216,7 @@ export function homeSheetOpen(): boolean {
 
 // ---- The pictures ---------------------------------------------------------------
 
-function newsPic(pic: NewsPic): HTMLElement {
+function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement): HTMLElement {
   const box = document.createElement("span");
   box.className = `wn-pic wn-pic--${pic}`;
   box.setAttribute("aria-hidden", "true");
@@ -214,8 +228,13 @@ function newsPic(pic: NewsPic): HTMLElement {
     box.innerHTML = `<i class="wn-card">${icon("cards")}</i><i class="wn-up">${icon("upgrade")}</i><i class="wn-coin">${icon("coin")}</i>`;
   } else if (pic === "gift") {
     box.appendChild(giftArt("small", "wn-gift"));
+  } else if (pic === "camp") {
+    // The card's own new picture: the camp tent.
+    box.appendChild(portrait("tombstone", 80));
   } else {
-    box.innerHTML = `<i class="wn-coin wn-coin--big">${icon("coin")}</i>`;
+    // One of the game's icons, big: the Sparks drop, Party modes' flags, a tower.
+    const ic: IconName = pic === "sparks" ? "elixir" : pic === "party" ? "bunting" : "tower";
+    box.innerHTML = `<i class="wn-big">${icon(ic)}</i>`;
   }
   return box;
 }
@@ -354,24 +373,33 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
       sheet.appendChild(list);
     }
   } else {
+    // The changes a child must know, one row each; then the smaller news
+    // as small tiles, two to a row, so the whole update fits one screen.
+    const items = newsItemsFor(plan.news);
     const list = document.createElement("ul");
     list.className = "wn-list";
-    for (const item of plan.news.items) {
+    const more = document.createElement("ul");
+    more.className = "wn-more";
+    for (const item of items) {
       const li = document.createElement("li");
-      li.className = "wn-item";
+      li.className = "wn-item" + (item.line ? "" : " wn-item--small");
       li.dataset.pic = item.pic;
-      li.appendChild(newsPic(item.pic));
+      li.appendChild(newsPic(item.pic, portrait));
       const text = document.createElement("span");
       text.className = "wn-item__text";
       const b = document.createElement("b");
       b.textContent = tr(...item.title);
-      const p = document.createElement("span");
-      p.textContent = tr(...item.line);
-      text.append(b, p);
+      text.appendChild(b);
+      if (item.line) {
+        const p = document.createElement("span");
+        p.textContent = tr(...item.line);
+        text.appendChild(p);
+      }
       li.appendChild(text);
-      list.appendChild(li);
+      (item.line ? list : more).appendChild(li);
     }
     sheet.appendChild(list);
+    if (more.children.length > 0) sheet.appendChild(more);
   }
 
   const foot = document.createElement("div");

@@ -131,8 +131,32 @@
 .wn-card { width: 26px; height: 30px; }
 .wn-up { width: 16px; height: 16px; }
 .wn-coin { width: 18px; height: 18px; }
-.wn-coin--big { width: 40px; height: 40px; }
 .wn-pic--gift .wn-gift { font-size: 13px; /* art: not text */ }
+/* One icon, big: the Sparks drop, Party modes' flags, a tower. */
+.wn-big { width: 40px; height: 40px; }
+
+/* The smaller news: small tiles, two to a row (an odd last one takes the row). */
+.wn-more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wn-more > .wn-item--small:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.wn-item--small {
+  grid-template-columns: 44px 1fr;
+  gap: var(--sp-2);
+  padding: 4px;
+  padding-inline-end: var(--sp-2);
+}
+.wn-item--small .wn-pic { width: 44px; height: 44px; }
+.wn-item--small .wn-big { width: 32px; height: 32px; }
+.wn-item--small .wn-item__text b { font-size: var(--fs-sm, 14px); line-height: 1.2; }
+/* The camp card's own picture. */
+.wn-pic--camp { overflow: hidden; }
+.wn-pic--camp canvas { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-sm, 8px); }
 
 /* Welcome back: the new cards' pictures, and new names. */
 .wn-cards {
