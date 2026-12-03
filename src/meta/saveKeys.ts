@@ -90,6 +90,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-quests", cls: P, shape: "json", note: "daily quests (quests.ts)" },
   { key: "cr-clone-achievements", cls: P, shape: "json", note: "achievements and lifetime counters (achievements.ts)" },
   { key: "cr-clone-season", cls: P, shape: "json", note: "season and its best (achievements.ts)" },
+  { key: "cr-clone-gifts", cls: P, shape: "json", note: "gifts saved for later with their contents, the card trail and the first win of the day (gifts.ts)" },
   { key: "cr-clone-chests-earned", cls: P, shape: "number", note: "chests earned so far (chests.ts)" },
   { key: "cr-clone-free-chest-at", cls: P, shape: "number", note: "when the free chest is ready (chests.ts)" },
   { key: "cr-clone-legendary-pity", cls: P, shape: "number", note: "chests since the last legendary (chests.ts)" },
