@@ -183,8 +183,11 @@ pictures, fonts or sounds. No `window.__cr` in it.
   phone battle: from the battle camera the crew shows mostly hood and
   cape (team colour, kept on purpose). A wider shoulder cape would read
   better; not done here.
-- The Crown Pass screen does not mention the wardrobe (the card said to
-  only read the pass).
+- The Crown Pass screen still does not open the wardrobe, but since the
+  round 6 merge its tiers 10 and 30, their claim note and the Season over
+  card name the trims as the wardrobe does: "Gold trim" and "Gold and ruby
+  trim" (they said "Gilded towers" and "Jeweled towers"). See passTrim in
+  src/meta/wardrobe.ts and flairLabel in src/ui/screens/pass.ts.
 - If the 3D cast fails to load and the plain fallback crew is used, it
   wears its usual clothes (trims and banners still show).
 
@@ -229,3 +232,6 @@ Tower wardrobe:
 - تذكرة التاج: Crown Pass
 - أو: or (between two ways to earn a look)
 - {name}: {how}. as a short message, e.g. رخام: سلّم الكؤوس ٢٬٠٠٠.
+- زينة من ذهب / زينة من ذهب وياقوت: Gold trim / Gold and ruby trim (the
+  Crown Pass tiers and the Season over card; were أبراج مذهّبة and أبراج
+  مرصّعة). زينة من ذهب لأبراجك!: Gold trim for your towers! (claim note).

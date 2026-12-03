@@ -72,13 +72,19 @@ game changes.
 
 ### What's new (S37 with S20's "where things moved")
 
-- One screen, led by pictures drawn with the game's own icons and gift
-  art (no image files), shown once on this tablet per update that changes
-  familiar things. This round's sheet: New tabs (Cards, Battle, Trail and
-  Me; the Crown Pass is in Trail), No Shop (tap a card to grow it with
-  gold), Gifts open right away (every win brings a gift, no waiting), Just
-  gold (one coin for everything; you lost nothing). It never names the
-  old chests or gems.
+- One screen, led by pictures drawn with the game's own icons, gift art
+  and card art (no image files), shown once on this tablet per update that
+  changes familiar things. This round's sheet, after the round 6 merge:
+  three rows with a line each, New tabs (Cards, Battle, Trail and Me; the
+  Crown Pass is in Trail), Gifts open right away (every win brings a gift,
+  no waiting), Just gold, no Shop (you lost nothing; tap a card to grow it
+  with gold); then small picture tiles, two to a row: New Sparks colour,
+  New name: Bone Camp (Classic only, with the card's picture), Party modes
+  in Trail, Tower wardrobe in Me. It never names the old chests or gems,
+  nor the camp's old name. Checked to fit with no scroll at 320x640 and
+  390x844 in both editions and on a 1024x768 tablet.
+- An item with no line is a small tile; `edition` shows an item in one
+  edition only.
 - A brand-new player never sees it (nothing they knew has changed): at
   boot, a player whose guided battle is still ahead counts it as seen.
 - For the next update, add an entry to `NEWS` in `src/ui/whatsNew.ts`
@@ -193,12 +199,14 @@ game changes.
 - ما الجديد: What's new.
 - أقسام جديدة: New tabs. البطاقات، قتال، الرحلة، أنا. تذكرة التاج في
   الرحلة.: Cards, Battle, Trail and Me. The Crown Pass is in Trail.
-- لا متجر: No Shop. اضغط على بطاقة لترقيتها بالذهب.: Tap a card to grow
-  (upgrade) it with gold.
+- ذهب فقط، بلا متجر: Just gold, no Shop. لم تخسر شيئًا. اضغط على بطاقة
+  لترقيتها بالذهب.: You lost nothing. Tap a card to grow (upgrade) it with
+  gold. (The merge joined the No Shop and Just gold rows.)
+- لون جديد للشرارات: New Sparks colour. أنماط المرح في الرحلة: Party
+  modes in Trail. خزانة الأبراج في قسم أنا: Tower wardrobe in Me ("in the
+  Me section", since "في أنا" alone reads oddly).
 - الهدايا تُفتح فورًا: Gifts open right away. كل فوز يجلب هدية. بلا
   انتظار.: Every win brings a gift. No waiting.
-- ذهب فقط: Just gold. عملة واحدة لكل شيء. لم تخسر شيئًا.: One coin for
-  everything. You lost nothing.
 - أهلًا بعودتك!: Welcome back! سعدنا برؤيتك من جديد.: Good to see you
   again.
 - بطاقات جديدة: New cards. أسماء جديدة: New names. كان اسمها: …: Was: …
