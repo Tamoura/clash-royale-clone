@@ -20,10 +20,12 @@ PROTOCOL_VERSION 3, relay messages unchanged.
   Battle setup still has its Game mode chips. Play again repeats the
   party battle; the Home Battle button plays the saved setup again. A
   Mixed-up deck battle is in the Normal mode.
-- A mode that is not open yet (Mirror opens at 700 trophies, Draft at
-  1,000) is not shown as a locked row. One line at the foot says what
-  comes next: "Next: Mirror Match. ...". From 1,000 trophies all six rows
-  show at once.
+- Every fun mode is listed at once, as the card asks. A mode that is not
+  open yet (Mirror opens at 700 trophies, Draft at 1,000) is a quiet row:
+  its picture and name, and in place of its line the goal that opens it
+  ("Reach Ember Forge · 700"), with no padlock and no play arrow. A tap
+  says the goal and starts nothing; the unlock pace is unchanged. (Until
+  the round 6 fix pass these rows were left off, with one "Next:" line.)
 - **Mixed-up deck**: eight cards the child has *met*, shuffled, shown as
   big cards with one Go! button. "Met" means the card is in the child's
   collection (found in a chest, on the Trophy Trail or at the start), so
@@ -166,9 +168,10 @@ pictures, fonts or sounds. No `window.__cr` in it.
 
 ## Choices made for the owner (easy to change)
 
-- Locked modes are left off the Party modes sheet with one "Next:" line,
-  not shown as padlocked rows (the calm-Home rule). To list them all from
-  the start, `openPartyIds` in `src/ui/screens/partyModes.ts`.
+- Modes not open yet are listed as quiet rows with their goal (no
+  padlock, no play arrow) and still open at their arena. To change how
+  they look: `openPartyModes` in `src/ui/screens/partyModes.ts` and
+  `.v2-party-row.is-later` in `src/ui/styles/party.css`.
 - "Met" cards = the collection (above). `metCards` in `src/match/party.ts`.
 - The look list and where each is earned: `LOOKS` in
   `src/meta/wardrobe.ts`.
@@ -186,8 +189,10 @@ pictures, fonts or sounds. No `window.__cr` in it.
 - The Crown Pass screen still does not open the wardrobe, but since the
   round 6 merge its tiers 10 and 30, their claim note and the Season over
   card name the trims as the wardrobe does: "Gold trim" and "Gold and ruby
-  trim" (they said "Gilded towers" and "Jeweled towers"). See passTrim in
-  src/meta/wardrobe.ts and flairLabel in src/ui/screens/pass.ts.
+  trim" (they said "Gilded towers" and "Jeweled towers"). Since the fix
+  pass the two tiers also show the trim as the wardrobe draws it (the
+  ruby tells them apart), not a crown with "I" or "II". See passTrim in
+  src/meta/wardrobe.ts, flairLabel and rewardArt in src/ui/screens/pass.ts.
 - If the 3D cast fails to load and the plain fallback crew is used, it
   wears its usual clothes (trims and banners still show).
 
@@ -208,7 +213,9 @@ Party modes:
 - تشكيلة مخلوطة: Mixed-up deck (row and screen title)
 - ثماني بطاقات تعرفها، مخلوطة معًا.: Eight cards you know, all mixed up.
 - بطاقات تعرفها، مخلوطة معًا.: Cards you know, all mixed up.
-- التالي: {name}. {goal}.: Next: {name}. {goal}.
+- {name}: {goal}.: what a tap on a mode not open yet says, e.g. مباراة
+  المرآة: ابلغ قلعة النحاس · ٧٠٠. (the road strip's wording; the old
+  "التالي: {name}. {goal}." line is gone)
 - (Go! هيا! and its screen-reader label are the Draft's, reused.)
 
 Tower wardrobe:

@@ -39,6 +39,10 @@ game changes.
   "25 rewards!"). The spoken label says "Trail: something to collect".
 - The gift shelf on Home has a **See all** link to the Gifts screen (the
   Shop's "Your gifts" card used to lead there).
+- New Battle setup options say **NEW** in words on the sliders button (as
+  Party modes and Mirror Match do), never a red dot: on Home a red dot
+  only ever means something to collect.
+- Me's Losses tile shows a shield, not a skull.
 
 ### Home fits one phone screen (S20)
 
@@ -64,9 +68,17 @@ game changes.
     quests and pushes them down on a phone.
 - Tablets keep round 5's layout: two columns, bigger menu text, the arena
   window at 38% on its side and 46% upright. Battle, Play a friend, the
-  setup and the quests are in the first column; the gifts and the next
-  card beside them. 768 x 1024, 820 x 1180 and 1366 x 1024 show all three
-  quests; 1024 x 768 needs a short scroll for the third, as before.
+  setup and any payout waiting (the Season over card) are in the first
+  column; the quests head the second, with the gifts saved for later and
+  the next card under them (a phone reads the columns one after the
+  other, so its order is the same). Measured on the shipped build with
+  real saves A and B after the fix pass, with and without the Season over
+  card: 1024 x 768 Classic quests end at 479/535/591 (tab bar 696),
+  Golden Age 484/544/603 (tab bar 687); 768 x 1024, 820 x 1180 and
+  1366 x 1024 show all three too. (Before the fix pass the quests sat
+  under Battle and only one or two showed at 1024 x 768, none with the
+  Season over card.) The shelf's head shows under the quests; the next
+  card needs a short scroll there.
 - The left-handed setting is unchanged: Home looks the same, the battle
   tray is still mirrored (checked in a battle).
 
@@ -75,14 +87,17 @@ game changes.
 - One screen, led by pictures drawn with the game's own icons, gift art
   and card art (no image files), shown once on this tablet per update that
   changes familiar things. This round's sheet, after the round 6 merge:
-  three rows with a line each, New tabs (Cards, Battle, Trail and Me; the
-  Crown Pass is in Trail), Gifts open right away (every win brings a gift,
-  no waiting), Just gold, no Shop (you lost nothing; tap a card to grow it
-  with gold); then small picture tiles, two to a row: New Sparks colour,
+  three rows with a line each, New tabs (its picture is the new tab bar
+  itself, drawn across the row with the four tabs' pictures and names,
+  Battle lit; its line: the Crown Pass is in Trail), Gifts open right away
+  (every win brings a gift, no waiting), Just gold, no Shop (you lost
+  nothing; tap a card to grow it with gold); then small picture tiles,
+  two to a row: New Sparks colour (the mint Sparks bar under its spark),
   New name: Bone Camp (Classic only, with the card's picture), Party modes
   in Trail, Tower wardrobe in Me. It never names the old chests or gems,
-  nor the camp's old name. Checked to fit with no scroll at 320x640 and
-  390x844 in both editions and on a 1024x768 tablet.
+  nor the camp's old name. Checked after the fix pass to fit with no
+  scroll at 320x640, 390x844 and 1024x768 in both editions, smallest text
+  12 px (the tab names).
 - An item with no line is a small tile; `edition` shows an item in one
   edition only.
 - A brand-new player never sees it (nothing they knew has changed): at
@@ -184,9 +199,10 @@ game changes.
   there. Both tracks keep `eventsTab`, so the Party modes tile simply
   joins the Trail tab's grid; the header comment should say Trail, not
   Events or Shop.
-- 1024 x 768 tablets and 130% text on a 320 px Golden Age phone need a
-  short scroll for the third quest.
-- `passPillLine` in `src/ui/passText.ts` is no longer used (its tests stay).
+- 130% text on a 320 px Golden Age phone needs a short scroll for the
+  third quest. (1024 x 768 tablets show all three since the fix pass.)
+- `passPillLine` was removed with its tests in the fix pass (nothing used
+  it once the pass pill left Battle).
 - The first Welcome back can only come 21 days after this update reaches a
   tablet (the record starts then).
 
@@ -197,8 +213,9 @@ game changes.
   tab with a dot; the tab's own name comes first).
 - عرض الكل: See all. اعرض كل هداياك: See all your gifts (spoken).
 - ما الجديد: What's new.
-- أقسام جديدة: New tabs. البطاقات، قتال، الرحلة، أنا. تذكرة التاج في
-  الرحلة.: Cards, Battle, Trail and Me. The Crown Pass is in Trail.
+- أقسام جديدة: New tabs. تذكرة التاج في الرحلة.: The Crown Pass is in
+  Trail. (The four tab names now appear in the picture, from the tab
+  bar's own list.)
 - ذهب فقط، بلا متجر: Just gold, no Shop. لم تخسر شيئًا. اضغط على بطاقة
   لترقيتها بالذهب.: You lost nothing. Tap a card to grow (upgrade) it with
   gold. (The merge joined the No Shop and Just gold rows.)

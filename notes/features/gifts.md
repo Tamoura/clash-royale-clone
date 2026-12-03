@@ -17,9 +17,17 @@ untouched, SIM_VERSION and PROTOCOL_VERSION stay 3, the relay is the same.
   Home. A gift not opened waits on the "Saved for later" shelf on Home.
   The shelf has no limit and no clock; gifts never go away.
 - The first win of each day brings a big gift. There is no deadline and
-  nothing to miss: the next day's first win is big again.
-- Every loss (or draw) on the ladder pays the same "Good try bonus: +20
-  gold". No chance, no roll.
+  nothing to miss: the next day's first win is big again. Only a later
+  day counts: setting the tablet's date back and forward again does not
+  bring big gift after big gift (a date far ahead, from a clock once set
+  wrong, does not hold the big gift back either).
+- Every loss (or draw) on the ladder played to its end pays the same
+  "Good try bonus: +20 gold". No chance, no roll. A battle given up from
+  the battle menu, or left by a reload, pays only the plain loss gold, so
+  the bonus cannot be collected by leaving battle after battle.
+- The result screen's gold row shows the battle's own gold; the Good try
+  bonus has its own row under it (+15 and +20, which add up to what came
+  in, never +35 and +20).
 - The 4-hour free chest, chest timers, the four chest slots and their
   row on Home are gone.
 - The reveal is calmer: one gentle hop, the lid tips open, the cards land
@@ -43,7 +51,8 @@ untouched, SIM_VERSION and PROTOCOL_VERSION stay 3, the relay is the same.
   fixed gold (60 small, 120 big), shards that go round the child's deck in
   a fixed order, and sometimes a card. Nothing is rolled. The result
   screen, the shelf and the Gifts screen all show the contents before
-  opening.
+  opening; the shards say the word ("+16 shards", never a bare "+16"
+  that reads like sixteen cards).
 - I chose "see what is inside" over "pick 1 of 3". Seeing it needs no
   decision after every win and leaves nothing behind to wish for. Picking
   one of three would turn each win into a choice, and the two cards not
@@ -85,8 +94,8 @@ untouched, SIM_VERSION and PROTOCOL_VERSION stay 3, the relay is the same.
 | Shards in a small gift | common 4, rare 2, epic 1 (big: double, plus one card outside the deck) | `GIFT_SHARDS`, src/meta/gifts.ts |
 | A card on the trail | first gift, then every 3rd | `CARD_EVERY`, src/meta/gifts.ts |
 | Card already owned when opened | turns into shards (10 / 6 / 3 / 2 by rarity) | `CARD_DUP_SHARDS`, src/meta/gifts.ts |
-| First win of the day | big gift | `matchGift`, src/meta/gifts.ts |
-| Loss or draw | +20 gold | `LOSS_BONUS_GOLD`, src/meta/gifts.ts |
+| First win of the day | big gift (a later day only) | `matchGift`, `newWinDay`, src/meta/gifts.ts |
+| Loss or draw played to its end | +20 gold (not for a forfeit or a left match) | `LOSS_BONUS_GOLD`, src/meta/gifts.ts |
 | Daily battle | +100 gold | `DAILY_BATTLE_GOLD`, src/meta/economy.ts |
 | Pass tiers that paid gems | big gift | `passRewards`, src/meta/pass.ts |
 | Trail nodes that paid gems | bonus gold | `roadBonusGold`, src/meta/roadRewards.ts |
@@ -117,11 +126,45 @@ shows what the save holds.
   anything. Run again, or cut off half way and run on the next start, it
   never pays twice. It never lowers gold, cards, shards or trophies.
 - New storage key: `cr-clone-gifts` (progress, travels in save codes;
-  registered in src/meta/saveKeys.ts).
+  registered in src/meta/saveKeys.ts). Its conversion record also keeps
+  which slot chests became gifts (`conv.slots`) and the latest pass over
+  old keys that came back (`conv.back`).
+
+### Two tabs open over the update (fix pass)
+
+- A tab of the build before gifts left open over the update still holds
+  the profile it read before the conversion. Two things keep it from
+  costing the child anything:
+  - Right after a conversion this build changes the save backup slot for
+    a moment and leaves it exactly as it was (`nudgeOlderTabs`). Every
+    build since the save round reloads when that slot changes, so the
+    older tab reloads into this build before it saves. Checked in
+    Chromium with the shipped build and a pre-gifts build on one address
+    and real save A: the older tab reloaded, gold stayed 1,244.
+  - If an older tab writes its profile back anyway (a build from before
+    the save round, or a write that lands first), every boot looks for
+    old keys again (`reclaim` in giftConvert.ts): gems that came back
+    become gold on top of the gold there is now (save A: the old tab's
+    933 becomes 1,303 = 1,244 + the 59 its free chest paid), chests
+    beyond the ones already turned into gifts and Draft run chests in the
+    inbox become gifts, and the rest is cleared. A record is written
+    first, so a pass cut off half way never pays twice.
+- Two tabs of this build: each profile save goes through
+  src/meta/profileSync.ts. One tab alone writes as before; when another
+  tab saved in between, this tab's changes go on top of what is stored
+  (gold, trophies and shards by their change, cards from both, levels
+  added on both sides, the deck only if this tab changed it). Checked in
+  Chromium: a gift opened in one tab (+120) and a quest collected in the
+  other (+40) gave 1,631 with the gift's contents kept; before the fix
+  the second tab wrote 1,284 and the gift was gone.
 - Save code format stays 1. An older build loading a code made here
-  ignores `cr-clone-gifts`: it shows 0 gems, empty chest slots and no
-  shelf, and loads everything else. The gifts are still in the code. A
-  code the older build makes again would not carry them.
+  ignores `cr-clone-gifts`: it shows 0 gems, empty chest slots, no shelf
+  and its free chest as ready, and loads everything else. Two things are
+  lost on that older build: the gifts on the shelf, and the Crown Pass
+  rewards waiting on a Season over card (it pays that card's season gold
+  only). The gifts are still in the code; a code the older build makes
+  again would not carry them. Update the other tablet first, or open the
+  gifts and collect waiting cards before moving a save to an older build.
 
 ## How it was checked
 
@@ -143,7 +186,8 @@ shows what the save holds.
 - Browser, production build, both editions: phones 390x844 and 320x640
   with real touch, a tablet 1024x768 with touch, 1440x900 with a mouse.
   Home (no gem chip, no chest row, shelf, next card, Season over card),
-  opening from the shelf, the Gifts screen from Shop, the Crown Pass
+  opening from the shelf, the Gifts screen (from the shelf's See all
+  since the Shop went), the Crown Pass
   (month only), Trophy Trail claims, the Events tab (Daily battle line),
   a reveal with reduced motion, the new-player save. On a hook build:
   a win (gift row, Open from the result screen) and a loss (Good try
@@ -153,12 +197,44 @@ shows what the save holds.
 - Shipped size: 3,216,761 bytes against 3,216,629 on 6a916e7 (+132).
   Main script +2,169 bytes (+824 gzipped), stylesheet −2,037 (−395).
 
+## Fix pass after the round 6 review
+
+- Gates on r6/integrate after the fix pass: `npx tsc --noEmit` clean;
+  `npx vitest run` 253 files, 3,689 tests, all pass (6a916e7: 232 /
+  3,486); `npm run build:all` passes; `git diff 6a916e7 -- src/game`
+  empty; SIM_VERSION and PROTOCOL_VERSION 3. perf:budget not run: nothing
+  drawn in a battle changed (Home, sheets and the result screen are
+  menus). Shipped size 3,258,465 bytes against 3,216,629 on 6a916e7
+  (+41,836); main script 1,215,256 (+34,418, gzipped +11,536),
+  stylesheet 266,136 (+6,343, gzipped +1,209). No `window.__cr` in the
+  shipped build.
+- Browser, real saves A and B: the two-tab checks above (Chromium, a
+  pre-gifts build and this build on one address); a hook build win and
+  loss at 320 x 640 in both editions (the pinned OK / Play again pair is
+  one line, 56 px, under the gift row; the loss shows +15 gold and the
+  +20 Good try bonus on its own row; 35 came in); Home at 320, 390 and
+  four tablet sizes; What's new, the Crown Pass trim tiers, Party modes,
+  Me. No page errors, no text under 12 px.
+
 ## What is open
 
 - The pw track also changes the Crown Pass (src/meta/pass.ts, the pass
   screen) and src/meta/saveKeys.ts: expect merge conflicts there.
 - Tiers an older build already dropped at an earlier month change cannot
   be found again; only tiers still on the pass are paid.
+- A Season over card for a month that rolls over twice (after a clock
+  change, with the first card not yet collected) gets its own id
+  ("season-2026-12-2"): both wait and both pay (fix pass).
+- Left as it was on 6a916e7: a clock set to an earlier month still runs
+  an extra season reset (trophies above the floor halve again, crowns
+  part-way to the next pass tier start over; earned tiers are paid).
+  Rolling only forward would leave a tablet whose clock was once set
+  ahead stuck in that month's season and pass until the date catches up,
+  so the season and pass rollover were not changed in this round.
+- Two open tabs of this build still each keep their own quests, pass and
+  achievements in memory (as on 6a916e7): a stale tab can show a quest
+  already collected in the other tab as collectable again. The profile
+  (gold, cards, shards, levels, trophies) and the gift shelf are safe.
 - The first commit alone fails the key registry test; the next commit
   registers the key.
 - Internal names keep "chest": the `chest` icon id, the `chest-10`
@@ -175,6 +251,12 @@ shows what the save holds.
 - الشهر الماضي: Last month. أول فوز اليوم: First win today. فوز: A win.
 - افتحها الآن أو لاحقًا من الرئيسية.: Open it now, or later on Home.
 - مكافأة المحاولة: +٢٠ ذهب: Good try bonus: +20 gold.
+- Shards on a gift (fix pass): +١٦ شظيةً، +٥ شظايا، شظيتان، شظية واحدة
+  (+16 shards, +5 shards, 2 shards, 1 shard); in a gift's spoken words:
+  ١٢٠ ذهب، ١٨ شظيةً.
+- The Trophy Trail card on Trail (fix pass): مكافأة واحدة!، مكافأتان!،
+  ٥ مكافآت!، ٢٣ مكافأةً! (1 / 2 / 5 / 23 rewards!). The Trophy Trail
+  screen: ٣ مكافآت بانتظارك. اضغط استلم! (3 rewards waiting. Tap Claim!).
 - البطاقة التالية في طريقك: Next card on your trail.
 - تأتي في هديتك القادمة!: It comes in your next gift!
 - تأتي بعد ٣ هدايا.: It comes in 3 gifts.
@@ -214,8 +296,9 @@ gone. Two new pieces are self-contained; place them where they fit:
 - `giftGuideShowing()` (same file): true while the pointer hand shows on
   the shelf after the first win; Home uses it to hold other pop-ups back.
 - The Gifts screen: `ctx.openChests()` (src/ui/screens/chests.ts,
-  `openChests`), reached from the Shop tab's "Your gifts" card
-  (home.ts, `shopTab`). It shows the next card and every gift in a grid.
+  `openChests`), reached from the shelf's "See all" link on Home (the
+  Shop and its "Your gifts" card are gone). It shows the next card and
+  every gift in a grid.
 - The Season over and Crown Pass rewards cards, the pass pill and the
   Trophy Trail button fill the `battle-top` slot (src/meta/rewardsWire.ts).
 - The result screen's gift row is in src/render3d/result.ts; its Open
