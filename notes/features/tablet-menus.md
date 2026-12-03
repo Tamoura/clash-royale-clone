@@ -55,6 +55,11 @@ work exactly as before.
 - **The battle screen is exactly as before.** Every tablet rule is off
   while a battle is on screen.
 
+- **The Champion Studio on a tablet**: its choices column beside the
+  preview grows with the one-step-larger text (300 px times the menu text
+  size), so the picture cards keep whole words ("Surprise" broke inside
+  the word at the larger size). Added when round 5 was put together.
+
 ## How it is built
 
 - `src/ui/tabletMenus.ts`: the size (760 x 600), its media query, and the

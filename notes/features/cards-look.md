@@ -26,6 +26,10 @@ ids and save codes are untouched.
   cost droplet (5 px on a 320 px phone, 3 px on the smallest 44 px card),
   the missing Sparks and the level chip. The Next card has none (it is not
   in the hand yet).
+- Added when round 5 was put together: the draft's "Your deck" cards and
+  the new-enemy picture card in battle wear gems too. That card's small
+  "Beat it with" chip (32 px) has none, like the Next card: too small to
+  count them.
 - Rare is copper now (#DF5320, was amber #F59E0B). Its distance from the
   legendary gold went from 16.7 to 39 (CIEDE2000), and for red-green
   colour blindness from 9.1 to 22. Every pair of rarities stays over 18
