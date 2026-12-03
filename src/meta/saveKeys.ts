@@ -87,7 +87,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-tower-flair", cls: P, shape: "json", note: "tower flair won on the pass (pass.ts)" },
   { key: "cr-clone-emotes-unlocked", cls: P, shape: "json", note: "emotes won on the pass (pass.ts)" },
   { key: "cr-clone-road", cls: P, shape: "json", note: "Trophy Trail claims (road.ts)" },
-  { key: "cr-clone-quests", cls: P, shape: "json", note: "daily quests (quests.ts)" },
+  { key: "cr-clone-quests", cls: P, shape: "json", note: "quests, kept until collected (quests.ts)" },
   { key: "cr-clone-achievements", cls: P, shape: "json", note: "achievements and lifetime counters (achievements.ts)" },
   { key: "cr-clone-season", cls: P, shape: "json", note: "season and its best (achievements.ts)" },
   { key: "cr-clone-gifts", cls: P, shape: "json", note: "gifts saved for later with their contents, the card trail and the first win of the day (gifts.ts)" },

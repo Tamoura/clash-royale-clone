@@ -1,6 +1,10 @@
 /**
- * Daily quests: three goals drawn from a pool each day, gold on claim.
- * Progress persists in localStorage and resets when the date changes.
+ * Quests: up to three goals from a pool, gold on claim. Nothing expires:
+ * a quest stays open until it is done, and a finished one waits until the
+ * child collects it, whenever they like. A collected quest's place is
+ * filled with a new quest the next day (refreshQuests). Progress persists
+ * in localStorage; a save from before kept quests for one day only, and
+ * its quests carry over the same way (the shape is the same).
  */
 
 export type QuestMeasure = "wins" | "plays" | "damage";
@@ -26,13 +30,17 @@ export const QUEST_POOL: QuestDef[] = [
 ];
 
 export interface QuestState {
-  /** Day these quests belong to (YYYY-MM-DD); a new day rerolls. */
+  /** The day the board was last filled (YYYY-MM-DD). */
   date: string;
-  /** Ids of today's three quests. */
+  /** The open quests (up to three), collected ones included until the next day. */
   active: string[];
   progress: Record<string, number>;
+  /** Collected quests: their places fill with new quests the next day. */
   claimed: string[];
 }
+
+/** Open quests at most. */
+export const QUEST_SLOTS = 3;
 
 /** Deterministic small hash for date-seeded quest selection. */
 function hash(s: string): number {
@@ -44,17 +52,36 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Today's three quests, chosen deterministically from the pool. */
-export function rollQuests(date: string): QuestState {
-  const ids = QUEST_POOL.map((q) => q.id);
+/** `count` quests for `date`, chosen deterministically from the pool, none of `exclude`. */
+function pickQuests(date: string, count: number, exclude: readonly string[] = []): string[] {
+  const ids = QUEST_POOL.map((q) => q.id).filter((id) => !exclude.includes(id));
   const picked: string[] = [];
   let h = hash(date);
-  while (picked.length < 3 && ids.length > 0) {
+  while (picked.length < count && ids.length > 0) {
     h = hash(String(h) + date);
     const idx = h % ids.length;
     picked.push(ids.splice(idx, 1)[0]);
   }
-  return { date, active: picked, progress: {}, claimed: [] };
+  return picked;
+}
+
+/** A fresh board of three quests for `date` (a new profile). */
+export function rollQuests(date: string): QuestState {
+  return { date, active: pickQuests(date, QUEST_SLOTS), progress: {}, claimed: [] };
+}
+
+/**
+ * The board on `today`: unchanged on the same day. On a later day the
+ * collected quests leave and new ones fill the free places; open quests,
+ * finished or not, stay with their progress.
+ */
+export function refreshQuests(state: QuestState, today: string): QuestState {
+  if (state.date === today) return state;
+  const keep = state.active.filter((id) => !state.claimed.includes(id));
+  const fresh = pickQuests(today, Math.max(0, QUEST_SLOTS - keep.length), keep);
+  const progress: Record<string, number> = {};
+  for (const id of keep) if (state.progress[id] !== undefined) progress[id] = state.progress[id];
+  return { date: today, active: [...keep, ...fresh], progress, claimed: [] };
 }
 
 export function questDef(id: string): QuestDef | undefined {
@@ -69,7 +96,7 @@ export function recordMatch(
   const progress = { ...state.progress };
   for (const id of state.active) {
     const def = questDef(id);
-    if (!def) continue;
+    if (!def || state.claimed.includes(id)) continue;
     const gain =
       def.measure === "wins" ? (result.won ? 1 : 0)
       : def.measure === "plays" ? result.cardsPlayed
@@ -100,30 +127,36 @@ export function claimQuest(
 
 export const QUESTS_STORAGE_KEY = "cr-clone-quests";
 
-/** Load today's quest state (rerolls on a new day / corrupt save). Node-safe. */
+/** A stored quest state, cleaned: known quests only (up to three), progress capped. Null when unusable. */
+export function sanitizeQuests(raw: unknown): QuestState | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<QuestState>;
+  if (typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !Array.isArray(r.active)) return null;
+  const active = [...new Set(r.active.filter((id): id is string => typeof id === "string" && !!questDef(id)))].slice(0, QUEST_SLOTS);
+  const progress: Record<string, number> = {};
+  const p = r.progress && typeof r.progress === "object" ? (r.progress as Record<string, unknown>) : {};
+  for (const id of active) {
+    const n = Number(p[id]);
+    if (Number.isFinite(n) && n > 0) progress[id] = Math.min(questDef(id)!.target, Math.floor(n));
+  }
+  const claimed = Array.isArray(r.claimed) ? active.filter((id) => (r.claimed as unknown[]).includes(id)) : [];
+  return { date: r.date, active, progress, claimed };
+}
+
+/**
+ * The quest board for `today` (a new profile gets a fresh one). Quests in
+ * a save, from any day, carry over: refreshQuests keeps every open quest.
+ * Node-safe.
+ */
 export function loadQuests(today: string): QuestState {
+  let saved: QuestState | null = null;
   try {
     const raw = localStorage.getItem(QUESTS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as QuestState;
-      if (
-        parsed &&
-        parsed.date === today &&
-        Array.isArray(parsed.active) &&
-        parsed.active.length === 3
-      ) {
-        return {
-          date: today,
-          active: parsed.active,
-          progress: parsed.progress ?? {},
-          claimed: Array.isArray(parsed.claimed) ? parsed.claimed : [],
-        };
-      }
-    }
+    if (raw) saved = sanitizeQuests(JSON.parse(raw));
   } catch {
-    // fall through to a fresh roll
+    saved = null;
   }
-  return rollQuests(today);
+  return saved ? refreshQuests(saved, today) : rollQuests(today);
 }
 
 export function saveQuests(state: QuestState): void {

@@ -44,6 +44,9 @@ export function trophyLossAt(trophies: number): number {
 /** Gems to skip a chest timer. */
 export const CHEST_SKIP_GEMS = 10;
 
+/** Gold for the Daily battle, once a day (match/rewards.ts and the Events tile say the same number). */
+export const DAILY_BATTLE_GOLD = 100;
+
 /** Gold price to craft one missing upgrade shard (player agency: no
  * more waiting on chest luck to level the card you actually play). */
 export const SHARD_GOLD_PRICE = 15;

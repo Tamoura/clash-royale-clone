@@ -8,6 +8,7 @@ import type { Challenge } from "../game/challenges";
 import { dateKey } from "../game/daily";
 import { recordMatch as recordAchMatch, saveAchievements, saveSeason } from "../meta/achievements";
 import { ARENAS, arenaIndexAt } from "../meta/arenas";
+import { DAILY_BATTLE_GOLD } from "../meta/economy";
 import { applyMatchResult as applyMetaMatchResult } from "../meta/progress";
 import { loadQuests, recordMatch as recordQuestMatch, saveQuests } from "../meta/quests";
 import { cardDisplayName } from "../render/cardNames";
@@ -76,9 +77,11 @@ export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeCh
   } else if (battleKind === "daily") {
     if (isDailyDone()) return;
     localStorage.setItem(DAILY_DONE_KEY, dateKey(new Date()));
-    meta.profile = { ...meta.profile, gold: meta.profile.gold + 100 };
+    meta.profile = { ...meta.profile, gold: meta.profile.gold + DAILY_BATTLE_GOLD };
     ctx.persistProfile();
-    hud.setReward(tr("Daily complete! +100 🪙", `أنجزت التحدي اليومي! +${fmtNum(100)} 🪙`));
+    hud.setReward(
+      tr(`Daily complete! +${fmtNum(DAILY_BATTLE_GOLD)} 🪙`, `أنجزت التحدي اليومي! +${fmtNum(DAILY_BATTLE_GOLD)} 🪙`),
+    );
   }
 }
 

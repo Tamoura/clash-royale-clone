@@ -356,7 +356,11 @@ function chestRow(ctx: AppCtx, guide = -1): HTMLElement {
   return row;
 }
 
-/** Daily quest board: three goals, gold on claim, fresh every day. */
+/**
+ * The quest board: up to three goals, gold on claim. Nothing expires: a
+ * finished quest waits to be collected, and a collected one makes room
+ * for a new quest the next day.
+ */
 function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
   const { meta, tr } = ctx;
   const today = dateKey(new Date());
@@ -365,8 +369,14 @@ function questBoard(ctx: AppCtx, redraw: () => void): HTMLElement {
     saveQuests(meta.quests);
   }
   const quests = meta.quests;
-  const s = section(tr("Daily quests", "مهام اليوم"));
+  const s = section(tr("Quests", "المهام"));
   s.el.classList.add("v2-board", "quest-board");
+  if (quests.claimed.length > 0) {
+    const note = document.createElement("p");
+    note.className = "v2-hint quest-board__note";
+    note.textContent = tr("A new quest comes tomorrow for each one you collect.", "تأتي مهمة جديدة غدًا مكان كل مهمة تستلمها.");
+    s.el.appendChild(note);
+  }
   for (const id of quests.active) {
     const def = questDef(id);
     if (!def) continue;
