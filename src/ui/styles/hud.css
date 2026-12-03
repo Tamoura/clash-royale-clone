@@ -826,11 +826,20 @@
   gap: var(--sp-2);
 }
 
-/* Buttons */
+/* Buttons. On a short phone the panel scrolls (a gift row, the Good try
+   bonus and a coach tip can fill it): OK and Play again stay pinned at its
+   foot, always in reach. The padding and the matching negative margins
+   keep the layout the same when nothing scrolls. */
 #overlay.v2 .res-actions {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-block: var(--sp-3);
+  margin-block: calc(-1 * var(--sp-3));
+  background: linear-gradient(to bottom, transparent, var(--surface-2) var(--sp-3));
 }
 #overlay.v2 .res-pair {
   display: grid;

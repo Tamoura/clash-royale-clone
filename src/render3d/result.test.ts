@@ -150,3 +150,17 @@ describe("the result screen's gift", () => {
     }
   });
 });
+
+describe("the result buttons on a short phone (styles/hud.css)", () => {
+  it("OK and Play again stay pinned at the foot of the scrolling panel", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const panel = css.match(/#overlay\.v2 \.res-panel \{([^}]*)\}/)![1];
+    expect(panel).toMatch(/overflow-y:\s*auto/);
+    const actions = css.match(/#overlay\.v2 \.res-actions \{([^}]*)\}/)![1];
+    expect(actions).toMatch(/position:\s*sticky/);
+    expect(actions).toMatch(/bottom:\s*0/);
+    // A solid backing, so the rows scrolling under them never show through.
+    expect(actions).toMatch(/background:[^;]*var\(--surface-2\)/);
+  });
+});
