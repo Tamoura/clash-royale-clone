@@ -207,7 +207,7 @@ body {
   position: relative;
   z-index: 1;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2.5px solid #fbe3ff;
+  border: 2.5px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 40px;
   height: 40px;
@@ -240,16 +240,16 @@ body {
   padding-left: 14px;
   box-sizing: content-box;
   margin-left: -14px;
-  background: linear-gradient(180deg, #ff8fd8 0%, var(--cr-elixir-mid) 40%, var(--cr-elixir-dark) 100%);
+  background: linear-gradient(180deg, var(--cr-elixir-light) 0%, var(--cr-elixir-mid) 40%, var(--cr-elixir-dark) 100%);
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.5),
-    0 0 8px rgba(242, 58, 168, 0.4);
+    0 0 8px rgba(var(--cr-elixir-rgb), 0.4);
   border-radius: 9px;
   transition: width 0.15s linear;
 }
 
 .elixir-bar.x2 .elixir-fill {
-  background: linear-gradient(180deg, #fbcfe8 0%, #f472b6 35%, #db2777 100%);
+  background: linear-gradient(180deg, var(--cr-elixir-rim) 0%, var(--cr-elixir-bright) 35%, var(--cr-elixir-mid) 100%);
   animation: elixirPulse 0.8s ease-in-out infinite;
 }
 
@@ -286,14 +286,14 @@ body {
 /* Elixir leak — flash when sitting at 10 unused */
 .elixir-bar.leak {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  border-color: #ff8fd0;
+  border-color: var(--cr-elixir-light);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.5),
-    0 0 14px rgba(242, 58, 168, 0.75);
+    0 0 14px rgba(var(--cr-elixir-rgb), 0.75);
 }
 .elixir-num.leak {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  box-shadow: 0 0 12px rgba(255, 143, 208, 0.9);
+  box-shadow: 0 0 12px rgba(var(--cr-elixir-light-rgb), 0.9);
 }
 @keyframes elixirLeak {
   0%, 100% { filter: brightness(1); }
@@ -475,7 +475,7 @@ button.card canvas {
   top: auto;
   z-index: 2;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2px solid #f5d0fe;
+  border: 2px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 26px;
   height: 26px;
@@ -494,7 +494,7 @@ button.card canvas {
   right: -5px;
   width: 11px;
   height: 11px;
-  background: #fff1fa;
+  background: var(--cr-elixir-rim);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 
@@ -551,8 +551,8 @@ button.card canvas {
   font-size: calc(18px * var(--text-scale));
   font-weight: bold;
   color: #fff;
-  background: rgba(193, 24, 120, 0.9);
-  border: 2px solid #ff9ad4;
+  background: rgba(var(--cr-elixir-deep-rgb), 0.92);
+  border: 2px solid var(--cr-elixir-text);
   border-radius: var(--cr-r-md);
   padding: 1px 8px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -988,7 +988,7 @@ button.card.ready-pop {
   left: -4px;
   top: -4px;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 1.5px solid #f5d0fe;
+  border: 1.5px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -997,7 +997,7 @@ button.card.ready-pop {
   font-weight: bold;
   text-align: center;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  text-shadow: var(--cr-outline-ring);
 }
 
 #deckpicker .deck-count {
@@ -1103,7 +1103,7 @@ button.card.ready-pop {
   left: -6px;
   top: -6px;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2px solid #f5d0fe;
+  border: 2px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -1112,7 +1112,7 @@ button.card.ready-pop {
   font-weight: bold;
   text-align: center;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  text-shadow: var(--cr-outline-ring);
 }
 
 /* ── Difficulty buttons ── */
@@ -1661,9 +1661,9 @@ button.card.ready-pop {
   font-size: calc(22px * var(--text-scale-menu));
   font-weight: bold;
   color: #fff;
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
-  background: radial-gradient(circle at 35% 28%, #e879d0, #a21caf 70%);
-  border: 2.5px solid #f5d0fe;
+  text-shadow: var(--cr-outline-ring);
+  background: radial-gradient(circle at 35% 28%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
+  border: 2.5px solid var(--cr-elixir-rim);
   border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
   z-index: 1;
@@ -2764,8 +2764,8 @@ button.card.locked {
 
 /* ── Islamic edition skin ──
    Deep teal chrome with gold trim over a faint khatam lattice (the
-   eight-point star: two interlaced squares). Team red/blue and the pink
-   elixir stay as they are — they carry gameplay meaning. */
+   eight-point star: two interlaced squares). Team red/blue and the mint
+   Sparks stay as they are — they carry gameplay meaning. */
 :root[data-edition="arabic"] {
   --ar-khatam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23e8c060' stroke-opacity='0.16' stroke-width='1.3' stroke-linejoin='round'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22z'/%3E%3Cpath d='M0 0 7.9 7.9M44 0l-7.9 7.9M0 44l7.9-7.9M44 44l-7.9-7.9'/%3E%3C/g%3E%3C/svg%3E");
 }

@@ -87,6 +87,22 @@ describe("viewer-relative team (online guest)", () => {
   });
 });
 
+describe("a camp's units enter through its door (the Bone Camp, the Golden Age camp)", () => {
+  it("a skeleton a camp sent out drops in; one played from the hand still rises", () => {
+    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+    vi.stubGlobal("document", {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
+    });
+    try {
+      const base = { ...troop("player"), cardId: "skeletons", radius: 0.3 } as Entity;
+      expect(buildTroopMesh({ ...base, sourceCardId: "tombstone" } as Entity).spawnStyle).toBe("drop");
+      expect(buildTroopMesh({ ...base, sourceCardId: "skeletons" } as Entity).spawnStyle).toBe("rise");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("swarm HP bars and the single-draw bar", () => {
   it("swarm-sized and big opponents alike show a bar only once hurt", () => {
     const small = (hp: number) => ({ ...troop("enemy", hp), radius: 0.28 }) as Entity;

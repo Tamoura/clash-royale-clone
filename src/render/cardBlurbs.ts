@@ -216,7 +216,7 @@ export const CARD_BLURBS: Partial<Record<CardId, CardBlurb>> = {
     watch: ["royal-giant", "fireball"],
   },
   tombstone: {
-    en: "A spooky grave that keeps sending out skeletons!",
+    en: "A little camp that keeps sending out skeletons!",
     ar: "المعسكر يخرج منه المشاة مرة بعد مرة!",
     good: ["hog-rider", "prince"],
     watch: ["valkyrie", "arrows"],

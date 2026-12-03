@@ -4,8 +4,11 @@ import { CLASSIC_NAME, cardDisplayName, cardNameIn } from "./cardNames";
 
 const IDS = Object.keys(CARDS) as CardId[];
 
-/** Another game's coined card names: never shown in either edition. */
-const COINED = /P\.?E\.?K\.?K\.?A|Hog Rider|Mega Knight|Electro Wizard|Royal Giant|Skeleton (Barrel|Army)|Minions|Magic Archer|Elixir Collector|Executioner|Iron Guard/i;
+/**
+ * Another game's coined card names, and its name for the spawner building
+ * (the Classic Bone Camp): never shown in either edition.
+ */
+const COINED = /P\.?E\.?K\.?K\.?A|Hog Rider|Mega Knight|Electro Wizard|Royal Giant|Skeleton (Barrel|Army)|Minions|Magic Archer|Elixir Collector|Executioner|Iron Guard|Tombstone/i;
 
 describe("card names, Classic edition", () => {
   it("shows its own names for the coined ones, by card id", () => {
@@ -21,10 +24,11 @@ describe("card names, Classic edition", () => {
     expect(cardNameIn("magic-archer", false)).toBe("Arrow Mage");
     expect(cardNameIn("elixir-collector", false)).toBe("Spark Well");
     expect(cardNameIn("executioner", false)).toBe("Axe Bearer");
+    expect(cardNameIn("tombstone", false)).toBe("Bone Camp");
   });
 
   it("keeps the plain-word names from the sim", () => {
-    for (const id of ["knight", "archers", "giant", "fireball", "arrows", "zap", "wizard", "witch", "cannon", "skeletons", "tombstone"] as const) {
+    for (const id of ["knight", "archers", "giant", "fireball", "arrows", "zap", "wizard", "witch", "cannon", "skeletons"] as const) {
       expect(cardNameIn(id, false)).toBe(getCard(id).name);
     }
   });
@@ -41,6 +45,7 @@ describe("card names, Classic edition", () => {
     for (const id of Object.keys(CLASSIC_NAME)) expect(IDS).toContain(id);
     expect(getCard("pekka").name).toBe("P.E.K.K.A");
     expect(getCard("elixir-collector").name).toBe("Elixir Collector");
+    expect(getCard("tombstone").name).toBe("Tombstone");
   });
 
   it("gives every card its own name in each edition", () => {

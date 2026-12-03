@@ -122,9 +122,9 @@
   transition: none;
   background: linear-gradient(
     to top,
-    rgba(242, 58, 168, 0.24) 0%,
-    rgba(242, 58, 168, 0.24) max(0%, calc(var(--charge) * 1% - 5%)),
-    rgba(255, 190, 235, 0.92) calc(var(--charge) * 1%),
+    rgba(var(--cr-elixir-rgb), 0.24) 0%,
+    rgba(var(--cr-elixir-rgb), 0.24) max(0%, calc(var(--charge) * 1% - 5%)),
+    rgba(var(--cr-elixir-light-rgb), 0.92) calc(var(--charge) * 1%),
     rgba(8, 12, 22, 0.42) calc(var(--charge) * 1%),
     rgba(8, 12, 22, 0.42) 100%
   );
@@ -137,7 +137,7 @@
    sign (a "+2" reads as a bonus to a young player; this reads "not yet").
    The number comes from --need via a counter. Midway between the level
    chip on the card's top corner and the cost droplet's tip (2px over the
-   middle), so neither covers it on a small card. A dark pill, so the pink
+   middle), so neither covers it on a small card. A dark pill, so the mint
    spark stands out on any card. */
 #hud.v2 .card-need {
   top: calc(50% - 2px);
@@ -418,14 +418,14 @@
 /* Sitting on a full bar: the row's leak class pulses bar and droplet. */
 #hud.v2 .elixir-row.leak .elixir-bar {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  border-color: #ff8fd0;
+  border-color: var(--cr-elixir-light);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.5),
-    0 0 14px rgba(242, 58, 168, 0.75);
+    0 0 14px rgba(var(--cr-elixir-rgb), 0.75);
 }
 #hud.v2 .elixir-row.leak .elixir-num {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  box-shadow: 0 0 12px rgba(255, 143, 208, 0.9);
+  box-shadow: 0 0 12px rgba(var(--cr-elixir-light-rgb), 0.9);
 }
 #hud.v2 .x2-tag {
   font-size: var(--fs-xs);
@@ -1441,7 +1441,7 @@
   margin-bottom: 4px;
 }
 #topbar.v2 .phase-chip-head {
-  color: #ff9ad8;
+  color: var(--cr-elixir-text);
   font-weight: bold;
 }
 #topbar.v2 .phase-chip-sub {
@@ -1757,7 +1757,7 @@
 :root[data-layout="wide"] #hud.v2 .sparks-hint.pop {
   animation: none;
 }
-/* The cheapest card breathes gently three times: a soft scale and a pink ring
+/* The cheapest card breathes gently three times: a soft scale and a mint ring
    (no flash, no glow beyond the full bar's own). Reduced motion: the ring only. */
 #hud.v2 button.card.spark-nudge {
   box-shadow: 0 0 0 3px var(--cr-elixir-light);
@@ -1796,7 +1796,7 @@
   gap: 3px;
   font-size: var(--fs-sm);
   line-height: 1.2;
-  color: #ff9ad4;
+  color: var(--cr-elixir-text);
   white-space: nowrap;
 }
 #hud.v2 .cb-cost .ui-icon {

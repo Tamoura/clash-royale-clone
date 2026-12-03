@@ -1,5 +1,6 @@
 import type { CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
+import { sparksCss } from "../ui/sparksColors";
 
 /**
  * Hand-drawn vector characters, replacing emoji placeholders.
@@ -691,37 +692,98 @@ function drawCamp(ctx: Ctx): void {
   circle(ctx, -4.6, 1.6, 0.9, "#ffb347");
 }
 
-function drawTombstone(ctx: Ctx, _anim: Anim): void {
-  if (ARABIC) return drawCamp(ctx);
-  // earth mound
-  outlined(ctx, "#6b5b45", () => {
+/**
+ * The Classic edition shows the Tombstone as the Bone Camp: a ridge tent of
+ * patched canvas seen from its open front door, a gold pennant on the front
+ * pole, a little campfire and a rally drum. Never a grave (no headstone,
+ * skull or green glow), like the 3D camp.
+ */
+function drawBoneCamp(ctx: Ctx): void {
+  // packed earth
+  outlined(ctx, "#7d6646", () => {
     ctx.beginPath();
-    ctx.ellipse(0, 6, 7.5, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(0.6, 6.2, 8.2, 3, 0, 0, Math.PI * 2);
   });
-  // headstone slab with rounded top
-  outlined(ctx, "#9aa3ad", () => {
+  // the tent's long side, running back to the right
+  outlined(ctx, "#cdb88e", () => {
     ctx.beginPath();
-    ctx.moveTo(-4.5, 6);
-    ctx.lineTo(-4.5, -4);
-    ctx.arc(0, -4, 4.5, Math.PI, 0);
-    ctx.lineTo(4.5, 6);
+    ctx.moveTo(0, -6.5);
+    ctx.lineTo(2.2, -7.9);
+    ctx.lineTo(8.8, 4.4);
+    ctx.lineTo(6.8, 6);
     ctx.closePath();
   });
-  // inscription lines
-  ctx.strokeStyle = "#78909c";
+  // a patch sewn on that side
+  outlined(ctx, "#6f9a52", () => {
+    ctx.beginPath();
+    ctx.moveTo(4.1, -1.9);
+    ctx.lineTo(5.5, -2.7);
+    ctx.lineTo(6.3, -1.2);
+    ctx.lineTo(4.9, -0.4);
+    ctx.closePath();
+  });
+  // the front: a canvas triangle with an orange hem
+  outlined(ctx, "#efe2c2", () => {
+    ctx.beginPath();
+    ctx.moveTo(-6.8, 6);
+    ctx.lineTo(0, -6.5);
+    ctx.lineTo(6.8, 6);
+    ctx.closePath();
+  });
+  outlined(ctx, "#c98a3a", () => {
+    ctx.beginPath();
+    ctx.moveTo(-6.1, 4.7);
+    ctx.lineTo(6.1, 4.7);
+    ctx.lineTo(6.8, 6);
+    ctx.lineTo(-6.8, 6);
+    ctx.closePath();
+  });
+  // the open door the skeletons march out of
+  outlined(ctx, "#3b2a22", () => {
+    ctx.beginPath();
+    ctx.moveTo(-2.8, 6);
+    ctx.lineTo(0, 0.2);
+    ctx.lineTo(2.8, 6);
+    ctx.closePath();
+  });
+  // ridge pole, front pole and its pennant
+  ctx.strokeStyle = "#7a5534";
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(-2.5, -3);
-  ctx.lineTo(2.5, -3);
-  ctx.moveTo(-2, -0.5);
-  ctx.lineTo(2, -0.5);
+  ctx.moveTo(-0.6, -6.1);
+  ctx.lineTo(2.8, -8.3);
+  ctx.moveTo(0, -6.5);
+  ctx.lineTo(0, -11.5);
   ctx.stroke();
-  // tiny skull at the base
-  circle(ctx, 4.8, 5.2, 1.6, "#f5f2ea");
-  circle(ctx, 4.3, 5, 0.35, "#1f2430");
-  circle(ctx, 5.3, 5, 0.35, "#1f2430");
-  // necro glow
-  circle(ctx, 0, -8.6, 1, "#76ff03");
+  outlined(ctx, "#f6c14e", () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -11.5);
+    ctx.lineTo(4.2, -10.4);
+    ctx.lineTo(0, -9.2);
+    ctx.closePath();
+  });
+  // a little campfire: stones, a flame and its bright heart
+  for (const [sx, sy] of [[-8.6, 7.4], [-7.2, 8.3], [-5.6, 7.6]] as const) circle(ctx, sx, sy, 0.75, "#8f8a82");
+  outlined(ctx, "#ff9a3a", () => {
+    ctx.beginPath();
+    ctx.moveTo(-7.1, 3.4);
+    ctx.quadraticCurveTo(-5.4, 5.6, -6.2, 7.2);
+    ctx.lineTo(-8.1, 7.2);
+    ctx.quadraticCurveTo(-8.8, 5.4, -7.1, 3.4);
+    ctx.closePath();
+  });
+  circle(ctx, -7.1, 6.3, 0.75, "#ffe07a");
+  // the rally drum
+  box(ctx, 6.2, 5.6, 3.6, 2.6, 0.6, "#9a4a2c");
+  outlined(ctx, "#f1e3c6", () => {
+    ctx.beginPath();
+    ctx.ellipse(8, 5.6, 1.8, 0.7, 0, 0, Math.PI * 2);
+  });
+}
+
+function drawTombstone(ctx: Ctx, _anim: Anim): void {
+  if (ARABIC) drawCamp(ctx);
+  else drawBoneCamp(ctx);
 }
 
 function drawCollector(ctx: Ctx, _anim: Anim): void {
@@ -743,14 +805,15 @@ function drawCollector(ctx: Ctx, _anim: Anim): void {
   ctx.moveTo(-5.4, 4);
   ctx.lineTo(5.4, 4);
   ctx.stroke();
-  // glowing surface + the four-pointed spark it makes (the Sparks resource)
-  outlined(ctx, "#d946ef", () => {
+  // glowing surface + the four-pointed spark it makes (the Sparks resource),
+  // in the Sparks mint
+  outlined(ctx, sparksCss("main"), () => {
     ctx.beginPath();
     ctx.ellipse(0, -3, 5.6, 1.8, 0, 0, Math.PI * 2);
   });
   const g = ctx.createRadialGradient(0, -8.5, 0.5, 0, -8.5, 3.6);
-  g.addColorStop(0, "#f5d0fe");
-  g.addColorStop(1, "#d946ef");
+  g.addColorStop(0, sparksCss("rim"));
+  g.addColorStop(1, sparksCss("mid"));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(0, -12.4);
