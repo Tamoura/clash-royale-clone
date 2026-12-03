@@ -82,6 +82,16 @@ export function looksIn(slot: LookSlot): LookDef[] {
   return LOOKS.filter((l) => l.slot === slot);
 }
 
+/**
+ * The trim the Crown Pass's tower decoration pays (flair 1 or 2), so the
+ * pass and its month-end payout name it as the wardrobe does.
+ */
+export function passTrim(flair: number): LookDef {
+  const def = LOOKS.find((l) => l.slot === "trim" && l.earn.some((e) => e.from === "pass" && e.flair === flair));
+  if (!def) throw new Error(`no trim for pass flair ${flair}`);
+  return def;
+}
+
 // ---- Owning -------------------------------------------------------------------------
 
 /** What owning looks at: all of it already travels in a save code. */

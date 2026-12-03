@@ -29,7 +29,7 @@ import { passFraction } from "../ui/passText";
 import { reducedMotion } from "../ui/prefs";
 import { buzz, rewardSound } from "../ui/screens/chestReveal";
 import { earnGiftNow, grantGold } from "../ui/screens/chests";
-import { flairTier, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
+import { flairLabel, flairTier, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
 import { roadButton, roadReached } from "../ui/screens/road";
 import { onSeasonRollover } from "./achievements";
 import { addShards } from "./collection";
@@ -244,7 +244,7 @@ function leftChips(ctx: AppCtx, left: SeasonLeft): HTMLElement {
   };
   if (left.giftIds.length > 0) chip("gift", giftCount(left.giftIds.length, tr));
   for (const s of left.shards) chip("cards", `+${fmtNum(s.n)} ${cardDisplayName(s.card)}`);
-  if (left.flair > 0) chip("crown", left.flair === 2 ? tr("Jeweled towers", "أبراج مرصّعة") : tr("Gilded towers", "أبراج مذهّبة"));
+  if (left.flair > 0) chip("crown", flairLabel(left.flair, tr));
   if (left.emotes > 0) chip("heart", left.emotes === 1 ? tr("New emote", "تعبير جديد") : tr(`${fmtNum(left.emotes)} new emotes`, `${fmtNum(left.emotes)} تعابير جديدة`));
   return row;
 }

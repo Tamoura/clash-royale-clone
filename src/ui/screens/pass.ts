@@ -23,6 +23,7 @@ import {
   type PassReward,
   type PassState,
 } from "../../meta/pass";
+import { passTrim } from "../../meta/wardrobe";
 import { cardDisplayName } from "../../render/cardNames";
 import { setTowerFlair } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
@@ -56,6 +57,15 @@ export function flairTier(trophies: number, passFlair: number): number {
   return Math.max(trophies >= 1200 ? 2 : trophies >= 600 ? 1 : 0, passFlair);
 }
 
+/**
+ * The tower decoration a pass tier pays, named as the Tower wardrobe names
+ * the trim it unlocks: "Gold trim", "Gold and ruby trim".
+ */
+export function flairLabel(flair: number, tr: AppCtx["tr"]): string {
+  const [en, ar] = passTrim(flair).name;
+  return tr(`${en} trim`, `زينة من ${ar}`);
+}
+
 function rewardLabel(r: PassReward, tr: AppCtx["tr"]): string {
   switch (r.kind) {
     case "gold":
@@ -65,7 +75,7 @@ function rewardLabel(r: PassReward, tr: AppCtx["tr"]): string {
     case "shards":
       return tr("Shards of your choice", "شظايا من اختيارك");
     case "flair":
-      return r.tier === 2 ? tr("Jeweled towers", "أبراج مرصّعة") : tr("Gilded towers", "أبراج مذهّبة");
+      return flairLabel(r.tier, tr);
     case "emote":
       return tr("New emote", "تعبير جديد");
   }
@@ -190,7 +200,8 @@ export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOM
       case "flair": {
         const tier = unlockTowerFlair(r.tier);
         setTowerFlair(flairTier(meta.profile.trophies, tier));
-        notes.push(r.tier === 2 ? tr("Jeweled towers unlocked!", "فُتحت الأبراج المرصّعة!") : tr("Gilded towers unlocked!", "فُتحت الأبراج المذهّبة!"));
+        const [en, ar] = passTrim(r.tier).name;
+        notes.push(tr(`${en} trim for your towers!`, `زينة من ${ar} لأبراجك!`));
         break;
       }
       case "emote": {
