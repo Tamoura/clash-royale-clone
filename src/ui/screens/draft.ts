@@ -17,6 +17,7 @@ import { button } from "../components";
 import { fmtNum, sparksAr, sparksEn } from "../i18n";
 import { rarityPips } from "../rarityPips";
 import { cardTileCanvas, tileName } from "./common";
+import { fitTileArt, keepFitted } from "./tileFit";
 import { mountSubscreen, section } from "./frame";
 
 let draftState: DraftState | null = null;
@@ -46,6 +47,17 @@ function deckCard(ctx: AppCtx, id: CardId): HTMLElement {
   return t;
 }
 
+/** The shortest a picture of "Your deck" gets on a short screen: its height over its width. Past that the deck scrolls. */
+export const DECK_ART_MIN = 0.6;
+
+/**
+ * "Your deck" on a short phone: its pictures get shorter (tileFit.ts) until
+ * every row sits above `bar`, Go!'s footer. False once the grid has gone.
+ */
+export function fitDeckArt(grid: HTMLElement, bar: HTMLElement): boolean {
+  return fitTileArt(grid, bar.getBoundingClientRect().top, DECK_ART_MIN, grid.closest<HTMLElement>(".v2-screen-body"));
+}
+
 /** The finished draft: "Your deck" as eight big pictures, then Go! starts the battle. */
 function buildDraftDeck(ctx: AppCtx, d: DraftState): void {
   const { tr } = ctx;
@@ -64,8 +76,11 @@ function buildDraftDeck(ctx: AppCtx, d: DraftState): void {
   go.classList.add("v2-draft-go");
   const footer = document.createElement("div");
   footer.appendChild(go);
-  // The screen's own title says "Your deck", so the eight cards get the room
-  // (on a 320 x 640 phone all eight fit above Go! in Classic).
+  // The screen's own title says "Your deck", so the eight cards get the room.
+  // On a short phone their pictures get shorter until all eight sit above
+  // Go!, two-line names and all (fitDeckArt); wherever there is room they
+  // stay square.
+  let grid: HTMLElement | null = null;
   mountSubscreen(ctx, {
     id: "draft",
     title: tr("Your deck", "تشكيلتك"),
@@ -82,8 +97,13 @@ function buildDraftDeck(ctx: AppCtx, d: DraftState): void {
       for (const id of d.picks) g.appendChild(deckCard(ctx, id));
       s.appendChild(g);
       body.appendChild(s);
+      grid = g;
     },
   });
+  const deck = grid as HTMLElement | null;
+  // Fitted once laid out, and again when the window, the fonts or a name's
+  // fitted size change; it stops once the screen has gone.
+  if (deck) keepFitted([deck], () => fitDeckArt(deck, footer));
 }
 
 function buildDraft(ctx: AppCtx): void {
