@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+// Vitest blanks stylesheet imports, so hud.css is read from disk (no Node typings here).
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
 import { installFakeDom } from "../ui/fakeDom.testkit";
 import { celebrationFor, confettiPlan } from "./result";
 
@@ -152,9 +155,8 @@ describe("the result screen's gift", () => {
 });
 
 describe("the result buttons on a short phone (styles/hud.css)", () => {
-  it("OK and Play again stay pinned at the foot of the scrolling panel", async () => {
-    const { readFileSync } = await import("node:fs");
-    const css = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  it("OK and Play again stay pinned at the foot of the scrolling panel", () => {
+    const css: string = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const panel = css.match(/#overlay\.v2 \.res-panel \{([^}]*)\}/)![1];
     expect(panel).toMatch(/overflow-y:\s*auto/);
     const actions = css.match(/#overlay\.v2 \.res-actions \{([^}]*)\}/)![1];
