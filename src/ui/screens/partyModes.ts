@@ -176,7 +176,7 @@ export function openPartyModes(ctx: AppCtx): void {
 }
 
 /**
- * "Your mixed-up deck": the eight cards as big pictures and one Go! that
+ * The Mixed-up deck: the eight cards as big pictures and one Go! that
  * starts the battle once (as the draft's "Your deck" does).
  */
 export function openMixedDeck(ctx: AppCtx, deck: readonly CardId[]): void {
@@ -204,7 +204,8 @@ export function openMixedDeck(ctx: AppCtx, deck: readonly CardId[]): void {
   let grid: HTMLElement | null = null;
   mountSubscreen(ctx, {
     id: "party",
-    title: tr("Your mixed-up deck", "تشكيلتك المخلوطة"),
+    // Short enough for a 320 px phone's header in both editions.
+    title: tr("Mixed-up deck", "تشكيلة مخلوطة"),
     footer,
     build: (body) => {
       const s = document.createElement("section");

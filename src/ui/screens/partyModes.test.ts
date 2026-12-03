@@ -203,7 +203,7 @@ describe("the Mixed-up deck", () => {
     row("mixed").click();
     expect(c.startParty).not.toHaveBeenCalled();
     const screen = host.querySelector('[data-screen="party"]')!;
-    expect(screen.dataset.title).toBe(uiTr("Your mixed-up deck", "تشكيلتك المخلوطة"));
+    expect(screen.dataset.title).toBe(uiTr("Mixed-up deck", "تشكيلة مخلوطة"));
     const cards = host.querySelectorAll(".v2-mixed-deck .v2-tile--big");
     expect(cards).toHaveLength(8);
     const go = host.querySelectorAll(".v2-footer button");
