@@ -45,7 +45,7 @@ import { setupChipRow } from "./battleSetup";
 import { cardSilhouette } from "./collection";
 import { PACE_ICON, averageCost, deckPace } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
-import { mountSubscreen, openSheet, section, sfx } from "./frame";
+import { mountSubscreen, openSheet, scrollerOf, section, sfx, splitColumns } from "./frame";
 import "../styles/decks.css";
 
 export function openDeckPicker(ctx: AppCtx, opts: DeckPickerOpts = { mode: "deck" }): void {
@@ -705,7 +705,8 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
 
   /** Bring the swap prompt and the deck into view (the kid's next tap goes there). */
   function revealSwap(): void {
-    const body = swapBar.closest<HTMLElement>(".v2-screen-body");
+    // The deck's own column on a tablet, else the screen body.
+    const body = scrollerOf(swapBar);
     const row = deckGrid.firstElementChild as HTMLElement | null;
     const behavior: ScrollBehavior = reducedMotion() ? "auto" : "smooth";
     if (!body || !row) {
@@ -964,6 +965,9 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       commitOrWarn();
     },
     build: (body) => {
+      // On a tablet: the deck beside your cards, each scrolling on its own,
+      // so a picked card and its swap spot are both in view.
+      const cols = splitColumns(body, "deck", true);
       const d = section(tr("Your deck", "تشكيلتك"), rename);
       d.el.classList.add("dq-deck");
       // The switcher lives in the head: its own row on phones, inline next
@@ -971,7 +975,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       d.head.classList.add("dq-deck-head");
       d.head.appendChild(switcherHost);
       d.el.append(swapBar, swapLive, deckGrid, summary, codeRow);
-      body.appendChild(d.el);
+      cols.a.appendChild(d.el);
       if (battle) {
         const holder = document.createElement("div");
         holder.className = "v2-setup-holder";
@@ -980,7 +984,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
           holder.appendChild(setupChipRow(ctx, draw));
         };
         draw();
-        body.appendChild(holder);
+        cols.a.appendChild(holder);
       }
       const toCollection = button({
         variant: "secondary",
@@ -996,7 +1000,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
       const c = section(tr("Your cards", "بطاقاتك"), toCollection);
       c.el.appendChild(hint);
       c.el.appendChild(grid);
-      body.appendChild(c.el);
+      cols.b.appendChild(c.el);
     },
   });
   // Esc drops a picked-up card (an open sheet takes its own Esc first).

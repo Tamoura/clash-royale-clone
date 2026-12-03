@@ -1,0 +1,210 @@
+/* ============================================================
+   Menus that use the whole tablet screen (S28, ui/tabletMenus.ts).
+   Imported last (main.ts), so these rules win over the phone rules
+   they adjust. Logical properties throughout: the Golden Age reads
+   right to left, so its first column is on the right.
+
+   Phones (and anything under 760 x 600) see no change: the two
+   columns below are display: contents there, so a screen is one
+   column with its parts in the same order as before. While a battle
+   is on screen (:root[data-layout], ui/layoutWire.ts) the text step
+   is off and #app is already full width: the battle is untouched.
+   ============================================================ */
+
+/* Two columns (screens/frame.ts splitColumns): one column on a phone. */
+.v2-split,
+.v2-col {
+  display: contents;
+}
+.v2-col > * { flex: none; }
+
+@media (min-width: 760px) and (min-height: 600px) {
+  /* ── Words one step larger in the menus (tokens.css) ──
+     Normal reads as Large and Large as Larger; Larger stays Larger. */
+  :root:not([data-layout]) {
+    --text-scale-menu: min(1.3, calc(var(--text-scale) + 0.15));
+  }
+
+  /* ── The whole window ──
+     #app holds the arena canvas: full width, so Home's arena picture
+     fills the window behind the menus. Home and the framed screens
+     span the window too. */
+  #app,
+  .home-shell,
+  .v2-screen {
+    width: 100%;
+  }
+  /* The canvas reaches the window's foot too (the hidden battle tray
+     below it would leave a dark strip beside the tab panel). */
+  :root:not([data-layout]) #stage {
+    position: absolute;
+    inset: 0;
+  }
+  .v2-topbar { padding-inline: var(--sp-5); }
+  /* The tab bar spans the window; its five tabs stay together. */
+  .v2-home .home-tabs,
+  .v2-screen .home-tabs {
+    padding-inline: max(6px, calc((100% - 760px) / 2));
+  }
+
+  /* ── Home ── */
+  .v2-arena.home-arena-banner { max-width: 440px; }
+  /* The tab panel: the window's width up to 1120 px, then a sheet with
+     the arena's scenery on both sides. */
+  .v2-home .v2-panel {
+    align-self: center;
+    width: min(100%, 1120px);
+    padding: var(--sp-5) var(--sp-5) var(--sp-6);
+  }
+  .v2-home .home-battle { min-height: 76px; }
+
+  /* Chest slots keep their size: they no longer grow into big boxes
+     with small labels. */
+  .v2-home .home-chests .home-chest {
+    aspect-ratio: auto;
+    min-height: 0;
+    height: clamp(84px, 11vh, 108px);
+  }
+  .v2-home .home-chests .home-chest .ui-icon { width: 44px; height: 44px; }
+  .v2-home .home-chest-label { font-size: var(--fs-sm); }
+  .rw-slot--compact .rw-slot__label { font-size: var(--fs-sm); }
+
+  /* ── Two columns ── */
+  .v2-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sp-3) var(--sp-5);
+    width: 100%;
+  }
+  .v2-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-3);
+    min-width: 0;
+  }
+  .v2-screen-body .v2-col { align-items: stretch; }
+  /* Cards and the deck editor: each column scrolls on its own, so the
+     deck stays in view beside a long collection. */
+  .v2-panel > .v2-split--scroll,
+  .v2-screen-body > .v2-split--scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .v2-split--scroll > .v2-col {
+    min-height: 0;
+    /* Room for shadows and focus rings inside the scrolling box. */
+    margin-inline: -6px;
+    padding: 4px 6px var(--sp-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .v2-panel:has(> .v2-split--scroll) { overflow: hidden; }
+
+  /* The deck on the Cards tab: its name, the deck slots, the eight cards,
+     then the deck's pace and a big Edit under them, low on the screen. */
+  .v2-col .v2-deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "slots" "tiles" "tools";
+    row-gap: var(--sp-2);
+  }
+  .v2-col .v2-deck > .v2-section-head { display: contents; }
+  .v2-col .v2-deck > .v2-section-head > h3 { grid-area: title; }
+  .v2-col .v2-deck > .dq-slots { grid-area: slots; margin: 0; }
+  .v2-col .v2-deck > .v2-grid--deck { grid-area: tiles; }
+  .v2-col .v2-deck .v2-deck-tools {
+    grid-area: tools;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    margin: 0;
+    /* Edit never scrolls out of sight: if the deck is taller than its
+       column (bigger text, a short screen) the row stays at the foot. */
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-block: var(--sp-2);
+    margin-block: calc(-1 * var(--sp-2));
+    background: linear-gradient(transparent, var(--surface-1) var(--sp-2));
+  }
+  .v2-col .v2-deck .v2-deck-tools .ui-btn {
+    flex: 0 1 50%;
+    min-height: 56px;
+    font-size: var(--fs-md);
+  }
+
+  /* More cards a row where the collection has the room. */
+  .v2-split--cards .v2-col--b .v2-grid,
+  .v2-split--deck .v2-col--b .v2-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+  .v2-screen[data-screen="collection"] .v2-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+  /* Challenges side by side instead of one narrow list. */
+  .v2-challenges {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+  .v2-challenge.challenge-row { max-width: none; }
+
+  /* ── Framed screens (Collection, Challenges, the deck editor…) ──
+     Their content keeps to 1120 px in the middle; a pinned button
+     (Save, Battle) to 560 px. */
+  .v2-screen-body {
+    padding-inline: max(var(--sp-5), calc((100% - 1120px) / 2));
+  }
+  .v2-screen .ui-header { padding-inline: max(var(--sp-5), calc((100% - 1120px) / 2)); }
+  .v2-footer {
+    padding-inline: max(var(--sp-4), calc((100% - 560px) / 2));
+  }
+
+  /* ── The chest room, the Trophy Trail and the Crown Pass ── */
+  .rw-screen { max-width: 760px; }
+  .rw-chest-room { max-width: 920px; }
+  /* Four chest slots in one row, each keeping a sensible size. */
+  .rw-chest-room .rw-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  /* ── Sheets (card info, settings, battle setup) ── */
+  .v2-sheet .ui-sheet__panel { width: min(100vw, 640px); }
+}
+
+/* On its side the screen is short: the deck's column is the narrower,
+   so its cards are smaller and all eight fit with Edit under them, and
+   the collection gets the room. */
+@media (min-width: 760px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  .v2-split--cards,
+  .v2-split--deck {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3.2fr);
+  }
+  /* The columns scroll on their own: the tab panel's own margins can be slim. */
+  .v2-home .v2-panel:has(> .v2-split--scroll) { padding-block: var(--sp-3); }
+}
+
+/* An upright tablet: two columns leave room, so the Battle tab's window
+   onto the arena is taller (tabletMenus.ts HOME_WINDOW_VH_UPRIGHT, which
+   frames the arena in it). */
+@media (min-width: 760px) and (min-height: 600px) and (max-aspect-ratio: 1/1) {
+  .v2-home .home-window:not(.is-strip) { height: 46vh; }
+}
+
+/* A tablet on its side (or a laptop): the arena world is a square of
+   ground about as wide as the arena and its ring of trees or houses, and
+   a wide window would show its far corners. The picture fades softly
+   into the menu colour past that ring. Sized by the window's height,
+   like the arena (the Battle tab's window is 38vh), so the arena itself
+   stays clear. Upright tablets show no corners and keep the whole picture. */
+@media (min-width: 760px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  .home-shell {
+    background: radial-gradient(
+      ellipse 36vh 30vh at 50% 16vh,
+      transparent 60%,
+      color-mix(in srgb, var(--surface-0) 70%, transparent) 82%,
+      var(--surface-0) 98%
+    );
+  }
+}
