@@ -2,7 +2,7 @@
  * Trophy Trail: a vertical road from Practice Meadow (bottom) to the summit
  * (top), split by arena gates named in both editions. Reached nodes pulse
  * until claimed; a marker shows where the player stands. Opened from the
- * Home battle tab (a slot button under the arena banner).
+ * button at the top of the Trail tab (the 'trail' home slot).
  */
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
@@ -83,7 +83,7 @@ export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
 
 // ---- Home entry -------------------------------------------------------------------
 
-/** The Home button into the road: next node, or how many rewards wait. */
+/** The Trail tab's button into the road: next node, or how many rewards wait. */
 export function roadButton(ctx: AppCtx): HTMLElement {
   const { tr } = ctx;
   const ready = roadClaimable(ctx).length;
@@ -106,9 +106,10 @@ export function roadButton(ctx: AppCtx): HTMLElement {
         : tr("Trail complete", "اكتمل السلّم");
   btn.append(art, title, sub);
   if (ready > 0) {
+    // One small dot, never a number (S20): the line under the title says how many.
     const dot = document.createElement("span");
     dot.className = "rw-dot";
-    dot.textContent = fmtNum(ready);
+    dot.setAttribute("aria-hidden", "true");
     btn.appendChild(dot);
   }
   btn.setAttribute("aria-label", `${tr("Trophy Trail", "سلّم الكؤوس")}: ${sub.textContent}`);

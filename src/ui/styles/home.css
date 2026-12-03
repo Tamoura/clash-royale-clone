@@ -205,13 +205,51 @@
   overscroll-behavior: contain;
 }
 .v2-panel > * { flex: none; }
+/* Battle and, beside it, Play a friend (S20): Battle stays the big one. */
+.home-play-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--sp-2);
+  width: 100%;
+}
 .v2-home .home-battle {
-  width: 82%;
+  width: 100%;
   min-height: 68px;
   margin: 0;
   font-size: var(--fs-xl);
 }
 .v2-home .home-battle .ui-icon { width: 36px; height: 36px; }
+.home-friend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: calc(88px * var(--text-scale-menu, 1));
+  min-height: 68px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, #3d6fd6, #1f3f8f);
+  color: #fff;
+  font-family: var(--cr-font);
+  font-size: var(--fs-sm);
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: var(--cr-outline);
+  cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #13285c;
+  touch-action: manipulation;
+}
+.home-friend .ui-icon { width: 28px; height: 28px; }
+.home-friend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 2px 0 #13285c; }
+.home-friend.is-disabled { filter: grayscale(0.8) brightness(0.8); }
+:root[data-edition="arabic"] .home-friend {
+  border-color: #caa23f;
+  background: linear-gradient(180deg, #2ab8ae, #0e6e74);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #06424a;
+}
 
 /* Setup chip row under the Battle button */
 .v2-setup-row {
@@ -717,9 +755,6 @@
 :root[data-edition="arabic"] .v2-feature-card--studio {
   background: var(--ar-khatam), linear-gradient(135deg, #8f6a22 0%, #6b4a14 60%, #4a3210 100%);
 }
-.v2-feature-card--chests {
-  background: linear-gradient(135deg, #b45309 0%, #92400e 60%, #78350f 100%);
-}
 .v2-feature-icon {
   display: grid;
   place-items: center;
@@ -750,39 +785,6 @@
 }
 .v2-chev { width: 20px; height: 20px; transform: scaleX(-1); opacity: 0.85; }
 [dir="rtl"] .v2-chev { transform: none; }
-
-/* ── Shop ────────────────────────────────────────────────── */
-.v2-offer {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 64px;
-  padding-block: var(--sp-1);
-}
-.v2-offer + .v2-offer { border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.v2-offer-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.v2-offer-text b { font-size: var(--fs-md); font-weight: 400; }
-.v2-offer-text small { color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.v2-buy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 84px;
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: linear-gradient(180deg, #7fe08a, #2e9e46);
-  color: #fff;
-  font: inherit;
-  font-size: var(--fs-md);
-  text-shadow: var(--cr-outline);
-  cursor: pointer;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #1d6b30;
-}
-.v2-buy .ui-icon { width: 20px; height: 20px; }
-.v2-buy:disabled { filter: grayscale(0.85) brightness(0.75); cursor: default; }
-.v2-buy:active:not(:disabled) { transform: translateY(2px); }
 
 /* ── Events ──────────────────────────────────────────────── */
 .v2-events {

@@ -41,7 +41,7 @@
     inset: 0;
   }
   .v2-topbar { padding-inline: var(--sp-5); }
-  /* The tab bar spans the window; its five tabs stay together. */
+  /* The tab bar spans the window; its four tabs stay together. */
   .v2-home .home-tabs,
   .v2-screen .home-tabs {
     padding-inline: max(6px, calc((100% - 760px) / 2));

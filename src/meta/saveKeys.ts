@@ -102,7 +102,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-chests-earned", cls: P, shape: "number", note: "old chests-earned count: read once, then cleared (giftConvert.ts)" },
   { key: "cr-clone-free-chest-at", cls: P, shape: "number", note: "old free chest time: a ready one becomes a gift once, then cleared (giftConvert.ts)" },
   { key: "cr-clone-legendary-pity", cls: P, shape: "number", note: "old legendary counter: cleared once, gifts have no hidden counter (giftConvert.ts)" },
-  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (rewardsWire.ts)" },
+  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (inbox.ts, rewardsWire.ts)" },
   { key: "cr-clone-draft-run", cls: P, shape: "json", note: "the draft run in progress (rewardsWire.ts)" },
   { key: "cr-clone-challenges-done", cls: P, shape: "json", note: "challenges already cleared (match/rewards.ts)" },
   { key: "cr-clone-daily-done", cls: P, shape: "text", note: "the day the daily was cleared (match/rewards.ts)" },

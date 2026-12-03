@@ -169,7 +169,8 @@ describe("plain words", () => {
 
   it("trophy battles and the first win bonus, never 'ladder' or 'first clear' on screen", () => {
     const home = source("./screens/home.ts");
-    expect(home).toContain('"Every win brings a gift"');
+    // The Shop's "Your gifts" card is gone (S20): the Gifts screen says it.
+    expect(source("./screens/chests.ts")).toContain('"Every win brings a gift. ');
     expect(home).toContain('"Puzzles with a first win bonus"');
     expect(home).toContain('"Watch your last trophy battle"');
     expect(source("../match/rewards.ts")).toContain("First win bonus! +");

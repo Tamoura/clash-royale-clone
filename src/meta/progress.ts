@@ -304,6 +304,8 @@ export interface BadgeSources {
   achievements?: AchievementState | null;
   /** The open quests. */
   quests?: QuestState | null;
+  /** Payouts waiting on Home (the Season over card, earlier pass tiers): meta/inbox.ts. */
+  inbox?: number;
 }
 
 export interface BadgeCounts {
@@ -312,6 +314,7 @@ export interface BadgeCounts {
   pass: number;
   achievements: number;
   quests: number;
+  inbox: number;
 }
 
 /** How many things wait for the player, by kind. */
@@ -324,23 +327,26 @@ export function badgeCounts(s: BadgeSources): BadgeCounts {
     pass: s.pass ? claimableTiers(s.pass).length : 0,
     achievements: a ? ACHIEVEMENTS.filter((d) => isEarned(a, d) && !a.claimed.includes(d.id)).length : 0,
     quests: q ? q.active.filter((id) => isComplete(q, id) && !q.claimed.includes(id)).length : 0,
+    inbox: Math.max(0, Math.floor(s.inbox ?? 0)),
   };
 }
 
-export type BadgeTab = "shop" | "cards" | "battle" | "events" | "profile";
+export type BadgeTab = "cards" | "battle" | "events" | "profile";
 
 /**
- * The number on each bottom tab, placed on the tab that holds the thing:
- * Battle has the road, the Crown Pass pill and the daily quests; Cards the
- * collection's upgrades; Profile the achievements.
+ * Whether each bottom tab gets its small dot: something can be collected
+ * on that tab's own screen. Battle (Home) has the quests and the payouts
+ * waiting there; Trail (the "events" tab) the Trophy Trail and the Crown
+ * Pass; Me (the "profile" tab) the achievements. Cards never gets one: an
+ * upgrade is a choice to spend gold, not a reward waiting (the card tiles
+ * show their own up arrow). The tab bar shows a dot, never a number.
  */
-export function tabBadges(c: BadgeCounts): Record<BadgeTab, number> {
+export function tabBadges(c: BadgeCounts): Record<BadgeTab, boolean> {
   return {
-    shop: 0,
-    cards: c.upgrades,
-    battle: c.road + c.pass + c.quests,
-    events: 0,
-    profile: c.achievements,
+    cards: false,
+    battle: c.quests + c.inbox > 0,
+    events: c.road + c.pass > 0,
+    profile: c.achievements > 0,
   };
 }
 

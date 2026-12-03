@@ -8,10 +8,11 @@
  *   Draft run puts a big gift on the shelf.
  * - Season rollover (checkSeason): archive the pass, queue the season
  *   payout with every Crown Pass tier earned but not claimed (S33).
- * - Home slots: battle-top (rewards inbox, pass pill, road), events (the
- *   pass track), profile (season history).
+ * - Home slots: battle-top (the rewards inbox), trail (the Trophy Trail
+ *   button, first on the Trail tab), events (the Crown Pass track, its one
+ *   place), profile (season history).
  *
- * Storage keys owned here: 'cr-clone-reward-inbox', 'cr-clone-draft-run'.
+ * Storage key owned here: 'cr-clone-draft-run' (the inbox's is in inbox.ts).
  */
 import type { AppCtx } from "../app/ctx";
 import { emit, on, type MatchEndPayload, type MatchStartPayload } from "../app/hooks";
@@ -28,10 +29,11 @@ import { passFraction } from "../ui/passText";
 import { reducedMotion } from "../ui/prefs";
 import { buzz, rewardSound } from "../ui/screens/chestReveal";
 import { earnGiftNow, grantGold } from "../ui/screens/chests";
-import { flairTier, passPill, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
+import { flairTier, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
 import { roadButton, roadReached } from "../ui/screens/road";
 import { onSeasonRollover } from "./achievements";
 import { addShards } from "./collection";
+import { INBOX_KEY, loadInbox, pushInbox, takeInbox, type InboxItem } from "./inbox";
 import { readJson, writeJson } from "./kv";
 import {
   loadPass,
@@ -49,46 +51,10 @@ import { clearOwed, decideOwed, type SeasonLeft } from "./seasonGifts";
 import { DRAFT_RUN_WINS, settleExtras, type SettleExtras } from "./settleExtras";
 
 // ---- Rewards inbox: payouts that wait on the Home screen ---------------------------
+// The inbox itself lives in meta/inbox.ts (the tab bar counts it too).
 
-export const INBOX_KEY = "cr-clone-reward-inbox";
+export { INBOX_KEY, loadInbox, pushInbox, takeInbox, type InboxItem };
 export const DRAFT_RUN_KEY = "cr-clone-draft-run";
-
-/**
- * A payout waiting on the Battle tab. "season": the month changed (with the
- * pass tiers it left, if any). "pass": earlier months' pass tiers found
- * without a month change (an old save). Old Draft run chests ("chest") are
- * turned into gifts by giftConvert.ts and never shown here.
- */
-export type InboxItem =
-  | { id: string; kind: "season"; key: string; best: number; gold: number; left?: SeasonLeft }
-  | { id: string; kind: "pass"; left: SeasonLeft };
-
-export function loadInbox(): InboxItem[] {
-  const raw = readJson<unknown>(INBOX_KEY, []);
-  return Array.isArray(raw)
-    ? raw.filter(
-        (x): x is InboxItem =>
-          !!x &&
-          typeof x === "object" &&
-          typeof (x as InboxItem).id === "string" &&
-          ((x as InboxItem).kind === "season" || ((x as InboxItem).kind === "pass" && !!(x as { left?: unknown }).left)),
-      )
-    : [];
-}
-
-export function pushInbox(item: InboxItem): void {
-  const raw = readJson<unknown>(INBOX_KEY, []);
-  const items = Array.isArray(raw) ? raw : [];
-  if (items.some((i) => i && typeof i === "object" && (i as InboxItem).id === item.id)) return;
-  writeJson(INBOX_KEY, [...items, item]);
-}
-
-/** Remove an inbox item (after it was paid). */
-export function takeInbox(id: string): void {
-  const raw = readJson<unknown>(INBOX_KEY, []);
-  if (!Array.isArray(raw)) return;
-  writeJson(INBOX_KEY, raw.filter((i) => !(i && typeof i === "object" && (i as InboxItem).id === id)));
-}
 
 function loadDraftWins(): number {
   const n = readJson<number>(DRAFT_RUN_KEY, 0);
@@ -392,12 +358,15 @@ export function registerRewards(ctx: AppCtx): void {
   const refresh = (): void => ctx.openHome();
 
   registerHomeSlot("battle-top", (host) => {
+    const items = loadInbox();
+    if (items.length === 0) return;
     const box = slotBox("rw-home--battle");
-    for (const item of loadInbox()) box.appendChild(inboxCard(ctx, item, refresh));
-    const hub = document.createElement("div");
-    hub.className = "rw-hub";
-    hub.append(passPill(ctx), roadButton(ctx));
-    box.appendChild(hub);
+    for (const item of items) box.appendChild(inboxCard(ctx, item, refresh));
+    host.appendChild(box);
+  });
+  registerHomeSlot("trail", (host) => {
+    const box = slotBox("rw-home--trail");
+    box.appendChild(roadButton(ctx));
     host.appendChild(box);
   });
   registerHomeSlot("events", (host) => {

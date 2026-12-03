@@ -5,7 +5,12 @@
  */
 import type { MatchEndPayload } from "./hooks";
 
-export type HomeSlot = "battle-top" | "battle-bottom" | "shop" | "events" | "profile";
+/**
+ * Home's slots: "battle-top" and "battle-bottom" on the Battle tab, "trail"
+ * at the top of the Trail tab and "events" beside its tiles, "profile" on
+ * the Me tab. (The Shop tab and its slot are gone: nothing is sold.)
+ */
+export type HomeSlot = "battle-top" | "battle-bottom" | "trail" | "events" | "profile";
 
 /** Appends its content to host; may return a cleanup run when the home is rebuilt or left. */
 export type HomeSlotRender = (host: HTMLElement) => void | (() => void);
