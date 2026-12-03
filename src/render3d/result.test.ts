@@ -182,5 +182,12 @@ describe("the result buttons on a short phone (styles/hud.css)", () => {
     expect(actions).toMatch(/bottom:\s*0/);
     // A solid backing, so the rows scrolling under them never show through.
     expect(actions).toMatch(/background:[^;]*var\(--surface-2\)/);
+    // Each label stays on one line (a two-line "العب مجددًا" made the pinned
+    // pair 90 px tall and covered the gift row on a 320 px phone); a narrow
+    // phone gets a slightly smaller label instead.
+    const btn = css.match(/#overlay\.v2 \.res-actions \.ui-btn \{([^}]*)\}/)![1];
+    expect(btn).toMatch(/white-space:\s*nowrap/);
+    const narrow = css.match(/@media \(max-width: 359\.98px\) \{\s*#overlay\.v2 \.res-actions \.ui-btn \{([^}]*)\}/)![1];
+    expect(narrow).toMatch(/font-size:\s*var\(--fs-md\)/);
   });
 });

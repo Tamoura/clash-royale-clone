@@ -849,6 +849,15 @@
 #overlay.v2 .res-actions .ui-btn {
   width: 100%;
   padding-inline: var(--sp-3);
+  /* One line each, so the pinned pair stays one row tall and never covers
+     the gift row (the Golden Age's "العب مجددًا" wrapped to two lines at 320 px). */
+  white-space: nowrap;
+}
+@media (max-width: 359.98px) {
+  #overlay.v2 .res-actions .ui-btn {
+    padding-inline: var(--sp-2);
+    font-size: var(--fs-md);
+  }
 }
 
 /* Battle report (folded) */
