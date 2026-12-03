@@ -5,15 +5,18 @@
  * reward track and no clock: a party battle pays what that battle pays
  * from Battle setup (match/party.ts), and Battle setup keeps its modes.
  *
- * A mode not open yet is not shown (the calm first Home: no padlocked
- * rows); one line at the foot names the next one and its goal.
+ * A mode not open yet is listed too, quietly: its picture and name with
+ * the goal that opens it in place of its line ("Reach Spell Valley ·
+ * 1,000"), no padlock and no play arrow. A tap says the goal; it starts
+ * nothing until that arena (meta/unlocks.ts keeps the calm first Home's
+ * pace).
  */
 import type { AppCtx } from "../../app/ctx";
 import type { CardId } from "../../game/cards";
 import { PARTY_IDS, mixedDeck, partyFeature, partyGameMode, type PartyId } from "../../match/party";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { FEATURE_LABEL, type Feature } from "../../meta/unlocks";
-import { button } from "../components";
+import { button, toast } from "../components";
 import { fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { deckCard, fitDeckArt } from "./draft";
@@ -76,14 +79,6 @@ export function partyIsNew(ctx: AppCtx): boolean {
   return openPartyFeatures(ctx).some((f) => isFeatureNew(ctx, f));
 }
 
-/** The next party mode still to open, or null when every one is open. */
-export function nextPartyMode(ctx: AppCtx): PartyId | null {
-  return PARTY_IDS.find((id) => {
-    const f = partyFeature(id);
-    return f !== null && !isUnlocked(ctx, f);
-  }) ?? null;
-}
-
 /**
  * Start a party mode. Triple, Mega, Mirror and Crazy start a battle at
  * once with the saved deck (Mirror deals both sides one new deck); Draft
@@ -125,11 +120,15 @@ export function openPartyModes(ctx: AppCtx): void {
   let close = (): void => undefined;
   const list = document.createElement("div");
   list.className = "v2-party-list";
-  for (const id of openPartyIds(ctx)) {
+  const open = new Set(openPartyIds(ctx));
+  // Every fun mode at once (S40); one not open yet says what opens it.
+  for (const id of PARTY_IDS) {
     const t = PARTY_TEXT[id];
+    const f = partyFeature(id);
+    const later = !open.has(id) && f !== null;
     const row = document.createElement("button");
     row.type = "button";
-    row.className = `v2-link-row v2-party-row v2-party-row--${id}`;
+    row.className = `v2-link-row v2-party-row v2-party-row--${id}` + (later ? " is-later" : "");
     row.dataset.party = id;
     const pic = document.createElement("span");
     pic.className = "v2-party-pic";
@@ -139,35 +138,29 @@ export function openPartyModes(ctx: AppCtx): void {
     const big = document.createElement("b");
     big.textContent = tr(...t.name);
     const small = document.createElement("small");
-    small.textContent = tr(...t.line);
+    const goal = f ? unlockGoal(f, fmtNum) : null;
+    small.textContent = later && goal ? tr(...goal) : tr(...t.line);
     text.append(big, small);
     row.append(pic, text);
-    const f = partyFeature(id);
-    if (f && isFeatureNew(ctx, f)) row.appendChild(newBadge(ctx));
-    row.insertAdjacentHTML("beforeend", icon("play", "v2-party-go"));
-    row.addEventListener("click", () => {
-      sfx(ctx, "uiTap");
-      close();
-      startPartyMode(ctx, id);
-    });
+    if (later && goal) {
+      row.setAttribute("aria-disabled", "true");
+      row.setAttribute("aria-label", tr(`${t.name[0]}: ${goal[0]}.`, `${t.name[1]}: ${goal[1]}.`));
+      row.addEventListener("click", () => {
+        sfx(ctx, "uiTap");
+        toast(tr(`${t.name[0]}: ${goal[0]}.`, `${t.name[1]}: ${goal[1]}.`), "accent"); // as the road strip says it
+      });
+    } else {
+      if (f && isFeatureNew(ctx, f)) row.appendChild(newBadge(ctx));
+      row.insertAdjacentHTML("beforeend", icon("play", "v2-party-go"));
+      row.addEventListener("click", () => {
+        sfx(ctx, "uiTap");
+        close();
+        startPartyMode(ctx, id);
+      });
+    }
     list.appendChild(row);
   }
   content.appendChild(list);
-
-  // The next one on the road, in words, instead of a padlocked row.
-  const next = nextPartyMode(ctx);
-  const nf = next ? partyFeature(next) : null;
-  if (next && nf) {
-    const line = document.createElement("p");
-    line.className = "v2-party-next";
-    line.innerHTML = icon("flag");
-    const words = document.createElement("span");
-    const [goal, goalAr] = unlockGoal(nf, fmtNum);
-    const [name, nameAr] = PARTY_TEXT[next].name;
-    words.textContent = tr(`Next: ${name}. ${goal}.`, `التالي: ${nameAr}. ${goalAr}.`);
-    line.appendChild(words);
-    content.appendChild(line);
-  }
 
   const s = openSheet({ title: tr("Party modes", "أنماط المرح"), content, className: "v2-party-sheet" });
   close = s.close;

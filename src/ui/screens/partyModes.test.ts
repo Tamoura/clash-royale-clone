@@ -103,22 +103,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the Party modes sheet lists every fun mode that is open, at once", () => {
-  it("from the start: Triple, Mega, Crazy and the Mixed-up deck; the next one is named, not padlocked", async () => {
+describe("the Party modes sheet lists every fun mode at once", () => {
+  it("from the start: all five fun modes and the Mixed-up deck; Mirror and Draft say what opens them, with no padlock", async () => {
     const p = await load();
-    p.openPartyModes(ctxAt(0));
+    const c = ctxAt(0);
+    p.openPartyModes(c);
     expect(doc.querySelector(".ui-sheet__title")!.textContent).toBe(uiTr("Party modes", "أنماط المرح"));
-    expect(rows()).toEqual(["triple", "mega", "crazy", "mixed"]);
+    expect(rows()).toEqual(["triple", "mega", "mirror", "crazy", "draft", "mixed"]);
     expect(doc.querySelectorAll(".v2-party-row .v2-lock")).toHaveLength(0);
-    const next = doc.querySelector(".v2-party-next")!;
-    expect(next.textContent).toContain(uiTr("Mirror Match", "مباراة المرآة"));
+    expect(doc.querySelectorAll(".v2-party-row.is-later").map((r) => r.dataset.party)).toEqual(["mirror", "draft"]);
+    const { unlockGoal } = await import("./battleSetup");
+    const { fmtNum } = await import("../i18n");
+    const [goal, goalAr] = unlockGoal("mirror", fmtNum);
+    expect(row("mirror").querySelector("small")!.textContent).toBe(uiTr(goal, goalAr));
+    expect(row("mirror").getAttribute("aria-disabled")).toBe("true");
+    expect(row("mirror").innerHTML).not.toContain("v2-party-go"); // no play arrow
+    // A tap says what opens it and starts nothing.
+    row("mirror").click();
+    expect(calls(c.startParty)).toHaveLength(0);
+    expect(doc.querySelectorAll(".ui-toast").map((t) => t.textContent).join(" ")).toContain(uiTr(goal, goalAr));
+    // The open ones play as before.
+    expect(row("triple").getAttribute("aria-disabled")).toBeNull();
+    expect(doc.querySelector(".v2-party-next")).toBeNull();
   });
 
-  it("once every arena is reached: all six, and no line about what comes next", async () => {
+  it("once every arena is reached: all six open, none waiting", async () => {
     const p = await load();
     p.openPartyModes(ctxAt(3000));
     expect(rows()).toEqual(["triple", "mega", "mirror", "crazy", "draft", "mixed"]);
-    expect(doc.querySelector(".v2-party-next")).toBeNull();
+    expect(doc.querySelectorAll(".v2-party-row.is-later")).toHaveLength(0);
   });
 
   it("says nothing about a month, a deadline, a track or a prize, and keeps its lines short", async () => {

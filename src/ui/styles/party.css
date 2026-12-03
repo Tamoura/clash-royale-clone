@@ -26,14 +26,6 @@
 /* The play arrow points the way reading goes. */
 [dir="rtl"] .v2-party-go { transform: scaleX(-1); }
 .v2-party-row .v2-new { position: absolute; top: -6px; inset-inline-end: var(--sp-2); }
-.v2-party-next {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-md);
-  background: rgba(0, 0, 0, 0.22);
-  font-size: var(--fs-sm);
-}
-.v2-party-next .ui-icon { flex: none; width: 24px; height: 24px; }
+/* A mode not open yet: listed quietly with its goal, no padlock, no arrow. */
+.v2-party-row.is-later { opacity: 0.72; box-shadow: none; }
+.v2-party-row.is-later .v2-party-pic { background: rgba(0, 0, 0, 0.14); }
