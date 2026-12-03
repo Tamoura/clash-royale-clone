@@ -408,7 +408,10 @@ function buildStudio(ctx: AppCtx, def: ChampionDef): void {
     ["Medium", "متوسط"],
     ["Big", "كبير"],
   ];
-  steps("count", tr("How many", "كم واحدًا"), STUDIO_STEPS.count.map((n) => ({ label: fmtNum(n), icon: "users" as IconName })));
+  // How many: the picture draws the number (one figure, three, five), so a
+  // child who reads the picture and not the digit still sees 1, 3 or 5.
+  const COUNT_ICON: readonly IconName[] = ["person", "people-3", "people-5"];
+  steps("count", tr("How many", "كم واحدًا"), STUDIO_STEPS.count.map((n, i) => ({ label: fmtNum(n), icon: COUNT_ICON[i] })));
   steps("hp", tr("Health", "الصحة"), SIZES.map(([en, ar]) => ({ label: tr(en, ar), icon: "heart" as IconName })));
   steps("damage", tr("Damage", "الضرر"), SIZES.map(([en, ar]) => ({ label: tr(en, ar), icon: "sword" as IconName })));
   steps("hitSpeed", tr("Hits", "الضربات"), [

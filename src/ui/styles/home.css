@@ -1263,9 +1263,11 @@
   font-size: var(--fs-sm);
 }
 .v2-studio .studio-steps .ui-seg__opt .ui-icon { width: 26px; height: 26px; }
-.v2-studio :is(.studio-steps--count, .studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(1) .ui-icon { width: 16px; height: 16px; }
-.v2-studio :is(.studio-steps--count, .studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(2) .ui-icon { width: 24px; height: 24px; }
-.v2-studio :is(.studio-steps--count, .studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(3) .ui-icon { width: 34px; height: 34px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(1) .ui-icon { width: 16px; height: 16px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(2) .ui-icon { width: 24px; height: 24px; }
+.v2-studio :is(.studio-steps--hp, .studio-steps--damage) .ui-seg__opt:nth-child(3) .ui-icon { width: 34px; height: 34px; }
+/* How many: one size for all three; the number of figures is the number. */
+.v2-studio .studio-steps--count .ui-seg__opt .ui-icon { width: 32px; height: 32px; }
 /* An older champion's value between two steps: the nearest step is outlined, not chosen. */
 .v2-studio .ui-seg__opt.is-near { outline: 2px dashed var(--accent); outline-offset: -4px; color: var(--on-surface); }
 /* Drop-downs as big chips that wrap. */
