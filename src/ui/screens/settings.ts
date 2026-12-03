@@ -269,13 +269,18 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
       tr("Hold a card or an enemy. Or rest the mouse on a card.", "اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة."),
     ),
   );
-  // Left-handed (S66, off by default): the battle tray's mirror, KING under the left thumb.
+  // Left-handed (S66, off by default): the battle tray's mirror. Its line
+  // holds for both battle layouts (styles/hud.css): a phone or an upright
+  // tablet puts KING at the left end and Next at the right; a screen on its
+  // side puts the hand panel with Next on the left and KING on the right. A
+  // menu cannot know which one the next battle uses (the tablet may turn),
+  // so the line names what is true in both: KING and Next trade sides.
   feel.appendChild(
     switchRow(
       "hand",
       tr("Left-handed", "اللعب باليد اليسرى"),
       "leftHanded",
-      tr("KING moves to the left side.", "ينتقل زر الملك إلى اليسار."),
+      tr("KING and Next swap sides.", "يتبادل زر الملك والتالية مكانيهما."),
     ),
   );
   feel.appendChild(

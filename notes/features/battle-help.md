@@ -97,12 +97,23 @@ tip is a once-ever coach tip and is not covered.
 ### Left-handed (S66)
 
 - Settings, Feel, "Left-handed" (off by default), with the line "KING
-  moves to the left side." On a phone or a tall tablet the tray mirrors:
+  and Next swap sides." On a phone or a tall tablet the tray mirrors:
   KING at the left end under the left thumb, Next and the chat bubble at
   the right end. The hand's four cards keep their order (keys 1 to 4).
 - In the wide layout (landscape, laptops) the two panels swap: the hand
   with Next on the left; the clock, the scores, KING and the chat bubble
-  on the right, the clock at the screen's edge.
+  on the right, the clock at the screen's edge. A right-handed child
+  already has KING under the left thumb there (the hand panel is on the
+  right), so the switch gives the left hand the cards, the thing it taps
+  most when a tablet on its side is held in both hands.
+- The line under the switch first said "KING moves to the left side".
+  That was true only on a phone or an upright tablet: on a tablet on its
+  side KING moves to the right. A menu cannot know which layout the next
+  battle uses (the tablet may turn), so the line now says what is true
+  in both: KING and Next trade sides. leftHanded.test.ts reads the mirror
+  rules for both layouts and checks the line against them. Owner choice
+  if wanted later: keep KING on the left in the wide layout too (it would
+  have to share the left side with the hand panel).
 - What hangs off the tray follows: Next's arrow points into the hand from
   the other side, the chat bubble's tail and its faces turn round, KING's
   "Charging" bubble opens toward the middle, the Sparks hint's two ends
@@ -228,4 +239,6 @@ Every Arabic line is best effort. English meaning in brackets.
 - حسنًا! (OK!) on the card's button.
 - اضغط مطولًا على بطاقة أو عدو. أو أبقِ الفأرة فوق بطاقة. (Hold a card or an enemy. Or rest the mouse on a card.), the line under Card tips.
 - اللعب باليد اليسرى (Left-handed; literally "playing with the left hand", chosen to fit a boy or a girl).
-- ينتقل زر الملك إلى اليسار. (KING moves to the left side.)
+- يتبادل زر الملك والتالية مكانيهما. (KING and Next swap sides.) التالية
+  is the tray's own label over the Next card. Please check that it reads
+  well as a name here, or suggest a better line.

@@ -136,7 +136,8 @@ describe("the Settings switch 'Left-handed' (S66)", () => {
       const tips = root.querySelector('.v2-switch[data-pref="cardTips"]')!;
       expect(sw.parentElement!.parentElement).toBe(tips.parentElement!.parentElement);
       const how = sw.parentElement!.querySelector(".v2-set-how")!;
-      expect(how.textContent).toBe(edition === "arabic" ? "ينتقل زر الملك إلى اليسار." : "KING moves to the left side.");
+      // True in both battle layouts (leftHanded.test.ts reads the mirror rules): KING and Next trade sides.
+      expect(how.textContent).toBe(edition === "arabic" ? "يتبادل زر الملك والتالية مكانيهما." : "KING and Next swap sides.");
       expect(longestSentence(how.textContent)).toBeLessThanOrEqual(WORDS_PER_LINE);
       expect(sw.getAttribute("aria-describedby")).toBe(how.id);
       sw.click();

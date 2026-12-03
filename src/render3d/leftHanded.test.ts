@@ -24,6 +24,9 @@ function decls(sheet: string, selector: string): Record<string, string> {
   return out;
 }
 
+const hudSrc: string = readFileSync(new URL("./hud.ts", import.meta.url), "utf8");
+const settingsSrc: string = readFileSync(new URL("../ui/screens/settings.ts", import.meta.url), "utf8");
+
 const TALL_L = ':root[data-hand="left"]:not([data-layout="wide"])';
 const WIDE_L = ':root[data-hand="left"][data-layout="wide"]';
 
@@ -92,5 +95,51 @@ describe("Left-handed: the wide layout's panels swap sides", () => {
       if (sel.includes("data-hand")) expect(sel, sel).toMatch(/data-hand="left"/);
     }
     expect(styleCss).not.toContain("data-hand");
+  });
+});
+
+describe("Left-handed: the line under the Settings switch is true in both layouts", () => {
+  type Side = "left" | "right";
+  /** Where KING and Next sit in the tall tray: the ends of its bottom row ("side" is Next's column). */
+  const tallEnds = (areas: string): { king: Side; next: Side } => {
+    const row = [...areas.matchAll(/"([^"]+)"/g)].pop()![1].split(/\s+/);
+    const end = (area: string): Side => (row.indexOf(area) === 0 ? "left" : row.lastIndexOf(area) === row.length - 1 ? "right" : (null as never));
+    return { king: end("king"), next: end("side") };
+  };
+  /** A wide-layout box's side from its inline insets (the HUD is laid out left to right in both editions). */
+  const wideSide = (d: Record<string, string>): Side => {
+    if (d["inset-inline"]) return d["inset-inline"].startsWith("auto") ? "right" : "left";
+    if (d["inset-inline-start"] && d["inset-inline-start"] !== "auto") return "left";
+    return "right";
+  };
+
+  it("says KING and Next swap sides (and nothing about which side), in both editions", () => {
+    const m = /"leftHanded",\s*tr\("([^"]+)", "([^"]+)"\)/.exec(settingsSrc);
+    expect(m?.[1]).toBe("KING and Next swap sides.");
+    expect(m?.[2]).toBe("يتبادل زر الملك والتالية مكانيهما.");
+    // The tray's own labels, so a child can find the two things the line names.
+    expect(hudSrc).toContain('tr("KING", "الملك")');
+    expect(hudSrc).toContain('tr("Next", "التالية")');
+  });
+
+  it("a phone or an upright tablet: KING goes from the right end to the left, Next from the left to the right", () => {
+    const right = tallEnds(decls(hudCss, "#hud.v2")["grid-template-areas"]);
+    const left = tallEnds(decls(hudCss, `${TALL_L} #hud.v2`)["grid-template-areas"]);
+    expect(right).toEqual({ king: "right", next: "left" });
+    expect(left).toEqual({ king: "left", next: "right" });
+  });
+
+  it("a screen on its side: the hand panel with Next goes from the right to the left, KING from the left to the right", () => {
+    // Next sits in the hand panel (#hud.v2); KING is pinned on its own (.hud-ability).
+    const right = {
+      king: wideSide(decls(hudCss, ':root[data-layout="wide"] #hud.v2 .hud-ability')),
+      next: wideSide(decls(hudCss, ':root[data-layout="wide"] #hud.v2')),
+    };
+    const left = {
+      king: wideSide({ ...decls(hudCss, ':root[data-layout="wide"] #hud.v2 .hud-ability'), ...decls(hudCss, `${WIDE_L} #hud.v2 .hud-ability`) }),
+      next: wideSide({ ...decls(hudCss, ':root[data-layout="wide"] #hud.v2'), ...decls(hudCss, `${WIDE_L} #hud.v2`) }),
+    };
+    expect(right).toEqual({ king: "left", next: "right" });
+    expect(left).toEqual({ king: "right", next: "left" });
   });
 });
