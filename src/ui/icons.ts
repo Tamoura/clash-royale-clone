@@ -29,7 +29,9 @@ export type IconName =
   // Settings: the Left-handed switch (an open left hand)
   | "hand"
   // Champion Studio, How many: one figure, three, five (the picture draws the number)
-  | "person" | "people-3" | "people-5";
+  | "person" | "people-3" | "people-5"
+  // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
+  | "bunting" | "mixed";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -195,6 +197,10 @@ const PATHS: Record<IconName, string> = {
   "people-5":
     fig(8, 4.8, 0.62, "#4f8cff") + fig(16, 4.8, 0.62, "#3ea35b") +
     fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
+  // Party modes: a string of three little flags, no writing on them.
+  bunting: `${line("M2 5.2c6.5 3.4 13.5 3.4 20 0", "#9aa7b8")}<path ${O} fill="#e8413b" d="M3.2 6.1 8.4 7.6 5 13.6z"/><path ${O} fill="#ffd23f" d="M9.4 7.9h5.2L12 14.4z"/><path ${O} fill="#3ee07a" d="M15.6 7.6l5.2-1.5-1.8 7.5z"/>`,
+  // The Mixed-up deck: three cards fanned out, each its own colour.
+  mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.
   rabbit: `<path ${O} fill="#f6f1e6" d="M13.5 9.5c-.8-3-.2-6 1-6.5s1.5 2.5 1.3 6.3"/><path ${O} fill="#f6f1e6" d="M16 9.6c.3-3.2 1.4-5.6 2.6-5.6s1.2 3-.4 6"/><ellipse ${O} fill="#f6f1e6" cx="10" cy="15.5" rx="7" ry="4.5"/><circle ${O} fill="#f6f1e6" cx="16.5" cy="11.5" r="3.6"/><circle fill="#1a1030" cx="17.6" cy="11" r=".8"/><circle ${O} fill="#ffc2d6" cx="3.4" cy="14" r="1.6"/><path ${O} fill="#f6f1e6" d="M6 18.5 3.5 21h4l1.5-2zM13 19l1 2h3.5l-1.5-2.5z"/>${line("M1.5 9.5h4M1 12h3", "#8fd8ff")}`,
 };
