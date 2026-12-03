@@ -78,6 +78,7 @@ import {
 } from "./scene/views/troops";
 import {
   buildTowerMesh,
+  isTowerView,
   setTowerCrewProvider,
   towerBarBoxes,
   towerHpSpots,
@@ -105,7 +106,7 @@ const HP_OBSTACLE_MS = 250;
 // The scene's building blocks live in ./scene/ (arena, sky, camera, post,
 // views, fx); Battle3D wires them together behind the same public API.
 export { GAME_FONT, disposeDeep } from "./scene/common";
-export { setTowerFlair } from "./scene/views/towers";
+export { setTowerFlair, setTowerLooks, type TowerLooks } from "./scene/views/towers";
 export { deploysAnywhere } from "./deployZone";
 
 /** The canvas's page rect, as getBoundingClientRect gives it (only what the conversions read). */
@@ -942,6 +943,21 @@ export class Battle3D {
       getPrefs().textScale,
       this.hpClockMs,
     );
+  }
+
+  /**
+   * Build the standing crown towers again on the next sync (the wardrobe
+   * changed your looks while the Home arena shows them). Menus only: a
+   * battle builds its towers once, with the looks set at its start.
+   */
+  refreshTowerLooks(): void {
+    for (const [id, view] of this.views) {
+      if (!isTowerView(view)) continue;
+      this.scene.remove(view.root);
+      disposeDeep(view.root);
+      this.views.delete(id);
+    }
+    markShadowsDirty(this);
   }
 
   /** Remove every entity mesh (used on battle restart). */

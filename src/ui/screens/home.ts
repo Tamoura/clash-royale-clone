@@ -12,9 +12,10 @@
  *   gifts saved for later, the next card on the trail and 'battle-bottom'.
  *   On a phone it fits one screen with the quests in view.
  * - Trail (id "events"): the 'trail' slot (the Trophy Trail), Challenges,
- *   Daily, Draft and the last-battle replay, then the 'events' slot (the
- *   Crown Pass, its one place).
- * - Me (id "profile"): identity, record, achievements and Settings.
+ *   Party modes, Draft, Daily and the last-battle replay, then the 'events'
+ *   slot (the Crown Pass, its one place).
+ * - Me (id "profile"): identity, record, the Tower wardrobe, achievements
+ *   and Settings.
  */
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
@@ -67,6 +68,7 @@ import {
   type ClaimState,
   type HomeTab,
 } from "./frame";
+import { openPartyModes, partyIsNew } from "./partyModes";
 import { buildProfileTab } from "./profile";
 import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
 
@@ -545,6 +547,26 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       onTap: () => ctx.openChallenges(),
     }),
   );
+  // Party modes: every fun mode at once, always open (partyModes.ts).
+  const party = eventTile(ctx, {
+    key: "party",
+    icon: "bunting",
+    title: tr("Party modes", "أنماط المرح"),
+    sub: tr("Every fun mode, any time", "كل الأنماط الممتعة، في أي وقت"),
+    onTap: () => openPartyModes(ctx),
+  });
+  if (partyIsNew(ctx)) party.appendChild(newBadge(ctx));
+  grid.appendChild(party);
+  grid.appendChild(
+    eventTile(ctx, {
+      key: "draft",
+      icon: "cards",
+      title: tr("Draft", "الانتقاء"),
+      sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
+      feature: "draft",
+      onTap: () => ctx.openDraft(),
+    }),
+  );
   const done = isDailyDone();
   const daily = eventTile(ctx, {
     key: "daily",
@@ -563,16 +585,6 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
   grid.appendChild(daily);
-  grid.appendChild(
-    eventTile(ctx, {
-      key: "draft",
-      icon: "cards",
-      title: tr("Draft", "الانتقاء"),
-      sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
-      feature: "draft",
-      onTap: () => ctx.openDraft(),
-    }),
-  );
   const hasReplay = ctx.hasReplay();
   grid.appendChild(
     eventTile(ctx, {

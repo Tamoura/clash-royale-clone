@@ -24,7 +24,7 @@ import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
 import { INK_COLOR, INK_PX } from "../../look/material";
 import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
-import { TOWER_GOLD, TOWER_GOLD_DARK, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
+import { TOWER_GOLD, TOWER_GOLD_DARK, towerFlair, type TowerBanner, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
 
 const C = new THREE.Color();
 const HSL = { h: 0, s: 0, l: 0 };
@@ -904,6 +904,8 @@ export interface KeepSpec2 {
   /** A cannon on the deck (the king, or a cannoneer's tower). */
   gun: boolean;
   flair: TowerFlair;
+  /** The banner's pattern (the wardrobe, meta/wardrobe.ts): "usual" is the banner as it always was. */
+  banner?: TowerBanner;
   style: TowerStyle;
   /** Golden Age dome maker (arena/build.ts towerDome: drum, bulb, tip, brass finial). */
   dome?: DomeFactory;
@@ -958,6 +960,7 @@ interface Ctx {
   ao: Shade;
   lit: Shade;
   flair: TowerFlair;
+  banner: TowerBanner;
   style: TowerStyle;
   golden: boolean;
   dome: DomeFactory;
@@ -1009,6 +1012,7 @@ function ctxFor(spec: KeepSpec2): Ctx {
     ao,
     lit: (_x, _y, _z, ny) => (ny < -0.4 ? 0.72 : ny > 0.7 ? 1.06 : 1),
     flair,
+    banner: spec.banner ?? "usual",
     style,
     golden,
     dome: spec.dome ?? plainDome,
@@ -1052,7 +1056,7 @@ function buildBase(c: Ctx): void {
   const ash = { tex: KEEP_TEX.ashlar, ink: true };
   s.add(frustum(R * 1.2, R * 1.13, 0.16, 0.36, TILE0, true), 0xffffff, 0, 0, 0, 0, (_x, y, _z, ny) => (ny > 0.7 ? 0.96 : 0.7 + 0.2 * ((y - 0.16) / 0.2)), ash);
   s.add(frustum(R * 1.1, R * 1.0, 0.36, 0.6, TILE0, true), 0xffffff, 0, 0, 0, 0, (_x, y, _z, ny) => (ny > 0.7 ? 1.0 : 0.8 + 0.2 * ((y - 0.36) / 0.24)), ash);
-  s.add(frustum(R * 1.015, R * 1.0, 0.6, 0.66, 0, false), c.flair.gildedTrim ? GOLD : 0xf0f0f0, 0, 0, 0, 0, c.lit, c.flair.gildedTrim ? {} : TEAM);
+  s.add(frustum(R * 1.015, R * 1.0, 0.6, 0.66, 0, false), c.flair.gildedTrim ? c.flair.trim : 0xf0f0f0, 0, 0, 0, 0, c.lit, c.flair.gildedTrim ? {} : TEAM);
   // Lower wall, battered (the stump the ruin keeps).
   const TILE = R * 2.02;
   s.add(frustum(c.hwAt(0.3), c.hwAt(STUMP_Y), 0.3, STUMP_Y, TILE, false), 0xffffff, 0, 0, 0, 0, (_x, y) => 0.7 + 0.3 * ((y - 0.3) / (STUMP_Y - 0.3)), ash);
@@ -1133,7 +1137,7 @@ function buildBattlement(c: Ctx): { out: number; pTop: number; chips: THREE.Vect
   } else {
     s.add(frustum(out + 0.02, out + 0.02, H - 0.12, H - 0.03, 0, false), 0xffffff, 0, 0, 0, 0, () => 1, TEAM);
   }
-  s.add(frustum(out + 0.035, out + 0.035, H - 0.03, H + 0.0), flair.gildedTrim || golden ? GOLD : stoneLt);
+  s.add(frustum(out + 0.035, out + 0.035, H - 0.03, H + 0.0), flair.gildedTrim ? flair.trim : golden ? GOLD : stoneLt);
   // Parapet walls between the corner turrets.
   const pTop = H + 0.24;
   for (const sd of [-1, 1]) {
@@ -1147,7 +1151,7 @@ function buildBattlement(c: Ctx): { out: number; pTop: number; chips: THREE.Vect
   const mW = R * 0.3;
   const mH = golden ? 0.34 : 0.3;
   const step = R * 0.46;
-  const cap = flair.gildedTrim ? GOLD : stone;
+  const cap = flair.gildedTrim ? flair.trim : stone;
   const merlon = (row: "a" | "b", side: number, i: number, o: PartOpts, h = mH, broken = false): void => {
     const along = row === "a";
     const x = along ? i * step : side * (out - 0.08);
@@ -1212,6 +1216,7 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
     s.add(tail, 0xe0e0e0, (sx * bw) / 4, top - bh - 0.1, z, 0, lit, whole);
   }
   emblem(0, top - bh * 0.48, z + camSide * 0.035, { to: 2 });
+  bannerPattern(c, bw, bh, top, z + camSide * 0.035);
   // Torn banner (stage 2): a ragged, shorter, darker cloth hanging askew.
   const torn: PartOpts = { team: 0.7, from: 2 };
   const tg = facePlaneBox(bw * 0.9, bh * 0.62, 0.04, face, 0, 0, Math.abs(z), lean);
@@ -1229,6 +1234,80 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
   rod.rotateZ(Math.PI / 2);
   s.add(rod, GOLD, 0, top + 0.01, z + camSide * 0.02, 0, lit);
   for (const sx of [-1, 1]) s.add(new THREE.SphereGeometry(0.055, 6, 4), GOLD, sx * (bw / 2 + 0.1), top + 0.01, z + camSide * 0.02, 0, lit);
+}
+
+/** The pattern's light cloth: cream, never a team colour (and the same in the colour-blind palette). */
+const PATTERN_CREAM = 0xf6ecd6;
+
+/**
+ * The wardrobe's banner pattern (S36), in cream and gold over the team
+ * cloth: plain shapes, no writing, no crescent, no sign. On a side tower
+ * it fills the field (its usual emblem steps aside); on the king's banner
+ * it sits in a band under his emblem, which stays. Like the emblem, it is
+ * gone from the torn banner of stage 2. A few dozen triangles in the
+ * keep's one mesh: no extra draw.
+ */
+function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number): void {
+  const { s, king, golden, lit, banner } = c;
+  if (banner === "usual") return;
+  const o: PartOpts = { to: 2 };
+  const cx = 0;
+  // Side towers: the field's middle. The king: a band just over the tails.
+  const cy = king ? top - bh + 0.15 : top - bh * 0.5;
+  const k = king ? 0.62 : 1;
+  const w = bw - 0.16;
+  const plate = (pw: number, ph: number, x: number, y: number, rot: number, color: number): void => {
+    const g = new THREE.BoxGeometry(pw, ph, 0.02);
+    if (rot) g.rotateZ(rot);
+    s.add(g, color, x, y, ez, 0, lit, o);
+  };
+  switch (banner) {
+    case "stripes": {
+      // Two cream bands across the cloth.
+      const gap = king ? 0.09 : 0.13;
+      for (const dy of [-gap, gap]) plate(w, 0.055, cx, cy + dy * (king ? 0.5 : 1), 0, PATTERN_CREAM);
+      if (king) plate(w, 0.045, cx, top - 0.1, 0, PATTERN_CREAM);
+      break;
+    }
+    case "diamonds": {
+      // Three gold lozenges: a column on a side tower, a row on the king's.
+      for (const i of [-1, 0, 1]) {
+        const gem = new THREE.OctahedronGeometry(0.085 * k);
+        gem.scale(0.8, 1.1, 0.22);
+        const x = king ? cx + i * 0.15 : cx;
+        const y = king ? cy : cy + i * 0.17;
+        s.add(gem, GOLD, x, y, ez, 0, lit, o);
+      }
+      break;
+    }
+    case "chevrons": {
+      // Arrowheads pointing up: one on the king's, two stacked on a side tower.
+      const arms = 0.17 * k;
+      for (const y of king ? [cy] : [cy + 0.1, cy - 0.08]) {
+        for (const sx of [-1, 1]) plate(arms, 0.05, cx + sx * arms * 0.34, y, sx * 0.72, PATTERN_CREAM);
+      }
+      break;
+    }
+    case "tree": {
+      // Classic: a fir of three stacked tiers. Golden Age: a date palm.
+      if (golden) {
+        plate(0.045 * k, 0.26 * k, cx, cy - 0.06 * k, 0.06, 0xd9b77a);
+        const crown = cy + 0.07 * k;
+        for (const a of [-1.1, -0.55, 0, 0.55, 1.1]) {
+          const len = 0.17 * k;
+          plate(len, 0.04, cx + Math.sin(a) * len * 0.45, crown + Math.cos(a) * len * 0.22 - Math.abs(a) * 0.03, Math.PI / 2 - a, PATTERN_CREAM);
+        }
+      } else {
+        plate(0.05 * k, 0.08 * k, cx, cy - 0.15 * k, 0, 0xd9b77a);
+        for (const [dy, r] of [[-0.06, 0.13], [0.03, 0.105], [0.11, 0.08]] as const) {
+          const tier = new THREE.ConeGeometry(r * k, 0.13 * k, 3);
+          tier.scale(1, 1, 0.15);
+          s.add(tier, PATTERN_CREAM, cx, cy + dy * k, ez, 0, lit, o);
+        }
+      }
+      break;
+    }
+  }
 }
 
 /** A thin box on wall face `face`, centred `along` across it at height y, `out` from the centre. */
@@ -1359,7 +1438,7 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
         s.add(spike, GOLD, ex + dx, ey + (dx === 0 ? 0.05 : 0.02), ez, 0, lit, o);
       }
       s.add(new THREE.SphereGeometry(0.035, 6, 5), RUBY, ex, ey - 0.09, ez + camSide * 0.02, 0, lit, o);
-    } else {
+    } else if (c.banner === "usual") {
       const gem = new THREE.OctahedronGeometry(0.15);
       gem.scale(0.8, 1.1, 0.22);
       s.add(gem, GOLD, ex, ey, ez, 0, lit, o);
@@ -1397,7 +1476,7 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
       const z = sz * tx;
       s.add(new THREE.CylinderGeometry(tr, tr * 0.35, 0.42, 14, 1, true), stoneDk, x, overhangY - 0.03, z, 0, (_x, y) => 0.7 + 0.3 * smooth(overhangY - 0.24, overhangY + 0.18, y));
       s.add(new THREE.CylinderGeometry(tr, tr, turretTop - (overhangY + 0.18), 16, 1, true), stoneLt, x, (turretTop + overhangY + 0.18) / 2, z, 0, null, { ink: true });
-      s.add(new THREE.CylinderGeometry(tr + 0.035, tr + 0.035, 0.07, 16, 1, true), flair.gildedTrim ? GOLD : stone, x, H - 0.02, z);
+      s.add(new THREE.CylinderGeometry(tr + 0.035, tr + 0.035, 0.07, 16, 1, true), flair.gildedTrim ? flair.trim : stone, x, H - 0.02, z);
       s.box(0.07, 0.24, 0.04, SLIT, x, H + 0.22, z + sz * (tr - 0.005), 0, () => 1);
       s.box(0.04, 0.24, 0.07, SLIT, x + sx * (tr - 0.005), H + 0.22, z, 0, () => 1);
       // Eave ring in the dark team shade, then the cone.
@@ -1407,7 +1486,7 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
       if (flair.goldRoofBands) {
         for (const t of [0.3, 0.62]) {
           const r = rb * Math.pow(1 - t, 1.15) + 0.012;
-          s.add(new THREE.CylinderGeometry(r * 0.96, r, 0.05, 16, 1, true), GOLD, x, coneY + t * coneH, z, 0, lit);
+          s.add(new THREE.CylinderGeometry(r * 0.96, r, 0.05, 16, 1, true), flair.trim, x, coneY + t * coneH, z, 0, lit);
         }
       }
       if (extras.has("snowCaps")) {
@@ -1425,9 +1504,9 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
       // Finial: a gold ball, or a tall gilded spire (flair 1+).
       const tipY = coneY + coneH;
       if (flair.gildedFinials) {
-        s.add(new THREE.SphereGeometry(R * 0.06, 8, 6), GOLD, x, tipY + 0.02, z, 0, lit);
-        s.add(new THREE.ConeGeometry(0.035, 0.32, 8), GOLD, x, tipY + 0.2, z, 0, lit);
-        s.add(new THREE.SphereGeometry(0.04, 8, 6), GOLD_DK, x, tipY + 0.12, z, 0, lit);
+        s.add(new THREE.SphereGeometry(R * 0.06, 8, 6), flair.trim, x, tipY + 0.02, z, 0, lit);
+        s.add(new THREE.ConeGeometry(0.035, 0.32, 8), flair.trim, x, tipY + 0.2, z, 0, lit);
+        s.add(new THREE.SphereGeometry(0.04, 8, 6), flair.trimDark, x, tipY + 0.12, z, 0, lit);
         tops.push({ y: tipY + 0.36, z });
       } else {
         s.add(new THREE.SphereGeometry(R * 0.075, 8, 6), GOLD, x, tipY + 0.02, z, 0, lit);
@@ -1499,7 +1578,7 @@ function buildCanopy(c: Ctx, at: THREE.Vector3, golden: boolean): YZ[] {
     if (flair.goldRoofBands) {
       const ring = new THREE.TorusGeometry(dr * 0.98, 0.03, 4, 16);
       ring.rotateX(Math.PI / 2);
-      s.add(ring, GOLD, at.x, domeY + dr * 0.72, at.z, 0, lit);
+      s.add(ring, flair.trim, at.x, domeY + dr * 0.72, at.z, 0, lit);
     }
     return [{ y: domeY + dr * domeTop(QUBBA_FINIAL), z: at.z }];
   }
@@ -1517,10 +1596,10 @@ function buildCanopy(c: Ctx, at: THREE.Vector3, golden: boolean): YZ[] {
   s.add(new THREE.TorusGeometry(vr + 0.005, 0.025, 6, 24).rotateX(Math.PI / 2), GOLD, at.x, eave, at.z, 0, lit);
   const roofH = 0.72;
   s.add(bellCone(vr + 0.06, roofH, 24, 8), 0xffffff, at.x, eave + 0.02, at.z, 0, (_x, y) => 0.9 + 0.1 * smooth(eave, eave + roofH, y), { team: 1, tex: KEEP_TEX.roof, ink: true, uv: [9, 4] });
-  if (flair.goldRoofBands) s.add(new THREE.CylinderGeometry((vr + 0.06) * 0.62, (vr + 0.06) * 0.66, 0.05, 24, 1, true), GOLD, at.x, eave + 0.02 + roofH * 0.33, at.z, 0, lit);
+  if (flair.goldRoofBands) s.add(new THREE.CylinderGeometry((vr + 0.06) * 0.62, (vr + 0.06) * 0.66, 0.05, 24, 1, true), flair.trim, at.x, eave + 0.02 + roofH * 0.33, at.z, 0, lit);
   const tip = eave + 0.02 + roofH;
   s.add(new THREE.SphereGeometry(0.08, 10, 8), GOLD, at.x, tip + 0.03, at.z, 0, lit);
-  if (flair.gildedFinials) s.add(new THREE.ConeGeometry(0.035, 0.3, 8), GOLD, at.x, tip + 0.22, at.z, 0, lit);
+  if (flair.gildedFinials) s.add(new THREE.ConeGeometry(0.035, 0.3, 8), flair.trim, at.x, tip + 0.22, at.z, 0, lit);
   return [{ y: tip + (flair.gildedFinials ? 0.37 : 0.11), z: at.z }];
 }
 
@@ -1782,19 +1861,19 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
       s.add(new THREE.CylinderGeometry(tr, tr * 0.35, 0.42, 14, 1, true), stoneDk, x, overhangY - 0.03, z, 0, (_x, y) => 0.7 + 0.3 * smooth(overhangY - 0.24, overhangY + 0.18, y));
       s.add(new THREE.CylinderGeometry(tr, tr, drumTop - (overhangY + 0.18), 16, 1, true), stoneLt, x, (drumTop + overhangY + 0.18) / 2, z, 0, null, { ink: true });
       s.add(new THREE.CylinderGeometry(tr + 0.012, tr + 0.012, 0.14, 16, 1, true), 0xffffff, x, drumTop - 0.1, z, 0, () => 1, { tex: KEEP_TEX.band, uv: [3, 1] });
-      s.add(new THREE.CylinderGeometry(tr + 0.04, tr + 0.04, 0.05, 16), flair.gildedTrim ? GOLD : stoneLt, x, drumTop, z);
+      s.add(new THREE.CylinderGeometry(tr + 0.04, tr + 0.04, 0.05, 16), flair.gildedTrim ? flair.trim : stoneLt, x, drumTop, z);
       // Pointed-arch window on the outer face.
       const win = new THREE.ShapeGeometry(horseshoe(0.11, 0.24), 6);
       s.add(win, style.litWindows ? LIT_SLIT : SLIT, x, H + 0.08, z + sz * (tr + 0.004), sz > 0 ? 0 : Math.PI, () => 1, style.litWindows ? { glow: 0.55 } : {});
       // The dome: the maker's bulb and tip in the team colour, its brass finial in gold.
       const domeY = drumTop + 0.02;
       addObject(s, c.dome(dr, 0xffffff), x, domeY - dr * 0.5, z, 1, (i) =>
-        i === 0 ? null : i === 1 || i === 2 ? { color: 0xffffff, opts: { team: 1, tex: KEEP_TEX.roof, ink: true, uv: [6, 3] } } : { color: i === 3 ? GOLD : flair.gildedFinials ? 0xffd34f : GOLD, opts: {}, shade: lit },
+        i === 0 ? null : i === 1 || i === 2 ? { color: 0xffffff, opts: { team: 1, tex: KEEP_TEX.roof, ink: true, uv: [6, 3] } } : { color: i === 3 ? GOLD : flair.gildedFinials ? flair.trimLight : GOLD, opts: {}, shade: lit },
       );
       if (flair.goldRoofBands) {
         const ring = new THREE.TorusGeometry(dr * 0.99, 0.025, 4, 16);
         ring.rotateX(Math.PI / 2);
-        s.add(ring, GOLD, x, domeY + dr * 0.72, z, 0, lit);
+        s.add(ring, flair.trim, x, domeY + dr * 0.72, z, 0, lit);
       }
       if (extras.has("snowCaps")) {
         const snow = new THREE.SphereGeometry(dr * 1.02, 12, 4, 0, Math.PI * 2, 0, 0.6);
@@ -1887,7 +1966,7 @@ export function craftRuin(spec: RuinSpec): { stump: THREE.Mesh; heap: THREE.Mesh
     camSide: spec.camSide,
     facing: spec.camSide,
     gun: false,
-    flair: { tier: 0, gildedTrim: false, gildedFinials: false, jewelCrest: false, goldRoofBands: false },
+    flair: towerFlair(0),
     style: spec.style,
   });
   const { s, R, hwAt, stone, stoneLt, lit, camSide } = c;

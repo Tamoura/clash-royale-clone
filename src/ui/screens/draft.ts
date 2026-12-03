@@ -27,8 +27,8 @@ export function openDraft(ctx: AppCtx): void {
   buildDraft(ctx);
 }
 
-/** A big picture card of the drafted deck (not a button: Go! is the one thing to press). */
-function deckCard(ctx: AppCtx, id: CardId): HTMLElement {
+/** A big picture card of the drafted deck (not a button: Go! is the one thing to press). Party modes' Mixed-up deck shows the same. */
+export function deckCard(ctx: AppCtx, id: CardId): HTMLElement {
   const card = getCard(id);
   const t = document.createElement("div");
   t.className = `v2-tile v2-tile--big v2-tile--static rarity-${card.rarity}`;

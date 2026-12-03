@@ -5,10 +5,11 @@
  * - "progress": the kid's game. It goes into a save code (meta/saveCode.ts)
  *   and moves to another tablet: trophies, gold, cards, levels, shards,
  *   gifts, decks, Crown Pass, Trophy Trail, quests, achievements, season,
- *   champion, tutorial, battle setup choices and the edition. The old
- *   gems and chest keys stay listed as progress: a save code from before
- *   gifts still carries them, and giftConvert.ts turns them into gold and
- *   gifts once, after the code is loaded.
+ *   champion, tutorial, battle setup choices, the tower looks chosen in
+ *   the wardrobe and the edition. The old gems and chest keys stay listed
+ *   as progress: a save code from before gifts still carries them, and
+ *   giftConvert.ts turns them into gold and gifts once, after the code is
+ *   loaded.
  * - "device": this tablet only. It never goes into a save and a load never
  *   changes it: settings (volumes, graphics, text size, team colours),
  *   graphics memory, the relay address, the replay tape, the problem log,
@@ -89,6 +90,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-pass", cls: P, shape: "json", note: "Crown Pass (pass.ts)" },
   { key: "cr-clone-tower-flair", cls: P, shape: "json", note: "tower flair won on the pass (pass.ts)" },
   { key: "cr-clone-emotes-unlocked", cls: P, shape: "json", note: "emotes won on the pass (pass.ts)" },
+  {
+    key: "cr-clone-wardrobe",
+    cls: P,
+    shape: "json",
+    note: "tower looks chosen in the wardrobe (wardrobe.ts); owning a look comes from trophies, challenges and the pass, which travel too",
+  },
   { key: "cr-clone-road", cls: P, shape: "json", note: "Trophy Trail claims (road.ts)" },
   { key: "cr-clone-quests", cls: P, shape: "json", note: "quests, kept until collected (quests.ts)" },
   { key: "cr-clone-achievements", cls: P, shape: "json", note: "achievements and lifetime counters (achievements.ts)" },

@@ -77,22 +77,70 @@ export function towerStyle(look: ArenaLook, edition: TowerEdition): TowerStyle {
   };
 }
 
-/** What each trophy-road flair tier adds (setTowerFlair: 0 plain, 1 at 600, 2 at 1200). */
+/**
+ * What each trophy-road flair tier adds (setTowerFlair: 0 plain, 1 at 600,
+ * 2 at 1200), and the wardrobe's trims (trimFlair): the same parts in
+ * another metal or stone. A trim changes colours only; tier 1 and 2 keep
+ * their gold, so those towers draw exactly as before the wardrobe.
+ */
 export interface TowerFlair {
   tier: 0 | 1 | 2;
-  /** Gold string courses and merlon caps instead of stone. */
+  /** Metal string courses and merlon caps instead of stone. */
   gildedTrim: boolean;
-  /** Tall gilded spire finials instead of plain gold balls. */
+  /** Tall spire finials instead of plain gold balls. */
   gildedFinials: boolean;
   /** A ruby set in gold on the crest. */
   jewelCrest: boolean;
-  /** Gold bands around every roof cone or dome. */
+  /** Metal bands around every roof cone or dome. */
   goldRoofBands: boolean;
+  /** The trim's colour (string courses, caps, finials, roof bands), its shadow and its highlight. */
+  trim: number;
+  trimDark: number;
+  trimLight: number;
 }
+
+/** The highlight the Golden Age's gilded dome tops wear. */
+export const TOWER_GOLD_LIGHT = 0xffd34f;
 
 export function towerFlair(tier: number): TowerFlair {
   const t = Math.max(0, Math.min(2, Math.floor(Number.isFinite(tier) ? tier : 0))) as 0 | 1 | 2;
-  return { tier: t, gildedTrim: t >= 1, gildedFinials: t >= 1, jewelCrest: t >= 2, goldRoofBands: t >= 2 };
+  return {
+    tier: t,
+    gildedTrim: t >= 1,
+    gildedFinials: t >= 1,
+    jewelCrest: t >= 2,
+    goldRoofBands: t >= 2,
+    trim: TOWER_GOLD,
+    trimDark: TOWER_GOLD_DARK,
+    trimLight: TOWER_GOLD_LIGHT,
+  };
+}
+
+/** The wardrobe's banner patterns (meta/wardrobe.ts BannerId); "usual" is the banner as it always was. */
+export type TowerBanner = "usual" | "stripes" | "diamonds" | "chevrons" | "tree";
+
+/** The wardrobe's trims (meta/wardrobe.ts TrimId). */
+export type TowerTrim = "stone" | "gold" | "ruby" | "copper" | "marble";
+
+/** Copper and marble: the tier-1 parts, in their own colours. No writing, no sign: plain metal and stone. */
+const TRIM_METAL: Readonly<Record<"copper" | "marble", { trim: number; trimDark: number; trimLight: number }>> = {
+  copper: { trim: 0xc87a46, trimDark: 0x8e4f2a, trimLight: 0xe9a070 },
+  marble: { trim: 0xf1ede4, trimDark: 0xc9c2b4, trimLight: 0xffffff },
+};
+
+/** The flair a wardrobe trim draws: Stone is plain, Gold is tier 1, Gold and ruby tier 2. */
+export function trimFlair(trim: TowerTrim): TowerFlair {
+  switch (trim) {
+    case "gold":
+      return towerFlair(1);
+    case "ruby":
+      return towerFlair(2);
+    case "copper":
+    case "marble":
+      return { ...towerFlair(1), ...TRIM_METAL[trim] };
+    default:
+      return towerFlair(0);
+  }
 }
 
 // ---- Damage -------------------------------------------------------------------------

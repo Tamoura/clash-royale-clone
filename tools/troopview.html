@@ -3,7 +3,7 @@
      open /tools/troopview.html on the dev server. Rows: yours from behind (how you see them in battle), yours from
      the front, theirs from the front, theirs from behind, mid-attack; then a strip at phone size (40 px).
      ?edition=golden for the Golden Age, ?cards=knight,giant to narrow it, ?palette=cb for the colour-blind pair,
-     ?zoom=1.5 to enlarge. -->
+     ?zoom=1.5 to enlarge, ?outfit=forest (sea, plum) for the crews in a wardrobe outfit. -->
 <html>
   <head>
     <meta charset="utf-8" />
@@ -26,6 +26,12 @@
       // ?probe=3,0 paints that palette swatch magenta on every variant (to find what a swatch is).
       const probe = q.get("probe");
       if (probe) for (const c of kitTroopCards(edition)) { const v = variantOf(c, edition); if (v) v.paint = { ...v.paint, [probe]: 0xff00ff }; }
+      // ?outfit=forest|sea|plum dresses the tower crews in a wardrobe outfit (src/render3d/cast/outfits.ts).
+      const outfit = q.get("outfit");
+      if (outfit) {
+        const { outfitVariant } = await import("/src/render3d/cast/outfits.ts");
+        for (const c of ["tower-princess", "tower-king", "cannoneer", "duchess"]) { const v = variantOf(c, edition); if (v) Object.assign(v, outfitVariant(v, c, edition, outfit)); }
+      }
       const cards = (q.get("cards") || kitTroopCards(edition).filter((c) => c !== "skeleton-army").join(",")).split(",");
       const zoom = Number(q.get("zoom") || 1);
       const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
