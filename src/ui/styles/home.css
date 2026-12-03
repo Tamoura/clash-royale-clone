@@ -143,8 +143,14 @@
 .v2-gear:active { transform: rotate(40deg) scale(0.94); }
 
 /* ── Arena window (diorama on Battle, strip elsewhere) ───── */
+/* On a phone the arena gives way to the Battle tab (S20): it keeps 38% of
+   the screen only where everything else still fits under it, and shrinks
+   to the 72 px strip on a short phone, so the quests always show without
+   scrolling (tabletMenus.ts homeWindowPx is its twin; a tablet keeps its
+   own height, styles/tablet.css). */
 .v2-home .home-window {
-  height: 38vh;
+  height: clamp(72px, calc(100vh - 724px), 38vh);
+  height: clamp(72px, calc(100dvh - 724px), 38dvh);
   margin-top: -6px;
   padding-inline: var(--sp-3);
   transition: height var(--dur-med) var(--ease-out);
@@ -197,6 +203,47 @@
 }
 .is-strip .v2-arena .home-arena-name { font-size: var(--fs-md); white-space: nowrap; }
 .is-strip .v2-arena .home-road { margin: 0; }
+
+/* ── The Battle tab on a phone (S20): one screen, the quests in view ──
+   The arena's name and trophy bar share one row (the strip's look; the
+   next arena is on the Trail tab's Trophy Trail), and the parts close up
+   a little. Tablets keep their own layout (styles/tablet.css). */
+@media (max-width: 759.98px), (max-height: 599.98px) {
+  .v2-home .home-window:not(.is-strip) .v2-arena {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-1);
+    padding: var(--sp-1) var(--sp-3);
+  }
+  .v2-home .home-window:not(.is-strip) .home-arena-name { font-size: var(--fs-md); white-space: nowrap; }
+  .v2-home .home-window:not(.is-strip) .home-road { margin: 0; }
+  .v2-home .home-window:not(.is-strip) .home-arena-next { display: none; }
+  .v2-home[data-tab="battle"] .v2-panel { gap: var(--sp-2); padding-block: var(--sp-3) var(--sp-4); }
+  .v2-home .home-battle,
+  .v2-home .home-friend { min-height: 60px; }
+  #deckpicker .v2-home .home-battle { padding: 8px 16px; }
+  .v2-home .home-battle .ui-icon { width: 30px; height: 30px; }
+  .v2-home .quest-board { padding: var(--sp-2) var(--sp-3); }
+  .v2-home .quest-board .v2-section-head { min-height: 28px; margin-bottom: 0; }
+  .v2-home .quest-board .v2-goal { min-height: 48px; padding-block: 2px; }
+  .v2-home .quest-board .v2-goal-text { gap: 3px; }
+  .v2-home .quest-board__note { margin-bottom: var(--sp-1); }
+  .v2-home .rw-shelf__row { padding-top: var(--sp-1); }
+  .v2-home .rw-shelf__gift { min-height: 64px; padding-block: 6px; }
+  /* The next card in two lines: its label, then its name and when it comes
+     (the steps' dots are on the Gifts screen). */
+  .v2-home .rw-goal { gap: var(--sp-2); padding-block: 4px; }
+  .v2-home .rw-goal__art,
+  .v2-home .rw-goal__art canvas { width: 40px; height: 40px; }
+  .v2-home .rw-goal__text { display: block; }
+  .v2-home .rw-goal__text small { display: block; }
+  .v2-home .rw-goal__text b,
+  .v2-home .rw-goal__when { display: inline; }
+  .v2-home .rw-goal__text b { margin-inline-end: var(--sp-2); }
+  .v2-home .rw-goal__dots { display: none; }
+}
 
 /* ── Panel ───────────────────────────────────────────────── */
 .v2-home .v2-panel {

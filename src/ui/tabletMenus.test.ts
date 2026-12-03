@@ -11,9 +11,12 @@ import { readFileSync } from "node:fs";
 import {
   HOME_WINDOW_VH,
   HOME_WINDOW_VH_UPRIGHT,
+  PHONE_WINDOW_MIN,
+  PHONE_WINDOW_ROOM,
   TABLET_MENUS,
   TABLET_MIN_H,
   TABLET_MIN_W,
+  homeWindowPx,
   homeWindowVh,
   isTabletSize,
   tabletMenus,
@@ -186,9 +189,40 @@ describe("Home's window onto the arena", () => {
   it("the stylesheet sets the same height the arena is framed for", () => {
     const upright = blocks(tablet, `@media ${TABLET_MENUS} and (max-aspect-ratio: 1/1)`).join("\n");
     expect(decls(upright, ".v2-home .home-window:not(.is-strip)").height).toBe(`${Math.round(HOME_WINDOW_VH_UPRIGHT * 100)}vh`);
-    // The phone rule it adjusts is still 38vh.
+    // A tablet on its side keeps 38% of its height...
+    const main = blocks(tablet, `@media ${TABLET_MENUS}`)[0];
+    expect(decls(main, ".v2-home .home-window:not(.is-strip)").height).toBe(`${Math.round(HOME_WINDOW_VH * 100)}vh`);
+    // ...and the phone rule it adjusts gives way to the Battle tab (S20).
     const home = noComments(raw("./styles/home.css"));
-    expect(decls(home, ".v2-home .home-window").height).toBe(`${Math.round(HOME_WINDOW_VH * 100)}vh`);
+    expect(decls(home, ".v2-home .home-window").height).toBe(
+      `clamp(${PHONE_WINDOW_MIN}px, calc(100dvh - ${PHONE_WINDOW_ROOM}px), ${Math.round(HOME_WINDOW_VH * 100)}dvh)`,
+    );
+  });
+
+  it("on a phone it gives way to the Battle tab, down to the strip; a tablet keeps its share (S20)", () => {
+    // 390 x 844: a shorter window, so Battle, the quests, the gifts and the next card all fit.
+    expect(homeWindowPx(390, 844)).toBe(120);
+    // 320 x 640 and 375 x 667: the 72 px strip, so the quests still show.
+    expect(homeWindowPx(320, 640)).toBe(PHONE_WINDOW_MIN);
+    expect(homeWindowPx(375, 667)).toBe(PHONE_WINDOW_MIN);
+    // A tall phone keeps more of the arena, never more than 38%.
+    expect(homeWindowPx(430, 932)).toBe(932 - PHONE_WINDOW_ROOM);
+    expect(homeWindowPx(390, 2000)).toBeCloseTo(2000 * HOME_WINDOW_VH);
+    // A phone on its side: the strip.
+    expect(homeWindowPx(844, 390)).toBe(PHONE_WINDOW_MIN);
+    // Tablets keep their share of the height, either way up.
+    expect(homeWindowPx(1024, 768)).toBeCloseTo(768 * HOME_WINDOW_VH);
+    expect(homeWindowPx(768, 1024)).toBeCloseTo(1024 * HOME_WINDOW_VH_UPRIGHT);
+  });
+
+  it("a phone's Battle tab shows the arena's name and trophy bar in one row (the next arena is on the Trail tab)", () => {
+    const home = noComments(raw("./styles/home.css"));
+    const phone = blocks(home, "@media (max-width: 759.98px), (max-height: 599.98px)").join("\n");
+    expect(decls(phone, ".v2-home .home-window:not(.is-strip) .home-arena-next").display).toBe("none");
+    expect(decls(phone, ".v2-home .home-window:not(.is-strip) .v2-arena").display).toBe("grid");
+    // Its twin of the tablet size is the same one tabletMenus.ts uses.
+    expect(TABLET_MIN_W - 0.02).toBe(759.98);
+    expect(TABLET_MIN_H - 0.02).toBe(599.98);
   });
 });
 

@@ -48,6 +48,9 @@
   }
 
   /* ── Home ── */
+  /* The Battle tab's window keeps its share of a tablet's height (the
+     phone rule shrinks it to fit the quests: home.css). */
+  .v2-home .home-window:not(.is-strip) { height: 38vh; }
   .v2-arena.home-arena-banner { max-width: 440px; }
   /* The tab panel: the window's width up to 1120 px, then a sheet with
      the arena's scenery on both sides. */

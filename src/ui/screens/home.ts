@@ -32,7 +32,7 @@ import { button, toast } from "../components";
 import { fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
-import { homeWindowVh } from "../tabletMenus";
+import { homeWindowPx } from "../tabletMenus";
 import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
 import { openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
@@ -183,7 +183,7 @@ export function buildHomeShell(ctx: AppCtx): void {
     const h = stage.clientHeight || 1;
     const top = win.getBoundingClientRect().top;
     const banner = win.querySelector<HTMLElement>(".v2-arena")?.offsetHeight ?? 96;
-    const bottom = top + window.innerHeight * homeWindowVh(window.innerWidth, window.innerHeight) - banner - 8;
+    const bottom = top + homeWindowPx(window.innerWidth, window.innerHeight) - banner - 8;
     if (bottom > 0) scene.setShowcase(true, Math.min(0.9, Math.max(0.3, bottom / h)));
   };
   requestAnimationFrame(fit);
@@ -295,7 +295,7 @@ function bringIntoView(el: HTMLElement): void {
  * deck with the Champion stays for bot battles (a tap says so); a deck that
  * cannot be played opens the deck editor, as Battle does.
  */
-function friendButton(ctx: AppCtx): HTMLButtonElement {
+export function friendButton(ctx: AppCtx): HTMLButtonElement {
   const { tr, meta } = ctx;
   const b = document.createElement("button");
   b.type = "button";
