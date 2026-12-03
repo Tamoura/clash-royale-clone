@@ -3,9 +3,11 @@
  * chrome looks the same on every device. Chunky flat shapes with a dark
  * outline, sized by the surrounding font (1em square).
  */
+import { sparksCss } from "./sparksColors";
+
 export type IconName =
-  | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
-  | "sound" | "mute" | "chest" | "calendar" | "shop" | "profile" | "events"
+  | "crown" | "sword" | "trophy" | "coin" | "home" | "cards"
+  | "sound" | "mute" | "chest" | "gift" | "calendar" | "profile" | "events"
   | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
@@ -29,7 +31,9 @@ export type IconName =
   // Settings: the Left-handed switch (an open left hand)
   | "hand"
   // Champion Studio, How many: one figure, three, five (the picture draws the number)
-  | "person" | "people-3" | "people-5";
+  | "person" | "people-3" | "people-5"
+  // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
+  | "bunting" | "mixed";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -84,14 +88,14 @@ const PATHS: Record<IconName, string> = {
   sword: `<path ${O} fill="#dfe7f2" d="M14.5 3H21v6.5L10.5 20 4 13.5z"/><path ${O} fill="#b87a2e" d="m3 15 6 6-2 1.5L1.5 17z"/><path ${O} fill="#ffd23f" d="m6.5 11 6.5 6.5-1.8 1.8L4.7 12.8z"/>`,
   trophy: `<path ${O} fill="#ffd23f" d="M7 3h10v5a5 5 0 0 1-10 0z"/><path ${O} fill="none" d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3"/><path ${O} fill="#f2a31b" d="M10 13h4v3h-4zM7.5 17h9v4h-9z"/>`,
   coin: `<circle ${O} fill="#ffd23f" cx="12" cy="12" r="9"/><circle fill="none" stroke="#f2a31b" stroke-width="1.6" cx="12" cy="12" r="6"/><path fill="#fff6c9" d="M9 7.5a6 6 0 0 1 4-1.3l-.4 1.8A4 4 0 0 0 10 9z"/>`,
-  gem: `<path ${O} fill="#3ee07a" d="M6 4h12l4 6-10 11L2 10z"/><path fill="#b8ffd2" d="M6 4h6L8 10H2z"/><path fill="#1fa856" d="M12 21 16 10h6z"/>`,
   home: `<path ${O} fill="#e8413b" d="M2.5 11.5 12 3l9.5 8.5z"/><path ${O} fill="#f6e7c8" d="M5 11h14v10H5z"/><path ${O} fill="#8a5a30" d="M10 14h4v7h-4z"/>`,
   cards: `<rect ${O} fill="#4f8cff" x="3" y="5" width="11" height="15" rx="2" transform="rotate(-10 8.5 12.5)"/><rect ${O} fill="#ffd23f" x="10" y="4" width="11" height="15" rx="2" transform="rotate(8 15.5 11.5)"/>`,
   sound: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="none" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>`,
   mute: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="none" stroke="#e8413b" d="m15.5 9 5 6m0-6-5 6"/>`,
   chest: `<path ${O} fill="#b87a2e" d="M3 11h18v9H3z"/><path ${O} fill="#d99a42" d="M3 11a9 6 0 0 1 18 0z"/><path ${O} fill="#ffd23f" d="M10 10h4v5h-4zM3 11h18v1.8H3z"/>`,
+  // A gift: a wrapped box with a ribbon and a bow (our own reward look, never a chest).
+  gift: `<path ${O} fill="#4f8cff" d="M4.5 11h15v10h-15z"/><path ${O} fill="#7fb0ff" d="M3 8h18v3.5H3z"/><path ${O} fill="#ffd23f" d="M10.6 8h2.8v13h-2.8z"/><path ${O} fill="#ffd23f" d="M12 8C10 4.2 6 3.8 6 6.1S9.6 8 12 8zM12 8c2-3.8 6-4.2 6-1.9S14.4 8 12 8z"/>`,
   calendar: `<rect ${O} fill="#f6f1e6" x="3" y="5" width="18" height="16" rx="2"/><path ${O} fill="#e8413b" d="M3 5h18v4.5H3z"/><path ${O} fill="none" d="M8 3v4M16 3v4"/><path fill="#1a1030" d="M7 12h3v3H7zM11 12h3v3h-3zM15 12h3v3h-3zM7 16h3v3H7z"/>`,
-  shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
   events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
   // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.
@@ -109,7 +113,8 @@ const PATHS: Record<IconName, string> = {
   // ---- UI glyphs ----
   // Sparks (the battle resource; the id stays "elixir"): a four-ray spark
   // with short diagonal glints and a bright core. Not the yellow "sparkle".
-  elixir: `<path fill="none" stroke="#ff8fd0" stroke-width="1.8" stroke-linecap="round" d="M5.6 5.6 7.4 7.4M18.4 5.6l-1.8 1.8M5.6 18.4l1.8-1.8M18.4 18.4l-1.8-1.8"/><path ${O} fill="#e91e9b" d="M12 1.8 14.3 9.7 22.2 12 14.3 14.3 12 22.2 9.7 14.3 1.8 12 9.7 9.7z"/><circle fill="#ffe3f4" cx="12" cy="12" r="2.4"/>`,
+  // In the game's own Sparks mint (sparksColors.ts), not the old pink.
+  elixir: `<path fill="none" stroke="${sparksCss("text")}" stroke-width="1.8" stroke-linecap="round" d="M5.6 5.6 7.4 7.4M18.4 5.6l-1.8 1.8M5.6 18.4l1.8-1.8M18.4 18.4l-1.8-1.8"/><path ${O} fill="${sparksCss("mid")}" d="M12 1.8 14.3 9.7 22.2 12 14.3 14.3 12 22.2 9.7 14.3 1.8 12 9.7 9.7z"/><circle fill="${sparksCss("rim")}" cx="12" cy="12" r="2.4"/>`,
   check: line("m4.5 12.5 5 5 10-11", "#3ee07a"),
   lock: `${line("M8 10.5V7.5a4 4 0 0 1 8 0v3", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M12 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   back: line("M19 12H6m5-6-6 6 6 6"),
@@ -174,8 +179,8 @@ const PATHS: Record<IconName, string> = {
   "place-yes": `<circle cx="12" cy="12" r="10.5" style="fill:var(--pip-yes,#2463d6)" stroke="#1f1a2e" stroke-width="2"/><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="m6.8 12.4 3.4 3.4 7-7.6"/>`,
   // No: a no-entry sign (white disc, red ring and slash, ink outer ring).
   "place-no": `<circle cx="12" cy="12" r="10.8" fill="#fff" stroke="#1f1a2e" stroke-width="1.6"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="#d81f2a" stroke-width="3"/><path stroke="#d81f2a" stroke-width="3" d="M6.6 6.6 17.4 17.4"/>`,
-  // Wait (the spot is fine, the elixir is not there yet): a white hourglass on magenta.
-  "place-wait": `<circle cx="12" cy="12" r="10.5" fill="#b0158a" stroke="#1f1a2e" stroke-width="2"/><path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8 6.2h8M8 17.8h8M9 6.2c0 3 3 4 3 5.8s-3 2.8-3 5.8M15 6.2c0 3-3 4-3 5.8s3 2.8 3 5.8"/><path fill="#fff" d="M9.8 17.3c.5-1.4 1.3-2 2.2-2.6.9.6 1.7 1.2 2.2 2.6z"/>`,
+  // Wait (the spot is fine, the Sparks are not there yet): a white hourglass on deep Sparks mint.
+  "place-wait": `<circle cx="12" cy="12" r="10.5" fill="${sparksCss("deep")}" stroke="#1f1a2e" stroke-width="2"/><path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M8 6.2h8M8 17.8h8M9 6.2c0 3 3 4 3 5.8s-3 2.8-3 5.8M15 6.2c0 3-3 4-3 5.8s3 2.8 3 5.8"/><path fill="#fff" d="M9.8 17.3c.5-1.4 1.3-2 2.2-2.6.9.6 1.7 1.2 2.2 2.6z"/>`,
   // The lock with its shackle lifted and swung open: a lane opened.
   unlock: `${line("M14 10V6a4 4 0 0 1 8 0v2", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="2.5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M9.5 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   // ---- Card info stats and deck pace ----
@@ -195,6 +200,10 @@ const PATHS: Record<IconName, string> = {
   "people-5":
     fig(8, 4.8, 0.62, "#4f8cff") + fig(16, 4.8, 0.62, "#3ea35b") +
     fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
+  // Party modes: a string of three little flags, no writing on them.
+  bunting: `<path fill="none" stroke="#1a1030" stroke-width="2.6" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path fill="none" stroke="#f6ecd6" stroke-width="1.1" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path ${O} fill="#e8413b" d="M2.6 5.5 9 7.3 5.4 16z"/><path ${O} fill="#ffd23f" d="M9.3 7.5h5.4L12 18z"/><path ${O} fill="#3ee07a" d="M15 7.3l6.4-1.8-2.8 10.5z"/>`,
+  // The Mixed-up deck: three cards fanned out, each its own colour.
+  mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.
   rabbit: `<path ${O} fill="#f6f1e6" d="M13.5 9.5c-.8-3-.2-6 1-6.5s1.5 2.5 1.3 6.3"/><path ${O} fill="#f6f1e6" d="M16 9.6c.3-3.2 1.4-5.6 2.6-5.6s1.2 3-.4 6"/><ellipse ${O} fill="#f6f1e6" cx="10" cy="15.5" rx="7" ry="4.5"/><circle ${O} fill="#f6f1e6" cx="16.5" cy="11.5" r="3.6"/><circle fill="#1a1030" cx="17.6" cy="11" r=".8"/><circle ${O} fill="#ffc2d6" cx="3.4" cy="14" r="1.6"/><path ${O} fill="#f6f1e6" d="M6 18.5 3.5 21h4l1.5-2zM13 19l1 2h3.5l-1.5-2.5z"/>${line("M1.5 9.5h4M1 12h3", "#8fd8ff")}`,
 };

@@ -55,7 +55,10 @@ function playedDevice(trophies = 640, gold = 1234): SaveStore & { data: Record<s
     "cr-clone-pass": JSON.stringify({ season: "2026-11", xp: 40, claimed: [1] }),
   });
   const p = loadProfile(s);
-  saveProfile(s, { ...p, trophies, gold, gems: 77, owned: [...p.owned, "balloon", "witch"] });
+  saveProfile(s, { ...p, trophies, gold, owned: [...p.owned, "balloon", "witch"] });
+  // A tablet still on the build before gifts: 77 gems, a free chest cooling down.
+  s.setItem("cr-clone-gems", "77");
+  s.setItem("cr-clone-free-chest-at", String(Date.parse("2099-01-01T00:00:00Z")));
   return s;
 }
 
@@ -503,12 +506,13 @@ describe("loading onto a device, with a backup and undo", () => {
 });
 
 describe("summary for the confirm screen", () => {
-  it("reads trophies, arena, cards, gold and gems the way the game will", () => {
+  it("reads trophies, arena, cards, gold and gifts the way the game will (old gems shown as the gold they become)", () => {
     const sum = summarize(gatherSave(playedDevice(640, 1234)));
     expect(sum.trophies).toBe(640);
     expect(sum.arena).toBeGreaterThan(0);
-    expect(sum.gold).toBe(1234);
-    expect(sum.gems).toBe(77);
+    expect(sum.gold).toBe(1234 + 77 * 10);
+    expect(sum.gifts).toBe(0);
+    expect("gems" in sum).toBe(false);
     expect(sum.cards).toBe(loadProfile(playedDevice()).owned.length);
     expect(sum.name).toBe("Zaid");
     expect(sum.edition).toBe("arabic");

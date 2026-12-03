@@ -40,7 +40,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "three-crown-10", en: "Score 10 three-crown victories", ar: "حقق ١٠ انتصارات بثلاثة تيجان", counter: "threeCrowns", target: 10, reward: 150 },
   { id: "play-200", en: "Play 200 cards", ar: "العب ٢٠٠ بطاقة", counter: "plays", target: 200, reward: 80 },
   { id: "dmg-500k", en: "Deal 500,000 total damage", ar: "ألحق ٥٠٠ ألف ضرر إجمالي", counter: "damage", target: 500_000, reward: 120 },
-  { id: "chest-10", en: "Open 10 chests", ar: "افتح ١٠ صناديق", counter: "chests", target: 10, reward: 80 },
+  // Its id (and the "chests" counter) stay as they were: saves hold them.
+  { id: "chest-10", en: "Open 10 gifts", ar: "افتح ١٠ هدايا", counter: "chests", target: 10, reward: 80 },
   { id: "champion-win", en: "Win with your Champion in the deck", ar: "فُز وبطلك ضمن التشكيلة", counter: "championWins", target: 1, reward: 70 },
   { id: "quick-win", en: "Win a battle in under 2 minutes", ar: "فُز بمعركة في أقل من دقيقتين", counter: "quickWins", target: 1, reward: 90 },
   { id: "trophies-1k", en: "Reach 1,000 trophies", ar: "اجمع ١٬٠٠٠ كأس", counter: "bestTrophies", target: 1000, reward: 150 },

@@ -2,20 +2,21 @@
  * Trophy Trail: a vertical road from Practice Meadow (bottom) to the summit
  * (top), split by arena gates named in both editions. Reached nodes pulse
  * until claimed; a marker shows where the player stands. Opened from the
- * Home battle tab (a slot button under the arena banner).
+ * button at the top of the Trail tab (the 'trail' home slot).
  */
 import "../styles/rewards.css";
 import type { AppCtx } from "../../app/ctx";
 import { ARENAS } from "../../meta/arenas";
 import { claim, claimable, loadRoad, nextRoadNode, saveRoad } from "../../meta/road";
-import { roadSections, type RoadNode } from "../../meta/roadRewards";
+import { nodeGold, roadSections, type RoadNode } from "../../meta/roadRewards";
 import { ARABIC } from "../../render3d/theme";
 import { button, rewardBursts, screenHeader, toast, walletChips } from "../components";
+import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
-import { buzz, chestArt, chestLabel, rewardSound } from "./chestReveal";
-import { grantCurrency, openChestFlow } from "./chests";
+import { buzz, rewardSound } from "./chestReveal";
+import { earnAndOpen, grantGold } from "./chests";
 
 /** Highest trophies ever reached: road nodes stay reached through season resets. */
 export function roadReached(ctx: AppCtx): number {
@@ -29,8 +30,8 @@ export function roadClaimable(ctx: AppCtx): RoadNode[] {
 }
 
 /**
- * Claim one node: pay gold/gems (bursting from `from`, the Claim button,
- * into the wallet), then reveal its chest if it has one.
+ * Claim one node: pay its gold (bursting from `from`, the Claim button,
+ * into the wallet), then open its gift if it has one.
  */
 export async function claimRoadNode(ctx: AppCtx, at: number, from?: Element | DOMRect): Promise<boolean> {
   const { tr } = ctx;
@@ -39,18 +40,13 @@ export async function claimRoadNode(ctx: AppCtx, at: number, from?: Element | DO
   // Save the claim first: a reload mid-reveal can never pay it twice.
   saveRoad(res.state);
   const n = res.node;
-  grantCurrency(ctx, n.gold ?? 0, n.gems ?? 0);
+  const gold = nodeGold(n);
+  grantGold(ctx, gold);
   rewardSound(ctx).claim?.();
   buzz("claim");
-  const bits = [n.gold ? `+${fmtNum(n.gold)} ${tr("gold", "ذهب")}` : "", n.gems ? `+${fmtNum(n.gems)} ${tr("gems", "جواهر")}` : ""]
-    .filter(Boolean)
-    .join(" · ");
-  if (bits) toast(bits, "success");
-  if (from) {
-    const { gold, gems } = ctx.meta.profile;
-    await rewardBursts(from, n.gold ?? 0, n.gems ?? 0, { gold, gems });
-  }
-  if (n.chest) await openChestFlow(ctx, { kind: "bonus", rarity: n.chest }, tr("Trophy Trail", "سلّم الكؤوس"));
+  if (gold > 0) toast(`+${fmtNum(gold)} ${tr("gold", "ذهب")}`, "success");
+  if (from) await rewardBursts(from, gold, { gold: ctx.meta.profile.gold });
+  if (n.chest) await earnAndOpen(ctx, sizeOfChest(n.chest), "trail", tr("Trophy Trail", "سلّم الكؤوس"));
   return true;
 }
 
@@ -58,7 +54,7 @@ function arenaNumber(id: string): number {
   return ARENAS.findIndex((a) => a.id === id);
 }
 
-/** Reward chips for one node (gold, gems, chest art). */
+/** Reward chips for one node (its gift, its gold). */
 export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
   const { tr } = ctx;
   const box = document.createElement("span");
@@ -66,26 +62,20 @@ export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
   if (n.chest) {
     const c = document.createElement("span");
     c.className = "rw-reward rw-reward--chest";
-    c.appendChild(chestArt(n.chest, "rw-chest--tiny"));
-    c.title = chestLabel(n.chest, tr);
+    c.appendChild(giftArt(sizeOfChest(n.chest), "rw-gift--tiny"));
+    c.title = giftName(sizeOfChest(n.chest), tr);
     box.appendChild(c);
   }
-  if (n.gold) {
+  const gold = nodeGold(n);
+  if (gold > 0) {
     const g = document.createElement("span");
     g.className = "rw-reward";
-    g.innerHTML = `${icon("coin")}<b>${fmtNum(n.gold)}</b>`;
-    box.appendChild(g);
-  }
-  if (n.gems) {
-    const g = document.createElement("span");
-    g.className = "rw-reward";
-    g.innerHTML = `${icon("gem")}<b>${fmtNum(n.gems)}</b>`;
+    g.innerHTML = `${icon("coin")}<b>${fmtNum(gold)}</b>`;
     box.appendChild(g);
   }
   const parts = [
-    n.chest ? chestLabel(n.chest, tr) : "",
-    n.gold ? `${fmtNum(n.gold)} ${tr("gold", "ذهب")}` : "",
-    n.gems ? `${fmtNum(n.gems)} ${tr("gems", "جواهر")}` : "",
+    n.chest ? giftName(sizeOfChest(n.chest), tr) : "",
+    gold > 0 ? `${fmtNum(gold)} ${tr("gold", "ذهب")}` : "",
   ].filter(Boolean);
   box.setAttribute("aria-label", parts.join(", "));
   return box;
@@ -93,7 +83,12 @@ export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
 
 // ---- Home entry -------------------------------------------------------------------
 
-/** The Home button into the road: next node, or how many rewards wait. */
+/** How many Trail rewards wait, as the hub card says it: "3 rewards!" / "٣ مكافآت!". */
+export function readyLine(ready: number, tr: AppCtx["tr"]): string {
+  return tr(ready === 1 ? "1 reward!" : `${fmtNum(ready)} rewards!`, `${countAr(ready, "reward")}!`);
+}
+
+/** The Trail tab's button into the road: next node, or how many rewards wait. */
 export function roadButton(ctx: AppCtx): HTMLElement {
   const { tr } = ctx;
   const ready = roadClaimable(ctx).length;
@@ -110,15 +105,16 @@ export function roadButton(ctx: AppCtx): HTMLElement {
   sub.className = "rw-hubcard__sub";
   sub.textContent =
     ready > 0
-      ? tr(ready === 1 ? "1 reward!" : `${ready} rewards!`, `${fmtNum(ready)} مكافأة!`)
+      ? readyLine(ready, tr)
       : next
         ? `${tr("Next", "التالي")} ${fmtNum(next.at)}`
         : tr("Trail complete", "اكتمل السلّم");
   btn.append(art, title, sub);
   if (ready > 0) {
+    // One small dot, never a number (S20): the line under the title says how many.
     const dot = document.createElement("span");
     dot.className = "rw-dot";
-    dot.textContent = fmtNum(ready);
+    dot.setAttribute("aria-hidden", "true");
     btn.appendChild(dot);
   }
   btn.setAttribute("aria-label", `${tr("Trophy Trail", "سلّم الكؤوس")}: ${sub.textContent}`);
@@ -154,7 +150,7 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
       title: tr("Trophy Trail", "سلّم الكؤوس"),
       onBack: () => ctx.openHome(),
       backLabel: tr("Back", "رجوع"),
-      trailing: walletChips(meta.profile.gold, meta.profile.gems),
+      trailing: walletChips(meta.profile.gold),
     }),
   );
 
@@ -163,7 +159,10 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
   const next = nextRoadNode(trophies);
   intro.textContent =
     waiting.length > 0
-      ? tr(`${waiting.length} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`, `${fmtNum(waiting.length)} مكافأة بانتظارك. اضغط استلم!`)
+      ? tr(
+          `${fmtNum(waiting.length)} reward${waiting.length === 1 ? "" : "s"} waiting. Tap Claim!`,
+          `${countAr(waiting.length, "reward")} بانتظارك. اضغط استلم!`,
+        )
       : next
         ? tr(`Win battles to reach ${fmtNum(next.at)} trophies for the next reward.`, `انتصر لتبلغ ${countAr(next.at, "trophy", "acc")} وتنال المكافأة التالية.`)
         : tr("You reached the end of the trail. Legend!", "بلغت قمة السلّم. أسطورة!");

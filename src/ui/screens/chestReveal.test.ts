@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppCtx } from "../../app/ctx";
 import type { CardId } from "../../game/cards";
-import type { ChestRewards } from "../../meta/chests";
+import type { GiftPaid } from "../../meta/gifts";
 import { cardDisplayName } from "../../render/cardNames";
 import { FakeEvent, installFakeDom, pressKey, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
 import { tr as uiTr } from "../i18n";
 import * as reveal from "./chestReveal";
-import { COLLECT_ARM_MS, LEGENDARY_BUILD_MS, flipDelay, playChestReveal, rarityLabel, revealOrder } from "./chestReveal";
+import { COLLECT_ARM_MS, flipDelay, playChestReveal, rarityLabel, revealOrder } from "./chestReveal";
 import { STRIP_ARM_MS } from "./deckSwap";
 
 // Card art needs a real canvas, and the coins' flight needs a real wallet.
@@ -18,20 +18,18 @@ vi.mock("../components", async (importOriginal) => ({
 
 const tr = (en: string): string => en;
 
-describe("chest reveal: the legendary moment", () => {
-  it("a legendary waits face down for the build-up; other cards flip at once", () => {
-    expect(flipDelay("legendary", false)).toBe(LEGENDARY_BUILD_MS);
-    expect(LEGENDARY_BUILD_MS).toBeGreaterThan(1200);
-    for (const r of ["common", "rare", "epic"] as const) expect(flipDelay(r, false)).toBeLessThan(LEGENDARY_BUILD_MS);
-    // Reduced motion: no long build, just a beat more than a plain card.
-    expect(flipDelay("legendary", true)).toBeLessThan(LEGENDARY_BUILD_MS);
-    expect(flipDelay("legendary", true)).toBeGreaterThan(flipDelay("epic", true));
+describe("gift reveal: known contents, nothing hidden", () => {
+  // Gifts show what is inside before they open, so no card waits face down
+  // and nothing builds suspense (the legendary build-up of the old chests is gone).
+  it("no card waits face down, a legendary included, with or without motion", () => {
+    for (const r of ["common", "rare", "epic", "legendary"] as const) {
+      expect(flipDelay(r, false)).toBe(0);
+      expect(flipDelay(r, true)).toBe(0);
+    }
   });
 
   it("without a legendary: shards from common up, the new card last", () => {
     const order = revealOrder({
-      gold: 10,
-      gems: 0,
       newCard: "wizard",
       shards: { "baby-dragon": 2, knight: 6, wizard: 3, musketeer: 2 },
     });
@@ -42,8 +40,6 @@ describe("chest reveal: the legendary moment", () => {
 
   it("legendary shards are the finale, after an ordinary new card", () => {
     const order = revealOrder({
-      gold: 10,
-      gems: 0,
       newCard: "bats",
       shards: { "mega-knight": 1, knight: 6, "baby-dragon": 2 },
     });
@@ -53,8 +49,6 @@ describe("chest reveal: the legendary moment", () => {
 
   it("a new legendary comes last of all, after legendary shards", () => {
     const order = revealOrder({
-      gold: 10,
-      gems: 0,
       newCard: "digger",
       shards: { digger: 1, "magic-archer": 2, knight: 6 },
     });
@@ -70,7 +64,7 @@ describe("chest reveal: the legendary moment", () => {
 
 describe("chest reveal: the deck is safe from tap-through", () => {
   const DECK: CardId[] = ["knight", "archers", "giant", "musketeer", "fireball", "mini-pekka", "arrows", "baby-dragon"];
-  const LOOT: ChestRewards = { gold: 40, gems: 0, newCard: "skeletons", shards: { knight: 5, skeletons: 1 } };
+  const LOOT: GiftPaid = { gold: 40, newCard: "skeletons", shards: { knight: 5, skeletons: 1 } };
   let doc: FakeDocument;
 
   beforeEach(() => {
@@ -84,11 +78,11 @@ describe("chest reveal: the deck is safe from tap-through", () => {
 
   /** Open a chest with a new card over `deck`; `saves` records each persisted deck. */
   function open(deck: CardId[] = DECK) {
-    const meta = { playerDeck: deck.slice(), profile: { levels: {}, shards: { knight: 12 }, gold: 100, gems: 0 } };
+    const meta = { playerDeck: deck.slice(), profile: { levels: {}, shards: { knight: 12 }, gold: 100 } };
     const saves: CardId[][] = [];
     const ctx = { tr: uiTr, meta, sound: {}, persistProfile: () => saves.push(meta.playerDeck.slice()) } as unknown as AppCtx;
     let closed = false;
-    void playChestReveal(ctx, { rarity: "free", rewards: LOOT }).then(() => (closed = true));
+    void playChestReveal(ctx, { size: "small", rewards: LOOT }).then(() => (closed = true));
     const root = doc.querySelector(".rw-reveal")!;
     return { meta, saves, root, closed: () => closed };
   }
@@ -132,6 +126,22 @@ describe("chest reveal: the deck is safe from tap-through", () => {
     // Collect sits where the taps landed; the offer comes after it, below.
     expect(summary.children.indexOf(offer)).toBeGreaterThan(summary.children.indexOf(ok));
     expect(doc.activeElement).toBe(ok);
+  });
+
+  it("every card is face up the moment it shows (no face-down wait, no build-up)", async () => {
+    const { root } = open();
+    const faces: boolean[] = [];
+    for (let i = 0; i < 40 && root.dataset.stage !== "summary"; i++) {
+      await vi.advanceTimersByTimeAsync(100);
+      const card = root.querySelector(".rw-card");
+      if (card) faces.push(card.classList.contains("is-flipped") && card.classList.contains("is-shown"));
+      expect(root.dataset.legendary).not.toBe("build");
+      if (root.dataset.stage === "card" && card?.classList.contains("is-new")) break;
+    }
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.every(Boolean)).toBe(true);
+    expect(root.querySelector(".rw-gift")).not.toBeNull(); // a gift, never a chest
+    expect(root.querySelector(".rw-chest")).toBeNull();
   });
 
   it("the 'You got' summary names every card under its picture", async () => {

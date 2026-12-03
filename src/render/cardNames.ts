@@ -80,6 +80,10 @@ export const CLASSIC_NAME: Partial<Record<CardId, string>> = {
   "elixir-collector": "Spark Well",
   // A plain word, but grim for ages 6-12; the Golden Age name means the same.
   executioner: "Axe Bearer",
+  // Not a grave: a little camp its skeletons march out of. The Golden Age
+  // shows the same card as a camp (المعسكر), and the Bone Barrel and the
+  // Bone Swarm are its neighbours by name.
+  tombstone: "Bone Camp",
 };
 
 /** The card's name in an edition (`arabic`: the Golden Age edition). */

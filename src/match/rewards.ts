@@ -1,6 +1,7 @@
 /**
- * Match settlement: ladder trophies/gold/chests, the first win bonus for
- * challenges and the daily, quests and achievements, and win/loss streaks.
+ * Match settlement: ladder trophies, gold and the win's gift (a loss pays
+ * a small fixed reward), the first win bonus for challenges and the daily,
+ * quests and achievements, and win/loss streaks.
  */
 import type { Side } from "../game/arena";
 import type { BattleState } from "../game/battle";
@@ -8,6 +9,8 @@ import type { Challenge } from "../game/challenges";
 import { dateKey } from "../game/daily";
 import { recordMatch as recordAchMatch, saveAchievements, saveSeason } from "../meta/achievements";
 import { ARENAS, arenaIndexAt } from "../meta/arenas";
+import { DAILY_BATTLE_GOLD } from "../meta/economy";
+import { loadGifts, matchGift, saveGifts } from "../meta/gifts";
 import { applyMatchResult as applyMetaMatchResult } from "../meta/progress";
 import { loadQuests, recordMatch as recordQuestMatch, saveQuests } from "../meta/quests";
 import { cardDisplayName } from "../render/cardNames";
@@ -76,14 +79,21 @@ export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeCh
   } else if (battleKind === "daily") {
     if (isDailyDone()) return;
     localStorage.setItem(DAILY_DONE_KEY, dateKey(new Date()));
-    meta.profile = { ...meta.profile, gold: meta.profile.gold + 100 };
+    meta.profile = { ...meta.profile, gold: meta.profile.gold + DAILY_BATTLE_GOLD };
     ctx.persistProfile();
-    hud.setReward(tr("Daily complete! +100 🪙", `أنجزت التحدي اليومي! +${fmtNum(100)} 🪙`));
+    hud.setReward(
+      tr(`Daily complete! +${fmtNum(DAILY_BATTLE_GOLD)} 🪙`, `أنجزت التحدي اليومي! +${fmtNum(DAILY_BATTLE_GOLD)} 🪙`),
+    );
   }
 }
 
-/** Ladder result: trophies, gold, chest, season best. Returns the trophy delta. */
-export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw"): number {
+/**
+ * Ladder result: trophies, gold, the win's gift (on the shelf, its contents
+ * decided now; the result screen offers to open it) or a loss's fixed
+ * reward, and the season best. Returns the trophy delta. `played` false (a
+ * forfeit, or a match left by a reload): no Good try bonus (gifts.ts matchGift).
+ */
+export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw", played = true): number {
   const { meta, hud, tr } = ctx;
   const arenaBefore = arenaIndexAt(meta.profile.trophies);
   const { profile: next, summary } = applyMetaMatchResult(
@@ -94,11 +104,21 @@ export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw
   if (arenaAfter > arenaBefore) {
     window.setTimeout(() => showArenaUp(ctx, ARENAS[arenaAfter]), 900);
   }
-  meta.profile = next;
+  // The gift is decided with this match's trophies counted: a win that
+  // opens a new arena can already bring that arena's first card.
+  const earned = matchGift(
+    loadGifts(),
+    winner === "player",
+    dateKey(new Date()),
+    { trophies: next.trophies, owned: meta.profile.owned, deck: meta.playerDeck },
+    played,
+  );
+  if (earned.gift) saveGifts(earned.state);
+  meta.profile = { ...next, gold: next.gold + earned.bonusGold };
   meta.cardLevels = meta.profile.levels;
   meta.playerDeck = meta.profile.deck;
   ctx.persistProfile();
-  hud.setRewardChest(summary.chestGranted ? summary.chestRarity : null);
+  hud.setRewardGift(earned.gift, earned.bonusGold);
   meta.season = { ...meta.season, best: Math.max(meta.season.best, meta.profile.trophies) };
   saveSeason(meta.season);
   meta.achievements = {
@@ -109,7 +129,7 @@ export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw
     },
   };
   saveAchievements(meta.achievements);
-  // The chest shows as its own badge on the result screen.
+  // The gift shows as its own row on the result screen.
   const d = summary.trophiesDelta;
   hud.setReward(
     [
@@ -142,7 +162,7 @@ function showArenaUp(ctx: AppCtx, arena: (typeof ARENAS)[number]): void {
   if (arena.unlocks.length > 0) {
     const label = document.createElement("div");
     label.className = "arena-up-label";
-    label.textContent = tr("New cards now drop from chests:", ":بطاقات جديدة في الصناديق");
+    label.textContent = tr("New cards can come in your gifts:", "بطاقات جديدة قد تأتي في هداياك:");
     inner.appendChild(label);
     const row = document.createElement("div");
     row.className = "arena-up-cards";
@@ -181,6 +201,8 @@ export interface SettleInput {
   mySide: Side;
   /** Cards the local player put down this match (quest progress). */
   cardsPlayed: number;
+  /** Given up from the battle menu: a loss with no Good try bonus. */
+  forfeit?: boolean;
 }
 
 export interface Settlement {
@@ -222,12 +244,12 @@ export function settleMatch(ctx: AppCtx, m: SettleInput): Settlement {
     saveAchievements(meta.achievements);
     recorded = true;
   }
-  // Only ladder matches move trophies/levels/chests — online friendlies,
+  // Only ladder matches move trophies/levels/gifts — online friendlies,
   // sandbox, and the special modes can't farm the ladder.
   const ladder = solo && m.kind === "ladder" && !m.sandbox && !m.replaying;
   let trophyDelta = 0;
   if (ladder) {
-    trophyDelta = applyMatchResult(ctx, m.winner);
+    trophyDelta = applyMatchResult(ctx, m.winner, !m.forfeit);
     if (m.winner === "player") {
       streak = { wins: streak.wins + 1, losses: 0 };
       if (m.championBotMatch) {

@@ -23,6 +23,7 @@ import {
 } from "./look/material";
 import { currentQuality } from "./quality";
 import { ARABIC, THEME } from "./theme";
+import { SPARKS } from "../ui/sparksColors";
 import { cameraZForView } from "./scene/common";
 import { rigArchetype, type AttackStyle, type QuadGait, type Weight } from "./anim/archetypes";
 import { BASE_CADENCE, hopScale, legPhase, stepSquash } from "./anim/gait";
@@ -3456,51 +3457,91 @@ function buildCampRig(): BuildingRig {
   return { group: g, arm: null, armRest: 0, swingAmp: 0, height: 1.7, barY: 2.05 };
 }
 
-/** TOMBSTONE: a rounded headstone on an earth mound, a carved skull, a green soul-light, a team wreath. */
-function buildTombstoneRig(): BuildingRig {
-  if (ARABIC) return buildCampRig();
+/** The Classic Bone Camp's tent: a ridge tent, its end triangle's circumradius and its length (z). */
+export const BONE_CAMP_TENT = { r: 0.72, len: 0.98 } as const;
+
+/**
+ * Classic TOMBSTONE, shown as the Bone Camp that keeps sending out its
+ * skeletons: a ridge tent of patched canvas on a packed-earth pad, open at
+ * both ends so they march out of a door (troops.ts hops them out of it), a
+ * little campfire and a rally drum by the front door; the team pennant on
+ * the front pole is its one team slot. Never a grave: no headstone, skull,
+ * bones or soul-light. Same footprint, height and bar as the stone it
+ * replaces (and as the Golden Age camp).
+ */
+function buildBoneCampRig(): BuildingRig {
   const g = new THREE.Group();
-  const STONE = ARABIC ? 0xcdbb94 : 0x9aa1a8, STONEDK = ARABIC ? 0x9c8b6e : 0x6d747c, EARTH = ARABIC ? 0xa88a5c : 0x6b5a45, BONE = 0xe9dfc8;
-  const mound = cyl(0.56, 0.68, 0.22, EARTH, 0, 0.11, 0);
-  g.add(mound);
-  const bump = sphere(0.36, EARTH, 0.1, 0.2, 0.18);
-  bump.scale.set(1.3, 0.35, 1);
-  g.add(bump);
-  // Headstone: a slab with a round top (an arch top in the Golden Age).
-  g.add(box(0.86, 1.0, 0.24, STONE, 0, 0.74, -0.14));
-  const cap = cyl(0.43, 0.43, 0.24, STONE, 0, 1.24, -0.14);
-  cap.rotation.x = Math.PI / 2;
-  g.add(cap);
-  if (ARABIC) {
-    const tip = cone(0.14, 0.3, STONE, 0, 1.78, -0.14);
-    g.add(tip);
-    g.add(box(0.7, 0.08, 0.26, THEME.turquoise, 0, 0.5, -0.14)); // inlaid band
-  } else {
-    const crack = box(0.035, 0.34, 0.03, STONEDK, 0.24, 1.0, -0.01);
-    crack.rotation.z = 0.5;
-    g.add(crack);
+  const EARTH = 0x8a6e4a, CANVAS = 0xeadcbc, HEM = 0xc98a3a, PATCH = 0x6f9a52, WOOD = 0x7a5534, DOOR = 0x3b2a22, STONE = 0x8f8a82;
+  const { r: R, len: LEN } = BONE_CAMP_TENT;
+  const FLOOR = 0.12;
+  g.add(cyl(0.62, 0.7, FLOOR, EARTH, 0, FLOOR / 2, 0)); // packed-earth pad
+  // The tent: a three-sided prism along z, apex up, flat-shaded so its two
+  // canvas slopes catch the light differently.
+  const prism = (key: string, radius: number, length: number): THREE.BufferGeometry =>
+    cachedGeo(key, () => {
+      const geo = new THREE.CylinderGeometry(radius, radius, length, 3, 1).rotateX(-Math.PI / 2).toNonIndexed();
+      geo.computeVertexNormals();
+      return geo;
+    });
+  g.add(shadowed(new THREE.Mesh(prism("camp-tent", R, LEN), toon(CANVAS)), 0, FLOOR + R / 2, 0));
+  // A door at each end (dark, just proud of the canvas): skeletons come out
+  // of the one that faces the enemy.
+  const D = R * 0.56;
+  for (const sz of [-1, 1]) {
+    const door = new THREE.Mesh(prism("camp-door", D, 0.02), toon(DOOR));
+    shadowed(door, 0, FLOOR + D / 2, sz * (LEN / 2 + 0.012));
+    door.name = "camp-door";
+    g.add(door);
   }
-  g.add(box(0.94, 0.1, 0.32, STONEDK, 0, 0.27, -0.14)); // plinth
-  // Carved skull on the face.
-  const skull = sphere(0.15, BONE, 0, 1.18, -0.01);
-  skull.scale.set(1, 0.95, 0.5);
-  g.add(skull);
-  for (const sx of [-1, 1]) g.add(sphere(0.04, 0x2b2333, sx * 0.055, 1.19, 0.06));
-  // The ONE team slot: a wreath hung on the stone's face.
-  const wreath = new THREE.Mesh(cachedGeo("wreath", () => new THREE.TorusGeometry(0.22, 0.07, 8, 18)), toon(0xffffff));
-  wreath.name = "wreath";
-  shadowed(wreath, 0, 0.72, 0.0);
-  g.add(teamPart(wreath));
-  g.add(teamPart(sphere(0.075, 0xffffff, 0, 0.5, 0.04), "dark")); // its bow
-  // Bones on the mound and the soul-light (under the bloom threshold).
-  const bone = box(0.26, 0.05, 0.05, BONE, -0.34, 0.24, 0.3);
-  bone.rotation.y = 0.6;
-  g.add(bone);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glow(0x76ff03, 2));
-  orb.name = "soul-light";
-  orb.position.set(0, ARABIC ? 1.98 : 1.72, -0.14);
-  g.add(orb);
+  // A hem along the foot of each slope and a patch sewn on each: a well-used tent.
+  for (const sx of [-1, 1]) {
+    const tilt = sx * (Math.PI / 6); // the slope faces out 30 degrees above level
+    // Each sits on the slope (a point part-way up it) and just proud of it.
+    const hem = box(0.025, 0.1, LEN + 0.01, HEM, sx * 0.581, 0.21, 0);
+    hem.rotation.z = tilt;
+    g.add(hem);
+    const patch = box(0.025, 0.2, 0.2, PATCH, sx * 0.366, 0.578, -sx * 0.14);
+    patch.rotation.z = tilt;
+    g.add(patch);
+  }
+  // The ridge pole, the back pole, and the front pole flying the team pennant.
+  const ridge = cyl(0.03, 0.03, LEN + 0.26, WOOD, 0, FLOOR + R * 1.5 + 0.02, 0);
+  ridge.rotation.x = Math.PI / 2;
+  g.add(ridge);
+  g.add(cyl(0.03, 0.035, FLOOR + R * 1.5 + 0.1, WOOD, 0, (FLOOR + R * 1.5 + 0.1) / 2, -(LEN / 2 + 0.07)));
+  g.add(...teamPennant(0, LEN / 2 + 0.07, 1.72));
+  // A little campfire by the front door: a ring of stones, two logs, a warm
+  // flame (under the bloom threshold).
+  const FX = -0.4, FZ = 0.66;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    g.add(sphere(0.055, STONE, FX + Math.cos(a) * 0.15, 0.04, FZ + Math.sin(a) * 0.11));
+  }
+  for (const s of [-1, 1]) {
+    const log = cyl(0.035, 0.035, 0.28, WOOD, FX, 0.07, FZ);
+    log.rotation.set(Math.PI / 2, 0, s * 0.7);
+    g.add(log);
+  }
+  const flame = new THREE.Mesh(cachedGeo("camp-flame", () => new THREE.ConeGeometry(0.075, 0.22, 8)), glow(0xffa040, 2));
+  flame.name = "campfire";
+  flame.position.set(FX, 0.19, FZ);
+  g.add(flame);
+  // The rally drum by the other side of the door, sticks crossed on its skin.
+  const drum = cyl(0.13, 0.13, 0.2, 0x9a4a2c, 0.44, 0.1, 0.58);
+  drum.name = "rally-drum";
+  g.add(drum);
+  g.add(cyl(0.135, 0.135, 0.025, 0xf1e3c6, 0.44, 0.21, 0.58));
+  for (const s of [-1, 1]) {
+    const stick = box(0.26, 0.025, 0.025, WOOD, 0.44, 0.235, 0.58);
+    stick.rotation.y = s * 0.5;
+    g.add(stick);
+  }
   return { group: g, arm: null, armRest: 0, swingAmp: 0, height: 1.7, barY: 2.05 };
+}
+
+/** TOMBSTONE: a camp in both editions (the Classic Bone Camp, the Golden Age المعسكر), never a grave. */
+function buildTombstoneRig(): BuildingRig {
+  return ARABIC ? buildCampRig() : buildBoneCampRig();
 }
 
 /** ELIXIR COLLECTOR (the Spark Well): a hooped vat brimming with glow, a pump, a big spark crystal; a team rim band. */
@@ -3520,16 +3561,17 @@ function buildCollectorRig(): BuildingRig {
   const rim = cyl(0.6, 0.6, 0.12, 0xffffff, 0, 0.92, 0);
   rim.name = "rim-band";
   g.add(teamPart(rim));
-  // The well's glow (pink-magenta, under the bloom threshold) and the spark
-  // it makes: a four-pointed crystal (the Sparks resource), not a drop.
-  const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(0xd946ef, 2));
+  // The well's glow (the Sparks mint, under the bloom threshold) and the
+  // spark it makes: a four-pointed crystal (the Sparks resource), not a drop.
+  const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(SPARKS.main, 2));
+  brew.name = "sparks-brew";
   brew.position.y = 0.96;
   g.add(brew);
   const drop = new THREE.Mesh(cachedGeo("spark-crystal", () => {
     const geo = new THREE.OctahedronGeometry(0.18, 0);
     geo.scale(0.8, 1.45, 0.8);
     return geo;
-  }), glow(0xe879f9, 2));
+  }), glow(SPARKS.light, 2));
   drop.name = "elixir-drop";
   drop.position.y = 1.3;
   g.add(drop);

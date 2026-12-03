@@ -207,7 +207,7 @@ body {
   position: relative;
   z-index: 1;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2.5px solid #fbe3ff;
+  border: 2.5px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 40px;
   height: 40px;
@@ -240,16 +240,16 @@ body {
   padding-left: 14px;
   box-sizing: content-box;
   margin-left: -14px;
-  background: linear-gradient(180deg, #ff8fd8 0%, var(--cr-elixir-mid) 40%, var(--cr-elixir-dark) 100%);
+  background: linear-gradient(180deg, var(--cr-elixir-light) 0%, var(--cr-elixir-mid) 40%, var(--cr-elixir-dark) 100%);
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.5),
-    0 0 8px rgba(242, 58, 168, 0.4);
+    0 0 8px rgba(var(--cr-elixir-rgb), 0.4);
   border-radius: 9px;
   transition: width 0.15s linear;
 }
 
 .elixir-bar.x2 .elixir-fill {
-  background: linear-gradient(180deg, #fbcfe8 0%, #f472b6 35%, #db2777 100%);
+  background: linear-gradient(180deg, var(--cr-elixir-rim) 0%, var(--cr-elixir-bright) 35%, var(--cr-elixir-mid) 100%);
   animation: elixirPulse 0.8s ease-in-out infinite;
 }
 
@@ -286,14 +286,14 @@ body {
 /* Elixir leak — flash when sitting at 10 unused */
 .elixir-bar.leak {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  border-color: #ff8fd0;
+  border-color: var(--cr-elixir-light);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.5),
-    0 0 14px rgba(242, 58, 168, 0.75);
+    0 0 14px rgba(var(--cr-elixir-rgb), 0.75);
 }
 .elixir-num.leak {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  box-shadow: 0 0 12px rgba(255, 143, 208, 0.9);
+  box-shadow: 0 0 12px rgba(var(--cr-elixir-light-rgb), 0.9);
 }
 @keyframes elixirLeak {
   0%, 100% { filter: brightness(1); }
@@ -475,7 +475,7 @@ button.card canvas {
   top: auto;
   z-index: 2;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2px solid #f5d0fe;
+  border: 2px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 26px;
   height: 26px;
@@ -494,7 +494,7 @@ button.card canvas {
   right: -5px;
   width: 11px;
   height: 11px;
-  background: #fff1fa;
+  background: var(--cr-elixir-rim);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 
@@ -551,8 +551,8 @@ button.card canvas {
   font-size: calc(18px * var(--text-scale));
   font-weight: bold;
   color: #fff;
-  background: rgba(193, 24, 120, 0.9);
-  border: 2px solid #ff9ad4;
+  background: rgba(var(--cr-elixir-deep-rgb), 0.92);
+  border: 2px solid var(--cr-elixir-text);
   border-radius: var(--cr-r-md);
   padding: 1px 8px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -988,7 +988,7 @@ button.card.ready-pop {
   left: -4px;
   top: -4px;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 1.5px solid #f5d0fe;
+  border: 1.5px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -997,7 +997,7 @@ button.card.ready-pop {
   font-weight: bold;
   text-align: center;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  text-shadow: var(--cr-outline-ring);
 }
 
 #deckpicker .deck-count {
@@ -1103,7 +1103,7 @@ button.card.ready-pop {
   left: -6px;
   top: -6px;
   background: radial-gradient(circle at 35% 30%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
-  border: 2px solid #f5d0fe;
+  border: 2px solid var(--cr-elixir-rim);
   border-radius: 50%;
   width: 18px;
   height: 18px;
@@ -1112,7 +1112,7 @@ button.card.ready-pop {
   font-weight: bold;
   text-align: center;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  text-shadow: var(--cr-outline-ring);
 }
 
 /* ── Difficulty buttons ── */
@@ -1375,59 +1375,6 @@ button.card.ready-pop {
   text-align: center;
 }
 
-/* ── Chest slots ── */
-#deckpicker .chest-slots {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: min(420px, 92vw);
-}
-#deckpicker .chest-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
-  border-radius: var(--cr-r-lg);
-  border: 2px solid var(--cr-gold-border);
-  background: var(--cr-panel);
-  min-height: 110px;
-  box-shadow: var(--cr-panel-shadow);
-}
-#deckpicker .chest-slot.empty {
-  opacity: 0.45;
-  justify-content: center;
-  color: var(--cr-text-dim);
-  font-size: var(--fs-sm);
-}
-#deckpicker .chest-rarity {
-  font-weight: bold;
-  color: var(--cr-text-gold);
-}
-#deckpicker .chest-timer {
-  font-size: var(--fs-sm);
-  color: var(--cr-text-mid);
-}
-#deckpicker .chest-open-btn {
-  font-family: var(--cr-font);
-  font-size: var(--fs-sm);
-  font-weight: bold;
-  padding: 6px 12px;
-  border-radius: var(--cr-r-sm);
-  border: 2px solid var(--cr-gold-border);
-  background: linear-gradient(180deg, var(--cr-gold), var(--cr-gold-dark));
-  color: var(--cr-navy);
-  cursor: pointer;
-}
-#deckpicker .chest-reveal.burst {
-  animation: revealPop 0.5s ease-out;
-}
-@keyframes revealPop {
-  0%   { transform: scale(0.3); opacity: 0; }
-  60%  { transform: scale(1.15); }
-  100% { transform: scale(1); opacity: 1; }
-}
-
 /* Draft: a felt card-table panel behind the offers */
 #deckpicker .draft-row {
   background: linear-gradient(180deg, #1d3a2a 0%, #10241a 100%);
@@ -1435,93 +1382,6 @@ button.card.ready-pop {
   border-radius: 16px;
   padding: 16px 14px;
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.5);
-}
-
-/* ── CSS chest art ── */
-.chest-art {
-  position: relative;
-  width: 74px;
-  height: 56px;
-  margin: 4px auto 6px;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
-}
-.chest-art .chest-base {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 34px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(0, 0, 0, 0.18) 14px 16px),
-    linear-gradient(180deg, #a5722f 0%, #7a4e1c 100%);
-  border: 2px solid #5a3a12;
-  border-radius: 5px 5px 8px 8px;
-}
-.chest-art .chest-lid {
-  position: absolute;
-  left: -3px;
-  right: -3px;
-  top: 0;
-  height: 26px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(0, 0, 0, 0.18) 14px 16px),
-    linear-gradient(180deg, #c98f3f 0%, #8f5c22 100%);
-  border: 2px solid #5a3a12;
-  border-radius: 12px 12px 4px 4px;
-  transform-origin: 50% 100%;
-}
-.chest-art .chest-band {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  left: 50%;
-  width: 14px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, #ffd75e 0%, #c9922c 100%);
-  border: 2px solid #8a5f14;
-  border-radius: 4px;
-}
-.chest-art .chest-lock {
-  position: absolute;
-  top: 20px;
-  left: 50%;
-  width: 18px;
-  height: 16px;
-  transform: translateX(-50%);
-  background: radial-gradient(circle at 50% 35%, #ffe9a8, #c9922c 75%);
-  border: 2px solid #8a5f14;
-  border-radius: 4px;
-  z-index: 1;
-}
-.chest-art.rare .chest-base { background: linear-gradient(180deg, #b03a8c 0%, #6b1f57 100%); border-color: #4a1240; }
-.chest-art.rare .chest-lid { background: linear-gradient(180deg, #d55bb0 0%, #8a2a6e 100%); border-color: #4a1240; }
-.chest-slot.ready .chest-art {
-  animation: chestWobble 1.6s ease-in-out infinite;
-}
-@keyframes chestWobble {
-  0%, 62%, 100% { transform: rotate(0deg); }
-  68% { transform: rotate(-5deg) scale(1.04); }
-  76% { transform: rotate(4deg) scale(1.04); }
-  84% { transform: rotate(-2deg); }
-}
-.chest-slot.opening .chest-art .chest-lid {
-  animation: lidPop 0.5s ease-out forwards;
-}
-@keyframes lidPop {
-  40% { transform: rotate(-38deg) translateY(-6px); }
-  100% { transform: rotate(-32deg) translateY(-8px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chest-slot.ready .chest-art { animation: none; }
-}
-
-#deckpicker .chest-reveal {
-  min-height: 1.4em;
-  text-align: center;
-  color: var(--cr-text-gold);
-  font-weight: bold;
-  font-size: var(--fs-sm);
-  max-width: 92vw;
 }
 
 .meta-chip {
@@ -1661,9 +1521,9 @@ button.card.ready-pop {
   font-size: calc(22px * var(--text-scale-menu));
   font-weight: bold;
   color: #fff;
-  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.7);
-  background: radial-gradient(circle at 35% 28%, #e879d0, #a21caf 70%);
-  border: 2.5px solid #f5d0fe;
+  text-shadow: var(--cr-outline-ring);
+  background: radial-gradient(circle at 35% 28%, var(--cr-elixir-light), var(--cr-elixir-dark) 70%);
+  border: 2.5px solid var(--cr-elixir-rim);
   border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
   z-index: 1;
@@ -2648,41 +2508,10 @@ button.card.locked {
   height: 34px;
   margin: 0;
 }
-.home-chests {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-.home-chest {
-  aspect-ratio: 1 / 1.05;
-  border-radius: 12px;
-  border: 2px solid #0d1c4a;
-  background: linear-gradient(180deg, #16275a, #0e1a3e);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  color: #fff;
-  font-family: var(--cr-font);
-  cursor: pointer;
-}
-.home-chest .ui-icon { width: 34px; height: 34px; }
-.home-chest.rare .ui-icon { filter: hue-rotate(200deg) saturate(1.4) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35)); }
-.home-chest-label { font-size: var(--fs-xs); text-shadow: var(--cr-outline); }
-/* An empty slot's word reads clearly in both editions (4.5:1 or more). */
-.home-chest.empty .home-chest-label { color: var(--on-surface-dim); text-shadow: none; }
-.home-chest.ready {
-  border-color: #ffd76a;
-  background: linear-gradient(180deg, #3a5fc0, #1a3274);
-  animation: btnGlow 1.8s ease-in-out infinite;
-}
 .home-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #0f1c46, #081130);
@@ -2767,23 +2596,6 @@ button.card.locked {
 @keyframes vsMe  { 0% { transform: translateX(100%); } 18%, 82% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
 @keyframes vsPop { 0%, 12% { transform: scale(0); } 24% { transform: scale(1.3); } 32%, 82% { transform: scale(1); } 100% { transform: scale(0); } }
 
-/* ── Victory chest on the result screen ── */
-.reward-chest {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-top: 10px;
-  font-family: var(--cr-font);
-  font-size: calc(18px * var(--text-scale));
-  color: #ffe8a8;
-  text-shadow: var(--cr-outline);
-  animation: chestReward 0.7s cubic-bezier(.2,1.6,.4,1) 0.6s both;
-}
-.reward-chest .ui-icon { width: 64px; height: 64px; }
-.reward-chest.rare .ui-icon { filter: hue-rotate(200deg) saturate(1.4); }
-@keyframes chestReward { from { transform: scale(0) rotate(-12deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
-
 /* ── Islamic edition: Arabic text ──
    Each text block takes its direction from its first letter, so Arabic
    lines read right-to-left (and punctuation lands correctly) while the
@@ -2795,8 +2607,8 @@ button.card.locked {
 
 /* ── Islamic edition skin ──
    Deep teal chrome with gold trim over a faint khatam lattice (the
-   eight-point star: two interlaced squares). Team red/blue and the pink
-   elixir stay as they are — they carry gameplay meaning. */
+   eight-point star: two interlaced squares). Team red/blue and the mint
+   Sparks stay as they are — they carry gameplay meaning. */
 :root[data-edition="arabic"] {
   --ar-khatam: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23e8c060' stroke-opacity='0.16' stroke-width='1.3' stroke-linejoin='round'%3E%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22z'/%3E%3Cpath d='M0 0 7.9 7.9M44 0l-7.9 7.9M0 44l7.9-7.9M44 44l-7.9-7.9'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -2824,10 +2636,6 @@ button.card.locked {
 :root[data-edition="arabic"] .home-tab.active {
   background: linear-gradient(180deg, #2ab8ae, #0e7c84);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(0, 0, 0, 0.45), 0 0 0 2px #caa23f;
-}
-:root[data-edition="arabic"] .home-chest {
-  background: linear-gradient(180deg, #0f4f58, #0a3440);
-  border-color: rgba(202, 162, 63, 0.45);
 }
 :root[data-edition="arabic"] .home-arena-banner,
 :root[data-edition="arabic"] .quest-board {

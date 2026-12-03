@@ -468,7 +468,7 @@ function finish(s: Session): void {
   }
   if (won) {
     try {
-      // Ask Home to draw the eye to the chest just earned.
+      // Ask Home to draw the eye to the gift just earned.
       sessionStorage.setItem("cr-clone-pulse-chest", "1");
     } catch {
       // storage blocked: no pulse
@@ -816,8 +816,8 @@ export const TUTORIAL_LINES = {
   kingNoPower: ["Their King woke up! Knock down his tower to win.", "استيقظ ملكهم! أسقط برج الملك لتفوز."],
   waitSparks: ["(Wait for the sparks.)", "(انتظر حتى تكفي الشرارات.)"],
   won: [
-    "Victory! You can deploy, defend, cast spells and win. Your first chest is waiting at Home.",
-    "انتصار! تعرف الآن وضع الجنود والدفاع والحِيَل والفوز. صندوقك الأول بانتظارك في الرئيسية.",
+    "Victory! You can deploy, defend, cast spells and win. Your first gift is waiting at Home.",
+    "انتصار! تعرف الآن وضع الجنود والدفاع والحِيَل والفوز. هديتك الأولى بانتظارك في الرئيسية.",
   ],
   lost: ["So close! Let's try that once more.", "اقتربت كثيرًا! لنحاول مرة أخرى."],
   skipBody: ["You can replay it any time from Settings.", "يمكنك إعادته في أي وقت من الإعدادات."],
@@ -1288,7 +1288,7 @@ function runTutorial(ctx: AppCtx): void {
     on("matchEnd", (m) => {
       if (m.battle !== s.battle || s.ended) return;
       const won = m.winner === "player";
-      // The first win pays out like a ladder win: trophies, gold, a chest.
+      // The first win pays out like a ladder win: trophies, gold, a gift.
       // A replay from Settings teaches again but pays only once.
       if (won && !tutorialPaid()) {
         applyMatchResult(ctx, "player");

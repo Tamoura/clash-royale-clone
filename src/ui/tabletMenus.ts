@@ -40,6 +40,25 @@ export function homeWindowVh(width: number, height: number): number {
   return isTabletSize(width, height) && width <= height ? HOME_WINDOW_VH_UPRIGHT : HOME_WINDOW_VH;
 }
 
+/** On a phone the window is never shorter than the 72 px strip... */
+export const PHONE_WINDOW_MIN = 72;
+/**
+ * ...and leaves this much of the screen (px) to the top bar, Battle, the
+ * setup, the quests, the gifts, the next card and the tabs (S20), so the
+ * Battle tab fits one screen at 390 x 844 and the quests show at 320 x 640.
+ */
+export const PHONE_WINDOW_ROOM = 724;
+
+/**
+ * The Battle tab's window height in px (styles/home.css and tablet.css):
+ * a tablet's share of its height; on a phone 38% only where the rest
+ * still fits, down to the strip.
+ */
+export function homeWindowPx(width: number, height: number): number {
+  if (isTabletSize(width, height)) return height * homeWindowVh(width, height);
+  return Math.max(PHONE_WINDOW_MIN, Math.min(height * HOME_WINDOW_VH, height - PHONE_WINDOW_ROOM));
+}
+
 let query: MediaQueryList | null | undefined;
 
 /** Whether the tablet menus are on now (false where there is no window). */

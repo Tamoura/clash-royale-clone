@@ -343,30 +343,24 @@
 .dq-msg.is-warn { color: var(--accent); }
 .dq-preview:empty { display: none; }
 
-/* ── Tab badges ── */
+/* ── Tab dots (S20) ──
+   One small dot, never a number: something can be collected on that
+   tab's screen (screens/frame.ts paintTabBadges). Never on the tab the
+   child is on. It is a shape with a ring, so it reads without its red. */
 .v2-tabs .home-tab { position: relative; }
 .dq-tab-badge {
   position: absolute;
-  top: 2px;
-  inset-inline-start: calc(50% + 6px);
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-pill);
+  top: 5px;
+  inset-inline-start: calc(50% + 10px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   background: var(--danger);
-  color: #fff;
-  font-family: var(--cr-font);
-  font-size: var(--fs-xs);
-  line-height: 1;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-  box-shadow: 0 0 0 2px #081130, 0 2px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 2px #fff, 0 2px 0 2px rgba(0, 0, 0, 0.35);
   pointer-events: none;
   animation: dqBadgeIn var(--dur-med) var(--ease-pop);
 }
 .dq-tab-badge[hidden] { display: none; }
-:root[data-edition="arabic"] .dq-tab-badge { box-shadow: 0 0 0 2px var(--surface-0), 0 2px 0 rgba(0, 0, 0, 0.4); }
 @keyframes dqBadgeIn {
   from { transform: scale(0.4); }
   to { transform: none; }

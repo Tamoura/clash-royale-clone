@@ -60,7 +60,7 @@ function ctxAt(tr: AppCtx["tr"], trophies = 0, owned: CardId[] = DEFAULT_DECK.sl
     tr,
     sound: {},
     meta: {
-      profile: { trophies, owned, chests: [], gold: 0, gems: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
+      profile: { trophies, owned, gold: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
       achievements: { counters: { bestTrophies: trophies, wins: 0, chests: 0 }, claimed: [] },
       season: { best: trophies, key: "2026-12", history: [] },
       cardLevels: {},
@@ -162,6 +162,12 @@ describe("one card total everywhere", () => {
     expect(profileSrc).toContain("countFraction(cards.found, cards.total, ARABIC)");
     expect(profileSrc).not.toMatch(/DECK\.length/);
   });
+
+  it("Me's stats show no skull: Losses wear a gentle shield", () => {
+    const profileSrc = readFileSync(new URL("./screens/profile.ts", import.meta.url), "utf8") as string;
+    expect(profileSrc).not.toMatch(/stat\("skull"/);
+    expect(profileSrc).toContain('stat("shield", fmtNum(loadLosses())');
+  });
 });
 
 describe("plain words", () => {
@@ -169,7 +175,8 @@ describe("plain words", () => {
 
   it("trophy battles and the first win bonus, never 'ladder' or 'first clear' on screen", () => {
     const home = source("./screens/home.ts");
-    expect(home).toContain('"Win trophy battles to earn chests"');
+    // The Shop's "Your gifts" card is gone (S20): the Gifts screen says it.
+    expect(source("./screens/chests.ts")).toContain('"Every win brings a gift. ');
     expect(home).toContain('"Puzzles with a first win bonus"');
     expect(home).toContain('"Watch your last trophy battle"');
     expect(source("../match/rewards.ts")).toContain("First win bonus! +");
@@ -247,10 +254,10 @@ describe("plain words", () => {
       return { hint: info.querySelector(".v2-ci-hint")!.textContent, craft: craft?.textContent ?? "" };
     };
     const one = sheet(need - 1);
-    expect(one.hint).toBe("1 more shard needed. Win chests, or craft it with gold.");
+    expect(one.hint).toBe("1 more shard needed. Open gifts, or craft it with gold.");
     expect(one.craft).toMatch(/^Craft 1 shard \(/);
     const three = sheet(need - 3);
-    expect(three.hint).toBe("3 more shards needed. Win chests, or craft them with gold.");
+    expect(three.hint).toBe("3 more shards needed. Open gifts, or craft them with gold.");
     expect(three.craft).toMatch(/^Craft 3 shards \(/);
   });
 
@@ -302,12 +309,36 @@ describe("Normal, and setup chips that say what they are", () => {
     expect(row.innerHTML).toContain("King: Royal Rally");
     expect(row.innerHTML).toMatch(/^<span class="v2-setup-chips">/);
     expect(row.innerHTML).not.toContain("is-icon");
+    // Nothing new here: the sliders button carries no NEW pill.
+    expect(row.querySelector(".v2-setup-more")!.querySelector(".v2-new")).toBeNull();
     await boot("arabic");
     const setupAr = await import("./screens/battleSetup");
     const { towerTroopName } = await import("../render/towerTroopText");
     const { tr: trAr } = await import("./i18n");
     expect(setupAr.towerChipLabel(ctxAt(trAr), "princess")).toBe(`البرج: ${towerTroopName("princess")}`);
     expect(setupAr.kingChipLabel(ctxAt(trAr), "rally")).toMatch(/^الملك: /);
+  });
+});
+
+describe("new setup options say NEW in words (S20: a red dot means something to collect)", () => {
+  it("the sliders button carries a NEW pill, never a dot", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      // A record with nothing seen yet: every setup option unlocked here is new.
+      const { tr } = await boot(edition, { "cr-clone-seen-unlocks": JSON.stringify({ toasted: [], seen: [] }) });
+      const setup = await import("./screens/battleSetup");
+      const frame = await import("./screens/frame");
+      const ctx = ctxAt(tr, 99_999);
+      expect(frame.isFeatureNew(ctx, "abilities")).toBe(true);
+      const row = setup.setupChipRow(ctx, () => {}) as unknown as FakeElement;
+      const more = row.querySelector(".v2-setup-more")!;
+      const pill = more.querySelector(".v2-new")!;
+      expect(pill).not.toBeNull();
+      expect(pill.textContent).toBe(edition === "normal" ? "NEW" : "جديد");
+      expect(row.getAttribute("aria-description")).toBe(edition === "normal" ? "New options unlocked" : "خيارات جديدة مفتوحة");
+    }
+    const css = (readFileSync(new URL("./styles/home.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/\.v2-setup-more\.has-new::after/);
+    expect(css).toMatch(/\.v2-setup-more \.v2-new \{/);
   });
 });
 

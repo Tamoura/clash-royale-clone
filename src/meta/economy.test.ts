@@ -10,16 +10,21 @@ import {
   SHARD_GOLD_PRICE,
   shardGoldPrice,
   canAfford,
-  earnGems,
-  spendGems,
+  DAILY_BATTLE_GOLD,
+  GEM_GOLD,
   spendGold,
   upgradeCost,
 } from "./economy";
 
 describe("economy", () => {
-  it("starts with a modest gold bank and earned-only gems", () => {
+  it("starts with a modest gold bank; gold is the one currency", () => {
     expect(START_GOLD).toBe(100);
     expect(MATCH_GOLD.win).toBeGreaterThan(MATCH_GOLD.loss);
+  });
+
+  it("an old gem becomes 10 gold: 10 gems (one chest skipped) pay 100, between a small and a big gift's gold", () => {
+    expect(GEM_GOLD).toBe(10);
+    expect(DAILY_BATTLE_GOLD).toBe(100);
   });
 
   it("scales upgrade costs by rarity and level", () => {
@@ -84,8 +89,5 @@ describe("economy", () => {
     expect(canAfford(10, 5, { gold: 40, shards: 2 })).toBe(false);
     expect(spendGold(100, 40)).toBe(60);
     expect(spendGold(10, 40)).toBeNull();
-    expect(earnGems(0, 3)).toBe(3);
-    expect(spendGems(3, 10)).toBeNull();
-    expect(spendGems(12, 10)).toBe(2);
   });
 });

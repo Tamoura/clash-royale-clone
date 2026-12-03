@@ -282,8 +282,14 @@ export function setupChipRow(ctx: AppCtx, onChange: () => void): HTMLButtonEleme
     html += chip(ABILITY_ICON[meta.abilityChoice], kingChipLabel(ctx, meta.abilityChoice), "king");
   }
   const fresh = SETUP_FEATURES.some((f) => isFeatureNew(ctx, f));
-  html = `<span class="v2-setup-chips">${html}</span><span class="v2-setup-more${fresh ? " has-new" : ""}">${icon("sliders")}</span>`;
-  row.innerHTML = html;
+  row.innerHTML = `<span class="v2-setup-chips">${html}</span>`;
+  const more = document.createElement("span");
+  more.className = "v2-setup-more" + (fresh ? " has-new" : "");
+  more.innerHTML = icon("sliders");
+  // New options say NEW in words, as Party modes and Mirror Match do: a red
+  // dot on Home means only "something to collect" (S20).
+  if (fresh) more.appendChild(newBadge(ctx));
+  row.appendChild(more);
   if (fresh) row.setAttribute("aria-description", tr("New options unlocked", "خيارات جديدة مفتوحة"));
   row.addEventListener("click", () => {
     sfx(ctx, "uiTap");

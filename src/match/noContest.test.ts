@@ -12,7 +12,7 @@ const NOW = Date.UTC(2026, 10, 13, 12, 0, 0);
 /** What the next boot does with a leftover marker (main.ts settleLeftMatch, minus the lock probe). */
 function nextBoot(kv: ReturnType<typeof memoryKV>, profile: PlayerProfile): PlayerProfile {
   const left = takeLeftMatch(kv, NOW + 60_000);
-  return left ? applyMatchResult(profile, "enemy", NOW).profile : profile;
+  return left ? applyMatchResult(profile, "enemy").profile : profile;
 }
 
 function profileWith(trophies: number): PlayerProfile {

@@ -23,7 +23,7 @@ import type { Entity } from "../game/battle";
 import { EDITION_COPY, editionArtMarkup } from "./screens/editionGate";
 import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
-import { towerFlair, towerStyle } from "../render3d/scene/views/towerStyles";
+import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
 import { brassFinial, crescentFinial, onionDome, towerDome } from "../render3d/scene/arena/build";
 import { setViewSide } from "../render3d/scene/common";
@@ -208,6 +208,21 @@ describe("no crescent on a tower that is smashed in battle", () => {
       }
     }
     expect(crescentsIn(() => brassFinial(1))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+  });
+
+  it("with every wardrobe trim and banner pattern: plain shapes, no crescent, no sign (S36)", () => {
+    for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
+      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree"] as const) {
+        for (const king of [false, true]) {
+          const build = () =>
+            craftKeep({
+              king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide: 1,
+              facing: -1, gun: king, flair: trimFlair(trim), banner, style: towerStyle(ARABIC_LOOK, "golden"), dome: towerDome,
+            }).mesh.geometry.dispose();
+          expect(crescentsIn(build), `${trim} trim, ${banner} banner, ${king ? "king" : "side tower"}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+        }
+      }
+    }
   });
 
   it("costs no more triangles than the crescent tops did, and stays one mesh per keep", () => {

@@ -88,6 +88,8 @@ import { seasonName } from "./ui/screens/pass";
 import { loadQuests } from "./meta/quests";
 import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
+import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
+import { registerWardrobe } from "./ui/screens/wardrobe";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import {
@@ -113,7 +115,8 @@ import {
   tierProfile,
   type Tier,
 } from "./match/difficulty";
-import { loadMode } from "./match/modes";
+import { loadMode, type GameMode } from "./match/modes";
+import type { PartyPlay } from "./match/party";
 import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
   clearOnline,
@@ -145,10 +148,11 @@ import { showPhaseGlow } from "./ui/phaseGlow";
 import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
-import { isChestReady } from "./meta/chests";
+import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
+import { profileSync } from "./meta/profileSync";
 import { trophyLossAt } from "./meta/economy";
 import { openChallenges } from "./ui/screens/challenges";
-import { openChests } from "./ui/screens/chests";
+import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
 import { openDraft } from "./ui/screens/draft";
@@ -318,9 +322,19 @@ sandboxResetBtn.setAttribute("aria-label", tr("Reset the sandbox battle", "أع�
 sandboxResetBtn.style.display = "none";
 stage.appendChild(sandboxResetBtn);
 
-// ---- Meta progression (gold/gems/owned/chests) --------------------------
+// ---- Meta progression (gold/owned/cards; gifts in meta/gifts.ts) --------
 // One shared object: screens read and update it through ctx.meta.
 
+// The one save conversion of the gifts round (gems to gold, old chests to
+// gifts), before anything reads the profile. A save that has it only gets
+// old keys an older tab wrote back since. When something was converted, a
+// tab of an older build still open is nudged to reload before it can write
+// its old profile back.
+try {
+  if (convertOldSave(localStorage, Date.now()).ran) nudgeOlderTabs(localStorage);
+} catch (err) {
+  console.error("[gifts] save conversion failed", err);
+}
 const loadedProfile = loadProfile(localStorage);
 // ---- Seasons: monthly soft-reset above the 1000-trophy floor ------------
 const seasonRoll = checkSeason(loadSeason(), seasonKey(new Date()), loadedProfile.trophies);
@@ -355,9 +369,19 @@ if (seasonRoll.rolled) {
   window.setTimeout(() => toast(line, "success", SEASON_TOAST_MS), 1200);
 }
 
+// Every profile save goes through this: when another open tab of the game
+// saved in between, this tab's changes go on top of what it stored, so
+// neither tab writes over what the other one earned (meta/profileSync.ts).
+const profileWriter = profileSync(localStorage);
+
 function persistProfile(): void {
-  meta.profile = { ...meta.profile, deck: meta.playerDeck, levels: meta.cardLevels };
-  saveProfile(localStorage, meta.profile);
+  const mine = { ...meta.profile, deck: meta.playerDeck, levels: meta.cardLevels };
+  const written = profileWriter.write(mine);
+  meta.profile = written;
+  if (written !== mine) {
+    meta.cardLevels = written.levels;
+    meta.playerDeck = written.deck;
+  }
   refreshMetaChips();
   applyTowerFlair();
 }
@@ -433,8 +457,21 @@ let championBotMatch = false;
 
 // ---- Game modes ----------------------------------------------------------
 
+/**
+ * A party battle (match/party.ts, the Events tab's Party modes): its mode
+ * and deck hold for that battle and its Play again; any other start clears
+ * it, so the saved Battle setup (meta.gameMode) is what the Home Battle
+ * button plays.
+ */
+let party: PartyPlay | null = null;
+
+/** The ruleset of the ladder battle being set up or played: the party's, else the saved one. */
+function activeMode(): GameMode {
+  return party?.mode ?? meta.gameMode;
+}
+
 function isSandbox(): boolean {
-  return meta.gameMode.id === "sandbox";
+  return activeMode().id === "sandbox";
 }
 
 // ---- Special solo battles (draft / challenge / daily) --------------------
@@ -664,6 +701,10 @@ function restart(): void {
     startSpecialBattle("draft", draftDecks.mine, draftDecks.bot, draftBotName());
     return;
   }
+  if (battleKind === "warmup") {
+    startWarmUp();
+    return;
+  }
   startLadder();
 }
 
@@ -672,12 +713,14 @@ function startLadder(): void {
   leaveOnline();
   battleKind = "ladder";
   activeChallenge = null;
+  const gameMode = activeMode();
   // Crazy mode rerolls a scrambled card set each match; other modes use stock.
-  setCardOverrides(meta.gameMode.id === "crazy" ? crazyCards() : null);
+  setCardOverrides(gameMode.id === "crazy" ? crazyCards() : null);
   const archetype = pickArchetype();
   // Mirror mode: player and bot share one random deck for a pure-skill match.
-  const shared = meta.gameMode.mirror ? botDeck() : null;
-  const myDeck = shared ?? meta.playerDeck;
+  const shared = gameMode.mirror ? botDeck() : null;
+  // A party's Mixed-up deck, else the saved deck.
+  const myDeck = shared ?? party?.deck ?? meta.playerDeck;
   const foeDeck = shared ?? botDeck(archetype);
   const tier = currentTier();
   const streak = currentStreak();
@@ -694,7 +737,7 @@ function startLadder(): void {
     myDeck,
     foeDeck,
     { player: meta.cardLevels, enemy: foeLevels },
-    meta.gameMode.elixirRate,
+    gameMode.elixirRate,
     towers,
     abilities,
   );
@@ -743,7 +786,7 @@ function startLadder(): void {
   sandboxResetBtn.style.display = isSandbox() ? "" : "none";
   // Crazy mode scrambles card stats each match, so it can't replay.
   recording =
-    isSandbox() || meta.gameMode.id === "crazy"
+    isSandbox() || gameMode.id === "crazy"
       ? null
       : {
           v: 3,
@@ -751,7 +794,7 @@ function startLadder(): void {
           enemyDeck: [...foeDeck],
           playerLevels: { ...meta.cardLevels },
           enemyLevels: { ...foeLevels },
-          elixirRate: meta.gameMode.elixirRate ?? 1,
+          elixirRate: gameMode.elixirRate ?? 1,
           botSeed,
           botProfile: banded,
           opponent: baseName,
@@ -820,12 +863,16 @@ function startReplay(): void {
   announceMatchStart();
 }
 
-/** Solo battle with explicit decks; never moves trophies/chests. */
+/**
+ * Solo battle with explicit decks; never moves trophies/chests. `tier`: the
+ * bot's level (the warm-up's gentlest one), else the player's own.
+ */
 function startSpecialBattle(
   kind: BattleKind,
   mine: CardId[],
   theirs: CardId[],
   opponentName: string,
+  tier?: Tier,
 ): void {
   battleKind = kind;
   clearOnline();
@@ -842,7 +889,7 @@ function startSpecialBattle(
   );
   recording = null;
   replaying = false;
-  bot = createBot(Date.now() & 0xffff, tierProfile(currentTier()));
+  bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
   hud.setReward(null);
   hud.setOpponentName(opponentName);
@@ -865,6 +912,16 @@ function startChallenge(ch: Challenge): void {
   // The goal is the clock: "SURVIVE 0:45" and a goal card (the tutorial's
   // endless surviveFor keeps the normal clock).
   hud.setClockGoal(battle, challengeClock(ch.surviveFor));
+}
+
+/**
+ * The Welcome back sheet's warm-up match (S37): the saved deck against the
+ * gentlest bot ("Warm-up"), level cards as in every special battle, no
+ * trophies, no gift, nothing recorded for "Last battle".
+ */
+function startWarmUp(): void {
+  activeChallenge = null;
+  startSpecialBattle("warmup", meta.playerDeck.slice(), botDeck(pickArchetype()), tr("Warm-up Bot", "روبوت الإحماء"), "practice");
 }
 
 function startDaily(): void {
@@ -949,8 +1006,13 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
   onHome: openHome,
-  onOpenChest: () => ctx.openChests(),
-  chestReady: () => meta.profile.chests.some((c) => c !== null && isChestReady(c, Date.now())),
+  // The result screen's gift: Home underneath, the gift opening over it.
+  onOpenGift: (id) => {
+    openHome();
+    void openGiftFlow(ctx, id).then(() => {
+      if (screenNow === "home") openHome();
+    });
+  },
   isOnline: () => onlineSession() !== null,
   // Online opponents are labelled by the online module (hud.setCallbacks).
   opponentLabel: () =>
@@ -1006,6 +1068,12 @@ function ladderMatch(): boolean {
   return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox();
 }
 
+/** The match being played was given up from the battle menu (cleared at every start). */
+let forfeited = false;
+on("matchStart", () => {
+  forfeited = false;
+});
+
 /**
  * Forfeit from the battle menu: the match ends now as a loss. Solo matches
  * settle through the normal finish path (a ladder forfeit costs trophies);
@@ -1020,6 +1088,7 @@ function forfeitMatch(): void {
   const winner: Side = localSide() === "player" ? "enemy" : "player";
   const result = { winner, playerCrowns: battle.player.crowns, enemyCrowns: battle.enemy.crowns };
   recording = null; // a forfeited match is not worth a replay
+  forfeited = true; // the loss pays no Good try bonus (meta/gifts.ts matchGift)
   setPhase("playing");
   battle.result = result;
   battle.events.push({ type: "finish", winner });
@@ -1030,16 +1099,44 @@ function forfeitMatch(): void {
 window.addEventListener("pointerdown", () => audio.resume(), { passive: true });
 
 const ctx: AppCtx = {
-  // Every battle start passes the cast gate (afterCastGate, above).
-  startLadder: () => afterCastGate(startLadder),
-  startDaily: () => afterCastGate(startDaily),
+  // Every battle start passes the cast gate (afterCastGate, above). Only a
+  // party start sets a party; every other start clears it (Play again keeps it).
+  startLadder: () =>
+    afterCastGate(() => {
+      party = null;
+      startLadder();
+    }),
+  startParty: (play) =>
+    afterCastGate(() => {
+      party = { mode: play.mode, deck: play.deck ? [...play.deck] : null };
+      startLadder();
+    }),
+  startDaily: () =>
+    afterCastGate(() => {
+      party = null;
+      startDaily();
+    }),
   startDraft: (mine, bot) =>
     afterCastGate(() => {
+      party = null;
       draftDecks = { mine, bot };
       startSpecialBattle("draft", mine, bot, draftBotName());
     }),
-  startChallenge: (ch) => afterCastGate(() => startChallenge(ch)),
-  startReplay: () => afterCastGate(startReplay),
+  startChallenge: (ch) =>
+    afterCastGate(() => {
+      party = null;
+      startChallenge(ch);
+    }),
+  startReplay: () =>
+    afterCastGate(() => {
+      party = null;
+      startReplay();
+    }),
+  startWarmUp: () =>
+    afterCastGate(() => {
+      party = null;
+      startWarmUp();
+    }),
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
@@ -1047,7 +1144,10 @@ const ctx: AppCtx = {
   openChallenges: () => openChallenges(ctx),
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
-  openLobby: (opts) => openFriendLobby(ctx, meta.playerDeck.slice(), opts),
+  openLobby: (opts) => {
+    party = null; // a friend game plays the lobby's mode
+    openFriendLobby(ctx, meta.playerDeck.slice(), opts);
+  },
   scene,
   sound: audio,
   hud,
@@ -1070,9 +1170,13 @@ const ctx: AppCtx = {
     sandboxResetBtn.style.display = "none";
   },
 };
-// Reward loop (chests, Trophy Trail, Crown Pass): hooks and Home slots.
+// Reward loop (gifts, Trophy Trail, Crown Pass): hooks and Home slots.
 registerRewards(ctx);
+// What's new and Welcome back (S37): before the New cards sheet, which waits for them.
+registerHomeSheet(ctx);
 registerNewCards(ctx);
+// Your tower looks (S36): handed to the towers before every battle and on Home.
+registerWardrobe(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 
@@ -1087,8 +1191,7 @@ trophyChip.className = "crowns player meta-chip";
 function refreshMetaChips(): void {
   trophyChip.innerHTML =
     `🏆 <span>${meta.profile.trophies}</span>` +
-    ` · 🪙 <span>${meta.profile.gold}</span>` +
-    ` · 💎 <span>${meta.profile.gems}</span>`;
+    ` · 🪙 <span>${meta.profile.gold}</span>`;
 }
 refreshMetaChips();
 
@@ -1109,7 +1212,7 @@ on("screen", (s) => {
 async function settleLeftMatch(): Promise<void> {
   const left = await takeLeftMatchUnlessLive(defaultKV(), Date.now(), liveMatch.live);
   if (!left) return;
-  const delta = applyMatchResult(ctx, "enemy");
+  const delta = applyMatchResult(ctx, "enemy", false); // left, not played to its end: no Good try bonus
   hud.setReward(null); // the summary belongs to no result screen
   leftNotice = { delta };
   if (screenNow === "home") openHome(); // show the notice and the new trophy count
@@ -1150,6 +1253,9 @@ function legacyPlayed(): boolean {
 // any trophies) keep their level.
 ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
+// What's new is for children who knew the game before this update: a
+// player whose guided battle is still ahead counts it as seen (S37).
+settleNewsAtBoot(localStorage, tutorialDone());
 // A first-time player (edition picked) learns in the guided battle first.
 if (EDITION_CHOSEN && !tutorialDone()) {
   startTutorial(ctx); // the guided battle comes first, even for a ?join= link
@@ -1536,6 +1642,7 @@ function finishMatch(winner: Side | "draw"): void {
     battle,
     mySide,
     cardsPlayed: battleCardsPlayed,
+    forfeit: forfeited,
   });
   if (settled.recorded) battleCardsPlayed = 0;
   // Manners: a thumbs-up when you win, a friendly wave otherwise; never gloating.

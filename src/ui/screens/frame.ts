@@ -9,8 +9,10 @@
  * mirrors on its own.
  */
 import type { AppCtx } from "../../app/ctx";
+import { TABS, type HomeTab } from "../tabNames";
 import { dateKey } from "../../game/daily";
 import { arenaIndexAt } from "../../meta/arenas";
+import { loadInbox } from "../../meta/inbox";
 import { loadPass, type PassState } from "../../meta/pass";
 import { badgeCounts, tabBadges } from "../../meta/progress";
 import { loadRoad } from "../../meta/road";
@@ -34,23 +36,16 @@ import { MOMENT_FEATURES, buildMoment, momentDue } from "../unlockMoments";
 import { ARABIC } from "../../render3d/theme";
 import { badge, confirm, screenHeader, sheet, toast, type ConfirmOpts, type SheetOpts } from "../components";
 import { fmtNum } from "../i18n";
-import { icon, type CrestIndex, type IconName } from "../icons";
+import { icon, type CrestIndex } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
 import "../styles/home.css";
 import "../styles/decks.css";
 
-export type HomeTab = "shop" | "cards" | "battle" | "events" | "profile";
-
-/** Bottom tabs in visual order (mirrored by dir=rtl in Arabic). */
-export const TABS: ReadonlyArray<readonly [HomeTab, IconName, string, string]> = [
-  ["shop", "shop", "Shop", "المتجر"],
-  ["cards", "cards", "Cards", "البطاقات"],
-  ["battle", "sword", "Battle", "قتال"],
-  ["events", "events", "Events", "فعاليات"],
-  ["profile", "profile", "Profile", "الملف"],
-];
+// The four bottom tabs (S20): their ids, pictures and names live in
+// ../tabNames.ts (the What's new sheet draws the same bar).
+export { TABS, type HomeTab } from "../tabNames";
 
 let homeTab: HomeTab = "battle";
 export const getHomeTab = (): HomeTab => homeTab;
@@ -175,8 +170,8 @@ export function toastNewUnlocks(ctx: AppCtx, opts: UnlockNewsOpts = {}): void {
   const st = storage();
   const state = loadSeen(st, at);
   const pending = pendingToasts(state, at);
-  // The New cards sheet or another moment already on screen: wait.
-  const covered = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop") !== null;
+  // The New cards sheet, What's new / Welcome back or another moment already on screen: wait.
+  const covered = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop, .wn-backdrop") !== null;
   const moment = momentDue(pending, !!opts.busy || covered) as "sandbox" | "challenges" | null;
   const due = pending.filter((f) => !MOMENT_FEATURES.includes(f));
   const shown = moment ? [...due, moment] : due;
@@ -225,8 +220,8 @@ export function lockBadge(ctx: AppCtx, f: Feature): HTMLElement {
 // ---- Resource bar ---------------------------------------------------------------
 
 /**
- * Top bar: the player chip (crest, name, trophies; opens Profile), gold,
- * gems and the Settings gear.
+ * Top bar: the player chip (crest, name, trophies; opens Profile), gold
+ * (the one currency) and the Settings gear.
  */
 export function buildTopBar(ctx: AppCtx, goTab: (t: HomeTab) => void): HTMLElement {
   const { tr } = ctx;
@@ -274,13 +269,11 @@ function fillTopBar(ctx: AppCtx, bar: HTMLElement): void {
   }
   const res = bar.querySelector<HTMLElement>(".v2-res");
   if (res) {
-    res.innerHTML =
-      `<span class="v2-chip v2-chip--gold" aria-label="${ctx.tr("Gold", "ذهب")}">${icon("coin")}<b>${fmtNum(profile.gold)}</b></span>` +
-      `<span class="v2-chip v2-chip--gems" aria-label="${ctx.tr("Gems", "جواهر")}">${icon("gem")}<b>${fmtNum(profile.gems)}</b></span>`;
+    res.innerHTML = `<span class="v2-chip v2-chip--gold" aria-label="${ctx.tr("Gold", "ذهب")}">${icon("coin")}<b>${fmtNum(profile.gold)}</b></span>`;
   }
 }
 
-/** Re-read gold, gems, trophies, name and crest into every mounted top bar (and the tab badges). */
+/** Re-read gold, trophies, name and crest into every mounted top bar (and the tab badges). */
 export function refreshTopBars(ctx: AppCtx): void {
   document.querySelectorAll<HTMLElement>(".v2-topbar").forEach((bar) => fillTopBar(ctx, bar));
   refreshTabBadges(ctx);
@@ -288,7 +281,7 @@ export function refreshTopBars(ctx: AppCtx): void {
 
 // ---- Tab bar ------------------------------------------------------------------------
 
-/** The five-tab bar. `active` is null on sub-screens (no tab lit). */
+/** The four-tab bar. `active` is null on sub-screens (no tab lit). */
 export function buildTabBar(ctx: AppCtx, active: HomeTab | null, pick: (t: HomeTab) => void): HTMLElement {
   const nav = document.createElement("nav");
   nav.className = "home-tabs v2-tabs";
@@ -312,64 +305,57 @@ export function buildTabBar(ctx: AppCtx, active: HomeTab | null, pick: (t: HomeT
   return nav;
 }
 
-// ---- Tab badges -----------------------------------------------------------------
+// ---- Tab dots -------------------------------------------------------------------
 
 /**
- * What waits on each tab right now: claimable Trophy Trail, Crown Pass and
- * daily quest rewards (Battle), upgrades the player can pay for (Cards)
- * and earned achievements (Profile). Pure counting lives in meta/progress.
+ * Which tabs have something to collect on their own screen right now:
+ * Battle the quests and the payouts waiting on Home, Trail the Trophy
+ * Trail and the Crown Pass, Me the achievements. Pure rules live in
+ * meta/progress (tabBadges).
  */
-export function tabBadgeCounts(ctx: AppCtx): Record<HomeTab, number> {
+export function tabBadgeCounts(ctx: AppCtx): Record<HomeTab, boolean> {
   const { meta } = ctx;
   const { profile, achievements, season } = meta;
   let road: { reached: number; claimed: readonly number[] } | undefined;
   let pass: PassState | null = null;
+  let inbox = 0;
   try {
     road = { reached: Math.max(profile.trophies, achievements.counters.bestTrophies, season.best), claimed: loadRoad().claimed };
     pass = loadPass(season.key);
+    inbox = loadInbox().length;
   } catch {
-    // storage blocked: no road/pass badge
+    // storage blocked: no road, pass or inbox dot
   }
   const quests = meta.quests.date === dateKey(new Date()) ? meta.quests : null;
-  return tabBadges(badgeCounts({ profile, levels: meta.cardLevels, road, pass, achievements, quests }));
+  return tabBadges(badgeCounts({ profile, levels: meta.cardLevels, road, pass, achievements, quests, inbox }));
 }
 
-function paintTabBadges(ctx: AppCtx, nav: HTMLElement, counts: Record<HomeTab, number>): void {
+/**
+ * One small dot, never a number, and never on the tab the child is on
+ * (whatever waits there is already in front of them). `has-badge` and the
+ * spoken label follow the dot.
+ */
+export function paintTabBadges(ctx: AppCtx, nav: HTMLElement, dots: Record<HomeTab, boolean>): void {
   const { tr } = ctx;
   for (const [id, , en, ar] of TABS) {
     const b = nav.querySelector<HTMLElement>(`.home-tab[data-tab="${id}"]`);
     const dot = b?.querySelector<HTMLElement>(".dq-tab-badge");
     if (!b || !dot) continue;
-    const n = counts[id] ?? 0;
-    const label = tr(en, ar);
-    const was = dot.hidden ? 0 : Number(dot.dataset.count ?? 0);
-    dot.hidden = n <= 0;
-    dot.dataset.count = String(n);
-    dot.textContent = n > 9 ? `${fmtNum(9)}+` : fmtNum(n);
-    if (n > 0 && was !== n && was > 0) {
-      // Restart the pop when the number changes in place.
-      dot.style.animation = "none";
-      void dot.offsetWidth;
-      dot.style.animation = "";
-    }
-    b.classList.toggle("has-badge", n > 0);
-    if (n <= 0) b.removeAttribute("aria-label");
-    else
-      b.setAttribute(
-        "aria-label",
-        id === "cards"
-          ? tr(`${label}: ${fmtNum(n)} upgrade${n === 1 ? "" : "s"} ready`, `${label}: ${fmtNum(n)} ترقية جاهزة`)
-          : tr(`${label}: ${fmtNum(n)} reward${n === 1 ? "" : "s"} to claim`, `${label}: ${fmtNum(n)} مكافأة للاستلام`),
-      );
+    const on = !!dots[id] && !b.classList.contains("active");
+    dot.hidden = !on;
+    dot.textContent = "";
+    b.classList.toggle("has-badge", on);
+    if (on) b.setAttribute("aria-label", tr(`${en}: something to collect`, `${ar}: فيها ما تستلمه`));
+    else b.removeAttribute("aria-label");
   }
 }
 
-/** Recount every mounted tab bar's badges (after a claim, an upgrade, a purchase…). */
+/** Repaint every mounted tab bar's dots (after a claim, an upgrade, a tab change…). */
 export function refreshTabBadges(ctx: AppCtx): void {
   const navs = document.querySelectorAll<HTMLElement>(".v2-tabs");
   if (navs.length === 0) return;
-  const counts = tabBadgeCounts(ctx);
-  navs.forEach((nav) => paintTabBadges(ctx, nav, counts));
+  const dots = tabBadgeCounts(ctx);
+  navs.forEach((nav) => paintTabBadges(ctx, nav, dots));
 }
 
 // ---- Sub-screen frame ----------------------------------------------------------

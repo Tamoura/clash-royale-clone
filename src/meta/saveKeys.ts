@@ -3,9 +3,13 @@
  * where it belongs:
  *
  * - "progress": the kid's game. It goes into a save code (meta/saveCode.ts)
- *   and moves to another tablet: trophies, gold, gems, cards, levels,
- *   shards, chests, decks, Crown Pass, Trophy Trail, quests, achievements,
- *   season, champion, tutorial, battle setup choices and the edition.
+ *   and moves to another tablet: trophies, gold, cards, levels, shards,
+ *   gifts, decks, Crown Pass, Trophy Trail, quests, achievements, season,
+ *   champion, tutorial, battle setup choices, the tower looks chosen in
+ *   the wardrobe and the edition. The old gems and chest keys stay listed
+ *   as progress: a save code from before gifts still carries them, and
+ *   giftConvert.ts turns them into gold and gifts once, after the code is
+ *   loaded.
  * - "device": this tablet only. It never goes into a save and a load never
  *   changes it: settings (volumes, graphics, text size, team colours),
  *   graphics memory, the relay address, the replay tape, the problem log,
@@ -69,11 +73,11 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   // ---- Profile (meta/progress.ts)
   { key: "cr-clone-trophies", cls: P, shape: "number", note: "trophies (progress.ts)" },
   { key: "cr-clone-gold", cls: P, shape: "number", note: "gold (progress.ts)" },
-  { key: "cr-clone-gems", cls: P, shape: "number", note: "gems (progress.ts)" },
+  { key: "cr-clone-gems", cls: P, shape: "number", note: "old gems: read once and turned into gold (giftConvert.ts)" },
   { key: "cr-clone-levels", cls: P, shape: "json", note: "card levels (progress.ts)" },
   { key: "cr-clone-owned", cls: P, shape: "json", note: "owned cards (progress.ts)" },
   { key: "cr-clone-shards", cls: P, shape: "json", note: "card shards (progress.ts)" },
-  { key: "cr-clone-chests", cls: P, shape: "json", note: "chest slots (progress.ts)" },
+  { key: "cr-clone-chests", cls: P, shape: "json", note: "old chest slots: read once and turned into gifts (giftConvert.ts)" },
   { key: "cr-clone-deck", cls: P, shape: "json", note: "the active deck (progress.ts)" },
   {
     key: "cr-clone-meta-v1",
@@ -86,14 +90,26 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-pass", cls: P, shape: "json", note: "Crown Pass (pass.ts)" },
   { key: "cr-clone-tower-flair", cls: P, shape: "json", note: "tower flair won on the pass (pass.ts)" },
   { key: "cr-clone-emotes-unlocked", cls: P, shape: "json", note: "emotes won on the pass (pass.ts)" },
+  {
+    key: "cr-clone-wardrobe",
+    cls: P,
+    shape: "json",
+    note: "tower looks chosen in the wardrobe (wardrobe.ts); owning a look comes from trophies, challenges and the pass, which travel too",
+  },
   { key: "cr-clone-road", cls: P, shape: "json", note: "Trophy Trail claims (road.ts)" },
-  { key: "cr-clone-quests", cls: P, shape: "json", note: "daily quests (quests.ts)" },
+  { key: "cr-clone-quests", cls: P, shape: "json", note: "quests, kept until collected (quests.ts)" },
   { key: "cr-clone-achievements", cls: P, shape: "json", note: "achievements and lifetime counters (achievements.ts)" },
   { key: "cr-clone-season", cls: P, shape: "json", note: "season and its best (achievements.ts)" },
-  { key: "cr-clone-chests-earned", cls: P, shape: "number", note: "chests earned so far (chests.ts)" },
-  { key: "cr-clone-free-chest-at", cls: P, shape: "number", note: "when the free chest is ready (chests.ts)" },
-  { key: "cr-clone-legendary-pity", cls: P, shape: "number", note: "chests since the last legendary (chests.ts)" },
-  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "rewards waiting to be opened (rewardsWire.ts)" },
+  {
+    key: "cr-clone-gifts",
+    cls: P,
+    shape: "json",
+    note: "gifts saved for later with their contents, the card trail, the first win of the day, and the record of the one save conversion (gifts.ts, giftConvert.ts)",
+  },
+  { key: "cr-clone-chests-earned", cls: P, shape: "number", note: "old chests-earned count: read once, then cleared (giftConvert.ts)" },
+  { key: "cr-clone-free-chest-at", cls: P, shape: "number", note: "old free chest time: a ready one becomes a gift once, then cleared (giftConvert.ts)" },
+  { key: "cr-clone-legendary-pity", cls: P, shape: "number", note: "old legendary counter: cleared once, gifts have no hidden counter (giftConvert.ts)" },
+  { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (inbox.ts, rewardsWire.ts)" },
   { key: "cr-clone-draft-run", cls: P, shape: "json", note: "the draft run in progress (rewardsWire.ts)" },
   { key: "cr-clone-challenges-done", cls: P, shape: "json", note: "challenges already cleared (match/rewards.ts)" },
   { key: "cr-clone-daily-done", cls: P, shape: "text", note: "the day the daily was cleared (match/rewards.ts)" },
@@ -112,7 +128,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-tutorial", cls: P, shape: "text", note: "tutorial step (tutorial.ts)" },
   { key: "cr-clone-tutored", cls: P, shape: "text", note: "tutorial finished (tutorial.ts)" },
   { key: "cr-clone-tutorial-paid", cls: P, shape: "text", note: "tutorial win already paid (tutorial.ts)" },
-  { key: "cr-clone-chest-tapped", cls: P, shape: "text", note: "the kid has opened a chest slot: no pointer hand (home.ts)" },
+  { key: "cr-clone-chest-tapped", cls: P, shape: "text", note: "the kid has opened a gift from the shelf: no pointer hand (ui/screens/chests.ts)" },
   { key: "cr-clone-newcards-seen", cls: P, shape: "text", note: "the new-cards sheet was seen (newCards.ts)" },
   { key: "cr-clone-difficulty", cls: P, shape: "text", note: "bot difficulty choice (difficulty.ts)" },
   { key: "cr-clone-auto-history", cls: P, shape: "json", note: "auto difficulty history (difficulty.ts)" },
@@ -151,7 +167,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     note: "enemy cards already shown as new and the once-ever King tip (match/foeHelp.ts): one-time notices about this device",
   },
   { key: "cr-clone-splash-hold", cls: D, shape: "text", session: true, note: "keep the splash over a reload (editionGate.ts)" },
-  { key: "cr-clone-pulse-chest", cls: D, shape: "text", session: true, note: "a chest was just earned this session (home.ts)" },
+  { key: "cr-clone-pulse-chest", cls: D, shape: "text", session: true, note: "a gift was just earned this session: Home points at the shelf (ui/screens/chests.ts)" },
   { key: "cr-clone-save-backup", cls: D, shape: "json", note: "progress before the last save was loaded (saveCode.ts)" },
   { key: "cr-clone-persist-asked", cls: D, shape: "text", note: "storage persistence asked for once (keepSafe.ts)" },
   { key: "cr-clone-home-tip-seen", cls: D, shape: "text", note: "iPhone/iPad 'Add to Home Screen' tip shown (keepSafe.ts)" },
@@ -173,6 +189,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-gfx-memory", cls: D, shape: "json", note: "graphics level this device settled on (auto graphics)" },
   { key: "cr-clone-gfx-note-seen", cls: D, shape: "text", note: "graphics note shown (auto graphics)" },
   { key: "cr-clone-offline-ready-seen", cls: D, shape: "text", note: "'ready to play offline' note shown (offline boot)" },
+  // ---- Round 6: What's new and Welcome back (S37), this tablet only
+  { key: "cr-clone-news-seen", cls: D, shape: "text", note: "the newest What's new sheet shown on this tablet (ui/whatsNew.ts): a one-time notice about this device" },
+  {
+    key: "cr-clone-last-played",
+    cls: D,
+    shape: "json",
+    note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

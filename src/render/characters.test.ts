@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { drawCardArt, drawTroopCharacter, STILL } from "./characters";
 
 /** A 2D context stand-in that counts what gets painted. */
@@ -60,3 +60,31 @@ describe("2D card art in the Golden Age edition (node tests run it)", () => {
   });
 });
 
+
+describe("the Tombstone card's picture is a camp in both editions, never a grave", () => {
+  /** Colours of the old Classic gravestone: its slab, bone-white skull, black eye sockets and green glow. */
+  const GRAVE = ["#9aa3ad", "#f5f2ea", "#1f2430", "#76ff03"];
+
+  it("Classic: the Bone Camp, a canvas tent with an open door, a pennant, a campfire and a drum", async () => {
+    vi.resetModules();
+    vi.doMock("../render3d/theme", async (orig) => ({ ...(await orig<typeof import("../render3d/theme")>()), ARABIC: false }));
+    try {
+      const m = await import("./characters");
+      const f = fakeCtx();
+      m.drawCardArt(f.ctx, "tombstone", 12, 12, 24);
+      expect(f.fills()).toBeGreaterThan(10);
+      for (const c of ["#efe2c2", "#3b2a22", "#f6c14e", "#ff9a3a", "#9a4a2c"]) expect(f.colors.has(c), c).toBe(true);
+      for (const c of GRAVE) expect(f.colors.has(c), c).toBe(false);
+    } finally {
+      vi.doUnmock("../render3d/theme");
+      vi.resetModules();
+    }
+  });
+
+  it("Golden Age: the camp (المعسكر), with no grave colours either", () => {
+    const f = fakeCtx();
+    drawCardArt(f.ctx, "tombstone", 12, 12, 24);
+    expect(f.colors.has("#f0e4c8")).toBe(true); // the tent's canvas
+    for (const c of GRAVE) expect(f.colors.has(c), c).toBe(false);
+  });
+});

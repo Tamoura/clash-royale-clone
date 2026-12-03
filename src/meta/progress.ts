@@ -1,38 +1,25 @@
 /**
- * Persisted player profile: trophies, currencies, owned cards, shards,
- * levels, and chest slots. Migrates legacy trophy/level keys.
+ * Persisted player profile: trophies, gold, owned cards, shards, levels and
+ * the deck. Migrates legacy trophy/level keys. Gifts (what a win pays) live
+ * in gifts.ts; the old gems and chest slots are read once by giftConvert.ts.
  */
 import type { CardLevels } from "../game/battle";
 import { DEFAULT_DECK, DECK, type CardId } from "../game/cards";
 import {
-  addShards,
   clampDeckToOwned,
-  grantOwned,
   isOwnedDeck,
   ownedSet,
   starterOwned,
   type ShardMap,
 } from "./collection";
 import {
-  emptyChestSlots,
-  grantMatchChest,
-  mulberry32,
-  openChest,
-  type ChestRewards,
-  type ChestSlot,
-} from "./chests";
-import {
-  CHEST_SKIP_GEMS,
   MATCH_GOLD,
   MATCH_TROPHIES,
   MAX_CARD_LEVEL,
   MIGRATION_GOLD_BONUS,
-  START_GEMS,
   START_GOLD,
   canAfford,
-  earnGems,
   earnGold,
-  spendGems,
   spendGold,
   trophyLossAt,
   upgradeCost,
@@ -48,10 +35,8 @@ export const STORAGE_KEYS = {
   trophies: "cr-clone-trophies",
   levels: "cr-clone-levels",
   gold: "cr-clone-gold",
-  gems: "cr-clone-gems",
   owned: "cr-clone-owned",
   shards: "cr-clone-shards",
-  chests: "cr-clone-chests",
   deck: "cr-clone-deck",
   migrated: "cr-clone-meta-v1",
 } as const;
@@ -64,11 +49,9 @@ export interface MetaStorage {
 export interface PlayerProfile {
   trophies: number;
   gold: number;
-  gems: number;
   owned: CardId[];
   shards: ShardMap;
   levels: CardLevels;
-  chests: (ChestSlot | null)[];
   /** Deck clamped to owned cards (may be < 8 only mid-edit). */
   deck: CardId[];
 }
@@ -76,9 +59,6 @@ export interface PlayerProfile {
 export interface MatchRewardSummary {
   trophiesDelta: number;
   goldDelta: number;
-  gemsDelta: number;
-  chestGranted: boolean;
-  chestRarity: "free" | "rare" | null;
   /** Legacy-style level-up notes removed; upgrades are collection-only. */
   rewardLine: string;
 }
@@ -138,26 +118,6 @@ function sanitizeLevels(raw: unknown): CardLevels {
   return out;
 }
 
-function sanitizeChests(raw: unknown): (ChestSlot | null)[] {
-  const slots = emptyChestSlots();
-  if (!Array.isArray(raw)) return slots;
-  for (let i = 0; i < Math.min(slots.length, raw.length); i++) {
-    const s = raw[i];
-    if (!s || typeof s !== "object") {
-      slots[i] = null;
-      continue;
-    }
-    const rarity = (s as ChestSlot).rarity;
-    const readyAt = Number((s as ChestSlot).readyAt);
-    if ((rarity === "free" || rarity === "rare") && Number.isFinite(readyAt)) {
-      slots[i] = { rarity, readyAt };
-    } else {
-      slots[i] = null;
-    }
-  }
-  return slots;
-}
-
 function readDeck(storage: MetaStorage, owned: CardId[]): CardId[] {
   const raw = parseJson<CardId[]>(storage.getItem(STORAGE_KEYS.deck), []);
   return clampDeckToOwned(Array.isArray(raw) ? raw : [], ownedSet(owned));
@@ -173,26 +133,20 @@ export function loadProfile(storage: MetaStorage): PlayerProfile {
   const alreadyMigrated = storage.getItem(STORAGE_KEYS.migrated) === "1";
 
   let gold: number;
-  let gems: number;
   let owned: CardId[];
   let shards: ShardMap;
-  let chests: (ChestSlot | null)[];
   let migrationBonus = 0;
 
   if (alreadyMigrated) {
     gold = Math.max(0, parseInt(storage.getItem(STORAGE_KEYS.gold) ?? String(START_GOLD), 10) || 0);
-    gems = Math.max(0, parseInt(storage.getItem(STORAGE_KEYS.gems) ?? String(START_GEMS), 10) || 0);
     owned = sanitizeOwned(parseJson(storage.getItem(STORAGE_KEYS.owned), starterOwned()));
     shards = sanitizeShards(parseJson(storage.getItem(STORAGE_KEYS.shards), {}));
-    chests = sanitizeChests(parseJson(storage.getItem(STORAGE_KEYS.chests), null));
   } else {
     // Fresh meta: starter owned only. Old saves assumed the full pool — clamp
     // deck to owned starter and grant a gold bonus when the deck had extras.
     gold = START_GOLD;
-    gems = START_GEMS;
     owned = starterOwned();
     shards = {};
-    chests = emptyChestSlots();
 
     const oldDeck = parseJson<CardId[]>(storage.getItem(STORAGE_KEYS.deck), []);
     if (Array.isArray(oldDeck) && oldDeck.length > 0) {
@@ -211,11 +165,9 @@ export function loadProfile(storage: MetaStorage): PlayerProfile {
   const profile: PlayerProfile = {
     trophies,
     gold,
-    gems,
     owned,
     shards,
     levels,
-    chests,
     deck: isOwnedDeck(deck, ownedSet(owned)) ? deck : clampDeckToOwned(deck, ownedSet(owned)),
   };
 
@@ -231,10 +183,8 @@ export function saveProfile(storage: MetaStorage, profile: PlayerProfile): void 
   storage.setItem(STORAGE_KEYS.trophies, String(profile.trophies));
   storage.setItem(STORAGE_KEYS.levels, JSON.stringify(profile.levels));
   storage.setItem(STORAGE_KEYS.gold, String(profile.gold));
-  storage.setItem(STORAGE_KEYS.gems, String(profile.gems));
   storage.setItem(STORAGE_KEYS.owned, JSON.stringify(profile.owned));
   storage.setItem(STORAGE_KEYS.shards, JSON.stringify(profile.shards));
-  storage.setItem(STORAGE_KEYS.chests, JSON.stringify(profile.chests));
   storage.setItem(STORAGE_KEYS.deck, JSON.stringify(profile.deck));
   // The saved deck is the active deck slot's live copy (decks.ts).
   mirrorActiveDeck(storage, profile.deck);
@@ -250,15 +200,13 @@ export { trophyLossAt };
 /**
  * Apply solo match outcome. Online matches must not call this. A loss
  * costs trophyLossAt(trophies): nothing in Practice Meadow, and never enough
- * to fall out of the arena the kid stands in.
+ * to fall out of the arena the kid stands in. The gift a win pays (and the
+ * fixed reward of a loss) comes from gifts.ts matchGift.
  */
 export function applyMatchResult(
   profile: PlayerProfile,
   winner: "player" | "enemy" | "draw",
-  now = Date.now(),
-  seed = (now ^ (profile.trophies * 2654435761)) >>> 0,
 ): { profile: PlayerProfile; summary: MatchRewardSummary } {
-  const rng = mulberry32(seed);
   let trophiesDelta = 0;
   let goldDelta = 0;
 
@@ -278,37 +226,23 @@ export function applyMatchResult(
     ...profile,
     trophies: Math.max(0, profile.trophies + trophiesDelta),
     gold: earnGold(profile.gold, goldDelta),
-    chests: profile.chests.slice(),
     owned: [...profile.owned],
     shards: { ...profile.shards },
     levels: { ...profile.levels },
     deck: [...profile.deck],
   };
 
-  const chest = grantMatchChest(
-    next.chests,
-    next.trophies,
-    now,
-    rng,
-    winner === "player",
-  );
-  next.chests = chest.slots;
-
   const parts: string[] = [];
   if (trophiesDelta > 0) parts.push(`+${trophiesDelta} 🏆`);
   else if (trophiesDelta < 0) parts.push(`${trophiesDelta} 🏆`);
   else parts.push("🏆 unchanged");
   parts.push(`+${goldDelta} 🪙`);
-  if (chest.granted) parts.push("Chest earned!");
 
   return {
     profile: next,
     summary: {
       trophiesDelta,
       goldDelta,
-      gemsDelta: 0,
-      chestGranted: chest.granted,
-      chestRarity: chest.rarity,
       rewardLine: parts.join(" · "),
     },
   };
@@ -336,7 +270,6 @@ export function tryUpgradeCard(
     shards: { ...profile.shards, [id]: haveShards - cost.shards },
     levels: { ...profile.levels, [id]: level + 1 },
     owned: [...profile.owned],
-    chests: profile.chests.slice(),
     deck: [...profile.deck],
   };
   return { profile: next, ok: true };
@@ -346,62 +279,6 @@ export function tryUpgradeCard(
 export function newCardLevel(deck: readonly CardId[], levels: CardLevels): number {
   const avg = deck.length > 0 ? deck.reduce((n, id) => n + (levels[id] ?? 1), 0) / deck.length : 1;
   return Math.min(MAX_CARD_LEVEL, Math.max(1, Math.round(avg) - 2));
-}
-
-export function tryOpenChest(
-  profile: PlayerProfile,
-  slotIndex: number,
-  now = Date.now(),
-  seed?: number,
-  opts: { skipWithGems?: boolean } = {},
-): { profile: PlayerProfile; rewards: ChestRewards | null; ok: boolean; reason?: string } {
-  const slot = profile.chests[slotIndex];
-  if (!slot) return { profile, ok: false, rewards: null, reason: "empty" };
-
-  let gems = profile.gems;
-  if (now < slot.readyAt) {
-    if (!opts.skipWithGems) {
-      return { profile, ok: false, rewards: null, reason: "locked" };
-    }
-    const spent = spendGems(gems, CHEST_SKIP_GEMS);
-    if (spent === null) return { profile, ok: false, rewards: null, reason: "gems" };
-    gems = spent;
-  }
-
-  const rng = mulberry32(seed ?? ((now ^ (slotIndex + 1) * 997) >>> 0));
-  const owned = ownedSet(profile.owned);
-  const rewards = openChest(slot, profile.trophies, owned, rng);
-
-  let nextOwned = [...profile.owned];
-  let nextShards = { ...profile.shards };
-  const nextLevels = { ...profile.levels };
-  if (rewards.newCard) {
-    nextOwned = grantOwned(nextOwned, rewards.newCard);
-    // A late unlock joins near the deck's level, not at 1, so it is worth
-    // trying (bots play at the deck's level too).
-    nextLevels[rewards.newCard] = Math.max(
-      nextLevels[rewards.newCard] ?? 1,
-      newCardLevel(profile.deck, profile.levels),
-    );
-  }
-  for (const [id, n] of Object.entries(rewards.shards)) {
-    nextShards = addShards(nextShards, id as CardId, n ?? 0);
-  }
-
-  const chests = profile.chests.slice();
-  chests[slotIndex] = null;
-
-  const next: PlayerProfile = {
-    ...profile,
-    gold: earnGold(profile.gold, rewards.gold),
-    gems: earnGems(gems, rewards.gems),
-    owned: nextOwned,
-    shards: nextShards,
-    chests,
-    levels: nextLevels,
-    deck: [...profile.deck],
-  };
-  return { profile: next, rewards, ok: true };
 }
 
 // ---- Tab badges ---------------------------------------------------------------
@@ -425,8 +302,10 @@ export interface BadgeSources {
   road?: { reached: number; claimed: readonly number[] };
   pass?: PassState | null;
   achievements?: AchievementState | null;
-  /** Today's daily quests. */
+  /** The open quests. */
   quests?: QuestState | null;
+  /** Payouts waiting on Home (the Season over card, earlier pass tiers): meta/inbox.ts. */
+  inbox?: number;
 }
 
 export interface BadgeCounts {
@@ -435,6 +314,7 @@ export interface BadgeCounts {
   pass: number;
   achievements: number;
   quests: number;
+  inbox: number;
 }
 
 /** How many things wait for the player, by kind. */
@@ -447,23 +327,26 @@ export function badgeCounts(s: BadgeSources): BadgeCounts {
     pass: s.pass ? claimableTiers(s.pass).length : 0,
     achievements: a ? ACHIEVEMENTS.filter((d) => isEarned(a, d) && !a.claimed.includes(d.id)).length : 0,
     quests: q ? q.active.filter((id) => isComplete(q, id) && !q.claimed.includes(id)).length : 0,
+    inbox: Math.max(0, Math.floor(s.inbox ?? 0)),
   };
 }
 
-export type BadgeTab = "shop" | "cards" | "battle" | "events" | "profile";
+export type BadgeTab = "cards" | "battle" | "events" | "profile";
 
 /**
- * The number on each bottom tab, placed on the tab that holds the thing:
- * Battle has the road, the Crown Pass pill and the daily quests; Cards the
- * collection's upgrades; Profile the achievements.
+ * Whether each bottom tab gets its small dot: something can be collected
+ * on that tab's own screen. Battle (Home) has the quests and the payouts
+ * waiting there; Trail (the "events" tab) the Trophy Trail and the Crown
+ * Pass; Me (the "profile" tab) the achievements. Cards never gets one: an
+ * upgrade is a choice to spend gold, not a reward waiting (the card tiles
+ * show their own up arrow). The tab bar shows a dot, never a number.
  */
-export function tabBadges(c: BadgeCounts): Record<BadgeTab, number> {
+export function tabBadges(c: BadgeCounts): Record<BadgeTab, boolean> {
   return {
-    shop: 0,
-    cards: c.upgrades,
-    battle: c.road + c.pass + c.quests,
-    events: 0,
-    profile: c.achievements,
+    cards: false,
+    battle: c.quests + c.inbox > 0,
+    events: c.road + c.pass > 0,
+    profile: c.achievements > 0,
   };
 }
 

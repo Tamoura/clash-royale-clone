@@ -9,14 +9,13 @@ import {
   loadProfile,
   newCardLevel,
   saveProfile,
-  tryOpenChest,
   tryUpgradeCard,
   trophyLossAt,
   type MetaStorage,
   type PlayerProfile,
 } from "./progress";
-import { emptyChestSlots } from "./chests";
 import { MIGRATION_GOLD_BONUS, START_GOLD } from "./economy";
+import { payGift, type Gift } from "./gifts";
 import { DECK_SLOTS_KEY, freshSlots, loadDeckSlots, saveDeckSlots, setActiveSlot } from "./decks";
 import { freshPass } from "./pass";
 import { freshAchievements } from "./achievements";
@@ -36,11 +35,9 @@ function baseProfile(over: Partial<PlayerProfile> = {}): PlayerProfile {
   return {
     trophies: 0,
     gold: START_GOLD,
-    gems: 0,
     owned: [...DEFAULT_DECK],
     shards: {},
     levels: {},
-    chests: emptyChestSlots(),
     deck: [...DEFAULT_DECK],
     ...over,
   };
@@ -72,18 +69,18 @@ describe("progress", () => {
     expect(storage.getItem(STORAGE_KEYS.migrated)).toBe("1");
   });
 
-  it("applies win rewards: trophies, gold, and a chest", () => {
+  it("applies win rewards: trophies and gold (the win's gift comes from gifts.ts matchGift)", () => {
     const before = baseProfile();
-    const { profile, summary } = applyMatchResult(before, "player", 5_000, 7);
+    const { profile, summary } = applyMatchResult(before, "player");
     expect(profile.trophies).toBe(30);
     expect(profile.gold).toBe(START_GOLD + 50);
-    expect(summary.chestGranted).toBe(true);
-    expect(summary.rewardLine).toContain("Chest earned");
-    expect(profile.chests.some((c) => c !== null)).toBe(true);
+    expect(summary.goldDelta).toBe(50);
+    expect(summary.rewardLine).not.toContain("Chest");
+    expect("chests" in profile).toBe(false);
   });
 
   describe("trophy floors", () => {
-    const lose = (trophies: number) => applyMatchResult(baseProfile({ trophies }), "enemy", 5_000, 7);
+    const lose = (trophies: number) => applyMatchResult(baseProfile({ trophies }), "enemy");
 
     it("a Practice Meadow loss costs nothing: 50 stays 50", () => {
       const { profile, summary } = lose(50);
@@ -111,8 +108,8 @@ describe("progress", () => {
     });
 
     it("wins and draws are unchanged", () => {
-      expect(applyMatchResult(baseProfile({ trophies: 50 }), "player", 5_000, 7).profile.trophies).toBe(80);
-      expect(applyMatchResult(baseProfile({ trophies: 50 }), "draw", 5_000, 7).profile.trophies).toBe(50);
+      expect(applyMatchResult(baseProfile({ trophies: 50 }), "player").profile.trophies).toBe(80);
+      expect(applyMatchResult(baseProfile({ trophies: 50 }), "draw").profile.trophies).toBe(50);
     });
 
     it("re-exports the economy's trophyLossAt", () => {
@@ -122,10 +119,10 @@ describe("progress", () => {
     });
   });
 
-  it("does not invent gems from match results (kid-safe)", () => {
-    const { profile, summary } = applyMatchResult(baseProfile(), "player", 1, 2);
-    expect(summary.gemsDelta).toBe(0);
-    expect(profile.gems).toBe(0);
+  it("has no gems at all: gold is the one currency (kid-safe)", () => {
+    const { profile, summary } = applyMatchResult(baseProfile(), "player");
+    expect("gems" in profile).toBe(false);
+    expect("gemsDelta" in summary).toBe(false);
   });
 
   it("upgrades an owned card when gold and shards suffice", () => {
@@ -147,32 +144,16 @@ describe("progress", () => {
     expect(result.reason).toBe("locked");
   });
 
-  it("opens a ready chest and may grant shards or a new card", () => {
-    const chests = emptyChestSlots();
-    chests[0] = { rarity: "free", readyAt: 0 };
-    const profile = baseProfile({ chests, trophies: 100 });
-    const result = tryOpenChest(profile, 0, 10, 3);
-    expect(result.ok).toBe(true);
-    expect(result.rewards!.gold).toBeGreaterThan(0);
-    expect(result.profile.chests[0]).toBeNull();
-  });
-
-  it("starts a new card two levels below the deck average", () => {
+  it("starts a new card two levels below the deck average (a gift's card)", () => {
     const levels = Object.fromEntries(DEFAULT_DECK.map((id) => [id, 9]));
-    const chests = emptyChestSlots();
-    chests[0] = { rarity: "rare", readyAt: 0 };
-    const profile = baseProfile({ chests, trophies: 3000, levels });
-    // Find a seed whose chest unlocks a card (rare chests usually do).
-    let unlocked = null;
-    for (let seed = 1; seed < 200 && !unlocked; seed++) {
-      const r = tryOpenChest(profile, 0, 10, seed);
-      if (r.rewards?.newCard) unlocked = { id: r.rewards.newCard, profile: r.profile };
-    }
-    expect(unlocked).not.toBeNull();
-    expect(unlocked!.profile.levels[unlocked!.id]).toBe(7);
-    expect(unlocked!.profile.owned).toContain(unlocked!.id);
+    const profile = baseProfile({ trophies: 3000, levels });
+    const gift: Gift = { id: "g1", size: "big", from: "win", gold: 120, card: "witch", shards: {} };
+    const { profile: next, paid } = payGift(profile, gift);
+    expect(paid.newCard).toBe("witch");
+    expect(next.levels.witch).toBe(7);
+    expect(next.owned).toContain("witch");
     // The deck's own levels are untouched.
-    for (const id of DEFAULT_DECK) expect(unlocked!.profile.levels[id]).toBe(9);
+    for (const id of DEFAULT_DECK) expect(next.levels[id]).toBe(9);
   });
 
   it("never starts a new card below 1 or above the cap", () => {
@@ -185,13 +166,15 @@ describe("progress", () => {
 
   it("round-trips a saved profile", () => {
     const storage = memStorage();
-    const profile = baseProfile({ trophies: 120, gold: 333, gems: 2 });
+    const profile = baseProfile({ trophies: 120, gold: 333 });
     saveProfile(storage, profile);
     storage.setItem(STORAGE_KEYS.migrated, "1");
     const loaded = loadProfile(storage);
     expect(loaded.trophies).toBe(120);
     expect(loaded.gold).toBe(333);
-    expect(loaded.gems).toBe(2);
+    // Nothing about gems or chest slots is written any more.
+    expect(storage.getItem("cr-clone-gems")).toBeNull();
+    expect(storage.getItem("cr-clone-chests")).toBeNull();
     expect(loaded.owned.sort()).toEqual([...DEFAULT_DECK].sort());
   });
 
@@ -232,7 +215,7 @@ describe("tab badges", () => {
   it("counts claimable road, pass, achievement and quest rewards", () => {
     const p = { ...profile, owned: [...profile.owned], gold: 0 };
     const none = badgeCounts({ profile: p, levels: {} });
-    expect(none).toEqual({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0 });
+    expect(none).toEqual({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 });
 
     const pass = { ...freshPass("2026-11"), crowns: 35, claimed: [2] };
     const ach = freshAchievements();
@@ -258,13 +241,35 @@ describe("tab badges", () => {
     expect(badgeCounts({ profile: p, levels: {}, achievements: claimedAll }).achievements).toBe(c.achievements - 1);
   });
 
-  it("puts each count on the tab that holds it", () => {
-    expect(tabBadges({ upgrades: 2, road: 1, pass: 3, achievements: 4, quests: 1 })).toEqual({
-      shop: 0,
-      cards: 2,
-      battle: 5,
-      events: 0,
-      profile: 4,
+  it("lights one dot on the tab whose own screen has something to collect", () => {
+    expect(tabBadges({ upgrades: 2, road: 1, pass: 3, achievements: 4, quests: 1, inbox: 0 })).toEqual({
+      cards: false,
+      battle: true,
+      events: true,
+      profile: true,
     });
+    // Battle: quests to collect or a payout waiting on Home.
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 1 }).battle).toBe(true);
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 1, inbox: 0 }).battle).toBe(true);
+    // Trail: the Trophy Trail or the Crown Pass.
+    expect(tabBadges({ upgrades: 0, road: 1, pass: 0, achievements: 0, quests: 0, inbox: 0 }).events).toBe(true);
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 1, achievements: 0, quests: 0, inbox: 0 }).events).toBe(true);
+  });
+
+  it("never lights a dot for nothing, and an upgrade is not a reward waiting", () => {
+    expect(tabBadges({ upgrades: 0, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 })).toEqual({
+      cards: false,
+      battle: false,
+      events: false,
+      profile: false,
+    });
+    expect(tabBadges({ upgrades: 9, road: 0, pass: 0, achievements: 0, quests: 0, inbox: 0 }).cards).toBe(false);
+  });
+
+  it("counts the payouts waiting on Home, never below zero", () => {
+    const p = { owned: [], shards: {}, gold: 0 };
+    expect(badgeCounts({ profile: p, levels: {}, inbox: 2 }).inbox).toBe(2);
+    expect(badgeCounts({ profile: p, levels: {} }).inbox).toBe(0);
+    expect(badgeCounts({ profile: p, levels: {}, inbox: -3 }).inbox).toBe(0);
   });
 });

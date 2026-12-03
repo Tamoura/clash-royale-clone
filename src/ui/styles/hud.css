@@ -122,9 +122,9 @@
   transition: none;
   background: linear-gradient(
     to top,
-    rgba(242, 58, 168, 0.24) 0%,
-    rgba(242, 58, 168, 0.24) max(0%, calc(var(--charge) * 1% - 5%)),
-    rgba(255, 190, 235, 0.92) calc(var(--charge) * 1%),
+    rgba(var(--cr-elixir-rgb), 0.24) 0%,
+    rgba(var(--cr-elixir-rgb), 0.24) max(0%, calc(var(--charge) * 1% - 5%)),
+    rgba(var(--cr-elixir-light-rgb), 0.92) calc(var(--charge) * 1%),
     rgba(8, 12, 22, 0.42) calc(var(--charge) * 1%),
     rgba(8, 12, 22, 0.42) 100%
   );
@@ -137,7 +137,7 @@
    sign (a "+2" reads as a bonus to a young player; this reads "not yet").
    The number comes from --need via a counter. Midway between the level
    chip on the card's top corner and the cost droplet's tip (2px over the
-   middle), so neither covers it on a small card. A dark pill, so the pink
+   middle), so neither covers it on a small card. A dark pill, so the mint
    spark stands out on any card. */
 #hud.v2 .card-need {
   top: calc(50% - 2px);
@@ -418,14 +418,14 @@
 /* Sitting on a full bar: the row's leak class pulses bar and droplet. */
 #hud.v2 .elixir-row.leak .elixir-bar {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  border-color: #ff8fd0;
+  border-color: var(--cr-elixir-light);
   box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.5),
-    0 0 14px rgba(242, 58, 168, 0.75);
+    0 0 14px rgba(var(--cr-elixir-rgb), 0.75);
 }
 #hud.v2 .elixir-row.leak .elixir-num {
   animation: elixirLeak 0.7s ease-in-out infinite;
-  box-shadow: 0 0 12px rgba(255, 143, 208, 0.9);
+  box-shadow: 0 0 12px rgba(var(--cr-elixir-light-rgb), 0.9);
 }
 #hud.v2 .x2-tag {
   font-size: var(--fs-xs);
@@ -754,7 +754,7 @@
   color: var(--danger);
 }
 
-/* Earned chest in its slot */
+/* The earned gift (what is inside, and Open), or a loss's fixed reward */
 #overlay.v2 .res-chest {
   display: flex;
   align-items: center;
@@ -784,13 +784,27 @@
   width: 46px;
   height: 46px;
 }
-#overlay.v2 .res-chest.rare .res-chest-slot .ui-icon {
-  filter: hue-rotate(200deg) saturate(1.4);
-}
 #overlay.v2 .res-chest-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+/* On a narrow phone the Open button moves under the words instead of
+   squeezing them into a thin column. */
+#overlay.v2 .res-gift {
+  flex-wrap: wrap;
+}
+#overlay.v2 .res-gift .res-chest-text {
+  flex: 1 1 9.5em;
+}
+#overlay.v2 .res-gift .res-open-gift {
+  flex: none;
+  margin-inline-start: auto;
+}
+#overlay.v2 .res-bonus .res-chest-text b {
+  font-size: var(--fs-md);
 }
 #overlay.v2 .res-chest-text b {
   font-weight: 400;
@@ -812,11 +826,20 @@
   gap: var(--sp-2);
 }
 
-/* Buttons */
+/* Buttons. On a short phone the panel scrolls (a gift row, the Good try
+   bonus and a coach tip can fill it): OK and Play again stay pinned at its
+   foot, always in reach. The padding and the matching negative margins
+   keep the layout the same when nothing scrolls. */
 #overlay.v2 .res-actions {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-block: var(--sp-3);
+  margin-block: calc(-1 * var(--sp-3));
+  background: linear-gradient(to bottom, transparent, var(--surface-2) var(--sp-3));
 }
 #overlay.v2 .res-pair {
   display: grid;
@@ -826,13 +849,15 @@
 #overlay.v2 .res-actions .ui-btn {
   width: 100%;
   padding-inline: var(--sp-3);
+  /* One line each, so the pinned pair stays one row tall and never covers
+     the gift row (the Golden Age's "العب مجددًا" wrapped to two lines at 320 px). */
+  white-space: nowrap;
 }
-#overlay.v2 .res-open-chest {
-  animation: resChestGlow 1.8s ease-in-out infinite;
-}
-@keyframes resChestGlow {
-  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 210, 80, 0)); }
-  50%      { filter: drop-shadow(0 0 10px rgba(255, 210, 80, 0.75)); }
+@media (max-width: 359.98px) {
+  #overlay.v2 .res-actions .ui-btn {
+    padding-inline: var(--sp-2);
+    font-size: var(--fs-md);
+  }
 }
 
 /* Battle report (folded) */
@@ -975,8 +1000,7 @@
   transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  #hud.v2 .hud-ability.ready,
-  #overlay.v2 .res-open-chest {
+  #hud.v2 .hud-ability.ready {
     animation: none;
   }
 }
@@ -1435,7 +1459,7 @@
   margin-bottom: 4px;
 }
 #topbar.v2 .phase-chip-head {
-  color: #ff9ad8;
+  color: var(--cr-elixir-text);
   font-weight: bold;
 }
 #topbar.v2 .phase-chip-sub {
@@ -1751,7 +1775,7 @@
 :root[data-layout="wide"] #hud.v2 .sparks-hint.pop {
   animation: none;
 }
-/* The cheapest card breathes gently three times: a soft scale and a pink ring
+/* The cheapest card breathes gently three times: a soft scale and a mint ring
    (no flash, no glow beyond the full bar's own). Reduced motion: the ring only. */
 #hud.v2 button.card.spark-nudge {
   box-shadow: 0 0 0 3px var(--cr-elixir-light);
@@ -1790,7 +1814,7 @@
   gap: 3px;
   font-size: var(--fs-sm);
   line-height: 1.2;
-  color: #ff9ad4;
+  color: var(--cr-elixir-text);
   white-space: nowrap;
 }
 #hud.v2 .cb-cost .ui-icon {
@@ -2113,8 +2137,7 @@
 /* ── The in-game "Reduce motion" setting (ui/motionAttr.ts sets
    :root[data-reduce-motion]): the same stills as the OS-level blocks above,
    plus the placement pieces and the error shake. ── */
-:root[data-reduce-motion] #hud.v2 .hud-ability.ready,
-:root[data-reduce-motion] #overlay.v2 .res-open-chest {
+:root[data-reduce-motion] #hud.v2 .hud-ability.ready {
   animation: none;
 }
 :root[data-reduce-motion] .drop-hint,

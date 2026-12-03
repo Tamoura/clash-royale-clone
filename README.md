@@ -24,7 +24,7 @@ synthesis. No third-party game assets are used.
   Musketeer, Little Steel Guard, Steel Guard, Skeletons, Wizard, Witch,
   Boar Rider, Balloon, Baby Dragon, Gargoyles, Imps, Bats, Valkyrie, Prince,
   Thunder Knight, Lightning Wizard, Cannon Giant, Axe Bearer, Bone Swarm,
-  Bone Barrel, Cannon, Tombstone, Spark Well, Fireball, Arrows, Zap, Rage,
+  Bone Barrel, Cannon, Bone Camp, Spark Well, Fireball, Arrows, Zap, Rage,
   Freeze and more. The Golden Age edition gives the same cards
   Islamic-history names and looks.
 - Lane-battle mechanics: flying units (straight paths, only air-targeters

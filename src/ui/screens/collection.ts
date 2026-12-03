@@ -105,16 +105,16 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     );
   } else {
     const where = unlockArena(id);
-    // Already findable at this arena: it can drop from chests now.
+    // Already findable at this arena: it can come in a gift now.
     const findable = where.index <= currentArenaIndex(ctx);
     // The lock sits on the art, above the name: a padlock and the trophies
-    // that open it (the same goal the arena locks show), or a chest once
+    // that open it (the same goal the arena locks show), or a gift once
     // it can drop.
     const lock = document.createElement("span");
     lock.className = "v2-tile-lock" + (findable ? " is-findable" : "");
-    lock.innerHTML = icon(findable ? "chest" : "lock");
+    lock.innerHTML = icon(findable ? "gift" : "lock");
     const t = document.createElement("span");
-    if (findable) t.textContent = tr("In chests", "صناديق");
+    if (findable) t.textContent = tr("In gifts", "هدايا");
     else {
       t.innerHTML = icon("trophy");
       t.append(fmtNum(where.trophies));
@@ -122,7 +122,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     lock.appendChild(t);
     art.appendChild(lock);
     const goal = findable
-      ? tr("It can drop from chests now.", "قد تظهر في الصناديق الآن.")
+      ? tr("It can come in a gift now.", "قد تأتي في هدية الآن.")
       : tr(`Unlocks at ${fmtNum(where.trophies)} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
     b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
   }
@@ -158,8 +158,8 @@ export function buildCollectionGroups(ctx: AppCtx, host: HTMLElement, redraw: ()
     const hint = document.createElement("p");
     hint.className = "v2-hint";
     hint.textContent = tr(
-      "Climb the trophy trail: each arena adds new cards to your chests.",
-      "اصعد سلّم الكؤوس: كل ساحة تضيف بطاقات جديدة إلى صناديقك.",
+      "Climb the trophy trail: each arena adds new cards to your gifts.",
+      "اصعد سلّم الكؤوس: كل ساحة تضيف بطاقات جديدة إلى هداياك.",
     );
     l.el.appendChild(hint);
     const lg = document.createElement("div");

@@ -101,10 +101,10 @@ describe("New cards! sheet", () => {
     expect(rows.find((r) => r.id === "comet")!.lock).toEqual({ text: expect.stringMatching(/^Unlocks in/), findable: false });
   });
 
-  it("a card whose arena is reached reads as findable in chests, not as locked", () => {
+  it("a card whose arena is reached reads as coming in a gift, not as locked", () => {
     const owned = new Set<CardId>();
     expect(lockInfo("stone-golem", owned, 199, en)!.findable).toBe(false);
-    expect(lockInfo("stone-golem", owned, 200, en)).toEqual({ text: "Find it in chests", findable: true });
+    expect(lockInfo("stone-golem", owned, 200, en)).toEqual({ text: "It comes in a gift", findable: true });
     expect(lockInfo("stone-golem", owned, 250, ar)!.text).toMatch(/[؀-ۿ]/);
     expect(lockText("stone-golem", owned, 250, en)).not.toMatch(/Unlocks/);
     // Further cards still name their arena.

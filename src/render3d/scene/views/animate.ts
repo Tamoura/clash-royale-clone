@@ -18,7 +18,7 @@ import { damageLabel } from "../../popups";
 import { blobShadowScale, DUST_INTERVAL } from "../../ground";
 import { impactStyle } from "../../impactfx";
 import { deathMotion, toppleDirection } from "../../deathfx";
-import { DROP_FALL, dropDelay, dropDuration, dropPose, popDuration, popPose, type DropPose, type PopPose } from "../../spawnfx";
+import { CAMP_FALL_WINDOW, DROP_FALL, campDoorFor, dropDelay, dropDuration, dropPose, fromCamp, isCamp, popDuration, popPose, type CampFall, type DropPose, type PopPose } from "../../spawnfx";
 import { ARABIC } from "../../theme";
 import type { Battle3D } from "../../scene3d";
 import { SIM_DT, animClock, clampAlpha, pushSample, sampleTrack } from "../../anim/interp";
@@ -104,8 +104,9 @@ export interface TroopAnim {
   dropDelay: number;
   landed: boolean;
   /**
-   * World point a Pebble Golem hops out from (its Stone Golem's last spot),
-   * or null for every other entrance.
+   * World point a unit hops out from: a Pebble Golem from its Stone Golem's
+   * last spot, a camp's unit from the camp's door; null for every other
+   * entrance.
    */
   popFrom: { x: number; z: number } | null;
   /** Walk-cycle half-steps taken (a heavy stomper thuds on each new one). */
@@ -192,6 +193,8 @@ interface SceneAnim {
   freezes: FreezeZone[];
   /** Recent Stone Golem deaths (sim time, arena spot): their pebbles pop out. */
   golemFalls: { x: number; y: number; at: number }[];
+  /** Recent camp (Tombstone) falls: the units it releases hop out of its door. */
+  campFalls: CampFall[];
 }
 
 const SCENES = new WeakMap<Battle3D, SceneAnim>();
@@ -201,7 +204,7 @@ const VIEW_OF = new WeakMap<Entity, EntityView>();
 function sceneAnim(b: Battle3D): SceneAnim {
   let s = SCENES.get(b);
   if (!s) {
-    s = { clock: 0, freezes: [], golemFalls: [] };
+    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [] };
     SCENES.set(b, s);
   }
   return s;
@@ -351,6 +354,8 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
       }
     }
   }
+  // A camp's unit (the Bone Camp, the Golden Age camp) marches out of its door.
+  if (!popFrom && fromCamp(e.sourceCardId) && drops(view)) popFrom = campDoor(b, e);
   const speed = e.speed > 0 ? e.speed : 1.1;
   const anim: TroopAnim = {
     cardId: e.cardId,
@@ -379,6 +384,12 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     steps: 0,
   };
   return anim;
+}
+
+/** The world point of the door a camp sent `e` out of (campDoorFor), or null. */
+function campDoor(b: Battle3D, e: Entity): { x: number; z: number } | null {
+  const door = campDoorFor(e, b.syncState.entities, sceneAnim(b).campFalls, b.syncState.time);
+  return door ? toWorld(door.x, door.y) : null;
 }
 
 /** Shared translucent ice for frozen units (never disposed per unit). */
@@ -542,8 +553,14 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       view.root.position.z = anim.popFrom.z + (POS.z - anim.popFrom.z) * POP.f;
       if (!anim.landed && POP.f >= 1 && before < total) {
         anim.landed = true;
-        b.fx.emit("dust", e.x, e.y, { radius: 0.6, color: view.spawnColor ?? 0xd9cdb8 });
-        contactRing(b, e.x, e.y, 0.7, 0xffffff);
+        if (fromCamp(e.sourceCardId)) {
+          // Out of the camp's door: lands like any dropped-in unit (a swarm
+          // member's small team puff, a few at a time).
+          dropLanded(b, view, e, false);
+        } else {
+          b.fx.emit("dust", e.x, e.y, { radius: 0.6, color: view.spawnColor ?? 0xd9cdb8 });
+          contactRing(b, e.x, e.y, 0.7, 0xffffff);
+        }
       }
     } else if (!view.root.visible) {
       view.root.visible = true;
@@ -1027,6 +1044,12 @@ export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
     const s = sceneAnim(b);
     s.golemFalls = s.golemFalls.filter((f) => now - f.at <= POP_WINDOW);
     s.golemFalls.push({ x: ev.x, y: ev.y, at: now });
+    return;
+  }
+  if (ev.type === "death" && ev.kind === "building" && isCamp(ev.cardId)) {
+    const s = sceneAnim(b);
+    s.campFalls = s.campFalls.filter((f) => now - f.at <= CAMP_FALL_WINDOW);
+    s.campFalls.push({ x: ev.x, y: ev.y, side: ev.side, at: now });
     return;
   }
   if (ev.type === "spell" || ev.type === "spell-land") {

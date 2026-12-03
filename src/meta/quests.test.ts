@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   QUEST_POOL,
+  QUEST_SLOTS,
   claimQuest,
   isComplete,
   questDef,
   recordMatch,
+  refreshQuests,
   rollQuests,
+  sanitizeQuests,
 } from "./quests";
 
-describe("daily quests", () => {
+describe("quests", () => {
   it("rolls three distinct quests deterministically per day", () => {
     const a = rollQuests("2026-07-20");
     const b = rollQuests("2026-07-20");
@@ -60,5 +63,64 @@ describe("daily quests", () => {
       expect(q.en.length).toBeGreaterThan(3);
       expect(q.ar.length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe("quests wait: nothing expires", () => {
+  const board = (date: string, active: string[], progress: Record<string, number> = {}, claimed: string[] = []) => ({
+    date,
+    active,
+    progress,
+    claimed,
+  });
+
+  it("the same day keeps the board exactly as it is", () => {
+    const s = board("2026-12-03", ["win2", "play20", "dmg30"], { win2: 1 });
+    expect(refreshQuests(s, "2026-12-03")).toBe(s);
+  });
+
+  it("a finished quest stays until it is collected, however many days go by", () => {
+    let s = board("2026-12-01", ["win2", "play20", "dmg30"], { win2: 2, play20: 7 });
+    for (const day of ["2026-12-02", "2026-12-05", "2027-01-20"]) {
+      s = refreshQuests(s, day);
+      expect(s.active).toEqual(["win2", "play20", "dmg30"]);
+      expect(isComplete(s, "win2")).toBe(true);
+      expect(s.progress.play20).toBe(7); // unfinished ones keep their progress too
+    }
+    expect(claimQuest(s, "win2")).not.toBeNull();
+  });
+
+  it("a collected quest makes room for a new one the next day, not before", () => {
+    let s = board("2026-12-03", ["win2", "play20", "dmg30"], { win2: 2 });
+    s = claimQuest(s, "win2")!.state;
+    expect(refreshQuests(s, "2026-12-03").active).toContain("win2"); // shown as collected today
+    const next = refreshQuests(s, "2026-12-04");
+    expect(next.active).toHaveLength(QUEST_SLOTS);
+    expect(next.active.slice(0, 2)).toEqual(["play20", "dmg30"]);
+    expect(["play20", "dmg30"]).not.toContain(next.active[2]);
+    expect(next.progress[next.active[2]] ?? 0).toBe(0);
+    expect(next.claimed).toEqual([]);
+    // Deterministic: the same day gives the same new quest.
+    expect(refreshQuests(s, "2026-12-04")).toEqual(next);
+  });
+
+  it("never more than three open, and a collected quest gathers no more progress", () => {
+    let s = board("2026-12-03", ["win2", "play20", "dmg30"], { win2: 2 });
+    s = claimQuest(s, "win2")!.state;
+    s = recordMatch(s, { won: true, cardsPlayed: 5, damage: 10 });
+    expect(s.progress.win2).toBe(2);
+    expect(s.active.length).toBeLessThanOrEqual(QUEST_SLOTS);
+  });
+
+  it("an old save's quests (one day only before) carry over, junk dropped", () => {
+    // As 6a916e7 saved them: yesterday's board, two finished, one collected.
+    const old = { date: "2026-11-30", active: ["win2", "win3", "play20", "nope"], progress: { win2: 2, win3: 3, play20: 20, nope: 9 }, claimed: ["play20"] };
+    const s = sanitizeQuests(old)!;
+    expect(s.active).toEqual(["win2", "win3", "play20"]);
+    const now = refreshQuests(s, "2026-12-03");
+    expect(now.active.slice(0, 2)).toEqual(["win2", "win3"]);
+    expect(isComplete(now, "win2") && isComplete(now, "win3")).toBe(true);
+    expect(sanitizeQuests(null)).toBeNull();
+    expect(sanitizeQuests({ date: "yesterday", active: [] })).toBeNull();
   });
 });

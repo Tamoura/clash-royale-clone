@@ -1,7 +1,7 @@
 /**
  * Profile tab: the player card (editable name, crest picker, trophies,
- * best season, wins and losses), lifetime achievements, the 'profile'
- * slot and a Settings button. Name and crest live in prefs, so the top
+ * best season, wins and losses), the Tower wardrobe's card, lifetime
+ * achievements, the 'profile' slot and a Settings button. Name and crest live in prefs, so the top
  * bar, result screen and online lobbies all read the same identity.
  */
 import type { AppCtx } from "../../app/ctx";
@@ -18,6 +18,7 @@ import { claimButton, crestIcon, goalRow, refreshTopBars, section, splitColumns,
 import { seasonName } from "./pass";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
+import { wardrobeEntry } from "./wardrobe";
 
 // ---- Losses: wins already live in the achievement counters ------------------
 
@@ -119,9 +120,10 @@ function playerCard(ctx: AppCtx): HTMLElement {
     stat("trophy", fmtNum(meta.profile.trophies), tr("Trophies", "الكؤوس")),
     stat("star", fmtNum(best), tr("Best season", "أفضل موسم")),
     stat("crown-filled", fmtNum(meta.achievements.counters.wins), tr("Wins", "انتصارات")),
-    stat("skull", fmtNum(loadLosses()), tr("Losses", "هزائم")),
+    // A gentle shield for losses, never a skull (the camp lost its skulls this round too).
+    stat("shield", fmtNum(loadLosses()), tr("Losses", "هزائم")),
     stat("cards", countFraction(cards.found, cards.total, ARABIC), tr("Cards found", "بطاقات مكتشفة")),
-    stat("chest", fmtNum(meta.achievements.counters.chests), tr("Chests opened", "صناديق مفتوحة")),
+    stat("gift", fmtNum(meta.achievements.counters.chests), tr("Gifts opened", "هدايا مفتوحة")),
   );
   card.appendChild(stats);
 
@@ -207,6 +209,8 @@ export function buildProfileTab(
   // On a tablet: you (name, crest, record) beside the achievements.
   const { a, b } = splitColumns(host, "profile");
   a.appendChild(playerCard(ctx));
+  // The Tower wardrobe (S36): self-contained in wardrobe.ts.
+  a.appendChild(wardrobeEntry(ctx));
   b.appendChild(achievementsBoard(ctx, rerender));
   const slot = document.createElement("div");
   slot.className = "v2-slot";

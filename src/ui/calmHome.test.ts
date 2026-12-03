@@ -69,7 +69,7 @@ function ctxAt(trophies = 0): AppCtx {
     tr: uiTr,
     sound: {},
     meta: {
-      profile: { trophies, owned: DEFAULT_DECK.slice(), chests: [], gold: 0, gems: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
+      profile: { trophies, owned: DEFAULT_DECK.slice(), gold: 0, shards: {}, levels: {}, deck: DEFAULT_DECK.slice() },
       achievements: { counters: { bestTrophies: trophies, wins: 0 } },
       season: { best: trophies },
       cardLevels: {},

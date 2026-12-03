@@ -94,7 +94,7 @@ export function lowNoteText(): string {
 }
 
 /** What takes a visit to Home: the note waits for the next visit. */
-export const HOME_TAKEN = ".um-backdrop, .nc-backdrop, .home-chest-hand, .ui-sheet.is-open, .ui-modal, .rw-reveal";
+export const HOME_TAKEN = ".um-backdrop, .nc-backdrop, .wn-backdrop, .home-chest-hand, .ui-sheet.is-open, .ui-modal, .rw-reveal";
 /** Another message on screen: the note waits for it to fade. */
 export const MESSAGE_UP = ".ui-toast:not(.is-leaving)";
 /** The wait after Home shows before the first look (its own news comes first). */

@@ -20,10 +20,23 @@
   --cr-slot-bg:       #1F2C44;
   --cr-slot-fill:     #31435F;
   --cr-slot-deep:     #0D1322;
-  --cr-elixir:        #E91E9B;
-  --cr-elixir-light:  #FF8FD0;
-  --cr-elixir-mid:    #F23AA8;
-  --cr-elixir-dark:   #C01878;
+  /* Sparks (the battle resource; the code still says elixir): a bright
+     spring mint of the game's own, the same in both editions. The values
+     mirror SPARKS in src/ui/sparksColors.ts (sparksColors.test.ts keeps them
+     in step and measures them against the team, rarity and gold colours,
+     also for colour-blind eyes). Numbers on it keep the dark outline. */
+  --cr-elixir:        #3DF0B8;
+  --cr-elixir-light:  #B9FFE6;
+  --cr-elixir-mid:    #22D69A;
+  --cr-elixir-dark:   #0A845F;
+  --cr-elixir-deep:   #086448;
+  --cr-elixir-rim:    #DCFFF2;
+  --cr-elixir-text:   #7FF0C8;
+  --cr-elixir-bright: #6FF7CD;
+  /* The same as r, g, b for see-through glows: rgba(var(--cr-elixir-rgb), a). */
+  --cr-elixir-rgb:       61, 240, 184;
+  --cr-elixir-light-rgb: 185, 255, 230;
+  --cr-elixir-deep-rgb:  8, 100, 72;
   --cr-text:          #E5E7EB;
   --cr-text-mid:      #DBE3F0;
   --cr-text-dim:      #9CA3AF;
@@ -233,6 +246,12 @@
     0 3px 0 #1a1030;
   /* Outlined numbers (styles/numbers.css): the same outline in Classic. */
   --cr-outline-num: var(--cr-outline);
+  /* A 1 px ring and a short drop, for small numbers on a bright badge (a
+     card's Sparks cost in menus): readable on the mint Sparks droplet. */
+  --cr-outline-ring:
+    -1px 0 0 #1a1030, 1px 0 0 #1a1030,
+    0 -1px 0 #1a1030, 0 1px 0 #1a1030,
+    0 2px 0 #1a1030;
 }
 
 /* ── Islamic edition: teal chrome, gold accents, untracked Arabic ── */

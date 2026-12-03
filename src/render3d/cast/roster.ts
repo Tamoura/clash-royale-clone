@@ -14,6 +14,8 @@ import { makeUnit, type KitUnit } from "./unit";
 import { CLASSIC } from "./variants.classic";
 import { GOLDEN } from "./variants.golden";
 import { championKey, championVariant } from "./champion";
+import { outfitBakeKey, outfitVariant, type CrewOutfit } from "./outfits";
+import type { CrewKind } from "./crew";
 import { loadChampion, type ChampionDef } from "../../game/customcard";
 import type { Edition, Variant } from "./types";
 
@@ -60,6 +62,22 @@ export function makeKitTroop(cardId: string, team: Side, edition: Edition = curr
   if (!castLoaded() || !v) return null;
   const b = bakeVariant(bakeKey(cardId, edition), v);
   const u = makeUnit(cardId, v, b, sources.get(v.file)!, team, swarm ? `${edition}:${cardId}:${team}` : "", crew);
+  joinSwarm(u);
+  return u;
+}
+
+/**
+ * A tower crew in a wardrobe outfit (outfits.ts): the crew's variant with
+ * its own clothes repainted, baked once per outfit. "usual" is the crew as
+ * makeKitTroop builds it. A crew unit is one skinned draw either way.
+ */
+export function makeKitCrew(kind: CrewKind, team: Side, edition: Edition, outfit: CrewOutfit): KitUnit | null {
+  if (outfit === "usual") return makeKitTroop(kind, team, edition, false, true);
+  const base = variantOf(kind, edition);
+  if (!castLoaded() || !base) return null;
+  const v = outfitVariant(base, kind, edition, outfit);
+  const b = bakeVariant(outfitBakeKey(kind, edition, outfit), v);
+  const u = makeUnit(kind, v, b, sources.get(v.file)!, team, "", true);
   joinSwarm(u);
   return u;
 }

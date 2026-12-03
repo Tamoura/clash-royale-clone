@@ -8,7 +8,7 @@
  * checks after every match, is also a little bigger.
  * src/ui/numbers.test.ts keeps this list and the screens in step.
  */
-:root[data-edition="arabic"] :is(.home-road span, .v2-chip b, .v2-buy span, .v2-tile-level, .rw-bar__label, .v2-stat b) {
+:root[data-edition="arabic"] :is(.home-road span, .v2-chip b, .v2-tile-level, .rw-bar__label, .v2-stat b) {
   letter-spacing: 0.04em;
   text-shadow: var(--cr-outline-num);
 }

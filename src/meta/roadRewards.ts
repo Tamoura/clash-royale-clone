@@ -1,19 +1,25 @@
 /**
  * Trophy Trail reward table: a node every 50 trophies up to 3000. Gold ramps
- * from 50 to 400 along the road, every 250 trophies adds gems, and each
- * arena gate pays a rare chest. Gates are keyed by arena id from ARENAS,
- * so the arena list (arenas.ts) stays the single source of names and
- * thresholds and is never edited for rewards.
+ * from 50 to 400 along the road, every 250 trophies adds bonus gold (it
+ * paid gems before gifts: the same number of gems at GEM_GOLD each), and
+ * each arena gate pays a big gift (a small gift sits between some gates).
+ * Gates are keyed by arena id from ARENAS, so the arena list (arenas.ts)
+ * stays the single source of names and thresholds and is never edited for
+ * rewards.
  */
 import { ARENAS, type ArenaDef } from "./arenas";
+import { GEM_GOLD } from "./economy";
 
+/** A gift on the trail: "free" is a small gift, "rare" a big one (internal ids kept from the old chests). */
 export type RoadChest = "free" | "rare";
 
 export interface RoadNode {
   /** Trophy threshold that unlocks the node (also its permanent id). */
   at: number;
+  /** The gold ramp. */
   gold?: number;
-  gems?: number;
+  /** Bonus gold every ROAD_BONUS_EVERY trophies (paid with the ramp's gold; it paid gems before gifts). */
+  bonus?: number;
   chest?: RoadChest;
   /** Arena id when this node is that arena's gate. */
   gate?: string;
@@ -23,7 +29,13 @@ export const ROAD_STEP = 50;
 export const ROAD_MAX = 3000;
 const GOLD_FIRST = 50;
 const GOLD_LAST = 400;
-export const ROAD_GEMS_EVERY = 250;
+/** Every this many trophies a node pays bonus gold (it paid gems before gifts). */
+export const ROAD_BONUS_EVERY = 250;
+
+/** The bonus at a ROAD_BONUS_EVERY node: the gems it used to pay (5, 10, 15) at GEM_GOLD each. */
+export function roadBonusGold(at: number): number {
+  return at % ROAD_BONUS_EVERY === 0 ? 5 * (1 + Math.floor(at / 1000)) * GEM_GOLD : 0;
+}
 
 /** Arena id -> the trophy count that opens it (Practice Meadow excluded). */
 export const ROAD_GATES: Readonly<Record<string, number>> = Object.fromEntries(
@@ -44,7 +56,8 @@ function buildRoad(): RoadNode[] {
     const at = (i + 1) * ROAD_STEP;
     const ramp = GOLD_FIRST + ((GOLD_LAST - GOLD_FIRST) * i) / (count - 1);
     const node: RoadNode = { at, gold: Math.round(ramp / 5) * 5 };
-    if (at % ROAD_GEMS_EVERY === 0) node.gems = 5 * (1 + Math.floor(at / 1000));
+    const bonus = roadBonusGold(at);
+    if (bonus > 0) node.bonus = bonus;
     const gate = gateAt.get(at);
     if (gate) {
       node.gate = gate;
@@ -55,6 +68,11 @@ function buildRoad(): RoadNode[] {
     out.push(node);
   }
   return out;
+}
+
+/** All the gold a node pays (its ramp and any bonus). */
+export function nodeGold(n: RoadNode): number {
+  return (n.gold ?? 0) + (n.bonus ?? 0);
 }
 
 /** Every road node, low to high. */

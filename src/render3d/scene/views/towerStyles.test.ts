@@ -8,6 +8,9 @@ import {
   GOLDEN_LOOK_IDS,
   LOOK_EXTRAS,
   PLATE_CLEAR_PX,
+  TOWER_GOLD,
+  TOWER_GOLD_DARK,
+  TOWER_GOLD_LIGHT,
   clampPlate,
   plateClearancePx,
   platePlacement,
@@ -270,9 +273,11 @@ describe("plate tops and damage parts", () => {
 
 describe("flair tiers", () => {
   it("0 plain, 1 gilded trim and finials, 2 adds the jewel crest and gold roof bands", () => {
-    expect(towerFlair(0)).toEqual({ tier: 0, gildedTrim: false, gildedFinials: false, jewelCrest: false, goldRoofBands: false });
-    expect(towerFlair(1)).toEqual({ tier: 1, gildedTrim: true, gildedFinials: true, jewelCrest: false, goldRoofBands: false });
-    expect(towerFlair(2)).toEqual({ tier: 2, gildedTrim: true, gildedFinials: true, jewelCrest: true, goldRoofBands: true });
+    // Every tier's trim is gold (the wardrobe's copper and marble come from trimFlair).
+    const gold = { trim: TOWER_GOLD, trimDark: TOWER_GOLD_DARK, trimLight: TOWER_GOLD_LIGHT };
+    expect(towerFlair(0)).toEqual({ tier: 0, gildedTrim: false, gildedFinials: false, jewelCrest: false, goldRoofBands: false, ...gold });
+    expect(towerFlair(1)).toEqual({ tier: 1, gildedTrim: true, gildedFinials: true, jewelCrest: false, goldRoofBands: false, ...gold });
+    expect(towerFlair(2)).toEqual({ tier: 2, gildedTrim: true, gildedFinials: true, jewelCrest: true, goldRoofBands: true, ...gold });
     expect(towerFlair(7).tier).toBe(2);
     expect(towerFlair(-1).tier).toBe(0);
     expect(towerFlair(Number.NaN).tier).toBe(0);

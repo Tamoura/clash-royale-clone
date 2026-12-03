@@ -16,6 +16,7 @@ import type { QuestState } from "../meta/quests";
 import type { Hud } from "../render3d/hud";
 import type { Battle3D } from "../render3d/scene3d";
 import type { GameMode } from "../match/modes";
+import type { PartyPlay } from "../match/party";
 
 /** The player's saved progress and loadout; screens mutate it in place. */
 export interface MetaState {
@@ -45,10 +46,21 @@ export interface LobbyOpts {
 export interface AppCtx {
   // ---- Match start paths
   startLadder(): void;
+  /**
+   * A party battle (match/party.ts): a bot battle in one mode, or with the
+   * Mixed-up deck, for this battle and its Play again only; the saved
+   * Battle setup stays as it is.
+   */
+  startParty(play: PartyPlay): void;
   startDaily(): void;
   startDraft(mine: CardId[], bot: CardId[]): void;
   startChallenge(ch: Challenge): void;
   startReplay(): void;
+  /**
+   * A warm-up match (the Welcome back sheet, S37): the saved deck against
+   * the gentlest bot (Warm-up), level cards, no trophies and no gift.
+   */
+  startWarmUp(): void;
 
   // ---- Screens
   openHome(): void;

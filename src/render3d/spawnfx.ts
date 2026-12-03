@@ -1,3 +1,4 @@
+import type { Side } from "../game/arena";
 import type { CardId } from "../game/cards";
 
 export interface SpawnRecipe {
@@ -37,6 +38,99 @@ export function spawnRecipe(cardId: CardId | null): SpawnRecipe {
     return { kind: "drop", color: 0xc8beac, burst: 1.1 };
   }
   return { kind: "drop", color: 0xd9cdb8, burst: 0.45 };
+}
+
+/**
+ * The card whose building is a camp in both editions (the Classic Bone
+ * Camp, the Golden Age المعسكر): the units it sends out march out of its
+ * door, never up through the ground.
+ */
+export const CAMP_CARD: CardId = "tombstone";
+
+/** Whether a card's building is a camp. */
+export function isCamp(cardId: CardId | null | undefined): boolean {
+  return cardId === CAMP_CARD;
+}
+
+/** Whether a unit was sent out by a camp (its `sourceCardId`, from the sim). */
+export function fromCamp(sourceCardId: CardId | null | undefined): boolean {
+  return isCamp(sourceCardId);
+}
+
+/**
+ * The entrance of a unit of `cardId` that `sourceCardId` brought onto the
+ * field (its own card when played from the hand). A camp's units hop out of
+ * its door (a drop entrance from the camp's door, see campDoorTile); every
+ * other unit enters as spawnRecipe says, so a Skeletons card played from
+ * the hand still rises.
+ */
+export function spawnRecipeFor(cardId: CardId | null, sourceCardId: CardId | null | undefined): SpawnRecipe {
+  if (fromCamp(sourceCardId)) return { kind: "drop", color: 0xd9cdb8, burst: 0.45 };
+  return spawnRecipe(cardId);
+}
+
+/** How far (tiles) a camp's doors are from its middle, along the field's length: the tent's two ends. */
+export const CAMP_DOOR = 0.5;
+/** How far (tiles) from a camp a unit can be and still count as one it sent out. */
+export const CAMP_REACH = 2.6;
+
+/** Seconds after a camp folds that the units it releases still count as coming out of it. */
+export const CAMP_FALL_WINDOW = 0.5;
+
+/**
+ * The door (arena tiles) a camp at (cx, cy) sends a unit at (ux, uy) out of:
+ * the end of the tent on the unit's side of it along the field's length
+ * (the end facing the enemy, where the sim puts its units).
+ */
+export function campDoorTile(cx: number, cy: number, _ux: number, uy: number): { x: number; y: number } {
+  return { x: cx, y: cy + (uy >= cy ? CAMP_DOOR : -CAMP_DOOR) };
+}
+
+/** Where a camp stands or just fell, as campDoorFor reads it. */
+export interface CampSpot {
+  x: number;
+  y: number;
+  side: Side;
+}
+
+/** A camp that fell at sim time `at`. */
+export interface CampFall extends CampSpot {
+  at: number;
+}
+
+/**
+ * The door (arena tiles) the camp that sent `unit` out stands at: the
+ * nearest standing camp of its side within CAMP_REACH, else one that fell
+ * within CAMP_FALL_WINDOW of `now` (a camp releases its last units as it
+ * folds up). Null when there is none: the unit then drops in like any other.
+ */
+export function campDoorFor(
+  unit: { x: number; y: number; side: Side },
+  entities: readonly { kind: string; cardId: CardId | null; x: number; y: number; side: Side }[],
+  falls: readonly CampFall[],
+  now: number,
+): { x: number; y: number } | null {
+  let best = CAMP_REACH;
+  let at: CampSpot | null = null;
+  for (const o of entities) {
+    if (o.kind !== "building" || !isCamp(o.cardId) || o.side !== unit.side) continue;
+    const d = Math.hypot(o.x - unit.x, o.y - unit.y);
+    if (d <= best) {
+      best = d;
+      at = o;
+    }
+  }
+  if (!at) {
+    for (const f of falls) {
+      if (f.side !== unit.side || now - f.at > CAMP_FALL_WINDOW || now < f.at) continue;
+      const d = Math.hypot(f.x - unit.x, f.y - unit.y);
+      if (d <= best) {
+        best = d;
+        at = f;
+      }
+    }
+  }
+  return at ? campDoorTile(at.x, at.y, unit.x, unit.y) : null;
 }
 
 /** Drop-in: height (tiles) a unit falls from. */

@@ -41,7 +41,6 @@ function offsets(shadow: string): [number, number][] {
 const NUMBERS: [string, string][] = [
   [".home-road span", "the trophy bar on Home"],
   [".v2-chip b", "gold and gems at the top of the menus"],
-  [".v2-buy span", "prices in the shop"],
   [".v2-tile-level", "a card tile's level"],
   [".rw-bar__label", "the Crown Pass bar"],
   [".v2-stat b", "the profile's numbers"],
