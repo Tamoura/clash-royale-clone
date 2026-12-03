@@ -28,7 +28,7 @@ export interface ResultData {
   goldDelta: number | null;
   /** The chest this match put in a slot, if any. */
   chest: "free" | "rare" | null;
-  /** One short line about a special reward ("First clear!"). */
+  /** One short line about a special reward ("First win bonus!"). */
   note: string | null;
   /** Why the match ended this way (a challenge goal, a tower-HP tiebreak), or null. */
   reason?: string | null;

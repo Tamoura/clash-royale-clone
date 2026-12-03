@@ -137,10 +137,10 @@ export async function skipChestFlow(ctx: AppCtx, index: number): Promise<boolean
   const ok = await confirm({
     title: tr("Open now?", "افتحه الآن؟"),
     body: tr(
-      `Skip the timer for ${CHEST_SKIP_GEMS} gems? You have ${meta.profile.gems}.`,
+      `Skip the timer for ${fmtNum(CHEST_SKIP_GEMS)} gems? You have ${fmtNum(meta.profile.gems)}.`,
       `تخطَّ المؤقت مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}؟ لديك ${fmtNum(meta.profile.gems)}.`,
     ),
-    okLabel: tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`),
+    okLabel: tr(`Open (${fmtNum(CHEST_SKIP_GEMS)} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`),
     cancelLabel: tr("Wait", "انتظر"),
   });
   if (!ok) return false;
@@ -259,13 +259,13 @@ function slotCard(ctx: AppCtx, index: number, after: () => void, compact: boolea
       ? `<span>${tr("Open", "افتح")}</span>`
       : compact
         ? `${icon("gem")}<span>${fmtNum(CHEST_SKIP_GEMS)}</span>`
-        : `${icon("gem")}<span>${tr(`Open (${CHEST_SKIP_GEMS} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`)}</span>`;
+        : `${icon("gem")}<span>${tr(`Open (${fmtNum(CHEST_SKIP_GEMS)} gems)`, `افتح (${countAr(CHEST_SKIP_GEMS, "gem")})`)}</span>`;
     btn.classList.toggle("is-skip", !ready);
     btn.setAttribute(
       "aria-label",
       ready
         ? `${tr("Open", "افتح")} ${chestLabel(slot.rarity, tr)}`
-        : `${chestLabel(slot.rarity, tr)}: ${timer.textContent}. ${tr(`Open now for ${CHEST_SKIP_GEMS} gems`, `افتحه الآن مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}`)}`,
+        : `${chestLabel(slot.rarity, tr)}: ${timer.textContent}. ${tr(`Open now for ${fmtNum(CHEST_SKIP_GEMS)} gems`, `افتحه الآن مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}`)}`,
     );
   };
   render();
@@ -327,7 +327,7 @@ function buildChests(ctx: AppCtx): void {
   const note = document.createElement("p");
   note.className = "rw-note";
   note.textContent = tr(
-    `Win battles to fill your slots. Can't wait? Open a chest early for ${CHEST_SKIP_GEMS} gems.`,
+    `Win battles to fill your slots. Can't wait? Open a chest early for ${fmtNum(CHEST_SKIP_GEMS)} gems.`,
     `انتصر في المعارك لتملأ خاناتك. لا تستطيع الانتظار؟ افتح صندوقًا مبكرًا مقابل ${countAr(CHEST_SKIP_GEMS, "gem", "acc")}.`,
   );
   screen.appendChild(note);

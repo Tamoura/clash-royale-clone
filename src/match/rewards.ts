@@ -1,5 +1,5 @@
 /**
- * Match settlement: ladder trophies/gold/chests, first-clear gold for
+ * Match settlement: ladder trophies/gold/chests, the first win bonus for
  * challenges and the daily, quests and achievements, and win/loss streaks.
  */
 import type { Side } from "../game/arena";
@@ -72,7 +72,7 @@ export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeCh
     markChallengeDone(activeChallenge.id);
     meta.profile = { ...meta.profile, gold: meta.profile.gold + activeChallenge.goldReward };
     ctx.persistProfile();
-    hud.setReward(tr(`First clear! +${activeChallenge.goldReward} 🪙`, `أول إنجاز! +${fmtNum(activeChallenge.goldReward)} 🪙`));
+    hud.setReward(tr(`First win bonus! +${fmtNum(activeChallenge.goldReward)} 🪙`, `مكافأة أول فوز! +${fmtNum(activeChallenge.goldReward)} 🪙`));
   } else if (battleKind === "daily") {
     if (isDailyDone()) return;
     localStorage.setItem(DAILY_DONE_KEY, dateKey(new Date()));

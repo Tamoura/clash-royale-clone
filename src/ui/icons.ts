@@ -6,12 +6,12 @@
 export type IconName =
   | "crown" | "sword" | "trophy" | "coin" | "gem" | "home" | "cards"
   | "sound" | "mute" | "chest" | "calendar" | "shop" | "profile" | "events"
-  | "dice" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
+  | "shuffle" | "puzzle" | "hammer" | "book" | "tv" | "star" | "shield" | "play"
   | "heart" | "bomb"
   // UI glyphs
   | "elixir" | "check" | "lock" | "back" | "settings" | "share" | "copy"
   | "handshake" | "save" | "bolt" | "wrench" | "upgrade" | "flag" | "music"
-  | "sfx" | "wifi"
+  | "sfx" | "wifi" | "close"
   // Game glyphs
   | "crown-filled" | "crown-empty" | "skull" | "wing" | "snow" | "pause" | "info"
   // Profile crests (prefs.crest picks one)
@@ -80,7 +80,9 @@ const PATHS: Record<IconName, string> = {
   shop: `<path ${O} fill="#e8413b" d="M3 9 5 4h14l2 5z"/><path ${O} fill="#f6e7c8" d="M4 9h16v12H4z"/><path ${O} fill="#4f8cff" d="M9 13h6v8H9z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
   events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
-  dice: `<rect ${O} fill="#f6f1e6" x="3" y="3" width="18" height="18" rx="4"/><g fill="#1a1030"><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/></g>`,
+  // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.
+  // There is no dice picture anywhere: dice look like gambling.
+  shuffle: line("M3.5 7h3.5c4.5 0 6.5 10 11 10h2.5M3.5 17h3.5c4.5 0 6.5-10 11-10h2.5M18 4l3 3-3 3M18 14l3 3-3 3", "#7fd8ff"),
   puzzle: `<path ${O} fill="#3ee07a" d="M4 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H4z"/>`,
   hammer: `<path ${O} fill="#b87a2e" d="m11 10 2.2 2.2L5 20.4 2.8 18.2z"/><path ${O} fill="#9aa7b8" d="m10 4 5-1.5 6.5 6.5L20 14l-3-1-2 2-5-5 2-2z"/>`,
   book: `<path ${O} fill="#4f8cff" d="M4 4h9a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path ${O} fill="#e8413b" d="M20 4h-4v17a3 3 0 0 1 3-3h1z"/>`,
@@ -97,6 +99,8 @@ const PATHS: Record<IconName, string> = {
   check: line("m4.5 12.5 5 5 10-11", "#3ee07a"),
   lock: `${line("M8 10.5V7.5a4 4 0 0 1 8 0v3", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M12 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   back: line("M19 12H6m5-6-6 6 6 6"),
+  // Every sheet's big X (components.ts sheet): a bold cross, not a letter.
+  close: line("M6.5 6.5l11 11M17.5 6.5l-11 11"),
   settings: `<path ${O} fill="#9aa7b8" d="M19.4 10.1 22.1 10.3 22.1 13.7 19.4 13.9 18.5 15.9 20.3 17.9 17.9 20.3 15.9 18.5 13.9 19.4 13.7 22.1 10.3 22.1 10.1 19.4 8.1 18.5 6.1 20.3 3.7 17.9 5.5 15.9 4.6 13.9 1.9 13.7 1.9 10.3 4.6 10.1 5.5 8.1 3.7 6.1 6.1 3.7 8.1 5.5 10.1 4.6 10.3 1.9 13.7 1.9 13.9 4.6 15.9 5.5 17.9 3.7 20.3 6.1 18.5 8.1z"/><circle ${O} fill="#2d3b66" cx="12" cy="12" r="3.4"/>`,
   share: `${line("m7 12 10-5.5M7 12l10 5.5", "#dfe7f2")}<circle ${O} fill="#4f8cff" cx="6" cy="12" r="3"/><circle ${O} fill="#3ee07a" cx="18" cy="6" r="3"/><circle ${O} fill="#ffd23f" cx="18" cy="18" r="3"/>`,
   copy: `<rect ${O} fill="#9aa7b8" x="3.5" y="3" width="12" height="14" rx="2"/><rect ${O} fill="#dfe7f2" x="8.5" y="7" width="12" height="14" rx="2"/>`,

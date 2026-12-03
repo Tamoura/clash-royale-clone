@@ -7,14 +7,14 @@
 import * as THREE from "three";
 import type { Side } from "../../game/arena";
 import { ARABIC } from "../theme";
-import { bakeVariant, type Baked } from "./bake";
+import { bakeVariant, forgetBake, hasBake, type Baked } from "./bake";
 import { castLoaded, sources } from "./loader";
 import { joinSwarm } from "./animate";
 import { makeUnit, type KitUnit } from "./unit";
 import { CLASSIC } from "./variants.classic";
 import { GOLDEN } from "./variants.golden";
 import { championKey, championVariant } from "./champion";
-import { loadChampion } from "../../game/customcard";
+import { loadChampion, type ChampionDef } from "../../game/customcard";
 import type { Edition, Variant } from "./types";
 
 export { setCastPalette } from "./bake";
@@ -62,6 +62,30 @@ export function makeKitTroop(cardId: string, team: Side, edition: Edition = curr
   const u = makeUnit(cardId, v, b, sources.get(v.file)!, team, swarm ? `${edition}:${cardId}:${team}` : "", crew);
   joinSwarm(u);
   return u;
+}
+
+/**
+ * The Champion Studio's preview of a design that is not saved yet: the
+ * same variant, bake and unit the battle fields for a saved champion
+ * (championVariant, championKey), on your side. null for a flyer (the
+ * battle keeps the procedural rig for one too) or without the pack.
+ */
+export function makeChampionUnit(def: ChampionDef, edition: Edition = currentEdition()): KitUnit | null {
+  const v = championVariant(def, edition);
+  if (!castLoaded() || !v) return null;
+  const b = bakeVariant(championKey(def, edition), v);
+  return makeUnit("champion", v, b, sources.get(v.file)!, "player", "", false);
+}
+
+/** A design's bake key in an edition, and whether that bake is cached already (the Studio's housekeeping). */
+export function championBake(def: ChampionDef, edition: Edition = currentEdition()): { key: string; baked: boolean } {
+  const key = championKey(def, edition);
+  return { key, baked: hasBake(key) };
+}
+
+/** Drop a bake the Studio made for a look that was never saved. */
+export function forgetChampionBake(key: string): void {
+  forgetBake(key);
 }
 
 /** The translucent deploy preview of a card's character (yours), or null without the pack. */

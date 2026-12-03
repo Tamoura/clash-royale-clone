@@ -15,7 +15,7 @@ describe("icons", () => {
   it("includes the revamp set and all twelve crests", () => {
     const wanted: IconName[] = [
       "elixir", "check", "lock", "back", "settings", "share", "copy", "handshake", "save",
-      "bolt", "wrench", "dice", "heart", "upgrade", "flag", "music", "sfx", "wifi",
+      "bolt", "wrench", "shuffle", "heart", "upgrade", "flag", "music", "sfx", "wifi",
       "crown-filled", "crown-empty", "skull", "wing", "snow", "trophy", "chest", "gem",
       "coin", "play", "pause", "home", "info", "star",
     ];
@@ -45,6 +45,15 @@ describe("icons", () => {
         expect(new Set(attrs).size, `${name}: ${tag}`).toBe(attrs.length);
       }
     }
+  });
+
+  it("has no dice picture: dice look like gambling (round 5)", () => {
+    expect(ICON_NAMES as string[]).not.toContain("dice");
+    for (const name of ICON_NAMES) expect(icon(name), name).not.toMatch(/dice/i);
+  });
+
+  it("has a big X for every sheet", () => {
+    expect(ICON_NAMES).toContain("close");
   });
 
   it("passes the extra class through", () => {

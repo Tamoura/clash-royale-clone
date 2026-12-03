@@ -47,16 +47,18 @@
   text-shadow: var(--cr-outline, 0 2px 0 #1a1030);
 }
 .nc-x {
-  width: 44px;
-  height: 44px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.35);
   color: var(--on-surface, #fff);
-  font-size: 26px; /* art: not text */
   line-height: 1;
   cursor: pointer;
 }
+.nc-x .ui-icon { width: 28px; height: 28px; }
 .nc-lead {
   margin: var(--sp-2) 0 var(--sp-3);
   font-size: var(--fs-sm, 14px);

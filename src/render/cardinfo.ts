@@ -13,6 +13,8 @@ const tr = (en: string, ar: string): string => (ARABIC ? ar : en);
  * costs (fmtNum). English lines keep their plain digits.
  */
 const ar = (n: number): string => formatNum(n, true);
+/** A number for the English line, grouped like every other English number ("3,400 HP"). */
+const en = (n: number): string => formatNum(n, false);
 
 const RARITY_AR: Record<Rarity, string> = {
   common: "شائع",
@@ -55,7 +57,7 @@ export function cardStatLines(id: CardId): string[] {
   if (card.kind === "spell") {
     lines.push(`${tr("Spell", "حيلة")} · ${rarityLabel(card.rarity)}`);
     const bits: string[] = [];
-    if (card.damage > 0) bits.push(tr(`${card.damage} damage`, `${ar(card.damage)} ضرر`));
+    if (card.damage > 0) bits.push(tr(`${en(card.damage)} damage`, `${ar(card.damage)} ضرر`));
     if (card.stunSeconds > 0) {
       bits.push(tr(`${card.stunSeconds}s stun`, `صعق ${ar(card.stunSeconds)}\u00a0ث`));
     }
@@ -64,7 +66,7 @@ export function cardStatLines(id: CardId): string[] {
         tr(`${card.rageSeconds}s boost: faster troops`, `تسريع الوحدات ${ar(card.rageSeconds)}\u00a0ث`),
       );
     }
-    if (card.heal > 0) bits.push(tr(`heals ${card.heal}`, `يشفي ${ar(card.heal)}`));
+    if (card.heal > 0) bits.push(tr(`heals ${en(card.heal)}`, `يشفي ${ar(card.heal)}`));
     if (card.pull > 0) bits.push(tr("drags enemies to its center", "يسحب الأعداء إلى مركزها"));
     if (card.spawnUnit) {
       bits.push(
@@ -86,8 +88,8 @@ export function cardStatLines(id: CardId): string[] {
   lines.push(`${kind}${count} · ${rarityLabel(card.rarity)}`);
   lines.push(
     u.damage > 0
-      ? tr(`${u.maxHp} HP · ${u.damage} damage`, `${ar(u.maxHp)} صحة · ${ar(u.damage)} ضرر`)
-      : tr(`${u.maxHp} HP`, `${ar(u.maxHp)} صحة`),
+      ? tr(`${en(u.maxHp)} HP · ${en(u.damage)} damage`, `${ar(u.maxHp)} صحة · ${ar(u.damage)} ضرر`)
+      : tr(`${en(u.maxHp)} HP`, `${ar(u.maxHp)} صحة`),
   );
   const traits: string[] = [];
   if (card.kind === "troop") {

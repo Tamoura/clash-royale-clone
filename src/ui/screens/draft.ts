@@ -1,6 +1,10 @@
-/** Draft: keep one of three offered cards per round; the bot takes another. */
+/**
+ * Draft: keep one of three offered cards per round; the bot takes another.
+ * After the 8th pick the child sees "Your deck": the eight cards as big
+ * pictures and one Go! button, before the battle starts.
+ */
 import type { AppCtx } from "../../app/ctx";
-import { getCard } from "../../game/cards";
+import { getCard, type CardId } from "../../game/cards";
 import {
   DRAFT_ROUNDS,
   createDraft,
@@ -9,6 +13,7 @@ import {
   type DraftState,
 } from "../../game/draft";
 import { cardDisplayName } from "../../render/cardNames";
+import { button } from "../components";
 import { fmtNum, sparksAr, sparksEn } from "../i18n";
 import { rarityPips } from "../rarityPips";
 import { cardTileCanvas, tileName } from "./common";
@@ -21,10 +26,73 @@ export function openDraft(ctx: AppCtx): void {
   buildDraft(ctx);
 }
 
+/** A big picture card of the drafted deck (not a button: Go! is the one thing to press). */
+function deckCard(ctx: AppCtx, id: CardId): HTMLElement {
+  const card = getCard(id);
+  const t = document.createElement("div");
+  t.className = `v2-tile v2-tile--big v2-tile--static rarity-${card.rarity}`;
+  t.setAttribute("role", "img");
+  t.setAttribute("aria-label", ctx.tr(`${cardDisplayName(id)}, ${sparksEn(card.cost)}`, `${cardDisplayName(id)}، ${sparksAr(card.cost)}`));
+  const art = document.createElement("div");
+  art.className = "v2-tile-art";
+  art.appendChild(cardTileCanvas(id));
+  t.appendChild(art);
+  const cost = document.createElement("span");
+  cost.className = "v2-cost";
+  cost.textContent = fmtNum(card.cost);
+  t.appendChild(cost);
+  t.appendChild(tileName(id));
+  return t;
+}
+
+/** The finished draft: "Your deck" as eight big pictures, then Go! starts the battle. */
+function buildDraftDeck(ctx: AppCtx, d: DraftState): void {
+  const { tr } = ctx;
+  const go = button({
+    variant: "cta",
+    size: "lg",
+    icon: "play",
+    label: tr("Go!", "هيا!"),
+    ariaLabel: tr("Go! Battle with this deck", "هيا! قاتل بهذه التشكيلة"),
+    onClick: () => {
+      if (draftState !== d) return; // one battle per draft, however fast the taps
+      draftState = null;
+      ctx.startDraft(d.picks, d.botPicks);
+    },
+  });
+  go.classList.add("v2-draft-go");
+  const footer = document.createElement("div");
+  footer.appendChild(go);
+  // The screen's own title says "Your deck", so the eight cards get the room
+  // (on a 320 x 640 phone all eight fit above Go! in Classic).
+  mountSubscreen(ctx, {
+    id: "draft",
+    title: tr("Your deck", "تشكيلتك"),
+    footer,
+    build: (body) => {
+      const s = document.createElement("section");
+      s.className = "v2-section v2-draft-deck";
+      const hint = document.createElement("p");
+      hint.className = "v2-hint";
+      hint.textContent = tr("These eight cards fight for you.", "هذه البطاقات الثماني تقاتل معك.");
+      s.appendChild(hint);
+      const g = document.createElement("div");
+      g.className = "v2-grid v2-draft-deck__grid";
+      for (const id of d.picks) g.appendChild(deckCard(ctx, id));
+      s.appendChild(g);
+      body.appendChild(s);
+    },
+  });
+}
+
 function buildDraft(ctx: AppCtx): void {
   const { tr } = ctx;
   const d = draftState;
   if (!d) return;
+  if (isDraftComplete(d)) {
+    buildDraftDeck(ctx, d);
+    return;
+  }
   const round = d.picks.length + 1;
   mountSubscreen(ctx, {
     id: "draft",
@@ -73,12 +141,8 @@ function buildDraft(ctx: AppCtx): void {
           const next = pickDraftCard(d, id);
           if (!next) return;
           draftState = next;
-          if (isDraftComplete(next)) {
-            draftState = null;
-            ctx.startDraft(next.picks, next.botPicks);
-          } else {
-            buildDraft(ctx);
-          }
+          // The last pick shows the finished deck first (buildDraftDeck).
+          buildDraft(ctx);
         });
         row.appendChild(btn);
       }

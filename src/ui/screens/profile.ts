@@ -6,8 +6,8 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
-import { DECK } from "../../game/cards";
 import { ACHIEVEMENTS, achievementProgress, claimAchievement, isEarned, saveAchievements } from "../../meta/achievements";
+import { cardTotals } from "../../meta/collection";
 import { button, rewardBurst } from "../components";
 import { ARABIC } from "../../render3d/theme";
 import { fmtNum, tr } from "../i18n";
@@ -111,6 +111,8 @@ function playerCard(ctx: AppCtx): HTMLElement {
   card.appendChild(top);
 
   const best = Math.max(meta.season.best, meta.profile.trophies, ...meta.season.history.map((h) => h.best));
+  // The same total as the Cards tab (meta/collection.ts cardTotals).
+  const cards = cardTotals(meta.profile.owned);
   const stats = document.createElement("div");
   stats.className = "v2-stats";
   stats.append(
@@ -118,7 +120,7 @@ function playerCard(ctx: AppCtx): HTMLElement {
     stat("star", fmtNum(best), tr("Best season", "أفضل موسم")),
     stat("crown-filled", fmtNum(meta.achievements.counters.wins), tr("Wins", "انتصارات")),
     stat("skull", fmtNum(loadLosses()), tr("Losses", "هزائم")),
-    stat("cards", countFraction(meta.profile.owned.length, DECK.length, ARABIC), tr("Cards found", "بطاقات مكتشفة")),
+    stat("cards", countFraction(cards.found, cards.total, ARABIC), tr("Cards found", "بطاقات مكتشفة")),
     stat("chest", fmtNum(meta.achievements.counters.chests), tr("Chests opened", "صناديق مفتوحة")),
   );
   card.appendChild(stats);

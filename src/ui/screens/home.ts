@@ -21,7 +21,6 @@ import { dateKey } from "../../game/daily";
 import { trophyProgress } from "../../meta/arenas";
 import { addShards } from "../../meta/collection";
 import { SHARD_GOLD_PRICE, shardGoldPrice, spendGold, upgradeCost } from "../../meta/economy";
-import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { claimQuest, isComplete, loadQuests, questDef, saveQuests } from "../../meta/quests";
 import { type Feature } from "../../meta/unlocks";
 import { isDailyDone } from "../../match/rewards";
@@ -33,7 +32,7 @@ import { countAr, fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { HAND_SVG } from "../tutorialOverlay";
-import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow } from "./battleSetup";
+import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
 import { CONFIRM_GOLD, cardProgress, openCardInfo } from "./cardInfo";
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
@@ -227,19 +226,8 @@ function drawWindow(ctx: AppCtx, win: HTMLElement, full: boolean): void {
 
 // ---- Battle tab ---------------------------------------------------------------------
 
-/** One tap: the saved deck and setup straight into a bot match. */
-function startBattle(ctx: AppCtx): void {
-  const { meta } = ctx;
-  if (!isOwnedDeck(meta.playerDeck, ownedSet(meta.profile.owned))) {
-    // The saved deck is not playable (e.g. a card was deleted): fix it first.
-    ctx.openDeckPicker({ mode: "battle" });
-    return;
-  }
-  enforceUnlocks(ctx);
-  sfx(ctx, "uiTap");
-  ctx.closeDeckPicker();
-  ctx.startLadder();
-}
+/** One tap: the saved deck and setup straight into a bot match (battleSetup.ts startSetupBattle). */
+const startBattle = startSetupBattle;
 
 function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const { tr } = ctx;
@@ -464,7 +452,7 @@ export function avgCostChip(ctx: AppCtx, deck: readonly CardId[]): HTMLElement {
   chip.setAttribute("role", "img");
   chip.setAttribute(
     "aria-label",
-    tr(`Average cost ${avg} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
+    tr(`Average cost ${fmtNum(avg)} sparks: ${PACE_WORD[pace][0].toLowerCase()} deck`, `متوسط الكلفة ${fmtNum(avg)} شرارة: تشكيلة ${PACE_WORD[pace][1]}`),
   );
   return chip;
 }
@@ -508,7 +496,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   const hint = document.createElement("p");
   hint.className = "v2-hint";
   hint.textContent = tr(
-    `Short on shards? Craft them for ${SHARD_GOLD_PRICE} gold each, ${shardGoldPrice("legendary")} for a Legendary.`,
+    `Short on shards? Craft them for ${fmtNum(SHARD_GOLD_PRICE)} gold each, ${fmtNum(shardGoldPrice("legendary"))} for a Legendary.`,
     `تنقصك شظايا؟ اصنعها مقابل ${fmtNum(SHARD_GOLD_PRICE)} ذهب لكل واحدة، و${fmtNum(shardGoldPrice("legendary"))} للأسطورية.`,
   );
   s.el.appendChild(hint);
@@ -546,7 +534,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
     buy.type = "button";
     buy.className = "v2-buy";
     buy.innerHTML = `${icon("coin")}<span>${fmtNum(o.price)}</span>`;
-    buy.setAttribute("aria-label", tr(`Craft ${o.missing} shards for ${o.price} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
+    buy.setAttribute("aria-label", tr(`Craft ${fmtNum(o.missing)} shards for ${fmtNum(o.price)} gold`, `اصنع ${countAr(o.missing, "shard", "acc")} مقابل ${fmtNum(o.price)} ذهب`));
     buy.disabled = meta.profile.gold < o.price;
     buy.addEventListener("click", async () => {
       if (o.price >= CONFIRM_GOLD) {
@@ -577,7 +565,7 @@ function shopTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): void {
   chests.className = "v2-feature-card v2-feature-card--chests";
   chests.innerHTML = `<span class="v2-feature-icon">${icon("chest")}</span><span class="v2-feature-text"><b></b><small></small></span>${icon("back", "v2-chev")}`;
   chests.querySelector("b")!.textContent = tr("Chest room", "غرفة الصناديق");
-  chests.querySelector("small")!.textContent = tr("Win ladder battles to earn chests", "انتصر في معارك السلّم لتربح الصناديق");
+  chests.querySelector("small")!.textContent = tr("Win trophy battles to earn chests", "انتصر في معارك الكؤوس لتربح الصناديق");
   chests.addEventListener("click", () => {
     sfx(ctx, "uiTap");
     ctx.openChests();
@@ -644,7 +632,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "challenges",
       icon: "puzzle",
       title: tr("Challenges", "التحديات"),
-      sub: tr("Puzzles with first-clear gold", "ألغاز بذهب لأول إنجاز"),
+      sub: tr("Puzzles with a first win bonus", "ألغاز ومكافأة أول فوز"),
       feature: "challenges",
       onTap: () => ctx.openChallenges(),
     }),
@@ -670,7 +658,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   grid.appendChild(
     eventTile(ctx, {
       key: "draft",
-      icon: "dice",
+      icon: "cards",
       title: tr("Draft", "الانتقاء"),
       sub: tr("Pick a deck card by card", "اختر تشكيلتك بطاقة بطاقة"),
       feature: "draft",
@@ -683,7 +671,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "replay",
       icon: "tv",
       title: tr("Last battle", "آخر معركة"),
-      sub: hasReplay ? tr("Watch your last ladder match", "شاهد آخر مباراة سلّم") : tr("Play a ladder battle to record one", "العب معركة سلّم لتسجيلها"),
+      sub: hasReplay ? tr("Watch your last trophy battle", "شاهد آخر معركة كؤوس") : tr("Play a trophy battle to record one", "العب معركة كؤوس لتسجيلها"),
       disabled: !hasReplay,
       onTap: () => {
         ctx.closeDeckPicker();

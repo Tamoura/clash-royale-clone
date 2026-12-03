@@ -52,7 +52,7 @@ export function closeBattleMenu(): void {
 /** The confirm-dialog text for a forfeit that costs `n` trophies (0 = none). */
 export function forfeitQuestion(n: number): string {
   return n > 0
-    ? tr(`Leave battle? Counts as a loss (−${n} trophies)`, `مغادرة المعركة؟ تُحسب خسارة (−${fmtNum(n)} ${nounAfterAr(n, "trophy")})`)
+    ? tr(`Leave battle? Counts as a loss (−${fmtNum(n)} trophies)`, `مغادرة المعركة؟ تُحسب خسارة (−${fmtNum(n)} ${nounAfterAr(n, "trophy")})`)
     : tr("Leave battle? Counts as a loss.", "مغادرة المعركة؟ تُحسب خسارة.");
 }
 

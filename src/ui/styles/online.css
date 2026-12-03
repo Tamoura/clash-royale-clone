@@ -449,41 +449,39 @@
   display: none !important;
 }
 
-/* RTT pip, under the top bar at the inline start */
+/* RTT pip, under the top bar at the inline start: 1 to 3 signal bars
+   (onlineOverlay.ts connectionBars), never milliseconds. */
 .oo-pip {
   position: absolute;
   top: calc(var(--oo-top, 64px) + var(--sp-1));
   inset-inline-start: var(--sp-2);
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px var(--sp-2);
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+  padding: 4px var(--sp-2);
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--surface-0) 78%, transparent);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  color: var(--on-surface-dim);
-  font-variant-numeric: tabular-nums;
 }
 /* Wide battles: under the left panel (src/ui/styles/hud.css). */
 :root[data-layout="wide"] .oo-pip {
   inset-inline-start: var(--hug);
 }
-.oo-pip__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 6px var(--success);
+/* Signal bars grow left to right in both editions, like a phone's. */
+.oo-pip { direction: ltr; }
+.oo-pip__bar {
+  width: 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
 }
-.oo-pip[data-q="ok"] .oo-pip__dot {
-  background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
-}
-.oo-pip[data-q="bad"] .oo-pip__dot {
-  background: var(--danger);
-  box-shadow: 0 0 6px var(--danger);
-}
+.oo-pip__bar:nth-child(1) { height: 6px; }
+.oo-pip__bar:nth-child(2) { height: 11px; }
+.oo-pip__bar:nth-child(3) { height: 16px; }
+.oo-pip__bar.is-on { background: var(--success); }
+.oo-pip[data-q="ok"] .oo-pip__bar.is-on { background: var(--accent); }
+.oo-pip[data-q="bad"] .oo-pip__bar.is-on { background: var(--danger); }
+/* No link at all: the empty bars get a red rim. */
+.oo-pip[data-bars="0"] .oo-pip__bar { box-shadow: inset 0 0 0 1px var(--danger); }
 
 .oo-scrim {
   position: absolute;

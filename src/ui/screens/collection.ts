@@ -9,6 +9,7 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { DECK, getCard, type CardId } from "../../game/cards";
+import { cardTotals } from "../../meta/collection";
 import { cardDisplayName } from "../../render/cardNames";
 import { cardPortrait } from "../../render3d/cardportraits";
 import { countAr, fmtNum } from "../i18n";
@@ -98,7 +99,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
       state === "max"
         ? tr(`${name}, max level`, `${name}، أعلى مستوى`)
         : tr(
-            `${name}, level ${p.level}, ${p.shards} of ${p.need} shards${state === "ready" ? ", ready to upgrade" : ""}`,
+            `${name}, level ${fmtNum(p.level)}, ${fmtNum(p.shards)} of ${fmtNum(p.need ?? 0)} shards${state === "ready" ? ", ready to upgrade" : ""}`,
             `${name}، المستوى ${fmtNum(p.level)}، ${fmtNum(p.shards)} من ${fmtNum(p.need ?? 0)} شظايا${state === "ready" ? "، جاهزة للترقية" : ""}`,
           ),
     );
@@ -122,7 +123,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     art.appendChild(lock);
     const goal = findable
       ? tr("It can drop from chests now.", "قد تظهر في الصناديق الآن.")
-      : tr(`Unlocks at ${where.trophies} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
+      : tr(`Unlocks at ${fmtNum(where.trophies)} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
     b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
   }
   b.addEventListener("click", onTap);
@@ -140,7 +141,9 @@ export function buildCollectionGroups(ctx: AppCtx, host: HTMLElement, redraw: ()
 
   const count = document.createElement("span");
   count.className = "v2-count";
-  count.textContent = `${fmtNum(found.length)} / ${fmtNum(found.length + locked.length)}`;
+  // The same total as Profile's "Cards found" (meta/collection.ts cardTotals).
+  const totals = cardTotals(meta.profile.owned);
+  count.textContent = `${fmtNum(totals.found)} / ${fmtNum(totals.total)}`;
   const f = section(tr("Found", "مكتشفة"), count);
   f.el.classList.add("v2-found");
   const fg = document.createElement("div");

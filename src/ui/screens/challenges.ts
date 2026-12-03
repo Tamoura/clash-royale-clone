@@ -1,6 +1,6 @@
 /**
  * Challenges: hand-made "keep your towers standing" puzzles with
- * first-clear gold. Easiest first (by stars); each row shows its goal as a
+ * a first win bonus. Easiest first (by stars); each row shows its goal as a
  * picture (three shields and a clock: 0:45), a one-line blurb, its stars
  * and a check once cleared. Above them, the
  * card trials: one battle per new card with its portrait, playable while
@@ -107,7 +107,7 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   const chips = document.createElement("div");
   chips.className = "v2-challenge-chips";
   chips.appendChild(goalBadge(ctx, ch));
-  if (cleared) chips.appendChild(chip("is-cleared", "check", tr("Cleared", "أُنجز")));
+  if (cleared) chips.appendChild(chip("is-cleared", "check", tr("Won", "فزت")));
   if (ch.trial) {
     const lock = lockInfo(ch.trial, new Set(ctx.meta.profile.owned), ctx.meta.profile.trophies, tr);
     if (lock) chips.appendChild(chip(lock.findable ? "is-findable" : "is-locked", lock.findable ? "chest" : "lock", lock.text));
@@ -123,7 +123,7 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
     label: cleared ? tr("Replay", "أعد اللعب") : tr(`Play · +${fmtNum(ch.goldReward)} gold`, `العب (+${fmtNum(ch.goldReward)} ذهب)`),
     ariaLabel: cleared
       ? tr(`Replay challenge ${nameEn}`, `أعد تحدي ${nameAr}`)
-      : tr(`Play challenge ${nameEn} for ${ch.goldReward} gold`, `العب تحدي ${nameAr} مقابل ${fmtNum(ch.goldReward)} ذهب`),
+      : tr(`Play challenge ${nameEn} for ${fmtNum(ch.goldReward)} gold`, `العب تحدي ${nameAr} مقابل ${fmtNum(ch.goldReward)} ذهب`),
     onClick: () => ctx.startChallenge(ch),
   });
   play.classList.add("challenge-play");
