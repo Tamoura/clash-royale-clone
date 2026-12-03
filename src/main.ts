@@ -149,6 +149,7 @@ import { endedOnClock } from "./ui/phaseCalls";
 import { installLayout } from "./ui/layoutWire";
 import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
+import { profileSync } from "./meta/profileSync";
 import { trophyLossAt } from "./meta/economy";
 import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
@@ -368,9 +369,19 @@ if (seasonRoll.rolled) {
   window.setTimeout(() => toast(line, "success", SEASON_TOAST_MS), 1200);
 }
 
+// Every profile save goes through this: when another open tab of the game
+// saved in between, this tab's changes go on top of what it stored, so
+// neither tab writes over what the other one earned (meta/profileSync.ts).
+const profileWriter = profileSync(localStorage);
+
 function persistProfile(): void {
-  meta.profile = { ...meta.profile, deck: meta.playerDeck, levels: meta.cardLevels };
-  saveProfile(localStorage, meta.profile);
+  const mine = { ...meta.profile, deck: meta.playerDeck, levels: meta.cardLevels };
+  const written = profileWriter.write(mine);
+  meta.profile = written;
+  if (written !== mine) {
+    meta.cardLevels = written.levels;
+    meta.playerDeck = written.deck;
+  }
   refreshMetaChips();
   applyTowerFlair();
 }
