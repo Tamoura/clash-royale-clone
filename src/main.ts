@@ -1068,6 +1068,12 @@ function ladderMatch(): boolean {
   return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox();
 }
 
+/** The match being played was given up from the battle menu (cleared at every start). */
+let forfeited = false;
+on("matchStart", () => {
+  forfeited = false;
+});
+
 /**
  * Forfeit from the battle menu: the match ends now as a loss. Solo matches
  * settle through the normal finish path (a ladder forfeit costs trophies);
@@ -1082,6 +1088,7 @@ function forfeitMatch(): void {
   const winner: Side = localSide() === "player" ? "enemy" : "player";
   const result = { winner, playerCrowns: battle.player.crowns, enemyCrowns: battle.enemy.crowns };
   recording = null; // a forfeited match is not worth a replay
+  forfeited = true; // the loss pays no Good try bonus (meta/gifts.ts matchGift)
   setPhase("playing");
   battle.result = result;
   battle.events.push({ type: "finish", winner });
@@ -1205,7 +1212,7 @@ on("screen", (s) => {
 async function settleLeftMatch(): Promise<void> {
   const left = await takeLeftMatchUnlessLive(defaultKV(), Date.now(), liveMatch.live);
   if (!left) return;
-  const delta = applyMatchResult(ctx, "enemy");
+  const delta = applyMatchResult(ctx, "enemy", false); // left, not played to its end: no Good try bonus
   hud.setReward(null); // the summary belongs to no result screen
   leftNotice = { delta };
   if (screenNow === "home") openHome(); // show the notice and the new trophy count
@@ -1635,6 +1642,7 @@ function finishMatch(winner: Side | "draw"): void {
     battle,
     mySide,
     cardsPlayed: battleCardsPlayed,
+    forfeit: forfeited,
   });
   if (settled.recorded) battleCardsPlayed = 0;
   // Manners: a thumbs-up when you win, a friendly wave otherwise; never gloating.

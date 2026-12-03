@@ -137,6 +137,13 @@ describe("gifts: what a match pays", () => {
     expect(nextDay.state.shelf).toHaveLength(3);
   });
 
+  it("a match given up or left by a reload pays no Good try bonus (it cannot be collected by leaving)", () => {
+    const r = matchGift(freshGifts(), false, "2026-12-03", P, false);
+    expect(r).toEqual({ state: freshGifts(), gift: null, bonusGold: 0 });
+    // A win is a win, however it ended.
+    expect(matchGift(freshGifts(), true, "2026-12-03", P, false).gift).not.toBeNull();
+  });
+
   it("every loss (or draw) pays the same small fixed reward, never a chance of one", () => {
     expect(LOSS_BONUS_GOLD).toBe(20);
     for (let i = 0; i < 5; i++) {

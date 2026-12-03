@@ -90,9 +90,10 @@ export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeCh
 /**
  * Ladder result: trophies, gold, the win's gift (on the shelf, its contents
  * decided now; the result screen offers to open it) or a loss's fixed
- * reward, and the season best. Returns the trophy delta.
+ * reward, and the season best. Returns the trophy delta. `played` false (a
+ * forfeit, or a match left by a reload): no Good try bonus (gifts.ts matchGift).
  */
-export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw"): number {
+export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw", played = true): number {
   const { meta, hud, tr } = ctx;
   const arenaBefore = arenaIndexAt(meta.profile.trophies);
   const { profile: next, summary } = applyMetaMatchResult(
@@ -105,11 +106,13 @@ export function applyMatchResult(ctx: AppCtx, winner: "player" | "enemy" | "draw
   }
   // The gift is decided with this match's trophies counted: a win that
   // opens a new arena can already bring that arena's first card.
-  const earned = matchGift(loadGifts(), winner === "player", dateKey(new Date()), {
-    trophies: next.trophies,
-    owned: meta.profile.owned,
-    deck: meta.playerDeck,
-  });
+  const earned = matchGift(
+    loadGifts(),
+    winner === "player",
+    dateKey(new Date()),
+    { trophies: next.trophies, owned: meta.profile.owned, deck: meta.playerDeck },
+    played,
+  );
   if (earned.gift) saveGifts(earned.state);
   meta.profile = { ...next, gold: next.gold + earned.bonusGold };
   meta.cardLevels = meta.profile.levels;
@@ -198,6 +201,8 @@ export interface SettleInput {
   mySide: Side;
   /** Cards the local player put down this match (quest progress). */
   cardsPlayed: number;
+  /** Given up from the battle menu: a loss with no Good try bonus. */
+  forfeit?: boolean;
 }
 
 export interface Settlement {
@@ -244,7 +249,7 @@ export function settleMatch(ctx: AppCtx, m: SettleInput): Settlement {
   const ladder = solo && m.kind === "ladder" && !m.sandbox && !m.replaying;
   let trophyDelta = 0;
   if (ladder) {
-    trophyDelta = applyMatchResult(ctx, m.winner);
+    trophyDelta = applyMatchResult(ctx, m.winner, !m.forfeit);
     if (m.winner === "player") {
       streak = { wins: streak.wins + 1, losses: 0 };
       if (m.championBotMatch) {

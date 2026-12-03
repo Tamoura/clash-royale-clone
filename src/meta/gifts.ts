@@ -333,15 +333,19 @@ export const LOSS_BONUS_GOLD = 20;
 /**
  * The gift (or the fixed reward) a ladder match pays. A win makes a gift;
  * the first win of the day makes a big one (it never expires: it simply
- * waits on the shelf like any other). A loss or a draw pays LOSS_BONUS_GOLD.
+ * waits on the shelf like any other). A loss or a draw that was played to
+ * its end pays LOSS_BONUS_GOLD; a match given up from the battle menu or
+ * left by a reload (`played` false) pays only the usual loss gold, so the
+ * Good try bonus cannot be collected by leaving battle after battle.
  */
 export function matchGift(
   state: GiftState,
   won: boolean,
   today: string,
   p: GiftProfile,
+  played = true,
 ): { state: GiftState; gift: Gift | null; bonusGold: number } {
-  if (!won) return { state, gift: null, bonusGold: LOSS_BONUS_GOLD };
+  if (!won) return { state, gift: null, bonusGold: played ? LOSS_BONUS_GOLD : 0 };
   const firstToday = state.firstWin !== today;
   const res = earnGift(state, firstToday ? "big" : "small", firstToday ? "first-win" : "win", p);
   return { state: { ...res.state, firstWin: today }, gift: res.gift, bonusGold: 0 };
