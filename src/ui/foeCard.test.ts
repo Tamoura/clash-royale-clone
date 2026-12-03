@@ -13,7 +13,10 @@ import { stateChecksum } from "../net/checksum";
 import { tick } from "../game/sim";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
 
-vi.mock("./cardFrame", () => ({ makeCardCanvas: (id: string) => Object.assign(document.createElement("canvas"), { dataset: { card: id } }) }));
+vi.mock("./cardFrame", () => ({
+  makeCardCanvas: (id: string, o: { pips?: boolean } = {}) =>
+    Object.assign(document.createElement("canvas"), { dataset: { card: id, pips: o.pips ? "yes" : "no" } }),
+}));
 
 type Listener = (e: FakeEvent) => void;
 type FoeCard = typeof import("./foeCard");
@@ -119,6 +122,23 @@ describe("a new enemy pauses a solo battle for its picture card", () => {
     expect(card()).toBeNull();
     expect(hooks.simHeld()).toBe(false);
     expect(fc.foeHelpPausing()).toBe(false);
+  });
+
+  it("the enemy's picture wears its rarity gems; the small Beat it with chip does not, like the Next card", () => {
+    const b = createBattle();
+    b.time = 10;
+    rig();
+    start(b);
+    enemyPlays(b, "giant");
+    frame(b);
+    const c = card()!;
+    const pic = c.querySelector(".fc-pic canvas") as unknown as FakeElement;
+    expect(pic.dataset.card).toBe("giant");
+    expect(pic.dataset.pips).toBe("yes");
+    const chip = c.querySelector(".fc-counter canvas") as unknown as FakeElement;
+    expect(chip.dataset.card).toBe("mini-pekka");
+    expect(chip.dataset.pips).toBe("no");
+    okButton().click();
   });
 
   it("no counter owned: a kind line instead", () => {

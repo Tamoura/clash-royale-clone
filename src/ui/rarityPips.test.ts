@@ -100,8 +100,9 @@ describe("the gems", () => {
   });
 
   it("are big enough to count where the picture is shown small", () => {
-    // [canvas size, its size on screen]: chest summary, card info refs, pass picker, reveal.
-    for (const [canvas, shown] of [[96, 64], [64, 44], [112, 96], [200, 156]]) {
+    // [canvas size, its size on screen]: chest summary, card info refs, pass picker, reveal,
+    // and the battle help card's enemy picture (60 px, 48 px on a narrow phone).
+    for (const [canvas, shown] of [[96, 64], [64, 44], [112, 96], [200, 156], [64, 60], [64, 48]]) {
       const gemOnScreen = gemShare(canvas) * shown;
       expect(gemOnScreen, `${canvas} shown at ${shown}`).toBeGreaterThanOrEqual(5.5);
     }

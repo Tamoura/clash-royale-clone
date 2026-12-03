@@ -44,6 +44,9 @@ describe("every card picture has its gems", () => {
         if (/function (cardTileCanvas|cardSilhouette)\b/.test(line)) return;
         // Inside cardSilhouette (spells' dimmed art): its tile adds the gems.
         if (file.endsWith("/collection.ts") && /const c = cardTileCanvas\(id\);/.test(line)) return;
+        // The battle help card's 32 px "Beat it with" chip: too small to count gems, like
+        // the hand's Next card (the enemy's own picture on that card has them; foeCard.test.ts).
+        if (file.endsWith("/foeCard.ts") && /makeCardCanvas\(o\.counter, /.test(line)) return;
         calls.push(`${file}:${i + 1}`);
         const painted = /pips: true|cardTileCanvas\([^)]*, true\)/.test(line);
         const near = lines.slice(i, i + 4).join("\n");
@@ -55,7 +58,7 @@ describe("every card picture has its gems", () => {
     }
     // The scan saw the tiles it guards (collection, deck builder, card info, chest, battle hand...).
     expect(calls.length).toBeGreaterThanOrEqual(15);
-    for (const f of ["collection.ts", "deckPicker.ts", "draft.ts", "cardInfo.ts", "chestReveal.ts", "pass.ts", "deckSwap.ts", "home.ts", "challenges.ts", "newCards.ts", "rewards.ts"]) {
+    for (const f of ["collection.ts", "deckPicker.ts", "draft.ts", "cardInfo.ts", "chestReveal.ts", "pass.ts", "deckSwap.ts", "home.ts", "challenges.ts", "newCards.ts", "rewards.ts", "foeCard.ts"]) {
       expect(calls.some((c) => c.includes(`/${f}:`)), f).toBe(true);
     }
   });

@@ -111,7 +111,8 @@ export function buildFoeCard(o: { kind: "new" | "hold" | "king"; foe: CardId | n
     pic.innerHTML = icon("crown");
     pic.classList.add("is-king");
   } else {
-    pic.appendChild(makeCardCanvas(o.foe, { style: "hud", size: 64 }));
+    // The enemy's rarity gems, as on every card picture (rarityPips.ts).
+    pic.appendChild(makeCardCanvas(o.foe, { style: "hud", size: 64, pips: true }));
   }
   const words = o.foe ? foeCardWords(o.kind === "new", o.counter) : null;
   if (words?.badge) {
@@ -142,6 +143,8 @@ export function buildFoeCard(o: { kind: "new" | "hold" | "king"; foe: CardId | n
       const c = document.createElement("span");
       c.className = "fc-counter";
       c.dataset.card = o.counter;
+      // A 32 px chip inside the line: no gems, like the hand's Next card
+      // (too small to count them; the child's own card in the hand has them).
       c.appendChild(makeCardCanvas(o.counter, { style: "hud", size: 40 }));
       const n = document.createElement("b");
       n.textContent = cardDisplayName(o.counter);
