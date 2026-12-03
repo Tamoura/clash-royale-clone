@@ -922,7 +922,9 @@ describe("creature specifics (art bible 7)", () => {
 });
 
 describe("card buildings (art bible 7)", () => {
-  const SLOTS: Record<string, string> = { cannon: "pennant", tombstone: "wreath", "elixir-collector": "rim-band" };
+  // The Tombstone is a camp in both editions (the Classic Bone Camp, the
+  // Golden Age المعسكر), flying the team pennant: never a grave.
+  const SLOTS: Record<string, string> = { cannon: "pennant", tombstone: "pennant", "elixir-collector": "rim-band" };
   for (const edition of ["classic", "islamic"] as const) {
     it(`build, wear one team slot and bake light (${edition})`, async () => {
       vi.resetModules();
@@ -935,9 +937,7 @@ describe("card buildings (art bible 7)", () => {
             const rig = m.buildBuildingRig(id, side)!;
             expect(rig, id).not.toBeNull();
             const { slots, parents } = teamSlots(rig.group);
-            // The Golden Age shows the Tombstone as a camp tent flying the team pennant.
-            const want = id !== "tombstone" ? [SLOTS[id]] : edition === "classic" ? ["wreath", "unnamed"] : ["pennant"];
-            expect([...slots], id).toEqual(want);
+            expect([...slots], id).toEqual([SLOTS[id]]);
             expect(parents.size, id).toBe(1);
             expect(rig.barY).toBeGreaterThan(rig.height);
             const stats = bakeRig(rig, `${id}:${side}:${edition === "classic" ? "normal" : "arabic"}:default`);
@@ -953,11 +953,24 @@ describe("card buildings (art bible 7)", () => {
           }
         }
         expect(m.buildBuildingRig("knight")).toBeNull();
-        // The Golden Age camp is never a grave: no skull, bones or soul-light.
+        // The camp is never a grave, in either edition: no headstone, skull,
+        // bones, wreath or green soul-light. Each edition has its own camp.
         const names = new Set<string>();
-        m.buildBuildingRig("tombstone", "player")!.group.traverse((o) => names.add(o.name));
-        expect(names.has("soul-light"), edition).toBe(edition === "classic");
+        const glows: THREE.Color[] = [];
+        m.buildBuildingRig("tombstone", "player")!.group.traverse((o) => {
+          names.add(o.name);
+          if (typeof o.userData.part === "string") names.add(o.userData.part as string);
+          const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
+          if ((o as THREE.Mesh).isMesh && mat?.type === "MeshBasicMaterial") glows.push((mat as THREE.MeshBasicMaterial).color);
+        });
+        for (const grave of ["soul-light", "skull", "bone", "headstone", "wreath"]) expect(names.has(grave), `${edition}: ${grave}`).toBe(false);
+        expect(names.has("campfire"), edition).toBe(edition === "classic");
+        expect(names.has("rally-drum"), edition).toBe(edition === "classic");
+        expect(names.has("camp-door"), edition).toBe(edition === "classic");
         expect(names.has("lantern"), edition).toBe(edition !== "classic");
+        // Its one light is warm (a campfire or a lantern), never a green glow.
+        expect(glows.length, edition).toBe(1);
+        for (const c of glows) expect(c.r, edition).toBeGreaterThan(c.g);
       } finally {
         vi.doUnmock("./theme");
         vi.resetModules();
