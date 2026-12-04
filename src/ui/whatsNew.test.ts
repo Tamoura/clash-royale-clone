@@ -115,23 +115,93 @@ describe("What's new", () => {
     expect(sheet()).toBeNull();
   });
 
-  it("in the Golden Age: the same news in Arabic, without the Classic camp's new name", async () => {
-    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic" });
-    visit();
-    const s = sheet()!;
+  it("in the Golden Age: round 6's news in Arabic, without the Classic camp's new name", async () => {
+    // Round 7 is now the newest in the Golden Age, so round 6's sheet is built
+    // directly here (a Golden child who missed both sees round 7's).
+    const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic" });
+    const r6 = wn.NEWS.find((u) => u.id === "2026-12-tabs-and-gifts")!;
+    const tr = (await import("./i18n")).tr;
+    const s = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news: r6 }, () => {}).root as unknown as FakeElement;
     expect(s.querySelector(".wn-title")!.textContent).toBe("ما الجديد");
     expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(["tabs", "gift", "grow", "sparks", "party", "wardrobe"]);
-    expect(wn.newsItemsFor(wn.latestNews()!, true).some((i) => i.pic === "camp")).toBe(false);
-    expect(wn.newsItemsFor(wn.latestNews()!, false).some((i) => i.pic === "camp")).toBe(true);
+    expect(wn.newsItemsFor(r6, true).some((i) => i.pic === "camp")).toBe(false);
+    expect(wn.newsItemsFor(r6, false).some((i) => i.pic === "camp")).toBe(true);
     const text = textOf(s);
     for (const w of ["ذهب فقط، بلا متجر", "لم تخسر شيئًا.", "لون جديد للشرارات", "أنماط المرح في الرحلة", "خزانة الأبراج في قسم أنا"]) expect(text).toContain(w);
     expect(text).not.toMatch(/[A-Za-z]/);
   });
 
+  it("round 7 in the Golden Age: the courts' colours and the Numbers choice, then two small tiles", async () => {
+    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic", "cr-clone-news-seen": "2026-12-tabs-and-gifts" });
+    visit();
+    const s = sheet()!;
+    expect(s.querySelector(".wn-title")!.textContent).toBe("ما الجديد");
+    expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(["courts", "digits"]);
+    expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic)).toEqual(["heads", "animals"]);
+    const item = (pic: string): FakeElement => s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === pic)!;
+    // Three courts, each in its own colour from the arena looks, each with your team's circle.
+    const courts = item("courts").querySelectorAll(".wn-court");
+    expect(courts.map((c) => c.dataset.court)).toEqual(["courtyard", "oasis", "dunes"]);
+    const looks = (await import("../render3d/arenaLooks")).ISLAMIC_LOOKS;
+    expect(courts.map((c) => c.style.background)).toEqual(["courtyard", "oasis", "dunes"].map((id) => looks[id].islamic!.plaster));
+    expect(new Set(courts.map((c) => c.style.background)).size).toBe(3);
+    for (const c of courts) expect(c.querySelector(".wn-court__disc")).not.toBeNull();
+    // Both choices, each in the digits it picks, whatever is picked now.
+    expect(item("digits").querySelector(".wn-digits")!.children.map((c) => c.textContent)).toEqual(["١٢٣", "123"]);
+    expect(item("animals").querySelector(".wn-pic--animals")!.innerHTML).toContain("code-animal");
+    const text = textOf(s);
+    for (const w of ["ساحات بألوان جديدة", "لكل ساحة لونها الخاص.", "الأرقام كما تحب", "اخترها من الإعدادات.", "لون فريقك على الرؤوس", "حيوانات في رموز المباريات"]) {
+      expect(text).toContain(w);
+    }
+    expect(text).not.toMatch(/[A-Za-z]/);
+    (s.querySelector(".wn-done") as FakeElement).click();
+    expect(store.data[wn.NEWS_SEEN_KEY]).toBe("2026-12-golden-colours-and-numbers");
+    // Under 123 the picture still shows both choices, each in its own digits,
+    // and the team colour follows the colour-blind pair when it is picked.
+    const prefs = await import("./prefs");
+    prefs.setPrefs({ digits: "western", teamPalette: "cb" });
+    const tr = (await import("./i18n")).tr;
+    const again = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news: wn.NEWS[wn.NEWS.length - 1] }, () => {}).root as unknown as FakeElement;
+    const chips = again.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "digits")!.querySelector(".wn-digits")!.children;
+    expect(chips.map((c) => c.textContent)).toEqual(["١٢٣", "123"]);
+    expect(again.style["--wn-team"]).toBe("var(--team-player-cb)");
+  });
+
+  it("round 7 is the Golden Age's only: Classic keeps round 6 as its newest and shows nothing more", async () => {
+    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-news-seen": "2026-12-tabs-and-gifts" });
+    expect(wn.latestNews(wn.NEWS, false)!.id).toBe("2026-12-tabs-and-gifts");
+    expect(wn.latestNews(wn.NEWS, true)!.id).toBe("2026-12-golden-colours-and-numbers");
+    expect(wn.newsItemsFor(wn.latestNews(wn.NEWS, true)!, false)).toEqual([]);
+    visit();
+    expect(sheet()).toBeNull();
+  });
+
+  it("a newer update seen in one edition counts as seen in the other, so an older one never comes back", () => {
+    const news = [
+      { id: "a", items: [{ pic: "gift", title: ["A", "أ"] }] },
+      { id: "b", items: [{ pic: "courts", title: ["B", "ب"], edition: "golden" }] },
+    ] as const;
+    const at = (seen: string | null) => ({ getItem: () => seen, setItem: () => {} }) as unknown as Storage;
+    return import("./whatsNew").then((wn) => {
+      const all = news as unknown as typeof wn.NEWS;
+      // Golden child who saw "b": Classic's newest ("a") is older, so nothing.
+      expect(wn.newsDue(at("b"), all, false)).toBeNull();
+      // Classic child who saw "a": the Golden Age still has "b" to show.
+      expect(wn.newsDue(at("a"), all, true)!.id).toBe("b");
+      expect(wn.newsDue(at("a"), all, false)).toBeNull();
+      // Nothing seen, or an id this build does not know: each edition's newest.
+      expect(wn.newsDue(at(null), all, false)!.id).toBe("a");
+      expect(wn.newsDue(at("older"), all, true)!.id).toBe("b");
+    });
+  });
+
   it("a brand-new player never sees it: nothing they know has changed", async () => {
     const { wn, visit } = await boot({ "cr-clone-arena-theme": "normal" });
     wn.settleNewsAtBoot(store, false);
-    expect(store.data[wn.NEWS_SEEN_KEY]).toBe(wn.latestNews()!.id);
+    // The newest update of all, so neither edition has one waiting for them.
+    expect(store.data[wn.NEWS_SEEN_KEY]).toBe(wn.NEWS[wn.NEWS.length - 1].id);
+    expect(wn.newsDue(store, wn.NEWS, false)).toBeNull();
+    expect(wn.newsDue(store, wn.NEWS, true)).toBeNull();
     store.data["cr-clone-tutorial"] = "done"; // the guided battle, then Home
     visit();
     expect(sheet()).toBeNull();

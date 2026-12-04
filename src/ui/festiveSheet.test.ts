@@ -28,12 +28,12 @@ function memStorage(init: Record<string, string> = {}): Storage & { data: Record
 }
 
 const TODAY = "2027-02-10";
-/** A Golden Age child who played before, with What's new already seen. */
+/** A Golden Age child who played before, with What's new already seen (the newest update). */
 const GOLDEN = {
   "cr-clone-arena-theme": "arabic",
   "cr-clone-tutorial": "done",
   "cr-clone-tutored": "1",
-  "cr-clone-news-seen": "2026-12-tabs-and-gifts",
+  "cr-clone-news-seen": "2026-12-golden-colours-and-numbers",
   "cr-clone-last-played": JSON.stringify({ day: TODAY, ed: "arabic", names: {} }),
 };
 const RAMADAN: Festive = { day: "ramadan", id: "ramadan-1448" };

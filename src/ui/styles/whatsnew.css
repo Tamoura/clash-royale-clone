@@ -176,6 +176,37 @@
 .wn-pic--gift .wn-gift { font-size: 13px; /* art: not text */ }
 /* One icon, big: the Sparks drop, Party modes' flags, a tower. */
 .wn-big { width: 40px; height: 40px; }
+/* Round 7 (Golden Age). Three courts in their new colours, each with your
+   team's circle and its dark rim. */
+.wn-pic--courts { gap: 3px; padding: 0 3px; }
+.wn-court {
+  flex: 1;
+  height: 40px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px rgba(26, 16, 48, 0.55);
+}
+.wn-court__disc {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #1a1030;
+  background: var(--wn-team, var(--team-player));
+}
+/* The Numbers choice: the abacus over the two choices, each in its own digits. */
+.wn-pic--digits { flex-direction: column; gap: 2px; }
+.wn-abacus { width: 26px; height: 26px; }
+.wn-digits { display: flex; gap: 3px; }
+.wn-digits > i {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #fff4dc;
+  color: #1a1030;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.35;
+}
+/* An animal from the game codes (its own art: .code-animal sizes it elsewhere). */
+.wn-pic--animals .code-animal { width: 40px; height: 40px; display: block; }
+.wn-item--small .wn-pic--animals .code-animal { width: 32px; height: 32px; }
 
 /* The smaller news: small tiles, two to a row (an odd last one takes the row). */
 .wn-more {
