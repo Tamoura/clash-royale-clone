@@ -236,6 +236,8 @@
   white-space: nowrap;
 }
 .wn-homebtn span { overflow: hidden; text-overflow: ellipsis; }
+/* The row's line colour (.wn-item__text span) is not for the buttons: each keeps its own ink, dark on gold. */
+.wn-pic .wn-homebtn span { color: inherit; }
 .wn-pic .wn-homebtn .ui-icon { flex: none; width: 18px; height: 18px; }
 .wn-homebtn--battle {
   background: linear-gradient(180deg, #ffde6a, var(--cr-gold, #f5b82e));

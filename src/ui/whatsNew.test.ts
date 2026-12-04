@@ -237,6 +237,18 @@ describe("What's new", () => {
     }
   });
 
+  it("round 8's little Battle button keeps its dark ink on gold, not the row's pale line colour", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const css = (readFileSync(new URL("./styles/whatsnew.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    // The words sit in a span inside the row's text, where `.wn-item__text span` paints lines pale.
+    expect(css).toMatch(/\.wn-item__text span \{[^}]*color: var\(--on-surface-dim/);
+    // A rule that outranks it hands each button's own colour to its words.
+    const rule = /\.wn-pic \.wn-homebtn span \{([^}]*)\}/.exec(css);
+    expect(rule?.[1]).toMatch(/color: inherit/);
+    expect(css).toMatch(/\.wn-homebtn--battle \{[^}]*color: #2e1a00/);
+  });
+
   it("round 8 leaves out Play a friend while a grown-up has friend games off", async () => {
     const { wn, visit } = await boot({ ...PLAYED, "cr-clone-grown-ups": JSON.stringify({ v: 1, online: false, emoteMute: false, breakMinutes: 40 }) });
     const r8 = wn.NEWS.find((u) => u.id === "2026-12-friends-and-players")!;
