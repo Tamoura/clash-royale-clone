@@ -1,10 +1,12 @@
 /**
  * Crew outfits (the Tower wardrobe, S36): the tower crews' own clothes in
- * another colour, and a soft collar over the shoulders in that colour (a
- * crew shows only from the chest up over the parapet). The same body and
- * cut (modest dress stays as it is, veil and long robes included; the
- * collar only adds cloth), the same team cape, hood and tabard, skin,
- * hair, crown and weapon. Nothing about how a tower fights is here.
+ * another colour, and a wide mantle over the shoulders in that colour (a
+ * crew shows only from the chest up over the parapet, and the battle
+ * camera sees your crews from above and behind). The same body and cut
+ * (modest dress stays as it is, veil and long robes included; the mantle
+ * only adds cloth), the same team hood and tabard, skin, hair, crown and
+ * weapon, and the team cape below the mantle. Nothing about how a tower
+ * fights is here.
  *
  * Colours keep out of both teams' hue families (rules.ts TEAM RULE) and
  * away from the colour-blind palette's orange, so a crew in an outfit
@@ -48,13 +50,31 @@ export const CREW_CLOTHES: Readonly<Record<Edition, Readonly<Record<CrewKind, { 
 };
 
 /**
- * A soft collar over the shoulders, in the outfit's colour: what shows over
- * the parapet. It sits high on the chest, over the top of the team tabard
- * and under the team cape and hood, which stay the side's colour.
+ * The outfit's shoulder mantle (rest-pose units; the head's crown is at
+ * about 2.3, its chin at about 1.5). The battle camera looks down on your
+ * crews from behind, where the big team hood or headgear and the team cape
+ * fill the view: a soft collar under them never showed on a phone. The
+ * mantle sits over the top of the cape and flares out past the head's
+ * width, so the outfit reads as a ring of its colour round the base of the
+ * head, from behind as from the front. The head and hood, and the cape
+ * below the mantle, keep the side's colour.
  */
-export function outfitCollar(color: number): Extra {
+export const MANTLE = { top: 1.52, bottom: 1.04, rx: [0.36, 0.84], rz: [0.34, 0.74] } as const;
+
+/** The mantle in the outfit's colour: one closed piece of cloth over the shoulders. */
+export function outfitMantle(color: number): Extra {
   return x("chest", color, () =>
-    drape({ top: 1.42, bottom: 1.2, rx: [0.27, 0.47], rz: [0.25, 0.42], arc: [-Math.PI, Math.PI], seg: 18, rows: 2, thick: 0.05, belly: 0.05 }),
+    drape({
+      top: MANTLE.top,
+      bottom: MANTLE.bottom,
+      rx: [MANTLE.rx[0], MANTLE.rx[1]],
+      rz: [MANTLE.rz[0], MANTLE.rz[1]],
+      arc: [-Math.PI, Math.PI],
+      seg: 22,
+      rows: 3,
+      thick: 0.06,
+      belly: 0.06,
+    }),
   );
 }
 
@@ -66,7 +86,7 @@ export function outfitVariant(v: Variant, kind: CrewKind, edition: Edition, outf
   const paint: Partial<Record<Swatch, Paint>> = { ...v.paint };
   for (const sw of cloth.main) paint[sw] = c.main;
   for (const sw of cloth.dark) paint[sw] = c.dark;
-  return { ...v, paint, extras: [...(v.extras ?? []), outfitCollar(c.main)] };
+  return { ...v, paint, extras: [...(v.extras ?? []), outfitMantle(c.main)] };
 }
 
 /** The bake key of a crew in an outfit (the usual one keeps the card's own key). */

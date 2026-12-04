@@ -199,13 +199,20 @@ function bannerArt(id: string, x: number, y: number, w: number, h: number): stri
   );
 }
 
-/** A crew figure from behind, as the battle shows your own: team hood, outfit cloth and collar. */
+/**
+ * A crew figure from behind, as the battle shows your own: team hood,
+ * outfit cloth and, in an outfit, its wide mantle round the base of the
+ * head (cast/outfits.ts outfitMantle), wider than the head as in battle.
+ */
 function crewArt(outfit: string, cx: number, top: number, s: number): string {
   const cloth = OUTFIT_ART[outfit] ?? OUTFIT_ART.usual;
-  const collar = outfit === "usual" ? "" : `<path fill="${cloth}" ${INK} d="M${cx - 7 * s} ${top + 13 * s}q${7 * s} -${4 * s} ${14 * s} 0v${3 * s}q-${7 * s} -${3 * s} -${14 * s} 0z"/>`;
+  const mantle =
+    outfit === "usual"
+      ? ""
+      : `<path class="v2-wardrobe-mantle" fill="${cloth}" ${INK} d="M${cx - 5 * s} ${top + 11 * s}h${10 * s}q${5 * s} ${3 * s} ${6 * s} ${7 * s}q-${11 * s} ${3 * s} -${22 * s} 0q${1 * s} -${4 * s} ${6 * s} -${7 * s}z"/>`;
   return (
     `<path fill="${cloth}" ${INK} d="M${cx - 8 * s} ${top + 24 * s}q0 -${11 * s} ${8 * s} -${11 * s}q${8 * s} 0 ${8 * s} ${11 * s}z"/>` +
-    collar +
+    mantle +
     `<circle fill="${TEAM_BLUE}" ${INK} cx="${cx}" cy="${top + 7 * s}" r="${6.5 * s}"/>`
   );
 }
