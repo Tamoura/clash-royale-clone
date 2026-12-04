@@ -88,21 +88,20 @@ it wins over the default, and it is the only way to change it: Pages ignores
 try again after a minute.
 
 **Two addresses, two saves.** The Render address and the Pages address
-(`https://tamoura.github.io/clash-royale-clone/`) are different websites to
-the browser, so each keeps its own trophies, cards and gold: the other
-address starts a new profile. To move progress across (or to a new tablet),
-open **Settings** (the gear) → **Backup & move** where the progress is, tap
-**Copy my save code** (or **Save to a file**), then on the other address a
-grown-up opens **Settings** → **Grown-ups corner** → **Load a save**, pastes
-the code (or **Pick a file**), checks the summary and taps **Load the save**.
-On a new tablet or address, first pick an edition and tap **Skip tutorial**
-to reach Settings. **Undo the last load** (same corner) puts back what was
-there. The code never goes through a server. Volume, graphics and text size
-stay with each tablet; the edition, name and crest come along.
-Copy the save codes before moving the home-screen icon or renaming the
-Render service. On an iPhone or iPad, a game added to the Home Screen also
-keeps its own save, apart from Safari's: copy the code in Safari first, then
-a grown-up taps **Load my save** when the new icon opens (it offers this once).
+(`https://tamoura.github.io/clash-royale-clone/`) are different websites to the
+browser, so each keeps its own trophies, cards and gold: the other address
+starts a new profile. To move progress across (or to a new tablet), open
+**Settings** (the gear) → **Backup & move** where the progress is, tap **Copy
+my save code** (or **Save to a file**), then on the other address a grown-up
+opens **Settings** → **Grown-ups corner** → **Load a save**, pastes the code
+(or **Pick a file**), checks the summary and taps **Load the save**. On a new
+tablet or address, first pick an edition and tap **Skip tutorial** to reach
+Settings. **Undo the last load** (same corner) puts back what was there. The
+code never goes through a server. Volume, graphics and text size stay with each
+tablet; the edition, name and crest come along. Copy the save codes before
+moving the home-screen icon or renaming the Render service. On an iPhone or
+iPad, a Home Screen game keeps its own save, apart from Safari's: copy the code
+in Safari, then a grown-up taps **Load my save** when the new icon first opens.
 
 **Any other Node host or your own computer.** Build once, then start:
 
