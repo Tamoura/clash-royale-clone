@@ -1,0 +1,145 @@
+/*
+ * The grown-ups' pieces (S51): the grown-up gate (ui/grownUpGate.ts), the
+ * Grown-ups corner and its "For grown-ups" card (ui/screens/grownUps.ts),
+ * and the break reminder on the results screen (ui/breakReminder.ts).
+ * Sizes come from the type scale, so they follow the Settings text size.
+ */
+
+/* Lines that read in both languages (before an edition is picked): English over Arabic. */
+.gu-both { display: flex; flex-direction: column; gap: 2px; }
+.gu-both [lang="ar"] { text-align: right; }
+
+/* ── The gate ─────────────────────────────────────────────── */
+.gu-gate { display: flex; flex-direction: column; gap: var(--sp-3); }
+.gu-gate__lead,
+.gu-gate__or {
+  margin: 0;
+  color: var(--on-surface-dim);
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+}
+.gu-gate__or { text-align: center; font-size: var(--fs-sm); }
+
+/* A big button that fills while it is held (the fill is set from script). */
+.gu-hold {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: var(--sp-2) var(--sp-4);
+  overflow: hidden;
+  border: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--fs-lg);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.gu-hold:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.gu-hold__fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 0;
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  pointer-events: none;
+}
+.gu-hold__face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+.gu-hold__face .ui-icon { flex: none; width: 32px; height: 32px; }
+.gu-hold__label { line-height: var(--lh-sm); text-align: start; }
+.gu-hold__label.gu-both { font-size: var(--fs-md); }
+
+/* The sum in words. */
+.gu-sum { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; }
+.gu-sum__q { margin: 0; font-size: var(--fs-md); line-height: var(--lh-md); }
+.gu-sum__row { display: flex; gap: var(--sp-2); }
+.gu-sum__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 var(--sp-3);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-md);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--fs-lg);
+  text-align: center;
+}
+.gu-sum__input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.gu-sum__ok { flex: none; min-width: 96px; }
+.gu-sum__wrong {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: rgba(246, 193, 78, 0.14);
+  box-shadow: inset 0 0 0 2px rgba(246, 193, 78, 0.5);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.gu-sum__wrong[hidden] { display: none; }
+
+/* ── The corner ───────────────────────────────────────────── */
+.gu-corner .v2-set-action .v2-set-words { display: flex; flex-direction: column; min-width: 0; }
+.gu-contact {
+  margin: 0;
+  color: var(--on-surface-dim);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  overflow-wrap: anywhere;
+}
+.gu-contact__value { color: var(--on-surface); user-select: text; -webkit-user-select: text; }
+/* The Settings row that opens the corner sits a little apart. */
+.gu-group .v2-set-action { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.1); }
+
+/* ── The "For grown-ups" card ─────────────────────────────── */
+.gu-card { display: flex; flex-direction: column; gap: var(--sp-3); }
+.gu-card__list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.gu-card__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.05);
+}
+.gu-card__item .ui-icon { flex: none; width: 22px; height: 22px; margin-top: 2px; }
+.gu-card__item p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+
+/* ── The break reminder (results screen) ──────────────────── */
+.gu-break {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  padding-inline-end: 0;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, #4f8cff 16%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #4f8cff 45%, transparent);
+  animation: guBreakIn var(--dur-slow, 0.4s) ease-out both;
+}
+@keyframes guBreakIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.gu-break__art { flex: none; width: 64px; height: 48px; }
+.gu-break__text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; text-align: start; }
+.gu-break__text b { font-size: var(--fs-md); line-height: var(--lh-sm); }
+.gu-break__text span { color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.gu-break__close { flex: none; }
+
+/* Home with friend games off: Battle has the whole row. */
+.home-play-row.home-play-row--solo { grid-template-columns: minmax(0, 1fr); }

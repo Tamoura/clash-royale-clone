@@ -1,0 +1,345 @@
+/**
+ * The grown-up gate (S51): a short pause before the grown-ups' things, so a
+ * young child does not wander in by accident. Two ways through, either one
+ * is enough:
+ *
+ * - hold a big button for 3 seconds (let go early and it starts again);
+ * - answer a sum written in words ("twenty-three plus seven"; in the Golden
+ *   Age in Arabic number words), new and random each time it opens and
+ *   after each wrong answer. The answer can be typed in 123 or ١٢٣.
+ *
+ * It never locks: there is no count of tries and no waiting. It only slows a
+ * child down. Close it (the X, Esc or a tap outside) and nothing opens.
+ *
+ * One piece for every grown-up door: Settings > Grown-ups, the Home Screen
+ * game's "Load my save", and later rounds' switches (read-aloud, the Helper,
+ * removing a player). Call askGrownUp() and go on only when it says true.
+ *
+ * The fill on the hold button is drawn from script (not a CSS animation, so
+ * the reduced-motion rule in tokens.css cannot cut it short); with reduced
+ * motion it moves in three steps, one a second, instead of smoothly.
+ */
+import { ARABIC } from "../render3d/theme";
+import { button, sheet } from "./components";
+import { fmtNum, measureAr, tr } from "./i18n";
+import { icon } from "./icons";
+import { reducedMotion } from "./prefs";
+import "./styles/grownups.css";
+
+/** How long the button must be held. */
+export const HOLD_MS = 3000;
+
+/** A sum a grown-up reads in words: a + b. */
+export interface Sum {
+  a: number;
+  b: number;
+}
+
+/** Picks from `list` with `rng` (0 <= rng() < 1). */
+function pick<T>(list: readonly T[], rng: () => number): T {
+  return list[Math.min(list.length - 1, Math.floor(Math.max(0, rng()) * list.length))];
+}
+
+/** The first number: 21 to 39, never a round ten. */
+export const SUM_FIRST: readonly number[] = [21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39];
+/**
+ * The second number: 3 to 9 or 13 to 19. Never 1, 2, 11 or 12, whose Arabic
+ * words change their ending after زائد; these read the same in any position.
+ */
+export const SUM_SECOND: readonly number[] = [3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19];
+
+/** A new random sum. */
+export function makeSum(rng: () => number = Math.random): Sum {
+  return { a: pick(SUM_FIRST, rng), b: pick(SUM_SECOND, rng) };
+}
+
+const ONES_EN = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const TEENS_EN = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS_EN = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+/** 1 to 99 in English words: "seven", "fifteen", "twenty-three". */
+export function wordsEn(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > 99) throw new RangeError(`no words for ${n}`);
+  if (n < 10) return ONES_EN[n];
+  if (n < 20) return TEENS_EN[n - 10];
+  const t = TENS_EN[Math.floor(n / 10)];
+  return n % 10 ? `${t}-${ONES_EN[n % 10]}` : t;
+}
+
+/**
+ * Counting words in Arabic (the plain forms used for a number on its own,
+ * as in arithmetic: ثلاثة، سبعة عشر، ثلاثة وعشرون). A native reader checks them.
+ */
+const ONES_AR = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة"];
+const TEENS_AR = [
+  "عشرة",
+  "أحد عشر",
+  "اثنا عشر",
+  "ثلاثة عشر",
+  "أربعة عشر",
+  "خمسة عشر",
+  "ستة عشر",
+  "سبعة عشر",
+  "ثمانية عشر",
+  "تسعة عشر",
+];
+const TENS_AR = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+
+/** 1 to 99 in Arabic words: "سبعة", "خمسة عشر", "ثلاثة وعشرون". */
+export function wordsAr(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > 99) throw new RangeError(`no words for ${n}`);
+  if (n < 10) return ONES_AR[n];
+  if (n < 20) return TEENS_AR[n - 10];
+  const t = TENS_AR[Math.floor(n / 10)];
+  return n % 10 ? `${ONES_AR[n % 10]} و${t}` : t;
+}
+
+/** The question, in words: "What is twenty-three plus seven?" / "كم يساوي ثلاثة وعشرون زائد سبعة؟". */
+export function sumQuestion(s: Sum, arabic: boolean): string {
+  return arabic ? `كم يساوي ${wordsAr(s.a)} زائد ${wordsAr(s.b)}؟` : `What is ${wordsEn(s.a)} plus ${wordsEn(s.b)}?`;
+}
+
+/**
+ * A typed answer as a whole number, or null: digits in 123, ١٢٣ or ۱۲۳,
+ * spaces around them allowed, nothing else.
+ */
+export function readAnswer(raw: string): number | null {
+  const latin = raw.trim().replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf));
+  if (!/^\d{1,3}$/.test(latin)) return null;
+  return Number(latin);
+}
+
+/** True when `raw` answers `s`. */
+export function answers(s: Sum, raw: string): boolean {
+  return readAnswer(raw) === s.a + s.b;
+}
+
+/**
+ * How full the hold button is after `held` ms: smooth, or (reduced motion)
+ * in whole thirds, so it moves once a second.
+ */
+export function holdFill(held: number, calm: boolean, holdMs = HOLD_MS): number {
+  const k = Math.min(1, Math.max(0, held / holdMs));
+  return calm ? Math.floor(k * 3) / 3 : k;
+}
+
+export interface GateOpts {
+  /** No edition is picked yet: every line in English and in Arabic (as the edition gate reads). */
+  both?: boolean;
+  /** The sums' dice (tests pass their own). */
+  rng?: () => number;
+  /** How long the hold takes (HOLD_MS). */
+  holdMs?: number;
+}
+
+/** English, then Arabic. */
+type Words = readonly [en: string, ar: string];
+
+/** One language (the edition's), or both: English over Arabic (right to left). */
+function words(el: HTMLElement, w: Words, both: boolean): HTMLElement {
+  if (!both) {
+    el.textContent = tr(w[0], w[1]);
+    return el;
+  }
+  el.classList.add("gu-both");
+  const en = document.createElement("span");
+  en.lang = "en";
+  en.textContent = w[0];
+  const ar = document.createElement("span");
+  ar.lang = "ar";
+  ar.dir = "rtl";
+  ar.textContent = w[1];
+  el.append(en, ar);
+  return el;
+}
+
+function para(cls: string, w: Words, both: boolean): HTMLElement {
+  const p = document.createElement("p");
+  p.className = cls;
+  return words(p, w, both);
+}
+
+const holdWords = (): Words => [`Hold for ${fmtNum(3)} seconds`, `اضغط مطولًا لمدة ${measureAr(3, "second")}`];
+const KEEP_HOLDING: Words = ["Keep holding…", "واصل الضغط…"];
+
+/**
+ * Ask for a grown-up. Resolves true once the button was held for 3 seconds
+ * or the sum was answered (the gate has closed itself by then), false when
+ * the gate was closed without either. Only one gate is open at a time: a
+ * second ask while one is open gets the same answer.
+ */
+export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
+  if (openGate) return openGate;
+  openGate = new Promise<boolean>((resolve) => {
+    const both = opts.both === true;
+    const rng = opts.rng ?? Math.random;
+    const holdMs = opts.holdMs ?? HOLD_MS;
+    let passed = false;
+    let settled = false;
+    // Answer once: true the moment the gate is passed (the next sheet need
+    // not wait for this one to slide away), false when it closes unpassed.
+    const settle = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      openGate = null;
+      resolve(ok);
+    };
+    let sum = makeSum(rng);
+
+    const root = document.createElement("div");
+    root.className = "gu-gate";
+    root.appendChild(para("gu-gate__lead", ["Ask a grown-up to open this.", "اطلب من أحد الكبار فتح هذا."], both));
+
+    // ---- Hold
+    const hold = document.createElement("button");
+    hold.type = "button";
+    hold.className = "gu-hold";
+    const fill = document.createElement("span");
+    fill.className = "gu-hold__fill";
+    fill.setAttribute("aria-hidden", "true");
+    const face = document.createElement("span");
+    face.className = "gu-hold__face";
+    face.insertAdjacentHTML("beforeend", icon("hand"));
+    const label = document.createElement("span");
+    label.className = "gu-hold__label";
+    face.appendChild(label);
+    hold.append(fill, face);
+    const showLabel = (w: Words): void => {
+      label.replaceChildren();
+      label.classList.remove("gu-both");
+      words(label, w, both);
+    };
+    showLabel(holdWords());
+
+    let startedAt = 0;
+    let doneTimer = 0;
+    let raf = 0;
+    const paint = (k: number): void => {
+      fill.style.inlineSize = `${Math.round(k * 1000) / 10}%`;
+    };
+    const frame = (): void => {
+      if (!startedAt) return;
+      paint(holdFill(performance.now() - startedAt, reducedMotion(), holdMs));
+      raf = requestAnimationFrame(frame);
+    };
+    const start = (): void => {
+      if (startedAt || passed) return;
+      startedAt = performance.now() || 1;
+      hold.classList.add("is-holding");
+      showLabel(KEEP_HOLDING);
+      doneTimer = window.setTimeout(() => pass(), holdMs);
+      raf = requestAnimationFrame(frame);
+    };
+    const stop = (): void => {
+      if (!startedAt) return;
+      startedAt = 0;
+      window.clearTimeout(doneTimer);
+      cancelAnimationFrame(raf);
+      hold.classList.remove("is-holding");
+      paint(0);
+      showLabel(holdWords());
+    };
+    hold.addEventListener("pointerdown", (e: PointerEvent) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        hold.setPointerCapture(e.pointerId);
+      } catch {
+        // no capture (an old browser): pointerleave still ends the hold
+      }
+      start();
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture", "blur"]) hold.addEventListener(ev, stop);
+    // A long press on a phone opens no menu and selects no text here.
+    hold.addEventListener("contextmenu", (e) => e.preventDefault());
+    // The keyboard: hold Space or Enter.
+    hold.addEventListener("keydown", (e: KeyboardEvent) => {
+      if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+        e.preventDefault();
+        start();
+      }
+    });
+    hold.addEventListener("keyup", (e: KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter") stop();
+    });
+    // A click (or a tap) on its own does nothing: only the hold opens.
+    hold.addEventListener("click", (e) => e.preventDefault());
+    root.appendChild(hold);
+
+    root.appendChild(para("gu-gate__or", ["or answer this", "أو أجب عن هذا السؤال"], both));
+
+    // ---- Sum in words
+    const form = document.createElement("form");
+    form.className = "gu-sum";
+    const question = document.createElement("p");
+    question.className = "gu-sum__q";
+    question.id = `gu-sum-${Math.random().toString(36).slice(2, 8)}`;
+    const showSum = (): void => {
+      question.replaceChildren();
+      question.classList.remove("gu-both");
+      if (both) words(question, [sumQuestion(sum, false), sumQuestion(sum, true)], true);
+      else question.textContent = sumQuestion(sum, ARABIC);
+    };
+    showSum();
+    const row = document.createElement("div");
+    row.className = "gu-sum__row";
+    const input = document.createElement("input");
+    input.className = "gu-sum__input";
+    input.inputMode = "numeric";
+    input.autocomplete = "off";
+    input.maxLength = 3;
+    input.dir = "ltr";
+    input.setAttribute("aria-describedby", question.id);
+    input.setAttribute("aria-label", both ? "Answer · الجواب" : tr("Answer", "الجواب"));
+    input.placeholder = both ? "?" : tr("Answer", "الجواب");
+    const check = button({ variant: "primary", label: both ? "OK · تأكيد" : tr("OK", "تأكيد"), onClick: () => undefined });
+    check.type = "submit";
+    check.classList.add("gu-sum__ok");
+    row.append(input, check);
+    const wrong = para("gu-sum__wrong", ["Not quite. Here is a new one.", "ليس تمامًا. إليك سؤالًا جديدًا."], both);
+    wrong.setAttribute("role", "status");
+    wrong.hidden = true;
+    form.append(question, row, wrong);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (answers(sum, input.value)) {
+        pass();
+        return;
+      }
+      // Never a lock: a new sum straight away.
+      sum = makeSum(rng);
+      showSum();
+      input.value = "";
+      wrong.hidden = false;
+    });
+    input.addEventListener("input", () => {
+      wrong.hidden = true;
+    });
+    root.appendChild(form);
+
+    const title: Words = ["For grown-ups", "للكبار"];
+    const s = sheet({
+      title: both ? `${title[0]} · ${title[1]}` : tr(title[0], title[1]),
+      content: root,
+      onClose: () => {
+        stop();
+        settle(passed);
+      },
+    });
+    s.el.classList.add("v2-sheet", "gu-gate-sheet");
+    s.el.classList.toggle("v2-calm", reducedMotion());
+    if (ARABIC && !both) s.el.dir = "rtl";
+
+    function pass(): void {
+      if (passed) return;
+      passed = true;
+      stop();
+      paint(1);
+      s.close();
+      settle(true);
+    }
+  });
+  return openGate;
+}
+
+let openGate: Promise<boolean> | null = null;
