@@ -384,19 +384,17 @@ describe("toy tournament stage (all 22 looks)", () => {
     return { h: c.h * 360, s: c.s };
   };
 
-  it("paints each Golden Age court a step darker, pinned per court (S02)", () => {
-    expect(Object.keys(GOLDEN_COURTS).sort()).toEqual(golden.map((l) => l.id).sort());
-    for (const look of golden) {
-      const field = patchLuma(groundPainter.paint(look, true), FIELD_PTS);
-      expect(field, look.id).toBeCloseTo(GOLDEN_COURTS[look.id].field, 2);
-      // Day courts 0.52-0.56 (they painted 0.62-0.63), night courts 0.42-0.46 (0.50-0.51).
-      const [lo, hi] = look.nightPools ? [0.42, 0.46] : [0.52, 0.56];
-      expect(field, look.id).toBeGreaterThanOrEqual(lo);
-      expect(field, look.id).toBeLessThanOrEqual(hi);
-    }
+  it.each(golden.map((l) => [l.id, l] as const))("%s court paints a step darker, pinned (S02)", (_id, look) => {
+    const field = patchLuma(groundPainter.paint(look, true), FIELD_PTS);
+    expect(field).toBeCloseTo(GOLDEN_COURTS[look.id].field, 2);
+    // Day courts 0.52-0.56 (they painted 0.62-0.63), night courts 0.42-0.46 (0.50-0.51).
+    const [lo, hi] = look.nightPools ? [0.42, 0.46] : [0.52, 0.56];
+    expect(field).toBeGreaterThanOrEqual(lo);
+    expect(field).toBeLessThanOrEqual(hi);
   });
 
   it("gives each Golden Age court its own hue, and neighbours on the trophy ladder differ (S02)", () => {
+    expect(Object.keys(GOLDEN_COURTS).sort()).toEqual(golden.map((l) => l.id).sort());
     expect(goldenLadder.map((l) => l.id)).toEqual([
       "courtyard", "oasis", "dunes", "souk", "copper", "andalus", "artisans", "alhambra", "atlas", "ghouta", "medina",
     ]);
