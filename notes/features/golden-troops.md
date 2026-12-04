@@ -184,18 +184,45 @@ crescent finials were the last users of the extruded shape geometry. No
 
 ## Open
 
-- The swift duchess (الدوقة السريعة, a tower crew, not a troop) still shows
-  her front hair under a veil at the back, as the bow princess did. Same fix
-  is one line (`headCover()` for her too) if the reader wants it.
-- The archers, swordswoman and firecracker wear headscarves, but hair shows
-  at the cheeks and the archers' pink hair at the back. Not changed (S62
-  named only the bow princess).
+- Done in the round 7 fix pass (modest dress): every Golden woman wears
+  the bow princess's full head cover, each in her own colour: the archers
+  sage green with the team cloth on the crown, the swordswoman the brown
+  of her leather with a team band, the firecracker deep teal with a team
+  band, the war drummer plum under her turban, the duchess (tower crew)
+  the sand silk under her circlet. Their brows are a dark brown. The
+  lightning thrower's band moved up round his crown, at the crest's foot.
+- Fix pass: the cover's collar ran round the neck at one height, so from
+  the battle camera above its front lay across the mouth and chin; in the
+  swordswoman's brown and the firecracker's teal it read as a beard. It
+  now stays high round the nape and drops under the chin in front (the
+  bow princess's cover too). A test keeps cloth out of the face between
+  the chin and the brows.
+- Fix pass: the archers carry their quiver high over the left shoulder,
+  three arrows standing out beside the head (it hid behind the cover).
+- Fix pass: the firecracker's rocket tube had a gold band off its axis;
+  from behind (how a child sees their own troops) it showed as a gold
+  crescent on the plum end of the tube. The rim now sits on the axis at
+  the mouth, so the end reads as a round gold cap. Older than this round.
+- Squint sheet after the fix pass (Golden pairs at 0.75 or more on the
+  drawn score): 5, against 6 on 81b23b6 and 15 before the fix pass; mean
+  0.383 (81b23b6 0.373). Classic unchanged (5, 0.387). Still at 0.75 or
+  more and new against 81b23b6: archers / bow princess 0.81 (0.84 before
+  the quiver; both wear the same full cover on the same rig and both
+  hold a bow), swordswoman / war drummer 0.77, lightning thrower / bow
+  princess 0.75. Classic has the archers / princess pair at 0.76 too.
+  Tried and not kept: a linen robe for the archers (the robe hardly shows
+  from the battle camera: no change), an ivory cover for the war drummer
+  (it parted her from the swordswoman but made her the archers' and the
+  princess's twin), taller points on the princess's circlet (0.81 to
+  0.805, and closer to the lightning thrower). Parting the last pairs
+  needs a different cut of cover or colour for the archers or the
+  swordswoman: a look for the family to choose.
 - The tower princess crew keeps a thin gold band round her team hood.
 - Bats: no top-third piece. They are the same rig in both editions, deep
   violet (never pale on sand), a swarm of five a few pixels tall; their
   side reads from the team collar and the circle.
-- The Golden fallback rigs (used only when the troop pack fails to load)
-  do not have the new team pieces.
+- Done in the fix pass: the Golden fallback rigs (used when the troop
+  pack is late) wear a team piece up top too, and a test measures them.
 - The fire kite draws one more mesh (its team panel rides the sail; the
   tails flutter on their own node).
 - The top arena name مدينة الأهلّة ("City of Crescents") and the king's
@@ -218,9 +245,13 @@ and `battle-golden-legendary-peak-before-after.png` (a staged battle).
 - حامل الفأس (Axe Bearer): a dark wound turban in place of the dark hood
   with the gold cord. Does it still look like today's Gulf head cloth?
   Would a plain helmet be better? (`s62-before-after.png`)
-- رماة، نفّاطة، رامٍ بارع: their thin gold cord rings are now broad team
-  headbands. Do the bands read well on a woman's scarf and a hood?
-- سيّافة: her scarf is team-coloured on the crown, sand down the back.
+- رماة، سيّافة، نفّاطة، قارعة الطبول and the duchess: full head covers in
+  their own colours (fix pass, see Open). Right for each? Are sage green,
+  leather brown, deep teal and plum good colours for them? The collar
+  sits under the chin in front, so the mouth and chin show: is that
+  right, or should the front of the neck be covered higher?
+- رماة: a quiver high over the left shoulder, arrows beside the head.
+- رامٍ بارع: his thin gold cord ring is now a broad team band on the hood.
 - The team middle roll on every turban and the team wrap under every
   helmet: plain colour, no marks. Does any read as a sign?
 - The war elephant's and fire kite's crescents are now plain brass balls;
