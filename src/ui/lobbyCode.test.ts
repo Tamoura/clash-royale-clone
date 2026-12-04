@@ -5,7 +5,7 @@ import { mulberry32 } from "../net/session";
 import { cleanCode, opponentDisplayName, opponentFallbackName } from "../match/online";
 import { NICK_COUNT, NO_NICK } from "../net/nicknames";
 import { nicknameIn } from "./nickname";
-import { CODE_BOX_CHARS, codeBoxEcho, sanitizeCode } from "./screens/lobby";
+import { CODE_BOX_CHARS, codeBoxEcho, pastedCode, sanitizeCode } from "./screens/lobby";
 import { CODE_WORD_AR } from "../net/codeWordsAr";
 
 describe("lobby code sanitizer", () => {
@@ -77,6 +77,21 @@ describe("lobby code sanitizer", () => {
     // A Latin code reads too.
     expect(codeBoxEcho("lion498")!.word).toBe("أسد");
     expect(codeBoxEcho("goat42")).toBeNull(); // a retired word: no twin, nothing to echo
+  });
+
+  it("a whole Share message pasted in puts its code in the box; a short code pastes as it is", () => {
+    // Longer than the box, which would cut it before the code: the code goes in.
+    const golden = "نازلني! الرمز ذئب ٥٢٦ - WOLF526 https://example.test/game/?join=WOLF526";
+    expect(golden.length).toBeGreaterThan(CODE_BOX_CHARS);
+    expect(pastedCode(golden)).toBe("WOLF526");
+    expect(pastedCode("Battle me! Code LION498 https://example.test/game/?join=LION498")).toBe("LION498");
+    // What fits and already reads pastes as it is (the box shows the animal it read).
+    expect(pastedCode("ذئب ٥٢٦ - WOLF526")).toBeNull();
+    expect(codeBoxEcho("ذئب ٥٢٦ - WOLF526")?.word).toBe(CODE_WORD_AR.WOLF);
+    expect(pastedCode("lion-498")).toBeNull();
+    // A message with no one code pastes as it is too.
+    expect(pastedCode("نازلني! تعال نلعب الآن يا صديقي العزيز")).toBeNull();
+    expect(pastedCode("ذئب ٥٢٦ - LION526 and a long tail of words")).toBeNull();
   });
 
   it("an Arabic-digit code joins the same room as the Latin one (the relay sees one code)", () => {

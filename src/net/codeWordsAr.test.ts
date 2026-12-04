@@ -16,6 +16,7 @@ import {
   hasArabicLetter,
   readArabicCode,
   readRoomCode,
+  sharedCode,
 } from "./codeWordsAr";
 import { mulberry32 } from "./session";
 
@@ -139,6 +140,15 @@ describe("the code box reads every spelling as the same Latin code", () => {
     expect(readArabicCode("قطو ٢٠")).toBe("CAT20");
     expect(readArabicCode("قبقب ٣٠")).toBe("CRAB30");
     expect(readArabicCode("حصني ٤٠")).toBe("FOX40");
+    // Spellings a Gulf child may type: the feminine cat, the other cat word,
+    // the feminine gazelle, a longer fox, and ظ slipped in for ض.
+    expect(readArabicCode("قطوة ٢٠")).toBe("CAT20");
+    expect(readArabicCode("قطوه ٢٠")).toBe("CAT20");
+    expect(readArabicCode("البزون ٢٠")).toBe("CAT20");
+    expect(readArabicCode("غزالة ٥٠")).toBe("DEER50");
+    expect(readArabicCode("غزاله ٥٠")).toBe("DEER50");
+    expect(readArabicCode("الحصيني ٤٠")).toBe("FOX40");
+    expect(readArabicCode("ظفدع ٦٠")).toBe("FROG60");
   });
 
   it("refuses what is not one known word and one number", () => {
@@ -160,6 +170,46 @@ describe("the code box reads every spelling as the same Latin code", () => {
   it("a word alone reads as the bare word, like a Latin one does", () => {
     expect(readArabicCode("أسد")).toBe("LION");
     expect(normalizeCode("lion")).toBe("LION");
+  });
+});
+
+describe("the Share message pasted whole joins its game (S46)", () => {
+  const shared = (code: string, digits: (n: string) => string = arabicDigits): string => {
+    const word = CODE_WORDS.find((w) => code.startsWith(w))!;
+    return `${CODE_WORD_AR[word]} ${digits(code.slice(word.length))} - ${code}`;
+  };
+
+  it("the word, the number and the Latin code, for every code word", () => {
+    for (const w of CODE_WORDS) {
+      for (const n of ["000", "498", "526"]) {
+        const code = `${w}${n}`;
+        expect(readRoomCode(shared(code)), code).toBe(code);
+        expect(readRoomCode(shared(code, (x) => x)), `${code} in 123`).toBe(code);
+        // The whole sentence, with its first words and the link after it.
+        expect(readRoomCode(`نازلني! الرمز ${shared(code)}`), code).toBe(code);
+        expect(sharedCode(`نازلني! الرمز ${shared(code)} https://example.test/game/?join=${code}`), code).toBe(code);
+      }
+    }
+  });
+
+  it("the Classic Share message and a bare link give their code too", () => {
+    expect(sharedCode("Battle me! Code LION498")).toBe("LION498");
+    expect(sharedCode("https://example.test/game/?join=WOLF526")).toBe("WOLF526");
+    expect(sharedCode("Battle me! Code GOAT42")).toBe("GOAT42"); // a retired word still joins
+  });
+
+  it("a mixed-up message never joins the wrong game", () => {
+    expect(readRoomCode("ذئب ٥٢٦ - LION526")).toBe(""); // another animal
+    expect(readRoomCode("أسد ٤٩٩ - LION498")).toBe(""); // another number beside the word
+    expect(readRoomCode("٤٩٩ أسد - LION498")).toBe("");
+    expect(sharedCode("LION498 WOLF526")).toBeNull(); // two codes
+    expect(sharedCode("نازلني!")).toBeNull(); // no code at all
+    expect(readRoomCode("مرحبا LION 498")).toBe(""); // a word and a number apart are not a code
+  });
+
+  it("the text without Arabic letters keeps the old Latin rules", () => {
+    expect(readRoomCode("lion-498")).toBe("LION498");
+    expect(readRoomCode("LION4O8")).toBe("LION408");
   });
 });
 
