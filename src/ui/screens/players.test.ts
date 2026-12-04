@@ -20,6 +20,7 @@ import {
   PLAYER_WORDS,
   WHO_AGAIN_AFTER_MS,
   bundleSaveStore,
+  noteRecovery,
   onVisibility,
   openRemovePlayer,
   openWhoIsPlaying,
@@ -359,6 +360,18 @@ describe("back after a long time away", () => {
       hidden.v = false;
       expect(onVisibility(deps(store, hidden, open, busy)), `${screen} ${match} ${busy}`).toBe(false);
     }
+  });
+});
+
+describe("a switch finished at the start", () => {
+  it("leaves one line in the local problem log, and none on a plain start", () => {
+    const record = vi.fn();
+    expect(noteRecovery("none", { record })).toBe(false);
+    expect(noteRecovery("tidied", { record })).toBe(false);
+    expect(noteRecovery("finished", { record })).toBe(true);
+    expect(noteRecovery("undone", { record })).toBe(true);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(String(record.mock.calls[0][1])).toContain("finished");
   });
 });
 

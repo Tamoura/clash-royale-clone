@@ -22,7 +22,9 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
-import { myGen, setMyGen } from "../../app/playersBoot";
+import { bootRecovery, myGen, setMyGen } from "../../app/playersBoot";
+import { problemLog } from "../../app/problemLog";
+import type { Recovery } from "../../meta/players";
 import {
   MAX_PLAYERS,
   PLAYER_CREST_COUNT,
@@ -912,12 +914,24 @@ export function resetAwayForTests(screen = "", match = false): void {
   inMatch = match;
 }
 
+/**
+ * A switch a closed tab had cut off was finished or undone at this start
+ * (app/playersBoot.ts): one line in the local problem log, so a grown-up
+ * who asks for help can see it happened. Nothing about the players.
+ */
+export function noteRecovery(rec: Recovery, log: { record(kind: "error", err: unknown, where?: string): unknown } = problemLog): boolean {
+  if (rec === "none" || rec === "tidied") return false;
+  log.record("error", new Error(`Players: a switch cut off half way was ${rec} at start`), "players");
+  return true;
+}
+
 let registered = false;
 
 /** Wire the "after a long time away" question once (main.ts). */
 export function registerPlayers(ctx: AppCtx): void {
   if (registered) return;
   registered = true;
+  noteRecovery(bootRecovery());
   on("screen", (s) => {
     screenNow = s.id;
   });
