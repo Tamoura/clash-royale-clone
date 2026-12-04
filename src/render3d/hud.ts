@@ -208,6 +208,12 @@ interface CardSlot {
   need: HTMLElement;
 }
 
+/** A replay speed button's words: "2x" / "٢x" (under the Numbers choice). */
+function labelReplaySpeed(b: HTMLButtonElement, speed: number): void {
+  b.textContent = tr(`${speed}x`, `${fmtNum(speed)}x`);
+  b.setAttribute("aria-label", tr(`Speed ${speed}x`, `السرعة ${fmtNum(speed)}x`));
+}
+
 /** DOM HUD layered over the 3D stage: clock, crowns, cards, elixir. */
 export class Hud {
   private readonly clock: HTMLElement;
@@ -610,8 +616,7 @@ export class Hud {
       const b = el("button", "replay-speed", this.replayPill);
       b.type = "button";
       b.dataset.speed = String(speed);
-      b.textContent = tr(`${speed}x`, `${fmtNum(speed)}x`);
-      b.setAttribute("aria-label", tr(`Speed ${speed}x`, `السرعة ${fmtNum(speed)}x`));
+      labelReplaySpeed(b, speed);
       b.addEventListener("click", (ev) => {
         ev.stopPropagation();
         this.setReplaySpeed(speed);
@@ -1272,6 +1277,8 @@ export class Hud {
 
   private refreshLabels(): void {
     const prefs = getPrefs();
+    // The Golden Age's Numbers choice may have changed since the pill was built.
+    this.replayPill.querySelectorAll<HTMLButtonElement>(".replay-speed").forEach((b) => labelReplaySpeed(b, Number(b.dataset.speed)));
     this.playerBadge.innerHTML = icon(`crest-${prefs.crest as CrestIndex}`);
     this.playerName.textContent = prefs.playerName || tr("You", "أنت");
     this.setTrophies(this.playerTrophies, this.cb.playerTrophies?.() ?? null);
