@@ -21,6 +21,10 @@
  * - leftHanded: the battle tray mirrored (S66): KING at the left end, Next
  *   and the chat bubble at the right; the wide layout's panels swap sides.
  *   CSS, through data-hand="left" on :root (styles/hud.css).
+ * - seasonal: "Seasonal decorations" (S50, Golden Age only): Ramadan's
+ *   lanterns and dusk sky, its greeting, and the Eid keepsake
+ *   (ui/festiveWire.ts). On by default; off takes the decorations and the
+ *   greeting down at once, and a crest already given stays.
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
@@ -53,6 +57,8 @@ export interface Prefs {
   cardTips: boolean;
   /** The battle tray mirrored for a left hand (KING at the left end). */
   leftHanded: boolean;
+  /** Ramadan and Eid decorations in the Golden Age (S50). */
+  seasonal: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -79,6 +85,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   sparksHint: true,
   cardTips: true,
   leftHanded: false,
+  seasonal: true,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
@@ -123,6 +130,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     sparksHint: bool(r.sparksHint, base.sparksHint),
     cardTips: bool(r.cardTips, base.cardTips),
     leftHanded: bool(r.leftHanded, base.leftHanded),
+    seasonal: bool(r.seasonal, base.seasonal),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),

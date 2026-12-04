@@ -13,6 +13,7 @@ import { fmtNum, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { getPrefs, onPrefs, setPrefs, type Prefs, type QualityPref, type ReduceMotion, type TeamPalette, type TextScale } from "../prefs";
 import { levelName, liveQuality } from "../../render3d/quality";
+import { ARABIC } from "../../render3d/theme";
 import { EDITION_COPY, editionArt, switchEdition } from "./editionGate";
 import { problemReportRow } from "./problemReport";
 import { ask, openSheet } from "./frame";
@@ -81,7 +82,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded" | "seasonal";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -342,6 +343,20 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
       (v) => setPrefs({ textScale: v }),
     ),
   );
+  // Seasonal decorations (S50), the Golden Age only, on by default: Ramadan's
+  // lanterns and dusk sky, its greeting, and the Eid keepsake, from this
+  // tablet's own calendar. Off takes them down at once; a crest already
+  // given stays.
+  if (ARABIC) {
+    display.appendChild(
+      switchRow(
+        "lantern",
+        tr("Seasonal decorations", "زينة رمضان والعيد"),
+        "seasonal",
+        tr("Lanterns in Ramadan, a greeting at Eid.", "فوانيس في رمضان وتهنئة في العيد."),
+      ),
+    );
+  }
   root.appendChild(display);
 
   root.appendChild(editionGroup());

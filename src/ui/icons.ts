@@ -33,7 +33,9 @@ export type IconName =
   // Champion Studio, How many: one figure, three, five (the picture draws the number)
   | "person" | "people-3" | "people-5"
   // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
-  | "bunting" | "mixed";
+  | "bunting" | "mixed"
+  // Seasonal decorations (S50): a fanoos lantern with a brass ball top
+  | "lantern";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -202,6 +204,9 @@ const PATHS: Record<IconName, string> = {
     fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
   // Party modes: a string of three little flags, no writing on them.
   bunting: `<path fill="none" stroke="#1a1030" stroke-width="2.6" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path fill="none" stroke="#f6ecd6" stroke-width="1.1" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path ${O} fill="#e8413b" d="M2.6 5.5 9 7.3 5.4 16z"/><path ${O} fill="#ffd23f" d="M9.3 7.5h5.4L12 18z"/><path ${O} fill="#3ee07a" d="M15 7.3l6.4-1.8-2.8 10.5z"/>`,
+  // Seasonal decorations (S50): a lantern, its brass ball top, cap, glowing
+  // body in a gold frame and its base. No crescent, no star.
+  lantern: `<circle ${O} fill="#f2c14e" cx="12" cy="3.2" r="1.5"/><path ${O} fill="#f2c14e" d="M7.8 8.6 12 4.8l4.2 3.8z"/><rect ${O} fill="#ffcf7a" x="7.4" y="8.6" width="9.2" height="10" rx="3"/><path fill="none" stroke="#b8862a" stroke-width="1.2" d="M12 8.6v10M7.4 13.6h9.2"/><rect ${O} fill="#f2c14e" x="8.4" y="18.4" width="7.2" height="2.4" rx="1"/>`,
   // The Mixed-up deck: three cards fanned out, each its own colour.
   mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.

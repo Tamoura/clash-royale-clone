@@ -203,6 +203,13 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     shape: "json",
     note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save",
   },
+  // ---- Round 7: Ramadan and Eid (S50), this tablet only
+  {
+    key: "cr-clone-festive-seen",
+    cls: D,
+    shape: "text",
+    note: "the last Ramadan or Eid greeting shown on this tablet (ui/festiveSheet.ts): a one-time notice about this device",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

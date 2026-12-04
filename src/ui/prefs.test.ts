@@ -61,6 +61,8 @@ describe("prefs", () => {
       cardTips: true,
       // Added on purpose (S66): the Left-handed switch, off by default.
       leftHanded: false,
+      // Added on purpose (S50): Seasonal decorations, on by default (shown in the Golden Age only).
+      seasonal: true,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
@@ -109,6 +111,19 @@ describe("prefs", () => {
     // An older settings blob (no switch yet) and junk both read as off.
     expect(b.sanitizePrefs({ muted: true }).leftHanded).toBe(false);
     expect(b.sanitizePrefs({ leftHanded: "yes" }).leftHanded).toBe(false);
+  });
+
+  it("keeps the 'Seasonal decorations' switch in the settings blob (this tablet only), on unless turned off", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().seasonal).toBe(true);
+    a.setPrefs({ seasonal: false });
+    expect(JSON.parse(store.getItem(a.PREFS_KEY)!)).toMatchObject({ seasonal: false });
+    const b = await fresh(store);
+    expect(b.getPrefs().seasonal).toBe(false);
+    // An older settings blob (no switch yet) and junk both read as on.
+    expect(b.sanitizePrefs({ muted: true }).seasonal).toBe(true);
+    expect(b.sanitizePrefs({ seasonal: "off" }).seasonal).toBe(true);
   });
 
   it("round-trips through storage", async () => {

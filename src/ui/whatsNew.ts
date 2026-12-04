@@ -15,6 +15,10 @@
  * when both are due, Welcome back comes first and What's new waits for a
  * later visit (after the warm-up, say), never straight after it.
  *
+ * The Ramadan and Eid greetings (S50, ui/festiveSheet.ts) are a third kind
+ * of the same sheet: after Welcome back, before What's new (an update can
+ * wait; a greeting belongs to its days).
+ *
  * It mounts through Home's "battle-top" slot (registered before the New
  * cards sheet, which waits for it, as do the unlock moments and the
  * graphics note). Closing it any way (Got it, the close button, Escape, a
@@ -41,6 +45,8 @@ import { cardNameIn } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { makeCardCanvas } from "./cardFrame";
 import { button, trapOrder } from "./components";
+import { festiveBody, festiveTitle, FESTIVE_WORDS, markGreetingSeen, type FestiveGreeting } from "./festiveSheet";
+import { festiveGreetingNow, wearEidCrest } from "./festiveWire";
 import { giftArt } from "./giftLook";
 import { icon, type IconName } from "./icons";
 import { reducedMotion } from "./prefs";
@@ -190,15 +196,28 @@ export function cardNamesNow(arabic: boolean = ARABIC): [string, string][] {
   return DECK.map((id) => [id, cardNameIn(id, arabic)]);
 }
 
-/** What one Home visit shows: Welcome back (it comes first), What's new, or nothing. */
-export type SheetPlan = { kind: "welcome"; comeback: ComebackNews } | { kind: "news"; news: NewsUpdate } | null;
+/** What one Home visit shows: Welcome back (it comes first), a Ramadan or Eid greeting, What's new, or nothing. */
+export type SheetPlan =
+  | { kind: "welcome"; comeback: ComebackNews }
+  | { kind: "festive"; greet: FestiveGreeting }
+  | { kind: "news"; news: NewsUpdate }
+  | null;
 
-/** Decide this Home visit's sheet from the tablet's own records. */
-export function planSheet(store: SheetStore | null, today: string, arabic: boolean = ARABIC): SheetPlan {
+/**
+ * Decide this Home visit's sheet from the tablet's own records. `greet`: a
+ * Ramadan or Eid greeting due now (festiveSheet.ts greetingDue), if any.
+ */
+export function planSheet(
+  store: SheetStore | null,
+  today: string,
+  arabic: boolean = ARABIC,
+  greet: FestiveGreeting | null = null,
+): SheetPlan {
   const rec = readLastPlayed(store);
   if (welcomeBackDue(rec, today)) {
     return { kind: "welcome", comeback: comebackNews(rec, cardNamesNow(arabic), arabic ? "arabic" : "normal") };
   }
+  if (greet) return { kind: "festive", greet };
   const news = newsDue(store);
   return news ? { kind: "news", news } : null;
 }
@@ -264,6 +283,8 @@ export interface SheetDeps {
   startWarmUp: () => void;
   /** Card art (defaults to the card frame canvas; tests pass a stub). */
   portrait?: (id: CardId, size: number) => HTMLElement;
+  /** The Eid greeting's button: put the Eid crest on the child's towers (the sheet has closed itself). */
+  wearCrest?: () => void;
 }
 
 export interface HomeSheet {
@@ -289,7 +310,8 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   root.classList.toggle("wn-calm", reducedMotion());
   const sheet = document.createElement("section");
   const welcome = plan.kind === "welcome";
-  sheet.className = "wn-sheet" + (welcome ? " is-welcome" : "");
+  const festive = plan.kind === "festive" ? plan.greet : null;
+  sheet.className = "wn-sheet" + (welcome ? " is-welcome" : "") + (festive ? ` is-festive is-${festive.kind}` : "");
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-labelledby", "wn-title");
@@ -331,11 +353,11 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   head.className = "wn-head";
   const mark = document.createElement("span");
   mark.className = "wn-mark";
-  mark.innerHTML = icon(welcome ? "heart" : "sparkle");
+  mark.innerHTML = icon(festive?.kind === "ramadan" ? "lantern" : welcome || festive ? "heart" : "sparkle");
   const title = document.createElement("h2");
   title.id = "wn-title";
   title.className = "wn-title";
-  title.textContent = welcome ? w("welcomeTitle") : w("newsTitle");
+  title.textContent = festive ? festiveTitle(festive, tr) : welcome ? w("welcomeTitle") : w("newsTitle");
   const x = document.createElement("button");
   x.type = "button";
   x.className = "wn-x";
@@ -345,7 +367,9 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   head.append(mark, title, x);
   sheet.appendChild(head);
 
-  if (plan.kind === "welcome") {
+  if (plan.kind === "festive") {
+    sheet.appendChild(festiveBody(plan.greet, tr));
+  } else if (plan.kind === "welcome") {
     const lead = document.createElement("p");
     lead.className = "wn-lead";
     lead.textContent = w("welcomeLead");
@@ -440,7 +464,23 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
     line.textContent = w("warmUpLine");
     foot.append(warm, line);
   }
-  const done = button({ variant: welcome ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
+  const wearsCrest = festive?.kind === "eid" && !!deps.wearCrest;
+  if (wearsCrest) {
+    // The Eid crest: one tap puts it on the child's towers (the wardrobe can change it back).
+    const wear = button({
+      variant: "cta",
+      icon: "tower",
+      label: tr(...FESTIVE_WORDS.wear),
+      onClick: () => {
+        if (!takeDown()) return;
+        onClosed(false);
+        deps.wearCrest?.();
+      },
+    });
+    wear.classList.add("wn-warm", "fs-wear");
+    foot.appendChild(wear);
+  }
+  const done = button({ variant: welcome || wearsCrest ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
   done.classList.add("wn-done");
   foot.appendChild(done);
   sheet.appendChild(foot);
@@ -460,6 +500,8 @@ function subhead(text: string): HTMLElement {
 /** What the Home installer needs (injectable for tests). */
 export interface InstallDeps extends SheetDeps {
   store?: SheetStore | null;
+  /** A Ramadan or Eid greeting due now (festiveWire.ts), or null. */
+  festive?: () => FestiveGreeting | null;
   /** Today's date key (defaults to the tablet's local date). */
   today?: () => string;
   /** True while something on Home needs the child first (the first-gift pointer). */
@@ -490,7 +532,7 @@ export function installHomeSheet(deps: InstallDeps): () => void {
       if (!tutorialDone(store ?? undefined)) return;
       const busy = deps.busy?.() ?? false;
       const other = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop, .rw-reveal") !== null;
-      const plan = planSheet(store, today);
+      const plan = planSheet(store, today, ARABIC, deps.festive?.() ?? null);
       if (!plan) {
         noteVisit(store, today);
         return;
@@ -500,6 +542,7 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         if (open === sheet) open = null;
         rested = true;
         if (plan.kind === "news") markNewsSeen(store, plan.news.id);
+        if (plan.kind === "festive") markGreetingSeen(store, plan.greet.id);
         noteVisit(store, today);
       });
       open = sheet;
@@ -532,6 +575,9 @@ export function registerHomeSheet(ctx: AppCtx): () => void {
     tr: ctx.tr,
     busy: () => giftGuideShowing(),
     startWarmUp: () => warmUp(ctx),
+    // Ramadan and Eid (S50): the greeting due now, and the Eid crest's button.
+    festive: () => festiveGreetingNow(),
+    wearCrest: () => wearEidCrest(ctx),
   });
 }
 

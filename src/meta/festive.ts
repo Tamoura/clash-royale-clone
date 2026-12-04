@@ -134,6 +134,24 @@ export function festiveDayOf(date: Date, make: FormatMaker = browserFormat): Fes
   return festiveOf(date, make)?.day ?? null;
 }
 
+// ---- What shows ----------------------------------------------------------------------
+
+/** What the decorations do today. */
+export interface FestiveState {
+  /** Ramadan, an Eid or neither (null), from the calendar; null in Classic. */
+  festive: Festive | null;
+  /** The Golden Age with "Seasonal decorations" on: anything may show (a greeting, the keepsake). */
+  allowed: boolean;
+  /** Ramadan's lanterns and dusk sky are up. */
+  decorations: boolean;
+}
+
+/** The rule: the Golden Age, the "Seasonal decorations" switch on, and Ramadan for the lanterns. */
+export function festiveState(festive: Festive | null, golden: boolean, seasonal: boolean): FestiveState {
+  const allowed = golden && seasonal;
+  return { festive: golden ? festive : null, allowed, decorations: allowed && festive?.day === "ramadan" };
+}
+
 // ---- Staging (test-hook builds only) ------------------------------------------------
 
 /**

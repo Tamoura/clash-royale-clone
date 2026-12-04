@@ -90,6 +90,8 @@ import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
+import { refreshFestive, registerFestive } from "./ui/festiveWire";
+import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import {
@@ -1177,6 +1179,11 @@ registerHomeSheet(ctx);
 registerNewCards(ctx);
 // Your tower looks (S36): handed to the towers before every battle and on Home.
 registerWardrobe(ctx);
+// Ramadan and Eid (S50, Golden Age): the tablet's own calendar, the lanterns,
+// the dusk sky and the Eid keepsake. A hook build can stage a day with
+// ?festive=ramadan|eid|none (the shipped game always follows the calendar).
+if (import.meta.env.DEV) stageFestive(parseStaged(new URLSearchParams(location.search).get("festive")));
+registerFestive(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 
@@ -1893,6 +1900,11 @@ if (import.meta.env.DEV) {
     fieldRect: () => fieldRect(),
     /** The sim's verdict for the local player dropping `cardId` at (x, y). */
     check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y),
+    /** Stage Ramadan or Eid ("ramadan", "eid", "none", "auto"; S50) and apply it now. */
+    festive: (day: string) => {
+      stageFestive(parseStaged(day));
+      return refreshFestive(scene);
+    },
   };
 }
 
