@@ -4,7 +4,9 @@ import type { BattleState } from "../game/battle";
 import { LEFT_MATCH_KEY, readMarker } from "../match/leftMatch";
 import { HOME_TIP_SEEN_KEY, PERSIST_ASKED_KEY, STANDALONE_HINT_SEEN_KEY } from "../meta/keepSafe";
 import { memoryKV } from "../meta/kv";
-import { PLAYERS_KEY } from "../meta/players";
+import { PLAYERS_KEY, addPlayer, readRoster, switchPlayer } from "../meta/players";
+import { fullGame, testStore } from "../meta/players.testkit";
+import { isProgressKey } from "../meta/saveKeys";
 import { SAVE_BACKUP_KEY } from "../meta/saveCode";
 import { toast } from "./components";
 import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
@@ -291,6 +293,52 @@ describe("another tab loads a save", () => {
     expect(readMarker(kv)).toBeNull();
     expect(onStaleWrite({ kv, reload, inMatch: true })).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a tab of the live build (81b23b6) reloads into the new player after the switch's last write, whatever the two players hold", async () => {
+    // The rule as the live build has it: a change to the backup slot, nothing else.
+    const liveBuild = (e: { key: string | null; oldValue: string | null; newValue: string | null }): boolean =>
+      e.key === SAVE_BACKUP_KEY && e.oldValue !== e.newValue;
+    for (const [aBackup, bBackup] of [
+      [null, null],
+      ['{"b":"load"}', null],
+      [null, '{"b":"load"}'],
+      ['{"b":"load"}', '{"b":"load"}'],
+    ] as const) {
+      const s = testStore({ ...fullGame("A") });
+      if (aBackup) s.setItem(SAVE_BACKUP_KEY, aBackup);
+      else s.removeItem(SAVE_BACKUP_KEY);
+      const added = addPlayer(s, 4, 0, Date.now());
+      if (!added.ok) throw new Error(added.reason);
+      switchPlayer(s, added.id, { gen: 0, now: Date.now() });
+      if (bBackup) s.setItem(SAVE_BACKUP_KEY, bBackup);
+      // Every write of the switch back to A, as another tab's storage events see it.
+      const events: { key: string; oldValue: string | null; newValue: string | null }[] = [];
+      const set = s.setItem.bind(s);
+      const remove = s.removeItem.bind(s);
+      s.setItem = (k, v) => {
+        const oldValue = s.getItem(k);
+        set(k, v);
+        events.push({ key: k, oldValue, newValue: v });
+      };
+      s.removeItem = (k) => {
+        const oldValue = s.getItem(k);
+        remove(k);
+        events.push({ key: k, oldValue, newValue: null });
+      };
+      expect(switchPlayer(s, "p1", { gen: readRoster(s)!.gen, now: Date.now() }).ok).toBe(true);
+      const first = events.findIndex(liveBuild);
+      expect(first, `${aBackup} / ${bBackup}`).toBeGreaterThanOrEqual(0);
+      // Every key of a player's game was written before the live build's tab hears anything.
+      const lastGame = Math.max(...events.map((e, i) => (isProgressKey(e.key) || e.key === "cr-clone-settings" ? i : -1)));
+      expect(first, `${aBackup} / ${bBackup}`).toBeGreaterThan(lastGame);
+      // And the same rule here reloads this build's tabs too.
+      resetOtherTabForTests();
+      const reload = vi.fn();
+      expect(onOtherTabStorage(events[first], { kv: memoryKV(), reload, inMatch: false })).toBe(true);
+      await vi.advanceTimersByTimeAsync(OTHER_TAB_RELOAD_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("a match being played here was the old profile's: the reload does not count it as a loss", async () => {
