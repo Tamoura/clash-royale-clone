@@ -131,6 +131,18 @@ describe("the Ramadan greeting", () => {
     expect(doc.querySelector(".wn-title")?.textContent).toBe("رمضان كريم");
   });
 
+  it("the lanterns go up a few days early, but the greeting waits for 1 Ramadan", async () => {
+    let today: Festive = { ...RAMADAN, early: true };
+    const { visit, away } = await boot(GOLDEN, () => today);
+    visit();
+    expect(sheet()).toBeNull();
+    expect(store.data["cr-clone-festive-seen"]).toBeUndefined();
+    today = RAMADAN;
+    away();
+    visit();
+    expect(doc.querySelector(".wn-title")?.textContent).toBe("رمضان كريم");
+  });
+
   it("never before the guided first battle is done (the tutorial and the edition gate come first)", async () => {
     const { visit } = await boot({ "cr-clone-arena-theme": "arabic" }, () => RAMADAN);
     visit();
@@ -204,6 +216,53 @@ describe("the Eid greeting and keepsake", () => {
     away();
     visit();
     expect(sheet()).toBeNull();
+  });
+});
+
+describe("each occasion is greeted once, whatever the clock does", () => {
+  it("Ramadan, then Eid, then the clock back to Ramadan and forward to Eid: exactly two greetings", async () => {
+    let today: Festive = RAMADAN;
+    const { visit, away } = await boot({ ...GOLDEN, "cr-clone-keepsakes": JSON.stringify({ "eid-crest": "eid-1448-10" }) }, () => today);
+    const titles: string[] = [];
+    const step = (f: Festive): void => {
+      today = f;
+      away();
+      visit();
+      if (sheet()) {
+        titles.push(doc.querySelector(".wn-title")?.textContent ?? "");
+        press(".wn-done");
+      }
+    };
+    for (const f of [RAMADAN, EID, RAMADAN, EID, { ...RAMADAN }, EID]) step(f);
+    expect(titles).toEqual(["رمضان كريم", "عيد مبارك!"]);
+    expect(store.data["cr-clone-festive-seen"]).toBe("ramadan-1448 eid-1448-10");
+  });
+
+  it("an Eid first (the clock set forward) and then today's Ramadan: each once", async () => {
+    let today: Festive = EID;
+    const { visit, away } = await boot({ ...GOLDEN, "cr-clone-keepsakes": JSON.stringify({ "eid-crest": "eid-1448-10" }) }, () => today);
+    visit();
+    press(".wn-done");
+    for (const f of [RAMADAN, EID, RAMADAN]) {
+      today = f;
+      away();
+      visit();
+      if (sheet()) press(".wn-done");
+    }
+    expect(store.data["cr-clone-festive-seen"]).toBe("eid-1448-10 ramadan-1448");
+  });
+
+  it("reads the one id an older build kept, and keeps only the newest few", async () => {
+    const { fs } = await boot(GOLDEN, () => null);
+    const mem = memStorage({ "cr-clone-festive-seen": "ramadan-1448" });
+    expect(fs.greetingDue(mem, RAMADAN, true, undefined)).toBeNull();
+    expect(fs.greetingDue(mem, { day: "ramadan", id: "ramadan-1449" }, true, undefined)).toEqual({ kind: "ramadan", id: "ramadan-1449" });
+    for (let y = 1449; y < 1449 + fs.FESTIVE_SEEN_MAX + 3; y++) fs.markGreetingSeen(mem, `ramadan-${y}`);
+    const kept = mem.data["cr-clone-festive-seen"].split(" ");
+    expect(kept).toHaveLength(fs.FESTIVE_SEEN_MAX);
+    expect(kept.at(-1)).toBe(`ramadan-${1449 + fs.FESTIVE_SEEN_MAX + 2}`);
+    // Junk in the stored value is ignored, never shown or kept.
+    expect(fs.seenIds("ramadan-1448 <b> eid-1448-10")).toEqual(["ramadan-1448", "eid-1448-10"]);
   });
 });
 

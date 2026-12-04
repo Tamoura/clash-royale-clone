@@ -5,15 +5,19 @@
  * first battle or the edition gate, never with another sheet, and one per
  * visit to Home. No countdown, no "days left", nothing to miss.
  *
- * - Ramadan: "رمضان كريم" once per Ramadan on this tablet, with the lantern
- *   string the arenas hang.
+ * - Ramadan: "رمضان كريم" once per Ramadan on this tablet, from 1 Ramadan
+ *   (the lanterns go up a few days before; the greeting waits), with the
+ *   lantern string the arenas hang.
  * - Eid: when the Eid crest was given at this Eid (meta/keepsakes.ts), once,
  *   with the crest and where to find it, and a button that puts it on the
  *   child's towers.
  *
  * Both need "Seasonal decorations" on: turned off, no greeting shows. The
- * greeting last shown is kept in 'cr-clone-festive-seen' (device class: a
- * one-time notice about this tablet; never in a save code).
+ * occasions already greeted are kept in 'cr-clone-festive-seen' (device
+ * class: a one-time notice about this tablet; never in a save code), the
+ * newest few, space-separated ("ramadan-1448 eid-1448-10"). An older build
+ * kept one id there, which reads as a list of one. Every occasion is
+ * greeted once, even when the tablet's clock is moved back and forth.
  */
 import type { Festive } from "../meta/festive";
 import { eidCrestArt, lanternStringArt } from "./crestArt";
@@ -43,12 +47,12 @@ export interface GreetStore {
   setItem(key: string, value: string): void;
 }
 
-function seen(store: GreetStore | null): string | null {
-  try {
-    return store?.getItem(FESTIVE_SEEN_KEY) ?? null;
-  } catch {
-    return null;
-  }
+/** How many greeted occasions are kept: two or three a year, so years of them. */
+export const FESTIVE_SEEN_MAX = 12;
+
+/** The occasions greeted, oldest first, from the stored value (an older build's single id reads as one). */
+export function seenIds(raw: string | null): string[] {
+  return (raw ?? "").split(/\s+/).filter((id) => /^[a-z0-9-]{1,40}$/.test(id));
 }
 
 /**
@@ -69,7 +73,9 @@ export function greetingDue(
   } catch {
     return null;
   }
-  if (last === festive.id) return null;
+  if (seenIds(last).includes(festive.id)) return null;
+  // The lanterns go up before Ramadan; its greeting waits for 1 Ramadan.
+  if (festive.early) return null;
   if (festive.day === "ramadan") return { kind: "ramadan", id: festive.id };
   // Eid: only when the crest was given at this very Eid (here, or on the
   // tablet a save code came from).
@@ -79,7 +85,9 @@ export function greetingDue(
 /** The greeting was shown and closed: it does not come back for this occasion. */
 export function markGreetingSeen(store: GreetStore | null, id: string): void {
   try {
-    if (seen(store) !== id) store?.setItem(FESTIVE_SEEN_KEY, id);
+    const ids = seenIds(store?.getItem(FESTIVE_SEEN_KEY) ?? null);
+    if (!store || ids.includes(id)) return;
+    store.setItem(FESTIVE_SEEN_KEY, [...ids, id].slice(-FESTIVE_SEEN_MAX).join(" "));
   } catch {
     // storage blocked: it may show again, which is harmless
   }

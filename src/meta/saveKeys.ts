@@ -208,7 +208,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-festive-seen",
     cls: D,
     shape: "text",
-    note: "the last Ramadan or Eid greeting shown on this tablet (ui/festiveSheet.ts): a one-time notice about this device",
+    note: "the Ramadan and Eid greetings already shown on this tablet, the newest few (ui/festiveSheet.ts): one-time notices about this device",
   },
 ];
 
