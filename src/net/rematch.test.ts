@@ -178,11 +178,11 @@ describe("result line", () => {
       action: "rematch",
     });
     expect(offerContent("rematch", true)?.text).toBe("خصمك يريد مباراة ثأرية! اضغط «مباراة ثأرية»");
-    expect(offerContent("left", false)).toMatchObject({ text: "غادر صديقك المباراة", button: "ابحث عن مباراة جديدة", action: "lobby" });
+    expect(offerContent("left", false)).toMatchObject({ text: "غادر صديقك المباراة", button: "مباراة جديدة مع صديق", action: "lobby" });
     expect(offerContent("left", true)?.text).toBe("غادر خصمك المباراة");
     expect(offerContent("gave-up", false)).toMatchObject({ text: "استسلم خصمك", action: "lobby" });
     expect(offerContent("forfeit", false)).toMatchObject({ text: "استسلمت في هذه المباراة", icon: "flag", action: "lobby" });
-    expect(offerContent("closed", false)).toMatchObject({ text: "أُغلقت غرفة اللعب هذه", button: "ابحث عن مباراة جديدة", action: "lobby" });
+    expect(offerContent("closed", false)).toMatchObject({ text: "أُغلقت غرفة اللعب هذه", button: "مباراة جديدة مع صديق", action: "lobby" });
     expect(offerContent("none", false)).toBeNull();
   });
 });
@@ -233,10 +233,10 @@ describe("result: the result screen's own Rematch button", () => {
       canRematch: p.host.canRematch(),
     });
     expect(line).toBe("closed");
-    expect(offerContent(line, p.host.quickMatch)).toMatchObject({ action: "lobby", button: "ابحث عن مباراة جديدة" });
+    expect(offerContent(line, p.host.quickMatch)).toMatchObject({ action: "lobby", button: "مباراة جديدة مع صديق" });
   });
 
-  it("steps aside on both screens after a forfeit, each with Find a new game", () => {
+  it("steps aside on both screens after a forfeit, each with New friend game", () => {
     const p = pair();
     runUntil(p, 20);
     p.guest.forfeit();
@@ -244,7 +244,7 @@ describe("result: the result screen's own Rematch button", () => {
     for (const s of [p.host, p.guest]) {
       expect(open(s)).toBe(false);
       const line = resultOffer({ view: s.view(), peerWantsRematch: s.peerWantsRematch, opponentExit: s.opponentExit });
-      expect(offerContent(line, s.quickMatch)).toMatchObject({ action: "lobby", button: "ابحث عن مباراة جديدة" });
+      expect(offerContent(line, s.quickMatch)).toMatchObject({ action: "lobby", button: "مباراة جديدة مع صديق" });
     }
     expect(resultOffer({ view: p.host.view(), peerWantsRematch: false, opponentExit: p.host.opponentExit })).toBe("gave-up");
     expect(resultOffer({ view: p.guest.view(), peerWantsRematch: false, opponentExit: null })).toBe("forfeit");
