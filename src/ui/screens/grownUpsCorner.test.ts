@@ -182,6 +182,27 @@ describe("inside the corner", () => {
     expect(doc.querySelector(".v2-save-paste")).not.toBeNull();
   });
 
+  it("with players on one tablet, Undo from the corner says it changes only the player playing now", async () => {
+    const { buildGrownUps } = await import("./grownUps");
+    const { applySave } = await import("../../meta/saveCode");
+    const { addPlayer, readRoster } = await import("../../meta/players");
+    const { setMyGen } = await import("../../app/playersBoot");
+    const { tr: trBoth } = await import("../i18n");
+    store.setItem("cr-clone-trophies", "450");
+    applySave(store, { v: 1, at: 1, keys: { "cr-clone-meta-v1": "1", "cr-clone-trophies": "200" } } as never);
+    const added = addPlayer(store, 3, 0, Date.now());
+    expect(added.ok).toBe(true);
+    setMyGen(readRoster(store)?.gen ?? 0);
+    const root = buildGrownUps(() => {}) as unknown as FakeElement;
+    doc.body.appendChild(root);
+    (root.querySelector('[data-act="save-undo"]') as FakeElement).click();
+    await vi.advanceTimersByTimeAsync(100);
+    const body = doc.querySelector(".v2-save-confirm .v2-save-intro") as FakeElement;
+    expect(body).not.toBeNull();
+    expect(body.textContent).toContain(trBoth("Only this player's game changes.", "تتغيّر لعبة هذا اللاعب فقط."));
+    setMyGen(0);
+  });
+
   it("the card opens in place of the corner, and closing it brings the corner back", async () => {
     const { openGrownUps } = await import("./grownUps");
     openGrownUps();
