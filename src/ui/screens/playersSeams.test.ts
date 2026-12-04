@@ -118,7 +118,7 @@ describe("the launch Who is playing? and the start-up messages", () => {
 
   it("holds nothing when it opens later from the Me tab", () => {
     const s = tablet(2);
-    openWhoIsPlaying({ tr }, { store: s, session: testStore() });
+    openWhoIsPlaying({ tr }, { store: s, session: testStore(), launch: false });
     toast("Saved.", "success");
     expect(toastsWaiting()).toBe(0);
   });
