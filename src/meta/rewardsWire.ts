@@ -266,8 +266,12 @@ function payLeft(ctx: AppCtx, left: SeasonLeft, extraGold: number): void {
   for (let i = 0; i < left.emotes; i++) unlockNextEmote();
 }
 
-/** A waiting payout on the Battle tab: the season reward and the pass tiers it left. */
-function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLElement {
+/**
+ * A waiting payout on the Battle tab: the season reward and the pass tiers
+ * it left. Its parts carry their own classes (title, sub, more, left, cta)
+ * so the compact card (styles/rewards.css) can lay them out in rows.
+ */
+export function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLElement {
   const { tr } = ctx;
   const card = document.createElement("div");
   card.className = `rw-inbox rw-inbox--${item.kind}`;
@@ -277,7 +281,9 @@ function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLEleme
   const text = document.createElement("div");
   text.className = "rw-inbox__text";
   const title = document.createElement("b");
+  title.className = "rw-inbox__title";
   const sub = document.createElement("span");
+  sub.className = "rw-inbox__sub";
   text.append(title, sub);
   const left = item.left;
   const seasonGold = item.kind === "season" ? item.gold : 0;
@@ -323,6 +329,7 @@ function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLEleme
       refresh();
     },
   });
+  cta.classList.add("rw-inbox__cta");
   card.append(art, text, cta);
   return card;
 }

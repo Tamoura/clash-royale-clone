@@ -248,6 +248,39 @@
   .v2-home .rw-goal__dots { display: none; }
 }
 
+/* ── A short phone (320 x 640, 360 x 640, 375 x 667) ──
+   The Battle tab closes up a little more, so all three quests show at
+   every text size in both editions (at 130% in the Golden Age the third
+   one needed a short scroll). 390 x 844 and taller phones, and tablets,
+   keep the layout above. The quests' Collect buttons stay 44 px tall. */
+@media (max-width: 759.98px) and (max-height: 719.98px), (max-height: 599.98px) {
+  .v2-home[data-tab="battle"] .v2-panel { gap: 6px; padding-top: var(--sp-2); }
+  .v2-home .home-battle,
+  .v2-home .home-friend { min-height: 54px; }
+  .v2-home .home-friend { gap: 0; padding-block: 2px; line-height: 1.05; }
+  .v2-home .home-friend .ui-icon { width: 22px; height: 22px; }
+  .v2-home .v2-setup-row { min-height: 44px; padding: 3px; }
+  .v2-home .v2-setup-chip { padding-block: 4px; }
+  .v2-home .quest-board { padding: 6px 10px; }
+  .v2-home .quest-board .v2-section-head { min-height: 24px; }
+  .v2-home .quest-board .v2-goal { min-height: 44px; padding-block: 1px; gap: var(--sp-2); }
+  .v2-home .quest-board .v2-goal-text { gap: 2px; }
+  .v2-home .quest-board .v2-goal-label { line-height: 1.25; }
+  /* The Season over card (rewards.css) a little tighter too. */
+  .v2-home .rw-inbox { padding-block: 6px; }
+  .v2-home .rw-inbox__art .ui-icon { width: 28px; height: 28px; }
+}
+/* Any phone while a payout waits above the quests (the Season over card,
+   once a month until it is collected): the quests close up the same way,
+   so they stay in view under it. */
+@media (max-width: 759.98px), (max-height: 599.98px) {
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board { padding: 6px 10px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-section-head { min-height: 24px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal { min-height: 44px; padding-block: 1px; gap: var(--sp-2); }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal-text { gap: 2px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal-label { line-height: 1.25; }
+}
+
 /* ── Panel ───────────────────────────────────────────────── */
 .v2-home .v2-panel {
   gap: var(--sp-3);
