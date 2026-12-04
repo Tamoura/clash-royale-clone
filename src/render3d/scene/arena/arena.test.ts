@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARENA_HEIGHT, ARENA_WIDTH, towerSpots } from "../../../game/arena";
-import { BACKDROP_KINDS, ISLAMIC_LOOKS, LOOKS, stagePalette, type ArenaLook } from "../../arenaLooks";
+import { BACKDROP_KINDS, ISLAMIC_LOOKS, LOOKS, lookForArena, stagePalette, type ArenaLook } from "../../arenaLooks";
+import { ARENAS } from "../../../meta/arenas";
+import { deltaE2000 } from "../../colorCheck.testkit";
 import { AMBIENT_COUNT, buildAmbient, updateAmbient } from "./ambient";
 import { buildBackdrop, farGroundMaterial, screenU, yForScreen } from "./backdrop";
 import {
@@ -258,10 +260,13 @@ describe("toy tournament stage (all 22 looks)", () => {
       // painted 0.83-0.93). The lit court reads about 1.09x its paint on
       // screen, so the paint stays at or under 0.65 (screen 0.70 at most)
       // and the lanes sit at least 0.06 away from it, darker or lighter.
+      // The Golden Age courts, whose cream troops sank into them at 0.62
+      // (S02), sit a step lower: 0.56 by day, 0.46 on the night sets.
       const img = groundPainter.paint(look, !!look.islamic);
       const field = patchLuma(img, FIELD_PTS);
       const lane = patchLuma(img, LANE_PTS);
       expect(field).toBeLessThanOrEqual(0.65);
+      if (look.islamic) expect(field).toBeLessThanOrEqual(look.nightPools ? 0.46 : 0.56);
       expect(Math.abs(field - lane)).toBeGreaterThanOrEqual(0.06);
     },
   );
@@ -344,6 +349,71 @@ describe("toy tournament stage (all 22 looks)", () => {
     expect(night.length).toBe(3);
     // The court shares the night town's exposure instead of a noon grade.
     expect(Math.max(...night)).toBeLessThan(Math.min(...day) * 0.85);
+  });
+
+  it("keeps the town's sandy limewash whatever colour the court takes", () => {
+    for (const look of golden) {
+      const recoloured: ArenaLook = { ...look, islamic: { ...look.islamic!, plaster: "#204060", lane: "20,40,60", laneWear: "10,20,30" } };
+      expect(townPalette(recoloured), look.id).toEqual(townPalette(look));
+    }
+  });
+
+  /**
+   * S02: each Golden Age court a step darker than the 0.62-0.63 the day
+   * courts painted at 81b23b6 (the night courts 0.50-0.51), in its own hue,
+   * up the trophy ladder. The field is the painted luma at FIELD_PTS.
+   */
+  const GOLDEN_COURTS: Readonly<Record<string, { field: number; hue: readonly [number, number]; floor: string }>> = {
+    courtyard: { field: 0.533, hue: [35, 50], floor: "honey sandstone" },
+    oasis: { field: 0.534, hue: [75, 100], floor: "green tile" },
+    dunes: { field: 0.532, hue: [15, 30], floor: "terracotta" },
+    souk: { field: 0.437, hue: [305, 335], floor: "aubergine" },
+    copper: { field: 0.44, hue: [24, 36], floor: "copper" },
+    andalus: { field: 0.54, hue: [20, 40], floor: "warm stone" },
+    artisans: { field: 0.534, hue: [50, 70], floor: "olive wood" },
+    alhambra: { field: 0.545, hue: [340, 360], floor: "rose" },
+    atlas: { field: 0.539, hue: [205, 235], floor: "slate" },
+    ghouta: { field: 0.543, hue: [295, 325], floor: "mauve" },
+    medina: { field: 0.44, hue: [240, 265], floor: "indigo tile" },
+  };
+  /** The Golden Age looks up the trophy ladder, first arena first. */
+  const goldenLadder = ARENAS.map((a) => lookForArena(a.id, true));
+  const plasterHex = (l: ArenaLook): number => parseInt(l.islamic!.plaster.slice(1), 16);
+  const hueOf = (hex: number): { h: number; s: number } => {
+    const c = new THREE.Color().setHex(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    return { h: c.h * 360, s: c.s };
+  };
+
+  it.each(golden.map((l) => [l.id, l] as const))("%s court paints a step darker, pinned (S02)", (_id, look) => {
+    const field = patchLuma(groundPainter.paint(look, true), FIELD_PTS);
+    expect(field).toBeCloseTo(GOLDEN_COURTS[look.id].field, 2);
+    // Day courts 0.52-0.56 (they painted 0.62-0.63), night courts 0.42-0.46 (0.50-0.51).
+    const [lo, hi] = look.nightPools ? [0.42, 0.46] : [0.52, 0.56];
+    expect(field).toBeGreaterThanOrEqual(lo);
+    expect(field).toBeLessThanOrEqual(hi);
+  });
+
+  it("gives each Golden Age court its own hue, and neighbours on the trophy ladder differ (S02)", () => {
+    expect(Object.keys(GOLDEN_COURTS).sort()).toEqual(golden.map((l) => l.id).sort());
+    expect(goldenLadder.map((l) => l.id)).toEqual([
+      "courtyard", "oasis", "dunes", "souk", "copper", "andalus", "artisans", "alhambra", "atlas", "ghouta", "medina",
+    ]);
+    for (const look of golden) {
+      const { h, s } = hueOf(plasterHex(look));
+      const [lo, hi] = GOLDEN_COURTS[look.id].hue;
+      expect(h, `${look.id} (${GOLDEN_COURTS[look.id].floor})`).toBeGreaterThanOrEqual(lo);
+      expect(h, `${look.id} (${GOLDEN_COURTS[look.id].floor})`).toBeLessThanOrEqual(hi);
+      expect(s, look.id).toBeGreaterThanOrEqual(0.05); // a hue, never a plain grey
+    }
+    // Climbing one arena always changes the floor clearly...
+    for (let i = 1; i < goldenLadder.length; i++) {
+      const [a, b] = [goldenLadder[i - 1], goldenLadder[i]];
+      expect(deltaE2000(plasterHex(a), plasterHex(b)), `${a.id} -> ${b.id}`).toBeGreaterThanOrEqual(12);
+    }
+    // ...and no two courts anywhere on the ladder look alike.
+    for (const [i, a] of golden.entries()) {
+      for (const b of golden.slice(i + 1)) expect(deltaE2000(plasterHex(a), plasterHex(b)), `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it.each(classic.map((l) => [l.id, l] as const))("%s builds its surround, bridges, river and crowd", (_id, look) => {
