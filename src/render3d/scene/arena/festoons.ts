@@ -5,8 +5,10 @@
  *
  * - At each end, a fanoos hangs at the bottom of every swag of the end
  *   string, between the lanterns it already carries: a fuller string over
- *   the far kerb, the one a phone in portrait sees. The end nearest the
- *   camera hides with its own string (it would cross our king).
+ *   the far kerb, the one a phone in portrait sees. There they hang bigger
+ *   (a second set, shown while the frame stops short of the long sides), so
+ *   a phone shows them. The end nearest the camera hides with its own
+ *   string (it would cross our king).
  * - Down each long side (wide screens, tablets and the Home diorama), a new
  *   rope swags from post to post along the lantern posts, a fanoos in
  *   every swag. Like the town strips, a side is drawn only while the frame
@@ -31,6 +33,12 @@ import { END_SAG, END_STRING_Y, END_SWAGS, FestoonCurve, LANTERN_X, SIDE_POSTS, 
 export const END_FANOOS = 1.1;
 /** The fanoos size down the long sides. */
 export const SIDE_FANOOS = 1;
+/**
+ * The end fanoos on a phone in portrait, where the far end is the only
+ * string in the frame: as big as hangs from the swag's dip and still clears
+ * the kerb (0.4 over the ground).
+ */
+export const END_FANOOS_PORTRAIT = 1.45;
 /** No fanoos within this of the middle of an end: the far king's crown and plate stay clear. */
 export const END_CLEAR_X = 2;
 /** The glass colours, in turn: the look's own lantern colours and the bridges' amber. */
@@ -46,6 +54,8 @@ interface Festoons {
   group: THREE.Group;
   /** The end strings' fanoos: hidden with the end string nearest the camera. */
   ends: Record<"player" | "enemy", THREE.Group>;
+  /** The same, bigger: shown instead while the frame is a portrait phone's. */
+  portraitEnds: Record<"player" | "enemy", THREE.Group>;
   /** The long sides: shown while the frame reaches them. */
   sides: { obj: THREE.Group; innerX: number }[];
 }
@@ -88,12 +98,15 @@ function build(b: Battle3D): Festoons {
   const glass = colors.map((c) => b.glow(c));
   const glassAt = (i: number): THREE.Material => glass[i % glass.length];
   const ends = { player: new THREE.Group(), enemy: new THREE.Group() };
+  const portraitEnds = { player: new THREE.Group(), enemy: new THREE.Group() };
   for (const [end, sz] of [["enemy", -1], ["player", 1]] as const) {
-    const g = ends[end];
-    g.name = `festoons-${end}`;
-    g.userData.batchRoot = true;
-    endDips().forEach((d, i) => hang(g, d.x, d.y, (sz * ARENA_HEIGHT) / 2, END_FANOOS, glassAt(i)));
-    group.add(g);
+    for (const [set, scale, tag] of [[ends, END_FANOOS, ""], [portraitEnds, END_FANOOS_PORTRAIT, "-portrait"]] as const) {
+      const g = set[end];
+      g.name = `festoons-${end}${tag}`;
+      g.userData.batchRoot = true;
+      endDips().forEach((d, i) => hang(g, d.x, d.y, (sz * ARENA_HEIGHT) / 2, scale, glassAt(i)));
+      group.add(g);
+    }
   }
   const sides: Festoons["sides"] = [];
   for (const sx of [-1, 1]) {
@@ -114,7 +127,7 @@ function build(b: Battle3D): Festoons {
   // Batched on its own (each end and side is its own root), so it shows or
   // hides as a unit and a day without Ramadan draws none of it.
   batchStatic(group, (o) => o.userData.noBatch === true);
-  return { group, ends, sides };
+  return { group, ends, portraitEnds, sides };
 }
 
 /** The decorations as Battle3D.festive says: built the first time, then shown or hidden. */
@@ -138,14 +151,22 @@ export function applyFestoons(b: Battle3D): void {
   orientFestoons(b);
 }
 
-/** The end nearest the camera hides with its string; each side shows only while the frame reaches it. */
+/**
+ * The end nearest the camera hides with its string; each side shows only
+ * while the frame reaches it. While no side is in the frame (a phone in
+ * portrait), the far end hangs its bigger fanoos.
+ */
 export function orientFestoons(b: Battle3D): void {
   const f = BUILT.get(b);
   if (!f || f.group.parent !== b.arenaGroup) return;
-  f.ends.player.visible = viewSide !== "player";
-  f.ends.enemy.visible = viewSide !== "enemy";
   const half = b.showcase ? Infinity : Math.max(-b.camera.left, b.camera.right);
   for (const s of f.sides) s.obj.visible = half > s.innerX;
+  const portrait = !f.sides.some((s) => s.obj.visible);
+  for (const end of ["player", "enemy"] as const) {
+    const shown = viewSide !== end;
+    f.ends[end].visible = shown && !portrait;
+    f.portraitEnds[end].visible = shown && portrait;
+  }
 }
 
 /** The decorations' group, if built and still part of the set (tests, perf checks). */

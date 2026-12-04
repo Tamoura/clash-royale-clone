@@ -29,7 +29,7 @@ vi.mock("../common", async (importOriginal) => {
 
 const common = await import("../common");
 const { END_STRING_Y, LANTERN_X } = await import("./build");
-const { END_CLEAR_X, END_FANOOS, SIDE_FANOOS, applyFestoons, endDips, festoonsOf, orientFestoons, sideDips } = await import("./festoons");
+const { END_CLEAR_X, END_FANOOS, END_FANOOS_PORTRAIT, SIDE_FANOOS, applyFestoons, endDips, festoonsOf, orientFestoons, sideDips } = await import("./festoons");
 
 /** The slice of Battle3D the decorations use. */
 function fakeScene(festive: boolean, halfWidth = 12): Battle3D {
@@ -105,12 +105,15 @@ describe("Ramadan's extra lantern strings", () => {
       expect(Math.abs(d.x)).toBeGreaterThan(END_CLEAR_X);
     }
     expect(END_FANOOS).toBeGreaterThanOrEqual(SIDE_FANOOS);
+    // A phone in portrait sees only the far end: there they hang bigger.
+    expect(END_FANOOS_PORTRAIT).toBeGreaterThanOrEqual(END_FANOOS * 1.3);
   });
 
-  it("the far end's fanoos keep clear of the far king's crown: none over the middle", () => {
+  it.each([["festoons-enemy"], ["festoons-enemy-portrait"]])("the far end's fanoos keep clear of the far king's crown: none over the middle (%s)", (name) => {
     const b = fakeScene(true);
     applyFestoons(b);
-    const far = vertices(festoonsOf(b)!.getObjectByName("festoons-enemy")!);
+    const far = vertices(festoonsOf(b)!.getObjectByName(name)!);
+    expect(far.length).toBeGreaterThan(0);
     // The far king's keep and crown are about 1.3 either side of the middle.
     expect(far.filter((v) => Math.abs(v.x) < 1.5)).toEqual([]);
   });
@@ -129,11 +132,11 @@ describe("Ramadan's extra lantern strings", () => {
     common.setLook(ISLAMIC_LOOKS.courtyard);
   });
 
-  it("the far end's fanoos hang over the far kerb and under the board's top edge", () => {
+  it.each([["festoons-enemy"], ["festoons-enemy-portrait"]])("the far end's fanoos hang over the far kerb and under the board's top edge (%s)", (name) => {
     const z = -ARENA_HEIGHT / 2;
     const b = fakeScene(true);
     applyFestoons(b);
-    const far = vertices(festoonsOf(b)!.getObjectByName("festoons-enemy")!);
+    const far = vertices(festoonsOf(b)!.getObjectByName(name)!);
     const top = Math.max(...far.map((v) => screenU(v.y, v.z)));
     const bottom = Math.min(...far.map((v) => v.y));
     expect(top).toBeLessThanOrEqual(FAR_EDGE);
@@ -147,20 +150,27 @@ describe("Ramadan's extra lantern strings", () => {
     const g = festoonsOf(b)!;
     const named = (n: string) => g.getObjectByName(n)!;
     try {
+      // A portrait phone: the far end only, with its bigger fanoos.
       common.setViewSide("player");
       orientFestoons(b);
       expect(named("festoons-player").visible).toBe(false);
-      expect(named("festoons-enemy").visible).toBe(true);
+      expect(named("festoons-player-portrait").visible).toBe(false);
+      expect(named("festoons-enemy").visible).toBe(false);
+      expect(named("festoons-enemy-portrait").visible).toBe(true);
       expect(named("festoons-side-left").visible).toBe(false);
       expect(named("festoons-side-right").visible).toBe(false);
       common.setViewSide("enemy");
       orientFestoons(b);
-      expect(named("festoons-player").visible).toBe(true);
+      expect(named("festoons-player-portrait").visible).toBe(true);
       expect(named("festoons-enemy").visible).toBe(false);
+      expect(named("festoons-enemy-portrait").visible).toBe(false);
+      // A wide frame: the sides, and the end fanoos at their usual size.
       (b.camera as unknown as { left: number; right: number }).left = -14;
       (b.camera as unknown as { left: number; right: number }).right = 14;
       orientFestoons(b);
       expect(named("festoons-side-left").visible).toBe(true);
+      expect(named("festoons-player").visible).toBe(true);
+      expect(named("festoons-player-portrait").visible).toBe(false);
       // The Home diorama sees the whole set.
       (b as unknown as { showcase: boolean }).showcase = true;
       (b.camera as unknown as { left: number; right: number }).left = -1;
@@ -184,8 +194,13 @@ describe("Ramadan's extra lantern strings", () => {
       meshes++;
       expect(m.castShadow).toBe(false);
     });
-    // Per end and per side: rope, gold and one glass per colour (the look's two or three and amber).
-    expect(meshes).toBeLessThanOrEqual(4 * 6);
+    // Per end (two sizes each) and per side: rope, gold and one glass per colour (the look's two or three and amber).
+    expect(g.children).toHaveLength(6);
+    expect(meshes).toBeLessThanOrEqual(6 * 6);
+    // What is drawn at once: at most the far end and both sides.
+    let drawn = 0;
+    g.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && drawn++));
+    expect(drawn).toBeLessThanOrEqual(3 * 6);
     for (const part of g.children) {
       let n = 0;
       part.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
