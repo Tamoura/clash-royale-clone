@@ -27,6 +27,7 @@ import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/tower
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
 import { brassFinial, crescentFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
+import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
 import { icon } from "./icons";
 import { FESTIVE_WORDS } from "./festiveSheet";
 import { setViewSide } from "../render3d/scene/common";
@@ -322,7 +323,15 @@ describe("Ramadan's lanterns and the Eid crest carry no crescent", () => {
   });
 
   it("the pictures: the crest, its banner pattern, the rosette, the lantern string and the lantern icon", () => {
-    const art = [eidCrestArt(), crestPatternArt(24, 24, 1.25), rosetteArt(20, 20, 8), lanternStringArt(), icon("lantern")];
+    const art = [
+      eidCrestArt(),
+      crestPatternArt(24, 24, 1.25),
+      rosetteArt(20, 20, 8),
+      lanternStringArt(),
+      icon("lantern"),
+      // The players' badges (S61): a kite, a flower, a banner, a lion, a falcon, a palm, a boat, a drum.
+      ...PLAYER_CRESTS.map((_, i) => playerCrestArt(i)),
+    ];
     for (const markup of art) {
       expect(arcOnlySubpaths(markup)).toEqual([]);
       // Drawn, not written: no text in the pictures.
