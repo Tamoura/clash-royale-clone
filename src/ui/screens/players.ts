@@ -587,30 +587,25 @@ export function bundleSaveStore(b: PlayerBundle): PlayerStore {
   };
 }
 
-/** How long after a long press ends a click is still taken as part of it. */
-const AFTER_HOLD_MS = 800;
-
-/**
- * The finger that finished a long press is still down when the sheet
- * closes: the click its lift makes must not land on whatever is under it
- * now (the Me tab's Add a player button sits right there).
- */
-function swallowNextClick(): void {
-  const stop = (e: Event): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    off();
-  };
-  const off = (): void => document.removeEventListener("click", stop, true);
-  document.addEventListener("click", stop, true);
-  window.setTimeout(off, AFTER_HOLD_MS);
-}
+/** After the finger lifts, the sheet waits this long: the lift's click lands on the hold button, not on what is under it. */
+export const AFTER_HOLD_MS = 300;
+/** A release that never comes (a lost touch): the sheet closes anyway after this long. */
+const RELEASE_FALLBACK_MS = 4000;
 
 /**
  * A button that does its job only after it is held for `ms` (a tap does
  * nothing): a bar fills while it is held and empties when it is let go.
+ * `onDone` is given `released`, which settles once the finger (or key) that
+ * held it is let go: a sheet that closes on done waits for it, so the click
+ * the lift makes lands on this button, never on what the sheet covered (the
+ * Me tab's Add a player sits right there).
  */
-export function holdButton(label: string, ms: number, onDone: () => void, now: () => number = () => performance.now()): HTMLButtonElement {
+export function holdButton(
+  label: string,
+  ms: number,
+  onDone: (released: Promise<void>) => void,
+  now: () => number = () => performance.now(),
+): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "ui-btn ui-btn--primary ui-btn--lg wp-hold";
@@ -620,15 +615,25 @@ export function holdButton(label: string, ms: number, onDone: () => void, now: (
   let start = -1;
   let raf = 0;
   let done = false;
+  let release: (() => void) | null = null;
+  const released = (): void => {
+    if (!release) return;
+    const r = release;
+    release = null;
+    window.setTimeout(r, AFTER_HOLD_MS);
+  };
   const paint = (): void => {
     if (start < 0 || done) return;
     const t = Math.min(1, (now() - start) / ms);
     fill.style.transform = `scaleX(${t})`;
     if (t >= 1) {
       done = true;
-      stop();
-      swallowNextClick();
-      onDone();
+      cancelAnimationFrame(raf);
+      const after = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      window.setTimeout(released, RELEASE_FALLBACK_MS);
+      onDone(after);
       return;
     }
     raf = requestAnimationFrame(paint);
@@ -640,10 +645,14 @@ export function holdButton(label: string, ms: number, onDone: () => void, now: (
     raf = requestAnimationFrame(paint);
   };
   const stop = (): void => {
+    if (done) {
+      released();
+      return;
+    }
     start = -1;
     cancelAnimationFrame(raf);
     b.classList.remove("is-holding");
-    if (!done) fill.style.transform = "scaleX(0)";
+    fill.style.transform = "scaleX(0)";
   };
   b.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -657,7 +666,10 @@ export function holdButton(label: string, ms: number, onDone: () => void, now: (
     }
   });
   b.addEventListener("keyup", (e) => {
-    if (e.key === "Enter" || e.key === " ") stop();
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      stop();
+    }
   });
   b.addEventListener("contextmenu", (e) => e.preventDefault());
   return b;
@@ -781,7 +793,7 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
       copy.classList.add("wp-copy");
       sheet.appendChild(copy);
     }
-    const doRemove = (): void => {
+    const doRemove = (released: Promise<void>): void => {
       const res = removePlayer(store, id, myGen());
       if (!res.ok) {
         if (res.reason === "stale" || res.reason === "busy") r.reload();
@@ -789,10 +801,11 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
         return;
       }
       toast(w("removed"), "success");
-      close();
+      sheet.classList.add("is-busy");
+      void released.then(close);
     };
     const yes = deps.grownUp
-      ? button({ variant: "primary", size: "lg", icon: "trash", label: w("remove"), onClick: doRemove })
+      ? button({ variant: "primary", size: "lg", icon: "trash", label: w("remove"), onClick: () => doRemove(Promise.resolve()) })
       : holdButton(w("holdRemove"), HOLD_TO_REMOVE_MS, doRemove);
     yes.classList.add("wp-remove-yes");
     sheet.appendChild(yes);

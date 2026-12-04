@@ -14,6 +14,7 @@ import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "
 import { longestSentence, WORDS_PER_LINE } from "../wordCount";
 import { GIFT_PULSE_KEY } from "./chests";
 import {
+  AFTER_HOLD_MS,
   HOLD_TO_REMOVE_MS,
   PLAYER_PICKED_KEY,
   PLAYER_WORDS,
@@ -271,17 +272,27 @@ describe("removing a player (for grown-ups)", () => {
     await vi.advanceTimersByTimeAsync(HOLD_TO_REMOVE_MS + 100);
     expect(readRoster(s)!.players.map((p) => p.id)).toEqual(["p1"]);
     expect(readBundles(s)).toEqual({});
+    // The finger is still down: the sheet stays, so the lift's click lands on the
+    // hold button, never on what the sheet covers (the Me tab's Add a player).
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(q(doc, ".wp-hold")).not.toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    hold.dispatchEvent(new FakeEvent("pointerup"));
+    expect(q(doc, ".wp-hold")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(AFTER_HOLD_MS + 50);
+    expect(q(doc, ".wp-backdrop")).toBeNull();
     expect(onDone).toHaveBeenCalledTimes(1);
-    // The finger still down lifts: its click lands on nothing (the Me tab's Add a player sits under it).
-    const under = doc.createElement("button") as unknown as FakeElement;
-    const pressed = vi.fn();
-    under.addEventListener("click", pressed);
-    doc.body.appendChild(under as never);
-    under.click();
-    expect(pressed).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1000);
-    under.click();
-    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes anyway when the lift never comes", async () => {
+    const s = tablet(2);
+    openRemovePlayer({ tr }, { store: s });
+    q(doc, '.wp-player[data-player="p2"]')!.click();
+    q(doc, ".wp-hold")!.dispatchEvent(new FakeEvent("pointerdown"));
+    await vi.advanceTimersByTimeAsync(HOLD_TO_REMOVE_MS + 100);
+    expect(q(doc, ".wp-backdrop")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(q(doc, ".wp-backdrop")).toBeNull();
   });
 
   it("goes through the grown-ups gate once it is wired, and not past a no", () => {
