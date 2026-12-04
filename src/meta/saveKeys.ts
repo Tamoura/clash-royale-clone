@@ -210,6 +210,19 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     shape: "text",
     note: "the last Ramadan or Eid greeting shown on this tablet (ui/festiveSheet.ts): a one-time notice about this device",
   },
+  // ---- Round 8: the Grown-ups corner (S51), this tablet only
+  {
+    key: "cr-clone-grown-ups",
+    cls: D,
+    shape: "json",
+    note: "the grown-ups' switches (app/grownUps.ts): friend games on or off, the friend's emotes hidden, the break reminder's minutes; a grown-up sets them for this tablet, never in a save",
+  },
+  {
+    key: "cr-clone-play-clock",
+    cls: D,
+    shape: "json",
+    note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();
