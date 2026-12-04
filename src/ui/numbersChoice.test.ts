@@ -92,7 +92,7 @@ describe("the Numbers choice, 123", () => {
   it("Arabic words keep their agreement, with 0-9", () => {
     western();
     expect(countAr(10, "gift")).toBe("10 هدايا");
-    expect(countAr(31, "day")).toBe("31 يومًا");
+    expect(countAr(31, "day")).toBe("31 يوم\u064Bا");
     expect(countAr(1000, "trophy")).toBe("1,000 كأس");
     expect(countAr(2, "gift")).toBe("هديتان"); // words, no digits
     expect(sparksAr(5)).toBe("5 شرارات");
@@ -170,7 +170,6 @@ describe("the Numbers choice, 123", () => {
 // ---- The guard over the sources ---------------------------------------------
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
-const rel = (f: string): string => f.replace(ROOT, "").replace(/\\/g, "/");
 
 /** The one file that writes numbers in Arabic digits, reading the choice. */
 const FORMATTER = "src/ui/i18n.ts";
