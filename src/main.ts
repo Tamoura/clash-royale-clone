@@ -160,6 +160,7 @@ import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
+import { handleDeckLink } from "./ui/deckLinkWire";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
@@ -1314,6 +1315,8 @@ installBreakReminder();
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
+// A friend's deck link (?deck=, S21): the deck waits for Home and asks first.
+handleDeckLink(ctx);
 // A first-time player (edition picked) learns in the guided battle first.
 if (EDITION_CHOSEN && !tutorialDone()) {
   startTutorial(ctx); // the guided battle comes first, even for a ?join= link

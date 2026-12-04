@@ -330,6 +330,42 @@
   75% { transform: translateX(6px); }
 }
 .dq-paste.ui-btn { flex: none; min-height: 52px; }
+/* The deck's QR code (S21): a link to the game with this deck, for the
+   other tablet's camera. Dark on white with its own quiet zone, at least
+   168 px wide so a phone held over the tablet reads it. */
+.dq-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+}
+.dq-qr__art {
+  width: clamp(168px, 46vw, 220px);
+  line-height: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: 0 0 0 2px rgba(26, 16, 48, 0.35);
+}
+.dq-qr__svg { display: block; width: 100%; height: auto; }
+.dq-qr__note {
+  max-width: 260px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--on-surface-dim);
+}
+/* A friend's deck from a link: Use and Not now side by side, the same size. */
+.dq-link__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+.dq-link__actions .ui-btn {
+  min-width: 0;
+  padding-inline: var(--sp-3);
+  white-space: normal;
+}
 .dq-msg {
   min-height: 1.4em;
   margin: 0;
