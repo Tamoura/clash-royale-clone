@@ -35,7 +35,9 @@ export type IconName =
   // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
   | "bunting" | "mixed"
   // Seasonal decorations (S50): a fanoos lantern with a brass ball top
-  | "lantern";
+  | "lantern"
+  // Settings, Sound (S59): the Music choice (a hand drum) and Calm sound (a soft cloud)
+  | "drum" | "cloud";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -209,6 +211,10 @@ const PATHS: Record<IconName, string> = {
   // Seasonal decorations (S50): a lantern, its brass ball top, cap, glowing
   // body in a gold frame and its base. No crescent, no star.
   lantern: `<circle ${O} fill="#f2c14e" cx="12" cy="3.2" r="1.5"/><path ${O} fill="#f2c14e" d="M7.8 8.6 12 4.8l4.2 3.8z"/><rect ${O} fill="#ffcf7a" x="7.4" y="8.6" width="9.2" height="10" rx="3"/><path fill="none" stroke="#b8862a" stroke-width="1.2" d="M12 8.6v10M7.4 13.6h9.2"/><rect ${O} fill="#f2c14e" x="8.4" y="18.4" width="7.2" height="2.4" rx="1"/>`,
+  // The Music choice (S59): a hand drum, its skin on top and its lacing round the side.
+  drum: `<path ${O} fill="#c98a4b" d="M4 9.2v6.6c0 2.3 3.6 4.2 8 4.2s8-1.9 8-4.2V9.2"/><ellipse ${O} fill="#f6ecd6" cx="12" cy="9.2" rx="8" ry="3.6"/><path fill="none" stroke="#1a1030" stroke-width="1.1" stroke-linecap="round" d="M6.2 13.4l1.8 5M10.2 14.2l-1.6 5.4M13.8 14.2l1.6 5.4M17.8 13.4l-1.8 5"/>`,
+  // Calm sound (S59): a soft cloud.
+  cloud: `<path ${O} fill="#dfe7f2" d="M6.6 18.6h10.8c2.3 0 4.1-1.8 4.1-4s-1.8-4-4-4c-.5-2.9-3-5-5.9-5-2.6 0-4.8 1.7-5.6 4.1-2.4.3-4.2 2.3-4.2 4.6 0 2.5 2.1 4.3 4.8 4.3z"/>`,
   // The Mixed-up deck: three cards fanned out, each its own colour.
   mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.
