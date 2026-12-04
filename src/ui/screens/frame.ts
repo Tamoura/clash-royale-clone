@@ -84,6 +84,8 @@ export function openSheet(o: SheetOpts & { className?: string }): { el: HTMLElem
   // Start focus on the panel, not its first control: on touch screens a
   // ringed first button reads as "selected". Tab still enters the panel.
   window.setTimeout(() => {
+    // The page may already be gone (a test's stand-in page torn down first).
+    if (typeof document === "undefined") return;
     const panel = s.el.querySelector<HTMLElement>(".ui-sheet__panel");
     if (panel && s.el.isConnected && panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   }, 60);
