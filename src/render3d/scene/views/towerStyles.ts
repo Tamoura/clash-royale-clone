@@ -117,7 +117,7 @@ export function towerFlair(tier: number): TowerFlair {
 }
 
 /** The wardrobe's banner patterns (meta/wardrobe.ts BannerId); "usual" is the banner as it always was. */
-export type TowerBanner = "usual" | "stripes" | "diamonds" | "chevrons" | "tree";
+export type TowerBanner = "usual" | "stripes" | "diamonds" | "chevrons" | "tree" | "crest";
 
 /** The wardrobe's trims (meta/wardrobe.ts TrimId). */
 export type TowerTrim = "stone" | "gold" | "ruby" | "copper" | "marble";

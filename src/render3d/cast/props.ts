@@ -167,16 +167,27 @@ export function beard(color: number, size = 1, y = 1.36): Extra[] {
   ];
 }
 
+const isTeam = (p: Paint): boolean => p === "team" || p === "teamDark";
+
+/**
+ * The top third of a standing body, rest pose, feet at 0 and the crown at
+ * HEAD_TOP: where the battle camera looks (it sees mostly heads). Golden Age
+ * troops wear their side here (TOP-THIRD RULE, rules.ts).
+ */
+export const TOP_THIRD = (HEAD_TOP * 2) / 3;
+
 /**
  * A wrapped turban: three stacked rolls and a crown cap, with an optional
- * plume or jewel at the front. `color` (the outer roll and the crown) may be
- * the team's: a turban is cloth. The middle roll (`wrap`) stays fixed.
+ * plume or jewel at the front. Either colour may be the team's: a turban is
+ * cloth. `color` is the outer roll and the crown, `wrap` the middle roll (the
+ * Golden Age troops wear their side there: TOP-THIRD RULE).
  */
-export function turban(color: Paint, wrap: number, y = HEAD_TOP - 0.18, r = 0.5, jewel?: number): Extra[] {
-  const cloth = color === "team" || color === "teamDark";
+export function turban(color: Paint, wrap: Paint, y = HEAD_TOP - 0.18, r = 0.5, jewel?: number): Extra[] {
+  const cloth = isTeam(color);
   const out: Extra[] = [
     x("head", color, () => torus(r, 0.13, 0, y, 0, Math.PI / 2, 18), { cloth }),
-    x("head", wrap, () => torus(r * 0.86, 0.12, 0, y + 0.17, 0, Math.PI / 2 - 0.08, 18)),
+    // A team middle roll is wound a little fuller: the band the battle camera reads the side by.
+    x("head", wrap, () => torus(r * 0.86, isTeam(wrap) ? 0.15 : 0.12, 0, y + 0.17, 0, Math.PI / 2 - 0.08, 18), { cloth: isTeam(wrap) }),
     x("head", color, () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.9), { cloth }),
   ];
   if (jewel !== undefined) out.push(x("head", jewel, () => ball(0.08, 0, y + 0.14, r * 1.05, 1, 1.2, 0.6, 8)));
@@ -208,13 +219,32 @@ export function skullHood(): Extra[] {
   ];
 }
 
-/** A pointed turban helmet: a steel dome with a spike over a cloth wrap (Golden Age soldiers). */
-export function turbanHelmet(steel: number, wrap: number, spike: number): Extra[] {
+/** A pointed turban helmet: a steel dome with a spike over a cloth wrap (Golden Age soldiers; the wrap may be the team's). */
+export function turbanHelmet(steel: number, wrap: Paint, spike: number): Extra[] {
   return [
-    x("head", wrap, () => torus(0.5, 0.13, 0, HEAD_TOP - 0.22, 0, Math.PI / 2, 18)),
+    helmWrap(wrap),
     x("head", steel, () => cap(0.47, 0.5, 0, HEAD_TOP - 0.18, 0, 1.15)),
     x("head", spike, () => cone(0.07, 0.26, 0, HEAD_TOP + 0.42, 0, 0, 0, 8)),
   ];
+}
+
+/**
+ * The cloth wrap round a helmet's rim (a turban wound under the helmet, as
+ * period soldiers wore it), at the brow: `y` its height, `r` its radius.
+ */
+export function helmWrap(color: Paint = "team", y = HEAD_TOP - 0.22, r = 0.5): Extra {
+  return x("head", color, () => torus(r, 0.13, 0, y, 0, Math.PI / 2, 18), { cloth: isTeam(color) });
+}
+
+/**
+ * A plain cloth HEADBAND: a broad flat band all round the head (or round a
+ * hood, a headscarf or a hat's base), `bottom` to `top`, `r` wide at the
+ * bottom and `rTop` at the top (a band hugging a dome narrows upward).
+ * Cloth, so it may be the team's. Flat and broad: never a thin round
+ * cord ring (on a headscarf that reads as a man's agal), and never a sign.
+ */
+export function headband(color: Paint = "team", bottom = 1.9, top = 2.16, r = 0.55, rTop = r): Extra {
+  return x("head", color, () => drape({ top, bottom, rx: [rTop, r + 0.02], rz: [rTop, r + 0.02], arc: [-Math.PI, Math.PI], seg: 18, rows: 1, thick: 0.05 }), { cloth: isTeam(color) });
 }
 
 /**
@@ -226,13 +256,14 @@ export function turbanHelmet(steel: number, wrap: number, spike: number): Extra[
 /**
  * A head cloth with its drape; `cord` adds a ring round the crown in that
  * colour, or null for none (a woman's headscarf: the ring reads as a man's
- * agal to Gulf viewers).
+ * agal to Gulf viewers). `crown` colours the cap over the head on its own
+ * (default: the drape's colour).
  */
-export function headCloth(color: Paint, cord: number | null, bottom = 1.3): Extra[] {
-  const cloth = color === "team" || color === "teamDark";
+export function headCloth(color: Paint, cord: number | null, bottom = 1.3, crown: Paint = color): Extra[] {
+  const cloth = isTeam(color);
   const rows = bottom > 1.5 ? 2 : 3;
   const parts = [
-    x("head", color, () => cap(0.55, 0.55, 0, HEAD_Y + 0.02, 0, 1.0), { cloth }),
+    x("head", crown, () => cap(0.55, 0.55, 0, HEAD_Y + 0.02, 0, 1.0), { cloth: isTeam(crown) }),
     // The drape hangs round the back of the head to the nape: a curved shell, not a board.
     x("head", color, () => drape({ top: HEAD_Y, bottom, rx: [0.53, 0.58], rz: [0.5, 0.6], z: -0.03, arc: [Math.PI - 1.55, Math.PI + 1.55], thick: 0.06, seg: 12, rows, belly: 0.06 }), { cloth }),
   ];

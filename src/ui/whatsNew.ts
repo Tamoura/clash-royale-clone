@@ -15,6 +15,10 @@
  * when both are due, Welcome back comes first and What's new waits for a
  * later visit (after the warm-up, say), never straight after it.
  *
+ * The Ramadan and Eid greetings (S50, ui/festiveSheet.ts) are a third kind
+ * of the same sheet: after Welcome back, before What's new (an update can
+ * wait; a greeting belongs to its days).
+ *
  * It mounts through Home's "battle-top" slot (registered before the New
  * cards sheet, which waits for it, as do the unlock moments and the
  * graphics note). Closing it any way (Got it, the close button, Escape, a
@@ -41,10 +45,15 @@ import { cardNameIn } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { makeCardCanvas } from "./cardFrame";
 import { button, trapOrder } from "./components";
+import { festiveBody, festiveTitle, FESTIVE_WORDS, markGreetingSeen, type FestiveGreeting } from "./festiveSheet";
+import { festiveGreetingNow, wearEidCrest } from "./festiveWire";
 import { giftArt } from "./giftLook";
 import { icon, type IconName } from "./icons";
-import { reducedMotion } from "./prefs";
+import { getPrefs, reducedMotion } from "./prefs";
 import { giftGuideShowing } from "./screens/chests";
+import { DIGIT_OPTIONS } from "./screens/settings";
+import { codeAnimalSvg } from "./codeAnimals";
+import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { TABS } from "./tabNames";
 import "./styles/whatsnew.css";
 
@@ -52,7 +61,11 @@ import "./styles/whatsnew.css";
 export const NEWS_SEEN_KEY = "cr-clone-news-seen";
 
 /** A picture made of the game's own drawn icons, gift art and card art (no image files). */
-export type NewsPic = "tabs" | "grow" | "gift" | "sparks" | "camp" | "party" | "wardrobe";
+export type NewsPic =
+  | "tabs" | "grow" | "gift" | "sparks" | "camp" | "party" | "wardrobe"
+  // Round 7 (the Golden Age): its courts' own colours, the Numbers choice,
+  // the team colour up top on every troop, the animals in game codes.
+  | "courts" | "digits" | "heads" | "animals";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -76,7 +89,9 @@ export interface NewsUpdate {
 
 /**
  * Every update that changed something a child knows, oldest first. Only
- * the newest shows; a child who missed several sees that one.
+ * the newest with something for this edition shows; a child who missed
+ * several sees that one. An update with nothing for an edition (round 7
+ * changed only the Golden Age) shows nothing there.
  */
 export const NEWS: readonly NewsUpdate[] = Object.freeze([
   {
@@ -106,6 +121,32 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "camp", title: ["New name: Bone Camp", "المعسكر"], edition: "classic" },
       { pic: "party", title: ["Party modes in Trail", "أنماط المرح في الرحلة"] },
       { pic: "wardrobe", title: ["Tower wardrobe in Me", "خزانة الأبراج في قسم أنا"] },
+    ],
+  },
+  {
+    // Round 7, the Golden Age only: each court in its own colour, and the
+    // Numbers choice (١٢٣ or 123, in Settings); then, smaller: the team
+    // colour up top on every troop, and the animals in game codes. Classic
+    // changed nothing a child knows (its team circles' dark rim is a little
+    // thicker), so Classic shows no sheet for it. Ramadan and Eid are never
+    // announced ahead: they come on their own days.
+    id: "2026-12-golden-colours-and-numbers",
+    items: [
+      {
+        pic: "courts",
+        title: ["Arenas in new colours", "ساحات بألوان جديدة"],
+        line: ["Each arena has its own colour.", "لكل ساحة لونها الخاص."],
+        edition: "golden",
+      },
+      {
+        // The picture shows both choices, each in its own digits.
+        pic: "digits",
+        title: ["Numbers your way", "الأرقام كما تحب"],
+        line: ["Choose them in Settings.", "اخترها من الإعدادات."],
+        edition: "golden",
+      },
+      { pic: "heads", title: ["Your colour on their heads", "لون فريقك على الرؤوس"], edition: "golden" },
+      { pic: "animals", title: ["Animals in game codes", "حيوانات في رموز المباريات"], edition: "golden" },
     ],
   },
 ] as NewsUpdate[]);
@@ -149,17 +190,23 @@ function read(store: SheetStore | null, key: string): string | null {
   }
 }
 
-/** The newest update, or null when there is none. */
-export function latestNews(news: readonly NewsUpdate[] = NEWS): NewsUpdate | null {
-  return news.length > 0 ? news[news.length - 1] : null;
+/** The newest update with something to show in this edition, or null when there is none. */
+export function latestNews(news: readonly NewsUpdate[] = NEWS, arabic: boolean = ARABIC): NewsUpdate | null {
+  for (let i = news.length - 1; i >= 0; i--) if (newsItemsFor(news[i], arabic).length > 0) return news[i];
+  return null;
 }
 
-/** The update to show on this tablet, or null (seen already, or unreadable storage: never nag). */
-export function newsDue(store: SheetStore | null, news: readonly NewsUpdate[] = NEWS): NewsUpdate | null {
-  const latest = latestNews(news);
+/**
+ * The update to show on this tablet, or null (seen already, or unreadable
+ * storage: never nag). A later update seen in the other edition counts as
+ * seen here too, so switching editions never brings an older one back.
+ */
+export function newsDue(store: SheetStore | null, news: readonly NewsUpdate[] = NEWS, arabic: boolean = ARABIC): NewsUpdate | null {
+  const latest = latestNews(news, arabic);
   if (!latest || !store) return null;
   try {
-    return store.getItem(NEWS_SEEN_KEY) === latest.id ? null : latest;
+    const seenAt = news.findIndex((u) => u.id === store.getItem(NEWS_SEEN_KEY));
+    return seenAt >= news.indexOf(latest) ? null : latest;
   } catch {
     return null;
   }
@@ -180,9 +227,10 @@ export function markNewsSeen(store: SheetStore | null, id: string): void {
  * done before this boot (an existing player, or a save loaded here).
  */
 export function settleNewsAtBoot(store: SheetStore | null, played: boolean, news: readonly NewsUpdate[] = NEWS): void {
-  const latest = latestNews(news);
-  if (!latest || played || read(store, NEWS_SEEN_KEY) !== null) return;
-  markNewsSeen(store, latest.id);
+  // The newest of all, whatever the edition: nothing changed for them in either.
+  const newest = news.length > 0 ? news[news.length - 1] : null;
+  if (!newest || played || read(store, NEWS_SEEN_KEY) !== null) return;
+  markNewsSeen(store, newest.id);
 }
 
 /** Every collectible card's name in this edition, in catalogue order. */
@@ -190,16 +238,29 @@ export function cardNamesNow(arabic: boolean = ARABIC): [string, string][] {
   return DECK.map((id) => [id, cardNameIn(id, arabic)]);
 }
 
-/** What one Home visit shows: Welcome back (it comes first), What's new, or nothing. */
-export type SheetPlan = { kind: "welcome"; comeback: ComebackNews } | { kind: "news"; news: NewsUpdate } | null;
+/** What one Home visit shows: Welcome back (it comes first), a Ramadan or Eid greeting, What's new, or nothing. */
+export type SheetPlan =
+  | { kind: "welcome"; comeback: ComebackNews }
+  | { kind: "festive"; greet: FestiveGreeting }
+  | { kind: "news"; news: NewsUpdate }
+  | null;
 
-/** Decide this Home visit's sheet from the tablet's own records. */
-export function planSheet(store: SheetStore | null, today: string, arabic: boolean = ARABIC): SheetPlan {
+/**
+ * Decide this Home visit's sheet from the tablet's own records. `greet`: a
+ * Ramadan or Eid greeting due now (festiveSheet.ts greetingDue), if any.
+ */
+export function planSheet(
+  store: SheetStore | null,
+  today: string,
+  arabic: boolean = ARABIC,
+  greet: FestiveGreeting | null = null,
+): SheetPlan {
   const rec = readLastPlayed(store);
   if (welcomeBackDue(rec, today)) {
     return { kind: "welcome", comeback: comebackNews(rec, cardNamesNow(arabic), arabic ? "arabic" : "normal") };
   }
-  const news = newsDue(store);
+  if (greet) return { kind: "festive", greet };
+  const news = newsDue(store, NEWS, arabic);
   return news ? { kind: "news", news } : null;
 }
 
@@ -217,6 +278,22 @@ export function homeSheetOpen(): boolean {
 }
 
 // ---- The pictures ---------------------------------------------------------------
+
+/** The courts the "courts" picture shows: the first three on the Golden Age's trail. */
+const COURT_PICS = ["courtyard", "oasis", "dunes"] as const;
+
+/**
+ * A head in a turban: the outer roll sand, the middle roll your team's
+ * colour (blue; the colour-blind pair's blue too, via --wn-team). Plain
+ * cloth with no mark, as the troops wear it.
+ */
+const TEAM_HEAD_SVG =
+  '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+  '<circle stroke="#1a1030" stroke-width="1.6" fill="#d9a06b" cx="12" cy="15" r="6"/>' +
+  '<path stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" fill="#efe2c4" d="M4.6 11.6C4.6 6.4 8 3.8 12 3.8s7.4 2.6 7.4 7.8z"/>' +
+  '<path stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" fill="var(--wn-team, #3b82f6)" d="M4.2 11.8c2.4-2 5-2.8 7.8-2.8s5.4.8 7.8 2.8l-.9 2c-2.2-1.6-4.5-2.2-6.9-2.2s-4.7.6-6.9 2.2z"/>' +
+  '<circle fill="#1a1030" cx="9.8" cy="16" r=".9"/><circle fill="#1a1030" cx="14.2" cy="16" r=".9"/>' +
+  "</svg>";
 
 /** A picture drawn wide, across the row under its title (the tab bar, with its names). */
 export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs"]);
@@ -247,6 +324,35 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "camp") {
     // The card's own new picture: the camp tent.
     box.appendChild(portrait("tombstone", 80));
+  } else if (pic === "courts") {
+    // The first three Golden Age courts in their new colours, each with your team's circle.
+    for (const id of COURT_PICS) {
+      const court = document.createElement("i");
+      court.className = "wn-court";
+      court.dataset.court = id;
+      court.style.background = ISLAMIC_LOOKS[id].islamic?.plaster ?? "";
+      const disc = document.createElement("i");
+      disc.className = "wn-court__disc";
+      court.appendChild(disc);
+      box.appendChild(court);
+    }
+  } else if (pic === "digits") {
+    // The Numbers row's two choices, each written in the digits it picks.
+    box.innerHTML = `<i class="wn-abacus">${icon("abacus")}</i>`;
+    const chips = document.createElement("i");
+    chips.className = "wn-digits";
+    for (const o of DIGIT_OPTIONS) {
+      const chip = document.createElement("i");
+      chip.textContent = o.label;
+      chips.appendChild(chip);
+    }
+    box.appendChild(chips);
+  } else if (pic === "heads") {
+    // A head in a turban whose middle roll is your team's colour (plain cloth, no marks).
+    box.innerHTML = `<i class="wn-big">${TEAM_HEAD_SVG}</i>`;
+  } else if (pic === "animals") {
+    // One of the game codes' own animal pictures.
+    box.innerHTML = codeAnimalSvg("LION", "wn-big");
   } else {
     // One of the game's icons, big: Party modes' flags, a tower.
     const ic: IconName = pic === "party" ? "bunting" : "tower";
@@ -264,6 +370,8 @@ export interface SheetDeps {
   startWarmUp: () => void;
   /** Card art (defaults to the card frame canvas; tests pass a stub). */
   portrait?: (id: CardId, size: number) => HTMLElement;
+  /** The Eid greeting's button: put the Eid crest on the child's towers (the sheet has closed itself). */
+  wearCrest?: () => void;
 }
 
 export interface HomeSheet {
@@ -286,10 +394,13 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   const root = document.createElement("div");
   root.className = "wn-backdrop";
   root.dir = ARABIC ? "rtl" : "ltr";
+  // The pictures' team colour follows the child's palette (Settings, Team colours).
+  root.style.setProperty("--wn-team", getPrefs().teamPalette === "cb" ? "var(--team-player-cb)" : "var(--team-player)");
   root.classList.toggle("wn-calm", reducedMotion());
   const sheet = document.createElement("section");
   const welcome = plan.kind === "welcome";
-  sheet.className = "wn-sheet" + (welcome ? " is-welcome" : "");
+  const festive = plan.kind === "festive" ? plan.greet : null;
+  sheet.className = "wn-sheet" + (welcome ? " is-welcome" : "") + (festive ? ` is-festive is-${festive.kind}` : "");
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-labelledby", "wn-title");
@@ -331,11 +442,11 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   head.className = "wn-head";
   const mark = document.createElement("span");
   mark.className = "wn-mark";
-  mark.innerHTML = icon(welcome ? "heart" : "sparkle");
+  mark.innerHTML = icon(festive?.kind === "ramadan" ? "lantern" : welcome || festive ? "heart" : "sparkle");
   const title = document.createElement("h2");
   title.id = "wn-title";
   title.className = "wn-title";
-  title.textContent = welcome ? w("welcomeTitle") : w("newsTitle");
+  title.textContent = festive ? festiveTitle(festive, tr) : welcome ? w("welcomeTitle") : w("newsTitle");
   const x = document.createElement("button");
   x.type = "button";
   x.className = "wn-x";
@@ -345,7 +456,9 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   head.append(mark, title, x);
   sheet.appendChild(head);
 
-  if (plan.kind === "welcome") {
+  if (plan.kind === "festive") {
+    sheet.appendChild(festiveBody(plan.greet, tr));
+  } else if (plan.kind === "welcome") {
     const lead = document.createElement("p");
     lead.className = "wn-lead";
     lead.textContent = w("welcomeLead");
@@ -440,7 +553,23 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
     line.textContent = w("warmUpLine");
     foot.append(warm, line);
   }
-  const done = button({ variant: welcome ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
+  const wearsCrest = festive?.kind === "eid" && !!deps.wearCrest;
+  if (wearsCrest) {
+    // The Eid crest: one tap puts it on the child's towers (the wardrobe can change it back).
+    const wear = button({
+      variant: "cta",
+      icon: "tower",
+      label: tr(...FESTIVE_WORDS.wear),
+      onClick: () => {
+        if (!takeDown()) return;
+        onClosed(false);
+        deps.wearCrest?.();
+      },
+    });
+    wear.classList.add("wn-warm", "fs-wear");
+    foot.appendChild(wear);
+  }
+  const done = button({ variant: welcome || wearsCrest ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
   done.classList.add("wn-done");
   foot.appendChild(done);
   sheet.appendChild(foot);
@@ -460,6 +589,8 @@ function subhead(text: string): HTMLElement {
 /** What the Home installer needs (injectable for tests). */
 export interface InstallDeps extends SheetDeps {
   store?: SheetStore | null;
+  /** A Ramadan or Eid greeting due now (festiveWire.ts), or null. */
+  festive?: () => FestiveGreeting | null;
   /** Today's date key (defaults to the tablet's local date). */
   today?: () => string;
   /** True while something on Home needs the child first (the first-gift pointer). */
@@ -490,7 +621,7 @@ export function installHomeSheet(deps: InstallDeps): () => void {
       if (!tutorialDone(store ?? undefined)) return;
       const busy = deps.busy?.() ?? false;
       const other = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop, .rw-reveal") !== null;
-      const plan = planSheet(store, today);
+      const plan = planSheet(store, today, ARABIC, deps.festive?.() ?? null);
       if (!plan) {
         noteVisit(store, today);
         return;
@@ -500,6 +631,7 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         if (open === sheet) open = null;
         rested = true;
         if (plan.kind === "news") markNewsSeen(store, plan.news.id);
+        if (plan.kind === "festive") markGreetingSeen(store, plan.greet.id);
         noteVisit(store, today);
       });
       open = sheet;
@@ -532,6 +664,9 @@ export function registerHomeSheet(ctx: AppCtx): () => void {
     tr: ctx.tr,
     busy: () => giftGuideShowing(),
     startWarmUp: () => warmUp(ctx),
+    // Ramadan and Eid (S50): the greeting due now, and the Eid crest's button.
+    festive: () => festiveGreetingNow(),
+    wearCrest: () => wearEidCrest(ctx),
   });
 }
 

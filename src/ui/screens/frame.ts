@@ -170,8 +170,10 @@ export function toastNewUnlocks(ctx: AppCtx, opts: UnlockNewsOpts = {}): void {
   const st = storage();
   const state = loadSeen(st, at);
   const pending = pendingToasts(state, at);
-  // The New cards sheet, What's new / Welcome back or another moment already on screen: wait.
-  const covered = typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop, .wn-backdrop") !== null;
+  // The New cards sheet, What's new / Welcome back, another moment or the
+  // Settings sheet (Home is drawn again under it when the Numbers choice changes) already on screen: wait.
+  const covered =
+    typeof document !== "undefined" && document.querySelector(".nc-backdrop, .um-backdrop, .wn-backdrop, .v2-settings-sheet") !== null;
   const moment = momentDue(pending, !!opts.busy || covered) as "sandbox" | "challenges" | null;
   const due = pending.filter((f) => !MOMENT_FEATURES.includes(f));
   const shown = moment ? [...due, moment] : due;

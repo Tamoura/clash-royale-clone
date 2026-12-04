@@ -2,8 +2,10 @@
  * Damage numbers without a canvas per hit: the glyphs 0-9 - + ! and a star
  * are pre-rendered once, in the game font, into a 1024x256 atlas (8x2 cells
  * of 128px). The Golden Age edition paints its digit cells with the
- * Arabic-Indic digits (٠-٩), like the HP plates and the clock: popup text
- * stays "160" inside (merging adds the numbers), only the ink changes. A popup is a handful of pooled instanced quads with per-glyph
+ * Arabic-Indic digits (٠-٩), like the HP plates and the clock, or with 0-9
+ * under its Numbers choice (the atlas is painted again when the choice
+ * changes): popup text stays "160" inside (merging adds the numbers), only
+ * the ink changes. A popup is a handful of pooled instanced quads with per-glyph
  * UV cells and offsets; the vertex shader pops, raises and fades them over
  * POPUP_LIFE on the shared FX clock.
  *
@@ -22,7 +24,7 @@
  */
 import * as THREE from "three";
 import { POPUP_LIFE, damageLabel, popupRise } from "../../popups";
-import { formatInt } from "../../../ui/i18n";
+import { arabicDigits, formatInt } from "../../../ui/i18n";
 import { ARABIC } from "../../theme";
 import { ARABIC_DIGIT_FACE, GAME_FONT } from "../common";
 
@@ -252,7 +254,8 @@ function paintStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
 
 /**
  * What an atlas cell shows for a GLYPHS character: a digit in the edition's
- * digits (3 / ٣), anything else as itself.
+ * digits (3 / ٣, the Golden Age's under its Numbers choice), anything else
+ * as itself.
  */
 export function glyphFace(ch: string, arabic: boolean = ARABIC): string {
   return /^[0-9]$/.test(ch) ? formatInt(Number(ch), arabic) : ch;
@@ -419,13 +422,18 @@ export class GlyphLayer {
   private outsBounds: ViewBounds | undefined;
   private outsAt = NaN;
   private readonly advanceOf = (cell: number): number => this.advances[cell];
+  /** The atlas's 2D context (null where a canvas has none) and texture. */
+  private readonly atlas: CanvasRenderingContext2D | null;
+  private readonly atlasTex: THREE.CanvasTexture;
+  /** The digits the atlas holds: Arabic-Indic (true) or 0-9. */
+  private atlasDigits = arabicDigits();
 
   constructor(uTime: { value: number }) {
     const canvas = document.createElement("canvas");
     canvas.width = COLS * CELL;
     canvas.height = ROWS * CELL;
-    const ctx = canvas.getContext("2d");
-    const tex = new THREE.CanvasTexture(canvas);
+    const ctx = (this.atlas = canvas.getContext("2d"));
+    const tex = (this.atlasTex = new THREE.CanvasTexture(canvas));
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.userData.shared = true;
@@ -434,15 +442,8 @@ export class GlyphLayer {
       // Repaint into the same canvas once the display face has loaded (and,
       // in the Golden Age edition, the face its Arabic-Indic digits come from).
       const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-      const repaint = (): void => {
-        paintGlyphs(ctx, this.advances);
-        tex.needsUpdate = true;
-      };
-      fonts?.load(`${FONT_PX}px 'Lilita One'`).then(repaint).catch(() => undefined);
-      if (ARABIC) {
-        const digits = Array.from("0123456789", (d) => glyphFace(d)).join("");
-        fonts?.load(`${FONT_PX}px ${ARABIC_DIGIT_FACE}`, digits).then(repaint).catch(() => undefined);
-      }
+      fonts?.load(`${FONT_PX}px 'Lilita One'`).then(this.repaint).catch(() => undefined);
+      this.loadDigitFace();
     }
     const geo = new THREE.PlaneGeometry(1, 1);
     const attr = (name: string, size: number): THREE.InstancedBufferAttribute => {
@@ -488,6 +489,33 @@ export class GlyphLayer {
     return layoutGlyphs(crit ? `*${text}` : text, this.advanceOf, this.quads);
   }
 
+  /** Paint every glyph again into the same canvas, in the digits the Numbers choice asks for now. */
+  private readonly repaint = (): void => {
+    if (!this.atlas) return;
+    this.atlasDigits = arabicDigits();
+    paintGlyphs(this.atlas, this.advances);
+    this.atlasTex.needsUpdate = true;
+  };
+
+  /** Arabic-Indic digits come from their own face: paint again once it is in. */
+  private loadDigitFace(): void {
+    if (!ARABIC || !arabicDigits()) return;
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    const digits = Array.from("0123456789", (d) => glyphFace(d)).join("");
+    fonts?.load(`${FONT_PX}px ${ARABIC_DIGIT_FACE}`, digits).then(this.repaint).catch(() => undefined);
+  }
+
+  /**
+   * The Golden Age's Numbers choice (١٢٣ or 123) changed since the atlas
+   * was painted (it can between battles): paint it again. True when it did.
+   */
+  syncDigits(): boolean {
+    if (arabicDigits() === this.atlasDigits) return false;
+    this.repaint();
+    this.loadDigitFace();
+    return true;
+  }
+
   /**
    * A number rising from world (x, y, z); `scale` 1 is a normal hit. `view`
    * (the camera's matrixWorldInverse) places the merge and stack rules in
@@ -507,6 +535,7 @@ export class GlyphLayer {
     view?: THREE.Matrix4,
     target?: number,
   ): void {
+    this.syncDigits();
     // Forget numbers that are gone.
     for (let i = this.live.length - 1; i >= 0; i--) if (now - this.live[i].birth > POPUP_LIFE) this.live.splice(i, 1);
     V.set(x, y + 0.3, z);

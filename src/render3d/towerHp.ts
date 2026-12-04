@@ -17,7 +17,7 @@
  * finds the bars on screen every frame (towers.ts towerHpSpots); this layer
  * places the plates and rewrites a number only when it changes. No THREE.
  */
-import { formatInt } from "../ui/i18n";
+import { arabicDigits, formatInt } from "../ui/i18n";
 import { ARABIC } from "./theme";
 
 /** What a tower's plate shows: a number over the bar, or a segmented bar alone. */
@@ -45,7 +45,8 @@ export const HP_SEGMENTS = 5;
 
 /**
  * The number on a plate: whole (rounded up, like the bar, so a tower left
- * with a sliver never reads 0), ungrouped, in the edition's digits.
+ * with a sliver never reads 0), ungrouped, in the edition's digits (the
+ * Golden Age's under its Numbers choice).
  */
 export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
   return formatInt(Math.max(0, Math.ceil(value)), arabic);
@@ -53,13 +54,14 @@ export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
 
 /**
  * A plate's width (CSS px) for a label of `chars` digits: the digits at
- * their widest and the plate's padding (Arabic-Indic digits run narrower).
+ * their widest and the plate's padding (Arabic-Indic digits run narrower:
+ * `arabic` is the Golden Age, whose digits follow its Numbers choice).
  * The plate is set to it, so where it goes is where it shows. `scale` is
  * the Settings text size (--text-scale): the number and its plate grow
  * with it like the rest of the game's text.
  */
 export function hpPlateWidthPx(chars: number, arabic: boolean = ARABIC, scale = 1): number {
-  return ((arabic ? 9 : 12) * chars + 16) * scale;
+  return ((arabicDigits(arabic) ? 9 : 12) * chars + 16) * scale;
 }
 
 /** A plate's height (CSS px) at the Settings text size `scale`. */
@@ -251,6 +253,8 @@ export class TowerHpLayer {
   private readonly doc: Document;
   private readonly plates = new Map<number, Plate>();
   private readonly seen = new Set<number>();
+  /** The digits the numbers were written in (the Golden Age's Numbers choice can change between battles). */
+  private digits = arabicDigits();
 
   constructor(parent: HTMLElement) {
     const doc = (this.doc = parent.ownerDocument ?? document);
@@ -268,6 +272,16 @@ export class TowerHpLayer {
   update(spots: readonly HpNumberSpot[], obstacles: readonly PxBox[] = [], scale = 1, now: number = performance.now()): void {
     const seen = this.seen;
     seen.clear();
+    const digits = arabicDigits();
+    if (digits !== this.digits) {
+      // The Numbers choice changed: every number is written (and its plate sized and placed) again.
+      this.digits = digits;
+      for (const p of this.plates.values()) {
+        p.value = NaN;
+        p.chars = 0;
+        p.from.value = NaN;
+      }
+    }
     for (const s of spots) {
       seen.add(s.id);
       let p = this.plates.get(s.id);

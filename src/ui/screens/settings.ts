@@ -1,6 +1,7 @@
 /**
  * Settings sheet: sound, haptics, motion, graphics, team colours, text
- * size, edition, backup and move, tutorial and credits. Every control writes through
+ * size, the Golden Age's Numbers (١٢٣ or 123) and Seasonal decorations,
+ * edition, backup and move, tutorial and credits. Every control writes through
  * setPrefs (key 'cr-clone-settings'), so the change is saved at once and
  * subscribers (audio, renderer, CSS --text-scale) apply it live.
  * Every control is at least 44px tall.
@@ -11,8 +12,19 @@ import { loadMode, otherMode, type GameMode as GameVariant } from "../../launche
 import { segmented, toast } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
-import { getPrefs, onPrefs, setPrefs, type Prefs, type QualityPref, type ReduceMotion, type TeamPalette, type TextScale } from "../prefs";
+import {
+  getPrefs,
+  onPrefs,
+  setPrefs,
+  type DigitChoice,
+  type Prefs,
+  type QualityPref,
+  type ReduceMotion,
+  type TeamPalette,
+  type TextScale,
+} from "../prefs";
 import { levelName, liveQuality } from "../../render3d/quality";
+import { ARABIC } from "../../render3d/theme";
 import { EDITION_COPY, editionArt, switchEdition } from "./editionGate";
 import { problemReportRow } from "./problemReport";
 import { ask, openSheet } from "./frame";
@@ -81,7 +93,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded";
+type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded" | "seasonal";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -155,6 +167,25 @@ function segRow<T>(ic: IconName, label: string, options: { value: T; label: stri
   row.className = "v2-set-row v2-set-row--stack";
   row.appendChild(rowHead(ic, label));
   row.appendChild(segmented({ options, value, onChange: set, ariaLabel: label }));
+  return row;
+}
+
+/**
+ * The Golden Age's Numbers choice (S65): every number it shows in ١٢٣ or
+ * in 123. Each choice is the digits themselves, and its line under the
+ * row shows the clock and gold as they will look. These words never go
+ * through tr(), which writes numbers in the chosen digits: they must show
+ * both kinds whatever is picked.
+ */
+export const DIGIT_OPTIONS: readonly { value: DigitChoice; label: string; blurb: string }[] = [
+  { value: "arabic", label: "١٢٣", blurb: "الساعة ٢:٣٠ والذهب ١٬٢٥٠" },
+  { value: "western", label: "123", blurb: "الساعة 2:30 والذهب 1,250" },
+];
+
+/** The Numbers row (Golden Age only; Classic always shows 123). */
+export function numbersRow(): HTMLElement {
+  const row = segRow<DigitChoice>("abacus", tr("Numbers", "الأرقام"), [...DIGIT_OPTIONS], getPrefs().digits, (v) => setPrefs({ digits: v }));
+  row.dataset.pref = "digits";
   return row;
 }
 
@@ -342,6 +373,21 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
       (v) => setPrefs({ textScale: v }),
     ),
   );
+  if (ARABIC) display.appendChild(numbersRow());
+  // Seasonal decorations (S50), the Golden Age only, on by default: Ramadan's
+  // lanterns and dusk sky, its greeting, and the Eid keepsake, from this
+  // tablet's own calendar. Off takes them down at once; a crest already
+  // given stays.
+  if (ARABIC) {
+    display.appendChild(
+      switchRow(
+        "lantern",
+        tr("Seasonal decorations", "زينة رمضان والعيد"),
+        "seasonal",
+        tr("Lanterns in Ramadan, a greeting at Eid.", "فوانيس في رمضان وتهنئة في العيد."),
+      ),
+    );
+  }
   root.appendChild(display);
 
   root.appendChild(editionGroup());
@@ -378,16 +424,35 @@ export function tutorialRow(opts: SettingsOpts, close?: () => void): HTMLButtonE
   return tut;
 }
 
+/**
+ * Build the sheet's rows again in place (the Numbers choice changed): the
+ * scroll position stays, and focus goes back to the chosen Numbers button.
+ */
+export function redrawForDigits(content: HTMLElement, opts: SettingsOpts, close: () => void): void {
+  const scroller = content.parentElement;
+  const top = scroller?.scrollTop ?? 0;
+  const hadFocus = content.querySelector('[data-pref="digits"]')?.contains(document.activeElement) ?? false;
+  content.replaceChildren(...Array.from(buildSettings(opts, close).children));
+  if (scroller) scroller.scrollTop = top;
+  if (hadFocus) content.querySelector<HTMLElement>('[data-pref="digits"] [aria-checked="true"]')?.focus({ preventScroll: true });
+}
+
 /** Open the Settings sheet. Safe to call from any screen. */
 export function openSettings(opts: SettingsOpts = {}): { close: () => void } {
   let closeSheet: (() => void) | undefined;
   const content = buildSettings(opts, () => closeSheet?.());
+  let digits = getPrefs().digits;
   // Keep the switches honest if another screen changes a pref meanwhile.
   const off = onPrefs((p) => {
     content.querySelectorAll<HTMLElement>(".v2-switch[data-pref]").forEach((sw) => {
       const key = sw.dataset.pref as SwitchPref;
       sw.setAttribute("aria-checked", String(p[key]));
     });
+    // A new Numbers choice shows at once: the sheet's own numbers (volumes, text sizes) are written again.
+    if (p.digits !== digits) {
+      digits = p.digits;
+      redrawForDigits(content, opts, () => closeSheet?.());
+    }
   });
   const s = openSheet({
     title: tr("Settings", "الإعدادات"),

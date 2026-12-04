@@ -30,7 +30,7 @@ import { setTowerFlair } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
 import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts, sheet, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { fmtNum, formatDate } from "../i18n";
 import { icon } from "../icons";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { passBarLine } from "../passText";
@@ -42,12 +42,12 @@ export function currentPass(ctx: AppCtx): PassState {
   return loadPass(ctx.meta.season.key);
 }
 
-/** "October 2026" / "أكتوبر ٢٠٢٦" for a season key. */
+/** "October 2026" / "أكتوبر ٢٠٢٦" (or "أكتوبر 2026" under the 123 choice) for a season key. */
 export function seasonName(key: string): string {
   const [y, m] = key.split("-").map(Number);
   if (!y || !m) return key;
   try {
-    return new Date(y, m - 1, 1).toLocaleDateString(ARABIC ? "ar-EG" : "en", { month: "long", year: "numeric" });
+    return formatDate(new Date(y, m - 1, 1), ARABIC, { month: "long", year: "numeric" });
   } catch {
     return key;
   }
@@ -149,7 +149,7 @@ function pickShardCard(ctx: AppCtx, t: number, amount: Record<Rarity, number>): 
       have.className = "rw-pick__have";
       have.textContent = `${rarityLabel(rarity, tr)}${tr(" · ", "، ")}${tr("have", "لديك")} ${fmtNum(meta.profile.shards[id] ?? 0)}`;
       b.append(name, plus, have);
-      b.setAttribute("aria-label", `${cardDisplayName(id)}: +${amount[rarity]} ${tr("shards", "شظايا")}`);
+      b.setAttribute("aria-label", `${cardDisplayName(id)}: +${fmtNum(amount[rarity])} ${tr("shards", "شظايا")}`);
       b.addEventListener("click", () => {
         picked = id;
         s.close();
@@ -331,7 +331,7 @@ export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
       li.appendChild(state);
     }
     if (!focus && t === p.tier + 1) focus = li;
-    li.setAttribute("aria-label", `${tr("Tier", "المستوى")} ${t}: ${name.textContent}`);
+    li.setAttribute("aria-label", `${tr("Tier", "المستوى")} ${fmtNum(t)}: ${name.textContent}`);
     track.appendChild(li);
   }
   card.appendChild(track);

@@ -1,0 +1,417 @@
+<!doctype html>
+<!-- Dev-only page behind the SQUINT SHEET (tools/squint-sheet.mjs drives it; it can be opened by hand on the dev
+     server too). ?edition=classic|golden draws every troop card's unit the way a battle builds it (the same view
+     code, disc and all), through the battle camera with the lean, at phone size: 21.7 px a tile, as on a 390 px
+     phone. Two poses per card: yours from behind (walking away) and theirs from the front. Each cell is drawn twice:
+     in colour on the edition's floor, and as a plain dark outline with no disc. ?palette=cb for the colour-blind
+     pair. ?compose=1 is the sheet page the script fills (window.composeSheet). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Squint sheet</title>
+    <style>
+      html, body { margin: 0; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+
+      /** Phone scale: a 390 px phone shows the 18-tile board about 21.7 px a tile. */
+      const PX_PER_TILE = 21.7;
+      /** One cell (CSS px at phone size): wide and tall enough for the elephant, the golem and a rider's lance. */
+      const CW = 76;
+      const CH = 92;
+      /** Floors behind the colour cells: a Classic grass and a Golden Age court sand. */
+      const FLOOR = { classic: 0x86b85a, golden: 0xd8c8a0 };
+      const POSES = [
+        { key: "behind", label: "yours, behind", side: "player", yaw: Math.PI, moving: true },
+        { key: "front", label: "theirs, front", side: "enemy", yaw: 0, moving: false },
+      ];
+
+      if (q.get("compose")) {
+        window.composeSheet = compose;
+        window.__ready = true;
+      } else {
+        await renderEdition();
+      }
+
+      async function renderEdition() {
+        const edition = q.get("edition") === "golden" ? "golden" : "classic";
+        // The edition is read once when theme.ts loads: set it before the first import.
+        localStorage.setItem("cr-clone-arena-theme", edition === "golden" ? "arabic" : "normal");
+        const THREE = await import("three");
+        const { CARDS } = await import("/src/game/cards.ts");
+        const { cardNameIn } = await import("/src/render/cardNames.ts");
+        const cast = await import("/src/render3d/cast/index.ts");
+        const { buildTroopMesh } = await import("/src/render3d/scene/views/troops.ts");
+        const { animateTroop } = await import("/src/render3d/characters3d.ts");
+        const { CONTACT_SHADOW } = await import("/src/render3d/scene/views/troops.ts");
+        await cast.loadKitTroops();
+        cast.beginCastBattle();
+        if (q.get("palette") === "cb") {
+          // The colour-blind pair, as the Settings switch sets it (discs, cloth and bars follow the pref).
+          const { setPrefs } = await import("/src/ui/prefs.ts");
+          setPrefs({ teamPalette: "cb" });
+          cast.setCastPalette("cb");
+        }
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+        renderer.setPixelRatio(1);
+        renderer.setSize(CW, CH);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        document.body.appendChild(renderer.domElement);
+
+        // The battle's light (as tools/troopview.html): warm sun from the upper left, cool sky, a back rim, a fill.
+        const lights = [
+          Object.assign(new THREE.HemisphereLight(0xcfe2ff, 0x7d9a5c, 0.8)),
+          Object.assign(new THREE.DirectionalLight(0xffedc8, 1.7)),
+          Object.assign(new THREE.DirectionalLight(0x9fc4ff, 0.55)),
+          Object.assign(new THREE.DirectionalLight(0xa9c8ff, 0.3)),
+        ];
+        lights[1].position.set(-10, 18, 8);
+        lights[2].position.set(-8, 10, -14);
+        lights[3].position.set(9, 9, 12);
+
+        // The battle camera's direction (0,30,26 looking at the origin), orthographic, at phone scale.
+        const DIR = new THREE.Vector3(0, -30, -26).normalize();
+        const halfW = CW / 2 / PX_PER_TILE;
+        const halfH = CH / 2 / PX_PER_TILE;
+        const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, -100, 200);
+        const mid = new THREE.Vector3(0, 1.35, -0.2);
+        cam.position.copy(mid).addScaledVector(DIR, -60);
+        cam.lookAt(mid);
+        cast.setLeanCamera(cam);
+
+        const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const ids = Object.values(CARDS).filter((c) => c.kind === "troop" && !c.token).map((c) => c.id);
+        // Tokens (the pebbles a Stone Golem bursts into) still walk the field: add them after the deck cards.
+        for (const c of Object.values(CARDS)) if (c.kind === "troop" && c.token) ids.push(c.id);
+        const out = [];
+        for (const id of ids) {
+          const card = CARDS[id];
+          const row = { id, name: cardNameIn(id, edition === "golden"), cells: {} };
+          for (const pose of POSES) {
+            const e = { id: 1, kind: "troop", cardId: id, side: pose.side, radius: card.unit.radius, hp: 100, maxHp: 100, burrowTimer: 0 };
+            let view;
+            try {
+              view = buildTroopMesh(e);
+            } catch (err) {
+              row.error = String(err?.message ?? err);
+              continue;
+            }
+            view.root.rotation.y = pose.yaw;
+            if (view.lean) cast.leanQuaternion(DIR.x, DIR.z, pose.yaw, view.lean.quaternion);
+            if (view.kit) {
+              const s = { moving: pose.moving, attacking: false, cooldown: 1, hitSpeed: 1.2, rate: 1, frozen: false };
+              for (let k = 0; k < 12; k++) cast.animateKitTroop(view.kit, s, 0.033);
+            } else if (view.rig) {
+              animateTroop(view.rig, { moving: pose.moving, swing: 0, time: 0.4, phase: 0 });
+            }
+            const scene = new THREE.Scene();
+            for (const l of lights) scene.add(l.clone());
+            scene.add(view.root);
+            // Colour, on the floor, with the disc and the contact shadow.
+            scene.background = new THREE.Color(FLOOR[edition]);
+            renderer.render(scene, cam);
+            const colour = renderer.domElement.toDataURL("image/png");
+            // The outline: the body alone, flat black on white (no disc, shadow or bar).
+            const hidden = [];
+            view.root.traverse((o) => {
+              if (o.name === "teamDisc" || o.name === CONTACT_SHADOW || o === view.hpGroup) hidden.push(o);
+            });
+            for (const o of hidden) o.visible = false;
+            scene.background = new THREE.Color(0xffffff);
+            scene.overrideMaterial = black;
+            renderer.toneMapping = THREE.NoToneMapping;
+            renderer.render(scene, cam);
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            const outline = renderer.domElement.toDataURL("image/png");
+            row.cells[pose.key] = { colour, outline };
+            scene.remove(view.root);
+          }
+          out.push(row);
+        }
+        window.__squint = { edition, cw: CW, ch: CH, pxPerTile: PX_PER_TILE, poses: POSES.map((p) => ({ key: p.key, label: p.label })), rows: out };
+        window.__done = true;
+      }
+
+      /** Load a data URL into an image. */
+      function img(src) {
+        return new Promise((res, rej) => {
+          const i = new Image();
+          i.onload = () => res(i);
+          i.onerror = rej;
+          i.src = src;
+        });
+      }
+
+      /**
+       * The squint: a phone-size cell blurred like half-closed eyes, as darkness 0..1 per pixel (outline cells) or
+       * RGB (colour cells), plus a canvas to draw.
+       */
+      async function squint(src, w, h, blur) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.filter = `blur(${blur}px)`;
+        ctx.drawImage(await img(src), 0, 0);
+        ctx.filter = "none";
+        return { canvas: c, data: ctx.getImageData(0, 0, w, h).data };
+      }
+
+      /** Size of the size-free outline grid (see normalised). */
+      const NW = 40;
+      const NH = 48;
+
+      /**
+       * The blurred outline cropped to the body and scaled to one height: the same design drawn at two sizes (a
+       * big and a little steel guard) then overlaps as one shape.
+       */
+      function normalised(canvas, dark, w, h) {
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (dark[y * w + x] > 0.3) {
+              x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+            }
+          }
+        }
+        const out = new Float32Array(NW * NH);
+        if (x1 < 0) return out;
+        const bw = x1 - x0 + 1;
+        const bh = y1 - y0 + 1;
+        const k = Math.min(NW / bw, NH / bh);
+        const c = document.createElement("canvas");
+        c.width = NW;
+        c.height = NH;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, NW, NH);
+        ctx.drawImage(canvas, x0, y0, bw, bh, (NW - bw * k) / 2, NH - bh * k, bw * k, bh * k);
+        const d = ctx.getImageData(0, 0, NW, NH).data;
+        for (let i = 0; i < out.length; i++) out[i] = 1 - d[i * 4] / 255;
+        return out;
+      }
+
+      /** Overlap of two darkness maps (1 = the same shape). */
+      function iou(a, b) {
+        let inter = 0;
+        let uni = 0;
+        for (let i = 0; i < a.length; i++) {
+          inter += Math.min(a[i], b[i]);
+          uni += Math.max(a[i], b[i]);
+        }
+        return uni > 0 ? inter / uni : 0;
+      }
+
+      /**
+       * Units that are the same by design: a swarm card fields the same soldier as its small card, and in the
+       * Golden Age both falcon cards field the war falcon. Listed in the ranking, marked, never hidden.
+       */
+      const SAME_UNIT = [["skeletons", "skeleton-army"], ["gargoyles", "minions", "golden"]];
+      const sameUnit = (ed, a, b) => SAME_UNIT.some(([x, y, only]) => (!only || only === ed) && ((a === x && b === y) || (a === y && b === x)));
+
+      /**
+       * Build the sheet from both editions' cells. Returns PNG data URLs (the sheet, and a sheet of the most
+       * alike pairs) and the ranked pairs. `scale` enlarges the phone-size cells for a person to look at.
+       */
+      async function compose(editions, opts = {}) {
+        const blur = opts.blur ?? 2;
+        const scale = opts.scale ?? 3;
+        const top = opts.top ?? 12;
+        const [a] = editions;
+        const cw = a.cw;
+        const ch = a.ch;
+        const poses = a.poses;
+        // Per edition and card: blurred outline darkness and blurred colour, per pose.
+        for (const ed of editions) {
+          for (const row of ed.rows) {
+            row.sq = {};
+            for (const p of poses) {
+              const cell = row.cells[p.key];
+              if (!cell) continue;
+              const o = await squint(cell.outline, cw, ch, blur);
+              const c = await squint(cell.colour, cw, ch, blur);
+              const dark = new Float32Array(cw * ch);
+              for (let i = 0; i < dark.length; i++) dark[i] = 1 - o.data[i * 4] / 255;
+              row.sq[p.key] = { outline: o.canvas, colour: c.canvas, dark, rgb: c.data, sharp: await img(cell.colour), norm: normalised(o.canvas, dark, cw, ch) };
+            }
+          }
+        }
+
+        // How alike two cards look when squinting: the overlap of their blurred outlines (1 = the same shape),
+        // and the same weighted by how close their blurred colours are where the shapes overlap.
+        function alike(r1, r2) {
+          let shape = 0;
+          let both = 0;
+          let design = 0;
+          let colourSum = 0;
+          for (const p of poses) {
+            if (r1.sq[p.key] && r2.sq[p.key]) design += iou(r1.sq[p.key].norm, r2.sq[p.key].norm) / poses.length;
+          }
+          for (const p of poses) {
+            const x = r1.sq[p.key];
+            const y = r2.sq[p.key];
+            if (!x || !y) return null;
+            let inter = 0;
+            let uni = 0;
+            let cd = 0;
+            let cw2 = 0;
+            for (let i = 0; i < x.dark.length; i++) {
+              const m = Math.min(x.dark[i], y.dark[i]);
+              inter += m;
+              uni += Math.max(x.dark[i], y.dark[i]);
+              if (m > 0.2) {
+                const k = i * 4;
+                const d = Math.hypot(x.rgb[k] - y.rgb[k], x.rgb[k + 1] - y.rgb[k + 1], x.rgb[k + 2] - y.rgb[k + 2]) / 441.7;
+                cd += d * m;
+                cw2 += m;
+              }
+            }
+            const s = uni > 0 ? inter / uni : 0;
+            const colour = 1 - (cw2 > 0 ? cd / cw2 : 1);
+            shape += s / poses.length;
+            both += (s * colour) / poses.length;
+            colourSum += colour / poses.length;
+          }
+          // The same design at another size: size-free outline overlap times the colour likeness.
+          return { shape, both, design: design * colourSum };
+        }
+
+        const pairs = [];
+        for (const ed of editions) {
+          const rows = ed.rows.filter((r) => Object.keys(r.sq).length === poses.length);
+          for (let i = 0; i < rows.length; i++) {
+            for (let j = i + 1; j < rows.length; j++) {
+              const s = alike(rows[i], rows[j]);
+              if (!s) continue;
+              const same = sameUnit(ed.edition, rows[i].id, rows[j].id);
+              pairs.push({ edition: ed.edition, a: rows[i].id, b: rows[j].id, aName: rows[i].name, bName: rows[j].name, shape: s.shape, both: s.both, design: s.design, ...(same ? { sameUnit: true } : {}) });
+            }
+          }
+        }
+        const byShape = [...pairs].sort((p, q2) => q2.shape - p.shape);
+        const byBoth = [...pairs].sort((p, q2) => q2.both - p.both);
+        const byDesign = [...pairs].sort((p, q2) => q2.design - p.design);
+        // Rank for the pairs sheet: the worse of "alike as drawn" and "the same design at another size".
+        const score = (p) => Math.max(p.both, p.design);
+        const ranked = pairs.filter((p) => !p.sameUnit).sort((p, q2) => score(q2) - score(p));
+
+        // ---- The sheet: one row per card; Classic on the left, the Golden Age on the right. For each edition and
+        // pose: the cell as drawn at phone size, then squinted in colour, then squinted as an outline.
+        const S = scale;
+        const labelW = 150;
+        const gap = 6;
+        const colW = cw * S;
+        const perEd = poses.length * 3;
+        const edW = perEd * (colW + gap) + 16;
+        const headH = 64;
+        const rowH = ch * S + gap;
+        const ids = [...new Set(editions.flatMap((e) => e.rows.map((r) => r.id)))];
+        const W = labelW + editions.length * edW;
+        const H = headH + ids.length * rowH + 8;
+        const sheet = document.createElement("canvas");
+        sheet.width = W;
+        sheet.height = H;
+        const g = sheet.getContext("2d");
+        g.fillStyle = "#f4f1ea";
+        g.fillRect(0, 0, W, H);
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        g.fillStyle = "#222";
+        g.font = "bold 18px sans-serif";
+        g.fillText(`Squint sheet: every troop at phone size (${a.pxPerTile} px a tile), blurred ${blur} px`, 10, 22);
+        editions.forEach((ed, e) => {
+          const x0 = labelW + e * edW;
+          g.font = "bold 16px sans-serif";
+          g.fillText(ed.edition === "golden" ? "Golden Age" : "Classic", x0, 44);
+          g.font = "12px sans-serif";
+          poses.forEach((p, k) => {
+            ["as drawn", "squint, colour", "squint, outline"].forEach((t, m) => {
+              g.fillText(`${p.label}: ${t}`, x0 + (k * 3 + m) * (colW + gap), 60);
+            });
+          });
+        });
+        ids.forEach((id, r) => {
+          const y = headH + r * rowH;
+          g.fillStyle = r % 2 ? "#ebe6da" : "#f4f1ea";
+          g.fillRect(0, y - 2, W, rowH);
+          g.fillStyle = "#222";
+          g.font = "bold 14px sans-serif";
+          g.fillText(id, 8, y + 18);
+          g.font = "13px sans-serif";
+          editions.forEach((ed, e) => {
+            const row = ed.rows.find((x) => x.id === id);
+            if (!row) return;
+            g.fillText(row.name, 8, y + 38 + e * 18);
+            const x0 = labelW + e * edW;
+            poses.forEach((p, k) => {
+              const sq = row.sq[p.key];
+              if (!sq) return;
+              const cells = [sq.sharp, sq.colour, sq.outline];
+              cells.forEach((c, m) => g.drawImage(c, x0 + (k * 3 + m) * (colW + gap), y, colW, ch * S));
+            });
+          });
+        });
+
+        // ---- The pairs sheet: the most alike pairs, squinted side by side (outline and colour), per edition.
+        const pick = [];
+        for (const ed of editions) {
+          const seen = new Set();
+          for (const p of ranked) {
+            if (p.edition !== ed.edition) continue;
+            const k = `${p.a}|${p.b}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            pick.push(p);
+            if (seen.size >= top) break;
+          }
+        }
+        const pw = 4 * (colW + gap) + 230;
+        const pairsCanvas = document.createElement("canvas");
+        pairsCanvas.width = pw * editions.length + 20;
+        pairsCanvas.height = 40 + top * rowH;
+        const h2 = pairsCanvas.getContext("2d");
+        h2.fillStyle = "#f4f1ea";
+        h2.fillRect(0, 0, pairsCanvas.width, pairsCanvas.height);
+        h2.imageSmoothingEnabled = true;
+        h2.fillStyle = "#222";
+        h2.font = "bold 16px sans-serif";
+        h2.fillText("Most alike when squinting (as drawn, or the same design at another size), theirs from the front", 10, 22);
+        editions.forEach((ed, e) => {
+          pick.filter((p) => p.edition === ed.edition).forEach((p, r) => {
+            const x0 = 10 + e * pw;
+            const y = 36 + r * rowH;
+            const ra = ed.rows.find((x) => x.id === p.a).sq.front;
+            const rb = ed.rows.find((x) => x.id === p.b).sq.front;
+            [ra.colour, rb.colour, ra.outline, rb.outline].forEach((c, m) => h2.drawImage(c, x0 + m * (colW + gap), y, colW, ch * S));
+            h2.fillStyle = "#222";
+            h2.font = "13px sans-serif";
+            const tx = x0 + 4 * (colW + gap);
+            h2.fillText(`${ed.edition}: ${p.a} / ${p.b}`, tx, y + 20);
+            h2.fillText(`${p.aName} / ${p.bName}`, tx, y + 40);
+            h2.fillText(`as drawn ${p.both.toFixed(2)}  same design ${p.design.toFixed(2)}`, tx, y + 60);
+          });
+        });
+
+        const r3 = (v) => Math.round(v * 1000) / 1000;
+        const round = (p) => ({ ...p, shape: r3(p.shape), both: r3(p.both), design: r3(p.design) });
+        return {
+          sheet: sheet.toDataURL("image/png"),
+          pairsSheet: pairsCanvas.toDataURL("image/png"),
+          ranked: ranked.map(round),
+          byShape: byShape.map(round),
+          byBoth: byBoth.map(round),
+          byDesign: byDesign.map(round),
+          missing: editions.flatMap((ed) => ed.rows.filter((r) => r.error).map((r) => `${ed.edition}:${r.id}: ${r.error}`)),
+        };
+      }
+    </script>
+  </body>
+</html>

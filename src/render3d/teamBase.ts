@@ -5,7 +5,8 @@ import { teamColor, teamPalette } from "./teamColors";
 
 /**
  * Bold team discs under every troop: a translucent team-coloured fill, a
- * solid ring from r*0.62 to r*1.08 with a dark outer edge, and — on enemy
+ * solid ring from r*0.62 to r*1.08 with a thick dark outer rim (RIM_EDGES
+ * outline widths: it frames the disc on pale sand and bright floors), and — on enemy
  * discs only — three chevron notches bitten out of the ring, so the side
  * also reads by SHAPE for colour-blind players (and on any floor colour).
  * Your own discs carry a thin light rim just inside the dark edge instead,
@@ -41,6 +42,12 @@ export const NOTCH_ANGLES: readonly number[] = [Math.PI / 2, Math.PI / 2 + (2 * 
 const NOTCH_HALF = 0.2;
 /** How far into the ring a notch bites (fraction of the ring width). */
 const NOTCH_DEPTH = 0.9;
+/**
+ * The dark outer rim is this many outline widths thick (the notch outlines
+ * and the inner lip keep one): two, so the circle under a troop reads as a
+ * framed shape at phone size on the pale Golden Age courts as on grass (S02).
+ */
+export const RIM_EDGES = 2;
 /** Your own discs' light rim: its colour and its width inside the dark edge (fraction of the radius). */
 export const OWN_RIM_COLOR = 0xf2f8ff;
 export const OWN_RIM_WIDTH = 0.06;
@@ -103,8 +110,9 @@ export function discSample(
       }
     }
   }
-  if (u > 1 - edge) return [rim[0], rim[1], rim[2], 255]; // dark outer edge
-  if (side === "player" && u > 1 - edge - OWN_RIM_WIDTH) {
+  const rimW = edge * RIM_EDGES;
+  if (u > 1 - rimW) return [rim[0], rim[1], rim[2], 255]; // dark outer rim
+  if (side === "player" && u > 1 - rimW - OWN_RIM_WIDTH) {
     const light = rgb(OWN_RIM_COLOR);
     return [light[0], light[1], light[2], 255]; // your own disc's light rim
   }

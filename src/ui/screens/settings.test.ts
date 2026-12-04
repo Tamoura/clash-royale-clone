@@ -151,3 +151,126 @@ describe("the Settings switch 'Left-handed' (S66)", () => {
     });
   }
 });
+
+describe("the Settings switch 'Seasonal decorations' (S50)", () => {
+  let doc: FakeDocument;
+  const boot = (edition: string): Map<string, string> => {
+    vi.resetModules();
+    doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("removeEventListener", () => {});
+    const mem = new Map([["cr-clone-arena-theme", edition]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
+    return mem;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is in the Golden Age's Display group, on by default, says what it does, and a tap saves it on this tablet", async () => {
+    const mem = boot("arabic");
+    const { buildSettings } = await import("./settings");
+    const prefs = await import("../prefs");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    const sw = root.querySelector('.v2-switch[data-pref="seasonal"]')!;
+    expect(sw).not.toBeNull();
+    expect(sw.getAttribute("role")).toBe("switch");
+    expect(sw.getAttribute("aria-label")).toBe("زينة رمضان والعيد");
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    const how = root.querySelector(`#${sw.getAttribute("aria-describedby")}`)!;
+    expect(how.textContent).toBe("فوانيس في رمضان وتهنئة في العيد.");
+    sw.click();
+    expect(prefs.getPrefs().seasonal).toBe(false);
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    // The settings blob: a setting of this tablet, never in a save code.
+    expect(JSON.parse(mem.get("cr-clone-settings")!)).toMatchObject({ seasonal: false });
+    const { isProgressKey } = await import("../../meta/saveKeys");
+    expect(isProgressKey("cr-clone-settings")).toBe(false);
+    sw.click();
+    expect(prefs.getPrefs().seasonal).toBe(true);
+  });
+
+  it("is not in Classic: nothing seasonal there", async () => {
+    boot("normal");
+    const { buildSettings } = await import("./settings");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    expect(root.querySelector('.v2-switch[data-pref="seasonal"]')).toBeNull();
+  });
+});
+
+describe("the Golden Age's Numbers choice (S65)", () => {
+  let doc: FakeDocument;
+  beforeEach(() => {
+    vi.resetModules();
+    doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("removeEventListener", () => {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const store = (edition: "arabic" | "normal"): Map<string, string> => {
+    const mem = new Map<string, string>([["cr-clone-arena-theme", edition]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
+    return mem;
+  };
+
+  it("is a row in Display with two choices, ١٢٣ (picked) and 123, each the digits it picks", async () => {
+    const mem = store("arabic");
+    const { buildSettings } = await import("./settings");
+    const prefs = await import("../prefs");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    const row = root.querySelector('[data-pref="digits"]')!;
+    expect(row).not.toBeNull();
+    expect(row.querySelector(".v2-set-label")!.textContent).toBe("الأرقام");
+    // In Display, after Text size.
+    const display = row.parentElement!;
+    expect(display.querySelector(".v2-set-title")!.textContent).toBe("العرض");
+    const opts = row.querySelectorAll(".ui-seg__opt");
+    expect(opts.map((o) => o.textContent)).toEqual(["١٢٣", "123"]);
+    expect(opts.map((o) => o.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    // Picking 123 saves it with this tablet's settings (never in a save code).
+    opts[1].click();
+    expect(prefs.getPrefs().digits).toBe("western");
+    expect(mem.get("cr-clone-settings")).toContain('"digits":"western"');
+    // Its line shows the clock and gold as they will look; both choices keep their own digits.
+    expect(row.querySelector(".ui-seg__blurb")!.textContent).toBe("الساعة 2:30 والذهب 1,250");
+    expect(opts.map((o) => o.textContent)).toEqual(["١٢٣", "123"]);
+    opts[0].click();
+    expect(prefs.getPrefs().digits).toBe("arabic");
+    expect(row.querySelector(".ui-seg__blurb")!.textContent).toBe("الساعة ٢:٣٠ والذهب ١٬٢٥٠");
+  });
+
+  it("Classic has no Numbers row: it always shows 123", async () => {
+    store("normal");
+    const { buildSettings } = await import("./settings");
+    const root = buildSettings() as unknown as FakeElement;
+    expect(root.querySelector('[data-pref="digits"]')).toBeNull();
+  });
+
+  it("a new choice shows at once: the open sheet writes its own numbers again (volumes, text sizes)", async () => {
+    store("arabic");
+    const { openSettings } = await import("./settings");
+    const prefs = await import("../prefs");
+    openSettings();
+    const sheet = doc.body.querySelector(".v2-settings")!;
+    const sizes = (): string[] => sheet.querySelectorAll('.v2-set-row--stack').flatMap((r) => r.querySelectorAll(".ui-seg__opt")).map((o) => o.textContent).filter((t) => t.endsWith("%"));
+    const volume = (): string => sheet.querySelector(".v2-set-value")!.textContent;
+    expect(sizes()).toEqual(["١٠٠%", "١١٥%", "١٣٠%"]);
+    expect(volume()).toBe("١٠٠%");
+    prefs.setPrefs({ digits: "western" });
+    expect(sizes()).toEqual(["100%", "115%", "130%"]);
+    expect(volume()).toBe("100%");
+    // The Numbers row is there again, with 123 picked.
+    const opts = sheet.querySelectorAll('[data-pref="digits"] .ui-seg__opt');
+    expect(opts.map((o) => o.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+  });
+});

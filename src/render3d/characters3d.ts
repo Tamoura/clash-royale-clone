@@ -891,8 +891,10 @@ function buildWarElephant(): TroopRig {
   root.add(g);
   // A warm elephant grey (a cool slate read as a boulder) with pink inner ears.
   const GRAY = 0x9b938f, GRAYDK = 0x7a726f, IVORY = 0xf1e7cf, EAR_PINK = 0xd9a0a0;
-  // Art bible 7: the ONE team slot is the saddle cloth (the caparison); the
-  // howdah, canopy and medallion keep the edition's emerald, turquoise and gold.
+  // Art bible 7: the team slots are the saddle cloth (the caparison) and, up
+  // where the battle camera looks (TOP-THIRD RULE, cast/rules.ts), the cloth
+  // valance under the canopy; the howdah panels, canopy dome and medallion keep
+  // the edition's emerald, turquoise and gold.
   const GOLD = THEME.goldLight, CLOTH = THEME.emerald, CLOTH2 = THEME.turquoise;
 
   // Four heavy pillar legs (front pair, back pair) for a quadruped gait.
@@ -993,21 +995,14 @@ function buildWarElephant(): TroopRig {
   dome.scale.set(1.1, 0.7, 1.1);
   g.add(dome);
   g.add(cyl(0.52, 0.52, 0.08, GOLD, 0, 2.34, -0.15)); // canopy rim
-  // Crescent finial crowning the canopy (Islamic motif).
-  const finial = new THREE.Mesh(
-    cachedGeo("crescent:0.16", () => {
-      const shape = new THREE.Shape();
-      shape.absarc(0, 0, 0.16, 0, Math.PI * 2, false);
-      const hole = new THREE.Path();
-      hole.absarc(0.07, 0, 0.13, 0, Math.PI * 2, true);
-      shape.holes.push(hole);
-      return new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false });
-    }),
-    toon(GOLD),
-  );
-  finial.position.set(0, 2.86, -0.15);
-  finial.castShadow = true;
-  g.add(finial);
+  // A plain cloth valance hangs under the rim all round: its side, seen from
+  // the front, the back and above.
+  const valance = cyl(0.56, 0.6, 0.2, 0xffffff, 0, 2.21, -0.15);
+  valance.name = "howdah-valance";
+  g.add(teamPart(valance));
+  // A plain brass ball and point crown the canopy: no crescent, no sign on a troop.
+  g.add(sphere(0.1, GOLD, 0, 2.9, -0.15));
+  g.add(cone(0.05, 0.16, GOLD, 0, 3.04, -0.15));
 
   // Turbaned rider seated in the howdah.
   g.add(cyl(0.22, 0.28, 0.42, THEME.cream, 0, 2.18, 0.18)); // robe
@@ -2226,6 +2221,8 @@ function buildCamelRaider(): TroopRig {
   const t = turban(0.25, CLOTH, GOLD);
   t.position.set(0, 1.88, -0.12);
   g.add(t);
+  // A team middle roll round the turban (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.292, 0.292, 0.16, GOLD, 0, 1.99, -0.12)));
 
   // Off hand grips the reins.
   const offArm = new THREE.Group();
@@ -2284,7 +2281,8 @@ export function yawTowardCamera(rig: THREE.Object3D): number {
 function buildFireKite(): TroopRig {
   const g = new THREE.Group();
   // Turquoise silk on gold spars (the edition's colours, never a team hue);
-  // the ONE team slot is the pair of cloth tails.
+  // the team slots are the pair of cloth tails and a plain diamond panel
+  // inset on the sail, which faces the camera (TOP-THIRD RULE, cast/rules.ts).
   const PAPER = THEME.turquoise;
   const GOLD = THEME.goldLight, CLOTH = 0xffffff;
 
@@ -2312,23 +2310,16 @@ function buildFireKite(): TroopRig {
   sail.add(canopy);
   sail.add(box(0.06, 1.5, 0.05, GOLD, 0, 0, 0.1)); // vertical spar
   sail.add(box(1.1, 0.06, 0.05, GOLD, 0, 0, 0.1)); // cross spar
-  sail.add(diamond(0.12, GOLD, 0, 0, 0.16)); // center boss
+  // The team panel: a smaller plain diamond raised on the sail's face.
+  const panel = new THREE.Mesh(cachedGeo("kite-canopy", () => new THREE.OctahedronGeometry(0.72)), toon(0xffffff));
+  panel.name = "kite-panel";
+  panel.scale.set(0.44, 0.6, 0.16);
+  shadowed(panel, 0, 0, 0.09);
+  sail.add(teamPart(panel));
+  sail.add(diamond(0.12, GOLD, 0, 0, 0.21)); // center boss
   mount.add(sail);
-  // Crescent finial at the kite's crown.
-  const finial = new THREE.Mesh(
-    cachedGeo("crescent:0.12", () => {
-      const shape = new THREE.Shape();
-      shape.absarc(0, 0, 0.12, 0, Math.PI * 2, false);
-      const hole = new THREE.Path();
-      hole.absarc(0.05, 0, 0.1, 0, Math.PI * 2, true);
-      shape.holes.push(hole);
-      return new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false });
-    }),
-    toon(GOLD),
-  );
-  finial.position.set(0, 0.86, 0);
-  finial.castShadow = true;
-  sail.add(finial);
+  // A plain brass ball at the kite's crown: no crescent, no sign on a troop.
+  sail.add(sphere(0.09, GOLD, 0, 0.86, 0));
 
   // Fluttering cloth tails off the kite's lower point.
   const tails: THREE.Mesh[] = [];
@@ -3092,9 +3083,9 @@ function domeCap(r: number, x: number, y: number, z: number, stone: number, bras
 
 /**
  * Golden Age STONE GOLEM: a carved SANDSTONE guardian. A square-shouldered
- * block body inlaid with a turquoise eight-point star, brass bands on the
- * arms, a domed head with a brass finial and glowing turquoise eyes; a team
- * sash crosses the chest.
+ * block body inlaid with a plain turquoise diamond, brass bands on the arms,
+ * a domed head with a brass finial and glowing turquoise eyes; a team sash
+ * crosses the chest and a team mantle lies over the shoulders.
  */
 function buildSandstoneGolem(): TroopRig {
   const g = new THREE.Group();
@@ -3105,20 +3096,25 @@ function buildSandstoneGolem(): TroopRig {
   const body = box(1.6, 1.15, 1.2, P.stone, 0, 1.36, 0);
   g.add(body);
   g.add(box(1.7, 0.14, 1.28, P.dark, 0, 1.96, 0)); // carved cornice
-  // Turquoise eight-point star: two squares, one turned 45 degrees.
-  for (const rz of [0, Math.PI / 4]) {
-    const sq = box(0.42, 0.42, 0.05, P.inlay, 0, 1.36, 0.61);
-    sq.rotation.z = rz;
-    sq.name = "girih-star";
-    g.add(sq);
-  }
-  g.add(sphere(0.09, P.brass, 0, 1.36, 0.66)); // star boss
+  // A plain turquoise diamond inlay (one square turned 45 degrees): never a
+  // star, a crescent or a sign on a Golden Age troop.
+  const inlay = box(0.42, 0.42, 0.05, P.inlay, 0, 1.36, 0.61);
+  inlay.rotation.z = Math.PI / 4;
+  inlay.name = "inlay-diamond";
+  g.add(inlay);
+  g.add(sphere(0.09, P.brass, 0, 1.36, 0.66)); // inlay boss
   for (const sx of [-1, 1]) g.add(box(0.06, 0.8, 0.05, P.crack, sx * 0.56, 1.3, 0.61)); // carved grooves
   const sashMesh = box(0.26, 1.5, 0.06, P.dark, 0, 1.36, 0.64);
   sashMesh.name = "sash";
   const sash = teamPart(sashMesh);
   sash.rotation.z = 0.72;
   g.add(sash);
+  // A cloth mantle laid over the shoulders (over the cornice): its side on top
+  // and all round, up where the battle camera looks (TOP-THIRD RULE,
+  // cast/rules.ts). The head sits on it.
+  const mantleMesh = box(1.76, 0.24, 1.34, 0xffffff, 0, 1.95, 0);
+  mantleMesh.name = "golem-mantle";
+  g.add(teamPart(mantleMesh));
   // Domed head, set low between the shoulders.
   const head = box(0.66, 0.5, 0.6, P.stone, 0, 2.24, 0.08);
   head.name = "golem-head";
@@ -3150,11 +3146,15 @@ function buildSandPebble(): TroopRig {
   g.add(...legs);
   g.add(box(0.86, 0.74, 0.74, P.stone, 0, 0.66, 0));
   g.add(eyeGems(0.07, 0.16, 0.78, 0.38, P.gem, P.crack));
-  for (const rz of [0, Math.PI / 4]) {
-    const sq = box(0.16, 0.16, 0.04, P.inlay, 0, 0.48, 0.38);
-    sq.rotation.z = rz;
-    g.add(sq);
-  }
+  // A plain diamond inlay, as on its Stone Golem: never a star.
+  const inlay = box(0.16, 0.16, 0.04, P.inlay, 0, 0.48, 0.38);
+  inlay.rotation.z = Math.PI / 4;
+  inlay.name = "inlay-diamond";
+  g.add(inlay);
+  // A cloth band round its top (TOP-THIRD RULE, cast/rules.ts).
+  const band = box(0.9, 0.14, 0.78, 0xffffff, 0, 0.94, 0);
+  band.name = "pebble-band";
+  g.add(teamPart(band));
   const plinth = box(0.9, 0.1, 0.78, P.dark, 0, 0.32, 0);
   plinth.name = "plinth-band";
   g.add(teamPart(plinth)); // team plinth band
@@ -3849,6 +3849,8 @@ function buildJanissary(): TroopRig {
   bork.name = "bork";
   g.add(bork);
   g.add(teamPart(cyl(0.3, 0.3, 0.08, TRIM, 0, 1.16, 0))); // hat band
+  // Its side up on the börk too, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.268, 0.274, 0.15, TRIM, 0, 1.3, -0.02)));
   const sleeve = box(0.12, 0.5, 0.08, HAT, 0.22, 1.55, -0.1);
   sleeve.name = "bork-sleeve";
   sleeve.rotation.z = -0.45;
@@ -3929,6 +3931,8 @@ function buildWarDrummer(): TroopRig {
   const t = turban(0.3, THEME.emerald, GOLD);
   t.position.y = 1.02;
   g.add(t);
+  // A team middle roll round the turban (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.35, 0.35, 0.12, GOLD, 0, 1.16, 0)));
   // Great brass drum strapped to the chest (bright copper read as the
   // colour-blind enemy orange).
   const drum = cyl(0.32, 0.32, 0.36, 0x8a6d3b, 0, 0.7, 0.42);
@@ -4055,6 +4059,8 @@ function buildCataphract(): TroopRig {
   g.add(helm);
   g.add(box(0.08, 0.22, 0.08, ARMORDK, 0, 1.68, 0.22)); // nasal
   g.add(cyl(0.32, 0.32, 0.08, GOLD, 0, 1.92, -0.05));
+  // A team cloth wrap round the helm's rim (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.315, 0.315, 0.14, GOLD, 0, 1.79, -0.05)));
   for (const s of [-1, 1]) g.add(sphere(0.14, ARMOR, s * 0.34, 1.4, -0.05));
 
   const offArm = new THREE.Group();
@@ -4105,6 +4111,8 @@ function buildMamlukAmir(): TroopRig {
   g.add(helm);
   g.add(box(0.08, 0.2, 0.08, STEEL, 0, 1.14, 0.28)); // nasal
   g.add(cyl(0.36, 0.36, 0.1, GOLD, 0, 1.42, 0));
+  // A team cloth wrap round the helm's rim (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.355, 0.355, 0.14, GOLD, 0, 1.27, -0.01)));
   g.add(cone(0.1, 0.28, GOLD, 0, 1.62, -0.02)); // fluted spike
 
   const makeMace = (mx: number): THREE.Group => {

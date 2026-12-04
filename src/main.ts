@@ -90,6 +90,8 @@ import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
+import { refreshFestive, registerFestive } from "./ui/festiveWire";
+import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import {
@@ -157,6 +159,7 @@ import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
+import { refreshTopBars } from "./ui/screens/frame";
 import { openFriendLobby } from "./ui/screens/lobby";
 import { openStudio } from "./ui/screens/studio";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
@@ -1177,6 +1180,11 @@ registerHomeSheet(ctx);
 registerNewCards(ctx);
 // Your tower looks (S36): handed to the towers before every battle and on Home.
 registerWardrobe(ctx);
+// Ramadan and Eid (S50, Golden Age): the tablet's own calendar, the lanterns,
+// the dusk sky and the Eid keepsake. A hook build can stage a day with
+// ?festive=ramadan|eid|none (the shipped game always follows the calendar).
+if (import.meta.env.DEV) stageFestive(parseStaged(new URLSearchParams(location.search).get("festive")));
+registerFestive(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 
@@ -1207,6 +1215,31 @@ on("matchStart", () => {
 let screenNow = "";
 on("screen", (s) => {
   screenNow = s.id;
+});
+
+// The Golden Age's Numbers choice (Settings, S65) shows at once on the
+// menus: the top bars, and the menu screen under the Settings sheet is
+// drawn again (Home keeps its tab and its scroll). Screens that hold work
+// in progress (the deck editor, Studio, a draft, the lobby) show the new
+// digits the next time they open; a battle picks them up when it starts.
+let digitsShown = getPrefs().digits;
+onPrefs((p) => {
+  if (p.digits === digitsShown) return;
+  digitsShown = p.digits;
+  refreshTopBars(ctx);
+  const again: Partial<Record<string, () => void>> = {
+    home: openHome,
+    collection: ctx.openCollection,
+    challenges: ctx.openChallenges,
+    chests: ctx.openChests,
+  };
+  const draw = again[screenNow];
+  if (!draw) return;
+  const scroller = (): HTMLElement | null => pickerRoot.querySelector<HTMLElement>(".v2-panel, .v2-screen-body");
+  const top = scroller()?.scrollTop ?? 0;
+  draw();
+  const fresh = scroller();
+  if (fresh) fresh.scrollTop = top;
 });
 
 async function settleLeftMatch(): Promise<void> {
@@ -1893,6 +1926,11 @@ if (import.meta.env.DEV) {
     fieldRect: () => fieldRect(),
     /** The sim's verdict for the local player dropping `cardId` at (x, y). */
     check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y),
+    /** Stage Ramadan or Eid ("ramadan", "eid", "none", "auto"; S50) and apply it now. */
+    festive: (day: string) => {
+      stageFestive(parseStaged(day));
+      return refreshFestive(scene);
+    },
   };
 }
 

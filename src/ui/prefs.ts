@@ -21,12 +21,20 @@
  * - leftHanded: the battle tray mirrored (S66): KING at the left end, Next
  *   and the chat bubble at the right; the wide layout's panels swap sides.
  *   CSS, through data-hand="left" on :root (styles/hud.css).
+ * - seasonal: "Seasonal decorations" (S50, Golden Age only): Ramadan's
+ *   lanterns and dusk sky, its greeting, and the Eid keepsake
+ *   (ui/festiveWire.ts). On by default; off takes the decorations and the
+ *   greeting down at once, and a crest already given stays.
  * - textScale: CSS, through the --text-scale custom property on :root.
  * - playerName, crest: Profile, the result screen and online lobbies. The
  *   typed name is shown only on this tablet: friend games send `nick`.
  * - nick: the friend-game nickname id (src/net/nicknames.ts), picked at
  *   random the first time it is needed ({@link ownNick}); the lobby's
  *   "New nickname" picks another.
+ * - digits: the Golden Age's Numbers choice (S65), ١٢٣ ("arabic", the
+ *   default) or 123 ("western"). Every number the Golden Age shows reads
+ *   it through src/ui/i18n.ts (arabicDigits, localDigits). Classic always
+ *   shows 123. Like every setting it stays on this tablet.
  * The Settings sheet, Profile and the lobby (nick) are the only writers.
  *
  * Storage may be missing or throw (private mode, blocked site data), so
@@ -38,6 +46,8 @@ export type ReduceMotion = "auto" | "on" | "off";
 export type QualityPref = "auto" | "low" | "medium" | "high";
 export type TeamPalette = "default" | "cb";
 export type TextScale = 1 | 1.15 | 1.3;
+/** How the Golden Age writes its numbers: ١٢٣ ("arabic") or 123 ("western"). */
+export type DigitChoice = "arabic" | "western";
 
 export interface Prefs {
   v: 1;
@@ -53,6 +63,8 @@ export interface Prefs {
   cardTips: boolean;
   /** The battle tray mirrored for a left hand (KING at the left end). */
   leftHanded: boolean;
+  /** Ramadan and Eid decorations in the Golden Age (S50). */
+  seasonal: boolean;
   reduceMotion: ReduceMotion;
   quality: QualityPref;
   teamPalette: TeamPalette;
@@ -63,6 +75,8 @@ export interface Prefs {
   crest: number;
   /** Friend-game nickname id (src/net/nicknames.ts), or NO_NICK before one is picked. */
   nick: number;
+  /** The Golden Age's numbers: ١٢٣ or 123 (Classic always shows 123). */
+  digits: DigitChoice;
 }
 
 export const PREFS_KEY = "cr-clone-settings";
@@ -79,6 +93,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   sparksHint: true,
   cardTips: true,
   leftHanded: false,
+  seasonal: true,
   reduceMotion: "auto",
   quality: "auto",
   teamPalette: "default",
@@ -86,12 +101,14 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   playerName: "",
   crest: 0,
   nick: NO_NICK,
+  digits: "arabic",
 });
 
 const REDUCE_MOTION: readonly ReduceMotion[] = ["auto", "on", "off"];
 const QUALITY: readonly QualityPref[] = ["auto", "low", "medium", "high"];
 const PALETTES: readonly TeamPalette[] = ["default", "cb"];
 const TEXT_SCALES: readonly TextScale[] = [1, 1.15, 1.3];
+const DIGITS: readonly DigitChoice[] = ["arabic", "western"];
 
 /**
  * Letters and digits in any script, spaces, '_' and '-'; trimmed and capped
@@ -123,6 +140,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     sparksHint: bool(r.sparksHint, base.sparksHint),
     cardTips: bool(r.cardTips, base.cardTips),
     leftHanded: bool(r.leftHanded, base.leftHanded),
+    seasonal: bool(r.seasonal, base.seasonal),
     reduceMotion: oneOf(REDUCE_MOTION, r.reduceMotion, base.reduceMotion),
     quality: oneOf(QUALITY, r.quality, base.quality),
     teamPalette: oneOf(PALETTES, r.teamPalette, base.teamPalette),
@@ -133,6 +151,7 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
         ? crest
         : base.crest,
     nick: isNickId(r.nick) ? r.nick : base.nick,
+    digits: oneOf(DIGITS, r.digits, base.digits),
   };
 }
 

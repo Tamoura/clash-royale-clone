@@ -152,3 +152,45 @@ describe("your team's blue per arena look (S01)", () => {
     }
   });
 });
+
+describe("both teams on every Golden Age court (S02)", () => {
+  afterEach(() => setPrefs({ teamPalette: "default" }));
+
+  const golden = Object.values(ISLAMIC_LOOKS);
+  const hex = (css: string): number => parseInt(css.replace("#", ""), 16);
+  /** How clearly each team colour stands off one court floor (CIEDE2000). */
+  function clearance(floor: number, lookId: string): Record<string, number> {
+    const cbOrange = TEAM.cb.enemy.main;
+    const cbBlue = teamColor("player", "main", "cb", lookId);
+    return {
+      red: deltaE2000(TEAM.default.enemy.main, floor),
+      blue: deltaE2000(teamColor("player", "main", "default", lookId), floor),
+      cbOrange: deltaE2000(cbOrange, floor),
+      // The colour-blind pair, seen with each kind of colour blindness.
+      cbOrangeSeen: Math.min(...CVDS.map((k) => deltaE2000(simulateCvd(cbOrange, k), simulateCvd(floor, k)))),
+      cbBlueSeen: Math.min(...CVDS.map((k) => deltaE2000(simulateCvd(cbBlue, k), simulateCvd(floor, k)))),
+    };
+  }
+
+  it("keeps both palettes at least as clear of every court as the weakest court was before", () => {
+    // Before S02 each court was the pale plaster its town still wears
+    // (islamic.town.plaster): the weakest of those, per check, is the bar.
+    const before = golden.map((l) => clearance(hex(l.islamic!.town.plaster), l.id));
+    const weakest = (k: string): number => Math.min(...before.map((c) => c[k]));
+    // The bar as measured at 81b23b6 (red on the souk, your blue on the medina, orange on the dunes).
+    expect(weakest("red")).toBeCloseTo(21.9, 1);
+    expect(weakest("blue")).toBeCloseTo(27.9, 1);
+    expect(weakest("cbOrangeSeen")).toBeCloseTo(11.6, 1);
+    for (const look of golden) {
+      const now = clearance(hex(look.islamic!.plaster), look.id);
+      for (const k of Object.keys(now)) expect(now[k], `${look.id} ${k}`).toBeGreaterThanOrEqual(weakest(k));
+    }
+  });
+
+  it("tunes your blue on exactly the courts where it sat blue on blue, and those stay tuned", () => {
+    // The S01 rule on the new hues: the slate Atlas court and the indigo medina keep their blues.
+    const weak = golden.filter((l) => deltaE2000(TEAM.default.player.main, hex(l.islamic!.plaster)) < 25).map((l) => l.id);
+    expect(weak.sort()).toEqual(["atlas", "medina"]);
+    for (const id of weak) expect(LOOK_TEAM_BLUE[id]).toBeDefined();
+  });
+});

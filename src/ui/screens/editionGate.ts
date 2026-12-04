@@ -14,8 +14,10 @@ import { on } from "../../app/hooks";
 import { saveMode, type GameMode as GameVariant } from "../../launcher/mode";
 import { cleanCode } from "../../match/online";
 import { button } from "../components";
+import { rosetteArt } from "../crestArt";
 import { isArabicLanguage, tabletLanguage } from "../i18n";
 import { icon } from "../icons";
+import { roomCodeText } from "../roomCode";
 import { applyMotion } from "./frame";
 
 const SPLASH_HOLD_KEY = "cr-clone-splash-hold";
@@ -62,32 +64,6 @@ export function switchEdition(v: GameVariant): void {
 })();
 
 // ---- Art --------------------------------------------------------------------------
-
-/** Points of an n-pointed star, as an SVG path. */
-function starPath(cx: number, cy: number, outer: number, inner: number, points: number, rot = -Math.PI / 2): string {
-  let d = "";
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = rot + (i * Math.PI) / points;
-    d += `${i === 0 ? "M" : "L"}${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
-  }
-  return `${d}Z`;
-}
-
-/**
- * Ten kite petals round (cx, cy), one between each pair of star points:
- * the floor rosette's petal ring (arena/build.ts rosetteShapes), as one path.
- */
-function petalRing(cx: number, cy: number, r0: number, r1: number, shoulder: number): string {
-  let d = "";
-  const at = (r: number, a: number): string => `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`;
-  const rm = (r0 + r1) / 2;
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + Math.PI / 10 + (i * Math.PI) / 5;
-    d += `M${at(r0, a)}L${at(rm, a - shoulder)}L${at(r1, a)}L${at(rm, a + shoulder)}Z`;
-  }
-  return d;
-}
 
 /**
  * A wall top with merlons from x0 to x1 at height y (merlons w wide, gap
@@ -156,16 +132,15 @@ const CREST: Record<GameVariant, string> = {
     `<circle fill="#e8413b" cx="32" cy="47" r="2"/><circle fill="#fff6c9" cx="20" cy="25" r="2"/>` +
     `<circle fill="#fff6c9" cx="32" cy="19.5" r="2"/><circle fill="#fff6c9" cx="44" cy="25" r="2"/>` +
     `</svg>`,
-  // The floor's ten-fold rosette (geometry, not a sign): a gold ten-point
-  // star round a teal disc, a ring of petals, and a small star at the heart.
+  // The floor's ten-fold rosette as round petals (crestArt.ts rosetteArt: a
+  // flower, never a star): ten gold petals round a teal disc with a dotted
+  // gold ring, and a small cream rosette at the heart.
   islamic:
     `<svg class="v2-crest" viewBox="0 0 64 72" aria-hidden="true">` +
-    `<path ${INK} fill="#e0b54a" d="${starPath(32, 36, 30, 24.5, 10)}"/>` +
-    `<circle fill="#0e7c84" cx="32" cy="36" r="20"/>` +
-    `<circle fill="none" stroke="#e8c060" stroke-width="1.4" stroke-dasharray="2 2.6" cx="32" cy="36" r="18"/>` +
-    `<path fill="#ffe08a" stroke="#1a1030" stroke-width="1" stroke-linejoin="round" d="${petalRing(32, 36, 9.5, 16, 0.2)}"/>` +
-    `<path ${INK} fill="#ffe08a" d="${starPath(32, 36, 9.5, 5.6, 10)}"/>` +
-    `<circle fill="#0e7c84" cx="32" cy="36" r="2.6"/>` +
+    rosetteArt(32, 36, 20, "#e0b54a", 2) +
+    `<circle fill="#0e7c84" stroke="#1a1030" stroke-width="1.4" cx="32" cy="36" r="12"/>` +
+    `<circle fill="none" stroke="#e8c060" stroke-width="1.2" stroke-dasharray="2 2.4" cx="32" cy="36" r="10"/>` +
+    rosetteArt(32, 36, 5.6, "#ffe08a", 0.9) +
     `</svg>`,
 };
 
@@ -284,7 +259,8 @@ export function joiningChip(code: string): HTMLElement {
   chip.innerHTML = `${icon("users")}<span lang="en"></span><span class="v2-ar" lang="ar" dir="rtl"></span>`;
   const [en, ar] = Array.from(chip.querySelectorAll("span"));
   en.textContent = `Joining ${code}…`;
-  ar.textContent = `جارٍ الانضمام إلى ${code}…`;
+  // The Arabic line names the game by its animal word and number ("أسد ٤٩٨").
+  ar.textContent = `جارٍ الانضمام إلى مباراة ${roomCodeText(code, true)}…`;
   return chip;
 }
 

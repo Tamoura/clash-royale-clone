@@ -5,7 +5,8 @@ import { mulberry32 } from "../net/session";
 import { cleanCode, opponentDisplayName, opponentFallbackName } from "../match/online";
 import { NICK_COUNT, NO_NICK } from "../net/nicknames";
 import { nicknameIn } from "./nickname";
-import { sanitizeCode } from "./screens/lobby";
+import { CODE_BOX_CHARS, codeBoxEcho, pastedCode, sanitizeCode } from "./screens/lobby";
+import { CODE_WORD_AR } from "../net/codeWordsAr";
 
 describe("lobby code sanitizer", () => {
   it("drops dashes, spaces and case: 'carp-86 ' joins CARP86", () => {
@@ -39,8 +40,58 @@ describe("lobby code sanitizer", () => {
       expect(normalizeCode(`FOX${String.fromCharCode(0x0660 + d)}`)).toBe(`FOX${d}`);
       expect(normalizeCode(`FOX${String.fromCharCode(0x06f0 + d)}`)).toBe(`FOX${d}`);
     }
-    // Arabic letters are still not code characters (the word list is Latin).
-    expect(sanitizeCode("أسد٤٩٨")).toBe("498");
+    // Changed on purpose (S46): an Arabic word is kept as typed while it is
+    // written (it used to be dropped), and Join reads it as the Latin code.
+    expect(sanitizeCode("أسد٤٩٨")).toBe("أسد٤٩٨");
+    expect(cleanCode("أسد٤٩٨")).toBe("LION498");
+  });
+
+  it("keeps Arabic typing as typed, without markup, up to the box's size", () => {
+    expect(sanitizeCode("الأسد ٤٩٨")).toBe("الأسد ٤٩٨");
+    expect(sanitizeCode("أسد<b>٤٩٨")).toBe("أسدb٤٩٨");
+    expect(Array.from(sanitizeCode("أ".repeat(40))).length).toBe(CODE_BOX_CHARS);
+  });
+
+  it("Join and invite links read the Arabic word as the Latin code, before anything is sent", () => {
+    expect(cleanCode("أسد ٤٩٨")).toBe("LION498");
+    expect(cleanCode("الأسد 498")).toBe("LION498");
+    expect(cleanCode("٤٩٨ أسد")).toBe("LION498");
+    expect(cleanCode("سلطعون ٠٠٧")).toBe("CRAB007");
+    // ?join= with the Arabic word, as a link might carry it once decoded.
+    expect(cleanCode(new URLSearchParams("join=%D8%A3%D8%B3%D8%AF498").get("join"))).toBe("LION498");
+    // Not an animal on the list: nothing is sent (the number alone would be a wasted guess).
+    expect(cleanCode("مرحبا ٤٩٨")).toBeNull();
+    expect(cleanCode("مرحبا")).toBeNull();
+    // Markup is still refused, Arabic or not.
+    expect(cleanCode("أسد<script>")).toBeNull();
+    for (const w of CODE_WORDS) expect(CODE_PATTERN.test(cleanCode(`${CODE_WORD_AR[w]} ١٢٣`)!), w).toBe(true);
+  });
+
+  it("the Golden Age's code box says what it has read: the animal, its word and the number", () => {
+    expect(codeBoxEcho("")).toBeNull();
+    expect(codeBoxEcho("مرحبا")).toBeNull();
+    const e = codeBoxEcho("الاسد ٤٩٨")!;
+    expect(e.word).toBe("أسد");
+    expect(e.number).toBe("٤٩٨");
+    expect(e.svg).toMatch(/^<svg class="code-animal lobby-echo__animal"/);
+    // A Latin code reads too.
+    expect(codeBoxEcho("lion498")!.word).toBe("أسد");
+    expect(codeBoxEcho("goat42")).toBeNull(); // a retired word: no twin, nothing to echo
+  });
+
+  it("a whole Share message pasted in puts its code in the box; a short code pastes as it is", () => {
+    // Longer than the box, which would cut it before the code: the code goes in.
+    const golden = "نازلني! الرمز ذئب ٥٢٦ - WOLF526 https://example.test/game/?join=WOLF526";
+    expect(golden.length).toBeGreaterThan(CODE_BOX_CHARS);
+    expect(pastedCode(golden)).toBe("WOLF526");
+    expect(pastedCode("Battle me! Code LION498 https://example.test/game/?join=LION498")).toBe("LION498");
+    // What fits and already reads pastes as it is (the box shows the animal it read).
+    expect(pastedCode("ذئب ٥٢٦ - WOLF526")).toBeNull();
+    expect(codeBoxEcho("ذئب ٥٢٦ - WOLF526")?.word).toBe(CODE_WORD_AR.WOLF);
+    expect(pastedCode("lion-498")).toBeNull();
+    // A message with no one code pastes as it is too.
+    expect(pastedCode("نازلني! تعال نلعب الآن يا صديقي العزيز")).toBeNull();
+    expect(pastedCode("ذئب ٥٢٦ - LION526 and a long tail of words")).toBeNull();
   });
 
   it("an Arabic-digit code joins the same room as the Latin one (the relay sees one code)", () => {

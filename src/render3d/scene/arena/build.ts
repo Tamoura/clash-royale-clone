@@ -16,7 +16,7 @@ import type { QualityLevel } from "../../quality";
 import { stagePalette } from "../../arenaLooks";
 import type { Battle3D } from "../../scene3d";
 import { LOOK, arabic, toWorld, unlitGlow, viewSide } from "../common";
-import { skyHorizon } from "../sky";
+import { FESTIVE_DUSK, skyHorizon } from "../sky";
 import { buildAmbient, disposeAmbient, updateAmbient, type Ambient } from "./ambient";
 import { GUST_DRIFT, GUST_SEC, GUST_SWAY, flourishEnvelope } from "./flourish";
 import { buildBackdrop, type Backdrop } from "./backdrop";
@@ -28,6 +28,7 @@ import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
+import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
 /** Everything the arena art keeps per Battle3D between frames. */
@@ -72,30 +73,13 @@ const WATER_POS = new THREE.Vector3();
 const WATER_SCALE = new THREE.Vector3();
 const WATER_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
-/** A gold crescent-and-orb finial that tops domes and spires. */
-export function crescentFinial(s: number): THREE.Group {
-  const g = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(s * 0.3, 8, 6), toon(THEME.gold));
-  ball.castShadow = true;
-  g.add(ball);
-  const cres = new THREE.Mesh(
-    new THREE.TorusGeometry(s * 0.55, s * 0.15, 8, 16, Math.PI * 1.35),
-    toon(THEME.goldLight),
-  );
-  cres.position.y = s * 1.05;
-  cres.rotation.z = Math.PI * 0.33;
-  cres.castShadow = true;
-  g.add(cres);
-  return g;
-}
-
 /**
- * A brass ball-and-spear finial: the top of every dome on a tower that is
- * smashed in battle (no religious sign is broken in play). It reaches
- * exactly as high as the crescent finial (1.75 s), so plates and framing
+ * A brass ball-and-spear finial: the top of every dome in the Golden Age,
+ * on the towers and on the bridges alike (owner rule: no crescent is drawn
+ * anywhere, and no religious sign is broken in play). It reaches exactly as
+ * high as the crescent finial it replaced (1.75 s), so plates and framing
  * keep their measure, and costs fewer triangles (a ball, a bead and an
- * eight-sided spear: 132, against 200 for the ball and crescent as the
- * keep builds them).
+ * eight-sided spear: 132, against 200 for the old ball and crescent).
  */
 export function brassFinial(s: number): THREE.Group {
   const g = new THREE.Group();
@@ -113,15 +97,15 @@ export function brassFinial(s: number): THREE.Group {
   return g;
 }
 
-/** Makes a finial `s` tall-units in size (crescentFinial, brassFinial). */
+/** Makes a finial `s` tall-units in size (brassFinial). */
 export type FinialMaker = (s: number) => THREE.Group;
 
 /**
- * An onion dome on a stone drum, crowned with a finial: the crescent on the
- * arena's fixed ornaments (bridge posts), the brass spear on towers that
- * break (see `towerDome`). Children: drum, bulb, tip, finial group.
+ * An onion dome on a stone drum, crowned with a finial (the brass spear by
+ * default: the bridge posts and the towers). Children: drum, bulb, tip,
+ * finial group.
  */
-export function onionDome(r: number, color: number, finial: FinialMaker = crescentFinial): THREE.Group {
+export function onionDome(r: number, color: number, finial: FinialMaker = brassFinial): THREE.Group {
   const g = new THREE.Group();
   const drum = new THREE.Mesh(
     new THREE.CylinderGeometry(r * 0.92, r * 1.02, r * 0.5, 12),
@@ -144,22 +128,24 @@ export function onionDome(r: number, color: number, finial: FinialMaker = cresce
   return g;
 }
 
-/** The dome on a Golden Age tower (side towers and the king's): brass tops, never a crescent. */
+/** The dome on a Golden Age tower (side towers and the king's): a brass top. */
 export function towerDome(r: number, color: number): THREE.Group {
   return onionDome(r, color, brassFinial);
 }
 
-/** An ornate fanoos lantern: gold cage around a warm glow, capped + ringed. */
-export function makeLantern(s = 1): THREE.Group {
+/**
+ * An ornate fanoos lantern: gold cage around a warm glow, capped + ringed.
+ * `lite`: the same lantern with fewer segments (about 190 triangles instead
+ * of 340), for the many small ones of Ramadan's strings (festoons.ts);
+ * `glass`: its glowing body's material (the bridges' warm amber by default).
+ */
+export function makeLantern(s = 1, lite = false, glass: THREE.Material = unlitGlow(0xffb347)): THREE.Group {
   const g = new THREE.Group();
-  const glow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11 * s, 0.09 * s, 0.3 * s, 8),
-    unlitGlow(0xffb347),
-  );
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * s, 0.09 * s, 0.3 * s, lite ? 6 : 8), glass);
   glow.position.y = 0.2 * s;
   g.add(glow);
   for (const [ry, rr] of [[0.35, 0.12], [0.05, 0.1]] as const) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(rr * s, 0.02 * s, 6, 10), toon(THEME.gold));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rr * s, 0.02 * s, lite ? 4 : 6, lite ? 8 : 10), toon(THEME.gold));
     ring.rotation.x = Math.PI / 2;
     ring.position.y = ry * s;
     g.add(ring);
@@ -167,7 +153,7 @@ export function makeLantern(s = 1): THREE.Group {
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.1 * s, 0.16 * s, 6), toon(THEME.gold));
   cap.position.y = 0.44 * s;
   g.add(cap);
-  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.04 * s, 6, 5), toon(THEME.gold));
+  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.04 * s, lite ? 5 : 6, lite ? 4 : 5), toon(THEME.gold));
   drop.position.y = -0.02 * s;
   g.add(drop);
   return g;
@@ -177,7 +163,7 @@ export function makeLantern(s = 1): THREE.Group {
 export const BRIDGE_SANDSTONE = 0xc4b08e;
 export const BRIDGE_BRASS = 0xa8843e;
 
-/** A horseshoe-arch gateway straddling a bridge, crescent + hanging lantern. */
+/** A horseshoe-arch gateway straddling a bridge, a brass top and a hanging lantern. */
 export function archGateway(): THREE.Group {
   const g = new THREE.Group();
   const span = 1.0;
@@ -209,7 +195,7 @@ export function archGateway(): THREE.Group {
   );
   trim.position.y = pierH;
   g.add(trim);
-  const fin = crescentFinial(0.42);
+  const fin = brassFinial(0.42);
   fin.position.set(0, pierH + span + 0.04, 0);
   g.add(fin);
   // Lantern on a short chain hung from the keystone.
@@ -241,13 +227,15 @@ export const LANTERN_X = ARENA_WIDTH / 2 + 1.3;
 /** The end festoon's posts and swag tops: low, along the front rail of the far stands (under their crowd). */
 export const END_STRING_Y = 1.7;
 /** Swags across an end (a lantern hangs between each pair). */
-const END_SWAGS = 8;
+export const END_SWAGS = 8;
 /** How far each swag dips under its ends (world units). */
-const END_SAG = 0.42;
+export const END_SAG = 0.42;
 /** The festoon rope's radius: about 2 px on a laptop, a rope rather than a hairline. */
 const ROPE_R = 0.035;
 /** The side lantern posts' height. */
-const SIDE_POST_H = 2.5;
+export const SIDE_POST_H = 2.5;
+/** The side lantern posts down each long side, by z (both sides alike). */
+export const SIDE_POSTS: readonly number[] = Array.from({ length: 8 }, (_, i) => -14 + i * 4);
 
 /** A rope through `pts` that dips `sag` between each pair (a parabola per swag). */
 export class FestoonCurve extends THREE.Curve<THREE.Vector3> {
@@ -351,8 +339,8 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
     // arm toward the court, between the kerb and the stands, so the lights
     // frame the court; no rope runs through the crowd.
     for (const sx of [-1, 1]) {
-      for (let i = 0; i < 8; i++) {
-        const z = -14 + i * 4;
+      for (let i = 0; i < SIDE_POSTS.length; i++) {
+        const z = SIDE_POSTS[i];
         const ci = i + (sx > 0 ? 1 : 0);
         const x = sx * LANTERN_X;
         post(x, SIDE_POST_H, z);
@@ -623,6 +611,8 @@ export function buildArena(b: Battle3D): void {
     waveT: 0,
   });
   applyArenaQuality(b, b.quality.level);
+  // Ramadan's extra lantern strings (S50), when they are up: their own batch.
+  applyFestoons(b);
   applyEndStrings(b);
   // Hundreds of static props -> a handful of draws: every lit toon prop
   // merges into one vertex-coloured mesh per shadow setting (the colour moves
@@ -784,6 +774,7 @@ export function applyEndStrings(b: Battle3D): void {
     player: !b.endStringPlayer || b.endStringPlayer.visible,
     enemy: !b.endStringEnemy || b.endStringEnemy.visible,
   });
+  orientFestoons(b);
   if (art.crowd) {
     // Every spectator turns with his stand to face the court.
     orientSeats(art.crowd.seats, art.homeSeats, viewSide);
@@ -818,7 +809,8 @@ export function updateRiver(b: Battle3D, dt: number): void {
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
-    art.pools.update(b.dayPhase, b.syncState);
+    // Ramadan's dusk (S50): the lanterns' pools and the lit windows show as at dusk.
+    art.pools.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState);
     // Far silhouettes sink into the night with the sky.
     art.backdrop.silhouettes.color.setScalar(1 - 0.55 * b.dayPhase);
   }
@@ -926,4 +918,5 @@ function regionCull(b: Battle3D): void {
   if (!art) return;
   const half = b.showcase ? Infinity : Math.max(-b.camera.left, b.camera.right);
   for (const s of art.sides) s.obj.visible = s.allowed && half > s.innerX;
+  orientFestoons(b);
 }

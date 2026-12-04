@@ -28,12 +28,14 @@ export type IconName =
   | "place-yes" | "place-no" | "place-wait" | "unlock"
   // Card info stat pictures and the deck's pace (slow, medium, fast)
   | "boot" | "bow" | "feet" | "turtle" | "rabbit"
-  // Settings: the Left-handed switch (an open left hand)
-  | "hand"
+  // Settings: the Left-handed switch (an open left hand) and the Golden Age's Numbers choice (an abacus: counting with no writing)
+  | "hand" | "abacus"
   // Champion Studio, How many: one figure, three, five (the picture draws the number)
   | "person" | "people-3" | "people-5"
   // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
-  | "bunting" | "mixed";
+  | "bunting" | "mixed"
+  // Seasonal decorations (S50): a fanoos lantern with a brass ball top
+  | "lantern";
 
 export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
@@ -194,6 +196,8 @@ const PATHS: Record<IconName, string> = {
   turtle: `<ellipse ${O} fill="#8fd18f" cx="20" cy="15" rx="2.6" ry="2.2"/><path ${O} fill="#8fd18f" d="M5 17.5v3h3v-3zM14 17.5v3h3v-3z"/><path ${O} fill="#3ea35b" d="M2.5 17.5a8.5 8 0 0 1 17 0z"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M7 17.5l2-4.5h4l2 4.5M9 13l2-3.5 2 3.5"/><circle fill="#1a1030" cx="20.6" cy="14.4" r=".7"/>`,
   // Left-handed (Settings): an open left hand, its thumb on the right as you look at it.
   hand: `<path ${O} fill="#ffd9a8" d="M6 12.5V6.2a1.5 1.5 0 0 1 3 0v4.3V4.4a1.5 1.5 0 0 1 3 0v6.1V5.2a1.5 1.5 0 0 1 3 0v6.6l1.9-2.4a1.6 1.6 0 0 1 2.5 2l-3.6 5.4A6.5 6.5 0 0 1 10.6 21H10a4 4 0 0 1-4-4z"/>`,
+  // The Numbers choice: a little abacus, three rods of beads in a wooden frame.
+  abacus: `<rect ${O} fill="#c98a4b" x="2.5" y="3.5" width="19" height="17" rx="2"/><rect fill="#fff4dc" x="5" y="6" width="14" height="12" rx="1"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M5 9h14M5 12h14M5 15h14"/><circle ${O} fill="#ff6b6b" cx="7.5" cy="9" r="1.6"/><circle ${O} fill="#ff6b6b" cx="10.5" cy="9" r="1.6"/><circle ${O} fill="#ffd23f" cx="7.5" cy="12" r="1.6"/><circle ${O} fill="#ffd23f" cx="15.5" cy="12" r="1.6"/><circle ${O} fill="#4cc3ff" cx="10.5" cy="15" r="1.6"/><circle ${O} fill="#4cc3ff" cx="13.5" cy="15" r="1.6"/><circle ${O} fill="#4cc3ff" cx="16.5" cy="15" r="1.6"/>`,
   // Champion Studio, How many: the number of figures is the number (1, 3, 5).
   person: fig(12, 7.4, 1.15, "#e8413b"),
   "people-3": fig(6.4, 6.8, 0.8, "#4f8cff") + fig(17.6, 6.8, 0.8, "#3ea35b") + fig(12, 10.4, 0.95, "#e8413b"),
@@ -202,6 +206,9 @@ const PATHS: Record<IconName, string> = {
     fig(5, 11.6, 0.66, "#ffd23f") + fig(19, 11.6, 0.66, "#b77be8") + fig(12, 12, 0.72, "#e8413b"),
   // Party modes: a string of three little flags, no writing on them.
   bunting: `<path fill="none" stroke="#1a1030" stroke-width="2.6" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path fill="none" stroke="#f6ecd6" stroke-width="1.1" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path ${O} fill="#e8413b" d="M2.6 5.5 9 7.3 5.4 16z"/><path ${O} fill="#ffd23f" d="M9.3 7.5h5.4L12 18z"/><path ${O} fill="#3ee07a" d="M15 7.3l6.4-1.8-2.8 10.5z"/>`,
+  // Seasonal decorations (S50): a lantern, its brass ball top, cap, glowing
+  // body in a gold frame and its base. No crescent, no star.
+  lantern: `<circle ${O} fill="#f2c14e" cx="12" cy="3.2" r="1.5"/><path ${O} fill="#f2c14e" d="M7.8 8.6 12 4.8l4.2 3.8z"/><rect ${O} fill="#ffcf7a" x="7.4" y="8.6" width="9.2" height="10" rx="3"/><path fill="none" stroke="#b8862a" stroke-width="1.2" d="M12 8.6v10M7.4 13.6h9.2"/><rect ${O} fill="#f2c14e" x="8.4" y="18.4" width="7.2" height="2.4" rx="1"/>`,
   // The Mixed-up deck: three cards fanned out, each its own colour.
   mixed: `<rect ${O} fill="#3ee07a" x="3.6" y="5.5" width="9" height="13" rx="1.8" transform="rotate(-18 8.1 18.5)"/><rect ${O} fill="#ffd23f" x="11.4" y="5.5" width="9" height="13" rx="1.8" transform="rotate(18 15.9 18.5)"/><rect ${O} fill="#4f8cff" x="7.5" y="4" width="9" height="13.5" rx="1.8"/>`,
   // A fast deck: a running rabbit.

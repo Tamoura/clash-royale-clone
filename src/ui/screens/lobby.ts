@@ -22,6 +22,7 @@ import { ABILITIES } from "../../game/abilities";
 import type { CardId } from "../../game/cards";
 import { towerTroopName } from "../../render/towerTroopText";
 import { normalizeCode } from "../../net/codewords";
+import { CODE_WORD_AR, codeParts, hasArabicLetter, readRoomCode, sharedCode } from "../../net/codeWordsAr";
 import type { Visitor } from "../../net/protocol";
 import type { FailReason, MatchInfo, OnlineSession, SessionView } from "../../net/session";
 import {
@@ -41,10 +42,12 @@ import {
 import { cardDisplayName } from "../../render/cardNames";
 import { ARABIC } from "../../render3d/theme";
 import { button, screenHeader, segmented, toast } from "../components";
-import { tr } from "../i18n";
+import { codeAnimalSvg } from "../codeAnimals";
+import { codeDigits, tr } from "../i18n";
 import { icon, type CrestIndex } from "../icons";
 import { nickname } from "../nickname";
 import { getPrefs, newNick, ownNick, reducedMotion } from "../prefs";
+import { fillRoomCode, roomCodeShared, roomCodeText } from "../roomCode";
 
 /**
  * The lobby once remembered its last tab ("quick" or "friend") here. There
@@ -74,13 +77,45 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   return e;
 }
 
+/** How many characters the code box takes: an Arabic word with ال, vowel marks, spaces and the number fit. */
+export const CODE_BOX_CHARS = 24;
+
 /**
- * The code box's sanitizer: whatever a kid types or pastes ("carp-86 ",
- * "Lion 42", "lion4o") becomes the code the relay knows (CARP86, LION42,
- * LION40). See normalizeCode in src/net/codewords.ts.
+ * The code box's sanitizer, as the kid types: Latin typing or pasting
+ * ("carp-86 ", "Lion 42", "lion4o") becomes the code the relay knows at
+ * once (CARP86, LION42, LION40; normalizeCode in src/net/codewords.ts).
+ * Arabic typing ("الأسد ٤٩٨") is left as typed while the word is being
+ * written, without marks that are never part of a code: Join turns it into
+ * the Latin code (readRoomCode in src/net/codeWordsAr.ts).
  */
 export function sanitizeCode(raw: string): string {
-  return normalizeCode(raw);
+  if (!hasArabicLetter(raw)) return normalizeCode(raw);
+  return Array.from(raw.replace(/[<>"'`&\\/=;(){}]/g, ""))
+    .slice(0, CODE_BOX_CHARS)
+    .join("");
+}
+
+/**
+ * A whole message pasted into the code box: the Share message ("نازلني!
+ * الرمز أسد ٤٩٨ - LION498" or "Battle me! Code LION498") with or without
+ * its link is longer than the box, which would cut it off before the code.
+ * Its code goes in instead (sharedCode). Null when the paste fits and
+ * already reads as a code, or holds no one code: it is pasted as it is.
+ */
+export function pastedCode(text: string): string | null {
+  if (text.length <= CODE_BOX_CHARS && cleanCode(text)) return null;
+  return sharedCode(text);
+}
+
+/**
+ * What the code box shows it has understood (the Golden Age): the animal
+ * and the code word's Arabic twin with the number, once the typing reads
+ * as one of the twenty words; null until then.
+ */
+export function codeBoxEcho(raw: string): { word: string; number: string; svg: string } | null {
+  if (!raw.trim()) return null;
+  const { word, rest } = codeParts(readRoomCode(raw));
+  return word ? { word: CODE_WORD_AR[word], number: codeDigits(rest, true), svg: codeAnimalSvg(word, "lobby-echo__animal") } : null;
 }
 
 /** Every relay refusal, in words a kid understands. */
@@ -328,7 +363,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   const joinRow = el("form", "lobby-join");
   const codeInput = el("input", "lobby-code-input");
   codeInput.placeholder = tr("CODE", "الرمز");
-  codeInput.maxLength = 12;
+  codeInput.maxLength = CODE_BOX_CHARS;
   codeInput.autocomplete = "off";
   codeInput.spellcheck = false;
   codeInput.autocapitalize = "characters";
@@ -336,9 +371,27 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   codeInput.enterKeyHint = "go";
   codeInput.dir = "ltr";
   codeInput.setAttribute("aria-label", tr("Friend's game code", "رمز مباراة صديقك"));
+  // The Golden Age: under the box, the animal and word it has read ("أسد ٤٩٨"), so a child sees it understood.
+  const echo = el("div", "lobby-echo");
+  echo.hidden = true;
+  const showEcho = (): void => {
+    const e = ARABIC ? codeBoxEcho(codeInput.value) : null;
+    echo.hidden = !e;
+    if (!e) return;
+    echo.innerHTML = e.svg;
+    echo.append(el("bdi", "lobby-echo__word", e.word), el("bdi", "lobby-echo__num", e.number));
+  };
   codeInput.addEventListener("input", () => {
     const clean = sanitizeCode(codeInput.value);
     if (clean !== codeInput.value) codeInput.value = clean;
+    showEcho();
+  });
+  codeInput.addEventListener("paste", (e) => {
+    const code = pastedCode(e.clipboardData?.getData("text") ?? "");
+    if (!code) return;
+    e.preventDefault();
+    codeInput.value = code;
+    showEcho();
   });
   const joinBtn = button({ variant: "primary", label: tr("Join", "انضم"), onClick: () => undefined });
   joinBtn.type = "submit";
@@ -347,12 +400,13 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     e.preventDefault();
     startJoin(codeInput.value);
   });
-  friendPanel.append(createBtn, orLine, joinRow);
+  friendPanel.append(createBtn, orLine, joinRow, echo);
 
   // The invite card (shown after Create).
   const invite = el("div", "lobby-invite");
   invite.hidden = true;
   invite.appendChild(el("div", "lobby-label", tr("Your game code", "رمز مباراتك")));
+  // Classic: the code. The Golden Age: the animal, its Arabic word and the number, the Latin code small under them.
   const codeBig = el("div", "lobby-code");
   codeBig.dir = "ltr";
   invite.appendChild(codeBig);
@@ -476,10 +530,16 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     const code = cleanCode(raw);
     if (!code) {
       codeInput.focus();
-      showProblem(tr("Type your friend's code first.", "اكتب رمز صديقك أولًا."));
+      // An Arabic word that is not one of the code animals: say so, and send nothing.
+      showProblem(
+        hasArabicLetter(raw)
+          ? tr("Check the animal's name with your friend.", "تأكّد من اسم الحيوان مع صديقك.")
+          : tr("Type your friend's code first.", "اكتب رمز صديقك أولًا."),
+      );
       return;
     }
-    codeInput.value = code;
+    // Latin typing shows the code it became; Arabic typing stays as the child wrote it.
+    if (!hasArabicLetter(codeInput.value)) codeInput.value = code;
     const s = begin("join");
     s?.join(code, netDeck);
   }
@@ -507,7 +567,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
       await navigator.clipboard.writeText(inviteLink(code));
       toast(tr("Link copied", "نُسخ الرابط"), "success");
     } catch {
-      toast(tr(`Copy failed — your code is ${code}`, `تعذّر النسخ — رمزك ${code}`), "danger");
+      toast(tr(`Copy failed — your code is ${code}`, `تعذّر النسخ — رمزك ${roomCodeText(code)}`), "danger");
     }
   }
 
@@ -515,7 +575,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     const code = currentCode();
     if (!code) return;
     const url = inviteLink(code);
-    const text = tr(`Battle me! Code ${code}`, `نازلني! الرمز ${code}`);
+    const text = tr(`Battle me! Code ${code}`, `نازلني! الرمز ${roomCodeShared(code)}`);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: document.title, text, url });
@@ -546,7 +606,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
     const waitingCode = v?.t === "waiting" ? v.code : null;
     invite.hidden = !waitingCode;
-    if (waitingCode && codeBig.textContent !== waitingCode) codeBig.textContent = waitingCode;
+    if (waitingCode && codeBig.dataset.code !== waitingCode) fillRoomCode(codeBig, waitingCode);
 
     const failed = v?.t === "failed" ? v.reason : null;
     status.hidden = !active && !failed && !problem;
@@ -657,6 +717,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   // An invite link (or a prefilled code) joins straight away.
   if (opts.code && configured) {
     codeInput.value = opts.code;
+    showEcho();
     startJoin(opts.code);
   }
 }

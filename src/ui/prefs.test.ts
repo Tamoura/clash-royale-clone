@@ -61,6 +61,8 @@ describe("prefs", () => {
       cardTips: true,
       // Added on purpose (S66): the Left-handed switch, off by default.
       leftHanded: false,
+      // Added on purpose (S50): Seasonal decorations, on by default (shown in the Golden Age only).
+      seasonal: true,
       reduceMotion: "auto",
       quality: "auto",
       teamPalette: "default",
@@ -68,7 +70,23 @@ describe("prefs", () => {
       playerName: "",
       crest: 0,
       nick: NO_NICK,
+      // Added on purpose (S65): the Golden Age's Numbers choice, ١٢٣ unless changed.
+      digits: "arabic",
     });
+  });
+
+  it("keeps the Golden Age's Numbers choice in the settings blob: ١٢٣ unless 123 is picked", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().digits).toBe("arabic");
+    a.setPrefs({ digits: "western" });
+    expect(JSON.parse(store.getItem(a.PREFS_KEY)!)).toMatchObject({ digits: "western" });
+    const b = await fresh(store);
+    expect(b.getPrefs().digits).toBe("western");
+    // An older settings blob (no choice yet) and junk both read as ١٢٣.
+    expect(b.sanitizePrefs({ muted: true }).digits).toBe("arabic");
+    expect(b.sanitizePrefs({ digits: "latin" }).digits).toBe("arabic");
+    expect(b.sanitizePrefs({ digits: 123 }).digits).toBe("arabic");
   });
 
   it("keeps the 'Sparks full' hint switch, on unless turned off", async () => {
@@ -109,6 +127,19 @@ describe("prefs", () => {
     // An older settings blob (no switch yet) and junk both read as off.
     expect(b.sanitizePrefs({ muted: true }).leftHanded).toBe(false);
     expect(b.sanitizePrefs({ leftHanded: "yes" }).leftHanded).toBe(false);
+  });
+
+  it("keeps the 'Seasonal decorations' switch in the settings blob (this tablet only), on unless turned off", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.getPrefs().seasonal).toBe(true);
+    a.setPrefs({ seasonal: false });
+    expect(JSON.parse(store.getItem(a.PREFS_KEY)!)).toMatchObject({ seasonal: false });
+    const b = await fresh(store);
+    expect(b.getPrefs().seasonal).toBe(false);
+    // An older settings blob (no switch yet) and junk both read as on.
+    expect(b.sanitizePrefs({ muted: true }).seasonal).toBe(true);
+    expect(b.sanitizePrefs({ seasonal: "off" }).seasonal).toBe(true);
   });
 
   it("round-trips through storage", async () => {

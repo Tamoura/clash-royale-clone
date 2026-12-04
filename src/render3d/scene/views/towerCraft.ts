@@ -1307,8 +1307,40 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+    case "crest": {
+      // The Eid keepsake (S50): a rosette of ten round cream petals round a
+      // gold heart, over a band of three gold diamonds. A flower, not a star:
+      // round petals, ten of them (meta/keepsakes.ts). On the king's banner
+      // the rosette sits in the band under his emblem and the diamonds flank it.
+      const ring = king ? 0.075 : 0.105;
+      const ry = king ? cy : cy + 0.05;
+      // Flat discs facing the camera (a few triangles each): the whole crest
+      // stays inside the patterns' budget of 120 triangles.
+      const disc = (r: number, x: number, y: number, color: number, seg: number, lift: number): void => {
+        const g = new THREE.CircleGeometry(r, seg);
+        if (c.camSide < 0) g.rotateY(Math.PI);
+        s.add(g, color, x, y, ez + c.camSide * lift, 0, lit, o);
+      };
+      for (let i = 0; i < CREST_PETALS; i++) {
+        const a = (i / CREST_PETALS) * Math.PI * 2;
+        disc(ring * 0.44, cx + Math.sin(a) * ring, ry + Math.cos(a) * ring, PATTERN_CREAM, 6, 0);
+      }
+      disc(ring * 0.62, cx, ry, GOLD, 8, 0.004);
+      for (const i of [-1, 0, 1]) {
+        const gem = new THREE.OctahedronGeometry(0.045 * (king ? 0.85 : 1));
+        gem.scale(0.85, 1, 0.22);
+        const x = king ? cx + i * 0.06 + Math.sign(i) * 0.14 : cx + i * 0.11;
+        const y = king ? ry : ry - 0.2;
+        if (king && i === 0) continue;
+        s.add(gem, GOLD, x, y, ez, 0, lit, o);
+      }
+      break;
+    }
   }
 }
+
+/** The crest's petals (meta/keepsakes.ts): ten, like the floor's rosette, never a star's 5, 6, 8 or 9. */
+export const CREST_PETALS = 10;
 
 /** A thin box on wall face `face`, centred `along` across it at height y, `out` from the centre. */
 function facePlaneBox(w: number, h: number, d: number, face: number, along: number, y: number, out: number, lean = 0): THREE.BufferGeometry {

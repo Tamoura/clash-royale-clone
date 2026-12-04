@@ -17,7 +17,7 @@ import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
 import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
 import type { ArenaLook } from "../arenaLooks";
-import { LOOK, arabic, toWorld } from "./common";
+import { LOOK, toWorld } from "./common";
 import { poolIntensity } from "./arena/lightPools";
 import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
@@ -38,6 +38,50 @@ const NIGHT_ZEN = new THREE.Color();
 const NIGHT_HOR = new THREE.Color();
 const FWD = new THREE.Vector3();
 const UPV = new THREE.Vector3();
+const DUSK_TOP = new THREE.Color();
+const DUSK_HOR = new THREE.Color();
+const DUSK_HAZE = new THREE.Color();
+
+/**
+ * Ramadan's warm dusk (S50, Golden Age, while Battle3D.festive is on): the
+ * sky, its haze and the far fog turn toward an evening of deep violet over
+ * apricot, the lanterns are lit as at dusk, and the sun takes some of the
+ * sunset's amber. The board's light keeps its daylight brightness: the sun's
+ * colour turns, its luminance is kept (rigAt), the hemisphere and fill do
+ * not change, so the court is exactly as bright and every team colour reads
+ * as by day (arena.test.ts checks every Golden look). The living sky still
+ * runs: the night comes over the dusk as the match goes on. It brings no
+ * moon or stars of its own; the moon is round in both editions, so no
+ * crescent ever hangs among the lanterns.
+ */
+export const FESTIVE_DUSK = {
+  /** The zenith: a deep evening violet. */
+  top: 0x3a3478,
+  /** The horizon glow: apricot. */
+  horizon: 0xf4a679,
+  /** The haze and far fog: a dusky rose. */
+  haze: 0xd59c8a,
+  /** How far a day look's sky turns to dusk. */
+  amount: 0.75,
+  /** How far a night-native look's sky turns (souk, copper, medina: already evening). */
+  nightNativeAmount: 0.3,
+  /** The sun's colour as at this day phase (its brightness kept). */
+  sunPhase: 0.3,
+  /** The sky's fill turns this share toward an evening violet (its brightness kept): violet shade, amber light. */
+  hemi: 0x9a86d8,
+  hemiShare: 0.25,
+  /** The lanterns' glow by day, as at dusk (0.3 by day otherwise, 1 at night). */
+  glow: 0.85,
+  /** The lantern pools and lit windows as at this day phase (lightPools.ts): lit, as at dusk. */
+  poolPhase: 0.55,
+} as const;
+const DUSK_HEMI = new THREE.Color(FESTIVE_DUSK.hemi);
+
+/** How far the sky turns to dusk for this look while Ramadan's decorations are up. */
+export function duskAmount(look: ArenaLook, festive: boolean): number {
+  if (!festive) return 0;
+  return look.nightPools ? FESTIVE_DUSK.nightNativeAmount : FESTIVE_DUSK.amount;
+}
 
 /**
  * THE light rig (art bible section 5). Every package reads light from here;
@@ -138,19 +182,25 @@ function sunColorAt(look: ArenaLook, p: number, out: THREE.Color): THREE.Color {
   return out;
 }
 
-/** The look's light rig at day phase `p`, written into `out` (gradeSky and the night tests share it). */
-export function rigAt(look: ArenaLook, p: number, out: RigState = newRig()): RigState {
+/**
+ * The look's light rig at day phase `p`, written into `out` (gradeSky and the
+ * night tests share it). `festive`: Ramadan's dusk (S50) warms the sun's
+ * colour as at FESTIVE_DUSK.sunPhase; its brightness stays the day's.
+ */
+export function rigAt(look: ArenaLook, p: number, out: RigState = newRig(), festive = false): RigState {
   const nn = look.nightPools;
   // Hemisphere: cools toward a moonlit blue at the day's brightness, then dims a little.
   const base = nn ? NIGHT_NATIVE_LIGHT.hemiToMoon : 0;
   DAY_HEMI.set(look.hemiSky).lerp(MOON_HEMI, base);
   const hemiMoon = base + (1 - base) * p * NIGHT_RIG.hemiToMoon;
-  out.hemiSky.set(look.hemiSky).lerp(MOON_HEMI, hemiMoon);
+  out.hemiSky.set(look.hemiSky);
+  if (festive) out.hemiSky.lerp(DUSK_HEMI, FESTIVE_DUSK.hemiShare * (1 - p));
+  out.hemiSky.lerp(MOON_HEMI, hemiMoon);
   out.hemiGround.set(look.hemiGround).lerp(MOON_GROUND, hemiMoon);
   out.hemiIntensity = look.hemiIntensity * keepLum(DAY_HEMI, out.hemiSky) * (1 - NIGHT_RIG.hemiDim * p);
   // Sun: turns amber at sunset, then toward moonlight, at the day's brightness, then dims.
   sunColorAt(look, 0, DAY_SUN);
-  sunColorAt(look, p, out.sunColor);
+  sunColorAt(look, festive ? Math.max(p, FESTIVE_DUSK.sunPhase) : p, out.sunColor);
   out.sunIntensity = SUN_INTENSITY * (nn ? NIGHT_NATIVE_LIGHT.sun : 1) * keepLum(DAY_SUN, out.sunColor) * (1 - NIGHT_RIG.sunDim * p);
   out.fillColor.set(look.fill);
   out.fillIntensity = LIGHT_RIG.fillIntensity * (1 - NIGHT_RIG.fillDim * p);
@@ -258,16 +308,13 @@ const MOON_VERT = /* glsl */ `
 `;
 const MOON_FRAG = /* glsl */ `
   uniform float uIntensity;
-  uniform float uCrescent;
   uniform vec3 uColor;
   varying vec2 vP;
   void main() {
     float r = 0.8;
     float d = length(vP);
-    float disc = smoothstep(r, r - 0.04, d);
-    float bite = smoothstep(r * 0.92, r * 0.88, length(vP - vec2(0.36, 0.14)));
-    float moon = disc * (1.0 - bite * uCrescent);
-    float craters = 1.0 - 0.12 * (1.0 - uCrescent) * smoothstep(0.22, 0.18, length(vP - vec2(-0.2, 0.15)));
+    float moon = smoothstep(r, r - 0.04, d);
+    float craters = 1.0 - 0.12 * smoothstep(0.22, 0.18, length(vP - vec2(-0.2, 0.15)));
     float halo = exp(-max(0.0, d - r * 0.6) * 2.2) * 0.4;
     vec3 col = uColor * moon * 1.35 * craters + uColor * halo * 0.6;
     float a = max(moon, halo) * uIntensity;
@@ -339,11 +386,11 @@ function buildSkyRig(b: Battle3D): SkyRig {
   starPoints.frustumCulled = false;
   group.add(starPoints);
 
-  // The moon: a crescent in the Islamic edition, full in the classic one.
+  // The moon: a full moon in both editions (owner rule: no crescent is
+  // drawn anywhere, so the Golden Age sky shows a round moon too).
   const moon = new THREE.ShaderMaterial({
     uniforms: {
       uIntensity: { value: 0 },
-      uCrescent: { value: arabic ? 1 : 0 },
       uColor: { value: new THREE.Color(0xfff4d8) },
     },
     vertexShader: MOON_VERT,
@@ -459,12 +506,14 @@ function nightColors(): void {
 /** Per-frame sky/light/lantern grade for the current day phase. */
 export function gradeSky(b: Battle3D, dt: number): void {
   const p = b.dayPhase;
-  const sky = SKY.set(LOOK.sky).lerp(NIGHT.set(LOOK.nightSky), p);
+  // Ramadan's dusk (S50): the day sky turns toward evening first; night still comes over it.
+  const dusk = duskAmount(LOOK, b.festive);
+  const sky = SKY.set(LOOK.sky).lerp(DUSK_HAZE.set(FESTIVE_DUSK.haze), dusk).lerp(NIGHT.set(LOOK.nightSky), p);
   (b.scene.background as THREE.Color).copy(sky);
   (b.scene.fog as THREE.Fog).color.copy(sky);
   // The board's lights (rigAt): cooler and a little dimmer toward night,
   // never more than NIGHT_RIG lets them.
-  const rig = rigAt(LOOK, p, RIG_NOW);
+  const rig = rigAt(LOOK, p, RIG_NOW, b.festive);
   b.hemi.color.copy(rig.hemiSky);
   b.hemi.groundColor.copy(rig.hemiGround);
   b.hemi.intensity = rig.hemiIntensity;
@@ -474,7 +523,7 @@ export function gradeSky(b: Battle3D, dt: number): void {
   // Lanterns/neon: dim by day (unless the look is already a night set),
   // fully lit by night.
   const skyLum = SKY_LUM.set(LOOK.sky).getHSL(HSL).l;
-  const dayGlow = skyLum > 0.35 ? 0.3 : 0.8;
+  const dayGlow = Math.max(skyLum > 0.35 ? 0.3 : 0.8, b.festive ? FESTIVE_DUSK.glow : 0);
   // A phase's lantern flare (Golden Age, arena/flourish.ts): one swell.
   const flare = 1 + LANTERN_FLARE_GAIN * flourishEnvelope(b.flareT, LANTERN_FLARE_SEC);
   b.flareT = Math.max(0, b.flareT - dt);
@@ -507,12 +556,12 @@ export function gradeSky(b: Battle3D, dt: number): void {
   sky3.moonMesh.visible = night > 0.01;
 
   // Retint the dome only when the phase (or a flash) changed.
-  const key = Math.round(p * 1000) + flash * 10000;
+  const key = Math.round(p * 1000) + flash * 10000 + (dusk > 0 ? 20000 + Math.round(dusk * 100) : 0);
   if (key === sky3.key) return;
   sky3.key = key;
   nightColors();
-  ZEN.set(LOOK.skyTop).lerp(NIGHT_ZEN, p);
-  HOR.set(LOOK.skyHorizon).lerp(NIGHT_HOR, p);
+  ZEN.set(LOOK.skyTop).lerp(DUSK_TOP.set(FESTIVE_DUSK.top), dusk).lerp(NIGHT_ZEN, p);
+  HOR.set(LOOK.skyHorizon).lerp(DUSK_HOR.set(FESTIVE_DUSK.horizon), dusk).lerp(NIGHT_HOR, p);
   FOG.copy(sky);
   if (flash) {
     ZEN.lerp(WHITE, 0.6);

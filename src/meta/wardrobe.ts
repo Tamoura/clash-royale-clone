@@ -20,6 +20,7 @@
  * code) falls back the same way.
  */
 import { CHALLENGES, TRIAL_CHALLENGES } from "../game/challenges";
+import { EID_CREST, type KeepsakeId } from "./keepsakes";
 import { defaultKV, readJson, writeJson, type KV } from "./kv";
 
 export const WARDROBE_KEY = "cr-clone-wardrobe";
@@ -28,7 +29,7 @@ export type LookSlot = "trim" | "banner" | "outfit";
 export const LOOK_SLOTS: readonly LookSlot[] = ["trim", "banner", "outfit"];
 
 export const TRIM_IDS = ["stone", "gold", "ruby", "copper", "marble"] as const;
-export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree"] as const;
+export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const;
 export const OUTFIT_IDS = ["usual", "forest", "sea", "plum"] as const;
 export type TrimId = (typeof TRIM_IDS)[number];
 export type BannerId = (typeof BANNER_IDS)[number];
@@ -39,7 +40,9 @@ export type Earn =
   | { from: "start" }
   | { from: "trail"; trophies: number }
   | { from: "challenges"; wins: number }
-  | { from: "pass"; flair: 1 | 2 };
+  | { from: "pass"; flair: 1 | 2 }
+  /** A keepsake (meta/keepsakes.ts): given once, kept forever, and shown only once the child has it. */
+  | { from: "keepsake"; id: KeepsakeId };
 
 export interface LookDef {
   slot: LookSlot;
@@ -68,6 +71,8 @@ export const LOOKS: readonly LookDef[] = [
   { slot: "banner", id: "diamonds", name: ["Diamonds", "معيّنات"], earn: [{ from: "challenges", wins: 2 }] },
   { slot: "banner", id: "chevrons", name: ["Arrows", "أسهم"], earn: [{ from: "trail", trophies: 1000 }] },
   { slot: "banner", id: "tree", name: ["Tree", "شجرة"], earn: [{ from: "challenges", wins: 5 }] },
+  // The Eid keepsake (S50): a rosette over a band of diamonds. Golden Age only.
+  { slot: "banner", id: "crest", name: ["Eid crest", "شعار العيد"], earn: [{ from: "keepsake", id: EID_CREST }] },
   { slot: "outfit", id: "usual", name: ["Usual", "المعتاد"], earn: START },
   { slot: "outfit", id: "forest", name: ["Forest", "غابة"], earn: [{ from: "trail", trophies: 400 }] },
   { slot: "outfit", id: "sea", name: ["Sea", "بحر"], earn: [{ from: "challenges", wins: 3 }] },
@@ -102,6 +107,12 @@ export interface LookFacts {
   challengesWon: number;
   /** The tower decoration the Crown Pass paid: 0, 1 (Gold) or 2 (Gold and ruby). */
   passFlair: number;
+  /**
+   * The keepsakes the child has (meta/keepsakes.ts). The Golden Age passes
+   * them; Classic passes none, so a keepsake look never shows or dresses a
+   * tower there.
+   */
+  keepsakes?: readonly KeepsakeId[];
 }
 
 const CHALLENGE_IDS = new Set([...CHALLENGES, ...TRIAL_CHALLENGES].map((c) => c.id));
@@ -123,7 +134,19 @@ export function earned(e: Earn, f: LookFacts): boolean {
       return f.challengesWon >= e.wins;
     case "pass":
       return f.passFlair >= e.flair;
+    case "keepsake":
+      return (f.keepsakes ?? []).includes(e.id);
   }
+}
+
+/** A look that is only ever a keepsake: never announced, it shows in the wardrobe only once the child has it. */
+export function isKeepsakeLook(def: LookDef): boolean {
+  return def.earn.length > 0 && def.earn.every((e) => e.from === "keepsake");
+}
+
+/** The looks the wardrobe shows in a slot: every look, except a keepsake the child does not have. */
+export function shownIn(slot: LookSlot, f: LookFacts): LookDef[] {
+  return looksIn(slot).filter((l) => !isKeepsakeLook(l) || ownsLook(l, f));
 }
 
 export function ownsLook(def: LookDef, f: LookFacts): boolean {
