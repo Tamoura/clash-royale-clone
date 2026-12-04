@@ -209,6 +209,65 @@
 .wn-pic--animals .code-animal { width: 40px; height: 40px; display: block; }
 .wn-item--small .wn-pic--animals .code-animal { width: 32px; height: 32px; }
 
+/* Round 8 (both editions). Home's two big buttons as the Battle tab shows
+   them, Battle over Play a friend, beside the square code a friend's camera
+   reads in the lobby (drawn, not a real code). */
+.wn-pic--friend {
+  width: 100%;
+  height: auto;
+  margin: 4px 0 2px;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  background: #0f1c46;
+}
+:root[data-edition="arabic"] .wn-pic--friend { background: #0b3a44; }
+.wn-pic .wn-homerow { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wn-pic .wn-homebtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.wn-homebtn span { overflow: hidden; text-overflow: ellipsis; }
+.wn-pic .wn-homebtn .ui-icon { flex: none; width: 18px; height: 18px; }
+.wn-homebtn--battle {
+  background: linear-gradient(180deg, #ffde6a, var(--cr-gold, #f5b82e));
+  box-shadow: inset 0 0 0 1.5px var(--cr-gold-trim, #a86a12);
+  color: #2e1a00;
+}
+.wn-homebtn--friend {
+  background: linear-gradient(180deg, #3d6fd6, #1f3f8f);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.wn-pic .wn-codebox { flex: none; width: 52px; height: 52px; align-self: center; }
+.wn-code { width: 100%; height: 100%; display: block; border-radius: 4px; }
+/* Two players' own badges, side by side and a little over each other. */
+.wn-pic--players { gap: 0; }
+.wn-crest { width: 34px; height: 34px; display: block; flex: none; }
+.wn-crest + .wn-crest { margin-inline-start: -8px; }
+.wn-item--small .wn-crest { width: 26px; height: 26px; }
+/* Load a save's picture with the Grown-ups corner's lock on its corner. */
+.wn-pic--corner .wn-big { width: 36px; height: 36px; }
+.wn-pic .wn-lockbadge {
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-end: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #fff4dc;
+  box-shadow: 0 0 0 1.5px #1a1030;
+}
+
 /* The smaller news: small tiles, two to a row (an odd last one takes the row). */
 .wn-more {
   display: grid;

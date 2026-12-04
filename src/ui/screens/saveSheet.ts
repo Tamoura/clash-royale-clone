@@ -166,7 +166,8 @@ const INK = 'stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" stroke-
  * 'Load a save': an arrow going down into a tray (the shared icon set has
  * no download glyph; drawn in its style: ink outline, flat fills).
  */
-const LOAD_ICON =
+/** Load a save's own picture (a tray and a green arrow in); What's new shows it too. */
+export const LOAD_ICON =
   `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">` +
   `<path ${INK} fill="#4f8cff" d="M2.5 13.5h5.2l1.6 2.6h5.4l1.6-2.6h5.2v7.5h-19z"/>` +
   `<path ${INK} fill="#3ee07a" d="M12 14.2 6.6 8.8h3.5V2.6h3.8v6.2h3.5z"/></svg>`;
