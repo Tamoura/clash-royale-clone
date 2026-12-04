@@ -165,8 +165,8 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
     // Round 8, both editions: what moved or appeared where a child looks.
     // Play a friend is a big button on Home now, with a square code a
     // friend's camera can read; siblings each keep their own game (Who is
-    // playing? shows once a second player is added, from Me); Load a save
-    // moved into the Grown-ups corner in Settings. The drawn emotes, the
+    // playing? shows once a second player is added, from Me); then, smaller:
+    // Load a save moved into the Grown-ups corner in Settings. The drawn emotes, the
     // Music choice and the rest are found where they always were.
     id: "2026-12-friends-and-players",
     items: [
@@ -182,11 +182,8 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         title: ["Players on one tablet", "لاعبون على جهاز واحد"],
         line: ["Each keeps their own game. Add one in Me.", "لكل لاعب لعبته. أضف لاعبًا من قسم أنا."],
       },
-      {
-        pic: "corner",
-        title: ["Load a save has moved", "تحميل الحفظ انتقل"],
-        line: ["It is in Settings, Grown-ups corner.", "تجده في الإعدادات، في ركن الكبار."],
-      },
+      // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
+      { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
     ],
   },
 ] as NewsUpdate[]);

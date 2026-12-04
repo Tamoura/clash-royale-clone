@@ -210,9 +210,9 @@ describe("What's new", () => {
       visit();
       const s = sheet()!;
       expect(s, ed).not.toBeNull();
-      // One screen, led by pictures: three rows, each a picture and a short line.
-      expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["friend", "players", "corner"]);
-      expect(s.querySelector(".wn-more"), ed).toBeNull();
+      // One screen, led by pictures: two rows with a short line each, then a small tile.
+      expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["friend", "players"]);
+      expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic), ed).toEqual(["corner"]);
       const item = (pic: string): FakeElement => s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === pic)!;
       // Play a friend: Home's two big buttons in their own words, wide, beside the square code.
       expect(item("friend").classList.contains("wn-item--wide"), ed).toBe(true);
@@ -228,8 +228,8 @@ describe("What's new", () => {
       expect(corner, ed).toContain("#3ee07a"); // Load a save's own green arrow
       const text = textOf(s);
       const words = golden
-        ? ["العب مع صديق من الرئيسية", "صديقك يصوّر الرمز وينضمّ.", "لاعبون على جهاز واحد", "أضف لاعبًا من قسم أنا.", "تحميل الحفظ انتقل", "تجده في الإعدادات، في ركن الكبار."]
-        : ["Play a friend from Home", "Your friend can scan the code.", "Players on one tablet", "Add one in Me.", "Load a save has moved", "It is in Settings, Grown-ups corner."];
+        ? ["العب مع صديق من الرئيسية", "صديقك يصوّر الرمز وينضمّ.", "لاعبون على جهاز واحد", "أضف لاعبًا من قسم أنا.", "تحميل الحفظ: في ركن الكبار"]
+        : ["Play a friend from Home", "Your friend can scan the code.", "Players on one tablet", "Add one in Me.", "Load a save: in the Grown-ups corner"];
       for (const w of words) expect(text, ed).toContain(w);
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
       (s.querySelector(".wn-done") as FakeElement).click();

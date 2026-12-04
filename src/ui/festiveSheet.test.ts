@@ -33,7 +33,7 @@ const GOLDEN = {
   "cr-clone-arena-theme": "arabic",
   "cr-clone-tutorial": "done",
   "cr-clone-tutored": "1",
-  "cr-clone-news-seen": "2026-12-golden-colours-and-numbers",
+  "cr-clone-news-seen": "2026-12-friends-and-players",
   "cr-clone-last-played": JSON.stringify({ day: TODAY, ed: "arabic", names: {} }),
 };
 const RAMADAN: Festive = { day: "ramadan", id: "ramadan-1448" };
