@@ -94,7 +94,7 @@ import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
-import { onlineAllowed } from "./app/grownUps";
+import { onGrownUps, onlineAllowed } from "./app/grownUps";
 import { installBreakReminder } from "./ui/breakReminder";
 import {
   emit,
@@ -1242,12 +1242,27 @@ onPrefs((p) => {
     chests: ctx.openChests,
   };
   const draw = again[screenNow];
-  if (!draw) return;
+  if (draw) drawAgainInPlace(draw);
+});
+
+/** Draw the menu screen under a sheet again, keeping its scroll. */
+function drawAgainInPlace(draw: () => void): void {
   const scroller = (): HTMLElement | null => pickerRoot.querySelector<HTMLElement>(".v2-panel, .v2-screen-body");
   const top = scroller()?.scrollTop ?? 0;
   draw();
   const fresh = scroller();
   if (fresh) fresh.scrollTop = top;
+}
+
+// Friend games switched on or off in the Grown-ups corner (S51): Home,
+// under the corner, is drawn again at once, so "Play a friend" comes or
+// goes before the corner closes (Battle setup is drawn when it opens).
+let onlineShown = onlineAllowed();
+onGrownUps(() => {
+  const now = onlineAllowed();
+  if (now === onlineShown) return;
+  onlineShown = now;
+  if (screenNow === "home") drawAgainInPlace(openHome);
 });
 
 async function settleLeftMatch(): Promise<void> {

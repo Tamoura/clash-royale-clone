@@ -102,12 +102,31 @@ describe("friend games switched off", () => {
   });
 
   it("an invite link joins nothing: a gentle note instead, and the code leaves the address bar", async () => {
-    const { online, ctx, openLobby, doc } = await load({ online: false, search: "?join=LION042" });
-    online.handleJoinLink(ctx);
-    expect(openLobby).not.toHaveBeenCalled();
-    expect(sockets).toEqual([]);
-    expect((doc.querySelector(".ui-toast") as FakeElement).textContent).toBe("Friend games are off on this tablet.");
-    expect(vi.mocked(history.replaceState)).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { online, ctx, openLobby, doc } = await load({ online: false, search: "?join=LION042" });
+      const { emit } = await import("../app/hooks");
+      online.handleJoinLink(ctx);
+      expect(openLobby).not.toHaveBeenCalled();
+      expect(sockets).toEqual([]);
+      expect(vi.mocked(history.replaceState)).toHaveBeenCalledTimes(1);
+      // The note waits for the first drawn frame (the boot splash lifts then), so it is seen.
+      vi.advanceTimersByTime(5000);
+      expect(doc.querySelector(".ui-toast")).toBeNull();
+      emit("frame", { dt: 0.016, presentDt: 0.016, alpha: 0, phase: "menu", battle: null });
+      vi.advanceTimersByTime(599);
+      expect(doc.querySelector(".ui-toast")).toBeNull();
+      vi.advanceTimersByTime(1);
+      expect((doc.querySelector(".ui-toast") as FakeElement).textContent).toBe("Friend games are off on this tablet.");
+      // Once only: later frames bring no second note.
+      emit("frame", { dt: 0.016, presentDt: 0.016, alpha: 0, phase: "menu", battle: null });
+      vi.advanceTimersByTime(1000);
+      expect(doc.querySelectorAll(".ui-toast")).toHaveLength(1);
+      expect(openLobby).not.toHaveBeenCalled();
+      expect(sockets).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("switched on (the default), the same link opens the lobby with the code", async () => {
@@ -163,6 +182,12 @@ describe("every way in asks first", () => {
     expect(src("src/main.ts")).toMatch(/openLobby: \(opts\) => \{\s*\/\/[^\n]*\n\s*if \(!onlineAllowed\(\)\) \{\s*friendGamesOffNote\(\);\s*return;/);
     expect(src("src/ui/tutorialOverlay.ts")).toMatch(/ctx\.variant && onlineAllowed\(\)\) \{\s*offerInvite/);
     expect(src("src/ui/screens/editionGate.ts")).toMatch(/if \(code && onlineAllowed\(\)\) head\.appendChild\(joiningChip\(code\)\)/);
+  });
+
+  it("switched in the corner, Home under it is drawn again at once (its Play a friend comes or goes)", () => {
+    expect(src("src/main.ts")).toMatch(
+      /onGrownUps\(\(\) => \{\s*const now = onlineAllowed\(\);\s*if \(now === onlineShown\) return;\s*onlineShown = now;\s*if \(screenNow === "home"\) drawAgainInPlace\(openHome\);\s*\}\);/,
+    );
   });
 
   it("only the friend-game session opens a connection, and only newOnlineSession makes one (after asking)", () => {

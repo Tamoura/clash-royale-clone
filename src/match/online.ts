@@ -355,6 +355,9 @@ export function inviteLink(code: string): string {
   return url.toString();
 }
 
+/** How long after the first drawn frame an invite link's "friend games are off" note comes up. */
+const JOIN_NOTE_AFTER_FRAME_MS = 600;
+
 /** The gentle note when friend games are off on this tablet (an invite link, a way in that is still on screen). */
 export function friendGamesOffNote(): void {
   toast(tr("Friend games are off on this tablet.", "مباريات الأصدقاء متوقفة على هذا الجهاز."), "neutral", 5000);
@@ -380,7 +383,12 @@ export function handleJoinLink(ctx: AppCtx): void {
   }
   if (!code) return;
   if (!onlineAllowed()) {
-    friendGamesOffNote();
+    // Home is built under the boot splash, which lifts on the first drawn
+    // frame: the note waits for it, so it is not over before it is seen.
+    const off = on("frame", () => {
+      off();
+      window.setTimeout(friendGamesOffNote, JOIN_NOTE_AFTER_FRAME_MS);
+    });
     return;
   }
   ctx.openLobby({ code });
