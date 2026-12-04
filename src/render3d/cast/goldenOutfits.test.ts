@@ -147,6 +147,27 @@ describe("modest dress: every Golden Age woman's hair is covered, her face open"
   });
 });
 
+/** Each vertex of an extra's geometry, in the rig's rest-pose space. */
+function vertices(x: Extra): THREE.Vector3[] {
+  const g = x.geo();
+  const pos = g.getAttribute("position");
+  const out = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+  g.dispose();
+  return out;
+}
+
+describe("S02: the archers and the bow princess part in a squint", () => {
+  it("the archers' arrows stand out over the left shoulder, beside the head cover, where the battle camera sees them", () => {
+    const chest = (GOLDEN.archers.extras ?? []).filter((x) => x.bone === "chest");
+    const fletch = chest.filter((x) => x.color === 0xf5f0e6).flatMap(vertices);
+    expect(fletch.length).toBeGreaterThan(0);
+    // Above the shoulders and out past the cover's edge (0.65 across, 0.73 with the head scale), on the side away from the bow.
+    expect(Math.max(...fletch.map((v) => v.y))).toBeGreaterThan(2.1);
+    expect(Math.min(...fletch.map((v) => v.x))).toBeLessThan(-0.85);
+    expect(Math.max(...fletch.map((v) => v.x))).toBeLessThan(0);
+  });
+});
+
 describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
   const v = GOLDEN.executioner;
   const head = (v.extras ?? []).filter((x) => x.bone === "head");

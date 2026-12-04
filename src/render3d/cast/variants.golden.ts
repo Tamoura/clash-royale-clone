@@ -86,6 +86,27 @@ const LEATHER = 0x8a6a4a;
 /** The firecracker's head cover: a deep teal. */
 const DEEP_TEAL = 0x2b6f6a;
 
+/**
+ * The archers' quiver, slung high over the left shoulder (the bow is held
+ * out on the right) so three arrows stand out beside the head, where the
+ * battle camera sees them (the usual quiver hides behind a full head
+ * cover): an archer's outline, and not the bow princess's, who wears the
+ * same cover on the same figure (S02 squint).
+ */
+const slungQuiver = (leather: number, fletch: number, shaft: number): ReturnType<typeof x>[] => {
+  // Leaning out to the left as it rises (0.6 rad about z): (-sin, cos).
+  const [dx, dy] = [-Math.sin(0.6), Math.cos(0.6)];
+  const at = (t: number, side = 0): [number, number] => [-0.46 + dx * t + dy * side, 1.5 + dy * t - dx * side];
+  const out = [x("chest", leather, () => cyl(0.15, 0.13, 0.8, ...at(0), -0.42, 8, 0, 0.6))];
+  for (const [side, t] of [[-0.08, 0.58], [0.08, 0.62], [0.0, 0.7]] as const) {
+    const [sx, sy] = at(t, side);
+    out.push(x("chest", shaft, () => cyl(0.03, 0.03, 0.3, sx, sy, -0.43, 5, 0, 0.6)));
+    const [fx, fy] = at(t + 0.22, side);
+    out.push(x("chest", fletch, () => cone(0.095, 0.26, fx, fy, -0.43, 0.6, 0, 4)));
+  }
+  return out;
+};
+
 /** A bow arc in the shooting hand, out past the shoulders. */
 const bowArc = (): THREE.BufferGeometry =>
   new THREE.TorusGeometry(0.64, 0.05, 5, 16, Math.PI * 0.85).rotateZ(Math.PI * 0.575).rotateY(Math.PI / 2).translate(0, 0.15, -0.2);
@@ -118,7 +139,7 @@ export const GOLDEN: Record<string, Variant> = {
       // over the crown (team cloth, no ring): the bow princess wears hers on a
       // band, and the same band made the two alike in a squint.
       ...headCover(SAGE, "crown", CREAM),
-      ...quiver(0x6b4a32, CREAM),
+      ...slungQuiver(0x6b4a32, CREAM, 0x8a5a2e),
       inHand(0x8a5a2e, bowArc),
       inHand(CREAM, () => box(0.02, 1.12, 0.02, 0, 0.15, 0.24)),
     ],
@@ -126,7 +147,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Walking_A",
     attack: "1H_Ranged_Shoot",
     strike: 0.3,
-    back: ["sage green head cover down to the shoulders, team on the crown", "quiver and bow"],
+    back: ["sage green head cover down to the shoulders, team on the crown", "quiver high over the left shoulder, arrows beside the head", "bow"],
   },
   valkyrie: {
     file: "rogue",
