@@ -209,6 +209,19 @@ export function towerCrewProvider(): TowerCrewProvider | null {
   return crewProvider;
 }
 
+/**
+ * `p`, making crews only while `active()` says so (the scene latches the
+ * cast per battle) and handing every argument of `make` on as it came,
+ * your outfit included: a gate that named its arguments once dropped the
+ * outfit, and every crew went to battle in its usual clothes.
+ */
+export function gatedCrewProvider(p: TowerCrewProvider, active: () => boolean): TowerCrewProvider {
+  return {
+    ...p,
+    make: (...args: Parameters<TowerCrewProvider["make"]>) => (active() ? p.make(...args) : null),
+  };
+}
+
 /** The crew kind for a tower entity. */
 export function crewKindOf(e: Pick<Entity, "kind" | "towerTroop">): TowerCrewKind {
   if (e.kind === "king-tower") return "tower-king";

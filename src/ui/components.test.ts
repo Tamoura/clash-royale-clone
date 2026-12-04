@@ -9,6 +9,8 @@ import {
   segmentedNext,
   meetsToastSpot,
   toastBottom,
+  holdToasts,
+  toastsWaiting,
   toast,
   toastBottomOver,
   trapOrder,
@@ -240,6 +242,35 @@ describe("toast lifetime", () => {
     expect(t.classList.contains("is-leaving")).toBe(true);
     vi.advanceTimersByTime(400);
     expect(t.isConnected).toBe(false);
+  });
+
+  it("waits while held (a sheet over Home), then shows for its whole time", () => {
+    const release = holdToasts();
+    const t = toast("Ready to play offline!", "success", 4000);
+    expect(t.isConnected).toBe(false);
+    expect(toastsWaiting()).toBe(1);
+    vi.advanceTimersByTime(8000);
+    expect(t.isConnected).toBe(false);
+    release();
+    expect(t.isConnected).toBe(true);
+    expect(toastsWaiting()).toBe(0);
+    vi.advanceTimersByTime(3999);
+    expect(t.classList.contains("is-leaving")).toBe(false);
+    vi.advanceTimersByTime(401);
+    expect(t.isConnected).toBe(false);
+  });
+
+  it("waits for every hold, and a release only counts once", () => {
+    const a = holdToasts();
+    const b = holdToasts();
+    const t = toast("November 2026 season starts!", "success", 6000);
+    a();
+    a();
+    expect(t.isConnected).toBe(false);
+    b();
+    expect(t.isConnected).toBe(true);
+    const after = toast("Saved");
+    expect(after.isConnected).toBe(true);
   });
 
   it("stays up as long as asked, for a line a young reader needs time for", () => {
