@@ -3,6 +3,9 @@
  * jewel tones plus gold for trims and finials. One source of truth so
  * the arena, towers, characters, and UI all read as one world.
  */
+import { ARENA_THEME_KEY } from "../meta/editionKey";
+
+export { ARENA_THEME_KEY };
 export const THEME = {
   turquoise: 0x1aa3a0,
   teal: 0x0e7c84,
@@ -56,7 +59,6 @@ export function accentCss(): string {
 export type ArenaTheme = "normal" | "arabic";
 /** Persisted choice — "unset" until the player picks an edition in the lobby. */
 export type StoredEdition = ArenaTheme | "unset";
-export const ARENA_THEME_KEY = "cr-clone-arena-theme";
 
 function readStoredEdition(): StoredEdition {
   try {
