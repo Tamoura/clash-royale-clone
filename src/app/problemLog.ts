@@ -12,7 +12,7 @@
  * back. Everything is cleaned and size-capped on the way in and again on
  * the way out of storage, so a broken stored value never breaks boot.
  */
-import { ARENA_THEME_KEY } from "../render3d/theme";
+import { ARENA_THEME_KEY } from "../meta/editionKey";
 import { BUILD_ID } from "./buildInfo";
 
 /** localStorage key (registered with the save package's key list). */

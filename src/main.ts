@@ -1,6 +1,10 @@
 // First: page-wide error listeners feed the local problem log before any
 // other module runs (src/app/errorTraps.ts; nothing leaves the device).
 import "./app/errorTraps";
+// Second: players on one tablet (S61). A switch that a closed tab cut off
+// half way is finished before any module reads the game, and a tab left
+// behind by another tab's switch refuses to write and reloads.
+import "./app/playersBoot";
 import "./ui/tokens.css";
 import "@fontsource/lilita-one/400.css";
 // Arabic glyphs: a rounded display face to pair with Lilita One (SIL OFL).

@@ -4,6 +4,7 @@ import type { BattleState } from "../game/battle";
 import { LEFT_MATCH_KEY, readMarker } from "../match/leftMatch";
 import { HOME_TIP_SEEN_KEY, PERSIST_ASKED_KEY, STANDALONE_HINT_SEEN_KEY } from "../meta/keepSafe";
 import { memoryKV } from "../meta/kv";
+import { PLAYERS_KEY } from "../meta/players";
 import { SAVE_BACKUP_KEY } from "../meta/saveCode";
 import { toast } from "./components";
 import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
@@ -12,6 +13,7 @@ import {
   CLEAR_POLL_MS,
   OTHER_TAB_RELOAD_MS,
   onOtherTabStorage,
+  onStaleWrite,
   resetKeepSafeForTests,
   resetOtherTabForTests,
 } from "./keepSafeWire";
@@ -266,6 +268,29 @@ describe("another tab loads a save", () => {
     await vi.advanceTimersByTimeAsync(20);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(readMarker(kv)).not.toBeNull(); // no match here: the marker is not this tab's
+  });
+
+  it("reloads when another tab switches player, but not when the roster changes otherwise", async () => {
+    const kv = marker();
+    const reload = vi.fn();
+    let stale = false;
+    const deps = { kv, reload, inMatch: false, stale: () => stale };
+    // A player added or a crest changed: the switch count is the same, this tab plays on.
+    expect(onOtherTabStorage({ key: PLAYERS_KEY, oldValue: null, newValue: '{"gen":0}' }, deps)).toBe(false);
+    stale = true;
+    expect(onOtherTabStorage({ key: PLAYERS_KEY, oldValue: '{"gen":0}', newValue: '{"gen":1}' }, deps)).toBe(true);
+    await vi.advanceTimersByTimeAsync(OTHER_TAB_RELOAD_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a write refused after another tab's switch reloads at once, dropping this tab's match", () => {
+    const kv = marker();
+    const reload = vi.fn();
+    expect(onStaleWrite({ kv, reload, inMatch: true })).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(readMarker(kv)).toBeNull();
+    expect(onStaleWrite({ kv, reload, inMatch: true })).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("a match being played here was the old profile's: the reload does not count it as a loss", async () => {
