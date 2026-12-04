@@ -159,4 +159,10 @@ describe("Settings on a 320 x 640 phone (round 8 look-over)", () => {
     const need = 0.4 * inside + 2 * 12 + parseFloat(range["min-width"]) + parseFloat(value["min-width"]);
     expect(need).toBeLessThanOrEqual(inside);
   });
+
+  it("a choice too wide for one row (Graphics, Golden Age at 130%) wraps onto a second row inside its box", () => {
+    expect(decls(home, ".v2-settings .ui-seg__group")["flex-wrap"]).toBe("wrap");
+    // Equal shares where it fits, as before: the options keep their zero basis.
+    expect(decls(noComments(raw("./styles/components.css")), ".ui-seg__opt").flex).toBe("1 1 0");
+  });
 });

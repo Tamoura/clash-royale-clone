@@ -1609,6 +1609,10 @@
 
 /* Settings */
 .v2-settings { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* A choice that does not fit one row (Graphics' four words in the Golden
+   Age at 130% on a 320 px phone) goes onto a second row instead of
+   spilling past its box; where it fits, it looks as before. */
+.v2-settings .ui-seg__group { flex-wrap: wrap; }
 .v2-set-group { display: flex; flex-direction: column; gap: var(--sp-1); }
 .v2-set-title {
   margin: 0 0 var(--sp-1);
