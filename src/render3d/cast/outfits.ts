@@ -59,7 +59,7 @@ export const CREW_CLOTHES: Readonly<Record<Edition, Readonly<Record<CrewKind, { 
  * head, from behind as from the front. The head and hood, and the cape
  * below the mantle, keep the side's colour.
  */
-export const MANTLE = { top: 1.52, bottom: 1.04, rx: [0.36, 0.84], rz: [0.34, 0.74] } as const;
+export const MANTLE = { top: 1.52, bottom: 1.04, rx: [0.36, 0.88], rz: [0.34, 0.74] } as const;
 
 /** The mantle in the outfit's colour: one closed piece of cloth over the shoulders. */
 export function outfitMantle(color: number): Extra {
