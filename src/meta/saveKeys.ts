@@ -6,7 +6,7 @@
  *   and moves to another tablet: trophies, gold, cards, levels, shards,
  *   gifts, decks, Crown Pass, Trophy Trail, quests, achievements, season,
  *   champion, tutorial, battle setup choices, the tower looks chosen in
- *   the wardrobe and the edition. The old gems and chest keys stay listed
+ *   the wardrobe, keepsakes (the Eid crest) and the edition. The old gems and chest keys stay listed
  *   as progress: a save code from before gifts still carries them, and
  *   giftConvert.ts turns them into gold and gifts once, after the code is
  *   loaded.
@@ -95,6 +95,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     cls: P,
     shape: "json",
     note: "tower looks chosen in the wardrobe (wardrobe.ts); owning a look comes from trophies, challenges and the pass, which travel too",
+  },
+  {
+    key: "cr-clone-keepsakes",
+    cls: P,
+    shape: "json",
+    note: "keepsakes given once and kept forever: the Eid crest, a wardrobe banner (keepsakes.ts, S50)",
   },
   { key: "cr-clone-road", cls: P, shape: "json", note: "Trophy Trail claims (road.ts)" },
   { key: "cr-clone-quests", cls: P, shape: "json", note: "quests, kept until collected (quests.ts)" },

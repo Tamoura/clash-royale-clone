@@ -14,6 +14,7 @@
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { challengesDone } from "../../match/rewards";
+import { keepsakesOwned } from "../../meta/keepsakes";
 import { towerFlairUnlocked } from "../../meta/pass";
 import {
   LOOK_SLOTS,
@@ -23,6 +24,7 @@ import {
   ownsLook,
   resolveLooks,
   saveWardrobe,
+  shownIn,
   surpriseMe,
   type Earn,
   type LookDef,
@@ -34,6 +36,7 @@ import {
 import { setTowerLooks } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
 import { button, toast } from "../components";
+import { crestPatternArt } from "../crestArt";
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { openSheet, sfx } from "./frame";
@@ -41,13 +44,18 @@ import "../styles/wardrobe.css";
 
 // ---- Owning and wearing ----------------------------------------------------------
 
-/** What owning looks at, from the progress this tablet has (all of it travels in a save code). */
+/**
+ * What owning looks at, from the progress this tablet has (all of it
+ * travels in a save code). Keepsakes (the Eid crest) count in the Golden
+ * Age only, so Classic never shows or wears one.
+ */
 export function wardrobeFacts(ctx: AppCtx): LookFacts {
   const { profile, achievements, season } = ctx.meta;
   return {
     reached: Math.max(profile.trophies, achievements?.counters?.bestTrophies ?? 0, season?.best ?? 0),
     challengesWon: countChallengesWon(challengesDone()),
     passFlair: towerFlairUnlocked(),
+    keepsakes: ARABIC ? keepsakesOwned() : [],
   };
 }
 
@@ -93,6 +101,9 @@ export function earnWords(e: Earn): [string, string] {
       return [`Win ${fmtNum(e.wins)} challenges`, `اربح ${countAr(e.wins, "challenge", "acc")}`];
     case "pass":
       return ["Crown Pass", "تذكرة التاج"];
+    case "keepsake":
+      // Never shown before it is given (shownIn); this names it once it is.
+      return ["An Eid keepsake", "تذكار العيد"];
   }
 }
 
@@ -168,6 +179,8 @@ function patternArt(id: string, cx: number, cy: number, s: number): string {
           .map(([dy, w]) => `<path fill="${CREAM}" d="M${r(cx)} ${r(cy + (dy - 4) * s)}l${r(w * s)} ${r(5 * s)}h-${r(2 * w * s)}z"/>`)
           .join("")
       );
+    case "crest":
+      return crestPatternArt(cx, cy, s);
     default:
       // The usual banner: a gold lozenge on a Classic side tower, plain cloth in the Golden Age.
       return ARABIC
@@ -306,7 +319,7 @@ export function openWardrobe(ctx: AppCtx, onChange: () => void = () => undefined
       row.className = "v2-wardrobe-row";
       row.setAttribute("role", "radiogroup");
       row.setAttribute("aria-label", tr(...SLOT_TITLE[slot]));
-      for (const def of looksIn(slot)) {
+      for (const def of shownIn(slot, facts)) {
         const owned = ownsLook(def, facts);
         const chosen = now[slot] === def.id;
         const b = document.createElement("button");

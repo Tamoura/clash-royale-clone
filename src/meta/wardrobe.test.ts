@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHALLENGES, TRIAL_CHALLENGES } from "../game/challenges";
+import { EID_CREST, KEEPSAKES_KEY, keepsakesOwned } from "./keepsakes";
 import { memoryKV } from "./kv";
 import { FLAIR_KEY, passRewards } from "./pass";
 import { isProgressKey } from "./saveKeys";
@@ -14,12 +15,14 @@ import {
   WARDROBE_KEY,
   autoTrim,
   countChallengesWon,
+  isKeepsakeLook,
   loadWardrobe,
   looksIn,
   ownedIn,
   resolveLooks,
   sanitizeChoice,
   saveWardrobe,
+  shownIn,
   surpriseMe,
   type LookFacts,
 } from "./wardrobe";
@@ -40,10 +43,11 @@ describe("the wardrobe's looks", () => {
     expect(looksIn("outfit").map((l) => l.id)).toEqual([...OUTFIT_IDS]);
   });
 
-  it("are earned on the Trophy Trail, in Challenges and on the Crown Pass, never bought", () => {
+  it("are earned on the Trophy Trail, in Challenges and on the Crown Pass, or given as a keepsake, never bought", () => {
+    // Round 7 (S50) added the keepsake: the Eid crest, given once at Eid and kept.
     const sources = new Set(LOOKS.flatMap((l) => l.earn.map((e) => e.from)));
-    expect([...sources].sort()).toEqual(["challenges", "pass", "start", "trail"]);
-    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass"]).toContain(e.from);
+    expect([...sources].sort()).toEqual(["challenges", "keepsake", "pass", "start", "trail"]);
+    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass", "keepsake"]).toContain(e.from);
   });
 
   it("carry no grade, no 'limited' and no price: a name and where it is earned, nothing else", () => {
@@ -68,9 +72,12 @@ describe("the wardrobe's looks", () => {
     expect(ownedIn("trim", { ...NEW, reached: 1200 }).map((l) => l.id)).toEqual(["stone", "gold", "ruby"]);
   });
 
-  it("every look can be earned: everything is owned at the top of the trail with the challenges won", () => {
+  it("every look can be earned: everything but a keepsake is owned at the top of the trail with the challenges won", () => {
+    // Since round 7 (S50) one look is a keepsake, given at Eid, not earned on the trail.
     const most: LookFacts = { reached: 3000, challengesWon: CHALLENGES.length + TRIAL_CHALLENGES.length, passFlair: 0 };
-    for (const slot of LOOK_SLOTS) expect(ownedIn(slot, most)).toEqual(looksIn(slot));
+    for (const slot of LOOK_SLOTS) expect(ownedIn(slot, most)).toEqual(looksIn(slot).filter((l) => !isKeepsakeLook(l)));
+    const withCrest: LookFacts = { ...most, keepsakes: [EID_CREST] };
+    for (const slot of LOOK_SLOTS) expect(ownedIn(slot, withCrest)).toEqual(looksIn(slot));
   });
 });
 
@@ -190,5 +197,54 @@ describe("chosen looks move to a new tablet in a save code", () => {
     expect(loadWardrobe(b)).toEqual({});
     // With nothing chosen, its towers wear the Gold trim they had.
     expect(resolveLooks(loadWardrobe(b), { reached: 700, challengesWon: 0, passFlair: 1 }).trim).toBe("gold");
+  });
+});
+
+describe("the Eid crest, a keepsake banner (S50)", () => {
+  const crest = LOOKS.find((l) => l.slot === "banner" && l.id === "crest")!;
+
+  it("is a banner given only as a keepsake, and the wardrobe shows it only once the child has it", () => {
+    expect(crest.earn).toEqual([{ from: "keepsake", id: EID_CREST }]);
+    expect(isKeepsakeLook(crest)).toBe(true);
+    expect(LOOKS.filter(isKeepsakeLook)).toEqual([crest]);
+    expect(shownIn("banner", ALL).map((l) => l.id)).not.toContain("crest");
+    expect(shownIn("banner", { ...NEW, keepsakes: [EID_CREST] }).map((l) => l.id)).toEqual([...BANNER_IDS]);
+    // Every other look shows as before, earned or not.
+    expect(shownIn("trim", NEW)).toEqual(looksIn("trim"));
+    expect(shownIn("banner", NEW).map((l) => l.id)).toEqual(["usual", "stripes", "diamonds", "chevrons", "tree"]);
+  });
+
+  it("dresses the towers only while the child has it (Classic passes no keepsakes)", () => {
+    const choice = sanitizeChoice({ banner: "crest" });
+    expect(choice).toEqual({ banner: "crest" });
+    expect(resolveLooks(choice, { ...ALL, keepsakes: [EID_CREST] }).banner).toBe("crest");
+    expect(resolveLooks(choice, ALL).banner).toBe("usual");
+    expect(resolveLooks(choice, { ...ALL, keepsakes: [] }).banner).toBe("usual");
+  });
+
+  it("Surprise me picks it only when the child has it", () => {
+    const now = { ...DEFAULT_LOOKS };
+    for (let i = 0; i < 20; i++) expect(surpriseMe(now, NEW, () => i / 20).banner).toBe("usual");
+    const got = new Set<string>();
+    for (let i = 0; i < 20; i++) got.add(surpriseMe(now, { ...NEW, keepsakes: [EID_CREST] }, () => i / 20).banner);
+    expect([...got]).toEqual(["crest"]);
+  });
+
+  it("travels in a save code with the banner chosen, and a code without it leaves no crest", async () => {
+    const a = device({
+      "cr-clone-trophies": "40",
+      [KEEPSAKES_KEY]: JSON.stringify({ [EID_CREST]: "eid-1447-10" }),
+      [WARDROBE_KEY]: JSON.stringify({ banner: "crest" }),
+    });
+    expect(isProgressKey(KEEPSAKES_KEY)).toBe(true);
+    const back = await decodeSave(await encodeSave(gatherSave(a, 1_800_000_000_000)));
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    expect(back.dropped).toEqual([]);
+    const b = device({ "cr-clone-trophies": "5" });
+    expect(applySave(b, back.data).ok).toBe(true);
+    expect(keepsakesOwned(b)).toEqual([EID_CREST]);
+    expect(loadWardrobe(b)).toEqual({ banner: "crest" });
+    expect(resolveLooks(loadWardrobe(b), { ...NEW, keepsakes: keepsakesOwned(b) }).banner).toBe("crest");
   });
 });
