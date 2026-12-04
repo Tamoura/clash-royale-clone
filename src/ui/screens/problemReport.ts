@@ -1,5 +1,6 @@
 /**
- * Settings > Help > Problem report: what went wrong lately on this device
+ * Settings > Grown-ups corner > Problem report (behind the grown-up gate,
+ * S51): what went wrong lately on this device
  * (src/app/problemLog.ts), newest first, with Copy and Clear.
  *
  * Copy puts a plain-text report on the clipboard for a grown-up to paste
@@ -271,7 +272,7 @@ export function openProblemReport(deps: ProblemReportDeps = {}): { close: () => 
   return { close: s.close };
 }
 
-/** The Settings > Help row. `closeSettings` runs first, so the report is the only sheet up. */
+/** The Grown-ups corner's row. `closeSettings` (the corner's close) runs first, so the report is the only sheet up. */
 export function problemReportRow(closeSettings?: () => void): HTMLButtonElement {
   const row = document.createElement("button");
   row.type = "button";
