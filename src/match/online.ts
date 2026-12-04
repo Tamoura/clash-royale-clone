@@ -29,7 +29,7 @@ import { OnlineSession, type MatchInfo } from "../net/session";
 import type { AppCtx } from "../app/ctx";
 import { emit, on, setPendingSpend } from "../app/hooks";
 import { registerResultExtra } from "../app/slots";
-import { normalizeCode } from "../net/codewords";
+import { readRoomCode } from "../net/codeWordsAr";
 import type { OpponentLabel } from "../render3d/hud";
 import { showBanner, showVersus, startCountdown } from "../ui/banner";
 import { getPrefs, ownNick } from "../ui/prefs";
@@ -314,13 +314,16 @@ function showOnlineEmote(ctx: AppCtx, side: Side, e: number): void {
 
 /**
  * A room code as typed or linked, made canonical (normalizeCode: dashes,
- * spaces and case don't matter), or null if it can't be one. Markup or
- * script characters (a ?join=<script> link) mean it never was a code, so
- * they are refused rather than stripped into one ("SCRIPT").
+ * spaces and case don't matter; the Golden Age's Arabic word and number,
+ * "أسد ٤٩٨", read as LION498: readRoomCode), or null if it can't be one.
+ * This happens before anything is sent: the game server only ever sees the
+ * Latin code. Markup or script characters (a ?join=<script> link) mean it
+ * never was a code, so they are refused rather than stripped into one
+ * ("SCRIPT").
  */
 export function cleanCode(raw: string | null | undefined): string | null {
   if (/[<>"'`&\\/=;(){}]/.test(raw ?? "")) return null;
-  const c = normalizeCode(raw ?? "");
+  const c = readRoomCode(raw ?? "");
   return /^[A-Z0-9]{3,12}$/.test(c) ? c : null;
 }
 
