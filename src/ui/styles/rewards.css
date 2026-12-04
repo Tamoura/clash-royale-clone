@@ -1548,9 +1548,15 @@
   height: 34px;
 }
 .rw-tier__emote {
-  font-size: 26px; /* art: not text */
+  display: block;
+  width: 34px;
+  height: 34px;
   line-height: 1;
-  text-shadow: none;
+}
+.rw-tier__emote .emote-art {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .rw-tier__name {
   flex: 1;

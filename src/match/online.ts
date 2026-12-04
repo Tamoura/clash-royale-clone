@@ -38,6 +38,7 @@ import { emit, on, setPendingSpend } from "../app/hooks";
 import { registerResultExtra } from "../app/slots";
 import { readRoomCode } from "../net/codeWordsAr";
 import type { OpponentLabel } from "../render3d/hud";
+import type { EmoteArt } from "../ui/emoteArt";
 import { showBanner, showVersus, startCountdown } from "../ui/banner";
 import { toast } from "../ui/components";
 import { getPrefs, ownNick } from "../ui/prefs";
@@ -51,7 +52,7 @@ export const FRIENDLY_WINS_KEY = "cr-clone-friendly-wins";
 
 let session: OnlineSession | null = null;
 let overlay: OnlineOverlay | null = null;
-let emoteGlyphs: readonly string[] = [];
+let emoteGlyphs: readonly (EmoteArt | "")[] = [];
 const listeners = new Set<(s: OnlineSession) => void>();
 
 // ---- Relay -----------------------------------------------------------------
@@ -286,8 +287,8 @@ export function queueOnlineAbility(): boolean {
 
 // ---- Emotes ------------------------------------------------------------------
 
-/** The emote glyphs (index = wire id). main.ts owns the list. */
-export function setOnlineEmotes(glyphs: readonly string[]): void {
+/** The emote pictures (index = wire id, "" = retired). main.ts owns the list. */
+export function setOnlineEmotes(glyphs: readonly (EmoteArt | "")[]): void {
   emoteGlyphs = glyphs;
 }
 
@@ -307,10 +308,10 @@ export function sendOnlineEmote(index: number): boolean {
  * The glyph for an emote id from the relay: only a whole number that
  * indexes the fixed table counts (never a property name such as "length").
  */
-export function emoteGlyphFor(glyphs: readonly string[], e: unknown): string | null {
+export function emoteGlyphFor<T extends string>(glyphs: readonly T[], e: unknown): Exclude<T, ""> | null {
   if (typeof e !== "number" || !Number.isInteger(e) || e < 0 || e >= glyphs.length) return null;
   const glyph = glyphs[e];
-  return typeof glyph === "string" && glyph ? glyph : null;
+  return typeof glyph === "string" && glyph ? (glyph as Exclude<T, "">) : null;
 }
 
 /**
@@ -326,7 +327,7 @@ function showOnlineEmote(ctx: AppCtx, side: Side, e: number): void {
   if (!glyph) return;
   if (session && !emoteShows(side, session.side)) return;
   ctx.scene.showEmote(side, glyph);
-  ctx.sound.emotePop();
+  ctx.sound.emotePop(glyph);
 }
 
 // ---- Invite links --------------------------------------------------------------

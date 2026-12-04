@@ -2191,6 +2191,18 @@ button.card.ready-pop {
   background: rgba(255, 255, 255, 0.12);
   cursor: pointer;
 }
+/* The emotes are drawn pictures (ui/emoteArt.ts), the same on every tablet:
+   a 48-box SVG filling three quarters of the round button. */
+.emote-tray button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.emote-tray button .emote-art {
+  width: 74%;
+  height: 74%;
+  pointer-events: none;
+}
 
 /* ── Hand: cards carry no captions or key hints on phones ── */
 @media (hover: none), (max-width: 480px) {

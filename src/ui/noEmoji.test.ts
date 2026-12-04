@@ -3,14 +3,14 @@
  * uses the drawn icons in icons.ts instead. This ratchet counts emoji per
  * file and fails when a file gains any: lower noEmoji.baseline.json as
  * screens move to icons, never raise it. Files missing from the baseline
- * are allowed none. The in-battle emote list is exempt (emotes ARE emoji).
+ * are allowed none. The battle emotes were the one exemption while they
+ * were the tablet's own emoji; since round 8 (S08) they are drawn
+ * (ui/emoteArt.ts), so nothing is exempt any more.
  */
 import { describe, expect, it } from "vitest";
 import baseline from "./noEmoji.baseline.json";
 
 const EMOJI = /\p{Extended_Pictographic}/gu;
-/** Lines exempt from the count. */
-const ALLOW = /\bEMOTES\s*=\s*\[/;
 
 const sources = import.meta.glob<string>(
   ["../main.ts", "../render3d/hud.ts", "./**/*.ts", "!./**/*.test.ts"],
@@ -25,7 +25,7 @@ function repoPath(key: string): string {
 export function emojiCount(source: string): number {
   let n = 0;
   for (const line of source.split("\n")) {
-    if (!ALLOW.test(line)) n += line.match(EMOJI)?.length ?? 0;
+    n += line.match(EMOJI)?.length ?? 0;
   }
   return n;
 }
@@ -53,9 +53,9 @@ describe("no new emoji in UI code", () => {
     expect(over).toEqual([]);
   });
 
-  it("counts emoji but skips the emote list", () => {
+  it("counts emoji everywhere, the emote list too (the emotes are drawn now)", () => {
     expect(emojiCount('const s = "Win 🏆 now ⚔️";')).toBe(2);
-    expect(emojiCount('const EMOTES = ["😂", "😭"];')).toBe(0);
+    expect(emojiCount('const EMOTES = ["😂", "😭"];')).toBe(2);
     expect(emojiCount("plain text, 100% (ok)")).toBe(0);
   });
 });

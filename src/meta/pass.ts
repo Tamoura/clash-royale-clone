@@ -11,6 +11,7 @@
  * the monthly reset never takes them away.
  */
 import { CARDS, type CardId, type Rarity } from "../game/cards";
+import type { EmoteArt } from "../ui/emoteArt";
 import { defaultKV, readJson, writeJson, type KV } from "./kv";
 
 export const PASS_KEY = "cr-clone-pass";
@@ -281,17 +282,29 @@ export function shardChoices(owned: readonly CardId[], deck: readonly CardId[], 
 export const FLAIR_KEY = "cr-clone-tower-flair";
 export const EMOTES_UNLOCKED_KEY = "cr-clone-emotes-unlocked";
 
+/** A Crown Pass emote: its stable id, its drawn picture and its name. */
+export interface PassEmote {
+  id: string;
+  /** The picture (ui/emoteArt.ts), the same on every tablet. */
+  art: EmoteArt;
+  /** Its name, for the tray button and the "New emote" note: [English, Arabic]. */
+  name: readonly [string, string];
+}
+
 /**
- * Emotes the pass can unlock, in unlock order (an emote IS an emoji: the
- * in-battle bubble draws it). Ids are stable; glyphs may be restyled.
+ * Emotes the pass can unlock, in unlock order. Ids are stable (they are what
+ * 'cr-clone-emotes-unlocked' keeps, so an emote won stays won); the pictures
+ * may be redrawn. Round 8 (S08) drew them all in the game's own style and
+ * gave two of them kinder pictures under their old ids: "fire" is now a
+ * kite and "muscle" a rosette. "star" is a sun (the game draws no stars).
  */
-export const PASS_EMOTES: readonly { id: string; glyph: string }[] = [
-  { id: "crown", glyph: "\u{1F451}" },
-  { id: "clap", glyph: "\u{1F44F}" },
-  { id: "fire", glyph: "\u{1F525}" },
-  { id: "muscle", glyph: "\u{1F4AA}" },
-  { id: "star", glyph: "\u{1F31F}" },
-  { id: "handshake", glyph: "\u{1F91D}" },
+export const PASS_EMOTES: readonly PassEmote[] = [
+  { id: "crown", art: "crown", name: ["Crown", "تاج"] },
+  { id: "clap", art: "clap", name: ["Clapping", "تصفيق"] },
+  { id: "fire", art: "kite", name: ["Kite", "طائرة ورقية"] },
+  { id: "muscle", art: "rosette", name: ["Rosette", "وسام"] },
+  { id: "star", art: "sun", name: ["Sunshine", "شمس"] },
+  { id: "handshake", art: "handshake", name: ["Good game!", "مباراة جميلة!"] },
 ];
 
 export function towerFlairUnlocked(kv: KV | null = defaultKV()): number {
@@ -312,20 +325,20 @@ export function emotesUnlocked(kv: KV | null = defaultKV()): string[] {
 }
 
 /** The next emote a pass would unlock (null when all are owned). */
-export function nextPassEmote(kv: KV | null = defaultKV()): { id: string; glyph: string } | null {
+export function nextPassEmote(kv: KV | null = defaultKV()): PassEmote | null {
   const have = new Set(emotesUnlocked(kv));
   return PASS_EMOTES.find((e) => !have.has(e.id)) ?? null;
 }
 
 /** Unlock the next pass emote; returns it, or null when all are owned. */
-export function unlockNextEmote(kv: KV | null = defaultKV()): { id: string; glyph: string } | null {
+export function unlockNextEmote(kv: KV | null = defaultKV()): PassEmote | null {
   const next = nextPassEmote(kv);
   if (next) writeJson(EMOTES_UNLOCKED_KEY, [...emotesUnlocked(kv), next.id], kv);
   return next;
 }
 
-/** Glyphs of the unlocked emotes, for the in-battle tray. */
-export function unlockedEmoteGlyphs(kv: KV | null = defaultKV()): string[] {
+/** The unlocked emotes, in unlock order, for the in-battle tray. */
+export function unlockedPassEmotes(kv: KV | null = defaultKV()): PassEmote[] {
   const have = new Set(emotesUnlocked(kv));
-  return PASS_EMOTES.filter((e) => have.has(e.id)).map((e) => e.glyph);
+  return PASS_EMOTES.filter((e) => have.has(e.id));
 }

@@ -7,6 +7,13 @@
  *
  * Who reads what:
  * - master, music, sfx, muted, haptics: audio and haptics.
+ * - musicStyle (S59): the music played, "full" (the tune, its drums and
+ *   horns), "rhythm" (Rhythm only: just the drum parts of the menu and
+ *   battle music, no melody and no horns) or "off" (no music; sound effects
+ *   stay on either way). The volume sliders and Mute everything stay as
+ *   they were.
+ * - calmSound (S59): "Calm sound", for bedtime and younger children:
+ *   softer effects, no crowd roar, gentle drums (src/audio/sound.ts).
  * - quality: the renderer's quality ladder ('auto' = adaptive governor;
  *   a ?quality= URL pin still wins for testing).
  * - reduceMotion (via reducedMotion()): renderer, VFX, animation and any
@@ -40,6 +47,7 @@
  * Storage may be missing or throw (private mode, blocked site data), so
  * every access is wrapped and the defaults always work.
  */
+import type { MusicStyle } from "../audio/music";
 import { NO_NICK, isNickId, randomNickId } from "../net/nicknames";
 
 export type ReduceMotion = "auto" | "on" | "off";
@@ -48,6 +56,8 @@ export type TeamPalette = "default" | "cb";
 export type TextScale = 1 | 1.15 | 1.3;
 /** How the Golden Age writes its numbers: ١٢٣ ("arabic") or 123 ("western"). */
 export type DigitChoice = "arabic" | "western";
+/** The music played: the full tune, its drum parts only, or none (audio/music.ts styleParts). */
+export type { MusicStyle };
 
 export interface Prefs {
   v: 1;
@@ -56,6 +66,10 @@ export interface Prefs {
   music: number;
   sfx: number;
   muted: boolean;
+  /** The music played: "full", "rhythm" (drum parts only) or "off" (S59). */
+  musicStyle: MusicStyle;
+  /** Calm sound (S59): softer effects, no crowd roar, gentle drums. */
+  calmSound: boolean;
   haptics: boolean;
   /** The "Sparks full! Play a card!" hint in the first battles. */
   sparksHint: boolean;
@@ -89,6 +103,8 @@ export const DEFAULT_PREFS: Readonly<Prefs> = Object.freeze({
   music: 0.5,
   sfx: 0.8,
   muted: false,
+  musicStyle: "full",
+  calmSound: false,
   haptics: true,
   sparksHint: true,
   cardTips: true,
@@ -109,6 +125,7 @@ const QUALITY: readonly QualityPref[] = ["auto", "low", "medium", "high"];
 const PALETTES: readonly TeamPalette[] = ["default", "cb"];
 const TEXT_SCALES: readonly TextScale[] = [1, 1.15, 1.3];
 const DIGITS: readonly DigitChoice[] = ["arabic", "western"];
+const MUSIC_STYLES: readonly MusicStyle[] = ["full", "rhythm", "off"];
 
 /**
  * Letters and digits in any script, spaces, '_' and '-'; trimmed and capped
@@ -136,6 +153,8 @@ export function sanitizePrefs(raw: unknown, base: Prefs = DEFAULT_PREFS): Prefs 
     music: unit(r.music, base.music),
     sfx: unit(r.sfx, base.sfx),
     muted: bool(r.muted, base.muted),
+    musicStyle: oneOf(MUSIC_STYLES, r.musicStyle, base.musicStyle),
+    calmSound: bool(r.calmSound, base.calmSound),
     haptics: bool(r.haptics, base.haptics),
     sparksHint: bool(r.sparksHint, base.sparksHint),
     cardTips: bool(r.cardTips, base.cardTips),
