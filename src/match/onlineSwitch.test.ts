@@ -163,6 +163,25 @@ describe("the friend's emotes, muted by a grown-up", () => {
     grown.setGrownUps({ emoteMute: true });
     expect(online.emoteShows("enemy", "player")).toBe(false);
   });
+
+  it("covers the drawn emotes of round 8 too, the new cheer included, picture and sound alike", async () => {
+    const { online } = await load({ online: true });
+    const { EMOTES, EMOTE_ID } = await import("../ui/emotes");
+    // The friend's cheer (wire id 7) is a picture this build draws...
+    expect(online.emoteGlyphFor(EMOTES, EMOTE_ID.cheer)).toBe("cheer");
+    // ...and every picture from the friend goes through the one check, before
+    // the bubble is drawn and before its sound plays.
+    const src = readFileSync(decodeURIComponent(new URL("./online.ts", import.meta.url).pathname), "utf8") as string;
+    const at = src.indexOf("function showOnlineEmote(");
+    expect(at).toBeGreaterThan(0);
+    const body = src.slice(at, src.indexOf("\n}\n", at));
+    const check = body.indexOf("emoteShows(side, session.side)");
+    expect(check).toBeGreaterThan(0);
+    expect(body.indexOf("ctx.scene.showEmote(")).toBeGreaterThan(check);
+    expect(body.indexOf("ctx.sound.emotePop(")).toBeGreaterThan(check);
+    // It is the only place a friend's emote is drawn.
+    expect(src.match(/ctx\.scene\.showEmote\(/g)).toHaveLength(1);
+  });
 });
 
 describe("every way in asks first", () => {
