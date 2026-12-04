@@ -1,9 +1,12 @@
 /**
  * Settings sheet: sound, haptics, motion, graphics, team colours, text
  * size, the Golden Age's Numbers (١٢٣ or 123) and Seasonal decorations,
- * edition, backup and move, tutorial and credits. Every control writes through
- * setPrefs (key 'cr-clone-settings'), so the change is saved at once and
- * subscribers (audio, renderer, CSS --text-scale) apply it live.
+ * edition, backup (copy the code, save a file), the tutorial, the
+ * Grown-ups corner and credits. Every control writes through setPrefs (key
+ * 'cr-clone-settings'), so the change is saved at once and subscribers
+ * (audio, renderer, CSS --text-scale) apply it live. Loading a save, its
+ * Undo, the Problem report and the grown-ups' switches sit in the Grown-ups
+ * corner, behind the grown-up gate (S51, screens/grownUps.ts).
  * Every control is at least 44px tall.
  */
 import { STUDIO_NAME, STUDIO_NAME_AR } from "../../app/brand";
@@ -26,7 +29,7 @@ import {
 import { levelName, liveQuality } from "../../render3d/quality";
 import { ARABIC } from "../../render3d/theme";
 import { EDITION_COPY, editionArt, switchEdition } from "./editionGate";
-import { problemReportRow } from "./problemReport";
+import { grownUpsGroup } from "./grownUps";
 import { ask, openSheet } from "./frame";
 import { backupGroup } from "./saveSheet";
 
@@ -398,8 +401,10 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   // ---- Help
   const help = group(tr("Help", "المساعدة"));
   help.appendChild(tutorialRow(opts, close));
-  help.appendChild(problemReportRow(close));
   root.appendChild(help);
+
+  // ---- Grown-ups (S51): Settings closes, the gate opens; closed unpassed, Settings comes back.
+  root.appendChild(grownUpsGroup(() => close?.(), () => void openSettings(opts)));
 
   root.appendChild(creditsGroup());
   return root;

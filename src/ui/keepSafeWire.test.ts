@@ -6,7 +6,7 @@ import { HOME_TIP_SEEN_KEY, PERSIST_ASKED_KEY, STANDALONE_HINT_SEEN_KEY } from "
 import { memoryKV } from "../meta/kv";
 import { SAVE_BACKUP_KEY } from "../meta/saveCode";
 import { toast } from "./components";
-import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
+import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
 import { tr } from "./i18n";
 import {
   CLEAR_POLL_MS,
@@ -169,10 +169,16 @@ describe("keep-the-save-safe wiring", () => {
     await reachHome();
     expect(hint()).not.toBeNull();
     expect(local.data[STANDALONE_HINT_SEEN_KEY]).toBe("1");
-    // Its big button goes straight to Load a save.
+    // Changed on purpose (S51): its big button goes to Load a save through the
+    // grown-up gate (a load replaces this tablet's progress), nothing else between.
     hint()!.querySelector(".v2-keep-go")!.click();
     await vi.advanceTimersByTimeAsync(500);
     expect(hint()).toBeNull();
+    expect(doc.querySelector(".v2-save-paste")).toBeNull();
+    const hold = doc.querySelector(".gu-hold") as FakeElement;
+    expect(hold).not.toBeNull();
+    hold.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 1, button: 0 }));
+    await vi.advanceTimersByTimeAsync(3100);
     expect(doc.querySelector(".v2-save-paste")).not.toBeNull();
     // Once only.
     await reachHome();
