@@ -28,8 +28,8 @@ export type IconName =
   | "place-yes" | "place-no" | "place-wait" | "unlock"
   // Card info stat pictures and the deck's pace (slow, medium, fast)
   | "boot" | "bow" | "feet" | "turtle" | "rabbit"
-  // Settings: the Left-handed switch (an open left hand)
-  | "hand"
+  // Settings: the Left-handed switch (an open left hand) and the Golden Age's Numbers choice (an abacus: counting with no writing)
+  | "hand" | "abacus"
   // Champion Studio, How many: one figure, three, five (the picture draws the number)
   | "person" | "people-3" | "people-5"
   // Party modes (a string of little flags) and the Mixed-up deck (three fanned cards)
@@ -196,6 +196,8 @@ const PATHS: Record<IconName, string> = {
   turtle: `<ellipse ${O} fill="#8fd18f" cx="20" cy="15" rx="2.6" ry="2.2"/><path ${O} fill="#8fd18f" d="M5 17.5v3h3v-3zM14 17.5v3h3v-3z"/><path ${O} fill="#3ea35b" d="M2.5 17.5a8.5 8 0 0 1 17 0z"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M7 17.5l2-4.5h4l2 4.5M9 13l2-3.5 2 3.5"/><circle fill="#1a1030" cx="20.6" cy="14.4" r=".7"/>`,
   // Left-handed (Settings): an open left hand, its thumb on the right as you look at it.
   hand: `<path ${O} fill="#ffd9a8" d="M6 12.5V6.2a1.5 1.5 0 0 1 3 0v4.3V4.4a1.5 1.5 0 0 1 3 0v6.1V5.2a1.5 1.5 0 0 1 3 0v6.6l1.9-2.4a1.6 1.6 0 0 1 2.5 2l-3.6 5.4A6.5 6.5 0 0 1 10.6 21H10a4 4 0 0 1-4-4z"/>`,
+  // The Numbers choice: a little abacus, three rods of beads in a wooden frame.
+  abacus: `<rect ${O} fill="#c98a4b" x="2.5" y="3.5" width="19" height="17" rx="2"/><rect fill="#fff4dc" x="5" y="6" width="14" height="12" rx="1"/><path fill="none" stroke="#1a1030" stroke-width="1.2" d="M5 9h14M5 12h14M5 15h14"/><circle ${O} fill="#ff6b6b" cx="7.5" cy="9" r="1.6"/><circle ${O} fill="#ff6b6b" cx="10.5" cy="9" r="1.6"/><circle ${O} fill="#ffd23f" cx="7.5" cy="12" r="1.6"/><circle ${O} fill="#ffd23f" cx="15.5" cy="12" r="1.6"/><circle ${O} fill="#4cc3ff" cx="10.5" cy="15" r="1.6"/><circle ${O} fill="#4cc3ff" cx="13.5" cy="15" r="1.6"/><circle ${O} fill="#4cc3ff" cx="16.5" cy="15" r="1.6"/>`,
   // Champion Studio, How many: the number of figures is the number (1, 3, 5).
   person: fig(12, 7.4, 1.15, "#e8413b"),
   "people-3": fig(6.4, 6.8, 0.8, "#4f8cff") + fig(17.6, 6.8, 0.8, "#3ea35b") + fig(12, 10.4, 0.95, "#e8413b"),

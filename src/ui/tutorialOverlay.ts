@@ -30,6 +30,7 @@ import { button, confirm, sheet } from "./components";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { reducedMotion } from "./prefs";
+import { roomCodeText } from "./roomCode";
 import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 
@@ -913,11 +914,15 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   s.root.dataset.tap = tap ? "1" : "";
 }
 
-/** The invite sheet's words for game `code`: [English, Arabic], eight words or fewer a sentence. */
+/**
+ * The invite sheet's words for game `code`: [English, Arabic], eight words
+ * or fewer a sentence. The Arabic names the game by its animal word and
+ * number ("أسد ٤٩٨"), as the friend's screen shows it.
+ */
 export function inviteText(code: string): [string, string] {
   return [
     `Your friend made game ${code} and is waiting! Join now, or learn first and join after.`,
-    `صديقك أنشأ اللعبة ${code} وينتظرك! انضم الآن، أو تعلّم أولًا ثم انضم.`,
+    `صديقك أنشأ اللعبة ${roomCodeText(code, true)} وينتظرك! انضم الآن، أو تعلّم أولًا ثم انضم.`,
   ];
 }
 

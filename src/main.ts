@@ -159,6 +159,7 @@ import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
+import { refreshTopBars } from "./ui/screens/frame";
 import { openFriendLobby } from "./ui/screens/lobby";
 import { openStudio } from "./ui/screens/studio";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
@@ -1214,6 +1215,31 @@ on("matchStart", () => {
 let screenNow = "";
 on("screen", (s) => {
   screenNow = s.id;
+});
+
+// The Golden Age's Numbers choice (Settings, S65) shows at once on the
+// menus: the top bars, and the menu screen under the Settings sheet is
+// drawn again (Home keeps its tab and its scroll). Screens that hold work
+// in progress (the deck editor, Studio, a draft, the lobby) show the new
+// digits the next time they open; a battle picks them up when it starts.
+let digitsShown = getPrefs().digits;
+onPrefs((p) => {
+  if (p.digits === digitsShown) return;
+  digitsShown = p.digits;
+  refreshTopBars(ctx);
+  const again: Partial<Record<string, () => void>> = {
+    home: openHome,
+    collection: ctx.openCollection,
+    challenges: ctx.openChallenges,
+    chests: ctx.openChests,
+  };
+  const draw = again[screenNow];
+  if (!draw) return;
+  const scroller = (): HTMLElement | null => pickerRoot.querySelector<HTMLElement>(".v2-panel, .v2-screen-body");
+  const top = scroller()?.scrollTop ?? 0;
+  draw();
+  const fresh = scroller();
+  if (fresh) fresh.scrollTop = top;
 });
 
 async function settleLeftMatch(): Promise<void> {

@@ -16,7 +16,7 @@ import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { problemLog, problemReport, type Problem, type ProblemLog, type ReportHeader, type ReportWords } from "../../app/problemLog";
 import { ARABIC } from "../../render3d/theme";
 import { button, toast } from "../components";
-import { fmtNum, tr } from "../i18n";
+import { fmtNum, formatDate, tr } from "../i18n";
 import { icon } from "../icons";
 import { openSheet } from "./frame";
 import "../styles/problems.css";
@@ -64,15 +64,20 @@ export function reportText(log: ProblemLog = problemLog, now = Date.now()): stri
   return problemReport(log.list(), deviceHeader(log, now), reportWords());
 }
 
-/** "13 Nov, 10:20" in the edition's language and digits. */
+/** "13 Nov, 10:20" in the edition's language, its digits under the Numbers choice. */
 function when(ms: number): string {
   try {
-    return new Date(ms).toLocaleString(ARABIC ? "ar-EG" : "en-GB", {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return formatDate(
+      ms,
+      ARABIC,
+      {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      },
+      "en-GB",
+    );
   } catch {
     return "";
   }

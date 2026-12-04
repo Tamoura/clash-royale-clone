@@ -91,11 +91,17 @@ async function openLobby(edition: "normal" | "arabic"): Promise<Scene> {
   };
 }
 
-/** Tap Create a game; returns the room code once the relay has answered. */
+/**
+ * Tap Create a game; returns the room code once the relay has answered.
+ * Changed on purpose (S46): the box keeps the code in data-code, since the
+ * Golden Age shows it in its own words and digits ("ROOM١"); Classic
+ * still shows the code as it is.
+ */
 function create(s: Scene): string {
   s.root.querySelector(".lobby-wide")!.click();
   s.relay.pump();
-  const code = s.root.querySelector(".lobby-code")!.textContent;
+  const box = s.root.querySelector(".lobby-code")!;
+  const code = box.dataset.code;
   expect(code).toMatch(/^ROOM\d+$/);
   return code;
 }

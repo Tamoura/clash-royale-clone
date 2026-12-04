@@ -18,7 +18,7 @@ import { SWARM_RADIUS } from "../../swarmFx";
 import { FLYER_DISC_OPACITY, FLYER_DISC_SCALE, makeTeamDisc, refreshTeamDisc } from "../../teamBase";
 import { applyTeam, teamColor, teamCss, teamPalette } from "../../teamColors";
 import { onPrefs, type TeamPalette } from "../../../ui/prefs";
-import { formatInt } from "../../../ui/i18n";
+import { arabicDigits, formatInt } from "../../../ui/i18n";
 import { ARABIC } from "../../theme";
 import { registerTroopCaster } from "../post";
 import { castActiveForBattle, hasKitTroop, kitTroopCards, loadKitTroops, makeKitGhost, makeKitTroop, setCastPalette } from "../../cast/index";
@@ -131,7 +131,7 @@ export function unitHpColor(side: Side, palette: TeamPalette = teamPalette()): n
  */
 export { hpPlateLabel } from "../../towerHp";
 
-/** The number on a level shield, in the same digits as the plate beside it (9 / ٩). */
+/** The number on a level shield, in the same digits as the plate beside it (9 / ٩, under the Golden Age's Numbers choice). */
 export function levelBadgeLabel(level: number, arabic: boolean = ARABIC): string {
   return formatInt(level, arabic);
 }
@@ -283,12 +283,43 @@ function drawLevelBadge(b: LevelBadge, palette: TeamPalette): void {
   ctx.lineJoin = "round";
   ctx.lineWidth = 6;
   ctx.strokeStyle = "rgba(10,14,22,0.85)";
-  // ARABIC is fixed for the page's life, so the cache key needs no edition.
+  // ARABIC is fixed for the page's life, so the cache key needs no edition;
+  // a new Numbers choice paints every shield again (watchBadgeDigits).
   const label = levelBadgeLabel(level);
   ctx.strokeText(label, 32, 33);
   ctx.fillStyle = "#fff";
   ctx.fillText(label, 32, 33);
   b.tex.needsUpdate = true;
+}
+
+/** Paint `b` again once the Arabic digits' face is in (only while the shield shows ١٢٣). */
+function whenDigitFaceIn(b: LevelBadge): void {
+  if (!arabicDigits()) return;
+  document.fonts
+    ?.load(`36px ${ARABIC_DIGIT_FACE}`, levelBadgeLabel(b.level))
+    .then(() => drawLevelBadge(b, teamPalette()))
+    .catch(() => undefined);
+}
+
+/** The digits the shields were painted in; null until the first shield is made. */
+let badgeDigits: boolean | null = null;
+
+/**
+ * The Golden Age's Numbers choice (١٢٣ or 123) can change between battles:
+ * every shield made so far is painted again in the new digits.
+ */
+function watchBadgeDigits(): void {
+  if (badgeDigits !== null) return;
+  badgeDigits = arabicDigits();
+  onPrefs(() => {
+    const now = arabicDigits();
+    if (now === badgeDigits) return;
+    badgeDigits = now;
+    for (const b of levelBadges.values()) {
+      drawLevelBadge(b, teamPalette());
+      whenDigitFaceIn(b);
+    }
+  });
 }
 
 /**
@@ -311,12 +342,8 @@ export function makeLevelBadge(simSide: Side, level = 9): THREE.Sprite {
     levelBadges.set(key, made);
     // Golden Age digits come from the Arabic face (Lilita One has none). The
     // shield is painted once, so paint it again once that face is in.
-    if (ARABIC) {
-      document.fonts
-        ?.load(`36px ${ARABIC_DIGIT_FACE}`, levelBadgeLabel(level))
-        .then(() => drawLevelBadge(made, teamPalette()))
-        .catch(() => undefined);
-    }
+    whenDigitFaceIn(made);
+    watchBadgeDigits();
   }
   const sprite = new THREE.Sprite(badge.mat);
   sprite.scale.set(0.42, 0.42, 1);

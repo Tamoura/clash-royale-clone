@@ -37,7 +37,7 @@ import {
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { cardDisplayName } from "../../render/cardNames";
 import { button, toast } from "../components";
-import { fmtNum, sparksAr, sparksEn } from "../i18n";
+import { codeDigits, fmtNum, sparksAr, sparksEn } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
 import { rarityPips } from "../rarityPips";
@@ -414,8 +414,10 @@ function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): voi
   const code = document.createElement("output");
   code.className = "dq-code";
   code.dir = "ltr";
-  code.textContent = res.code;
-  code.setAttribute("aria-label", `${tr("Deck code", "رمز التشكيلة")} ${res.code.split("").join(" ")}`);
+  // Shown with the Numbers choice's digits (٢٠ED-E٦BP in the Golden Age with ١٢٣); Copy gives the code itself.
+  const shown = codeDigits(res.code);
+  code.textContent = shown;
+  code.setAttribute("aria-label", `${tr("Deck code", "رمز التشكيلة")} ${shown.split("").join(" ")}`);
   content.appendChild(code);
   const hint = document.createElement("p");
   hint.className = "v2-hint dq-hint";
@@ -541,7 +543,8 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
       }
       return null;
     }
-    input.value = r.code;
+    // The code it read, its digits as the Numbers choice shows them (the box reads both kinds).
+    input.value = codeDigits(r.code);
     preview.appendChild(miniDeck(ctx, r.cards, owned));
     const locked = lockedCards(r.cards, owned);
     if (locked.length === 0) {

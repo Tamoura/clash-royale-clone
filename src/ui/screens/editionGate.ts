@@ -16,6 +16,7 @@ import { cleanCode } from "../../match/online";
 import { button } from "../components";
 import { isArabicLanguage, tabletLanguage } from "../i18n";
 import { icon } from "../icons";
+import { roomCodeText } from "../roomCode";
 import { applyMotion } from "./frame";
 
 const SPLASH_HOLD_KEY = "cr-clone-splash-hold";
@@ -284,7 +285,8 @@ export function joiningChip(code: string): HTMLElement {
   chip.innerHTML = `${icon("users")}<span lang="en"></span><span class="v2-ar" lang="ar" dir="rtl"></span>`;
   const [en, ar] = Array.from(chip.querySelectorAll("span"));
   en.textContent = `Joining ${code}…`;
-  ar.textContent = `جارٍ الانضمام إلى ${code}…`;
+  // The Arabic line names the game by its animal word and number ("أسد ٤٩٨").
+  ar.textContent = `جارٍ الانضمام إلى ${roomCodeText(code, true)}…`;
   return chip;
 }
 
