@@ -30,7 +30,7 @@ import { setTowerFlair } from "../../render3d/scene3d";
 import { ARABIC } from "../../render3d/theme";
 import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts, sheet, toast } from "../components";
-import { fmtNum } from "../i18n";
+import { fmtNum, formatDate } from "../i18n";
 import { icon } from "../icons";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { passBarLine } from "../passText";
@@ -42,12 +42,12 @@ export function currentPass(ctx: AppCtx): PassState {
   return loadPass(ctx.meta.season.key);
 }
 
-/** "October 2026" / "أكتوبر ٢٠٢٦" for a season key. */
+/** "October 2026" / "أكتوبر ٢٠٢٦" (or "أكتوبر 2026" under the 123 choice) for a season key. */
 export function seasonName(key: string): string {
   const [y, m] = key.split("-").map(Number);
   if (!y || !m) return key;
   try {
-    return new Date(y, m - 1, 1).toLocaleDateString(ARABIC ? "ar-EG" : "en", { month: "long", year: "numeric" });
+    return formatDate(new Date(y, m - 1, 1), ARABIC, { month: "long", year: "numeric" });
   } catch {
     return key;
   }

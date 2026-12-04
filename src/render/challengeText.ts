@@ -7,6 +7,7 @@
  */
 import type { Challenge } from "../game/challenges";
 import { ARABIC } from "../render3d/theme";
+import { localDigits } from "../ui/i18n";
 
 interface ChallengeWords {
   name?: string;
@@ -68,7 +69,7 @@ type Named = Pick<Challenge, "id" | "name" | "nameAr" | "blurb" | "blurbAr">;
 /** The challenge's name in an edition (`arabic`: the Golden Age edition). */
 export function challengeNameIn(ch: Named, arabic: boolean): string {
   const o = OVERRIDES[ch.id];
-  return arabic ? (o?.nameAr ?? ch.nameAr) : (o?.name ?? ch.name);
+  return arabic ? localDigits(o?.nameAr ?? ch.nameAr) : (o?.name ?? ch.name);
 }
 
 /**
@@ -77,9 +78,10 @@ export function challengeNameIn(ch: Named, arabic: boolean): string {
  */
 export function challengeBlurbIn(ch: Named, arabic: boolean): string {
   const short = SHORT_BLURB[ch.id];
-  if (short) return arabic ? short[1] : short[0];
+  if (short) return arabic ? localDigits(short[1]) : short[0];
   const o = OVERRIDES[ch.id];
-  return arabic ? (o?.blurbAr ?? ch.blurbAr) : (o?.blurb ?? ch.blurb);
+  // The Arabic wording carries its numbers ("٠:٣٠"): shown under the Numbers choice.
+  return arabic ? localDigits(o?.blurbAr ?? ch.blurbAr) : (o?.blurb ?? ch.blurb);
 }
 
 /** The challenge's name in the edition being played. */

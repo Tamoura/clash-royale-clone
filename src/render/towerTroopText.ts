@@ -6,6 +6,7 @@
  */
 import { TOWER_TROOPS, type TowerTroopId } from "../game/towers";
 import { ARABIC } from "../render3d/theme";
+import { localDigits } from "../ui/i18n";
 
 interface TroopWords {
   name?: string;
@@ -29,14 +30,14 @@ const OVERRIDES: Readonly<Partial<Record<TowerTroopId, TroopWords>>> = {
 export function towerTroopNameIn(id: TowerTroopId, arabic: boolean): string {
   const d = TOWER_TROOPS[id];
   const o = OVERRIDES[id];
-  return arabic ? (o?.ar ?? d.ar) : (o?.name ?? d.name);
+  return arabic ? localDigits(o?.ar ?? d.ar) : (o?.name ?? d.name);
 }
 
-/** The tower troop's blurb in an edition. */
+/** The tower troop's blurb in an edition (an Arabic one's numbers under the Numbers choice). */
 export function towerTroopBlurbIn(id: TowerTroopId, arabic: boolean): string {
   const d = TOWER_TROOPS[id];
   const o = OVERRIDES[id];
-  return arabic ? (o?.blurbAr ?? d.blurbAr) : (o?.blurb ?? d.blurb);
+  return arabic ? localDigits(o?.blurbAr ?? d.blurbAr) : (o?.blurb ?? d.blurb);
 }
 
 /** The tower troop's name in the edition being played. */
