@@ -72,7 +72,7 @@ export const CODE_WORD_AR_ALSO: Readonly<Record<string, CodeWord>> = {
 
 /** Bidi marks, zero-width joiners and the like: never part of what was typed. */
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
-/** Vowel marks, shadda, sukun, dagger alef, Quranic marks; and the stretching ـ. */
+/** Vowel marks, shadda, sukun and dagger alef; and the stretching ـ. */
 const MARKS = /[\u064B-\u065F\u0670\u0640]/g;
 /** An Arabic letter (base block, Persian letters, presentation forms). */
 const ARABIC_LETTER = /[\u0621-\u063A\u0641-\u064A\u0671-\u06D3\u06FA-\u06FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
