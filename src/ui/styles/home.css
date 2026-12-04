@@ -1637,6 +1637,10 @@
   font-size: var(--fs-md);
 }
 .v2-set-row--slider .v2-set-label { flex: 0 0 auto; width: 40%; }
+/* On a 320 px phone the label (40%), two gaps and the value leave the
+   slider about 80 px: it gives way instead of pushing "100%" off the sheet. */
+.v2-set-row--slider .v2-range { min-width: 64px; }
+.v2-set-row--slider .v2-set-value { flex: none; }
 .v2-set-label .ui-icon { width: 24px; height: 24px; }
 /* A switch's short line under its label: how to use it (Card tips). */
 .v2-set-words { display: flex; flex-direction: column; min-width: 0; }

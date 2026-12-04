@@ -144,3 +144,19 @@ describe("the Season over card is compact", () => {
     });
   }
 });
+
+describe("Settings on a 320 x 640 phone (round 8 look-over)", () => {
+  it("a volume row keeps its value on the sheet: the slider gives way, not the 100%", () => {
+    const row = decls(home, ".v2-set-row");
+    const label = decls(home, ".v2-set-row--slider .v2-set-label");
+    const range = decls(home, ".v2-set-row--slider .v2-range");
+    const value = { ...decls(home, ".v2-set-value"), ...decls(home, ".v2-set-row--slider .v2-set-value") };
+    expect(row.gap).toBe("var(--sp-3)"); // 12 px
+    expect(label.width).toBe("40%");
+    expect(value.flex).toBe("none");
+    // The row's inside at 320 px wide, measured: 320 less the sheet's and the row's side padding.
+    const inside = 264;
+    const need = 0.4 * inside + 2 * 12 + parseFloat(range["min-width"]) + parseFloat(value["min-width"]);
+    expect(need).toBeLessThanOrEqual(inside);
+  });
+});
