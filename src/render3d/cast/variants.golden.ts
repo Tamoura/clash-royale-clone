@@ -21,6 +21,8 @@ const GOLD = THEME.goldLight;
 const SAND = 0xe8d5a8;
 const CREAM = 0xf5f0e6;
 const STEEL = 0xc3ccd6;
+/** The lightning thrower's crest of hair. */
+const LIGHTNING = 0xffd84a;
 /** The duelist's darker helm. */
 const GUNMETAL = 0x6b7382;
 const BRONZE = 0xb8823a;
@@ -183,9 +185,11 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 1.0,
     props: ["Mage_Cape"],
     team: /Cape/,
-    paint: { "0,1": 0x2b2f3a, "1,1": 0x2b2f3a, "7,1": 0x1b1d24, "5,0": GOLD, "1,0": 0xfff3a0, "2,1": "team" },
+    // A lightning-yellow crest (it was pale cream): with the team band on every
+    // Golden head, the pale crest made him the archers' twin on the squint sheet.
+    paint: { "0,1": 0x2b2f3a, "1,1": 0x2b2f3a, "7,1": 0x1b1d24, "5,0": GOLD, "1,0": LIGHTNING, "2,1": "team" },
     extras: [
-      ...[-0.25, 0, 0.25].map((sx) => x("head", 0xfff3a0, () => cone(0.13, 0.5, sx, HEAD_TOP + 0.05, -0.3, -sx * 0.5, -0.9, 6))),
+      ...[-0.25, 0, 0.25].map((sx) => x("head", LIGHTNING, () => cone(0.13, 0.5, sx, HEAD_TOP + 0.05, -0.3, -sx * 0.5, -0.9, 6))),
       headband("team", 1.92, 2.23, 0.54),
       x("chest", GOLD, () => torus(0.42, 0.06, 0, 1.0, 0, Math.PI / 2, 16)),
       inHand(0x45e0ff, () => ball(0.14, 0, 0.2, 0, 1, 1, 1, 8)),
@@ -195,7 +199,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Walking_A",
     attack: "Spellcast_Shoot",
     strike: 0.45,
-    back: ["pale crest of hair swept back over a team headband", "a crackling orb in each hand", "gold sash"],
+    back: ["lightning-yellow crest of hair swept back over a team headband", "a crackling orb in each hand", "gold sash"],
   },
   "ice-wizard": {
     file: "mage",
