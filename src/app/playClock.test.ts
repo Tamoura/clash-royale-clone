@@ -4,7 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { memoryKV } from "../meta/kv";
-import { isProgressKey, saveKeyDef } from "../meta/saveKeys";
+import { addPlayer, readRoster, switchPlayer } from "../meta/players";
+import { fullGame, testStore } from "../meta/players.testkit";
+import { PER_PLAYER_DEVICE_KEYS, isProgressKey, saveKeyDef } from "../meta/saveKeys";
+import { GROWN_UPS_KEY } from "./grownUps";
 import { BREAK_GAP_MS, IDLE_MS, MAX_STEP_MS, PLAY_CLOCK_KEY, PlayClock, breakDue } from "./playClock";
 
 const MIN = 60_000;
@@ -134,5 +137,29 @@ describe("the play clock", () => {
   it("stays on this tablet: a device key, never in a save code", () => {
     expect(saveKeyDef(PLAY_CLOCK_KEY)?.cls).toBe("device");
     expect(isProgressKey(PLAY_CLOCK_KEY)).toBe(false);
+  });
+});
+
+describe("the play clock with several players on one tablet (S61)", () => {
+  it("is each player's own: a switch puts one child's play time aside and brings the other's back", () => {
+    expect(PER_PLAYER_DEVICE_KEYS).toContain(PLAY_CLOCK_KEY);
+    // The grown-ups' choice (the break minutes, friend games) stays the tablet's.
+    expect(PER_PLAYER_DEVICE_KEYS).not.toContain(GROWN_UPS_KEY);
+    const grownUps = JSON.stringify({ v: 1, online: true, emoteMute: false, breakMinutes: 20 });
+    const p1Clock = JSON.stringify({ v: 1, ms: 35 * MIN, at: START });
+    const s = testStore({ ...fullGame("A"), [PLAY_CLOCK_KEY]: p1Clock, [GROWN_UPS_KEY]: grownUps });
+    const added = addPlayer(s, 3, 0, START);
+    if (!added.ok) throw new Error(added.reason);
+    expect(switchPlayer(s, added.id, { gen: 0, now: START }).ok).toBe(true);
+    // The second child starts with no play counted, under the same grown-up setting.
+    expect(s.getItem(PLAY_CLOCK_KEY)).toBeNull();
+    expect(s.getItem(GROWN_UPS_KEY)).toBe(grownUps);
+    const p2Clock = JSON.stringify({ v: 1, ms: 5 * MIN, at: START + 5 * MIN });
+    s.setItem(PLAY_CLOCK_KEY, p2Clock);
+    expect(switchPlayer(s, "p1", { gen: readRoster(s)!.gen, now: START }).ok).toBe(true);
+    expect(s.getItem(PLAY_CLOCK_KEY)).toBe(p1Clock);
+    expect(s.getItem(GROWN_UPS_KEY)).toBe(grownUps);
+    expect(switchPlayer(s, added.id, { gen: readRoster(s)!.gen, now: START }).ok).toBe(true);
+    expect(s.getItem(PLAY_CLOCK_KEY)).toBe(p2Clock);
   });
 });

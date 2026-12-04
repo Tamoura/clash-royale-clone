@@ -274,7 +274,8 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-play-clock",
     cls: D,
     shape: "json",
-    note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere",
+    perPlayer: true,
+    note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere; each player's own, so a child who just picked up the tablet is not told to rest for a sibling's play (the grown-ups' minutes in cr-clone-grown-ups are the tablet's)",
   },
 ];
 
