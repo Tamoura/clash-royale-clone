@@ -69,7 +69,10 @@ export function fillRoomCode(box: HTMLElement, code: string, arabic: boolean = A
   };
   const say = part("span", "room-code__say");
   say.innerHTML = codeAnimalSvg(word, "room-code__animal");
-  say.append(part("bdi", "room-code__word", CODE_WORD_AR[word]), part("bdi", "room-code__num", codeDigits(rest, true)));
+  // The word and its number stay together; on a narrow phone they go under the picture.
+  const words = part("span", "room-code__words");
+  words.append(part("bdi", "room-code__word", CODE_WORD_AR[word]), part("bdi", "room-code__num", codeDigits(rest, true)));
+  say.append(words);
   box.replaceChildren(say, part("bdi", "room-code__latin", code));
   box.setAttribute("aria-label", `${CODE_WORD_AR[word]} ${codeDigits(rest, true)}، ${code}`);
 }

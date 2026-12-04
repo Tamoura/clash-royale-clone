@@ -69,6 +69,10 @@ describe("the room code on the Play a friend screen", () => {
     expect(say.innerHTML).toMatch(/<svg class="code-animal room-code__animal"/);
     expect(box.querySelector(".room-code__word")!.textContent).toBe("حوت");
     expect(box.querySelector(".room-code__num")!.textContent).toBe("٣١٥");
+    // The word and its number sit in one group, so a narrow phone wraps them together.
+    const words = say.querySelector(".room-code__words")!;
+    expect(words.querySelector(".room-code__word")!.textContent).toBe("حوت");
+    expect(words.querySelector(".room-code__num")!.textContent).toBe("٣١٥");
     expect(box.querySelector(".room-code__latin")!.textContent).toBe("WHALE315");
     expect(box.getAttribute("aria-label")).toBe("حوت ٣١٥، WHALE315");
   });
