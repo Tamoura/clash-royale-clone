@@ -18,7 +18,7 @@ const code = (cards: CardId[]): string => {
 describe("deck links", () => {
   it("are the game's own address with the code, under any base path", () => {
     const c = code(DECK8);
-    expect(deckLinkFor(c, "https://example.github.io", "/clash-royale-clone/")).toBe(`https://example.github.io/clash-royale-clone/?${DECK_PARAM}=${c}`);
+    expect(deckLinkFor(c, "https://example.github.io", "/banner-lanes-games/")).toBe(`https://example.github.io/banner-lanes-games/?${DECK_PARAM}=${c}`);
     expect(deckLinkFor(c, "http://192.168.1.20:5173", "/")).toBe(`http://192.168.1.20:5173/?deck=${c}`);
   });
 

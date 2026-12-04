@@ -26,9 +26,9 @@ import { ALIGN, BLOCKS, readQr, svgMatrix } from "./qrReader.testkit";
 
 const INVITES = [
   "http://192.168.1.20:5173/?join=LION498",
-  "https://example.github.io/clash-royale-clone/?join=DEER827",
-  "https://banner-lanes-relay.onrender.com/?join=CRAB123",
-  "https://example.github.io/clash-royale-clone/?deck=K7Q2-M9XA-3FB1",
+  "https://example.github.io/banner-lanes-games/?join=DEER827",
+  "https://banner-lanes-relay.example.net/?join=CRAB123",
+  "https://example.github.io/banner-lanes-games/?deck=K7Q2-M9XA-3FB1",
 ];
 
 describe("QR codes: known values from the standard", () => {
