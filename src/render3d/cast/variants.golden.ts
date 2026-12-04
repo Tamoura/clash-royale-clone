@@ -283,7 +283,10 @@ export const GOLDEN: Record<string, Variant> = {
       // A full head cover in deep teal (no hair shows) with a broad team headband, not a thin cord ring (that reads as a man's agal).
       ...headCover(DEEP_TEAL, "band", 0xffb52e),
       x("chest", PLUM, () => cyl(0.2, 0.2, 1.25, 0.3, 1.75, -0.32, 12, -0.75, -0.25)),
-      x("chest", GOLD, () => cyl(0.215, 0.215, 0.1, 0.3, 2.12, -0.65, 12, -0.75, -0.25)),
+      // A gold rim round the tube's mouth, on the tube's own axis and standing
+      // a little proud of the end, so from behind it rings the plum end all
+      // round (set off to one side, it showed as a gold crescent there).
+      x("chest", GOLD, () => cyl(0.225, 0.225, 0.12, 0.448, 2.175, -0.716, 12, -0.75, -0.25)),
     ],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",

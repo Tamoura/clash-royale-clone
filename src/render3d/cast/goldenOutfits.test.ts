@@ -168,6 +168,25 @@ describe("S02: the archers and the bow princess part in a squint", () => {
   });
 });
 
+describe("no crescent drawn on a Golden Age troop by accident", () => {
+  it("the firecracker's gold rim rings the mouth of her rocket tube on its own axis (off to one side it showed from behind as a gold crescent on the plum end)", () => {
+    const chest = (GOLDEN.firecracker.extras ?? []).filter((x) => x.bone === "chest");
+    const tube = vertices(chest.find((x) => x.color === 0x7a2a6a)!);
+    const rim = vertices(chest.find((x) => x.color === THEME.goldLight)!);
+    const centre = (vs: THREE.Vector3[]): THREE.Vector3 => new THREE.Box3().setFromPoints(vs).getCenter(new THREE.Vector3());
+    const c = centre(tube);
+    // The cylinder's two cap centres lie half its length (0.625) from its middle: they give its axis.
+    const caps = tube.filter((v) => Math.abs(v.distanceTo(c) - 0.625) < 1e-3);
+    const axis = caps[0].clone().sub(c).normalize();
+    const along = centre(rim).sub(c);
+    const t = along.dot(axis);
+    const off = along.clone().sub(axis.clone().multiplyScalar(t)).length();
+    expect(off).toBeLessThan(0.01);
+    // At the mouth: the rim reaches past the tube's end, so it closes the end all round.
+    expect(Math.abs(t) + 0.06).toBeGreaterThan(0.625);
+  });
+});
+
 describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
   const v = GOLDEN.executioner;
   const head = (v.extras ?? []).filter((x) => x.bone === "head");
