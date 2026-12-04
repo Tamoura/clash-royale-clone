@@ -21,7 +21,8 @@
  *
  * It mounts through Home's "battle-top" slot (registered before the New
  * cards sheet, which waits for it, as do the unlock moments and the
- * graphics note). Closing it any way (Got it, the close button, Escape, a
+ * graphics note; a toast made while it is up waits too, components.ts
+ * holdToasts, so the boot's messages never cover its foot). Closing it any way (Got it, the close button, Escape, a
  * tap outside, the warm-up) marks it seen; leaving Home under it (a friend's
  * invite link) takes it down unseen, so it comes back on the next Home.
  */
@@ -44,7 +45,7 @@ import { isOwnedDeck, ownedSet } from "../meta/progress";
 import { cardNameIn } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { makeCardCanvas } from "./cardFrame";
-import { button, trapOrder } from "./components";
+import { button, holdToasts, trapOrder } from "./components";
 import { festiveBody, festiveTitle, FESTIVE_WORDS, markGreetingSeen, type FestiveGreeting } from "./festiveSheet";
 import { festiveGreetingNow, wearEidCrest } from "./festiveWire";
 import { giftArt } from "./giftLook";
@@ -627,7 +628,11 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         return;
       }
       if (busy || other) return; // the next visit to Home has it
+      // Messages that arrive while it is up (the boot's "Ready to play
+      // offline!", a new season) wait and show once it is down.
+      let release: (() => void) | null = null;
       const sheet: HomeSheet = buildHomeSheet(deps, plan, () => {
+        release?.();
         if (open === sheet) open = null;
         rested = true;
         if (plan.kind === "news") markNewsSeen(store, plan.news.id);
@@ -635,6 +640,13 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         noteVisit(store, today);
       });
       open = sheet;
+      release = holdToasts();
+      // Taken down unseen (Home left under it): the messages show now.
+      const takeDown = sheet.dispose;
+      sheet.dispose = () => {
+        takeDown();
+        release?.();
+      };
       document.body.appendChild(sheet.root);
     }
     // Home is left under it (an invite link, a battle started elsewhere):

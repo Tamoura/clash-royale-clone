@@ -244,6 +244,52 @@ describe("What's new", () => {
     expect(sheet()).not.toBeNull();
   });
 
+  it("the boot's messages wait under it and show once it closes, in both editions", async () => {
+    for (const ed of ["normal", "arabic"]) {
+      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed });
+      const { toast, toastsWaiting } = await import("./components");
+      visit();
+      const s = sheet()!;
+      expect(s, ed).not.toBeNull();
+      // "Ready to play offline!" and the new season arrive while the sheet is up.
+      const offline = toast(ed === "arabic" ? "اللعبة جاهزة للعب بلا إنترنت!" : "Ready to play offline!", "success", 4000);
+      const season = toast(ed === "arabic" ? "بدأ موسم ديسمبر ٢٠٢٦!" : "December 2026 season starts!", "success", 6000);
+      expect(doc.querySelectorAll(".ui-toast"), ed).toHaveLength(0);
+      expect(offline.isConnected).toBe(false);
+      expect(toastsWaiting()).toBe(2);
+      // Time passes under the sheet: they are still to come, not used up.
+      vi.advanceTimersByTime(10_000);
+      expect(toastsWaiting()).toBe(2);
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(sheet()).toBeNull();
+      expect(doc.querySelectorAll(".ui-toast").map((t) => t.textContent), ed).toEqual([offline.textContent, season.textContent]);
+      expect(toastsWaiting()).toBe(0);
+      // Each stays its whole time from when it shows.
+      vi.advanceTimersByTime(3999);
+      expect(offline.classList.contains("is-leaving")).toBe(false);
+      vi.advanceTimersByTime(2400);
+      expect(offline.isConnected).toBe(false);
+      expect(season.isConnected).toBe(true);
+      vi.advanceTimersByTime(1000);
+      expect(season.isConnected).toBe(false);
+      // With no sheet up, a message shows at once.
+      expect(toast("Saved").isConnected).toBe(true);
+    }
+  });
+
+  it("taken down unseen (Home left under it), the waiting messages show then", async () => {
+    const { visit } = await boot(PLAYED);
+    const { toast, toastsWaiting } = await import("./components");
+    const cleanup = visit();
+    const note = toast("Save loaded! Welcome back.", "success", 4000);
+    expect(note.isConnected).toBe(false);
+    cleanup();
+    await Promise.resolve();
+    expect(sheet()).toBeNull();
+    expect(note.isConnected).toBe(true);
+    expect(toastsWaiting()).toBe(0);
+  });
+
   it("waits while the first-gift pointer or another sheet has the child", async () => {
     const { visit, setBusy } = await boot(PLAYED);
     setBusy(true);
