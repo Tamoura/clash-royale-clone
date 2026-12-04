@@ -300,7 +300,7 @@
 }
 /* After Create a game (S21): the code very large, and beside it on a
    tablet (under it on a phone) the QR code of the invite link. The QR is
-   dark on white with its own quiet zone, at least 168 px wide, so a phone
+   dark on white with its own quiet zone, at least 176 px wide, so a phone
    held over the tablet reads it. */
 .lobby-invite__body {
   display: flex;
@@ -330,7 +330,7 @@
   display: none;
 }
 .lobby-qr__art {
-  width: clamp(168px, 48vw, 240px);
+  width: clamp(176px, 52vw, 260px);
   line-height: 0;
   border-radius: var(--r-md);
   overflow: hidden;
@@ -523,6 +523,16 @@
 }
 .lobby-status__actions .ui-btn {
   flex: 1 1 140px;
+}
+/* The waking server's buttons: one a row, full width (S22). */
+.lobby-status__actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lobby-status__actions--stack .ui-btn {
+  flex: none;
+  width: 100%;
+  white-space: normal;
 }
 /* "Let them in" and "Not now": two columns of the same width and height. */
 .lobby-status__actions--answer {

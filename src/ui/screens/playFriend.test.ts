@@ -114,9 +114,9 @@ describe("after Create a game: the code very large, with a QR code", () => {
     expect(lobby).toMatch(/qrSvg\(inviteLink\(waitingCode\)/);
   });
 
-  it("the QR is at least 168 px wide and keeps its white quiet zone (online.css)", () => {
+  it("the QR is at least 176 px wide and keeps its white quiet zone (online.css)", () => {
     const css = src("src/ui/styles/online.css");
-    expect(css).toMatch(/\.lobby-qr__art \{[^}]*width: clamp\(168px, 48vw, 240px\);/);
+    expect(css).toMatch(/\.lobby-qr__art \{[^}]*width: clamp\(176px, 52vw, 260px\);/);
     expect(css).toMatch(/\.lobby-code\.lobby-code--big \{[^}]*font-size: min\(calc\(clamp\(44px, 13vw, 72px\) \* var\(--text-scale-display\)\), 15vw\);/);
   });
 });

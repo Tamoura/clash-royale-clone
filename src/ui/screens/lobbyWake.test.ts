@@ -232,6 +232,7 @@ describe("a try that never reaches the server, while it wakes", () => {
     expect(s.stepsShown()).toBe(false);
     expect(s.panelHidden()).toBe(true);
     expect(s.buttons()).toEqual(["Play the bot while you wait", "Cancel"]);
+    expect(s.root.querySelector(".lobby-status__actions")!.classList.contains("lobby-status__actions--stack")).toBe(true);
     // Tries at 0, 2, 5, 10, 18, 30, 45, 60 and 75 seconds, then a calm stop.
     expect(s.relay.connects).toHaveLength(1);
     const at: number[] = [0];

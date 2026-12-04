@@ -816,6 +816,8 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (statusActions.dataset.key !== key) {
       statusActions.dataset.key = key;
       statusActions.classList.toggle("lobby-status__actions--answer", !!asked && !found);
+      // While the server wakes: one button a row, the long "Play the bot while you wait" on one line.
+      statusActions.classList.toggle("lobby-status__actions--stack", !!wake && !failed && !problem);
       const btns: HTMLButtonElement[] = [];
       if (asked && !found) {
         const s = session;

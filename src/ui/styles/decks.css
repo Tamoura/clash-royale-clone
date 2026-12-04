@@ -332,7 +332,7 @@
 .dq-paste.ui-btn { flex: none; min-height: 52px; }
 /* The deck's QR code (S21): a link to the game with this deck, for the
    other tablet's camera. Dark on white with its own quiet zone, at least
-   168 px wide so a phone held over the tablet reads it. */
+   176 px wide so a phone held over the tablet reads it. */
 .dq-qr {
   display: flex;
   flex-direction: column;
@@ -341,7 +341,7 @@
   margin: 0;
 }
 .dq-qr__art {
-  width: clamp(168px, 46vw, 220px);
+  width: clamp(176px, 52vw, 240px);
   line-height: 0;
   border-radius: var(--r-md);
   overflow: hidden;
