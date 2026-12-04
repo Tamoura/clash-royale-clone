@@ -30,6 +30,7 @@ import {
   type TrackId,
 } from "./music";
 import { PHASE_SOUNDS, type PhaseSoundId } from "./phaseSounds";
+import type { EmoteArt } from "../ui/emoteArt";
 
 export type { Intensity, MusicId } from "./music";
 
@@ -38,6 +39,15 @@ export type { Intensity, MusicId } from "./music";
  * 2 = overtime), in milliseconds per battle-track step.
  */
 export const MUSIC_STEP_MS: readonly number[] = TRACKS.battle.stepSec.map((s) => Math.round(s * 1000));
+
+/**
+ * The emotes' notes (S08): root, third, fifth and octave. Classic on C
+ * (C5 E5 G5 C6), the Golden Age on D (D5 F#5 A5 D6, as its other jingles).
+ */
+export const EMOTE_NOTES = {
+  classic: [523, 659, 784, 1047],
+  arabic: [587, 740, 880, 1175],
+} as const;
 
 /** Deploy thump frequency: pricier cards land deeper. */
 export function deployPitch(cost: number): number {
@@ -1583,9 +1593,70 @@ export class SoundEngine {
     this.tone(660, 0.1, { type: "sine", slideTo: 330, vol: 0.06, delay: 0.06 });
   }
 
-  /** Bubbly pop for emotes. */
-  emotePop(): void {
-    this.tone(700, 0.1, { type: "sine", slideTo: 1200, vol: 0.18 });
+  /**
+   * An emote's own tiny sound (S08), soft and short (under half a second),
+   * sine and triangle with a breath of noise, in the edition's notes (the
+   * Golden Age's on D, Classic's on C). With no picture named: the old
+   * bubbly pop. The send gap (net/session.ts EMOTE_GAP_MS) already keeps
+   * them apart online.
+   */
+  emotePop(art?: EmoteArt): void {
+    const arabic = this.edition === "arabic";
+    const [n1, n3, n5, n8] = arabic ? EMOTE_NOTES.arabic : EMOTE_NOTES.classic;
+    const soft = (f: number, sec: number, vol: number, delay = 0, type: OscillatorType = "triangle", slideTo?: number): void =>
+      this.tone(f, sec, { type, vol, delay, slideTo, attack: 0.012 });
+    switch (art) {
+      case "wave": // "hi, hi": two little rising blips
+        soft(n3, 0.08, 0.11, 0, "sine", n5);
+        soft(n5, 0.12, 0.1, 0.11, "sine", n8);
+        break;
+      case "thumbs": // a warm tok, then a bright note
+        soft(n1, 0.06, 0.09);
+        soft(n5, 0.16, 0.085, 0.07);
+        break;
+      case "wow": // three twinkles going up, and a shimmer
+        [n5, n8, n8 * 1.25].forEach((f, i) => soft(f * 1.5, 0.08, 0.055, i * 0.06));
+        this.noise(0.25, { vol: 0.022, type: "highpass", filterFreq: 6500, delay: 0.04, attack: 0.05 });
+        break;
+      case "heart": // a soft, warm "aww" of two notes
+        soft(n1, 0.2, 0.09, 0, "sine");
+        soft(n3, 0.26, 0.09, 0.16, "sine");
+        break;
+      case "cheer": // a flag's flutter and a little "ta-da" (with riq jingles in the Golden Age)
+        this.noise(0.16, { vol: 0.03, type: "bandpass", filterFreq: 1200, sweepTo: 2200, q: 1.2 });
+        soft(n5, 0.06, 0.075, 0.05);
+        soft(n8, 0.22, 0.075, 0.14);
+        if (arabic) this.noise(0.12, { vol: 0.02, type: "bandpass", filterFreq: 8500, q: 2.5, delay: 0.14 });
+        break;
+      case "crown": // a small bell
+        soft(n8, 0.32, 0.08);
+        soft(n8 * 2, 0.22, 0.03, 0.005, "sine");
+        break;
+      case "clap": // two soft claps
+        for (const d of [0, 0.13]) {
+          this.noise(0.03, { vol: 0.08, type: "bandpass", filterFreq: 1400, q: 0.9, delay: d });
+          this.noise(0.05, { vol: 0.055, type: "bandpass", filterFreq: 1900, q: 1.1, delay: d + 0.012 });
+        }
+        break;
+      case "kite": // a breeze lifting it up
+        this.noise(0.3, { vol: 0.04, type: "bandpass", filterFreq: 500, sweepTo: 2400, q: 1.2, attack: 0.08 });
+        soft(n3, 0.22, 0.06, 0.06, "sine", n5);
+        break;
+      case "rosette": // one round "ding"
+        soft(n8, 0.36, 0.08);
+        soft(n5 * 2, 0.24, 0.03, 0.02, "sine");
+        break;
+      case "sun": // a warm note rising, then a bright one
+        soft(n1, 0.28, 0.08, 0, "sine", n5);
+        soft(n8, 0.24, 0.05, 0.14);
+        break;
+      case "handshake": // pat, pat
+        soft(n1 * 0.75, 0.05, 0.1);
+        soft(n1, 0.06, 0.1, 0.1);
+        break;
+      default:
+        this.tone(700, 0.1, { type: "sine", slideTo: 1200, vol: 0.18 });
+    }
   }
 
   // ---- UI and reward one-shots (called by screens with optional chaining) ----
