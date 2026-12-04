@@ -256,6 +256,13 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     shape: "json",
     note: "the games of the players not playing now (meta/players.ts): never in a save code, which carries only the player who made it",
   },
+  {
+    key: "cr-clone-player-picked",
+    cls: D,
+    shape: "text",
+    session: true,
+    note: "Who is playing? was answered in this session: a reload does not ask again (ui/screens/players.ts)",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

@@ -166,6 +166,7 @@ import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 import { openFriendLobby } from "./ui/screens/lobby";
 import { openStudio } from "./ui/screens/studio";
+import { openWhoIsPlaying, registerPlayers, whoIsPlayingDue } from "./ui/screens/players";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
 import {
   MATCH_CLOCK,
@@ -1191,6 +1192,8 @@ if (import.meta.env.DEV) stageFestive(parseStaged(new URLSearchParams(location.s
 registerFestive(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
+// Players on one tablet (S61): "Who is playing?" again after a long time away.
+registerPlayers(ctx);
 
 // The battle menu (Resume, Sound, Forfeit) is the HUD's own top-bar button.
 
@@ -1293,14 +1296,27 @@ installAutoDifficulty(() => meta.profile.trophies);
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
-// A first-time player (edition picked) learns in the guided battle first.
-if (EDITION_CHOSEN && !tutorialDone()) {
-  startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+/** The first screen: the guided battle for a first-time player, else Home (and a friend's invite). */
+function firstScreen(settle: boolean): void {
+  // A first-time player (edition picked) learns in the guided battle first.
+  if (EDITION_CHOSEN && !tutorialDone()) {
+    startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+  } else {
+    openHome();
+    // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
+    if (settle) void settleLeftMatch();
+    handleJoinLink(ctx); // ?join=CODE invite links open the lobby and join
+  }
+}
+// Players on one tablet (S61): with two or more, "Who is playing?" comes
+// first, once a session, before the guided battle, Home or an invite. A
+// battle left mid-way is counted for the player who left it, before any
+// switch. With one player the game opens straight to Home, as before.
+if (EDITION_CHOSEN && whoIsPlayingDue()) {
+  const settled = tutorialDone() ? settleLeftMatch() : Promise.resolve();
+  openWhoIsPlaying(ctx, { launch: true, before: () => settled, onStay: () => firstScreen(false) });
 } else {
-  openHome();
-  // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
-  void settleLeftMatch();
-  handleJoinLink(ctx); // ?join=CODE invite links open the lobby and join
+  firstScreen(true);
 }
 
 // ---- Emotes ------------------------------------------------------------

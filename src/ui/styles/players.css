@@ -1,0 +1,253 @@
+/* Players on one tablet (S61, src/ui/screens/players.ts): "Who is playing?",
+   the new player's badge picker, removing a player, and the Me tab's card.
+   Logical properties throughout, so the Golden Age mirrors it. Badges are
+   big (96 px on a phone) so a young child finds theirs at a glance. */
+
+.wp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(var(--sp-3), env(safe-area-inset-top, 0px)) var(--sp-3) max(var(--sp-3), env(safe-area-inset-bottom, 0px));
+  background: var(--scrim, rgba(4, 8, 18, 0.66));
+  animation: wp-fade var(--dur-med, 200ms) var(--ease-out, ease-out) both;
+}
+/* At the start of a visit nothing shows behind it: the game's own sky. */
+.wp-backdrop.is-launch {
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--cr-sky, #76aede) 55%, transparent), transparent 70%),
+    var(--cr-bg, #1b2433);
+}
+
+.wp-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 3px solid var(--cr-gold-border, #e8b84b);
+  border-radius: var(--r-lg, 18px);
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent, #ffd23f) 18%, transparent), transparent 70%),
+    var(--surface-1, #14203a);
+  color: var(--on-surface, #fff);
+  font-family: var(--cr-font, inherit);
+  box-shadow: var(--elev-3, 0 12px 32px rgba(0, 0, 0, 0.5));
+  animation: wp-rise var(--dur-slow, 320ms) var(--ease-out, ease-out) both;
+}
+.wp-sheet * { box-sizing: border-box; }
+.wp-sheet.is-busy { pointer-events: none; opacity: 0.85; }
+
+.wp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block-end: var(--sp-2);
+}
+.wp-title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-xl, 26px);
+  font-weight: 400;
+  line-height: var(--lh-xl, 1.15);
+  text-align: center;
+  color: var(--cr-text-gold, #ffd23f);
+  text-shadow: var(--cr-outline, 0 2px 0 #1a1030);
+}
+.wp-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--on-surface, #fff);
+  cursor: pointer;
+}
+.wp-x .ui-icon { width: 26px; height: 26px; }
+
+.wp-lead {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md, 16px);
+  line-height: var(--lh-md, 1.3);
+  text-align: center;
+}
+.wp-fine {
+  margin: var(--sp-2) 0;
+  font-size: var(--fs-sm, 14px);
+  line-height: var(--lh-sm, 1.35);
+  color: var(--on-surface-dim, #c9d3e6);
+  text-align: center;
+}
+
+/* The players: two to a row, each a big badge with its trophies under it. */
+.wp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.wp-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 156px;
+  padding: var(--sp-2) 6px;
+  border: 0;
+  border-radius: var(--r-lg, 18px);
+  background: color-mix(in srgb, var(--surface-2, #1d2a47) 92%, transparent);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12), 0 4px 0 rgba(0, 0, 0, 0.35);
+  color: var(--on-surface, #fff);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-fast, 120ms) var(--ease-out, ease-out);
+}
+.wp-player:active { transform: translateY(2px) scale(0.98); }
+.wp-player:focus-visible,
+.wp-badge:focus-visible { outline: 3px solid var(--accent, #ffd23f); outline-offset: 2px; }
+.wp-player.is-active { box-shadow: inset 0 0 0 3px var(--cr-gold, #f6c14e), 0 4px 0 rgba(0, 0, 0, 0.35); }
+.wp-art { display: block; line-height: 0; }
+.wp-crest { display: block; width: 96px; height: 96px; }
+.wp-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fs-md, 16px);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: var(--cr-outline, 0 2px 0 #1a1030);
+}
+.wp-trophies {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: var(--fs-sm, 14px);
+}
+.wp-trophies .wp-ic,
+.wp-trophies .ui-icon { width: 18px; height: 18px; }
+.wp-trophies b { font-weight: 400; }
+.wp-add { color: var(--on-surface-dim, #c9d3e6); background: rgba(0, 0, 0, 0.2); }
+.wp-plus { display: block; width: 72px; height: 72px; margin: 12px 0 6px; }
+
+/* The badge picker: up to seven, four to a row. */
+.wp-badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+  justify-items: center;
+  margin-block: var(--sp-2);
+}
+.wp-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 84px;
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wp-badge > .wp-art,
+.wp-badge .wp-crest { width: 100%; height: 100%; }
+.wp-badge[aria-checked="true"] { box-shadow: 0 0 0 4px var(--cr-gold, #f6c14e); }
+.wp-tick {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3ee07a;
+  box-shadow: 0 0 0 2px #1a1030;
+}
+.wp-tick .ui-icon { width: 18px; height: 18px; }
+.wp-badge[aria-checked="true"] .wp-tick { display: grid; }
+.wp-go { display: flex; width: 100%; margin-block-start: var(--sp-2); }
+
+/* Removing a player (for grown-ups). */
+.wp-grownup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm, 14px);
+  color: var(--on-surface-dim, #c9d3e6);
+}
+.wp-grownup .wp-ic,
+.wp-grownup .ui-icon { width: 20px; height: 20px; }
+.wp-who { display: flex; justify-content: center; margin-block-end: var(--sp-2); }
+.wp-crest--big { width: 112px; height: 112px; }
+.wp-copy,
+.wp-remove-yes { display: flex; width: 100%; margin-block-start: var(--sp-2); }
+.wp-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.wp-hold .ui-btn__label { position: relative; }
+.wp-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.28);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+[dir="rtl"] .wp-hold-fill { transform-origin: right center; }
+
+/* The Me tab's card. */
+.wp-card-row { display: flex; align-items: center; gap: var(--sp-3); }
+.wp-me { display: flex; align-items: center; gap: var(--sp-2); }
+.wp-crest--me { width: 64px; height: 64px; }
+.wp-me-label { font-size: var(--fs-md, 16px); }
+.wp-card-lead {
+  margin: 0;
+  font-size: var(--fs-sm, 14px);
+  line-height: var(--lh-sm, 1.35);
+  color: var(--on-surface-dim, #c9d3e6);
+}
+.wp-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-block-start: var(--sp-2);
+}
+.wp-card-actions .wp-switch,
+.wp-card-actions .wp-add-btn:only-child { flex: 1 1 100%; }
+.wp-card-actions .ui-btn { min-height: 44px; }
+
+/* Small phones: the four players still fit without scrolling. */
+@media (max-width: 360px), (max-height: 660px) {
+  .wp-sheet { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
+  .wp-player { min-height: 128px; gap: 4px; }
+  .wp-crest { width: 80px; height: 80px; }
+  .wp-plus { width: 60px; height: 60px; margin: 8px 0 4px; }
+  .wp-grid { gap: var(--sp-2); }
+}
+
+@keyframes wp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes wp-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.wp-backdrop.v2-calm,
+.wp-backdrop.v2-calm .wp-sheet,
+:root[data-reduce-motion] .wp-backdrop,
+:root[data-reduce-motion] .wp-sheet { animation: none; }
+.wp-backdrop.v2-calm .wp-player { transition: none; }

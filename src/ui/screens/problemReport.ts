@@ -14,6 +14,7 @@
  */
 import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { problemLog, problemReport, type Problem, type ProblemLog, type ReportHeader, type ReportWords } from "../../app/problemLog";
+import { playerCount } from "../../meta/players";
 import { ARABIC } from "../../render3d/theme";
 import { button, toast } from "../components";
 import { fmtNum, formatDate, tr } from "../i18n";
@@ -37,6 +38,7 @@ export function reportWords(): ReportWords {
         `${n} ${n === 1 ? "problem" : "problems"}, newest first. Kept on this device only.`,
         `عدد المشكلات: ${fmtNum(n)}، الأحدث أولًا. محفوظة على هذا الجهاز فقط.`,
       ),
+    players: (n) => tr(`Players on this tablet: ${n}`, `عدد اللاعبين في هذا الجهاز: ${fmtNum(n)}`),
   };
 }
 
@@ -56,7 +58,13 @@ export function deviceHeader(log: ProblemLog = problemLog, now = Date.now()): Re
   } catch {
     // no window size
   }
-  return { build: log.buildId, browser, screen, quality: ctx.quality, edition: ctx.edition, now };
+  let players = 1;
+  try {
+    players = playerCount(typeof localStorage === "undefined" ? null : localStorage);
+  } catch {
+    // storage blocked: one player, as far as this tablet can tell
+  }
+  return { build: log.buildId, browser, screen, quality: ctx.quality, edition: ctx.edition, players, now };
 }
 
 /** The whole text Copy puts on the clipboard. */

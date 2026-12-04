@@ -19,6 +19,7 @@ import { seasonName } from "./pass";
 import { openSettings } from "./settings";
 import { startTutorial } from "../tutorialOverlay";
 import { wardrobeEntry } from "./wardrobe";
+import { playersCard } from "./players";
 
 // ---- Losses: wins already live in the achievement counters ------------------
 
@@ -209,6 +210,8 @@ export function buildProfileTab(
   // On a tablet: you (name, crest, record) beside the achievements.
   const { a, b } = splitColumns(host, "profile");
   a.appendChild(playerCard(ctx));
+  // Players on one tablet (S61): who is playing, switch, add, remove.
+  a.appendChild(playersCard(ctx, rerender));
   // The Tower wardrobe (S36): self-contained in wardrobe.ts.
   a.appendChild(wardrobeEntry(ctx));
   b.appendChild(achievementsBoard(ctx, rerender));

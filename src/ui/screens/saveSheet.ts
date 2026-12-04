@@ -21,6 +21,7 @@
  */
 import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { ARENAS } from "../../meta/arenas";
+import { playerCount } from "../../meta/players";
 import {
   CODE_MAX_CHARS,
   applySave,
@@ -604,6 +605,15 @@ export function replacedCopyWarning(kept: SaveBackup, here: SaveSummary): string
     : tr(`Your Undo copy (${fmtNum(n)} ${en}) will be replaced.`, `ستُستبدل نسخة التراجع (الكؤوس: ${fmtNum(n)}).`);
 }
 
+/**
+ * With two players or more on this tablet (S61, meta/players.ts): a load or
+ * an undo changes only the game of the player playing now. Empty otherwise.
+ */
+export function otherPlayersLine(store: SaveStore | null): string {
+  if (playerCount(store) < 2) return "";
+  return ` ${tr("Only this player's game changes.", "تتغيّر لعبة هذا اللاعب فقط.")}`;
+}
+
 /** Ask, then load `data` onto this tablet and reload. */
 export async function openLoadConfirm(data: SaveData, deps: SaveSheetDeps = {}): Promise<boolean> {
   const r = resolve(deps);
@@ -618,10 +628,11 @@ export async function openLoadConfirm(data: SaveData, deps: SaveSheetDeps = {}):
   if (lost) warns.push(lost);
   const yes = await confirmSheet({
     title: tr("Load this save?", "تحميل هذا الحفظ؟"),
-    body: tr(
-      "This save will take the place of the progress on this tablet. We keep a copy, so you can undo it.",
-      "سيحلّ هذا الحفظ محلّ التقدّم في هذا الجهاز. سنحتفظ بنسخة، فيمكنك التراجع.",
-    ),
+    body:
+      tr(
+        "This save will take the place of the progress on this tablet. We keep a copy, so you can undo it.",
+        "سيحلّ هذا الحفظ محلّ التقدّم في هذا الجهاز. سنحتفظ بنسخة، فيمكنك التراجع.",
+      ) + otherPlayersLine(r.store),
     load,
     here,
     loadHead: tr("This save", "هذا الحفظ"),
@@ -680,8 +691,10 @@ export async function openUndo(deps: SaveSheetDeps = {}): Promise<boolean> {
   }
   const back = summarize(slot.data);
   const here = hereNow(r.store);
+  const words = undoWords(slot.kind);
   const yes = await confirmSheet({
-    ...undoWords(slot.kind),
+    ...words,
+    body: words.body + otherPlayersLine(r.store),
     load: back,
     here,
     hereHead: tr("This tablet now", "هذا الجهاز الآن"),
