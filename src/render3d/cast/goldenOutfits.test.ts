@@ -72,12 +72,13 @@ describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
   const v = GOLDEN.executioner;
   const head = (v.extras ?? []).filter((x) => x.bone === "head");
 
-  it("is a wound turban: rolls round a crown, in the hood's dark cloth", () => {
+  it("is a wound turban: rolls round a crown, in the hood's dark cloth, with the team band in the middle", () => {
     const rolls = head.map((x) => x.geo()).filter((g): g is THREE.TorusGeometry => g instanceof THREE.TorusGeometry);
     expect(rolls.length).toBeGreaterThanOrEqual(2);
     for (const r of rolls) expect(r.parameters.tube).toBeGreaterThanOrEqual(0.1); // fat cloth rolls, never a thin cord
     expect(head.some((x) => x.geo() instanceof THREE.SphereGeometry)).toBe(true); // the crown
     expect(head.some((x) => x.color === 0x3a2f2a)).toBe(true);
+    expect(head.some((x) => x.color === "team" && x.cloth)).toBe(true);
   });
 
   it("has no head cloth hanging down the neck and no cord ring (it no longer reads as today's Gulf head cloth and cord)", () => {

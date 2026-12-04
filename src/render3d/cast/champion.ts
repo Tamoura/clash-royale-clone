@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import type { ChampionDef, Headgear, WeaponKind } from "../../game/customcard";
 import { THEME } from "../theme";
-import { ball, box, crown, cyl, inHand, scimitar, teamFront, turban, turbanHelmet, x, HEAD_TOP } from "./props";
+import { ball, box, crown, cyl, headband, inHand, scimitar, teamFront, turban, turbanHelmet, x, HEAD_TOP } from "./props";
 import { inTeamFamily, teamHues, TEAM_HUE_SPREAD } from "./rules";
 import type { Edition, Extra, FileId, Swatch, Variant } from "./types";
 
@@ -82,20 +82,27 @@ function weaponProps(w: WeaponKind, edition: Edition): { props: string[]; extras
 
 function headgearExtras(g: Headgear, body: number, trim: number, edition: Edition): Extra[] {
   const gold = THEME.goldLight;
+  // The Golden Age wears its side in the top third (TOP-THIRD RULE, rules.ts):
+  // the turbans' middle roll, the helmet's wrap, a plain band round a hood or hat.
+  const golden = edition === "golden";
+  const band = golden ? "team" : trim;
   switch (g) {
     case "crown":
-      return edition === "golden" ? [...turban(0xf5f0e6, trim, HEAD_TOP - 0.2), ...crown(gold, 0.42, HEAD_TOP + 0.02)] : crown(gold, 0.42);
+      return golden ? [...turban(0xf5f0e6, band, HEAD_TOP - 0.2), ...crown(gold, 0.42, HEAD_TOP + 0.02)] : crown(gold, 0.42);
     case "turban":
-      return turban(body, trim, HEAD_TOP - 0.18, 0.5, gold);
+      return turban(body, band, HEAD_TOP - 0.18, 0.5, gold);
     case "helmet":
-      return edition === "golden" ? turbanHelmet(0xc3ccd6, body, gold) : [x("head", trim, () => ball(0.12, 0, HEAD_TOP + 0.2, -0.05, 1, 2, 1.6, 10))];
+      return golden ? turbanHelmet(0xc3ccd6, "team", gold) : [x("head", trim, () => ball(0.12, 0, HEAD_TOP + 0.2, -0.05, 1, 2, 1.6, 10))];
+    case "hood":
+      return golden ? [headband("team", 1.84, 2.15, 0.52)] : [];
     case "horns":
       return [
         x("head", 0xf2ead8, () => new THREE.ConeGeometry(0.12, 0.55, 8).rotateZ(-0.9).translate(0.6, HEAD_TOP - 0.02, 0)),
         x("head", 0xf2ead8, () => new THREE.ConeGeometry(0.12, 0.55, 8).rotateZ(0.9).translate(-0.6, HEAD_TOP - 0.02, 0)),
+        ...(golden ? [headband("team", 1.88, 2.19, 0.57)] : []),
       ];
     case "none":
-      return edition === "golden" ? turban(body, trim, HEAD_TOP - 0.18, 0.5) : [];
+      return golden ? turban(body, band, HEAD_TOP - 0.18, 0.5) : [];
     default:
       return [];
   }

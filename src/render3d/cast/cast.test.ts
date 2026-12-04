@@ -10,7 +10,7 @@ import { championVariant, signatureSafe } from "./champion";
 import { makeUnit } from "./unit";
 import { materialSee } from "../seeThroughShader";
 import { EXTRA_MAX_LIGHTNESS, HEAD_SCALE, extraColor, gradeHsl, type Baked } from "./bake";
-import { SKULL_R, SKULL_Y, drape, skullHood } from "./props";
+import { SKULL_R, SKULL_Y, TOP_THIRD, drape, skullHood, tabard } from "./props";
 import { isSwarmCard } from "../swarmFx";
 import { CARDS, type CardId } from "../../game/cards";
 import { mountColors } from "./mounts";
@@ -403,9 +403,10 @@ describe("cast units", () => {
  * from the battle camera, front or back: the camera looks down 49 degrees
  * and the unit leans 14 degrees toward it, so its body sees the camera 35
  * degrees above the horizon. Only the half of the body facing the camera
- * counts (a cape behind a unit seen from the front does not).
+ * counts (a cape behind a unit seen from the front does not). With `minY`,
+ * only cloth at or above that height (rest pose) counts.
  */
-function teamArea(v: Variant, from: "front" | "back"): number {
+function teamArea(v: Variant, from: "front" | "back", minY = -Infinity): number {
   const e = ((49 - LEAN_DEG) * Math.PI) / 180;
   const toCam = new THREE.Vector3(0, Math.sin(e), Math.cos(e) * (from === "front" ? 1 : -1));
   const a = new THREE.Vector3();
@@ -425,6 +426,7 @@ function teamArea(v: Variant, from: "front" | "back"): number {
       b.fromBufferAttribute(pos, at(1));
       c.fromBufferAttribute(pos, at(2));
       if ((a.z + b.z + c.z) / 3 * (from === "front" ? 1 : -1) <= 0.05) continue;
+      if ((a.y + b.y + c.y) / 3 < minY) continue;
       n.subVectors(b, a).cross(c.clone().sub(a));
       const facing = n.dot(toCam) / 2;
       if (facing > 0) area += facing;
@@ -469,6 +471,39 @@ describe("cast side reads from the body", () => {
       for (const [id, v] of Object.entries(roster)) {
         if (wearsTeamCape(v)) continue;
         expect(teamArea(v, "back"), `${ed}:${id}`).toBeGreaterThan(0.12);
+      }
+    }
+  });
+
+  it("Golden Age: every troop wears one larger piece of team cloth in the top third of its body, front and back", () => {
+    // TOP-THIRD RULE (S02): the battle camera sees mostly heads, and the waist
+    // tabard read as a thin line on the pale courts. The piece (a turban band,
+    // a helmet wrap, a plain headband, a head cover's band) must outsize the
+    // waist tabard seen from the front.
+    const waist = teamArea({ extras: tabard() } as unknown as Variant, "front");
+    expect(waist).toBeGreaterThan(0.25);
+    const troops: [string, Variant][] = [
+      ...Object.entries(GOLDEN).filter(([id]) => id in CARDS),
+      ...championLooks("golden").map((v, i): [string, Variant] => [`champion#${i}`, v]),
+    ];
+    expect(troops.length).toBeGreaterThanOrEqual(21 + 18);
+    for (const [id, v] of troops) {
+      expect(teamArea(v, "front", TOP_THIRD), `golden:${id} front`).toBeGreaterThan(waist);
+      expect(teamArea(v, "back", TOP_THIRD), `golden:${id} back`).toBeGreaterThan(waist);
+    }
+  });
+
+  it("Golden Age: no troop wears a thin cord ring round its head (it reads as today's head cloth and cord)", () => {
+    for (const [id, v] of Object.entries(GOLDEN).filter(([k]) => k in CARDS)) {
+      for (const x of v.extras ?? []) {
+        if (x.bone !== "head") continue;
+        const g = x.geo();
+        g.computeBoundingBox();
+        const size = g.boundingBox!.getSize(new THREE.Vector3());
+        // A ring round the head at the brow or crown (wider than the head), thinner than a turban roll or a flat band.
+        const ring = g.boundingBox!.min.y > 1.7 && Math.min(size.x, size.z) > 0.9 && size.y < 0.12;
+        expect(ring, `golden:${id} head extra ${size.x.toFixed(2)} x ${size.y.toFixed(2)}`).toBe(false);
+        g.dispose();
       }
     }
   });

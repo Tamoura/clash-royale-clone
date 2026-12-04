@@ -2,8 +2,9 @@
  * TEAM RULE of the cast (art bible 6), as data the bake and the tests share:
  *
  * - team colour goes ONLY on the largest back-visible cloth (cape, mantle,
- *   hood or tabard), plus the team disc, and on a swarm member's headgear
- *   (SWARM RULE below);
+ *   hood or tabard), plus the team disc, on a swarm member's headgear
+ *   (SWARM RULE below) and on a Golden Age troop's top-third cloth
+ *   (TOP-THIRD RULE below);
  * - signature colours are fixed per card and never change with the team;
  * - no signature colour falls in either team's hue family: within 25° of a
  *   team hue at saturation above 0.45 and lightness 0.25-0.75. Skin tones
@@ -60,6 +61,19 @@ export const HAIR_SWATCH: Partial<Record<FileId, Swatch>> = {
  * hit never change.
  */
 export const SWARM_HEAD_SCALE = 0.9;
+
+/*
+ * TOP-THIRD RULE (Golden Age). The battle camera sees mostly heads and
+ * shoulders, and on the pale sand courts the waist tabard of a cream-robed
+ * troop read as a thin line, so groups looked like beige blobs. So every
+ * Golden Age troop also wears one larger piece of its team's cloth in the top
+ * third of its body (props.TOP_THIRD), seen from the front and from behind:
+ * the middle roll of a turban, the cloth wrap under a helmet, or a broad
+ * plain headband round a headscarf, hood or hat (the bow princess's sits
+ * under her circlet). Plain colour only: no writing, no crescent, no star, no
+ * sign, and never a thin cord ring round a head cloth (that reads as today's
+ * Gulf head cloth and cord). cast.test.ts measures it against the tabard.
+ */
 
 /** Degrees either side of a team hue that a signature colour must stay out of. */
 export const TEAM_HUE_SPREAD = 25;
