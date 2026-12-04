@@ -14,12 +14,14 @@ floors). Golden Age only: nothing changes in Classic.
   - **Ramadan: 28 Sha'ban to the last day of Ramadan.** The lanterns go up
     two or three days early: the official calendar can be a day off local
     moon sighting, the first night is the evening before the first fast,
-    and families hang their lanterns in the days before.
-  - **Eid al-Fitr: 1 to 4 Shawwal** (the three days of Eid and one more,
-    in case the local Eid starts a day after the tablet's calendar).
-  - **Eid al-Adha: 10 to 14 Dhu al-Hijjah** (the four days and one more).
-  - An Eid window never starts early: a greeting a day late is kinder
-    than one on the last day of the fast or on the Day of Arafah.
+    and families hang their lanterns in the days before. The greeting
+    waits for 1 Ramadan (fix pass).
+  - **Eid al-Fitr: 2 to 4 Shawwal; Eid al-Adha: 11 to 14 Dhu al-Hijjah**
+    (fix pass; they started on the tablet's first day of Eid). A family
+    whose local Eid is a day after the tablet's calendar would otherwise
+    see the greeting on its last day of the fast or on the Day of Arafah.
+    A greeting a day late is kinder, and the window still covers every
+    family's own days of Eid.
 - **Ramadan's lanterns.** Strings of the lanterns the Golden Age arenas
   already hang (the look's own glass colours plus a warm amber), swagging
   over the far end of the arena on every screen and along both sides on
@@ -32,8 +34,8 @@ floors). Golden Age only: nothing changes in Classic.
   as they do at dusk. The court itself keeps its brightness (a test holds
   the floor within half a percent of a normal day), so troops and team
   colours read as before, the colour-blind pair included. The moon, on the
-  night arenas, is drawn round while the lanterns are up, so no crescent
-  hangs among them. It is dusk all day: nothing depends on the hour.
+  night arenas, is round all year in both editions (fix pass), so no
+  crescent hangs among the lanterns. It is dusk all day: nothing depends on the hour.
 - **Home** gets the same dusk: a violet-into-apricot band over the far
   town on phones, and an evening fade round the arena on a tablet held
   sideways.
@@ -198,12 +200,8 @@ floors). Golden Age only: nothing changes in Classic.
 
 ## Open
 
-- The Golden Age bridges still carry the crescent-and-orb finial on their
-  arches and on the posts of the bridge walls (older art, not this
-  track's), and the night arenas' moon is a crescent outside Ramadan.
-  During Ramadan the moon is round; the bridge finials are unchanged. If
-  the family would rather no crescent at all near the lanterns, the
-  bridges can take the brass finial the towers already use.
+- Done in the fix pass: the bridges' arches and wall posts carry the
+  towers' brass ball-and-spear top, and the moon is round all year.
 - On a phone the Home dusk band is gentle (the arena picture at the top
   of Home is small); on a sideways tablet it is clear.
 - At the second Eid of a year, a child who already has the crest gets no
@@ -211,7 +209,12 @@ floors). Golden Age only: nothing changes in Classic.
   Eid greeting every Eid would be a small change in `festiveSheet.ts`.
 - The greeting-seen mark is per tablet: a child who moves to a new tablet
   with a save code in the middle of Ramadan sees the Ramadan greeting once
-  more there.
+  more there. It keeps every occasion greeted (the newest twelve), so
+  moving the tablet's clock back and forth never greets one twice (fix
+  pass; it used to keep only the last one).
+- On a phone in portrait the far end's fanoos hang bigger (scale 1.45,
+  as big as still clears the kerb; the usual 1.1 elsewhere), a second
+  set shown only while no long side is in the frame.
 
 ## Arabic words to check (family's native reader)
 
@@ -246,4 +249,4 @@ floors). Golden Age only: nothing changes in Classic.
 - The crest on the towers in battle: the rosette over three gold
   diamonds on the team cloth.
 - The lantern icon in Settings and on the Ramadan sheet.
-- The bridges' crescent finials among Ramadan's lanterns (see Open).
+- The bridges' brass tops among Ramadan's lanterns (they were crescents).

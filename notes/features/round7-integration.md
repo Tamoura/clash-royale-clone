@@ -83,13 +83,112 @@ The test file keeps both new describe blocks whole.
   269,281 (gzip 52,402 to 52,987). No `window.__cr` and no festive staging in
   the shipped bundle.
 
+## Fix pass (review findings)
+
+Small commits after d5f309c, each with its tests.
+
+- **No star, no crescent.** The Golden lattice behind menus, sheets and the
+  hand tray (`--ar-khatam`, two squares, one turned 45 degrees) is now a
+  lozenge lattice: a diamond tied to the tile's corners. The Golden Age
+  tile on the first screen wears a round-petal rosette, not the ten-point
+  star. A guard test reads every picture in the stylesheets, the first
+  screen's cards and the Ramadan and Eid art, and fails on two equal
+  squares on one centre or on a star outline. The bridges' arches and wall
+  posts carry the towers' brass ball-and-spear top, and the moon is round
+  all year in both editions; tests pin both. (The bridge and moon commit is
+  the same change as on r9/golden-arenas, taken as is so the two merge
+  cleanly.)
+- **Modest dress.** Every Golden woman now wears a full head cover, each in
+  her own colour (golden-troops.md, Open), and a test casts rays round each
+  head: no hair on any side down to the nape, face open. The cover's
+  collar drops under the chin in front: from the battle camera above it
+  lay across the mouth, and in the darker covers it read as a beard. A
+  test keeps the face clear between the chin and the brows.
+- **Squint pairs.** Golden pairs at 0.75 or more: 15 before the fix pass,
+  5 now, 6 on 81b23b6. The archers' quiver now rides high over the left
+  shoulder (archers / bow princess 0.84 to 0.81). Three pairs are still
+  new against 81b23b6 (golden-troops.md, Open, with what was tried); a
+  different cut or colour of cover is a look for the family to choose.
+- **A crescent by accident.** The firecracker's rocket tube had its gold
+  band off the tube's axis, so from behind (how a child sees their own
+  troops) it showed as a gold crescent on the plum end. The rim now sits
+  on the axis at the mouth: a round gold cap. Older than this round.
+- **Fallback rigs.** The five Golden rigs used while the troop pack is late
+  wear a team piece up top, measured by the same test as the pack's rigs.
+  Bats: unchanged (a deep violet swarm a few pixels tall; the circle and
+  collar show the side). Owner's call.
+- **Court colours.** The olive court of the Artisans' House turned honey
+  under its warm light, 4.3 from the Training Ground on screen. A greener
+  plaster broke the colour-blind orange team's clearance (6.5 against 11.6),
+  so its light went neutral instead: 7.2 apart on screen. A test keeps all
+  Golden courts 6 or more apart under each look's own sun and grade.
+- **Ramadan lanterns on a phone.** In portrait the far end's fanoos hang
+  bigger (scale 1.45), only while no long side is in the frame.
+- **Greetings.** Each occasion is greeted once, even with the clock moved
+  back and forth. Ramadan's greeting waits for 1 Ramadan (the lanterns still
+  go up a few days early). Eid's greeting and crest come from the second
+  day of Eid, never on a family's last fasting day or the Day of Arafah.
+- **Room codes.** Pasting the game's own Share message ("نازلني! الرمز ذئب
+  ٥٢٦ - WOLF526") joins its game. Inside an Arabic sentence the code reads
+  word first ("ذئب ٥٢٦"), and the invite sheet and first screen say مباراة.
+  More spellings read as their animal (codes-numbers.md, item 6). ثعلب stays
+  the fox's twin in room codes; nicknames.ts says why. Three screen-reader
+  labels say their numbers in the Numbers choice's digits.
+
+### Fix pass gates
+
+- `npx tsc --noEmit` clean. Tests: 265 files, 3,908 tests, all passing.
+- `src/game` and `server/` unchanged against 81b23b6.
+- `npm run build:all`: shipped size (dist) 3,290,370 bytes (81b23b6
+  3,258,537 built the same way; d5f309c 3,289,764). JavaScript 1,986,657
+  bytes, gzip -9 625,327 (81b23b6 1,957,932 and 614,571); CSS 269,299,
+  gzip 52,985 (81b23b6 266,176 and 52,386). No `window.__cr` in the
+  shipped bundle.
+- perf:budget on a hook build served by the production relay, fight frame
+  draw calls / triangles, 81b23b6 then this head:
+  - Top level, Classic 390x844@2: 173/634,130, 174/634,254.
+  - Top level, Classic 1440x900@1: 178/659,318, 181/659,482.
+  - Top level, Golden 390x844@2: 194/655,580, 195/660,150 (Ramadan
+    203/661,630).
+  - Top level, Golden 1440x900@1: 201/673,886, 201/678,334 (Ramadan
+    221/683,582).
+  - Lowest level, Classic 390x844@2: 127/208,978, 126/208,874.
+  - Lowest level, Classic 1440x900@1: 128/229,394, 128/229,394.
+  - Lowest level, Golden 390x844@2: 148/225,776, 147/225,986 (Ramadan
+    154/227,334).
+  - Lowest level, Golden 1440x900@1: 151/228,912, 149/229,054 (Ramadan
+    165/234,028).
+  - The Golden looks touched by the fix pass (training-camp,
+    builders-workshop, legendary-peak) at 390x844@2, top and lowest
+    level, with and without Ramadan: every run within every gate. The
+    brass bridge tops take about 4,400 triangles off an empty Golden
+    battle at the top level; the troops' new pieces (collars, quiver,
+    tube rim) add about 3,700 to a fight.
+  - The machine was shared and loaded (load average 25 to 30), and five
+    top-level runs timed out before their battle started (the tool clicks
+    Start 0.6 s after opening the sheet). Those five were measured with a
+    scratch copy of the tool that waits until the battle is playing; what
+    it counts and the gates are the same.
+
 ## Open
 
+- Eid starts a day late on purpose (fix pass): the greeting and the Eid
+  crest come on the tablet's second day of Eid, so a family whose Eid is a
+  day after the tablet's calendar never sees "عيد مبارك!" on its last day
+  of the fast or on the Day of Arafah. Families whose Eid matches the
+  tablet see nothing on the first day of Eid. If the owner prefers the
+  first day, it is one number per Eid in `FESTIVE_WINDOWS`
+  (`src/meta/festive.ts`).
 - Settings at 320 px scrolls 6 px sideways inside the sheet, in both
   editions: the volume rows' value is pushed out. 81b23b6 does the same, so
   it is not from this round.
-- The night looks still show a crescent moon outside Ramadan, and older
-  bridge art has crescent finials (season-days.md, Open).
+- Older art not named in this round's review: the player crests (both
+  editions, `src/ui/icons.ts`) include a five-point star emblem and a
+  crescent emblem, several screens use a five-point star icon for stars
+  earned and best season, and the Golden hand tray's ornament is "✦ ❖ ✦"
+  (two four-point sparkles round a diamond, `#hud::before`). Changing a
+  crest emblem changes what a child already picked, so this is the
+  owner's call.
 
 ## Words for the family's Arabic reader (What's new)
 
@@ -102,3 +201,35 @@ The test file keeps both new describe blocks whole.
 - حيوانات في رموز المباريات: "Animals in the game codes" (the lobby calls
   the code رمز مباراتك)
 - Look: the turban picture on the heads tile, and the three court tiles.
+
+From the review (fix pass):
+
+1. Eid crest line "شعار العيد يرفرف على أبراجك": a شعار (emblem, also
+   "logo" or "slogan") does not flutter, and the thing is a banner.
+   Perhaps "راية العيد ترفرف على أبراجك." (the verb then feminine).
+2. "رمضان كريم" follows the card, but some Gulf families avoid it and say
+   "رمضان مبارك" or "مبارك عليكم الشهر". Which one?
+3. "الأرقام كما تحب", "اخترها", "تجده", "تأكّد" and "ضعه" speak to a boy, as
+   the whole game does (masculine for everyone, no feminine forms). Keep it,
+   or use neutral wording here, such as "الأرقام على ذوقك" and "مكانه خزانة
+   الأبراج"?
+4. Done in the fix pass: the first screen's joining line and the invite
+   sheet now say "مباراة ذئب ٥٢٦" (they said "joining a wolf" and اللعبة).
+   Is مباراة right in both?
+5. At Eid al-Adha a child who got the crest at Eid al-Fitr sees no
+   greeting. Is a plain "عيد مبارك!" wanted then?
+6. Older: "١٠٠%" uses the Latin % sign, not "٪", and the replay speed
+   button says "٢x" where other places say "×٢". Which forms?
+
+Looks from the fix pass:
+
+7. The faint lattice behind every Golden menu, sheet and the hand tray is
+   now lozenges (a diamond tied to its neighbours, a small diamond where
+   four tiles meet); it was the eight-point star of two squares. Right?
+8. The Golden Age tile on the first screen and in Settings > Edition shows
+   a round-petal rosette (the floor's rosette), not the ten-point star.
+9. The bridges' arches and wall posts wear the towers' brass ball and
+   spear, and the night moon is round all year.
+10. The women troops' full head covers, the collar under the chin, the
+    archers' quiver over the shoulder, and the firecracker's gold tube cap
+    (golden-troops.md, Arabic words and looks).

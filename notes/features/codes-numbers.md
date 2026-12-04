@@ -228,22 +228,28 @@ for the Numbers row, `src/ui/screens/lobby.ts` for the lobby lines.
    that still reads badly, swap it for حصني (the Gulf word for the fox) or
    another animal; only the shown word changes.
 6. Extra words the code box reads (never shown): بعير and ناقة (camel),
-   بسّة, قطو and قط (cat), قبقب (crab, Gulf), فرس (horse), ظبي (gazelle),
-   ضفدعة (frog), بط (duck), يمامة (dove), نحل (bee), زنبور (wasp), حصني
-   (fox, Gulf). Add or remove any; each must read as one animal only.
+   بسّة, قطو, قطوة, بزون and قط (cat), قبقب (crab, Gulf), فرس (horse),
+   ظبي and غزالة (gazelle), ضفدعة and the slip ظفدع (frog), بط (duck),
+   يمامة (dove), نحل (bee), زنبور (wasp), حصني and حصيني (fox, Gulf). Add
+   or remove any; each must read as one animal only. سرطان stays out
+   (the card: never the word that also names an illness).
 7. "تأكّد من اسم الحيوان مع صديقك." ("Check the animal's name with your
    friend."), when the box holds an Arabic word that is no code animal.
 8. The code inside sentences: "نازلني! الرمز أسد ٤٩٨ - LION498" (Share),
-   "صديقك أنشأ اللعبة أسد ٤٩٨ وينتظرك!" (invite sheet), "جارٍ الانضمام
-   إلى أسد ٤٩٨…" (first screen), "تعذّر النسخ — رمزك أسد ٤٩٨" (copy
-   failed).
+   "صديقك أنشأ مباراة أسد ٤٩٨ وينتظرك!" (invite sheet), "جارٍ الانضمام
+   إلى مباراة أسد ٤٩٨…" (first screen), "تعذّر النسخ — رمزك أسد ٤٩٨"
+   (copy failed). Fix pass: inside a sentence the code now reads word
+   first, right to left ("أسد ٤٩٨"), like the Share message (it read
+   "٤٩٨ أسد"), and the invite sheet and the first screen say مباراة
+   ("game") before it (they said اللعبة, or nothing: "joining a lion").
 
 Golden Age looks:
 
-9. The room code line reads left to right, [lion] أسد ٤٩٨, so the word sits
-   over LION and the number over 498 in the Latin line under it. An
-   Arabic reader may read it from the right ("٤٩٨ أسد"); the box accepts
-   either order. Keep it, or run the Arabic line right to left?
+9. The room code card reads left to right, [lion] أسد ٤٩٨, so the word
+   sits over LION and the number over 498 in the Latin line under it
+   (sentences read right to left since the fix pass, see 8). An Arabic
+   reader may read the card from the right ("٤٩٨ أسد"); the box accepts
+   either order. Keep it, or run the card right to left too?
 10. The twenty animal pictures (`src/ui/codeAnimals.ts`): friendly faces
     and side views in the icons' style. Is each animal clear, and is any
     picture unwelcome?
