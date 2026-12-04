@@ -5,8 +5,10 @@ import { spellLandDelay } from "../render3d/spellTiming";
 import { ARABIC } from "../render3d/theme";
 import { getPrefs, onPrefs, setPrefs, type Prefs } from "../ui/prefs";
 import {
+  CALM,
   FINAL_LAYER,
   HUSH_LEVEL,
+  RHYTHM_LIFT,
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
   MUSIC_START_SEC,
@@ -20,6 +22,7 @@ import {
   layersAt,
   lookaheadFor,
   stepSeconds,
+  styleParts,
   type CompiledTrack,
   type Cursor,
   type Edition,
@@ -61,8 +64,11 @@ const MASTER_LEVEL = 0.5;
 const MUSIC_LEVEL = 0.5;
 const SFX_LEVEL = 1.25;
 
-/** Bus gains for a set of prefs; muted silences the master only. */
-export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): {
+/**
+ * Bus gains for a set of prefs; muted silences the master only. Calm sound
+ * (S59) plays the effects softer.
+ */
+export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted"> & { calmSound?: boolean }): {
   master: number;
   music: number;
   sfx: number;
@@ -70,8 +76,13 @@ export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): 
   return {
     master: p.muted ? 0 : p.master * MASTER_LEVEL,
     music: p.music * MUSIC_LEVEL,
-    sfx: p.sfx * SFX_LEVEL,
+    sfx: p.sfx * SFX_LEVEL * (p.calmSound ? CALM.sfx : 1),
   };
+}
+
+/** The effects' low-pass for a set of prefs: open, or Calm sound's duller top (S59). */
+export function sfxCutoff(p: { calmSound?: boolean }): number {
+  return p.calmSound ? CALM.sfxCutoff : 20000;
 }
 
 /** The full-Sparks drip plays at most this often (ms). */
@@ -346,6 +357,8 @@ export class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  /** The effects' tone: open, or duller under Calm sound (S59). */
+  private sfxTone: BiquadFilterNode | null = null;
   private musicBus: GainNode | null = null;
   private duckGain: GainNode | null = null;
   /** Where one-shots go: the sfx bus, or the current event's panner. */
@@ -407,7 +420,11 @@ export class SoundEngine {
       this.master = ctx.createGain();
       this.master.connect(limiter);
       this.sfxBus = ctx.createGain();
-      this.sfxBus.connect(this.master);
+      this.sfxTone = ctx.createBiquadFilter();
+      this.sfxTone.type = "lowpass";
+      this.sfxTone.Q.value = 0.7;
+      this.sfxTone.frequency.value = sfxCutoff(getPrefs());
+      this.sfxBus.connect(this.sfxTone).connect(this.master);
       this.duckGain = ctx.createGain();
       this.duckGain.connect(this.master);
       this.musicBus = ctx.createGain();
@@ -517,6 +534,7 @@ export class SoundEngine {
     set(this.master.gain, g.master);
     set(this.musicBus.gain, g.music);
     set(this.sfxBus.gain, g.sfx);
+    if (this.sfxTone) set(this.sfxTone.frequency, sfxCutoff(p));
   }
 
   /** Hold the music 8 dB down (results, reveals) until duck(false). */
@@ -666,7 +684,9 @@ export class SoundEngine {
   }
 
   private playStep(deck: Deck, step: number, t: number): void {
-    if (this.muted) return; // keep time, spend no nodes
+    const prefs = getPrefs();
+    const parts = styleParts(prefs.musicStyle);
+    if (prefs.muted || !parts.drums) return; // muted or Music off: keep time, spend no nodes
     const ev = deck.track.steps[step];
     const def = deck.track.def;
     const sec = stepSeconds(def, this.intensity);
@@ -675,34 +695,43 @@ export class SoundEngine {
     const hz = (n: Note): number => def.rootHz * Math.pow(2, n.semis / 12);
     const out = deck.gain;
     const bassLen = (n: Note): number => n.len * sec * (def.bassGate ?? 0.9);
+    // Rhythm only lifts the drums to keep the music about as loud (RHYTHM_LIFT);
+    // Calm sound plays them softer, the downbeat no harder, overtime no busier.
+    const calm = prefs.calmSound;
+    const drumLevel = (parts.tune ? 1 : RHYTHM_LIFT[def.id]) * (calm ? CALM.drums : 1);
     if (this.hushOn && def.id === "battle") {
+      if (!parts.tune) return; // the hushed bed is the drone: Rhythm only waits in silence
       const q = hushedLayers(def);
       if (ev.bass && q.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass * HUSH_LEVEL, out);
       if (ev.pad && q.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad * HUSH_LEVEL, out);
       return;
     }
-    if (ev.lead) this.voice(voices.lead, hz(ev.lead), t, ev.lead.len * sec, LAYER.lead, out);
-    if (ev.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass, out);
-    if (ev.arp && layers.arp) this.voice(voices.arp, hz(ev.arp), t, ev.arp.len * sec * 0.8, LAYER.arp, out);
-    if (ev.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad, out);
-    if (ev.hat && layers.hats) {
-      if (ev.hat !== "+") this.hat(t, 1, out);
-      if (ev.hat !== "x") this.hat(t + sec / 2, 0.7, out);
+    if (parts.tune) {
+      if (ev.lead) this.voice(voices.lead, hz(ev.lead), t, ev.lead.len * sec, LAYER.lead, out);
+      if (ev.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass, out);
+      if (ev.arp && layers.arp) this.voice(voices.arp, hz(ev.arp), t, ev.arp.len * sec * 0.8, LAYER.arp, out);
+      if (ev.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad, out);
+      if (this.finalOn) {
+        const n = finalLayerNote(def, this.edition, step);
+        if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
+      }
     }
-    if (this.finalOn) {
-      const n = finalLayerNote(def, this.edition, step);
-      if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
+    if (ev.hat && layers.hats) {
+      if (ev.hat !== "+") this.hat(t, drumLevel, out);
+      if (ev.hat !== "x") this.hat(t + sec / 2, 0.7 * drumLevel, out);
     }
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
     };
     if (def.id === "menu") {
-      kit(ev.drum, layers.drums, KIT.menu);
+      kit(ev.drum, layers.drums, KIT.menu * drumLevel);
     } else {
-      const a = strokeAccent(step);
-      kit(ev.drum, layers.drums, KIT.groove[this.intensity], a);
-      kit(ev.answer, layers.answers, KIT.answers, a);
-      kit(ev.roll, layers.rolls, KIT.rolls, a);
+      const accent = strokeAccent(step);
+      const a = calm ? { ...accent, slap: 1 } : accent;
+      const groove = KIT.groove[calm ? Math.min(this.intensity, 1) : this.intensity];
+      kit(ev.drum, layers.drums, groove * drumLevel, a);
+      kit(ev.answer, layers.answers, KIT.answers * drumLevel, a);
+      kit(ev.roll, layers.rolls && !calm, KIT.rolls * drumLevel, a);
     }
   }
 
@@ -796,6 +825,14 @@ export class SoundEngine {
       case "T": // tak: crisp rim slap
         this.noiseAt(t, 0.06, { vol: v * 0.55, type: "bandpass", freq: 2600, q: 2.2, out });
         this.toneAt(t, 720, 0.035, { type: "triangle", vol: v * 0.2, out });
+        break;
+      // ---- The Classic menu's hand drum (S59)
+      case "K": // a low, round hand stroke on a frame drum: soft, no stick
+        skin(150, 104, 0.32, v * 0.85, 0.3);
+        this.noiseAt(t, 0.04, { vol: v * 0.2, type: "lowpass", freq: 450, out, brown: true });
+        break;
+      case "P": // a light shaker tap
+        this.noiseAt(t, 0.07, { vol: v * 0.32, type: "bandpass", freq: 5200, q: 1.1, attack: 0.012, out });
         break;
       // ---- Classic war drums
       case "B": // big war drum: a deep skin and the slap of the stick
@@ -1430,7 +1467,8 @@ export class SoundEngine {
   /** A crowd: several bands of noise, swelling and flickering like voices. */
   private crowd(cheer: boolean): void {
     const ctx = this.ensure();
-    if (!ctx || this.sfxOff()) return;
+    // Calm sound (S59): never a crowd roar, cheer or groan.
+    if (!ctx || this.sfxOff() || getPrefs().calmSound) return;
     const t = ctx.currentTime;
     const bands = cheer ? [900, 1500, 2400] : [380, 600];
     bands.forEach((f, i) => {

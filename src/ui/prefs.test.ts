@@ -56,6 +56,9 @@ describe("prefs", () => {
       music: 0.5,
       sfx: 0.8,
       muted: false,
+      // Added on purpose (S59): the Music choice, the full music unless changed, and Calm sound, off.
+      musicStyle: "full",
+      calmSound: false,
       haptics: true,
       sparksHint: true,
       cardTips: true,
@@ -73,6 +76,21 @@ describe("prefs", () => {
       // Added on purpose (S65): the Golden Age's Numbers choice, ١٢٣ unless changed.
       digits: "arabic",
     });
+  });
+
+  it("keeps the Music choice and Calm sound in the settings blob, and cleans anything else away (S59)", async () => {
+    const store = memoryStorage();
+    const a = await fresh(store);
+    expect(a.setPrefs({ musicStyle: "rhythm", calmSound: true })).toMatchObject({ musicStyle: "rhythm", calmSound: true });
+    // A reload keeps them: they live in 'cr-clone-settings' on this tablet.
+    const b = await fresh(store);
+    expect(b.getPrefs()).toMatchObject({ musicStyle: "rhythm", calmSound: true });
+    expect(b.setPrefs({ musicStyle: "off" }).musicStyle).toBe("off");
+    // Anything that is not a choice falls back to what was there.
+    for (const bad of ["drums", "", 1, null, "FULL"]) {
+      expect(b.sanitizePrefs({ musicStyle: bad, calmSound: "yes" }).musicStyle, String(bad)).toBe("full");
+      expect(b.sanitizePrefs({ calmSound: "yes" }).calmSound).toBe(false);
+    }
   });
 
   it("keeps the Golden Age's Numbers choice in the settings blob: ١٢٣ unless 123 is picked", async () => {
