@@ -159,6 +159,56 @@ function para(cls: string, w: Words, both: boolean): HTMLElement {
   return words(p, w, both);
 }
 
+/** How long after the finger (or key) lifts its stray click is still caught. */
+export const RELEASE_GUARD_MS = 600;
+/** The longest the guard waits for a lift it never hears (the window lost focus, say). */
+export const RELEASE_GUARD_MAX_MS = 15000;
+
+const isHoldKey = (e: Event): boolean => {
+  const k = (e as KeyboardEvent).key;
+  return k === " " || k === "Enter";
+};
+
+/**
+ * After a hold passes, the finger (or the key) is still down, and whatever
+ * opens next (the corner, the Load a save sheet) now lies under it: lifting
+ * it must not press that. From now until a moment after the lift, clicks
+ * are caught before anything sees them, and so are a held key's repeats.
+ * `liftedNow` when the lift is the very event that passed the gate.
+ * Returns a function that takes the guard down at once.
+ */
+export function guardRelease(how: "pointer" | "key", target: EventTarget = document, liftedNow = false): () => void {
+  let liftTimer: ReturnType<typeof setTimeout> | undefined;
+  const swallow = (e: Event): void => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const onKeyDown = (e: Event): void => {
+    if (isHoldKey(e) && (e as KeyboardEvent).repeat) swallow(e);
+  };
+  const onLift = (e: Event): void => {
+    if (how === "key" && !isHoldKey(e)) return;
+    clearTimeout(liftTimer);
+    liftTimer = setTimeout(done, RELEASE_GUARD_MS);
+  };
+  const lifts = how === "pointer" ? ["pointerup", "pointercancel", "touchend", "touchcancel", "mouseup"] : ["keyup"];
+  const maxTimer = setTimeout(done, RELEASE_GUARD_MAX_MS);
+  if (liftedNow) liftTimer = setTimeout(done, RELEASE_GUARD_MS);
+  function done(): void {
+    clearTimeout(liftTimer);
+    clearTimeout(maxTimer);
+    target.removeEventListener("click", swallow, true);
+    target.removeEventListener("contextmenu", swallow, true);
+    target.removeEventListener("keydown", onKeyDown, true);
+    for (const t of lifts) target.removeEventListener(t, onLift, true);
+  }
+  target.addEventListener("click", swallow, true);
+  target.addEventListener("contextmenu", swallow, true);
+  target.addEventListener("keydown", onKeyDown, true);
+  for (const t of lifts) target.addEventListener(t, onLift, true);
+  return done;
+}
+
 const holdWords = (): Words => [`Hold for ${fmtNum(3)} seconds`, `اضغط مطولًا لمدة ${measureAr(3, "second")}`];
 const KEEP_HOLDING: Words = ["Keep holding…", "واصل الضغط…"];
 
@@ -214,6 +264,10 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     let startedAt = 0;
     let doneTimer = 0;
     let raf = 0;
+    // What is holding the button down (read when the hold passes), and
+    // whether Enter is down in the answer box (Enter submits on its way down).
+    let heldBy: "pointer" | "key" = "pointer";
+    let enterDown = false;
     const paint = (k: number): void => {
       fill.style.inlineSize = `${Math.round(k * 1000) / 10}%`;
     };
@@ -247,20 +301,28 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
       } catch {
         // no capture (an old browser): pointerleave still ends the hold
       }
+      if (!startedAt) heldBy = "pointer";
       start();
     });
-    for (const ev of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture", "blur"]) hold.addEventListener(ev, stop);
+    // Letting go: the hold counts by the time it lasted, so a page too busy
+    // to run its timer on the dot still opens once 3 seconds were held.
+    const release = (): void => {
+      if (startedAt && performance.now() - startedAt >= holdMs) pass(true);
+      else stop();
+    };
+    for (const ev of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture", "blur"]) hold.addEventListener(ev, release);
     // A long press on a phone opens no menu and selects no text here.
     hold.addEventListener("contextmenu", (e) => e.preventDefault());
     // The keyboard: hold Space or Enter.
     hold.addEventListener("keydown", (e: KeyboardEvent) => {
       if ((e.key === " " || e.key === "Enter") && !e.repeat) {
         e.preventDefault();
+        if (!startedAt) heldBy = "key";
         start();
       }
     });
     hold.addEventListener("keyup", (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "Enter") stop();
+      if (e.key === " " || e.key === "Enter") release();
     });
     // A click (or a tap) on its own does nothing: only the hold opens.
     hold.addEventListener("click", (e) => e.preventDefault());
@@ -315,6 +377,12 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     input.addEventListener("input", () => {
       wrong.hidden = true;
     });
+    input.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter") enterDown = true;
+    });
+    input.addEventListener("keyup", (e: KeyboardEvent) => {
+      if (e.key === "Enter") enterDown = false;
+    });
     root.appendChild(form);
 
     const title: Words = ["For grown-ups", "للكبار"];
@@ -330,12 +398,15 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     s.el.classList.toggle("v2-calm", reducedMotion());
     if (ARABIC && !both) s.el.dir = "rtl";
 
-    function pass(): void {
+    function pass(liftedNow = false): void {
       if (passed) return;
+      // Still down: the finger or key that held the button, or Enter in the answer box.
+      const stillDown = startedAt ? heldBy : enterDown ? "key" : null;
       passed = true;
       stop();
       paint(1);
       s.close();
+      if (stillDown) guardRelease(stillDown, document, liftedNow);
       settle(true);
     }
   });

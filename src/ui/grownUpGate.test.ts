@@ -171,6 +171,120 @@ describe("the gate on screen", () => {
     expect(answer).toHaveBeenCalledWith(true);
   });
 
+  /** A button that opens once the gate is passed, standing where the finger still is. */
+  const underTheFinger = () => {
+    const pressed = vi.fn();
+    const b = doc.createElement("button") as FakeElement;
+    b.addEventListener("click", pressed);
+    doc.body.appendChild(b);
+    return { b, pressed };
+  };
+
+  it("the finger that held the button presses nothing when it lifts over what opened", async () => {
+    const { askGrownUp, RELEASE_GUARD_MS } = await import("./grownUpGate");
+    const answer = vi.fn();
+    void askGrownUp().then(answer);
+    press(hold());
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(answer).toHaveBeenCalledWith(true);
+    const { b, pressed } = underTheFinger();
+    // Still holding: the click a long touch can bring is caught.
+    b.click();
+    await vi.advanceTimersByTimeAsync(2000);
+    // The lift, and its click a moment later, press nothing either.
+    b.dispatchEvent(new FakeEvent("pointerup", { pointerId: 1, button: 0 }));
+    const stray = new FakeEvent("click");
+    b.dispatchEvent(stray);
+    expect(stray.defaultPrevented).toBe(true);
+    await vi.advanceTimersByTimeAsync(RELEASE_GUARD_MS - 1);
+    b.click();
+    expect(pressed).not.toHaveBeenCalled();
+    // A real tap after that works as ever.
+    await vi.advanceTimersByTimeAsync(1);
+    b.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the hold by the time it lasted: a page too busy to run its timer still opens when the finger lifts after 3 seconds", async () => {
+    const { askGrownUp, HOLD_MS, RELEASE_GUARD_MS } = await import("./grownUpGate");
+    // A busy page: the hold's own 3-second timer never gets its turn.
+    const realSetTimeout = globalThis.setTimeout;
+    const late = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) =>
+      ms === HOLD_MS ? (0 as unknown as ReturnType<typeof setTimeout>) : realSetTimeout(fn, ms)) as typeof setTimeout);
+    try {
+      const answer = vi.fn();
+      void askGrownUp().then(answer);
+      // Let go a moment early: nothing, and it starts again.
+      press(hold());
+      await vi.advanceTimersByTimeAsync(HOLD_MS - 100);
+      release(hold());
+      await vi.advanceTimersByTimeAsync(10);
+      expect(answer).not.toHaveBeenCalled();
+      // Held the full time: the lift itself opens it.
+      press(hold());
+      await vi.advanceTimersByTimeAsync(HOLD_MS + 300);
+      expect(answer).not.toHaveBeenCalled();
+      release(hold());
+      await vi.advanceTimersByTimeAsync(10);
+      expect(answer).toHaveBeenCalledWith(true);
+      // That lift was the finger leaving: its click is caught for a moment only.
+      const { b, pressed } = underTheFinger();
+      b.click();
+      expect(pressed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(RELEASE_GUARD_MS);
+      b.click();
+      expect(pressed).toHaveBeenCalledTimes(1);
+    } finally {
+      late.mockRestore();
+    }
+  });
+
+  it("a held key's repeats and its release press nothing that opened; a click with the mouse on OK needs no guard", async () => {
+    const { askGrownUp, RELEASE_GUARD_MS } = await import("./grownUpGate");
+    void askGrownUp();
+    hold().dispatchEvent(new FakeEvent("keydown", { key: "Enter", repeat: false }));
+    await vi.advanceTimersByTimeAsync(3100);
+    const { b, pressed } = underTheFinger();
+    const repeat = new FakeEvent("keydown", { key: "Enter", repeat: true });
+    b.dispatchEvent(repeat);
+    expect(repeat.defaultPrevented).toBe(true);
+    b.click();
+    // Another key's release is not the lift.
+    b.dispatchEvent(new FakeEvent("keyup", { key: "a" }));
+    await vi.advanceTimersByTimeAsync(RELEASE_GUARD_MS + 100);
+    b.click();
+    expect(pressed).not.toHaveBeenCalled();
+    b.dispatchEvent(new FakeEvent("keyup", { key: "Enter" }));
+    await vi.advanceTimersByTimeAsync(RELEASE_GUARD_MS);
+    b.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
+    b.remove();
+    // The sum answered by tapping OK: nothing is still down, so the next tap counts at once.
+    void askGrownUp({ rng: dice(0, 0) });
+    submit("24");
+    await vi.advanceTimersByTimeAsync(10);
+    const next = underTheFinger();
+    next.b.click();
+    expect(next.pressed).toHaveBeenCalledTimes(1);
+  });
+
+  it("Enter held in the answer box is guarded too, and the guard never outstays its longest wait", async () => {
+    const { askGrownUp, RELEASE_GUARD_MAX_MS } = await import("./grownUpGate");
+    void askGrownUp({ rng: dice(0, 0) });
+    const input = doc.querySelector(".gu-sum__input") as FakeElement & { value: string };
+    input.value = "24";
+    input.dispatchEvent(new FakeEvent("keydown", { key: "Enter", repeat: false }));
+    doc.querySelector(".gu-sum")!.dispatchEvent(new FakeEvent("submit"));
+    await vi.advanceTimersByTimeAsync(10);
+    const { b, pressed } = underTheFinger();
+    b.click();
+    expect(pressed).not.toHaveBeenCalled();
+    // The release was never heard (the window lost focus): the guard still goes.
+    await vi.advanceTimersByTimeAsync(RELEASE_GUARD_MAX_MS);
+    b.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+
   it("before an edition is picked, every line reads in English and Arabic", async () => {
     const { askGrownUp, sumQuestion } = await import("./grownUpGate");
     void askGrownUp({ both: true, rng: dice(0.1, 0.5) });
