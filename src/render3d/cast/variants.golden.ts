@@ -12,9 +12,9 @@
  */
 import * as THREE from "three";
 import { THEME } from "../theme";
-import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, headCloth, helmWrap, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
+import { ball, beard, box, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, helmWrap, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
 import { SWARM_HEAD_SCALE } from "./rules";
-import type { Variant } from "./types";
+import type { Paint, Variant } from "./types";
 
 const TURQ = THEME.turquoise;
 const GOLD = THEME.goldLight;
@@ -32,37 +32,79 @@ const PLUM = 0x7a2a6a;
 const VEIL = 0xd6bc86;
 
 /**
- * A veil of real cloth: a tapered shell hugging the back of the head from
- * under the circlet to the nape (clear of the team cape below), flaring a
- * little like silk. `back` is how far the head reaches behind its centre.
+ * The sides and back of a FULL head cover, in `cloth`: a shell round the
+ * sides and the back that frames the face and leaves it open, down to the
+ * shoulders with a hem (gold by default), and a collar round the neck,
+ * below the chin in front. (The robed rig's bun, low at the nape under
+ * it, takes the cover's colour: Variant.hairBack, see BUN below.)
  */
-const veil = (back = 0.5): ReturnType<typeof x>[] => {
-  const arc: [number, number] = [Math.PI - 1.45, Math.PI + 1.45];
+const coverSides = (cloth: Paint, hem: Paint = GOLD): ReturnType<typeof x>[] => {
+  // From +41 degrees round the back to -41: the face, between the cheeks, stays open.
+  const arc: [number, number] = [0.72, Math.PI * 2 - 0.72];
   return [
-    x("head", VEIL, () => drape({ top: HEAD_TOP - 0.3, bottom: 1.3, rx: [0.47, 0.53], rz: [back * 0.96, back * 1.06], z: -0.02, arc, thick: 0.05, seg: 12, rows: 4, belly: 0.1 })),
-    // A gold hem along its lower edge.
-    x("head", GOLD, () => drape({ top: 1.37, bottom: 1.29, rx: [0.555, 0.56], rz: [back * 1.1, back * 1.11], z: -0.02, arc, thick: 0.05, seg: 12, rows: 1 })),
+    x("head", cloth, () => drape({ top: HEAD_Y + 0.2, bottom: 1.3, rx: [0.57, 0.63], rz: [0.55, 0.62], z: -0.02, arc, thick: 0.05, seg: 14, rows: 4, belly: 0.05 })),
+    x("head", hem, () => drape({ top: 1.36, bottom: 1.28, rx: [0.645, 0.65], rz: [0.635, 0.64], z: -0.02, arc, thick: 0.05, seg: 14, rows: 1 })),
+    // The collar: high round the back of the neck (the nape), and lower in
+    // front, under the chin, so from the battle camera above it never lies
+    // across the mouth (a dark collar there read as a beard).
+    x("head", cloth, () => drape({ top: 1.46, bottom: 1.26, rx: [0.44, 0.52], rz: [0.42, 0.5], z: -0.02, arc: [0.9, Math.PI * 2 - 0.9], seg: 12, rows: 1, thick: 0.05 })),
+    x("head", cloth, () => drape({ top: 1.35, bottom: 1.21, rx: [0.42, 0.5], rz: [0.36, 0.44], z: -0.04, arc: [-0.95, 0.95], seg: 6, rows: 1, thick: 0.05 })),
   ];
 };
 
 /**
- * A FULL head cover of the same sand silk (the bow princess, صاحبة القوس):
- * a cap over the crown down to the brow, a shell round the sides and the
- * back that frames the face and leaves it open, down to the shoulders with
- * the veil's gold hem, and a collar round the neck under the chin. No hair
- * shows at the front, the sides or the back. A plain team band sits round it
- * under the circlet (TOP-THIRD RULE). Only cloth and a band: no sign.
+ * The robed rig wears its hair in a bun low at the nape, below any head
+ * cover. A swatch the rig leaves unused, painted the cover's colour and
+ * named as its hairBack, wraps the bun in the same cloth (the brows keep
+ * their colour).
  */
-const headCover = (): ReturnType<typeof x>[] => {
-  // From +41 degrees round the back to -41: the face, between the cheeks, stays open.
-  const arc: [number, number] = [0.72, Math.PI * 2 - 0.72];
-  return [
-    x("head", VEIL, () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0)),
-    x("head", VEIL, () => drape({ top: HEAD_Y + 0.2, bottom: 1.3, rx: [0.57, 0.63], rz: [0.55, 0.62], z: -0.02, arc, thick: 0.05, seg: 14, rows: 4, belly: 0.05 })),
-    x("head", GOLD, () => drape({ top: 1.36, bottom: 1.28, rx: [0.645, 0.65], rz: [0.635, 0.64], z: -0.02, arc, thick: 0.05, seg: 14, rows: 1 })),
-    x("head", VEIL, () => drape({ top: 1.46, bottom: 1.26, rx: [0.44, 0.52], rz: [0.42, 0.5], z: -0.02, arc: [-Math.PI, Math.PI], seg: 16, rows: 1, thick: 0.05 })),
-    headband("team", 2.04, 2.3, 0.57, 0.42),
-  ];
+const BUN = "7,3";
+
+/**
+ * A FULL head cover (S62; every Golden Age woman, modest dress): a cap over
+ * the crown down to the brow and the sides and back of coverSides. No hair
+ * shows at the front, the sides or the back. Its side (TOP-THIRD RULE) is a
+ * plain team band round it (`team: "band"`, under the bow princess's
+ * circlet), or the cap itself in team cloth (`"crown"`, the swordswoman's),
+ * or a turban over it (`"none"`: the war drummer's turban carries her side).
+ * The bow princess and the duchess wear the sand silk; the other women each
+ * wear their own colour, so they do not look alike in a squint. Only cloth
+ * and a band: no sign.
+ */
+const headCover = (cloth: Paint = VEIL, team: "band" | "crown" | "none" = "band", hem: Paint = GOLD): ReturnType<typeof x>[] => [
+  team === "crown"
+    ? x("head", "team", () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0), { cloth: true })
+    : x("head", cloth, () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0)),
+  ...coverSides(cloth, hem),
+  ...(team === "band" ? [headband("team", 2.04, 2.3, 0.57, 0.42)] : []),
+];
+
+/** The archers' head cover: a sage green (their own colour; sand silk is the bow princess's). */
+const SAGE = 0x8fae7a;
+/** The swordswoman's head cover: the brown of her leather. */
+const LEATHER = 0x8a6a4a;
+/** The firecracker's head cover: a deep teal. */
+const DEEP_TEAL = 0x2b6f6a;
+
+/**
+ * The archers' quiver, slung high over the left shoulder (the bow is held
+ * out on the right) so three arrows stand out beside the head, where the
+ * battle camera sees them (the usual quiver hides behind a full head
+ * cover): an archer's outline, and not the bow princess's, who wears the
+ * same cover on the same figure (S02 squint).
+ */
+const slungQuiver = (leather: number, fletch: number, shaft: number): ReturnType<typeof x>[] => {
+  // Leaning out to the left as it rises (0.6 rad about z): (-sin, cos).
+  const [dx, dy] = [-Math.sin(0.6), Math.cos(0.6)];
+  const at = (t: number, side = 0): [number, number] => [-0.46 + dx * t + dy * side, 1.5 + dy * t - dx * side];
+  const out = [x("chest", leather, () => cyl(0.15, 0.13, 0.8, ...at(0), -0.42, 8, 0, 0.6))];
+  for (const [side, t] of [[-0.08, 0.58], [0.08, 0.62], [0.0, 0.7]] as const) {
+    const [sx, sy] = at(t, side);
+    out.push(x("chest", shaft, () => cyl(0.03, 0.03, 0.3, sx, sy, -0.43, 5, 0, 0.6)));
+    const [fx, fy] = at(t + 0.22, side);
+    out.push(x("chest", fletch, () => cone(0.095, 0.26, fx, fy, -0.43, 0.6, 0, 4)));
+  }
+  return out;
 };
 
 /** A bow arc in the shooting hand, out past the shoulders. */
@@ -90,13 +132,14 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 1.0,
     props: ["Rogue_Cape"],
     team: /Cape/,
-    paint: { "1,0": 0xff5fa8, "0,1": TURQ, "1,1": "team" },
+    // Dark brows (the hair swatch; the hair itself is under the cover).
+    paint: { "1,0": 0x4a3020, "0,1": TURQ, "1,1": "team" },
     extras: [
-      x("head", SAND, () => cap(0.55, 0.42, 0, 1.9, -0.02, 1.0)),
-      // Its side on a broad flat headband at the scarf's rim (no thin cord ring: that reads as a man's agal).
-      headband("team", 1.86, 2.17, 0.55),
-      x("head", 0xff5fa8, () => ball(0.17, 0, 1.78, -0.55, 1, 1.4, 1.1, 10)),
-      ...quiver(0x6b4a32, CREAM),
+      // A full head cover in sage green (no hair shows), its side on the cap
+      // over the crown (team cloth, no ring): the bow princess wears hers on a
+      // band, and the same band made the two alike in a squint.
+      ...headCover(SAGE, "crown", CREAM),
+      ...slungQuiver(0x6b4a32, CREAM, 0x8a5a2e),
       inHand(0x8a5a2e, bowArc),
       inHand(CREAM, () => box(0.02, 1.12, 0.02, 0, 0.15, 0.24)),
     ],
@@ -104,7 +147,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Walking_A",
     attack: "1H_Ranged_Shoot",
     strike: 0.3,
-    back: ["sand headscarf with a team headband", "pink ponytail", "quiver and bow"],
+    back: ["sage green head cover down to the shoulders, team on the crown", "quiver high over the left shoulder, arrows beside the head", "bow"],
   },
   valkyrie: {
     file: "rogue",
@@ -115,15 +158,15 @@ export const GOLDEN: Record<string, Variant> = {
     // as a man's agal).
     props: ["Rogue_Cape", "knight:2H_Sword"],
     team: /Cape/,
-    paint: { "1,0": 0xffa21e, "0,1": 0x8a6a4a, "1,1": "team" },
-    // The drape stops above the shoulders (hem 1.56) so both braids hang clear below it from behind.
-    // Its side is on the scarf's crown (team cloth, no ring); the drape stays sand.
-    extras: [...headCloth(SAND, null, 1.56, "team"), ...braids(0xffa21e)],
+    paint: { "1,0": 0x4a3020, "0,1": 0x8a6a4a, "1,1": "team" },
+    // A full head cover in the brown of her leather (no hair shows), its side
+    // on a broad flat band (no thin cord ring: that reads as a man's agal).
+    extras: [...headCover(LEATHER, "band", 0xffa21e)],
     idle: "2H_Melee_Idle",
     walk: "Walking_A",
     attack: "2H_Melee_Attack_Spin",
     strike: 0.45,
-    back: ["plain headscarf, team on the crown and sand down the back", "two orange braids", "great sword held out"],
+    back: ["leather brown head cover down to the shoulders with a team band, an orange hem", "great sword held out"],
   },
   prince: {
     file: "knight",
@@ -190,7 +233,9 @@ export const GOLDEN: Record<string, Variant> = {
     paint: { "0,1": 0x2b2f3a, "1,1": 0x2b2f3a, "7,1": 0x1b1d24, "5,0": GOLD, "1,0": LIGHTNING, "2,1": "team" },
     extras: [
       ...[-0.25, 0, 0.25].map((sx) => x("head", LIGHTNING, () => cone(0.13, 0.5, sx, HEAD_TOP + 0.05, -0.3, -sx * 0.5, -0.9, 6))),
-      headband("team", 1.92, 2.23, 0.54),
+      // His side on a band high round the crown, at the crest's foot (the other
+      // head bands sit at the brow: that made him their twin in a squint).
+      headband("team", 2.08, 2.34, 0.51, 0.36),
       x("chest", GOLD, () => torus(0.42, 0.06, 0, 1.0, 0, Math.PI / 2, 16)),
       inHand(0x45e0ff, () => ball(0.14, 0, 0.2, 0, 1, 1, 1, 8)),
       inHand(0x45e0ff, () => ball(0.14, 0, 0.2, 0, 1, 1, 1, 8), true),
@@ -199,7 +244,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Walking_A",
     attack: "Spellcast_Shoot",
     strike: 0.45,
-    back: ["lightning-yellow crest of hair swept back over a team headband", "a crackling orb in each hand", "gold sash"],
+    back: ["lightning-yellow crest of hair swept back out of a team band round the crown", "a crackling orb in each hand", "gold sash"],
   },
   "ice-wizard": {
     file: "mage",
@@ -233,19 +278,21 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Rogue_Cape"],
     team: /Cape/,
-    paint: { "1,0": 0xffb52e, "1,1": "team", "0,1": PLUM },
+    paint: { "1,0": 0x4a3020, "1,1": "team", "0,1": PLUM },
     extras: [
-      // A broad team headband round the scarf, not a thin gold cord ring (that reads as a man's agal).
-      ...headCloth(SAND, null),
-      headband("team", 1.88, 2.19, 0.57),
+      // A full head cover in deep teal (no hair shows) with a broad team headband, not a thin cord ring (that reads as a man's agal).
+      ...headCover(DEEP_TEAL, "band", 0xffb52e),
       x("chest", PLUM, () => cyl(0.2, 0.2, 1.25, 0.3, 1.75, -0.32, 12, -0.75, -0.25)),
-      x("chest", GOLD, () => cyl(0.215, 0.215, 0.1, 0.3, 2.12, -0.65, 12, -0.75, -0.25)),
+      // A gold rim round the tube's mouth, on the tube's own axis and standing
+      // a little proud of the end, so from behind it rings the plum end all
+      // round (set off to one side, it showed as a gold crescent there).
+      x("chest", GOLD, () => cyl(0.225, 0.225, 0.12, 0.448, 2.175, -0.716, 12, -0.75, -0.25)),
     ],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
-    back: ["plum rocket tube over the shoulder", "sand headscarf with a team headband"],
+    back: ["plum rocket tube over the shoulder", "deep teal head cover with a team headband"],
   },
 
   // ------------------------------------------------ the edition's own humanoids
@@ -294,9 +341,12 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Mage_Cape"],
     team: /Cape/,
-    paint: { "0,1": PLUM, "1,1": PLUM, "7,1": 0x4a1a40, "1,0": 0x4a3020, "5,0": GOLD, "2,1": "team" },
+    paint: { "0,1": PLUM, "1,1": PLUM, "7,1": 0x4a1a40, "1,0": 0x4a3020, "5,0": GOLD, "2,1": "team", [BUN]: PLUM },
+    hairBack: BUN,
     extras: [
       ...turban(PLUM, "team", HEAD_TOP - 0.18, 0.5),
+      // A plum head cover under the turban, down the sides and the nape: no hair shows.
+      ...headCover(PLUM, "none"),
       x("hips", BRONZE, () => cyl(0.46, 0.46, 0.5, 0, 1.05, 0.55, 18, Math.PI / 2)),
       x("hips", CREAM, () => cyl(0.44, 0.44, 0.04, 0, 1.05, 0.81, 18, Math.PI / 2)),
       x("hips", GOLD, () => torus(0.47, 0.04, 0, 1.05, 0.8, 0, 18)),
@@ -307,7 +357,7 @@ export const GOLDEN: Record<string, Variant> = {
     walk: "Walking_A",
     attack: "1H_Melee_Attack_Chop",
     strike: 0.42,
-    back: ["plum turban with a team band", "copper drum wider than the body", "mallet raised"],
+    back: ["plum turban with a team band, its cloth down round the nape", "copper drum wider than the body", "mallet raised"],
   },
   wizard: {
     // ALCHEMIST: emerald robe and turban, an alembic staff with a glowing green flask.
@@ -507,13 +557,15 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Mage_Cape"],
     team: /Cape/,
-    paint: { "0,1": TURQ, "1,1": TURQ, "7,1": 0x10605e, "1,0": 0x4a3020, "2,1": "team", "5,0": GOLD },
-    extras: [...crown(GOLD, 0.3, HEAD_TOP - 0.02, EMERALD), ...veil(0.7)],
+    paint: { "0,1": TURQ, "1,1": TURQ, "7,1": 0x10605e, "1,0": 0x4a3020, "2,1": "team", "5,0": GOLD, [BUN]: VEIL },
+    hairBack: BUN,
+    // The bow princess's full head cover under her circlet: no hair shows.
+    extras: [...crown(GOLD, 0.34, HEAD_TOP + 0.02, EMERALD), ...headCover()],
     idle: "Idle",
     walk: "Walking_A",
     attack: "Spellcast_Shoot",
     strike: 0.45,
-    back: ["gold circlet", "sand silk veil", "team cape"],
+    back: ["gold circlet on a team band", "sand silk head cover down to the shoulders", "team cape"],
   },
 };
 GOLDEN["skeleton-army"] = GOLDEN.skeletons;

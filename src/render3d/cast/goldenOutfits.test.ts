@@ -68,6 +68,125 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
   });
 });
 
+/**
+ * Modest dress (owner rule): every Golden Age woman wears a full head
+ * cover, the bow princess's: the archers (رماة), the swordswoman (سيّافة),
+ * the firecracker (نفّاطة), the war drummer (قارعة الطبول, under her
+ * turban) and the duchess on the towers. Each in her own colour, so they
+ * do not look alike when you squint (S02).
+ */
+describe("modest dress: every Golden Age woman's hair is covered, her face open", () => {
+  const WOMEN = ["princess", "archers", "valkyrie", "firecracker", "witch", "duchess"] as const;
+
+  it.each(WOMEN.map((id) => [id]))("%s: cloth all round the head down to the nape, no hair shows", (id) => {
+    const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);
+    const bare: string[] = [];
+    for (let yaw = -180; yaw < 180; yaw += 10) {
+      for (let up = -20; up <= 85; up += 7) {
+        const hair = up >= 25 || Math.abs(yaw) >= 50;
+        if (hair && !hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+      }
+    }
+    for (let yaw = 120; yaw <= 240; yaw += 15) {
+      for (const up of [-35, -45]) if (!hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+    }
+    expect(bare).toEqual([]);
+  });
+
+  it.each(WOMEN.map((id) => [id]))("%s: the face stays open, from the brows to the chin", (id) => {
+    const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);
+    for (const yaw of [-20, -10, 0, 10, 20]) {
+      for (const up of [-25, -15, -8]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
+    }
+  });
+
+  it.each(WOMEN.map((id) => [id]))("%s: the collar sits under the chin in front, never across the mouth (from the camera above, a dark collar there read as a beard)", (id) => {
+    // In front of the face (within 35 degrees of straight ahead), no cloth between the chin line and the brows.
+    const across: string[] = [];
+    for (const x of (GOLDEN[id].extras ?? []).filter((e) => e.bone === "head" && !e.local)) {
+      const pos = x.geo().getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const [vx, vy, vz] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+        const front = vz > 0.2 && Math.abs(Math.atan2(vx, vz)) < 35 * DEG;
+        if (front && vy > 1.36 && vy < HEAD_Y - 0.05) across.push(`${vx.toFixed(2)},${vy.toFixed(2)},${vz.toFixed(2)}`);
+      }
+    }
+    expect(across.slice(0, 5)).toEqual([]);
+  });
+
+  it("no hair pieces of our own (no ponytail, braids or bun) and no woman shares another's cover colour", () => {
+    /** The cover's colour: the head cloth that hangs from above the ears to the shoulders. */
+    const coverOf = (id: string): number => {
+      const side = (GOLDEN[id].extras ?? []).find((x) => {
+        if (x.bone !== "head" || x.local || typeof x.color !== "number") return false;
+        const g = x.geo();
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        g.dispose();
+        return min.y < 1.35 && max.y > HEAD_Y + 0.15;
+      });
+      expect(side, id).toBeDefined();
+      return side!.color as number;
+    };
+    const owner = new Map<number, string>();
+    for (const id of WOMEN) {
+      const c = coverOf(id);
+      // The duchess on the towers wears the bow princess's silk; every troop has her own.
+      if (id !== "duchess") expect(owner.get(c), `${id}'s cover`).toBeUndefined();
+      owner.set(c, id);
+    }
+    // The swordswoman's two braids and the archers' pink ponytail are gone.
+    // (The braids hung to y 1.0 with their gold ties; the cover stops at the shoulders.)
+    for (const x of (GOLDEN.valkyrie.extras ?? []).filter((e) => e.bone === "head")) {
+      const g = x.geo();
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y).toBeGreaterThan(1.2);
+      g.dispose();
+    }
+    expect((GOLDEN.archers.extras ?? []).some((x) => x.color === 0xff5fa8)).toBe(false);
+  });
+});
+
+/** Each vertex of an extra's geometry, in the rig's rest-pose space. */
+function vertices(x: Extra): THREE.Vector3[] {
+  const g = x.geo();
+  const pos = g.getAttribute("position");
+  const out = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+  g.dispose();
+  return out;
+}
+
+describe("S02: the archers and the bow princess part in a squint", () => {
+  it("the archers' arrows stand out over the left shoulder, beside the head cover, where the battle camera sees them", () => {
+    const chest = (GOLDEN.archers.extras ?? []).filter((x) => x.bone === "chest");
+    const fletch = chest.filter((x) => x.color === 0xf5f0e6).flatMap(vertices);
+    expect(fletch.length).toBeGreaterThan(0);
+    // Above the shoulders and out past the cover's edge (0.65 across, 0.73 with the head scale), on the side away from the bow.
+    expect(Math.max(...fletch.map((v) => v.y))).toBeGreaterThan(2.1);
+    expect(Math.min(...fletch.map((v) => v.x))).toBeLessThan(-0.85);
+    expect(Math.max(...fletch.map((v) => v.x))).toBeLessThan(0);
+  });
+});
+
+describe("no crescent drawn on a Golden Age troop by accident", () => {
+  it("the firecracker's gold rim rings the mouth of her rocket tube on its own axis (off to one side it showed from behind as a gold crescent on the plum end)", () => {
+    const chest = (GOLDEN.firecracker.extras ?? []).filter((x) => x.bone === "chest");
+    const tube = vertices(chest.find((x) => x.color === 0x7a2a6a)!);
+    const rim = vertices(chest.find((x) => x.color === THEME.goldLight)!);
+    const centre = (vs: THREE.Vector3[]): THREE.Vector3 => new THREE.Box3().setFromPoints(vs).getCenter(new THREE.Vector3());
+    const c = centre(tube);
+    // The cylinder's two cap centres lie half its length (0.625) from its middle: they give its axis.
+    const caps = tube.filter((v) => Math.abs(v.distanceTo(c) - 0.625) < 1e-3);
+    const axis = caps[0].clone().sub(c).normalize();
+    const along = centre(rim).sub(c);
+    const t = along.dot(axis);
+    const off = along.clone().sub(axis.clone().multiplyScalar(t)).length();
+    expect(off).toBeLessThan(0.01);
+    // At the mouth: the rim reaches past the tube's end, so it closes the end all round.
+    expect(Math.abs(t) + 0.06).toBeGreaterThan(0.625);
+  });
+});
+
 describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
   const v = GOLDEN.executioner;
   const head = (v.extras ?? []).filter((x) => x.bone === "head");

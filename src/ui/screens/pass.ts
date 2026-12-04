@@ -150,7 +150,7 @@ function pickShardCard(ctx: AppCtx, t: number, amount: Record<Rarity, number>): 
       have.className = "rw-pick__have";
       have.textContent = `${rarityLabel(rarity, tr)}${tr(" · ", "، ")}${tr("have", "لديك")} ${fmtNum(meta.profile.shards[id] ?? 0)}`;
       b.append(name, plus, have);
-      b.setAttribute("aria-label", `${cardDisplayName(id)}: +${amount[rarity]} ${tr("shards", "شظايا")}`);
+      b.setAttribute("aria-label", `${cardDisplayName(id)}: +${fmtNum(amount[rarity])} ${tr("shards", "شظايا")}`);
       b.addEventListener("click", () => {
         picked = id;
         s.close();
@@ -332,7 +332,7 @@ export function passTrack(ctx: AppCtx, after: () => void): HTMLElement {
       li.appendChild(state);
     }
     if (!focus && t === p.tier + 1) focus = li;
-    li.setAttribute("aria-label", `${tr("Tier", "المستوى")} ${t}: ${name.textContent}`);
+    li.setAttribute("aria-label", `${tr("Tier", "المستوى")} ${fmtNum(t)}: ${name.textContent}`);
     track.appendChild(li);
   }
   card.appendChild(track);

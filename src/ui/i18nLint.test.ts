@@ -86,6 +86,29 @@ function shownLiterals(expr: ts.Node): string[] {
   return out;
 }
 
+/**
+ * The ${…} pieces a label shows as is (not inside a call: fmtNum(n) and
+ * tr("…", "…") format their own), so a number dropped in raw can be found.
+ */
+function shownSpans(expr: ts.Node): ts.Expression[] {
+  const out: ts.Expression[] = [];
+  const walk = (n: ts.Node): void => {
+    if (ts.isCallExpression(n)) return;
+    if (ts.isConditionalExpression(n)) return void [n.whenTrue, n.whenFalse].forEach(walk);
+    if (ts.isBinaryExpression(n) && !SHOWN_OPERATORS.has(n.operatorToken.kind)) return;
+    if (ts.isTemplateExpression(n)) {
+      for (const s of n.templateSpans) {
+        out.push(s.expression);
+        walk(s.expression);
+      }
+      return;
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(expr);
+  return out;
+}
+
 /** Binary operators whose operands can end up in the label: a ?? "x", a + "x". */
 const SHOWN_OPERATORS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.QuestionQuestionToken,
@@ -161,6 +184,35 @@ describe("Golden Age language lint", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("never drops a raw number into an aria-label (a screen reader would say 0-9 under ١٢٣: wrap it in fmtNum)", () => {
+    const offenders: string[] = [];
+    for (const sf of sources) {
+      const file = rel(sf.fileName);
+      if (!(file.startsWith("src/ui/") || file === "src/main.ts")) continue;
+      const check = (label: ts.Node): void => {
+        for (const e of shownSpans(label)) {
+          if (isNumeric(checker.getTypeAtLocation(e))) offenders.push(`${where(sf, e)}: \${${e.getText(sf)}}`);
+        }
+      };
+      const visit = (n: ts.Node): void => {
+        if (
+          ts.isCallExpression(n) &&
+          ts.isPropertyAccessExpression(n.expression) &&
+          n.expression.name.text === "setAttribute" &&
+          n.arguments.length === 2 &&
+          ts.isStringLiteral(n.arguments[0]) &&
+          n.arguments[0].text === "aria-label"
+        ) {
+          check(n.arguments[1]);
+        }
+        if (ts.isPropertyAssignment(n) && ts.isIdentifier(n.name) && n.name.text === "ariaLabel") check(n.initializer);
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("never drops a raw number into an Arabic string (wrap it in fmtNum)", () => {
     const offenders: string[] = [];
     for (const sf of sources) {
@@ -225,6 +277,9 @@ describe("Golden Age language lint", () => {
       'tr("+100 gold", "+100 ذهب");',
       'tr(`${count}s`, `${count} ث`);',
       'tr(`${name}s`, `${name}\\u00a0ث`);',
+      'declare function fmtNum(n: number): string; declare const isNew: boolean;',
+      'el.setAttribute("aria-label", `${tr("Tier", "المستوى")} ${count}: ${name}`);',
+      'el.setAttribute("aria-label", `${name} ${isNew ? tr("new", "جديدة") : `+${count}`} ${fmtNum(count)}`);',
     ].join("\n");
     const host = ts.createCompilerHost({});
     const real = host.getSourceFile;
@@ -236,6 +291,7 @@ describe("Golden Age language lint", () => {
     const visit = (n: ts.Node): void => {
       if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "setAttribute") {
         found.push(...shownLiterals(n.arguments[1]).filter(englishOnly).map((t) => `aria:${t}`));
+        found.push(...shownSpans(n.arguments[1]).filter((e) => isNumeric(c.getTypeAtLocation(e))).map((e) => `aria-num:${e.getText(sf)}`));
       }
       if (isTr(n)) {
         const ar = n.arguments[1];
@@ -248,6 +304,6 @@ describe("Golden Age language lint", () => {
       ts.forEachChild(n, visit);
     };
     visit(sf);
-    expect(found).toEqual(["aria:Open the chest", "aria:Back", "num:count", "digits:+100 ذهب", "num:count", "unit: ث"]);
+    expect(found).toEqual(["aria:Open the chest", "aria:Back", "num:count", "digits:+100 ذهب", "num:count", "unit: ث", "aria-num:count", "aria-num:count"]);
   });
 });

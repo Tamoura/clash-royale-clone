@@ -35,7 +35,7 @@ import { ABILITIES } from "../../game/abilities";
 import type { CardId } from "../../game/cards";
 import { towerTroopName } from "../../render/towerTroopText";
 import { normalizeCode } from "../../net/codewords";
-import { CODE_WORD_AR, codeParts, hasArabicLetter, readRoomCode } from "../../net/codeWordsAr";
+import { CODE_WORD_AR, codeParts, hasArabicLetter, readRoomCode, sharedCode } from "../../net/codeWordsAr";
 import type { Visitor } from "../../net/protocol";
 import type { FailReason, MatchInfo, OnlineSession, SessionView } from "../../net/session";
 import {
@@ -109,6 +109,18 @@ export function sanitizeCode(raw: string): string {
   return Array.from(raw.replace(/[<>"'`&\\/=;(){}]/g, ""))
     .slice(0, CODE_BOX_CHARS)
     .join("");
+}
+
+/**
+ * A whole message pasted into the code box: the Share message ("نازلني!
+ * الرمز أسد ٤٩٨ - LION498" or "Battle me! Code LION498") with or without
+ * its link is longer than the box, which would cut it off before the code.
+ * Its code goes in instead (sharedCode). Null when the paste fits and
+ * already reads as a code, or holds no one code: it is pasted as it is.
+ */
+export function pastedCode(text: string): string | null {
+  if (text.length <= CODE_BOX_CHARS && cleanCode(text)) return null;
+  return sharedCode(text);
 }
 
 /**
@@ -436,6 +448,13 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   codeInput.addEventListener("input", () => {
     const clean = sanitizeCode(codeInput.value);
     if (clean !== codeInput.value) codeInput.value = clean;
+    showEcho();
+  });
+  codeInput.addEventListener("paste", (e) => {
+    const code = pastedCode(e.clipboardData?.getData("text") ?? "");
+    if (!code) return;
+    e.preventDefault();
+    codeInput.value = code;
     showEcho();
   });
   const joinBtn = button({ variant: "primary", label: tr("Join", "انضم"), onClick: () => undefined });

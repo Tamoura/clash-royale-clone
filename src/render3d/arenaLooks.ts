@@ -424,9 +424,10 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Artisans' House: an olive-wood court with brass inlay.
   artisans: {
     ...I, id: "artisans",
-    grade: { saturation: 1.08, contrast: 1.09, tint: [1.05, 1.0, 0.94], vignette: 0.3 },
+    // A neutral light, so the olive court reads olive and not honey beside the Training Ground.
+    grade: { saturation: 1.08, contrast: 1.09, tint: [1.0, 1.0, 0.98], vignette: 0.3 },
     sky: 0xd8b888, far: 0x7a5a38, apron: 0x8a6440, fieldSide: 0x9a7650, fogNear: 42, fogFar: 88,
-    hemiSky: 0xfff0d8, hemiGround: 0x6a4a30, hemiIntensity: 0.98, sun: 0xffe8c8, fill: 0xffd8a8,
+    hemiSky: 0xfff4e4, hemiGround: 0x6a4a30, hemiIntensity: 0.98, sun: 0xfff4e0, fill: 0xffecd0,
     nightSky: 0x2a1c20, skyTop: 0x6a8ac0, skyHorizon: 0xf4d8a8, nightPools: false, backdrop: "minaret", ambient: "none", lanterns: [0xffc46b, 0xffe08a],
     band: { ...I.band, fill: "#2a7ab8" },
     tree: { kind: "topiary", trunk: 0x5a3a20, leafA: 0x5a7a38, leafB: 0x6a8a40 },

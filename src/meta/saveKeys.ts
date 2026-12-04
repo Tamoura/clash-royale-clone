@@ -241,7 +241,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     cls: D,
     shape: "text",
     perPlayer: true,
-    note: "the last Ramadan or Eid greeting shown on this tablet (ui/festiveSheet.ts): a one-time notice, each player is greeted once",
+    note: "the Ramadan and Eid greetings already shown on this tablet, the newest few (ui/festiveSheet.ts): one-time notices, each player is greeted once",
   },
   // ---- Round 8: players on one tablet (S61), this tablet only
   {

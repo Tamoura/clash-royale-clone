@@ -421,7 +421,7 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
         el("span", "rw-summary__tag", item.isNew ? tr("New", "جديدة") : `+${fmtNum(item.shards)}`),
       );
       if (item.isNew) cell.classList.add("is-new");
-      cell.setAttribute("aria-label", `${cardDisplayName(item.id)} ${item.isNew ? tr("new card", "بطاقة جديدة") : `+${item.shards}`}`);
+      cell.setAttribute("aria-label", `${cardDisplayName(item.id)} ${item.isNew ? tr("new card", "بطاقة جديدة") : `+${fmtNum(item.shards)}`}`);
       grid.appendChild(cell);
     }
     if (items.length > 0) summary.appendChild(grid);

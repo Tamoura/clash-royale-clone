@@ -16,14 +16,18 @@
  * Pure: no DOM. The relay never loads this file (server/relay.ts imports
  * codewords.ts only), so new codes are made exactly as before.
  */
-import { CODE_WORDS, normalizeCode, westernDigits } from "./codewords";
+import { CODE_WORDS, RETIRED_CODE_WORDS, normalizeCode, westernDigits } from "./codewords";
 
 export type CodeWord = (typeof CODE_WORDS)[number];
 
 /**
  * The Arabic twin of each code word, as the Golden Age shows it. A native
  * reader checks the list (notes/features/codes-numbers.md). Crab is
- * سلطعون: the other word for crab also means a grave illness.
+ * سلطعون: the other word for crab also means a grave illness, so it is
+ * neither shown nor read. Fox (ثعلب) stays although the nicknames leave it
+ * out (src/net/nicknames.ts): a nickname names the child, a room code only
+ * names a game, and it shows with the fox's picture. The native reader
+ * checks that too.
  */
 export const CODE_WORD_AR: Readonly<Record<CodeWord, string>> = {
   LION: "أسد",
@@ -68,6 +72,12 @@ export const CODE_WORD_AR_ALSO: Readonly<Record<string, CodeWord>> = {
   "نحل": "BEE",
   "زنبور": "WASP",
   "حصني": "FOX",
+  "حصيني": "FOX",
+  "قطوة": "CAT",
+  "بزون": "CAT",
+  "غزالة": "DEER",
+  // A common slip: ظ for ض.
+  "ظفدع": "FROG",
 };
 
 /** Bidi marks, zero-width joiners and the like: never part of what was typed. */
@@ -147,12 +157,54 @@ export function readArabicCode(raw: string): string | null {
 /**
  * What the code box (and an invite link) turns any typing into: an Arabic
  * word and its number as the Latin code; else the Latin rules
- * (normalizeCode: case, dashes, Arabic digits, O for 0). Arabic letters
- * that are not one of the words read as nothing (""), so the number alone
- * is never sent as a guess.
+ * (normalizeCode: case, dashes, Arabic digits, O for 0). Text with Arabic
+ * letters that hold no one word and number of their own may still carry
+ * the Latin code: the Golden Age's own Share message ("نازلني! الرمز أسد
+ * ٤٩٨ - LION498") pasted whole (sharedCode). Arabic letters that give no
+ * code read as nothing (""), so the number alone is never sent as a guess.
  */
 export function readRoomCode(raw: string): string {
-  return readArabicCode(raw) ?? (hasArabicLetter(raw) ? "" : normalizeCode(raw));
+  return readArabicCode(raw) ?? (hasArabicLetter(raw) ? sharedCode(raw) ?? "" : normalizeCode(raw));
+}
+
+/** Every word a code can start with (new and retired), longest first. */
+const LATIN_WORDS: readonly string[] = [...CODE_WORDS, ...RETIRED_CODE_WORDS].sort((a, b) => b.length - a.length);
+
+/**
+ * The one Latin word code inside a longer text, such as the Share message
+ * ("أسد ٤٩٨ - LION498", with or without its first words and its link), or
+ * null. Each run of Latin letters and digits is read on its own; it counts
+ * when it is a code word and its number (LION498; "LION 498" does not).
+ * Null when two different codes are there, or when an Arabic word beside
+ * it names another animal or another number ("ذئب ٥٢٦ - LION498"), so a
+ * mixed-up message never joins the wrong game.
+ */
+export function sharedCode(raw: string): string | null {
+  const found = new Set<string>();
+  const bare = westernDigits(raw);
+  for (const run of bare.match(/[A-Za-z0-9]+/g) ?? []) {
+    const c = normalizeCode(run);
+    const word = LATIN_WORDS.find((w) => c.startsWith(w));
+    if (word && /^[0-9]{1,4}$/.test(c.slice(word.length))) found.add(c);
+  }
+  if (found.size !== 1) return null;
+  const [code] = found;
+  const word = LATIN_WORDS.find((w) => code.startsWith(w))!;
+  const number = code.slice(word.length);
+  // What is left once the Latin words are gone: the Arabic words, and the
+  // numbers beside them. An Arabic code word there must be the same animal,
+  // and a number right beside it the same number.
+  const rest = westernDigits(foldArabic(raw.replace(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/g, " ")));
+  const bits = rest.match(/[0-9]+|[^\s0-9\p{P}\p{S}]+/gu) ?? [];
+  const isNumber = (b: string | undefined): b is string => b !== undefined && /^[0-9]+$/.test(b);
+  for (let i = 0; i < bits.length; i++) {
+    const named = isNumber(bits[i]) ? null : codeWordFromArabic(bits[i]);
+    if (!named) continue;
+    if (named !== word) return null;
+    const beside = [bits[i - 1], bits[i + 1]].filter(isNumber);
+    if (beside.length > 0 && !beside.includes(number)) return null;
+  }
+  return code;
 }
 
 /** True when the text holds an Arabic letter (a child is typing the Arabic word). */

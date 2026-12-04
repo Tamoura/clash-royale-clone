@@ -25,7 +25,9 @@ import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
-import { brassFinial, crescentFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { archGateway, brassFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { toon } from "../render3d/characters3d";
+import { THEME } from "../render3d/theme";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
 import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
 import { icon } from "./icons";
@@ -116,6 +118,23 @@ const offences = (files: Record<string, string>): string[] =>
     .filter(([, text]) => SACRED_CHAR.test(text) || SACRED_ESCAPE.test(text))
     .map(([file]) => file);
 
+/**
+ * The gold ball-and-crescent finial the Golden Age once put on its domes and
+ * bridge gateways, kept here only so the guard can prove it still sees one
+ * (the game itself no longer draws it anywhere).
+ */
+function crescentFinial(s: number): THREE.Group {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(s * 0.3, 8, 6), toon(THEME.gold)));
+  const cres = new THREE.Mesh(new THREE.TorusGeometry(s * 0.55, s * 0.15, 8, 16, Math.PI * 1.35), toon(THEME.goldLight));
+  cres.position.y = s * 1.05;
+  cres.rotation.z = Math.PI * 0.33;
+  g.add(cres);
+  return g;
+}
+/** An onion dome under that old crescent. */
+const crescentDome = (r: number, color: number): THREE.Group => onionDome(r, color, crescentFinial);
+
 describe("no sacred mark used as an ornament", () => {
   it("reads the stylesheets and the sources", () => {
     expect(styles["src/ui/style.css"]).toMatch(/#hud::before/);
@@ -173,11 +192,11 @@ describe("no crescent on a tower that is smashed in battle", () => {
 
   it("the guard sees a crescent finial, on its own and inside a keep (the guard itself works)", () => {
     expect(crescentsIn(() => crescentFinial(1)).partRings).toBe(1);
-    expect(crescentsIn(() => onionDome(0.3, 0xffffff)).partRings).toBe(1);
+    expect(crescentsIn(() => crescentDome(0.3, 0xffffff)).partRings).toBe(1);
     const keep = () =>
       craftKeep({
         king: true, radius: 1.28, height: 2.7, team: 0x3b82f6, enemyTeam: false, camSide: 1, facing: -1,
-        gun: true, flair: towerFlair(0), style: towerStyle(ARABIC_LOOK, "golden"), dome: onionDome,
+        gun: true, flair: towerFlair(0), style: towerStyle(ARABIC_LOOK, "golden"), dome: crescentDome,
       }).mesh.geometry.dispose();
     expect(crescentsIn(keep, true).partRings).toBeGreaterThan(0);
     // A crescent cut from a disc (a hole off its centre) is caught too.
@@ -241,7 +260,7 @@ describe("no crescent on a tower that is smashed in battle", () => {
         k.mesh.geometry.dispose();
         return n;
       };
-      expect(tris(towerDome)).toBeLessThan(tris(onionDome));
+      expect(tris(towerDome)).toBeLessThan(tris(crescentDome));
     }
   });
 
@@ -249,6 +268,30 @@ describe("no crescent on a tower that is smashed in battle", () => {
     const top = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).max.y;
     expect(top(brassFinial(1))).toBeCloseTo(1.75, 6);
     expect(top(brassFinial(1))).toBeLessThanOrEqual(top(crescentFinial(1)) + 1e-6);
+  });
+});
+
+/**
+ * Owner rule: no crescent is drawn anywhere, so the arena's fixed pieces
+ * carry brass tops too (S06, round 9): the bridges' horseshoe gateways and
+ * the domes on their posts.
+ */
+describe("no crescent on the Golden Age bridges", () => {
+  it("the gateway and the post domes carry brass tops", () => {
+    // The gateway's only part rings are its semicircular arch and the arch's
+    // gold trim (exactly half a ring, standing over the deck); the crescent
+    // it carried on top (1.35 of a half ring) is gone.
+    expect(crescentsIn(() => archGateway())).toEqual({ partRings: 2, lunes: 0, keeps: 0 });
+    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([Math.PI, Math.PI]);
+    expect(archGateway().getObjectByName("brass-finial")).toBeDefined();
+    expect(crescentsIn(() => onionDome(0.16, THEME.teal))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+    expect(onionDome(0.16, THEME.teal).children[3].name).toBe("brass-finial");
+  });
+
+  it("the night sky's moon is round in both editions (its shader has no bite to take)", () => {
+    const sky = sources["src/render3d/scene/sky.ts"];
+    expect(sky).toMatch(/const MOON_FRAG/);
+    expect(sky).not.toMatch(/uCrescent|bite/);
   });
 });
 
@@ -294,6 +337,184 @@ describe("the first screen's art carries no crescent", () => {
       const all = Object.values(EDITION_COPY[v]).join(" ");
       expect(all).not.toMatch(/crescent/i);
       expect(all).not.toMatch(/هلال|أهل[ةّ]/);
+    }
+  });
+});
+
+/**
+ * No star drawn in the Golden Age's pictures either (owner rule): not the
+ * eight-point star made of two equal squares sharing a centre, one turned
+ * 45 degrees (the same rule the troop rigs keep, goldenTroopRigs.test.ts),
+ * and not a star outline whose corners step in and out round a centre.
+ * Read from every picture a stylesheet draws (the menus' lattice behind
+ * Settings, What's new, the greetings, the wardrobe and the hand tray) and
+ * from the first screen's art. Straight-edged shapes only: <rect> (with a
+ * rotate), <polygon> and the M/L/H/V parts of a path.
+ */
+type Pt = readonly [number, number];
+
+/** Closed straight-edged outlines in SVG markup, as corner lists. */
+function outlines(svg: string): Pt[][] {
+  const out: Pt[][] = [];
+  const near = (a: Pt, b: Pt): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+  const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}=['"]([^'"]+)['"]`).exec(tag)?.[1];
+  const rotate = (tag: string, pts: Pt[]): Pt[] => {
+    const t = /rotate\(\s*(-?[\d.]+)(?:[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+))?\s*\)/.exec(attr(tag, "transform") ?? "");
+    if (!t) return pts;
+    const a = (Number(t[1]) * Math.PI) / 180;
+    const [cx, cy] = [Number(t[2] ?? 0), Number(t[3] ?? 0)];
+    return pts.map(([x, y]) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)] as const);
+  };
+  for (const [tag] of svg.matchAll(/<rect\b[^>]*>/g)) {
+    const [x, y, w, h] = ["x", "y", "width", "height"].map((n) => Number(attr(tag, n) ?? 0));
+    if (w > 0 && h > 0) out.push(rotate(tag, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]));
+  }
+  for (const [tag] of svg.matchAll(/<polygon\b[^>]*>/g)) {
+    const n = (attr(tag, "points") ?? "").match(/-?\d*\.?\d+/g)?.map(Number) ?? [];
+    const pts: Pt[] = [];
+    for (let i = 0; i + 1 < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+    if (pts.length >= 3) out.push(rotate(tag, pts));
+  }
+  for (const [tag] of svg.matchAll(/<path\b[^>]*>/g)) {
+    const toks = (attr(tag, "d") ?? "").match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [];
+    let cmd = "";
+    let cur: Pt = [0, 0];
+    let poly: Pt[] = [];
+    let straight = true;
+    const flush = (closed: boolean): void => {
+      if (straight && poly.length >= 3 && (closed || near(poly[0], poly[poly.length - 1]))) {
+        const pts = near(poly[0], poly[poly.length - 1]) ? poly.slice(0, -1) : poly;
+        if (pts.length >= 3) out.push(rotate(tag, pts));
+      }
+      poly = [];
+      straight = true;
+    };
+    for (let i = 0; i < toks.length; ) {
+      if (/[A-Za-z]/.test(toks[i])) {
+        cmd = toks[i++];
+        if (cmd === "Z" || cmd === "z") {
+          const first = poly[0];
+          flush(true);
+          if (first) cur = first;
+        } else if (cmd === "M" || cmd === "m") flush(false);
+        continue;
+      }
+      const n = (k: number): number => Number(toks[i + k]);
+      const step = (p: Pt, used: number): void => {
+        cur = p;
+        poly.push(p);
+        i += used;
+      };
+      if (cmd === "M") { step([n(0), n(1)], 2); cmd = "L"; }
+      else if (cmd === "m") { step([cur[0] + n(0), cur[1] + n(1)], 2); cmd = "l"; }
+      else if (cmd === "L") step([n(0), n(1)], 2);
+      else if (cmd === "l") step([cur[0] + n(0), cur[1] + n(1)], 2);
+      else if (cmd === "H") step([n(0), cur[1]], 1);
+      else if (cmd === "h") step([cur[0] + n(0), cur[1]], 1);
+      else if (cmd === "V") step([cur[0], n(0)], 1);
+      else if (cmd === "v") step([cur[0], cur[1] + n(0)], 1);
+      else {
+        // A curve or an arc: this outline is not straight-edged; skip its numbers.
+        straight = false;
+        i++;
+      }
+    }
+    flush(false);
+  }
+  return out;
+}
+
+/** The stars in SVG markup: two equal squares on one centre turned 45 degrees, or a star outline. */
+function starsIn(svg: string): string[] {
+  const found: string[] = [];
+  const all = outlines(svg);
+  const dist = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const centre = (p: Pt[]): Pt => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+  const squares = all.flatMap((p) => {
+    if (p.length !== 4) return [];
+    const sides = p.map((q, i) => dist(q, p[(i + 1) % 4]));
+    const side = sides.reduce((a, b) => a + b, 0) / 4;
+    const d1 = dist(p[0], p[2]);
+    const d2 = dist(p[1], p[3]);
+    const square = side > 0 && sides.every((s) => Math.abs(s - side) < side * 0.03) && Math.abs(d1 - d2) < side * 0.03 && Math.abs(d1 - side * Math.SQRT2) < side * 0.05;
+    if (!square) return [];
+    const turn = ((Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180) / Math.PI + 360) % 90;
+    return [{ c: centre(p), side, turn }];
+  });
+  for (let i = 0; i < squares.length; i++) {
+    for (let j = i + 1; j < squares.length; j++) {
+      const [a, b] = [squares[i], squares[j]];
+      if (dist(a.c, b.c) > a.side * 0.05 || Math.abs(a.side - b.side) > a.side * 0.06) continue;
+      const turn = Math.abs(a.turn - b.turn) % 90;
+      if (Math.abs(turn - 45) < 4) found.push(`two squares turned 45 degrees at ${a.c.map((v) => v.toFixed(1)).join(",")}`);
+    }
+  }
+  for (const p of all) {
+    if (p.length < 10 || p.length % 2) continue;
+    const c = centre(p);
+    const r = p.map((q) => dist(q, c));
+    const avg = (k: number): number => r.filter((_, i) => i % 2 === k).reduce((a, b) => a + b, 0) / (r.length / 2);
+    const [even, odd] = [avg(0), avg(1)];
+    const steady = (k: number, m: number): boolean => r.every((v, i) => i % 2 !== k || Math.abs(v - m) < m * 0.08);
+    if (steady(0, even) && steady(1, odd) && Math.min(even, odd) / Math.max(even, odd) < 0.9) found.push(`a ${p.length / 2}-point star outline`);
+  }
+  return found;
+}
+
+/** Every picture a stylesheet draws (a data: SVG), decoded, by file. */
+function stylesheetPictures(): { file: string; svg: string }[] {
+  const out: { file: string; svg: string }[] = [];
+  for (const [file, css] of Object.entries(styles)) {
+    for (const m of css.matchAll(/url\((["'])data:image\/svg\+xml,(.*?)\1\)/g)) out.push({ file, svg: decodeURIComponent(m[2]) });
+  }
+  return out;
+}
+
+describe("no star in the Golden Age's pictures", () => {
+  const OLD_LATTICE =
+    "%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='none' stroke='%23e8c060'%3E" +
+    "%3Crect x='12' y='12' width='20' height='20'/%3E%3Cpath d='M22 7.9 36.1 22 22 36.1 7.9 22z'/%3E%3C/g%3E%3C/svg%3E";
+
+  it("the guard sees the old menu lattice's star and the old ten-point gate crest (the guard itself works)", () => {
+    expect(starsIn(decodeURIComponent(OLD_LATTICE))).toHaveLength(1);
+    // The same star drawn as a rotated rect, or as one path with relative moves.
+    expect(starsIn('<rect x="0" y="0" width="10" height="10"/><rect x="0" y="0" width="10" height="10" transform="rotate(45 5 5)"/>')).toHaveLength(1);
+    expect(starsIn('<path d="m0 0h10v10h-10zM5 -2.07 12.07 5 5 12.07-2.07 5z"/>')).toHaveLength(1);
+    const star = Array.from({ length: 20 }, (_, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 10;
+      const r = i % 2 ? 24.5 : 30;
+      return `${i ? "L" : "M"}${(32 + Math.cos(a) * r).toFixed(2)} ${(36 + Math.sin(a) * r).toFixed(2)}`;
+    }).join("");
+    expect(starsIn(`<path d="${star}Z"/>`)).toEqual(["a 10-point star outline"]);
+    // A lone diamond, a square, a shield and a battlement are not stars.
+    expect(starsIn('<path d="M22 8 36 22 22 36 8 22z"/><rect x="2" y="2" width="6" height="6"/><path d="M32 3 58 11v20L32 69 6 31V11z"/>')).toEqual([]);
+    expect(starsIn('<path d="M0 90V62h4V40h3v-5h4v5h3v-5h4v5h3v22h4v28z"/>')).toEqual([]);
+  });
+
+  it("reads every picture in the stylesheets, the menus' lattice among them", () => {
+    const pics = stylesheetPictures();
+    expect(pics.length).toBeGreaterThanOrEqual(3);
+    const lattice = /--ar-khatam:\s*url\("data:image\/svg\+xml,(.*?)"\)/.exec(styles["src/ui/style.css"])?.[1];
+    expect(lattice).toBeDefined();
+    expect(outlines(decodeURIComponent(lattice!)).length).toBeGreaterThan(0);
+  });
+
+  it("no stylesheet draws a star (the lattice behind Settings, What's new, the greetings, the wardrobe and the hand tray)", () => {
+    for (const { file, svg } of stylesheetPictures()) expect(starsIn(svg), `${file}: ${svg.slice(0, 120)}`).toEqual([]);
+  });
+
+  it("the first screen's cards draw no star: the Golden Age crest is a rosette of round petals", () => {
+    for (const v of ["clash", "islamic"] as const) expect(starsIn(editionArtMarkup(v)), v).toEqual([]);
+    const golden = editionArtMarkup("islamic");
+    expect(golden).toContain(rosetteArt(32, 36, 20, "#e0b54a", 2));
+    // Round petals only: the crest has no pointed outline of ten or more corners.
+    const crest = golden.slice(golden.indexOf('class="v2-crest"'));
+    expect(outlines(crest).filter((p) => p.length >= 10)).toEqual([]);
+  });
+
+  it("the Ramadan and Eid pictures draw no star", () => {
+    for (const markup of [eidCrestArt(), crestPatternArt(24, 24, 1.25), rosetteArt(20, 20, 8), lanternStringArt(), icon("lantern")]) {
+      expect(starsIn(markup)).toEqual([]);
     }
   });
 });

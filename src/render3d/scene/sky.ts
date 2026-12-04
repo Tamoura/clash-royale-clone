@@ -17,7 +17,7 @@ import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
 import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
 import type { ArenaLook } from "../arenaLooks";
-import { LOOK, arabic, toWorld } from "./common";
+import { LOOK, toWorld } from "./common";
 import { poolIntensity } from "./arena/lightPools";
 import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
@@ -51,8 +51,8 @@ const DUSK_HAZE = new THREE.Color();
  * not change, so the court is exactly as bright and every team colour reads
  * as by day (arena.test.ts checks every Golden look). The living sky still
  * runs: the night comes over the dusk as the match goes on. It brings no
- * moon or stars of its own, and while it is up the Golden Age moon is drawn
- * round, so no crescent ever hangs among the lanterns.
+ * moon or stars of its own; the moon is round in both editions, so no
+ * crescent ever hangs among the lanterns.
  */
 export const FESTIVE_DUSK = {
   /** The zenith: a deep evening violet. */
@@ -308,16 +308,13 @@ const MOON_VERT = /* glsl */ `
 `;
 const MOON_FRAG = /* glsl */ `
   uniform float uIntensity;
-  uniform float uCrescent;
   uniform vec3 uColor;
   varying vec2 vP;
   void main() {
     float r = 0.8;
     float d = length(vP);
-    float disc = smoothstep(r, r - 0.04, d);
-    float bite = smoothstep(r * 0.92, r * 0.88, length(vP - vec2(0.36, 0.14)));
-    float moon = disc * (1.0 - bite * uCrescent);
-    float craters = 1.0 - 0.12 * (1.0 - uCrescent) * smoothstep(0.22, 0.18, length(vP - vec2(-0.2, 0.15)));
+    float moon = smoothstep(r, r - 0.04, d);
+    float craters = 1.0 - 0.12 * smoothstep(0.22, 0.18, length(vP - vec2(-0.2, 0.15)));
     float halo = exp(-max(0.0, d - r * 0.6) * 2.2) * 0.4;
     vec3 col = uColor * moon * 1.35 * craters + uColor * halo * 0.6;
     float a = max(moon, halo) * uIntensity;
@@ -389,11 +386,11 @@ function buildSkyRig(b: Battle3D): SkyRig {
   starPoints.frustumCulled = false;
   group.add(starPoints);
 
-  // The moon: a crescent in the Islamic edition, full in the classic one.
+  // The moon: a full moon in both editions (owner rule: no crescent is
+  // drawn anywhere, so the Golden Age sky shows a round moon too).
   const moon = new THREE.ShaderMaterial({
     uniforms: {
       uIntensity: { value: 0 },
-      uCrescent: { value: arabic ? 1 : 0 },
       uColor: { value: new THREE.Color(0xfff4d8) },
     },
     vertexShader: MOON_VERT,
@@ -555,8 +552,6 @@ export function gradeSky(b: Battle3D, dt: number): void {
   sky3.stars.uniforms["uTime"].value = sky3.time;
   sky3.stars.uniforms["uIntensity"].value = night * (1 - flash);
   sky3.moon.uniforms["uIntensity"].value = night;
-  // While Ramadan's lanterns are up the Golden Age moon is round: never a crescent among them.
-  sky3.moon.uniforms["uCrescent"].value = arabic && !b.festive ? 1 : 0;
   sky3.starPoints.visible = night > 0.01;
   sky3.moonMesh.visible = night > 0.01;
 

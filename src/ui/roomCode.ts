@@ -2,10 +2,12 @@
  * How a room code shows (S46). Classic shows the code as it is (LION498).
  * The Golden Age shows the animal's picture, its Arabic word and the
  * number in the Numbers choice's digits ("أسد ٤٩٨"), with the Latin code
- * small under it for a Classic friend. Codes read left to right: the word
- * on the left and the number on its right, like LION and 498 in the Latin
- * line under them (the code box reads the number on either side, so a
- * child who reads it right to left still gets in).
+ * small under it for a Classic friend. On the code card the code reads
+ * left to right: the word on the left and the number on its right, like
+ * LION and 498 in the Latin line under them. Inside an Arabic sentence,
+ * where there is no Latin line to match, it reads as Arabic does, the word
+ * first and the number after it ("أسد ٤٩٨"), as the Share message does.
+ * The code box reads the number on either side, so either way gets in.
  *
  * Display only: what is copied, shared as a link or sent to the game
  * server is always the Latin code.
@@ -15,23 +17,23 @@ import { ARABIC } from "../render3d/theme";
 import { codeAnimalSvg } from "./codeAnimals";
 import { codeDigits } from "./i18n";
 
-/** Left-to-right isolate (U+2066 … U+2069) with a left-to-right mark between word and number. */
+/** Left-to-right (U+2066) and right-to-left (U+2067) isolates, closed by U+2069. */
 const LRI = "\u2066";
+const RLI = "\u2067";
 const PDI = "\u2069";
-const LRM = "\u200E";
 
 /**
  * The code as words in a sentence. In Arabic text (`arabic`, the Golden
- * Age by default): "أسد ٤٩٨" held left to right inside the sentence
- * (invisible direction marks keep the number to the word's right); a code
- * without one of the twenty words shows as itself, its digits in the
- * choice's digits. In English text: the code.
+ * Age by default): "أسد ٤٩٨" held together right to left, the word first
+ * and then the number, as the Share message reads; a code without one of
+ * the twenty words (Latin letters) shows as itself, held left to right,
+ * its digits in the choice's digits. In English text: the code.
  */
 export function roomCodeText(code: string, arabic: boolean = ARABIC): string {
   if (!arabic) return code;
   const { word, rest } = codeParts(code);
   if (!word) return `${LRI}${codeDigits(code, true)}${PDI}`;
-  return `${LRI}${CODE_WORD_AR[word]}${LRM} ${codeDigits(rest, true)}${PDI}`;
+  return `${RLI}${CODE_WORD_AR[word]} ${codeDigits(rest, true)}${PDI}`;
 }
 
 /**

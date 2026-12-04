@@ -12,15 +12,17 @@
  * - Ramadan: from 28 Sha'ban to the last day of Ramadan. The official
  *   calendar can differ by a day from local moon sighting, the first night
  *   is the evening before the first fast, and families hang lanterns in the
- *   days before, so the lanterns go up two or three days early.
- * - Eid al-Fitr: 1 to 4 Shawwal (the three days of Eid and one more, in
- *   case the local Eid starts a day after the tablet's calendar).
- * - Eid al-Adha: 10 to 14 Dhu al-Hijjah (the four days of Eid and one
- *   more, for the same reason).
+ *   days before, so the lanterns go up two or three days early (`early`).
+ *   The "Ramadan Kareem" greeting waits for 1 Ramadan.
+ * - Eid al-Fitr: 2 to 4 Shawwal; Eid al-Adha: 11 to 14 Dhu al-Hijjah.
  *
- * An Eid window never starts early: a greeting a day late is kinder than
- * one on the last day of the fast or on the Day of Arafah, and the
- * keepsake waits for whichever Eid comes next, so there is nothing to miss.
+ * An Eid window starts a day after the tablet's first day of Eid. Local
+ * moon sighting can put a family's Eid a day after the tablet's calendar:
+ * starting on the tablet's first day would greet that family on its last
+ * day of the fast, or on the Day of Arafah. A greeting a day late is
+ * kinder, and either way the window covers the family's own days of Eid.
+ * The keepsake waits for whichever Eid comes next, so there is nothing to
+ * miss.
  * The pure functions take a Date and a calendar reader, so tests set any
  * day they like and never depend on today.
  */
@@ -33,6 +35,8 @@ export interface Festive {
   day: FestiveDay;
   /** One id per Ramadan or Eid: a greeting shows once per id, a keepsake records the id it came at. */
   id: string;
+  /** The days before 1 Ramadan: the lanterns are up, the greeting waits. */
+  early?: true;
 }
 
 /** A day in the tablet's Islamic calendar. */
@@ -56,10 +60,10 @@ export const FESTIVE_WINDOWS = Object.freeze({
   /** The lanterns go up on 28 Sha'ban and stay through the whole of Ramadan. */
   ramadanEve: [SHABAN, 28, 30],
   ramadan: [RAMADAN, 1, 30],
-  /** Eid al-Fitr: three days and one more. */
-  eidFitr: [SHAWWAL, 1, 4],
-  /** Eid al-Adha: four days and one more. */
-  eidAdha: [DHU_AL_HIJJAH, 10, 14],
+  /** Eid al-Fitr: from the tablet's second day of Eid, to the day after its third. */
+  eidFitr: [SHAWWAL, 2, 4],
+  /** Eid al-Adha: from the tablet's second day of Eid, to the day after its fourth. */
+  eidAdha: [DHU_AL_HIJJAH, 11, 14],
 } as const satisfies Record<string, readonly [number, number, number]>);
 
 /** The calendars tried, in order. */
@@ -118,7 +122,8 @@ const within = (h: HijriDate, [month, first, last]: readonly [number, number, nu
 export function festiveOfHijri(h: HijriDate | null): Festive | null {
   if (!h) return null;
   const w = FESTIVE_WINDOWS;
-  if (within(h, w.ramadanEve) || within(h, w.ramadan)) return { day: "ramadan", id: `ramadan-${h.year}` };
+  if (within(h, w.ramadanEve)) return { day: "ramadan", id: `ramadan-${h.year}`, early: true };
+  if (within(h, w.ramadan)) return { day: "ramadan", id: `ramadan-${h.year}` };
   if (within(h, w.eidFitr)) return { day: "eid", id: `eid-${h.year}-${SHAWWAL}` };
   if (within(h, w.eidAdha)) return { day: "eid", id: `eid-${h.year}-${DHU_AL_HIJJAH}` };
   return null;

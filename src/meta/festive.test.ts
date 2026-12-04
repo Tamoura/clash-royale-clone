@@ -38,11 +38,12 @@ const ANY_DAY = new Date(2030, 0, 1, 12);
 const on = (m: number, d: number, y = 1447) => festiveOf(ANY_DAY, umalqura(y, m, d));
 
 describe("Ramadan and Eid from the tablet's calendar", () => {
-  it("the lanterns go up on 28 Sha'ban, not before", () => {
+  it("the lanterns go up on 28 Sha'ban, not before; those early days are marked, so the greeting waits", () => {
     expect(on(SHABAN, 27)).toBeNull();
-    expect(on(SHABAN, 28)).toEqual({ day: "ramadan", id: "ramadan-1447" });
+    expect(on(SHABAN, 28)).toEqual({ day: "ramadan", id: "ramadan-1447", early: true });
     expect(on(SHABAN, 29)?.day).toBe("ramadan");
-    expect(on(SHABAN, 30)?.day).toBe("ramadan");
+    expect(on(SHABAN, 30)).toEqual({ day: "ramadan", id: "ramadan-1447", early: true });
+    expect(on(RAMADAN, 1)?.early).toBeUndefined();
   });
 
   it("Ramadan lasts to its last day, whether it has 29 or 30", () => {
@@ -51,16 +52,18 @@ describe("Ramadan and Eid from the tablet's calendar", () => {
     expect(on(RAMADAN, 30)).toEqual({ day: "ramadan", id: "ramadan-1447" });
   });
 
-  it("Eid al-Fitr: 1 to 4 Shawwal (three days and one more), never on the last day of the fast", () => {
+  it("Eid al-Fitr: 2 to 4 Shawwal, so never on the last day of a family's fast, even with Eid a day after the tablet's", () => {
     expect(on(RAMADAN, 30)?.day).not.toBe("eid");
-    expect(on(SHAWWAL, 1)).toEqual({ day: "eid", id: "eid-1447-10" });
+    expect(on(SHAWWAL, 1)).toBeNull();
+    expect(on(SHAWWAL, 2)).toEqual({ day: "eid", id: "eid-1447-10" });
     expect(on(SHAWWAL, 4)).toEqual({ day: "eid", id: "eid-1447-10" });
     expect(on(SHAWWAL, 5)).toBeNull();
   });
 
-  it("Eid al-Adha: 10 to 14 Dhu al-Hijjah (four days and one more), never on the Day of Arafah", () => {
+  it("Eid al-Adha: 11 to 14 Dhu al-Hijjah, so never on a family's Day of Arafah, even with Eid a day after the tablet's", () => {
     expect(on(DHU_AL_HIJJAH, 9)).toBeNull();
-    expect(on(DHU_AL_HIJJAH, 10)).toEqual({ day: "eid", id: "eid-1447-12" });
+    expect(on(DHU_AL_HIJJAH, 10)).toBeNull();
+    expect(on(DHU_AL_HIJJAH, 11)).toEqual({ day: "eid", id: "eid-1447-12" });
     expect(on(DHU_AL_HIJJAH, 14)).toEqual({ day: "eid", id: "eid-1447-12" });
     expect(on(DHU_AL_HIJJAH, 15)).toBeNull();
   });
@@ -70,7 +73,7 @@ describe("Ramadan and Eid from the tablet's calendar", () => {
       for (let d = 1; d <= 30; d++) {
         const f = on(m, d);
         const inRamadan = (m === SHABAN && d >= 28) || m === RAMADAN;
-        const inEid = (m === SHAWWAL && d <= 4) || (m === DHU_AL_HIJJAH && d >= 10 && d <= 14);
+        const inEid = (m === SHAWWAL && d >= 2 && d <= 4) || (m === DHU_AL_HIJJAH && d >= 11 && d <= 14);
         expect(f?.day ?? null, `${d}/${m}`).toBe(inRamadan ? "ramadan" : inEid ? "eid" : null);
       }
     }
@@ -79,15 +82,15 @@ describe("Ramadan and Eid from the tablet's calendar", () => {
   it("each occasion has its own id: one greeting per Ramadan, one per Eid", () => {
     expect(on(SHABAN, 28, 1447)?.id).toBe(on(RAMADAN, 30, 1447)?.id);
     expect(on(RAMADAN, 1, 1448)?.id).toBe("ramadan-1448");
-    expect(on(SHAWWAL, 1)?.id).not.toBe(on(DHU_AL_HIJJAH, 10)?.id);
+    expect(on(SHAWWAL, 2)?.id).not.toBe(on(DHU_AL_HIJJAH, 11)?.id);
   });
 
   it("the windows are the ones the notes name", () => {
     expect(FESTIVE_WINDOWS).toEqual({
       ramadanEve: [8, 28, 30],
       ramadan: [9, 1, 30],
-      eidFitr: [10, 1, 4],
-      eidAdha: [12, 10, 14],
+      eidFitr: [10, 2, 4],
+      eidAdha: [12, 11, 14],
     });
   });
 
@@ -105,7 +108,7 @@ describe("reading the calendar", () => {
     expect(readHijri(ANY_DAY, make)).toEqual({ year: 1447, month: RAMADAN, day: 1, calendar: "islamic" });
     expect(festiveDayOf(ANY_DAY, make)).toBe("ramadan");
     // Both there: Umm al-Qura wins.
-    const both: FormatMaker = (cal) => (cal === "islamic-umalqura" ? fixed(1447, SHAWWAL, 1) : fixed(1447, RAMADAN, 30, "islamic"));
+    const both: FormatMaker = (cal) => (cal === "islamic-umalqura" ? fixed(1447, SHAWWAL, 2) : fixed(1447, RAMADAN, 30, "islamic"));
     expect(festiveDayOf(ANY_DAY, both)).toBe("eid");
   });
 
@@ -140,13 +143,15 @@ describe("reading the calendar", () => {
     if (!readHijri(new Date(2026, 1, 18, 12))) return;
     expect(readHijri(new Date(2026, 1, 18, 12))).toMatchObject({ year: 1447, month: RAMADAN, day: 1 });
     expect(real(2026, 2, 14)).toBeNull(); // 26 Sha'ban
-    expect(real(2026, 2, 16)).toEqual({ day: "ramadan", id: "ramadan-1447" }); // 28 Sha'ban
+    expect(real(2026, 2, 16)).toEqual({ day: "ramadan", id: "ramadan-1447", early: true }); // 28 Sha'ban
     expect(real(2026, 3, 19)?.day).toBe("ramadan"); // 30 Ramadan
-    expect(real(2026, 3, 20)).toEqual({ day: "eid", id: "eid-1447-10" }); // 1 Shawwal
+    expect(real(2026, 3, 20)).toBeNull(); // 1 Shawwal: the window opens the next day
+    expect(real(2026, 3, 21)).toEqual({ day: "eid", id: "eid-1447-10" }); // 2 Shawwal
     expect(real(2026, 3, 23)?.day).toBe("eid"); // 4 Shawwal
     expect(real(2026, 3, 24)).toBeNull(); // 5 Shawwal
     expect(real(2026, 5, 26)).toBeNull(); // the Day of Arafah
-    expect(real(2026, 5, 27)).toEqual({ day: "eid", id: "eid-1447-12" }); // 10 Dhu al-Hijjah
+    expect(real(2026, 5, 27)).toBeNull(); // 10 Dhu al-Hijjah: the window opens the next day
+    expect(real(2026, 5, 28)).toEqual({ day: "eid", id: "eid-1447-12" }); // 11 Dhu al-Hijjah
     expect(real(2026, 5, 31)?.day).toBe("eid"); // 14 Dhu al-Hijjah
     expect(real(2026, 6, 1)).toBeNull();
   });

@@ -2221,6 +2221,8 @@ function buildCamelRaider(): TroopRig {
   const t = turban(0.25, CLOTH, GOLD);
   t.position.set(0, 1.88, -0.12);
   g.add(t);
+  // A team middle roll round the turban (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.292, 0.292, 0.16, GOLD, 0, 1.99, -0.12)));
 
   // Off hand grips the reins.
   const offArm = new THREE.Group();
@@ -3847,6 +3849,8 @@ function buildJanissary(): TroopRig {
   bork.name = "bork";
   g.add(bork);
   g.add(teamPart(cyl(0.3, 0.3, 0.08, TRIM, 0, 1.16, 0))); // hat band
+  // Its side up on the börk too, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.268, 0.274, 0.15, TRIM, 0, 1.3, -0.02)));
   const sleeve = box(0.12, 0.5, 0.08, HAT, 0.22, 1.55, -0.1);
   sleeve.name = "bork-sleeve";
   sleeve.rotation.z = -0.45;
@@ -3927,6 +3931,8 @@ function buildWarDrummer(): TroopRig {
   const t = turban(0.3, THEME.emerald, GOLD);
   t.position.y = 1.02;
   g.add(t);
+  // A team middle roll round the turban (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.35, 0.35, 0.12, GOLD, 0, 1.16, 0)));
   // Great brass drum strapped to the chest (bright copper read as the
   // colour-blind enemy orange).
   const drum = cyl(0.32, 0.32, 0.36, 0x8a6d3b, 0, 0.7, 0.42);
@@ -4053,6 +4059,8 @@ function buildCataphract(): TroopRig {
   g.add(helm);
   g.add(box(0.08, 0.22, 0.08, ARMORDK, 0, 1.68, 0.22)); // nasal
   g.add(cyl(0.32, 0.32, 0.08, GOLD, 0, 1.92, -0.05));
+  // A team cloth wrap round the helm's rim (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.315, 0.315, 0.14, GOLD, 0, 1.79, -0.05)));
   for (const s of [-1, 1]) g.add(sphere(0.14, ARMOR, s * 0.34, 1.4, -0.05));
 
   const offArm = new THREE.Group();
@@ -4103,6 +4111,8 @@ function buildMamlukAmir(): TroopRig {
   g.add(helm);
   g.add(box(0.08, 0.2, 0.08, STEEL, 0, 1.14, 0.28)); // nasal
   g.add(cyl(0.36, 0.36, 0.1, GOLD, 0, 1.42, 0));
+  // A team cloth wrap round the helm's rim (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.355, 0.355, 0.14, GOLD, 0, 1.27, -0.01)));
   g.add(cone(0.1, 0.28, GOLD, 0, 1.62, -0.02)); // fluted spike
 
   const makeMace = (mx: number): THREE.Group => {

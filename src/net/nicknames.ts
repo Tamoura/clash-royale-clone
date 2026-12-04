@@ -11,7 +11,9 @@
  * Arabic word is masculine, so the adjectives agree with every animal.
  * Left out on purpose: animals used as insults or bad omens in Arabic
  * (mule, donkey, goat, owl, dog, pig, crow, monkey, fox, parrot, peacock and
- * the like). A native reader checks both lists.
+ * the like). A native reader checks both lists. The room codes keep fox
+ * (ثعلب, src/net/codeWordsAr.ts) on purpose: a nickname names the child,
+ * a room code only names a game, shown with the fox's picture.
  *
  * Pure data and index maths, no DOM: the relay bundles it to check ids.
  * The id layout is part of the wire format: changing a list's length, or

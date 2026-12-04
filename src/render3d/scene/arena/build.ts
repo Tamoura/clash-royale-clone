@@ -73,30 +73,13 @@ const WATER_POS = new THREE.Vector3();
 const WATER_SCALE = new THREE.Vector3();
 const WATER_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
-/** A gold crescent-and-orb finial that tops domes and spires. */
-export function crescentFinial(s: number): THREE.Group {
-  const g = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(s * 0.3, 8, 6), toon(THEME.gold));
-  ball.castShadow = true;
-  g.add(ball);
-  const cres = new THREE.Mesh(
-    new THREE.TorusGeometry(s * 0.55, s * 0.15, 8, 16, Math.PI * 1.35),
-    toon(THEME.goldLight),
-  );
-  cres.position.y = s * 1.05;
-  cres.rotation.z = Math.PI * 0.33;
-  cres.castShadow = true;
-  g.add(cres);
-  return g;
-}
-
 /**
- * A brass ball-and-spear finial: the top of every dome on a tower that is
- * smashed in battle (no religious sign is broken in play). It reaches
- * exactly as high as the crescent finial (1.75 s), so plates and framing
+ * A brass ball-and-spear finial: the top of every dome in the Golden Age,
+ * on the towers and on the bridges alike (owner rule: no crescent is drawn
+ * anywhere, and no religious sign is broken in play). It reaches exactly as
+ * high as the crescent finial it replaced (1.75 s), so plates and framing
  * keep their measure, and costs fewer triangles (a ball, a bead and an
- * eight-sided spear: 132, against 200 for the ball and crescent as the
- * keep builds them).
+ * eight-sided spear: 132, against 200 for the old ball and crescent).
  */
 export function brassFinial(s: number): THREE.Group {
   const g = new THREE.Group();
@@ -114,15 +97,15 @@ export function brassFinial(s: number): THREE.Group {
   return g;
 }
 
-/** Makes a finial `s` tall-units in size (crescentFinial, brassFinial). */
+/** Makes a finial `s` tall-units in size (brassFinial). */
 export type FinialMaker = (s: number) => THREE.Group;
 
 /**
- * An onion dome on a stone drum, crowned with a finial: the crescent on the
- * arena's fixed ornaments (bridge posts), the brass spear on towers that
- * break (see `towerDome`). Children: drum, bulb, tip, finial group.
+ * An onion dome on a stone drum, crowned with a finial (the brass spear by
+ * default: the bridge posts and the towers). Children: drum, bulb, tip,
+ * finial group.
  */
-export function onionDome(r: number, color: number, finial: FinialMaker = crescentFinial): THREE.Group {
+export function onionDome(r: number, color: number, finial: FinialMaker = brassFinial): THREE.Group {
   const g = new THREE.Group();
   const drum = new THREE.Mesh(
     new THREE.CylinderGeometry(r * 0.92, r * 1.02, r * 0.5, 12),
@@ -145,7 +128,7 @@ export function onionDome(r: number, color: number, finial: FinialMaker = cresce
   return g;
 }
 
-/** The dome on a Golden Age tower (side towers and the king's): brass tops, never a crescent. */
+/** The dome on a Golden Age tower (side towers and the king's): a brass top. */
 export function towerDome(r: number, color: number): THREE.Group {
   return onionDome(r, color, brassFinial);
 }
@@ -180,7 +163,7 @@ export function makeLantern(s = 1, lite = false, glass: THREE.Material = unlitGl
 export const BRIDGE_SANDSTONE = 0xc4b08e;
 export const BRIDGE_BRASS = 0xa8843e;
 
-/** A horseshoe-arch gateway straddling a bridge, crescent + hanging lantern. */
+/** A horseshoe-arch gateway straddling a bridge, a brass top and a hanging lantern. */
 export function archGateway(): THREE.Group {
   const g = new THREE.Group();
   const span = 1.0;
@@ -212,7 +195,7 @@ export function archGateway(): THREE.Group {
   );
   trim.position.y = pierH;
   g.add(trim);
-  const fin = crescentFinial(0.42);
+  const fin = brassFinial(0.42);
   fin.position.set(0, pierH + span + 0.04, 0);
   g.add(fin);
   // Lantern on a short chain hung from the keystone.
