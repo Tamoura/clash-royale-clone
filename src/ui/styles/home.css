@@ -144,13 +144,14 @@
 
 /* ── Arena window (diorama on Battle, strip elsewhere) ───── */
 /* On a phone the arena gives way to the Battle tab (S20): it keeps 38% of
-   the screen only where everything else still fits under it, and shrinks
-   to the 72 px strip on a short phone, so the quests always show without
-   scrolling (tabletMenus.ts homeWindowPx is its twin; a tablet keeps its
-   own height, styles/tablet.css). */
+   the screen only where everything else still fits under it (Play a
+   friend under Battle included, S21), and shrinks to the 72 px strip on a
+   short phone, so the quests always show without scrolling
+   (tabletMenus.ts homeWindowPx is its twin; a tablet keeps its own
+   height, styles/tablet.css). */
 .v2-home .home-window {
-  height: clamp(72px, calc(100vh - 724px), 38vh);
-  height: clamp(72px, calc(100dvh - 724px), 38dvh);
+  height: clamp(72px, calc(100vh - 768px), 38vh);
+  height: clamp(72px, calc(100dvh - 768px), 38dvh);
   margin-top: -6px;
   padding-inline: var(--sp-3);
   transition: height var(--dur-med) var(--ease-out);
@@ -256,7 +257,8 @@
 }
 .v2-panel > * { flex: none; }
 /* Battle, and under it a second big button, Play a friend (S21): one tap
-   to play the person beside you. Battle stays the bigger one. */
+   to play the person beside you. Battle stays the bigger one; both take
+   the whole width. */
 .home-play-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -264,6 +266,7 @@
   gap: var(--sp-2);
   width: 100%;
 }
+#deckpicker .home-play-row .home-battle { width: 100%; }
 .v2-home .home-battle {
   width: 100%;
   min-height: 68px;
