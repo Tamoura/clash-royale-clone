@@ -120,7 +120,8 @@ describe("the Golden Age fallback rigs wear their side in the top third too (S02
       for (const from of ["front", "back"] as const) {
         const rig = m.buildTroop(id);
         // The arms hold a musket, a lance, maces or reins out in front: the body is measured without them.
-        const held = [rig.arm, rig.offArm].filter((a): a is THREE.Object3D => !!a);
+        const held: THREE.Object3D[] = [];
+        for (const a of [rig.arm, rig.offArm]) if (a) held.push(a);
         const inHand = new Set<THREE.Object3D>();
         for (const h of held) h.traverse((o) => void inHand.add(o));
         const box = new THREE.Box3();
