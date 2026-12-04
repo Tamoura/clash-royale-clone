@@ -416,6 +416,24 @@ describe("toy tournament stage (all 22 looks)", () => {
     }
   });
 
+  it("keeps the courts apart under each look's own sun and grade, honey and olive too", () => {
+    // The court as it shows: plaster times the look's sun colour and grade tint.
+    const lit = (l: ArenaLook): number => {
+      const p = plasterHex(l);
+      const tint = l.grade?.tint ?? [1, 1, 1];
+      const ch = (shift: number, i: number): number =>
+        Math.min(255, Math.round(((p >> shift) & 255) * (((l.sun >> shift) & 255) / 255) * tint[i]));
+      return (ch(16, 0) << 16) | (ch(8, 1) << 8) | ch(0, 2);
+    };
+    for (const [i, a] of golden.entries()) {
+      for (const b of golden.slice(i + 1)) expect(deltaE2000(lit(a), lit(b)), `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(6);
+    }
+    // The olive court stays olive in its light (a warm grade made it honey, 3.9 from the Training Ground).
+    const olive = lit(ISLAMIC_LOOKS.artisans);
+    expect(hueOf(olive).h).toBeGreaterThanOrEqual(50);
+    expect(deltaE2000(olive, lit(ISLAMIC_LOOKS.courtyard))).toBeGreaterThanOrEqual(7);
+  });
+
   it.each(classic.map((l) => [l.id, l] as const))("%s builds its surround, bridges, river and crowd", (_id, look) => {
     const parent = new THREE.Group();
     const seats = buildClassicScenery(parent, look);
