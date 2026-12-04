@@ -25,7 +25,10 @@ import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
-import { brassFinial, crescentFinial, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { brassFinial, crescentFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
+import { icon } from "./icons";
+import { FESTIVE_WORDS } from "./festiveSheet";
 import { setViewSide } from "../render3d/scene/common";
 
 /**
@@ -212,7 +215,7 @@ describe("no crescent on a tower that is smashed in battle", () => {
 
   it("with every wardrobe trim and banner pattern: plain shapes, no crescent, no sign (S36)", () => {
     for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
-      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree"] as const) {
+      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const) {
         for (const king of [false, true]) {
           const build = () =>
             craftKeep({
@@ -290,6 +293,49 @@ describe("the first screen's art carries no crescent", () => {
       const all = Object.values(EDITION_COPY[v]).join(" ");
       expect(all).not.toMatch(/crescent/i);
       expect(all).not.toMatch(/هلال|أهل[ةّ]/);
+    }
+  });
+});
+
+/**
+ * Ramadan and Eid (S50): the lanterns, the lantern string, the Eid crest and
+ * its banner pattern are drawn from our own motifs. No crescent (no part
+ * ring, no arc-only path), no star, no writing, and no word for one.
+ */
+describe("Ramadan's lanterns and the Eid crest carry no crescent", () => {
+  it("the lanterns hung for Ramadan (the bridges' fanoos, full and lite) make no part ring", () => {
+    expect(crescentsIn(() => makeLantern(1))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+    expect(crescentsIn(() => makeLantern(0.6, true))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+  });
+
+  it("the crest banner on both tower kinds and from either camera side", () => {
+    for (const king of [false, true]) {
+      for (const camSide of [1, -1]) {
+        const build = () =>
+          craftKeep({
+            king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide,
+            facing: -camSide, gun: king, flair: trimFlair("gold"), banner: "crest", style: towerStyle(ARABIC_LOOK, "golden"), dome: towerDome,
+          }).mesh.geometry.dispose();
+        expect(crescentsIn(build), `${king ? "king" : "side tower"}, camera side ${camSide}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+      }
+    }
+  });
+
+  it("the pictures: the crest, its banner pattern, the rosette, the lantern string and the lantern icon", () => {
+    const art = [eidCrestArt(), crestPatternArt(24, 24, 1.25), rosetteArt(20, 20, 8), lanternStringArt(), icon("lantern")];
+    for (const markup of art) {
+      expect(arcOnlySubpaths(markup)).toEqual([]);
+      // Drawn, not written: no text in the pictures.
+      expect(markup).not.toMatch(/<text|[؀-ۿ]/);
+    }
+    // The rosette has ten round petals (a flower, not a 5, 6, 8 or 9 pointed star).
+    expect((rosetteArt(20, 20, 8).match(/<circle/g) ?? []).length).toBe(10 + 2);
+  });
+
+  it("the greetings name no crescent or star", () => {
+    for (const [en, ar] of Object.values(FESTIVE_WORDS)) {
+      expect(en).not.toMatch(/crescent|moon|star/i);
+      expect(ar).not.toMatch(/هلال|أهل[ةّ]|قمر|نجم|نجوم/);
     }
   });
 });

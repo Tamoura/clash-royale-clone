@@ -151,3 +151,53 @@ describe("the Settings switch 'Left-handed' (S66)", () => {
     });
   }
 });
+
+describe("the Settings switch 'Seasonal decorations' (S50)", () => {
+  let doc: FakeDocument;
+  const boot = (edition: string): Map<string, string> => {
+    vi.resetModules();
+    doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("removeEventListener", () => {});
+    const mem = new Map([["cr-clone-arena-theme", edition]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
+    return mem;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is in the Golden Age's Display group, on by default, says what it does, and a tap saves it on this tablet", async () => {
+    const mem = boot("arabic");
+    const { buildSettings } = await import("./settings");
+    const prefs = await import("../prefs");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    const sw = root.querySelector('.v2-switch[data-pref="seasonal"]')!;
+    expect(sw).not.toBeNull();
+    expect(sw.getAttribute("role")).toBe("switch");
+    expect(sw.getAttribute("aria-label")).toBe("زينة رمضان والعيد");
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    const how = root.querySelector(`#${sw.getAttribute("aria-describedby")}`)!;
+    expect(how.textContent).toBe("فوانيس في رمضان وتهنئة في العيد.");
+    sw.click();
+    expect(prefs.getPrefs().seasonal).toBe(false);
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    // The settings blob: a setting of this tablet, never in a save code.
+    expect(JSON.parse(mem.get("cr-clone-settings")!)).toMatchObject({ seasonal: false });
+    const { isProgressKey } = await import("../../meta/saveKeys");
+    expect(isProgressKey("cr-clone-settings")).toBe(false);
+    sw.click();
+    expect(prefs.getPrefs().seasonal).toBe(true);
+  });
+
+  it("is not in Classic: nothing seasonal there", async () => {
+    boot("normal");
+    const { buildSettings } = await import("./settings");
+    const root = buildSettings() as unknown as FakeElement;
+    doc.body.appendChild(root);
+    expect(root.querySelector('.v2-switch[data-pref="seasonal"]')).toBeNull();
+  });
+});

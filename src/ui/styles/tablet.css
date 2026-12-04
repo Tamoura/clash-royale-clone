@@ -215,3 +215,16 @@
     );
   }
 }
+/* Ramadan's dusk (S50, Golden Age): the same fade, into an evening sky, an
+   apricot glow round the arena's ring and deep violet past it. */
+@media (min-width: 760px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  :root[data-festive="ramadan"] .home-shell {
+    background: radial-gradient(
+      ellipse 36vh 30vh at 50% 16vh,
+      transparent 58%,
+      rgba(244, 166, 121, 0.3) 70%,
+      rgba(58, 52, 120, 0.85) 84%,
+      #201d4a 98%
+    );
+  }
+}

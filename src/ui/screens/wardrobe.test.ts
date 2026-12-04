@@ -191,3 +191,38 @@ describe("the looks reach the towers", () => {
     expect(doc.querySelector(".v2-wardrobe")).not.toBeNull();
   });
 });
+
+describe("the Eid crest in the wardrobe (S50)", () => {
+  const CREST = { "cr-clone-keepsakes": JSON.stringify({ "eid-crest": "eid-1448-10" }) };
+
+  it("is never shown before it is given: nothing announces it", async () => {
+    const { w } = await load({}, "arabic");
+    w.openWardrobe(ctxAt(3000));
+    expect(look("banner", "crest")).toBeNull();
+    expect(doc.querySelector(".v2-wardrobe")!.textContent).not.toMatch(/شعار العيد|العيد/);
+  });
+
+  it("once given, it is a banner the child can wear, named in Arabic, drawn as a rosette over a band of diamonds", async () => {
+    const { w } = await load(CREST, "arabic");
+    const c = ctxAt(0);
+    w.openWardrobe(c);
+    const b = look("banner", "crest");
+    expect(b).not.toBeNull();
+    expect(b.classList.contains("is-unearned")).toBe(false);
+    expect(b.querySelector(".v2-look-name")!.textContent).toBe("شعار العيد");
+    expect(b.innerHTML).toMatch(/<circle/); // the rosette's round petals
+    b.click();
+    expect(stored()).toEqual({ banner: "crest" });
+    expect(chosen("banner")).toBe("crest");
+    expect(c.scene.refreshTowerLooks).toHaveBeenCalled();
+    expect(towerCalls.looks.at(-1)?.[0]).toMatchObject({ banner: "crest" });
+  });
+
+  it("Classic never shows or wears it, even when a moved save carries it", async () => {
+    const { w } = await load({ ...CREST, [WARDROBE_KEY]: JSON.stringify({ banner: "crest" }) }, "normal");
+    w.openWardrobe(ctxAt(0));
+    expect(look("banner", "crest")).toBeNull();
+    expect(chosen("banner")).toBe("usual");
+    expect(w.currentLooks(ctxAt(0)).banner).toBe("usual");
+  });
+});

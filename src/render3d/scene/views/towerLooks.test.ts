@@ -133,7 +133,7 @@ for (const edition of ["normal", "arabic"] as const) {
         const refTris = tris(ref);
         const refTops = Math.max(...ref.tops.map((t) => t.y));
         for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
-          for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree"] as const) {
+          for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const) {
             const k = build(king, styles.trimFlair(trim), banner);
             const at = `${trim} trim, ${banner} banner, ${king ? "king" : "side tower"}`;
             expect(k.mesh.isMesh, at).toBe(true);

@@ -16,6 +16,10 @@
 // page loads (JSON: key -> value, a non-string value is stored as JSON), for
 // example a player whose towers wear wardrobe looks (meta/wardrobe.ts).
 //
+// --festive ramadan|eid|none stages that day (S50) through the hook build's
+// ?festive= (dev or hook builds only; the shipped game ignores it): ramadan
+// puts up the Golden Age's extra lantern strings and dusk sky.
+//
 // --zone (report only, never a gate) also reads the empty battle with the
 // placement map up (setZoneVisible(true) for a troop, as holding a Knight
 // does) and reports emptyZone and its delta against the empty frame.
@@ -52,6 +56,7 @@ const QUALITY = ["high", "medium", "low"].includes(opt("quality", "high")) ? opt
 const SEED = JSON.parse(opt("seed", "{}"));
 const ZONE = args.includes("--zone");
 const ARENA = opt("arena", null);
+const FESTIVE = ["ramadan", "eid", "none"].includes(opt("festive", "")) ? opt("festive", "") : null;
 const limit = (name, fallback) => {
   const v = opt(name, String(fallback));
   return v === "off" ? null : Number(v);
@@ -125,7 +130,7 @@ async function measure(browser, { edition, view }, errors) {
         else if (text.startsWith("cast: pack failed")) done((castState = "procedural"));
       });
     });
-    await page.goto(`${base}/?quality=${QUALITY}${ARENA ? `&arena=${ARENA}` : ""}`, { waitUntil: "load", timeout: 120000 });
+    await page.goto(`${base}/?quality=${QUALITY}${ARENA ? `&arena=${ARENA}` : ""}${FESTIVE ? `&festive=${FESTIVE}` : ""}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForFunction(() => window.__cr, { timeout: 120000 });
     await Promise.race([castSettled, wait(45000)]);
     await wait(1500);
@@ -191,7 +196,9 @@ async function measure(browser, { edition, view }, errors) {
       polling: 50,
     });
     const fight = await frame();
-    return { edition, view: viewName(view), quality: QUALITY, cast: castState ?? "timeout", empty, ...(emptyZone ? { emptyZone } : {}), fight };
+    // Whether Ramadan's decorations were up in the measured battle (S50).
+    const festive = await page.evaluate(() => !!window.__cr.scene().festive);
+    return { edition, view: viewName(view), quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight };
   } finally {
     await ctx.close();
   }

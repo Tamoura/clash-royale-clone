@@ -32,6 +32,7 @@ import {
   type EntityView,
 } from "./scene/common";
 import { applyEndStrings, arenaOnEvent, buildArena, updateCrowd, updateRiver } from "./scene/arena/build";
+import { applyFestoons } from "./scene/arena/festoons";
 import { applyLookSky, buildLights, gradeSky, initSky, updateBirds } from "./scene/sky";
 import {
   applyLookFog,
@@ -191,6 +192,11 @@ export class Battle3D {
   framing: Framing | null = null;
   /** @internal Fog-immune glow materials (lanterns, neon, torches) with base colors. */
   glowMats: Array<{ mat: THREE.MeshBasicMaterial; base: THREE.Color }> = [];
+  /**
+   * @internal Ramadan's decorations are up (S50, Golden Age only): the extra
+   * lantern strings (arena/festoons.ts) and the warm dusk sky (sky.ts).
+   */
+  festive = false;
   /** @internal The light rig (rebuilt with the look; graded by the living sky). */
   lightGroup = new THREE.Group();
   private hoverPulse = 0;
@@ -378,6 +384,19 @@ export class Battle3D {
     buildArena(this);
     applyGrade(this);
     this.zone.setLook(LOOK);
+  }
+
+  /**
+   * Ramadan's decorations on or off (S50; ui/festiveWire.ts decides from the
+   * tablet's calendar and the "Seasonal decorations" switch). Takes effect at
+   * once: the lantern strings show or hide, the sky re-grades next frame.
+   * Classic ignores it. Looks only: nothing in a battle changes.
+   */
+  setFestive(on: boolean): void {
+    const next = on && arabic;
+    if (next === this.festive) return;
+    this.festive = next;
+    applyFestoons(this);
   }
 
   /** @internal An unlit, fog-immune, bloom-ready glow material the living sky can dim. */
