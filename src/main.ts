@@ -94,6 +94,7 @@ import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
+import { onlineAllowed } from "./app/grownUps";
 import {
   emit,
   on,
@@ -123,6 +124,7 @@ import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type Arc
 import {
   clearOnline,
   forfeitOnline,
+  friendGamesOffNote,
   handleJoinLink,
   leaveOnline,
   onlineOpponentLabel,
@@ -1148,6 +1150,11 @@ const ctx: AppCtx = {
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
   openLobby: (opts) => {
+    // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
+    if (!onlineAllowed()) {
+      friendGamesOffNote();
+      return;
+    }
     party = null; // a friend game plays the lobby's mode
     openFriendLobby(ctx, meta.playerDeck.slice(), opts);
   },

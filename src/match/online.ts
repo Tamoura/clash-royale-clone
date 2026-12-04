@@ -8,6 +8,12 @@
  * stepOnline(dt) from the loop, leaveOnline() on every exit and
  * restartOnline() for the result screen's button.
  *
+ * Friend games can be switched off on a tablet (the Grown-ups corner, S51,
+ * app/grownUps.ts onlineAllowed): then no session is made, an invite link
+ * shows a gentle note instead of joining, the friend's emotes can be hidden
+ * in every friend game (friendEmotesMuted), and nothing here opens a
+ * connection to the game server.
+ *
  * A forfeit leaves the room at once but keeps the session (and its seat)
  * until one of those exits, so main.ts settles it as an online loss. The
  * result screen gets a live line from the overlay: the other player's
@@ -27,11 +33,13 @@ import {
 } from "../net/relayUrl";
 import { OnlineSession, type MatchInfo } from "../net/session";
 import type { AppCtx } from "../app/ctx";
+import { friendEmotesMuted, onGrownUps, onlineAllowed } from "../app/grownUps";
 import { emit, on, setPendingSpend } from "../app/hooks";
 import { registerResultExtra } from "../app/slots";
 import { readRoomCode } from "../net/codeWordsAr";
 import type { OpponentLabel } from "../render3d/hud";
 import { showBanner, showVersus, startCountdown } from "../ui/banner";
+import { toast } from "../ui/components";
 import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
 import { nickname, nicknameShort } from "../ui/nickname";
@@ -140,10 +148,12 @@ export function netGameMode(gameMode: GameMode): GameMode {
 
 /**
  * A fresh session for the lobby (any previous one is left first), or null
- * when this site has no relay. No socket opens until the lobby dials.
+ * when this site has no relay or a grown-up switched friend games off. No
+ * socket opens until the lobby dials.
  */
 export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   leaveOnline();
+  if (!onlineAllowed()) return null;
   const url = relayTarget().url;
   if (!url) return null;
   const s = new OnlineSession({ url, loadout: myLoadout(ctx) });
@@ -303,9 +313,18 @@ export function emoteGlyphFor(glyphs: readonly string[], e: unknown): string | n
   return typeof glyph === "string" && glyph ? glyph : null;
 }
 
+/**
+ * Whether an emote from `side` shows: the friend's stay hidden while a
+ * grown-up has muted them (every friend game); our own always show.
+ */
+export function emoteShows(side: Side, mySide: Side, muted: boolean = friendEmotesMuted()): boolean {
+  return side === mySide || !muted;
+}
+
 function showOnlineEmote(ctx: AppCtx, side: Side, e: number): void {
   const glyph = emoteGlyphFor(emoteGlyphs, e);
   if (!glyph) return;
+  if (session && !emoteShows(side, session.side)) return;
   ctx.scene.showEmote(side, glyph);
   ctx.sound.emotePop();
 }
@@ -336,10 +355,17 @@ export function inviteLink(code: string): string {
   return url.toString();
 }
 
+/** The gentle note when friend games are off on this tablet (an invite link, a way in that is still on screen). */
+export function friendGamesOffNote(): void {
+  toast(tr("Friend games are off on this tablet.", "مباريات الأصدقاء متوقفة على هذا الجهاز."), "neutral", 5000);
+}
+
 /**
  * Bootstrap: a ?join=CODE link opens the lobby with the code and joins.
  * The parameter is removed from the address bar so a reload doesn't rejoin.
  * Waits for the edition pick on a first visit (that screen reloads the page).
+ * With friend games off on this tablet it joins nothing: a gentle note says
+ * so, and nothing is sent.
  */
 export function handleJoinLink(ctx: AppCtx): void {
   const params = new URLSearchParams(location.search);
@@ -352,7 +378,12 @@ export function handleJoinLink(ctx: AppCtx): void {
   } catch {
     // replaceState can throw in sandboxed frames; joining still works
   }
-  if (code) ctx.openLobby({ code });
+  if (!code) return;
+  if (!onlineAllowed()) {
+    friendGamesOffNote();
+    return;
+  }
+  ctx.openLobby({ code });
 }
 
 // ---- Shared wiring (once per page) ----------------------------------------------
@@ -401,6 +432,13 @@ try {
   // Dev hot reload re-runs this module and the provider is already set.
   // Reload the page after editing online code.
 }
+
+// Friend games switched off (the Grown-ups corner): a lobby's session closes
+// at once. A match on screen plays to its end (the corner cannot be opened
+// from a battle anyway).
+onGrownUps((g) => {
+  if (!g.online && session && !session.inMatch) leaveOnline();
+});
 
 // A hidden page can't step its sim: tell the friend we paused.
 if (typeof document !== "undefined") {

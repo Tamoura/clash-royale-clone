@@ -17,6 +17,7 @@
  * - Me (id "profile"): identity, record, the Tower wardrobe, achievements
  *   and Settings.
  */
+import { onlineAllowed } from "../../app/grownUps";
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { renderHomeSlots, type HomeSlot } from "../../app/slots";
@@ -264,7 +265,10 @@ export function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): 
   go.setAttribute("aria-label", tr("Start a battle against the bot", "ابدأ معركة ضد الروبوت"));
   go.innerHTML = `${icon("sword")}<span>${tr("Battle", "قتال")}</span>`;
   go.addEventListener("click", () => startBattle(ctx));
-  play.append(go, friendButton(ctx));
+  play.appendChild(go);
+  // Play a friend: only while friend games are on for this tablet (the Grown-ups corner, S51).
+  if (onlineAllowed()) play.appendChild(friendButton(ctx));
+  else play.classList.add("home-play-row--solo");
   a.appendChild(play);
   a.appendChild(setupChipRow(ctx, redraw));
 
