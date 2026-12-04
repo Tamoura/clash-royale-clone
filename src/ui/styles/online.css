@@ -213,6 +213,80 @@
   user-select: all;
   -webkit-user-select: all;
 }
+/* The Golden Age's room code (S46, ui/roomCode.ts): the animal, its Arabic
+   word and the number on one line, left to right like the Latin code small
+   under it. The picture sits on a cream tile, as big as the word. */
+.lobby-code.room-code--ar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  letter-spacing: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.room-code__say {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  direction: ltr;
+}
+.room-code__animal {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: #fff4dc;
+  box-shadow: inset 0 0 0 2px rgba(26, 16, 48, 0.25);
+}
+.room-code__word,
+.room-code__num {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+.room-code__word {
+  font-family: "Baloo Bhaijaan 2", var(--cr-font);
+  font-weight: 800;
+}
+.room-code__latin {
+  unicode-bidi: isolate;
+  direction: ltr;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  letter-spacing: 0.12em;
+  color: var(--on-surface-dim);
+  text-shadow: none;
+  user-select: all;
+  -webkit-user-select: all;
+}
+/* Under the code box: the animal and word the box has read (the Golden Age). */
+.lobby-echo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  direction: ltr;
+  font-size: var(--fs-lg);
+  color: var(--on-surface);
+}
+.lobby-echo[hidden] {
+  display: none;
+}
+.lobby-echo__animal {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border-radius: var(--r-sm);
+  background: #fff4dc;
+}
+.lobby-echo__word,
+.lobby-echo__num {
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
 .lobby-invite__row {
   display: flex;
   gap: var(--sp-2);

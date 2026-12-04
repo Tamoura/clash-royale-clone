@@ -1,0 +1,75 @@
+/**
+ * How a room code shows (S46). Classic shows the code as it is (LION498).
+ * The Golden Age shows the animal's picture, its Arabic word and the
+ * number in the Numbers choice's digits ("أسد ٤٩٨"), with the Latin code
+ * small under it for a Classic friend. Codes read left to right: the word
+ * on the left and the number on its right, like LION and 498 in the Latin
+ * line under them (the code box reads the number on either side, so a
+ * child who reads it right to left still gets in).
+ *
+ * Display only: what is copied, shared as a link or sent to the game
+ * server is always the Latin code.
+ */
+import { CODE_WORD_AR, codeParts } from "../net/codeWordsAr";
+import { ARABIC } from "../render3d/theme";
+import { codeAnimalSvg } from "./codeAnimals";
+import { codeDigits } from "./i18n";
+
+/** Left-to-right isolate (U+2066 … U+2069) with a left-to-right mark between word and number. */
+const LRI = "\u2066";
+const PDI = "\u2069";
+const LRM = "\u200E";
+
+/**
+ * The code as words in a sentence. In Arabic text (`arabic`, the Golden
+ * Age by default): "أسد ٤٩٨" held left to right inside the sentence
+ * (invisible direction marks keep the number to the word's right); a code
+ * without one of the twenty words shows as itself, its digits in the
+ * choice's digits. In English text: the code.
+ */
+export function roomCodeText(code: string, arabic: boolean = ARABIC): string {
+  if (!arabic) return code;
+  const { word, rest } = codeParts(code);
+  if (!word) return `${LRI}${codeDigits(code, true)}${PDI}`;
+  return `${LRI}${CODE_WORD_AR[word]}${LRM} ${codeDigits(rest, true)}${PDI}`;
+}
+
+/**
+ * The code in a Share message from the Golden Age: the Arabic word and
+ * number, then the Latin code a Classic friend can type ("أسد ٤٩٨ -
+ * LION498"). Plain text, no direction marks: other apps show it.
+ */
+export function roomCodeShared(code: string): string {
+  const { word, rest } = codeParts(code);
+  if (!word) return code;
+  return `${CODE_WORD_AR[word]} ${codeDigits(rest, true)} - ${code}`;
+}
+
+/**
+ * Fill `box` with the code as the screen shows it: in the Golden Age the
+ * picture, the Arabic word and the number on one line and the Latin code
+ * small under it; in Classic the code alone (as before). The box's label
+ * (for a screen reader) says the word and the number, then the Latin code.
+ */
+export function fillRoomCode(box: HTMLElement, code: string, arabic: boolean = ARABIC): void {
+  box.dataset.code = code;
+  const { word, rest } = codeParts(code);
+  if (!arabic || !word) {
+    box.classList.remove("room-code--ar");
+    box.textContent = arabic ? codeDigits(code, true) : code;
+    box.removeAttribute("aria-label");
+    return;
+  }
+  box.classList.add("room-code--ar");
+  const part = (tag: string, cls: string, text?: string): HTMLElement => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const say = part("span", "room-code__say");
+  say.innerHTML = codeAnimalSvg(word, "room-code__animal");
+  say.append(part("bdi", "room-code__word", CODE_WORD_AR[word]), part("bdi", "room-code__num", codeDigits(rest, true)));
+  box.replaceChildren(say, part("bdi", "room-code__latin", code));
+  box.setAttribute("aria-label", `${CODE_WORD_AR[word]} ${codeDigits(rest, true)}، ${code}`);
+}
