@@ -14,16 +14,16 @@
 /** English, then Arabic. */
 export type Words = readonly [en: string, ar: string];
 
-export const FREE: Words = ["Free, with no ads and nothing to buy.", "مجانية، بلا إعلانات ولا شيء فيها للشراء."];
+export const FREE: Words = ["Free: no ads and nothing to buy.", "مجانية: بلا إعلانات ولا شيء للشراء."];
 
 export const OFFLINE: Words = [
-  "Works without the internet after the first visit. Friend games need the internet.",
+  "Works offline after the first visit. Friend games need the internet.",
   "تعمل دون إنترنت بعد الزيارة الأولى. مباريات الأصدقاء تحتاج إلى الإنترنت.",
 ];
 
 export const BACKUP: Words = [
-  "To back up a save: Settings, then Backup & move, then Copy my save code (or Save to a file). Keep the code somewhere safe. To bring it back: Settings, then Grown-ups corner, then Load a save.",
-  "لحفظ نسخة احتياطية: الإعدادات، ثم النسخ الاحتياطي والنقل، ثم انسخ رمز الحفظ (أو احفظ في ملف). احتفظوا بالرمز في مكان آمن. ولاستعادته: الإعدادات، ثم ركن الكبار، ثم حمّل حفظًا.",
+  "Back up: Settings, Backup & move, Copy my save code. Load it back: Settings, Grown-ups corner, Load a save.",
+  "النسخ الاحتياطي: الإعدادات، النسخ الاحتياطي والنقل، انسخ رمز الحفظ. والاستعادة: الإعدادات، ركن الكبار، حمّل حفظًا.",
 ];
 
 /**
@@ -34,18 +34,18 @@ export const BACKUP: Words = [
  * levels (buildOnlineBattle), so every card is the same for both players.
  */
 export const SERVER: Words = [
-  "Friend games pass moves through our game server. The server sees your internet address. It keeps that address, and the game being played, in memory for a short time, never written down, and stores nothing about your child. Online games ignore card levels, so siblings play fair.",
-  "تمرّ حركات مباريات الأصدقاء عبر خادم لعبتنا. يرى الخادم عنوان الإنترنت الخاص بكم، ويحتفظ به وبالمباراة الجارية في الذاكرة لوقت قصير دون أن يدوّنهما، ولا يخزّن أي شيء عن طفلكم. تتجاهل المباريات عبر الإنترنت مستويات البطاقات، فيلعب الإخوة بإنصاف.",
+  "Friend games pass moves through our game server, which sees your internet address. It keeps that and the game in memory for a short time, never written down, and stores nothing about your child. Online games ignore card levels, so siblings play fair.",
+  "تمرّ حركات مباريات الأصدقاء عبر خادم لعبتنا، الذي يرى عنوان الإنترنت الخاص بكم. يحتفظ به وبالمباراة في الذاكرة لوقت قصير دون أن يدوّنهما، ولا يخزّن أي شيء عن طفلكم. تتجاهل المباريات عبر الإنترنت مستويات البطاقات، فيلعب الإخوة بإنصاف.",
 ];
 
 export const FRIENDS_ONLY: Words = [
-  "Friend games are only with someone who has your game code, and the player who made the game says who comes in. Friends see a made-up nickname, never the name your child typed.",
-  "مباريات الأصدقاء فقط مع من لديه رمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. يرى الأصدقاء لقبًا من اللعبة، ولا يرون أبدًا الاسم الذي كتبه طفلكم.",
+  "Friends join only with your game code, and the player who made the game says who comes in. They see a made-up nickname, never your child's name.",
+  "ينضم الأصدقاء فقط برمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. ويرون لقبًا من اللعبة، لا اسم طفلكم أبدًا.",
 ];
 
 export const ON_TABLET: Words = [
-  "Progress, settings and play time stay on this tablet and are never sent anywhere. A save code or a problem report leaves only when you copy it.",
-  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز ولا تُرسل إلى أي مكان. لا يغادر رمز الحفظ أو تقرير المشكلات الجهاز إلا إذا نسختموه.",
+  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it.",
+  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه.",
 ];
 
 /**
@@ -53,8 +53,8 @@ export const ON_TABLET: Words = [
  * shows 123, so only the Golden Age line names the Numbers choice.
  */
 export const ACCESS: Words = [
-  "For every child: bigger text, colour-blind team colours, less motion, a left-handed layout, easy-reading fonts, separate music and effects volumes, and card tips on request.",
-  "لكل طفل: نص أكبر، وألوان فريقين تناسب عمى الألوان، وحركة أقل، وترتيب لليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
+  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, card tips on request.",
+  "لكل طفل: نص أكبر، وألوان فريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
 ];
 
 /** The card's lines in order (the contact line, when there is one, comes last). */

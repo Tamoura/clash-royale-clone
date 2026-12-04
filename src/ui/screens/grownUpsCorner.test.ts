@@ -191,7 +191,7 @@ describe("inside the corner", () => {
     expect(doc.querySelector(".gu-corner")).toBeNull();
     const items = doc.querySelectorAll(".gu-card__item");
     expect(items).toHaveLength(7);
-    expect(items[3].textContent).toContain("Friend games pass moves through our game server.");
+    expect(items[3].textContent).toContain("Friend games pass moves through our game server, which sees your internet address.");
     (doc.querySelector(".gu-card-sheet .ui-sheet__close") as FakeElement).click();
     await vi.advanceTimersByTimeAsync(600);
     expect(doc.querySelector(".gu-corner")).not.toBeNull();
