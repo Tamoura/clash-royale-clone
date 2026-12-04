@@ -94,6 +94,8 @@ import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
+import { onGrownUps, onlineAllowed } from "./app/grownUps";
+import { installBreakReminder } from "./ui/breakReminder";
 import {
   emit,
   on,
@@ -123,6 +125,7 @@ import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type Arc
 import {
   clearOnline,
   forfeitOnline,
+  friendGamesOffNote,
   handleJoinLink,
   leaveOnline,
   onlineOpponentLabel,
@@ -1148,6 +1151,11 @@ const ctx: AppCtx = {
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
   openLobby: (opts) => {
+    // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
+    if (!onlineAllowed()) {
+      friendGamesOffNote();
+      return;
+    }
     party = null; // a friend game plays the lobby's mode
     openFriendLobby(ctx, meta.playerDeck.slice(), opts);
   },
@@ -1234,12 +1242,27 @@ onPrefs((p) => {
     chests: ctx.openChests,
   };
   const draw = again[screenNow];
-  if (!draw) return;
+  if (draw) drawAgainInPlace(draw);
+});
+
+/** Draw the menu screen under a sheet again, keeping its scroll. */
+function drawAgainInPlace(draw: () => void): void {
   const scroller = (): HTMLElement | null => pickerRoot.querySelector<HTMLElement>(".v2-panel, .v2-screen-body");
   const top = scroller()?.scrollTop ?? 0;
   draw();
   const fresh = scroller();
   if (fresh) fresh.scrollTop = top;
+}
+
+// Friend games switched on or off in the Grown-ups corner (S51): Home,
+// under the corner, is drawn again at once, so "Play a friend" comes or
+// goes before the corner closes (Battle setup is drawn when it opens).
+let onlineShown = onlineAllowed();
+onGrownUps(() => {
+  const now = onlineAllowed();
+  if (now === onlineShown) return;
+  onlineShown = now;
+  if (screenNow === "home") drawAgainInPlace(openHome);
 });
 
 async function settleLeftMatch(): Promise<void> {
@@ -1286,6 +1309,8 @@ function legacyPlayed(): boolean {
 // any trophies) keep their level.
 ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
+// The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
+installBreakReminder();
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());

@@ -7,15 +7,19 @@
  *   keeps its own storage, apart from Safari's, so it starts empty: the tip
  *   says so, and its big button copies the save code first.
  * - The Home Screen game's hint, once, while it has no progress yet:
- *   "Played in Safari before?", with a button straight to Load a save.
+ *   "Played in Safari before?", with a button to Load a save: the grown-up
+ *   gate first (a load replaces this tablet's progress, S51), then the
+ *   Load a save sheet, nothing in between.
  *   It can come up over the first-visit edition gate, before an edition is
- *   picked, so it then reads in both languages, as the gate does.
+ *   picked, so it then reads in both languages, as the gate does (and so
+ *   does the grown-up gate).
  *
  * Nothing is ever sent anywhere: the code only moves when the kid copies
  * it and pastes it.
  */
 import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { button } from "../components";
+import { askGrownUp } from "../grownUpGate";
 import { tr } from "../i18n";
 import { openSheet } from "./frame";
 import { openCodeSheet, openLoadSheet, type SaveSheetDeps } from "./saveSheet";
@@ -140,7 +144,9 @@ export function openStandaloneHint(deps: SaveSheetDeps = {}, opts: { both?: bool
     label: say(HINT_LOAD, both),
     onClick: () => {
       s.close();
-      openLoadSheet(deps);
+      void askGrownUp({ both }).then((ok) => {
+        if (ok) openLoadSheet(deps);
+      });
     },
   });
   load.classList.add("v2-keep-go");

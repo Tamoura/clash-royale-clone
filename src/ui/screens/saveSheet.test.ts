@@ -14,7 +14,7 @@ import { ARABIC } from "../../render3d/theme";
 import { installFakeDom, pressKey, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
-import { SAVE_LOOK, arenaNameIn, backupGroup, codeSheetIntro, openLoadConfirm, openUndo, saveErrorText } from "./saveSheet";
+import { SAVE_LOOK, arenaNameIn, backupGroup, codeSheetIntro, loadRows, openLoadConfirm, openUndo, saveErrorText } from "./saveSheet";
 
 function store(seed: Record<string, string> = {}): SaveStore & { data: Record<string, string> } {
   const kv = memoryKV(seed);
@@ -81,22 +81,37 @@ describe("Backup & move on the page", () => {
   const settle = () => vi.advanceTimersByTimeAsync(600);
   const sheet = () => doc.querySelector(".v2-save-confirm") as FakeElement | null;
 
-  it("offers copy, file and load, and Undo only while a backup exists", () => {
+  // Changed on purpose (S51): making a backup stays in the child's Backup & move;
+  // Load a save and its Undo moved to the Grown-ups corner (loadRows), behind the gate.
+  it("offers copy and file to the child; Load a save, and Undo only while a backup exists, to the grown-ups", () => {
     const s = store(HERE);
     const acts = (g: { querySelectorAll(s: string): { dataset: Record<string, string> }[] }) =>
       g.querySelectorAll(".v2-set-action").map((b) => b.dataset.act);
+    const rowActs = (rows: HTMLButtonElement[]) => (rows as unknown as FakeElement[]).map((b) => b.dataset.act);
     const g = backupGroup(undefined, { store: s }) as unknown as FakeElement;
-    expect(acts(g)).toEqual(["save-copy", "save-file", "save-load"]);
+    expect(acts(g)).toEqual(["save-copy", "save-file"]);
     expect(g.querySelector(".v2-set-title")!.textContent).toBe(tr("Backup & move", "النسخ الاحتياطي والنقل"));
+    expect(rowActs(loadRows(undefined, { store: s }))).toEqual(["save-load"]);
     applySave(s, SAVE);
     const g2 = backupGroup(undefined, { store: s }) as unknown as FakeElement;
-    expect(acts(g2)).toEqual(["save-copy", "save-file", "save-load", "save-undo"]);
-    const undoRow = g2.querySelector('[data-act="save-undo"]')!;
+    expect(acts(g2)).toEqual(["save-copy", "save-file"]);
+    const rows = loadRows(undefined, { store: s }) as unknown as FakeElement[];
+    expect(rows.map((b) => b.dataset.act)).toEqual(["save-load", "save-undo"]);
+    const undoRow = rows[1];
     expect(undoRow.textContent).toContain(tr("Undo the last load", "تراجع عن آخر تحميل"));
     // 'Load a save' has its own down-into-a-tray glyph, not the share icon.
-    const loadGlyph = g2.querySelector('[data-act="save-load"]')!.innerHTML;
+    const loadGlyph = rows[0].innerHTML;
     expect(loadGlyph).toContain("ui-icon");
     expect(loadGlyph).not.toContain(icon("share"));
+  });
+
+  it("Load a save closes the Grown-ups corner first, then opens the paste sheet", async () => {
+    let closed = 0;
+    const [load] = loadRows(() => closed++, { store: store(HERE) }) as unknown as FakeElement[];
+    load.click();
+    expect(closed).toBe(1);
+    await settle();
+    expect(doc.querySelector(".v2-save-paste")).not.toBeNull();
   });
 
   it("shows the save next to this tablet, with Keep my progress first and focused", async () => {
@@ -231,6 +246,8 @@ describe("Backup & move on the page", () => {
 
   it("the code sheet tells a new tablet to skip the tutorial first", () => {
     expect(codeSheetIntro()).toContain(tr("Skip tutorial", "تخطَّ الشرح"));
+    // Loading sits in the Grown-ups corner now (S51): the line says where.
+    expect(codeSheetIntro()).toContain(tr("Grown-ups corner", "ركن الكبار"));
   });
 
   it("Undo asks the same way, warns about fewer trophies, then puts this tablet back", async () => {
@@ -268,8 +285,8 @@ describe("Backup & move on the page", () => {
     expect(await undo).toBe(true);
     await settle();
 
-    const g = backupGroup(undefined, { store: s }) as unknown as FakeElement;
-    expect(g.querySelector('[data-act="save-undo"]')!.textContent).toContain(tr("Redo the last load", "أعِد آخر تحميل"));
+    const rows = loadRows(undefined, { store: s }) as unknown as FakeElement[];
+    expect(rows.find((b) => b.dataset.act === "save-undo")!.textContent).toContain(tr("Redo the last load", "أعِد آخر تحميل"));
     const reload = vi.fn();
     const redo = openUndo({ store: s, reload });
     await settle();

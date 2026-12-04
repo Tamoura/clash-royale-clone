@@ -9,6 +9,7 @@
  * the #boot splash up until the new page has drawn its first frame, so the
  * switch never flashes an unstyled page.
  */
+import { onlineAllowed } from "../../app/grownUps";
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { saveMode, type GameMode as GameVariant } from "../../launcher/mode";
@@ -313,7 +314,8 @@ export function buildEditionGate(ctx: AppCtx): void {
   } catch {
     code = null;
   }
-  if (code) head.appendChild(joiningChip(code));
+  // "Joining…" only while friend games are on for this tablet (S51); off, the invite becomes a gentle note after the pick.
+  if (code && onlineAllowed()) head.appendChild(joiningChip(code));
   gate.appendChild(head);
 
   let choice: GameVariant = preferredEdition();

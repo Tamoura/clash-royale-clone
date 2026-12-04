@@ -8,10 +8,10 @@
  *   Screen game starts empty, so it offers to copy the save code first).
  *   In the Home Screen game itself, the first Home with no trophies yet
  *   (often the edition gate) opens the one-time 'Played in Safari
- *   before?' hint, with a button straight to Load a save. Both wait until
+ *   before?' hint, with a button to Load a save (through the grown-up gate). Both wait until
  *   no other sheet, dialog or chest reveal is up, and a Home left first
  *   tries again next time.
- * - After a save was loaded or undone (Settings > Backup & move reloads
+ * - After a save was loaded or undone (the Grown-ups corner's Load a save and Undo reload
  *   the page), Home says so.
  * - When another open tab of the game loads a save or undoes one, this tab
  *   reloads too, before it can write its old profile back over the new one.

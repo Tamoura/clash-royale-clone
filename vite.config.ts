@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { composeBuildId, precacheList, stampBuildId, stampPrecache, unlisted } from "./src/app/swStamp";
+import { fillContact } from "./src/app/contact";
+import { CONTACT_LEAD } from "./src/ui/grownUpsWords";
 
 /**
  * A new id for every build (see src/app/swStamp.ts): short git sha plus the
@@ -78,11 +80,34 @@ function swStamp(): Plugin {
   };
 }
 
+/**
+ * The privacy page (public/privacy.html, copied as it is) gets the contact
+ * line from src/app/contact.ts, in both languages, or none while that is
+ * empty. One place names the contact; this keeps the page in step with it.
+ */
+function privacyContact(): Plugin {
+  return {
+    name: "privacy-contact",
+    apply: "build",
+    writeBundle(options) {
+      const file = join(options.dir ?? "dist", "privacy.html");
+      let html: string;
+      try {
+        html = readFileSync(file, "utf8");
+      } catch {
+        return; // no privacy page in this build
+      }
+      const filled = fillContact(html, { en: CONTACT_LEAD[0], ar: CONTACT_LEAD[1] });
+      if (filled !== html) writeFileSync(file, filled);
+    },
+  };
+}
+
 export default defineConfig({
   // Base path: "/" for local dev; the GitHub Pages workflow sets VITE_BASE
   // to "/clash-royale-clone/" so asset URLs resolve under the project subpath.
   base: process.env.VITE_BASE || "/",
-  plugins: [swStamp()],
+  plugins: [swStamp(), privacyContact()],
   build: {
     rollupOptions: {
       // three.js is most of the bundle and changes far less often than the

@@ -1,6 +1,6 @@
 /**
  * The local problem log: the last few things that went wrong on this
- * device, so a grown-up can copy them into a message (Settings > Help >
+ * device, so a grown-up can copy them into a message (Settings > Grown-ups corner >
  * Problem report). Nothing here ever leaves the device. There is no remote
  * crash reporting and no analytics, on purpose (privacy): the copy button
  * is the only way out, and a grown-up presses it.
