@@ -9,6 +9,7 @@ import {
   NOTCH_ANGLES,
   OWN_RIM_COLOR,
   OWN_RIM_WIDTH,
+  RIM_EDGES,
   RING_INNER,
   discColor,
   discPixels,
@@ -84,7 +85,7 @@ describe("team disc texture", () => {
 
   it("your own disc carries a thin light rim inside its dark edge; the enemy's keeps its notches instead", () => {
     const edge = 1.25 / RADIUS;
-    const u = 1 - edge - OWN_RIM_WIDTH / 2; // the middle of the light rim
+    const u = 1 - edge * RIM_EDGES - OWN_RIM_WIDTH / 2; // the middle of the light rim
     const between = (NOTCH_ANGLES[0] + NOTCH_ANGLES[1]) / 2;
     const light = [(OWN_RIM_COLOR >> 16) & 255, (OWN_RIM_COLOR >> 8) & 255, OWN_RIM_COLOR & 255];
     for (const palette of ["default", "cb"] as const) {
@@ -108,6 +109,25 @@ describe("team disc texture", () => {
       expect(ringGaps(theirs, nearOuter)).toBe(3);
     }
     expect(OWN_RIM_WIDTH).toBeLessThanOrEqual(0.08); // thin
+  });
+
+  it("frames the ring with a thick dark rim, two outline widths, on both sides and in both palettes (S02)", () => {
+    expect(RIM_EDGES).toBe(2);
+    const edge = 1.25 / RADIUS;
+    const between = (NOTCH_ANGLES[0] + NOTCH_ANGLES[1]) / 2;
+    for (const palette of ["default", "cb"] as const) {
+      for (const side of ["player", "enemy"] as const) {
+        const px = discPixels(side, palette);
+        const ring = probe(px, mid, between);
+        // 1.5 outline widths in from the edge: the ring's colour before, the dark rim now.
+        const inner = probe(px, 1 - edge * 1.5, between);
+        expect(inner[3], `${side} ${palette}`).toBeGreaterThan(240);
+        expect(inner[0] + inner[1] + inner[2], `${side} ${palette}`).toBeLessThan((ring[0] + ring[1] + ring[2]) * 0.6);
+        // ...and the rim stops there: two widths in, the ring (or your light rim) shows again.
+        const past = probe(px, 1 - edge * 2 - 0.02, between);
+        expect(past[0] + past[1] + past[2], `${side} ${palette}`).toBeGreaterThan(inner[0] + inner[1] + inner[2]);
+      }
+    }
   });
 
   it("paints your disc in the arena look's tuned blue, as its own texture", () => {
