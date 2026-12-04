@@ -21,6 +21,8 @@ const GOLD = THEME.goldLight;
 const SAND = 0xe8d5a8;
 const CREAM = 0xf5f0e6;
 const STEEL = 0xc3ccd6;
+/** The duelist's darker helm. */
+const GUNMETAL = 0x6b7382;
 const BRONZE = 0xb8823a;
 const EMERALD = 0x1f9e6a;
 const PLUM = 0x7a2a6a;
@@ -271,12 +273,15 @@ export const GOLDEN: Record<string, Variant> = {
     props: ["Rogue_Cape"],
     team: /Cape/,
     paint: { "1,0": 0x4a3020, "0,1": 0x3a3f4a, "1,1": "team", "3,0": STEEL },
-    extras: [...turbanHelmet(STEEL, "team", GOLD), ...scimitar(), ...scimitar(0xd8e2ec, GOLD, true)],
+    // A dark gunmetal helm (the Classic Little Steel Guard's metal): with the
+    // team wrap now on every Golden helmet, a bright steel one made him the
+    // knight's twin on the squint sheet.
+    extras: [...turbanHelmet(GUNMETAL, "team", GOLD), ...scimitar(), ...scimitar(0xd8e2ec, GOLD, true)],
     idle: "2H_Melee_Idle",
     walk: "Running_A",
     attack: "Dualwield_Melee_Attack_Chop",
     strike: 0.42,
-    back: ["spiked steel helm over a team wrap", "two scimitars held out both sides"],
+    back: ["spiked gunmetal helm over a team wrap", "two scimitars held out both sides"],
   },
   witch: {
     // WAR DRUMMER: plum robes, a great copper war-drum and a mallet.
