@@ -27,6 +27,14 @@ function setup(seed: Record<string, string> = {}): void {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   doc = installFakeDom();
+  // As in a browser, a class name with a space in it is refused (a real
+  // classList throws), so a sheet given two classes in one string fails here too.
+  const list = Object.getPrototypeOf((doc.createElement("div") as unknown as FakeElement).classList) as { add(...n: string[]): void };
+  const add = list.add;
+  vi.spyOn(list, "add").mockImplementation(function (this: unknown, ...names: string[]) {
+    if (names.some((n) => /\s/.test(n))) throw new Error(`InvalidCharacterError: "${names.join(" ")}"`);
+    add.apply(this, names);
+  });
   vi.stubGlobal("addEventListener", () => {});
   vi.stubGlobal("removeEventListener", () => {});
   store = memStore(seed);
@@ -37,6 +45,7 @@ function setup(seed: Record<string, string> = {}): void {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const acts = (root: FakeElement) => root.querySelectorAll("[data-act]").map((b) => b.dataset.act);

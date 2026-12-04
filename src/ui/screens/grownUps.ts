@@ -309,13 +309,15 @@ export function openGrownUps(deps: CornerDeps = {}): { close: () => void } {
   const s = openSheet({
     title: tr("Grown-ups corner", "ركن الكبار"),
     content,
-    className: "v2-settings-sheet gu-corner-sheet",
+    className: "gu-corner-sheet",
     onClose: () => {
       off();
       if (openCorner === handle) openCorner = null;
     },
   });
   closeSheet = s.close;
+  // Counts as Settings for the screens that wait while it is up (frame.ts toastNewUnlocks).
+  s.el.classList.add("v2-settings-sheet");
   const handle = { close: s.close };
   openCorner = handle;
   return handle;
