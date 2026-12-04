@@ -70,7 +70,9 @@ for (const arabic of [false, true]) {
       }
       if (arabic) {
         expect(names(golem.group).get("golem-dome")).toBe(1);
-        expect(names(golem.group).get("girih-star")).toBe(2);
+        // A plain diamond inlay, never an eight-point star (no star or sign on a Golden Age troop).
+        expect(names(golem.group).get("inlay-diamond")).toBe(1);
+        expect(names(golem.group).get("girih-star")).toBeUndefined();
         expect(names(pebble.group).get("golem-dome")).toBe(1);
       } else {
         expect(names(golem.group).get("moss")).toBeGreaterThanOrEqual(3);
