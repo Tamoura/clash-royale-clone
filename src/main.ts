@@ -95,6 +95,7 @@ import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import { onlineAllowed } from "./app/grownUps";
+import { installBreakReminder } from "./ui/breakReminder";
 import {
   emit,
   on,
@@ -1293,6 +1294,8 @@ function legacyPlayed(): boolean {
 // any trophies) keep their level.
 ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
+// The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
+installBreakReminder();
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
