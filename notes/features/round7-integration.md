@@ -78,9 +78,9 @@ The test file keeps both new describe blocks whole.
     triangles (frozen-peak, Ramadan; 81b23b6 already had 261,928 there),
     fight 210 calls and 665,008 triangles, 71 textures. Ramadan adds about
     6-8 calls on phones and 16-17 on wide views (the lantern strings).
-- Shipped size (dist): 3,258,465 bytes on 81b23b6, 3,289,756 here. JavaScript
-  1,957,915 to 1,986,069 bytes (gzip -9 615,368 to 625,608); CSS 266,136 to
-  269,273 (gzip 52,402 to 52,986). No `window.__cr` and no festive staging in
+- Shipped size (dist): 3,258,465 bytes on 81b23b6, 3,289,764 here. JavaScript
+  1,957,915 to 1,986,069 bytes (gzip -9 615,368 to 625,599); CSS 266,136 to
+  269,281 (gzip 52,402 to 52,987). No `window.__cr` and no festive staging in
   the shipped bundle.
 
 ## Open
