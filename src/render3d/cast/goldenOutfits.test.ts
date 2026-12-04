@@ -68,6 +68,71 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
   });
 });
 
+/**
+ * Modest dress (owner rule): every Golden Age woman wears a full head
+ * cover, the bow princess's: the archers (رماة), the swordswoman (سيّافة),
+ * the firecracker (نفّاطة), the war drummer (قارعة الطبول, under her
+ * turban) and the duchess on the towers. Each in her own colour, so they
+ * do not look alike when you squint (S02).
+ */
+describe("modest dress: every Golden Age woman's hair is covered, her face open", () => {
+  const WOMEN = ["princess", "archers", "valkyrie", "firecracker", "witch", "duchess"] as const;
+
+  it.each(WOMEN.map((id) => [id]))("%s: cloth all round the head down to the nape, no hair shows", (id) => {
+    const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);
+    const bare: string[] = [];
+    for (let yaw = -180; yaw < 180; yaw += 10) {
+      for (let up = -20; up <= 85; up += 7) {
+        const hair = up >= 25 || Math.abs(yaw) >= 50;
+        if (hair && !hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+      }
+    }
+    for (let yaw = 120; yaw <= 240; yaw += 15) {
+      for (const up of [-35, -45]) if (!hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+    }
+    expect(bare).toEqual([]);
+  });
+
+  it.each(WOMEN.map((id) => [id]))("%s: the face stays open, from the brows to the chin", (id) => {
+    const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);
+    for (const yaw of [-20, -10, 0, 10, 20]) {
+      for (const up of [-25, -15, -8]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
+    }
+  });
+
+  it("no hair pieces of our own (no ponytail, braids or bun) and no woman shares another's cover colour", () => {
+    /** The cover's colour: the head cloth that hangs from above the ears to the shoulders. */
+    const coverOf = (id: string): number => {
+      const side = (GOLDEN[id].extras ?? []).find((x) => {
+        if (x.bone !== "head" || x.local || typeof x.color !== "number") return false;
+        const g = x.geo();
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        g.dispose();
+        return min.y < 1.35 && max.y > HEAD_Y + 0.15;
+      });
+      expect(side, id).toBeDefined();
+      return side!.color as number;
+    };
+    const owner = new Map<number, string>();
+    for (const id of WOMEN) {
+      const c = coverOf(id);
+      // The duchess on the towers wears the bow princess's silk; every troop has her own.
+      if (id !== "duchess") expect(owner.get(c), `${id}'s cover`).toBeUndefined();
+      owner.set(c, id);
+    }
+    // The swordswoman's two braids and the archers' pink ponytail are gone.
+    // (The braids hung to y 1.0 with their gold ties; the cover stops at the shoulders.)
+    for (const x of (GOLDEN.valkyrie.extras ?? []).filter((e) => e.bone === "head")) {
+      const g = x.geo();
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y).toBeGreaterThan(1.2);
+      g.dispose();
+    }
+    expect((GOLDEN.archers.extras ?? []).some((x) => x.color === 0xff5fa8)).toBe(false);
+  });
+});
+
 describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
   const v = GOLDEN.executioner;
   const head = (v.extras ?? []).filter((x) => x.bone === "head");
