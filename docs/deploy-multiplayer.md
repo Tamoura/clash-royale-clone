@@ -96,8 +96,9 @@ open **Settings** (the gear) → **Backup & move** where the progress is, tap
 grown-up opens **Settings** → **Grown-ups corner** → **Load a save**, pastes
 the code (or **Pick a file**), checks the summary and taps **Load the save**.
 On a new tablet or address, first pick an edition and tap **Skip tutorial**
-to reach Settings. **Undo the last load** (same corner) puts back what was there. The code never goes through a server. Volume, graphics and
-text size stay with each tablet; the edition, name and crest come along.
+to reach Settings. **Undo the last load** (same corner) puts back what was
+there. The code never goes through a server. Volume, graphics and text size
+stay with each tablet; the edition, name and crest come along.
 Copy the save codes before moving the home-screen icon or renaming the
 Render service. On an iPhone or iPad, a game added to the Home Screen also
 keeps its own save, apart from Safari's: copy the code in Safari first, then
