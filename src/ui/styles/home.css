@@ -258,8 +258,14 @@
   .v2-home[data-tab="battle"] .v2-panel { gap: 6px; padding-top: var(--sp-2); }
   .v2-home .home-battle,
   .v2-home .home-friend { min-height: 54px; }
-  .v2-home .home-friend { gap: 0; padding-block: 2px; line-height: 1.05; }
+  .v2-home .home-friend { gap: var(--sp-1); padding-block: 2px; line-height: 1.05; }
   .v2-home .home-friend .ui-icon { width: 22px; height: 22px; }
+  /* Play a friend is a second full-width button under Battle (S21): both
+     close up here, with no word smaller. Battle's own later rule (68 px)
+     would win over the lines above, so these name the play row; Battle
+     stays the bigger one, and Play a friend keeps a 44 px touch. */
+  .v2-home .home-play-row .home-battle { min-height: 54px; padding-block: 4px; line-height: 1.1; }
+  .v2-home .home-play-row .home-friend { min-height: 44px; }
   .v2-home .v2-setup-row { min-height: 44px; padding: 3px; }
   .v2-home .v2-setup-chip { padding-block: 4px; }
   .v2-home .quest-board { padding: 6px 10px; }

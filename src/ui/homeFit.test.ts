@@ -77,6 +77,20 @@ describe("a short phone's Battle tab: all three quests in view", () => {
     expect(decls(short, ".v2-home .quest-board .v2-section-head")["min-height"]).toBe("24px");
   });
 
+  it("closes up Battle and, under it, Play a friend (round 8), Battle still the bigger, both easy to press", () => {
+    // Named through the play row, so Battle's own later 68 px rule does not win.
+    const battle = decls(short, ".v2-home .home-play-row .home-battle");
+    const friend = decls(short, ".v2-home .home-play-row .home-friend");
+    expect(battle["min-height"]).toBe("54px");
+    expect(battle["line-height"]).toBe("1.1");
+    expect(friend["min-height"]).toBe("44px");
+    expect(parseFloat(battle["min-height"])).toBeGreaterThan(parseFloat(friend["min-height"]));
+    // A row now (icon then words), so the icon keeps a little space from the words.
+    expect(decls(short, ".v2-home .home-friend").gap).toBe("var(--sp-1)");
+    // Battle's own rule comes later with fewer class names: the play row's rule must outrank it.
+    expect(decls(home, ".v2-home .home-battle")["min-height"]).toBe("68px");
+  });
+
   it("never makes a word smaller, and the quests' Collect buttons stay a full 44 px", () => {
     expect(short).not.toMatch(/font-size|--fs-|--text-scale/);
     // A quest row is at least as tall as its Collect button...
