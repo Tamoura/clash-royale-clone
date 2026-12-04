@@ -185,6 +185,14 @@ const READERS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Files that read a date with Intl.DateTimeFormat and show no number: the
+ * parts come back in Latin digits ("-nu-latn") and are only compared.
+ */
+const CALENDAR_READERS: Readonly<Record<string, string>> = {
+  "src/meta/festive.ts": "reads the tablet's Islamic date for Ramadan and Eid (S50); nothing it reads is shown",
+};
+
+/**
  * Data tables whose Arabic words carry a number typed in, each shown only
  * through tr() or localDigits() (the runtime half of this file shows every
  * one of them under 123).
@@ -260,7 +268,8 @@ describe("only src/ui/i18n.ts writes Arabic digits, and it reads the Numbers cho
         if (ts.isPropertyAccessExpression(n)) {
           const name = n.name.text;
           if (/^toLocale(Date|Time)?String$/.test(name)) bad.push(`${where(file, sf, n)}: .${name}()`);
-          if (ts.isIdentifier(n.expression) && n.expression.text === "Intl") bad.push(`${where(file, sf, n)}: Intl.${name}`);
+          const readsDate = CALENDAR_READERS[file] !== undefined && name === "DateTimeFormat";
+          if (ts.isIdentifier(n.expression) && n.expression.text === "Intl" && !readsDate) bad.push(`${where(file, sf, n)}: Intl.${name}`);
         }
         if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && /^ar(-[a-z]{2,4})?(-u-|$)|-u-nu-/i.test(n.text) && n.text !== "ar") {
           bad.push(`${where(file, sf, n)}: locale "${n.text}"`);
@@ -327,6 +336,13 @@ describe("only src/ui/i18n.ts writes Arabic digits, and it reads the Numbers cho
     for (const k of KEEP_ARABIC) expect(names, k).toContain(k.slice(0, k.indexOf(": ")));
     const src = (f: string): string => files.find((x) => x.file === f)!.sf.text;
     for (const f of Object.keys(TABLES)) expect(src(f), f).toMatch(ARABIC_NUMERAL);
+    // A calendar reader still reads with Intl, and only ever in Latin digits.
+    for (const f of Object.keys(CALENDAR_READERS)) {
+      expect(names, f).toContain(f);
+      expect(src(f), f).toMatch(/new Intl\.DateTimeFormat\(/);
+      expect(src(f), f).toMatch(/-nu-latn`/);
+      expect(src(f), f).not.toMatch(/\.format\(|toLocale/);
+    }
   });
 });
 
