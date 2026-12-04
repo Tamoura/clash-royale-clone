@@ -40,7 +40,7 @@ import {
   type PlayerFail,
   type PlayerStore,
 } from "../../meta/players";
-import { button, toast, trapOrder } from "../components";
+import { button, holdToasts, toast, trapOrder } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
 import { PLAYER_CRESTS, playerCrestArt } from "../playerCrests";
@@ -318,11 +318,18 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
   let closed = false;
   let busy = false;
   const keys = new AbortController();
+  // At launch, the start-up messages ("Ready to play offline!", the new
+  // season) wait until a badge is picked, as they wait for Home's sheets
+  // (components.ts holdToasts): a child choosing a badge is not covered by
+  // them, and none runs out unseen. A switch or an add that fails lets them
+  // out at once, so its own message shows.
+  const letToastsOut = opts.launch ? holdToasts() : (): void => {};
   const close = (): void => {
     if (closed) return;
     closed = true;
     keys.abort();
     root.remove();
+    letToastsOut();
   };
   const stay = (): void => {
     markPicked(r.session);
@@ -408,6 +415,7 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
         sheet.classList.add("is-busy");
         void switchAndReload(p.id, r).then((ok) => {
           if (ok) return;
+          letToastsOut();
           busy = false;
           sheet.classList.remove("is-busy");
         });
@@ -449,6 +457,7 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
         sheet.classList.add("is-busy");
         void addAndReload(picked, r).then((ok) => {
           if (ok) return;
+          letToastsOut();
           busy = false;
           go.disabled = false;
           sheet.classList.remove("is-busy");

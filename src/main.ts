@@ -171,7 +171,8 @@ import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 import { openFriendLobby } from "./ui/screens/lobby";
 import { openStudio } from "./ui/screens/studio";
-import { openWhoIsPlaying, registerPlayers, whoIsPlayingDue } from "./ui/screens/players";
+import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
+import { askGrownUp } from "./ui/grownUpGate";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
 import {
   MATCH_CLOCK,
@@ -1204,6 +1205,9 @@ registerFestive(ctx);
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 // Players on one tablet (S61): "Who is playing?" again after a long time away.
 registerPlayers(ctx);
+// Removing a player is for grown-ups: it goes through the same gate as the
+// Grown-ups corner (S51; hold 3 s or answer the sum), never the child's own tap.
+setGrownUpGate((done) => void askGrownUp().then(done));
 
 // The battle menu (Resume, Sound, Forfeit) is the HUD's own top-bar button.
 
