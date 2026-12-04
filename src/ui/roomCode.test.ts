@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CODE_WORDS } from "../net/codewords";
 import { CODE_WORD_AR, readRoomCode } from "../net/codeWordsAr";
+import { cleanCode } from "../match/online";
 import { installFakeDom } from "./fakeDom.testkit";
 import { setPrefs } from "./prefs";
 import { fillRoomCode, roomCodeShared, roomCodeText } from "./roomCode";
@@ -14,8 +15,8 @@ import { inviteText } from "./tutorialOverlay";
 import editionGateSource from "./screens/editionGate.ts?raw";
 
 const LRI = "\u2066";
+const RLI = "\u2067";
 const PDI = "\u2069";
-const LRM = "\u200E";
 
 afterEach(() => {
   setPrefs({ digits: "arabic" });
@@ -23,10 +24,12 @@ afterEach(() => {
 });
 
 describe("a room code in a sentence", () => {
-  it("the Golden Age says the animal word and the number, held left to right", () => {
-    expect(roomCodeText("LION498")).toBe(`${LRI}أسد${LRM} ٤٩٨${PDI}`);
+  it("the Golden Age says the animal word and then the number, held right to left like the Share message", () => {
+    expect(roomCodeText("LION498")).toBe(`${RLI}أسد ٤٩٨${PDI}`);
     setPrefs({ digits: "western" });
-    expect(roomCodeText("LION498")).toBe(`${LRI}أسد${LRM} 498${PDI}`);
+    expect(roomCodeText("LION498")).toBe(`${RLI}أسد 498${PDI}`);
+    // The same order as the Share message, once the direction marks are gone.
+    expect(roomCodeText("LION498").slice(1, -1)).toBe(roomCodeShared("LION498").split(" - ")[0]);
   });
 
   it("Classic, and codes without one of the twenty words, show the code itself", () => {
@@ -43,18 +46,21 @@ describe("a room code in a sentence", () => {
   it("what a friend reads off the screen joins the same room", () => {
     for (const w of CODE_WORDS) {
       const code = `${w}123`;
-      const said = roomCodeText(code).replace(/[\u2066-\u2069\u200E]/g, "");
+      const said = roomCodeText(code).replace(/[\u2066-\u2069]/g, "");
       expect(readRoomCode(said), said).toBe(code);
       expect(readRoomCode(roomCodeShared(code).split(" - ")[0])).toBe(code);
+      // The whole Share line, and the whole Share sentence, as a friend pastes them.
+      expect(cleanCode(roomCodeShared(code)), roomCodeShared(code)).toBe(code);
+      expect(cleanCode(`نازلني! الرمز ${roomCodeShared(code)}`)).toBe(code);
     }
   });
 
   it("the invite sheet and the first screen's joining line name the animal", () => {
     const [en, ar] = inviteText("HORSE042");
     expect(en).toContain("HORSE042");
-    expect(ar).toContain(`${LRI}حصان${LRM} ٠٤٢${PDI}`);
-    // The joining line is built from markup (no DOM test kit parses it): its source names the code through roomCodeText.
-    expect(editionGateSource).toMatch(/ar\.textContent = `جار\u064D الانضمام إلى \$\{roomCodeText\(code, true\)\}…`/);
+    expect(ar).toContain(`مباراة ${RLI}حصان ٠٤٢${PDI}`);
+    // The joining line is built from markup (no DOM test kit parses it): its source names the game by its code through roomCodeText.
+    expect(editionGateSource).toMatch(/ar\.textContent = `جار\u064D الانضمام إلى مباراة \$\{roomCodeText\(code, true\)\}…`/);
   });
 });
 

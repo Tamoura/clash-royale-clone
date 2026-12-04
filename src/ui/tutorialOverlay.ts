@@ -922,7 +922,7 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
 export function inviteText(code: string): [string, string] {
   return [
     `Your friend made game ${code} and is waiting! Join now, or learn first and join after.`,
-    `صديقك أنشأ اللعبة ${roomCodeText(code, true)} وينتظرك! انضم الآن، أو تعلّم أولًا ثم انضم.`,
+    `صديقك أنشأ مباراة ${roomCodeText(code, true)} وينتظرك! انضم الآن، أو تعلّم أولًا ثم انضم.`,
   ];
 }
 

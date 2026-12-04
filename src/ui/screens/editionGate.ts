@@ -260,7 +260,7 @@ export function joiningChip(code: string): HTMLElement {
   const [en, ar] = Array.from(chip.querySelectorAll("span"));
   en.textContent = `Joining ${code}…`;
   // The Arabic line names the game by its animal word and number ("أسد ٤٩٨").
-  ar.textContent = `جارٍ الانضمام إلى ${roomCodeText(code, true)}…`;
+  ar.textContent = `جارٍ الانضمام إلى مباراة ${roomCodeText(code, true)}…`;
   return chip;
 }
 
