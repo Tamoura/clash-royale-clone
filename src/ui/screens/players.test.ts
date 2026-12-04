@@ -272,6 +272,16 @@ describe("removing a player (for grown-ups)", () => {
     expect(readRoster(s)!.players.map((p) => p.id)).toEqual(["p1"]);
     expect(readBundles(s)).toEqual({});
     expect(onDone).toHaveBeenCalledTimes(1);
+    // The finger still down lifts: its click lands on nothing (the Me tab's Add a player sits under it).
+    const under = doc.createElement("button") as unknown as FakeElement;
+    const pressed = vi.fn();
+    under.addEventListener("click", pressed);
+    doc.body.appendChild(under as never);
+    under.click();
+    expect(pressed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    under.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 
   it("goes through the grown-ups gate once it is wired, and not past a no", () => {

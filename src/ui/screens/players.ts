@@ -587,6 +587,25 @@ export function bundleSaveStore(b: PlayerBundle): PlayerStore {
   };
 }
 
+/** How long after a long press ends a click is still taken as part of it. */
+const AFTER_HOLD_MS = 800;
+
+/**
+ * The finger that finished a long press is still down when the sheet
+ * closes: the click its lift makes must not land on whatever is under it
+ * now (the Me tab's Add a player button sits right there).
+ */
+function swallowNextClick(): void {
+  const stop = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    off();
+  };
+  const off = (): void => document.removeEventListener("click", stop, true);
+  document.addEventListener("click", stop, true);
+  window.setTimeout(off, AFTER_HOLD_MS);
+}
+
 /**
  * A button that does its job only after it is held for `ms` (a tap does
  * nothing): a bar fills while it is held and empties when it is let go.
@@ -608,6 +627,7 @@ export function holdButton(label: string, ms: number, onDone: () => void, now: (
     if (t >= 1) {
       done = true;
       stop();
+      swallowNextClick();
       onDone();
       return;
     }
@@ -658,7 +678,8 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
   if (!r.store || !roster) return;
   const store = r.store;
   const root = document.createElement("div");
-  root.className = "wp-backdrop";
+  // Under the sheets: "Copy their save code" opens the save code sheet over it.
+  root.className = "wp-backdrop wp-backdrop--under";
   applyDir(root);
   applyMotion(root);
   const sheet = document.createElement("section");

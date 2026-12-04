@@ -14,6 +14,8 @@
   background: var(--scrim, rgba(4, 8, 18, 0.66));
   animation: wp-fade var(--dur-med, 200ms) var(--ease-out, ease-out) both;
 }
+/* Removing a player sits under the sheets, so the save code sheet it opens shows on top. */
+.wp-backdrop--under { z-index: calc(var(--z-sheet) - 1); }
 /* At the start of a visit nothing shows behind it: the game's own sky. */
 .wp-backdrop.is-launch {
   background:
