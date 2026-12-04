@@ -91,8 +91,8 @@ export function resultOffer(i: OfferInput): ResultOffer {
 /**
  * Whether the result screen's own Rematch button (render3d/result.ts) can
  * still rematch. When it can't, restartOnline() would only open the lobby,
- * so the button is hidden (online.css) and the result line carries "Find a
- * new game" instead. While our rematch request waits it keeps its place
+ * so the button is hidden (online.css) and the result line carries "New
+ * friend game" instead. While our rematch request waits it keeps its place
  * (the waiting card covers it).
  */
 export function resultRematchOpen(i: { view: SessionView; canRematch: boolean }): boolean {
@@ -104,7 +104,8 @@ export function offerContent(
   o: ResultOffer,
   quick: boolean,
 ): { text: string; icon: IconName; button: string; action: "rematch" | "lobby" } | null {
-  const findGame = tr("Find a new game", "ابحث عن مباراة جديدة");
+  // "New friend game" (S21): it opens the friends-only lobby, never a stranger.
+  const newFriendGame = tr("New friend game", "مباراة جديدة مع صديق");
   switch (o) {
     case "rematch":
       return {
@@ -116,20 +117,20 @@ export function offerContent(
         action: "rematch",
       };
     case "gave-up":
-      return { text: tr("Your opponent gave up", "استسلم خصمك"), icon: "flag", button: findGame, action: "lobby" };
+      return { text: tr("Your opponent gave up", "استسلم خصمك"), icon: "flag", button: newFriendGame, action: "lobby" };
     case "left":
       return {
         text: quick
           ? tr("Your opponent left the match", "غادر خصمك المباراة")
           : tr("Your friend left the match", "غادر صديقك المباراة"),
         icon: "users",
-        button: findGame,
+        button: newFriendGame,
         action: "lobby",
       };
     case "forfeit":
-      return { text: tr("You gave up this match", "استسلمت في هذه المباراة"), icon: "flag", button: findGame, action: "lobby" };
+      return { text: tr("You gave up this match", "استسلمت في هذه المباراة"), icon: "flag", button: newFriendGame, action: "lobby" };
     case "closed":
-      return { text: tr("This game room closed", "أُغلقت غرفة اللعب هذه"), icon: "wifi", button: findGame, action: "lobby" };
+      return { text: tr("This game room closed", "أُغلقت غرفة اللعب هذه"), icon: "wifi", button: newFriendGame, action: "lobby" };
     case "none":
       return null;
   }

@@ -7,9 +7,10 @@
  * - Cards: the deck, the Champion Studio entry, then the collection.
  *   Growing a card with gold is in that card's info (cardInfo.ts).
  * - Battle: one tap on Battle starts a bot match with the saved deck and
- *   setup; Play a friend sits beside it; the chip row under it opens Battle
- *   Setup. Then the 'battle-top' slot (payouts waiting), the quests, the
- *   gifts saved for later, the next card on the trail and 'battle-bottom'.
+ *   setup; Play a friend is a second big button under it; the chip row
+ *   under them opens Battle Setup. Then the 'battle-top' slot (payouts
+ *   waiting), the quests, the gifts saved for later, the next card on the
+ *   trail and 'battle-bottom'.
  *   On a phone it fits one screen with the quests in view.
  * - Trail (id "events"): the 'trail' slot (the Trophy Trail), Challenges,
  *   Party modes, Draft, Daily and the last-battle replay, then the 'events'
@@ -300,9 +301,11 @@ function bringIntoView(el: HTMLElement): void {
 }
 
 /**
- * Play a friend, beside Battle (S20): the friend lobby with a room code. A
- * deck with the Champion stays for bot battles (a tap says so); a deck that
- * cannot be played opens the deck editor, as Battle does.
+ * Play a friend, a second big button under Battle (S20, S21): the friend
+ * lobby with a room code and a QR code. A deck with the Champion stays for
+ * bot battles (a tap says so); a deck that cannot be played opens the deck
+ * editor, as Battle does. Opening the lobby starts the game server waking
+ * (S22, lobby.ts). Only while friend games are on for this tablet.
  */
 export function friendButton(ctx: AppCtx): HTMLButtonElement {
   const { tr, meta } = ctx;

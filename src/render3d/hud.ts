@@ -1519,7 +1519,8 @@ export class Hud {
         myCrowns: m.result.myCrowns,
         theirCrowns: m.result.theirCrowns,
         myName: this.playerName.textContent ?? tr("You", "أنت"),
-        theirName: this.enemyName.textContent ?? tr("Bot", "الروبوت"),
+        // The full name only: a friend's band also holds the short form (refreshLabels).
+        theirName: (this.enemyName.querySelector(".pname-full") ?? this.enemyName).textContent ?? tr("Bot", "الروبوت"),
         trophyDelta: ladder && end ? end.trophyDelta : null,
         goldDelta: goldDelta && goldDelta > 0 ? goldDelta : null,
         gift: ladder ? gift : null,

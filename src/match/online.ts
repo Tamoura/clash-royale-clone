@@ -18,7 +18,7 @@
  * until one of those exits, so main.ts settles it as an online loss. The
  * result screen gets a live line from the overlay: the other player's
  * rematch offer, or that they gave up or left (or that we gave up), with
- * Find a new game; then the result's own Rematch button steps aside.
+ * New friend game; then the result's own Rematch button steps aside.
  */
 import type { Side } from "../game/arena";
 import type { CardId } from "../game/cards";
@@ -403,7 +403,7 @@ function ensureOverlay(ctx: AppCtx): OnlineOverlay {
       ctx.openHome();
     },
     onLobby: () => {
-      ctx.hud.dismiss(); // the result screen may be up (Find a new game)
+      ctx.hud.dismiss(); // the result screen may be up (New friend game)
       leaveOnline();
       ctx.openLobby();
     },

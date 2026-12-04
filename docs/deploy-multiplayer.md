@@ -84,8 +84,8 @@ already allows pages from `https://tamoura.github.io`. If your service has
 another address, set the repository variable `RELAY_URL` to
 `wss://<your-address>/ws` ([section (e)](#e-wiring-github-pages-to-the-relay));
 it wins over the default, and it is the only way to change it: Pages ignores
-`?relay=` links. The first connection to a sleeping server can time out, so
-try again after a minute.
+`?relay=` links. A sleeping server takes about a minute to wake; Play a
+friend wakes it and keeps trying by itself.
 
 **Two addresses, two saves.** The Render address and the Pages address
 (`https://tamoura.github.io/clash-royale-clone/`) are different websites to the
@@ -505,10 +505,10 @@ exactly `https://tamoura.github.io` in `ALLOWED_ORIGINS`: no
 `fly secrets set …`, or edit the variable under Render's **Environment**).
 
 **A loading page, a slow first visit, or a first connection that fails
-once.** The server was asleep. A free Render service takes about a minute to
-wake (its loading page then opens the game by itself); a Fly machine takes
-1–3 s. The client waits 8 seconds for a socket, so try again. To avoid it on
-Fly, set `min_machines_running = 1` in `fly.toml` (about $2/month).
+once.** The server was asleep: a free Render service takes about a minute
+to wake, a Fly machine 1–3 s. Opening Play a friend asks `/healthz` once to
+wake it, and for about 75 s the lobby says so and tries again by itself.
+On Fly, `min_machines_running = 1` in `fly.toml` avoids it (about $2/month).
 
 **"All my trophies are gone" on the other link or a new tablet.** Each
 address keeps its own save. Copy the save code where the progress is and

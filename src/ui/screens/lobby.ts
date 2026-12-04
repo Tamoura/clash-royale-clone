@@ -13,6 +13,19 @@
  * Lion 12. Let them in?" with two buttons of the same size, and the match
  * starts only on a yes. "Not now" sends them away with a kind line and the
  * code keeps working. No clock or countdown shows while anyone waits.
+ *
+ * After Create a game the code shows very large beside a QR code the game
+ * draws itself (S21, ui/qr.ts). It holds the same invite link that Copy
+ * link and Share send, so the other tablet's own camera app opens the game
+ * and joins; the game never asks for a camera.
+ *
+ * The game server may be asleep (S22, match/wakeUp.ts). Opening this screen
+ * sends it one plain wake-up request. A try that never reaches it, in about
+ * the first 75 seconds, shows "Waking up the game server…" with a gentle
+ * picture instead of an error, and tries again by itself, a little later
+ * each time, with the typed code kept. Cancel, Play the bot while you wait,
+ * or leaving the screen stops the tries. After that a calm line offers Try
+ * again; nothing turns red.
  */
 import "../styles/online.css";
 import type { AppCtx, LobbyOpts } from "../../app/ctx";
@@ -40,6 +53,8 @@ import {
   type OnlineModeId,
 } from "../../match/online";
 import { cardDisplayName } from "../../render/cardNames";
+import { wakeRetry, wakeServer } from "../../match/wakeUp";
+import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { ARABIC } from "../../render3d/theme";
 import { button, screenHeader, segmented, toast } from "../components";
 import { codeAnimalSvg } from "../codeAnimals";
@@ -47,6 +62,7 @@ import { codeDigits, tr } from "../i18n";
 import { icon, type CrestIndex } from "../icons";
 import { nickname } from "../nickname";
 import { getPrefs, newNick, ownNick, reducedMotion } from "../prefs";
+import { qrSvg } from "../qr";
 import { fillRoomCode, roomCodeShared, roomCodeText } from "../roomCode";
 
 /**
@@ -204,6 +220,50 @@ export function waitLine(v: SessionView): string {
   }
 }
 
+/** The game server is waking (tries go on by themselves), or still asleep once they stop. */
+export type WakeState = "waking" | "asleep";
+
+/** The status card's words while the game server wakes (S22): never an error, never a clock. */
+export function wakeLines(state: WakeState): { line: string; sub: string } {
+  return state === "waking"
+    ? {
+        line: tr("Waking up the game server… this can take a minute.", "جارٍ إيقاظ خادم اللعبة… قد يستغرق هذا دقيقة."),
+        sub: tr("The game keeps trying by itself.", "تواصل اللعبة المحاولة وحدها."),
+      }
+    : {
+        line: tr("The game server is still waking up.", "ما زال خادم اللعبة يستيقظ."),
+        sub: tr("Try again in a minute. A grown-up can check the Wi-Fi.", "حاول مجددًا بعد دقيقة. ويمكن لأحد الكبار أن يتفقّد الواي فاي."),
+      };
+}
+
+/** The button that leaves the wait for a bot battle. */
+export function playBotLabel(): string {
+  return tr("Play the bot while you wait", "العب ضد الروبوت وأنت تنتظر");
+}
+
+/**
+ * A sun coming up over a hill: the waking picture (drawn here, no outside
+ * art). The sun rises and its rays turn slowly; with less motion it stands
+ * still (online.css).
+ */
+export const WAKE_ART =
+  `<svg class="lobby-wake__art" viewBox="0 0 96 64" aria-hidden="true">` +
+  `<g class="lobby-wake__rise">` +
+  `<g class="lobby-wake__rays" stroke="#ffc83d" stroke-width="3.5" stroke-linecap="round">` +
+  [0, 45, 90, 135, 180, 225, 270, 315]
+    .map((a) => {
+      const r = (a * Math.PI) / 180;
+      const p = (d: number): string => `${(48 + Math.cos(r) * d).toFixed(1)} ${(36 + Math.sin(r) * d).toFixed(1)}`;
+      return `<path d="M${p(19)}L${p(26)}"/>`;
+    })
+    .join("") +
+  `</g>` +
+  `<circle cx="48" cy="36" r="14" fill="#ffd84d" stroke="#1a1030" stroke-width="2.4"/>` +
+  `</g>` +
+  `<path d="M-2 66V50Q22 38 48 46T98 44V66Z" fill="#5cbf5a" stroke="#1a1030" stroke-width="2.4" stroke-linejoin="round"/>` +
+  `<path d="M10 56q6-3 12 0M66 55q5-3 10 0" fill="none" stroke="#2f8a3a" stroke-width="2" stroke-linecap="round"/>` +
+  `</svg>`;
+
 /**
  * "Let them in" and "Not now": two buttons of the same size and weight of
  * place, side by side, so neither answer is the easy one to hit.
@@ -236,6 +296,10 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   leaveOnline();
   const target = relayTarget();
   const configured = target.url !== null;
+  // Play a friend opened (Home, Battle setup's friend row, a result's New
+  // friend game): start the game server waking. One plain request, at most
+  // once a minute, never while a grown-up has friend games off (S22).
+  if (configured) wakeServer({ relayUrl: target.url });
   const { deck: netDeck, swappedFor } = onlineDeck(deck);
 
   forgetOldTab();
@@ -388,9 +452,16 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   invite.hidden = true;
   invite.appendChild(el("div", "lobby-label", tr("Your game code", "رمز مباراتك")));
   // Classic: the code. The Golden Age: the animal, its Arabic word and the number, the Latin code small under them.
-  const codeBig = el("div", "lobby-code");
+  // Beside it (under it on a phone) the QR code of the invite link, for the other tablet's own camera (S21).
+  const inviteBody = el("div", "lobby-invite__body");
+  const codeBig = el("div", "lobby-code lobby-code--big");
   codeBig.dir = "ltr";
-  invite.appendChild(codeBig);
+  const qrBox = el("figure", "lobby-qr");
+  const qrArt = el("div", "lobby-qr__art");
+  const qrNote = el("figcaption", "lobby-qr__note", tr("Or your friend points their camera here.", "أو يوجّه صديقك كاميرا جهازه إلى هنا."));
+  qrBox.append(qrArt, qrNote);
+  inviteBody.append(codeBig, qrBox);
+  invite.appendChild(inviteBody);
   const inviteRow = el("div", "lobby-invite__row");
   inviteRow.append(
     button({ variant: "secondary", icon: "copy", label: tr("Copy link", "انسخ الرابط"), onClick: () => void copyLink() }),
@@ -427,7 +498,11 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   const foundName = el("span", "lobby-found__name");
   foundCard.append(foundCrest, foundName);
   const statusActions = el("div", "lobby-status__actions");
-  status.append(steps, foundCard, statusLine, statusSub, statusActions);
+  // While the game server wakes: a sun coming up over a hill (S22).
+  const wakeArt = el("div", "lobby-wake");
+  wakeArt.innerHTML = WAKE_ART;
+  wakeArt.hidden = true;
+  status.append(steps, wakeArt, foundCard, statusLine, statusSub, statusActions);
 
   root.append(friendPanel, invite, status);
 
@@ -468,8 +543,22 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
   // ---- Attempts --------------------------------------------------------
 
+  /**
+   * A run of tries that has not reached the game server yet (S22): when it
+   * began, how many tries again so far, and what to try (a new game, or
+   * joining this code).
+   */
+  let tries: { startedAt: number; retry: number; flow: Flow; code: string | null } | null = null;
+  /** The game server is waking (tries go on by themselves) or still asleep (Try again); null otherwise. */
+  let wake: WakeState | null = null;
+  let retryTimer = 0;
+  /** The session whose failure the tries already answered. */
+  let wakeSeen: OnlineSession | null = null;
+  const now = (): number => performance.now();
+
   function begin(f: Flow): OnlineSession | null {
-    cancel();
+    stopAttempt();
+    problem = null;
     const s = newOnlineSession(ctx);
     if (!s) return null;
     session = s;
@@ -502,9 +591,80 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     return s;
   }
 
+  /** A new run of tries, started by the child (Create a game, Join, an invite link, Try again). */
+  function freshTries(flow: Flow, code: string | null): void {
+    stopTrying();
+    tries = { startedAt: now(), retry: 0, flow, code };
+  }
+
   function startCreate(): void {
-    const s = begin("create");
-    s?.create(netDeck, onlineMode(modeId).match);
+    freshTries("create", null);
+    tryNow();
+  }
+
+  /** One try of the current run: a new game, or the code the child typed (kept as it was). */
+  function tryNow(): void {
+    if (!tries) return;
+    if (tries.flow === "create") begin("create")?.create(netDeck, onlineMode(modeId).match);
+    else if (tries.code) begin("join")?.join(tries.code, netDeck);
+  }
+
+  /**
+   * After every session change: a try that reached the game server ends the
+   * run; one that never opened, while the server may still be waking, is
+   * tried again by itself a little later; after the window, the calm line.
+   */
+  function checkWake(): void {
+    const s = session;
+    if (!s || !tries) return;
+    const v = s.view();
+    if (v.t === "waiting" || v.t === "asked" || v.t === "knocking" || s.rtt != null) {
+      tries = null;
+      wake = null;
+      return;
+    }
+    if (v.t !== "failed" || v.reason !== "unreachable" || wakeSeen === s) return;
+    wakeSeen = s;
+    const next = wakeRetry(tries.startedAt, now(), tries.retry);
+    if (!next) {
+      wake = "asleep";
+      return;
+    }
+    wake = "waking";
+    retryTimer = window.setTimeout(() => {
+      retryTimer = 0;
+      if (disposed || !tries) return;
+      tries.retry++;
+      tryNow();
+    }, next.retryIn);
+  }
+
+  /** Stop trying by ourselves (Cancel, a new try by the child, the bot, leaving the screen). */
+  function stopTrying(): void {
+    if (retryTimer) window.clearTimeout(retryTimer);
+    retryTimer = 0;
+    tries = null;
+    wake = null;
+  }
+
+  /** Try again from the calm line: a fresh run with the same game or code. */
+  function tryAgain(): void {
+    const t = tries;
+    if (!t) return startCreate();
+    freshTries(t.flow, t.code);
+    tryNow();
+  }
+
+  /** Play the bot while you wait: the tries stop, and a bot battle starts with the saved deck. */
+  function playBot(): void {
+    cancel();
+    const { meta } = ctx;
+    if (!isOwnedDeck(meta.playerDeck, ownedSet(meta.profile.owned))) {
+      ctx.openDeckPicker({ mode: "battle" });
+      return;
+    }
+    ctx.closeDeckPicker();
+    ctx.startLadder();
   }
 
   function startJoin(raw: string): void {
@@ -521,17 +681,23 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     }
     // Latin typing shows the code it became; Arabic typing stays as the child wrote it.
     if (!hasArabicLetter(codeInput.value)) codeInput.value = code;
-    const s = begin("join");
-    s?.join(code, netDeck);
+    freshTries("join", code);
+    tryNow();
   }
 
-  /** Abandon the current attempt (any step). */
-  function cancel(): void {
+  /** Leave the current attempt's session (any step). */
+  function stopAttempt(): void {
     if (foundTimer) window.clearTimeout(foundTimer);
     foundTimer = 0;
     if (session) leaveOnline();
     session = null;
     found = null;
+  }
+
+  /** Abandon the current attempt and any tries still to come. */
+  function cancel(): void {
+    stopTrying();
+    stopAttempt();
     render();
   }
 
@@ -578,7 +744,8 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   function render(): void {
     if (disposed) return;
     const v = session?.view() ?? null;
-    const active = v !== null && v.t !== "failed" && v.t !== "ended" && v.t !== "idle";
+    // While the server wakes, the tries are one long attempt: the panel stays hidden between them.
+    const active = (v !== null && v.t !== "failed" && v.t !== "ended" && v.t !== "idle") || wake === "waking";
     const asked = v?.t === "asked" ? v : null;
     friendPanel.hidden = active;
     modeWrap.hidden = active;
@@ -587,11 +754,19 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
     const waitingCode = v?.t === "waiting" ? v.code : null;
     invite.hidden = !waitingCode;
-    if (waitingCode && codeBig.dataset.code !== waitingCode) fillRoomCode(codeBig, waitingCode);
+    if (waitingCode && codeBig.dataset.code !== waitingCode) {
+      fillRoomCode(codeBig, waitingCode);
+      // The QR code holds the invite link itself (the same one Copy link and Share send).
+      qrArt.innerHTML = qrSvg(inviteLink(waitingCode), { label: tr("QR code to join this game", "رمز QR للانضمام إلى هذه المباراة"), className: "lobby-qr__svg" }) ?? "";
+      qrBox.hidden = !qrArt.innerHTML;
+    }
 
-    const failed = v?.t === "failed" ? v.reason : null;
-    status.hidden = !active && !failed && !problem;
+    // A try that never reached the server while it wakes is not a failure here (S22).
+    const failed = v?.t === "failed" && !(wake && v.reason === "unreachable") ? v.reason : null;
+    status.hidden = !active && !failed && !problem && !wake;
     if (status.hidden) return;
+    steps.hidden = !!wake;
+    wakeArt.hidden = !wake;
 
     // Which step are we on?
     let step: Step = 0;
@@ -606,7 +781,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
       if (stepLabelEls[i].textContent !== labels[i]) stepLabelEls[i].textContent = labels[i];
       li.dataset.state = failed || problem ? (i < step ? "done" : i === step ? "error" : "todo") : i < step ? "done" : i === step ? "now" : "todo";
     });
-    status.dataset.tone = failed || problem ? "error" : "busy";
+    status.dataset.tone = failed || problem ? "error" : wake === "asleep" ? "calm" : wake === "waking" ? "waking" : "busy";
     status.classList.toggle("is-still", reducedMotion());
 
     // Opponent card: who we met, or who is at the door.
@@ -622,12 +797,14 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     let line = "";
     if (failed) line = failText(failed, flow);
     else if (problem) line = problem;
+    else if (wake) line = wakeLines(wake).line;
     else if (found) line = foundTimer ? tr("Get ready!", "استعد!") : tr("Setting up the arena…", "نجهّز الساحة…");
     else if (v) line = waitLine(v);
     if (statusLine.textContent !== line) statusLine.textContent = line;
     let sub = "";
     if (!failed && !problem && !found) {
-      if (asked) sub = tr("Only let in a friend you know.", "أدخِل فقط صديقًا تعرفه.");
+      if (wake) sub = wakeLines(wake).sub;
+      else if (asked) sub = tr("Only let in a friend you know.", "أدخِل فقط صديقًا تعرفه.");
       else if (v?.t === "knocking") sub = seenAsLine(ownNick());
     }
     if (statusSub.textContent !== sub) statusSub.textContent = sub;
@@ -635,10 +812,12 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
     // Actions: cancel while busy; retry/reload when it failed; the two
     // answers while someone is at the door.
-    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}`;
+    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}|${wake ?? ""}`;
     if (statusActions.dataset.key !== key) {
       statusActions.dataset.key = key;
       statusActions.classList.toggle("lobby-status__actions--answer", !!asked && !found);
+      // While the server wakes: one button a row, the long "Play the bot while you wait" on one line.
+      statusActions.classList.toggle("lobby-status__actions--stack", !!wake && !failed && !problem);
       const btns: HTMLButtonElement[] = [];
       if (asked && !found) {
         const s = session;
@@ -647,6 +826,19 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
             () => s?.answer(true),
             () => s?.answer(false),
           ),
+        );
+      } else if (wake === "waking" && !failed && !problem) {
+        // Waiting on the server: the bot meanwhile, or stop.
+        btns.push(
+          button({ variant: "cta", icon: "sword", label: playBotLabel(), onClick: () => playBot() }),
+          button({ variant: "secondary", label: tr("Cancel", "إلغاء"), onClick: () => cancel() }),
+        );
+      } else if (wake === "asleep" && !failed && !problem) {
+        // Still asleep after the tries: calm, with Try again first.
+        btns.push(
+          button({ variant: "cta", label: tr("Try again", "حاول مجددًا"), onClick: () => tryAgain() }),
+          button({ variant: "secondary", icon: "sword", label: playBotLabel(), onClick: () => playBot() }),
+          button({ variant: "ghost", label: tr("OK", "حسنًا"), onClick: () => cancel() }),
         );
       } else if (failed === "update-required") {
         btns.push(button({ variant: "cta", label: tr("Reload", "أعد التحميل"), onClick: () => void reloadToNewest() }));
@@ -676,12 +868,17 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   }
 
   // Live updates: session changes only (no clock ticks on this screen).
-  const unChange = onOnlineChange(() => render());
+  const unChange = onOnlineChange(() => {
+    checkWake();
+    render();
+  });
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     if (disposeOpen === dispose) disposeOpen = null;
     if (foundTimer) window.clearTimeout(foundTimer);
+    // Leaving the screen stops the tries (S22).
+    stopTrying();
     // A match that started keeps its session; an unfinished attempt is left.
     if (session && !session.inMatch) leaveOnline();
     unChange();

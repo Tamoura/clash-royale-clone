@@ -200,8 +200,10 @@ describe("Home's window onto the arena", () => {
   });
 
   it("on a phone it gives way to the Battle tab, down to the strip; a tablet keeps its share (S20)", () => {
-    // 390 x 844: a shorter window, so Battle, the quests, the gifts and the next card all fit.
-    expect(homeWindowPx(390, 844)).toBe(120);
+    // 390 x 844: a shorter window, so Battle, Play a friend under it (S21),
+    // the quests, the gifts and the next card all fit. (Changed on purpose
+    // from 120 px: Play a friend became a second full-width button.)
+    expect(homeWindowPx(390, 844)).toBe(76);
     // 320 x 640 and 375 x 667: the 72 px strip, so the quests still show.
     expect(homeWindowPx(320, 640)).toBe(PHONE_WINDOW_MIN);
     expect(homeWindowPx(375, 667)).toBe(PHONE_WINDOW_MIN);
