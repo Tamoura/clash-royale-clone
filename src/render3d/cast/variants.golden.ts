@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { THEME } from "../theme";
-import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headCloth, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP } from "./props";
+import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headCloth, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
 import { SWARM_HEAD_SCALE } from "./rules";
 import type { Variant } from "./types";
 
@@ -38,6 +38,24 @@ const veil = (back = 0.5): ReturnType<typeof x>[] => {
     x("head", VEIL, () => drape({ top: HEAD_TOP - 0.3, bottom: 1.3, rx: [0.47, 0.53], rz: [back * 0.96, back * 1.06], z: -0.02, arc, thick: 0.05, seg: 12, rows: 4, belly: 0.1 })),
     // A gold hem along its lower edge.
     x("head", GOLD, () => drape({ top: 1.37, bottom: 1.29, rx: [0.555, 0.56], rz: [back * 1.1, back * 1.11], z: -0.02, arc, thick: 0.05, seg: 12, rows: 1 })),
+  ];
+};
+
+/**
+ * A FULL head cover of the same sand silk (the bow princess, صاحبة القوس):
+ * a cap over the crown down to the brow, a shell round the sides and the
+ * back that frames the face and leaves it open, down to the shoulders with
+ * the veil's gold hem, and a collar round the neck under the chin. No hair
+ * shows at the front, the sides or the back. Only cloth: no sign.
+ */
+const headCover = (): ReturnType<typeof x>[] => {
+  // From +41 degrees round the back to -41: the face, between the cheeks, stays open.
+  const arc: [number, number] = [0.72, Math.PI * 2 - 0.72];
+  return [
+    x("head", VEIL, () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0)),
+    x("head", VEIL, () => drape({ top: HEAD_Y + 0.2, bottom: 1.3, rx: [0.57, 0.63], rz: [0.55, 0.62], z: -0.02, arc, thick: 0.05, seg: 14, rows: 4, belly: 0.05 })),
+    x("head", GOLD, () => drape({ top: 1.36, bottom: 1.28, rx: [0.645, 0.65], rz: [0.635, 0.64], z: -0.02, arc, thick: 0.05, seg: 14, rows: 1 })),
+    x("head", VEIL, () => drape({ top: 1.46, bottom: 1.26, rx: [0.44, 0.52], rz: [0.42, 0.5], z: -0.02, arc: [-Math.PI, Math.PI], seg: 16, rows: 1, thick: 0.05 })),
   ];
 };
 
@@ -125,16 +143,17 @@ export const GOLDEN: Record<string, Variant> = {
     props: ["Rogue_Cape"],
     team: /Cape/,
     paint: { "1,0": 0x4a3020, "0,1": TURQ, "1,1": "team" },
+    // Full hair cover (S62): the circlet sits up on the sand silk that covers her hair.
     extras: [
-      ...crown(GOLD, 0.32, HEAD_TOP - 0.04, EMERALD),
-      ...veil(),
+      ...crown(GOLD, 0.34, HEAD_TOP + 0.02, EMERALD),
+      ...headCover(),
       inHand(0x8a5a2e, bowArc),
     ],
     idle: "Idle",
     walk: "Walking_A",
     attack: "1H_Ranged_Shoot",
     strike: 0.3,
-    back: ["gold circlet", "sand silk veil over the back of the head", "bow"],
+    back: ["gold circlet", "sand silk head cover down to the shoulders, gold hem", "bow"],
   },
   executioner: {
     file: "barbarian",
@@ -143,12 +162,15 @@ export const GOLDEN: Record<string, Variant> = {
     team: /Cape/,
     paint: { "0,1": 0x3a3f4a, "1,1": 0x3a3f4a, "7,0": 0x2e2a2a, "1,0": 0x2e2a2a },
     propPaint: { "2,2": 0x6a4a3a },
-    extras: [...headCloth(0x3a2f2a, GOLD)],
+    // A period turban (S62) in the hood's dark cloth: wound rolls on a crown,
+    // no drape down the neck and no cord ring, so حامل الفأس never looks like a
+    // man in today's Gulf head cloth and cord.
+    extras: [...turban(0x3a2f2a, 0x4a3b32, HEAD_TOP - 0.2, 0.5)],
     idle: "2H_Melee_Idle",
     walk: "Walking_A",
     attack: "2H_Melee_Attack_Spin",
     strike: 0.45,
-    back: ["dark keffiyeh-style hood", "double axe held out"],
+    back: ["dark wound turban", "double axe held out"],
   },
   "electro-wizard": {
     file: "mage",
