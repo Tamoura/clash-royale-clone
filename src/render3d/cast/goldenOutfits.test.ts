@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { GOLDEN } from "./variants.golden";
+import { HEAD_TOP, HEAD_Y } from "./props";
+import { THEME } from "../theme";
+import type { Extra } from "./types";
+
+/**
+ * S62, the two Golden Age outfits asked about for Gulf families (each is an
+ * owner choice that the family's native reader checks; easy to undo in
+ * variants.golden.ts): the bow princess (صاحبة القوس) wears a full hair
+ * cover, and the Axe Bearer (حامل الفأس) wears a period turban instead of a
+ * dark hood with a gold cord.
+ */
+
+/** Our head extras' geometry as meshes a ray can hit (both faces). */
+function headMeshes(extras: Extra[], keep: (x: Extra) => boolean): THREE.Mesh[] {
+  const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  return extras.filter((x) => x.bone === "head" && !x.local && keep(x)).map((x) => new THREE.Mesh(x.geo(), mat));
+}
+
+const DEG = Math.PI / 180;
+/** A ray out of the middle of the head: `yaw` from the front (+z) toward +x, `up` above level. */
+function hits(meshes: THREE.Mesh[], yawDeg: number, upDeg: number, reach: number): boolean {
+  const dir = new THREE.Vector3(Math.sin(yawDeg * DEG) * Math.cos(upDeg * DEG), Math.sin(upDeg * DEG), Math.cos(yawDeg * DEG) * Math.cos(upDeg * DEG));
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, HEAD_Y, 0), dir, 0, reach);
+  return ray.intersectObjects(meshes, false).length > 0;
+}
+
+describe("S62: the Golden Age bow princess wears a full hair cover", () => {
+  const v = GOLDEN.princess;
+  const extras = v.extras ?? [];
+  /** The cloth over her head: the sand silk, its gold hem and the team band (not the gold circlet or its jewel). */
+  const SILK = 0xd6bc86;
+  const cloth = headMeshes(extras, (x) => x.color === SILK || x.color === "team" || (x.color === THEME.goldLight && !x.open && x.geo().getAttribute("position").count > 200));
+
+  it("covers the crown, the sides and the back of the head, down to the nape: no hair shows", () => {
+    const bare: string[] = [];
+    for (let yaw = -180; yaw < 180; yaw += 10) {
+      for (let up = -20; up <= 85; up += 7) {
+        // The crown and the top from every side; below the brow only round the sides and the back (the face stays open).
+        const hair = up >= 25 || Math.abs(yaw) >= 50;
+        if (hair && !hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+      }
+    }
+    // The back of the neck, down to the shoulders.
+    for (let yaw = 120; yaw <= 240; yaw += 15) {
+      for (const up of [-35, -45]) if (!hits(cloth, yaw, up, 0.95)) bare.push(`${yaw}/${up}`);
+    }
+    expect(bare).toEqual([]);
+  });
+
+  it("leaves her face open, from the brows to the chin", () => {
+    for (const yaw of [-20, -10, 0, 10, 20]) {
+      for (const up of [-25, -15, -8]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
+    }
+  });
+
+  it("keeps her look and colours: sand silk with a gold hem, the gold circlet with its emerald, her bow and dress", () => {
+    expect(extras.some((x) => x.color === SILK)).toBe(true);
+    expect(extras.filter((x) => x.color === THEME.goldLight).length).toBeGreaterThanOrEqual(7); // circlet band, rim, five points, hem
+    expect(extras.some((x) => x.color === THEME.emerald || x.color === 0x1f9e6a)).toBe(true);
+    expect(extras.some((x) => x.local && x.bone === "handslotr")).toBe(true); // the bow
+    expect(v.file).toBe("rogue");
+    expect(v.props).toEqual(["Rogue_Cape"]);
+    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": THEME.turquoise, "1,1": "team" });
+    expect(v.attack).toBe("1H_Ranged_Shoot");
+  });
+});
+
+describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
+  const v = GOLDEN.executioner;
+  const head = (v.extras ?? []).filter((x) => x.bone === "head");
+
+  it("is a wound turban: rolls round a crown, in the hood's dark cloth, with the team band in the middle", () => {
+    const rolls = head.map((x) => x.geo()).filter((g): g is THREE.TorusGeometry => g instanceof THREE.TorusGeometry);
+    expect(rolls.length).toBeGreaterThanOrEqual(2);
+    for (const r of rolls) expect(r.parameters.tube).toBeGreaterThanOrEqual(0.1); // fat cloth rolls, never a thin cord
+    expect(head.some((x) => x.geo() instanceof THREE.SphereGeometry)).toBe(true); // the crown
+    expect(head.some((x) => x.color === 0x3a2f2a)).toBe(true);
+    expect(head.some((x) => x.color === "team" && x.cloth)).toBe(true);
+  });
+
+  it("has no head cloth hanging down the neck and no cord ring (it no longer reads as today's Gulf head cloth and cord)", () => {
+    for (const x of head) {
+      const g = x.geo();
+      g.computeBoundingBox();
+      // Every piece sits on the head, above the ears: nothing drapes to the nape.
+      expect(g.boundingBox!.min.y).toBeGreaterThan(HEAD_TOP - 0.45);
+      g.dispose();
+    }
+    expect(head.some((x) => x.color === THEME.goldLight)).toBe(false); // the gold cord is gone
+  });
+
+  it("changes nothing else: the same body, double axe, dark clothes and swing", () => {
+    expect(v.file).toBe("barbarian");
+    expect(v.props).toEqual(["Barbarian_Cape", "2H_Axe"]);
+    expect(v.paint).toEqual({ "0,1": 0x3a3f4a, "1,1": 0x3a3f4a, "7,0": 0x2e2a2a, "1,0": 0x2e2a2a });
+    expect(v.propPaint).toEqual({ "2,2": 0x6a4a3a });
+    expect(v.attack).toBe("2H_Melee_Attack_Spin");
+  });
+});

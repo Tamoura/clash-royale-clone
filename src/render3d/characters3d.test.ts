@@ -769,8 +769,13 @@ describe("team identity (palette)", () => {
 // colours clear of the team hue families after the bake grade.
 // ---------------------------------------------------------------------------
 
-/** The ONE team slot (its part name) each creature wears, per edition. */
-const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, string>>> = {
+/**
+ * The team slot (its part name) each creature wears, per edition: ONE, except
+ * where a Golden Age creature that stood pale on the sand courts also wears
+ * its side in the top third of its body, where the battle camera looks (S02,
+ * TOP-THIRD RULE): a second slot, listed after the first.
+ */
+const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, string | string[]>>> = {
   classic: {
     "baby-dragon": "scarf",
     balloon: "envelope-stripe",
@@ -781,15 +786,21 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     "pebble-golem": "chest-gem",
   },
   islamic: {
-    giant: "saddle-cloth",
-    balloon: "kite-tail",
+    giant: ["saddle-cloth", "howdah-valance"],
+    balloon: ["kite-tail", "kite-panel"],
     "baby-dragon": "scarf",
     minions: "falcon-hood",
     gargoyles: "falcon-hood",
-    "stone-golem": "sash",
-    "pebble-golem": "plinth-band",
+    "stone-golem": ["sash", "golem-mantle"],
+    "pebble-golem": ["plinth-band", "pebble-band"],
   },
 };
+
+/**
+ * Nodes a creature's team parts ride (one baked team mesh each): one, except
+ * the fire kite, whose fluttering tails and the panel on its sail ride two.
+ */
+const TEAM_NODES: Partial<Record<CardId, number>> = { balloon: 2 };
 
 /** The rig's team parts' slot names, and whether they all ride one node (one baked team mesh). */
 function teamSlots(root: THREE.Object3D): { slots: Set<string>; parents: Set<THREE.Object3D> } {
@@ -808,12 +819,13 @@ const BIG_SURFACE = 0.3;
 
 for (const edition of ["classic", "islamic"] as const) {
   describe(`creatures (${edition} edition)`, () => {
-    it("each creature wears its team colour on ONE slot, on one node", async () => {
+    it("each creature wears its team colour on ONE slot (a second, up top, on the pale Golden Age ones), on one node", async () => {
       const build = await editionBuilder(edition);
-      for (const [id, slot] of Object.entries(CREATURE_SLOTS[edition]) as [CardId, string][]) {
+      for (const [id, slot] of Object.entries(CREATURE_SLOTS[edition]) as [CardId, string | string[]][]) {
         const { slots, parents } = teamSlots(build(id, "enemy").group);
-        expect([...slots], id).toEqual([slot]);
-        expect(parents.size, `${id} team parts on one node`).toBe(1);
+        expect([...slots].sort(), id).toEqual(([] as string[]).concat(slot).sort());
+        const nodes = edition === "islamic" ? (TEAM_NODES[id] ?? 1) : 1;
+        expect(parents.size, `${id} team parts on ${nodes} node(s)`).toBe(nodes);
       }
     });
 
