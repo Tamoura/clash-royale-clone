@@ -1314,7 +1314,7 @@ function firstScreen(settle: boolean): void {
 // switch. With one player the game opens straight to Home, as before.
 if (EDITION_CHOSEN && whoIsPlayingDue()) {
   const settled = tutorialDone() ? settleLeftMatch() : Promise.resolve();
-  openWhoIsPlaying(ctx, { launch: true, before: () => settled, onStay: () => firstScreen(false) });
+  openWhoIsPlaying(ctx, { launch: true, firstScreen: true, before: () => settled, onStay: () => firstScreen(false) });
 } else {
   firstScreen(true);
 }

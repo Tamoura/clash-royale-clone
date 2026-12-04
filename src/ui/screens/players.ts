@@ -21,7 +21,7 @@
  * the new player's game.
  */
 import type { AppCtx } from "../../app/ctx";
-import { on } from "../../app/hooks";
+import { emit, on } from "../../app/hooks";
 import { bootRecovery, myGen, setMyGen } from "../../app/playersBoot";
 import { problemLog } from "../../app/problemLog";
 import type { Recovery } from "../../meta/players";
@@ -278,7 +278,15 @@ export interface WhoOpts extends PlayersDeps {
   adding?: boolean;
   /** The child picked the player who is playing already: carry on. */
   onStay?: () => void;
+  /**
+   * It is the first screen of the visit (main.ts at the start): say so on
+   * the screen hook, with no scene, so the arena does not draw behind it.
+   */
+  firstScreen?: boolean;
 }
+
+/** The screen id "Who is playing?" gives the screen hook when it is the first screen. */
+export const WHO_SCREEN = "who";
 
 function svgPlus(): string {
   return (
@@ -477,6 +485,7 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
   if (opts.adding) showAdd(false);
   else showWho();
   document.body.appendChild(root);
+  if (opts.firstScreen) emit("screen", { id: WHO_SCREEN, sceneMode: "none" });
   return close;
 }
 

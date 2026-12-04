@@ -5,6 +5,7 @@
  * behind a long press (or the grown-ups gate once it is wired).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { on } from "../../app/hooks";
 import { setMyGen } from "../../app/playersBoot";
 import { problemReport } from "../../app/problemLog";
 import { addPlayer, readBundles, readRoster, switchPlayer } from "../../meta/players";
@@ -19,6 +20,7 @@ import {
   PLAYER_PICKED_KEY,
   PLAYER_WORDS,
   WHO_AGAIN_AFTER_MS,
+  WHO_SCREEN,
   bundleSaveStore,
   noteRecovery,
   onVisibility,
@@ -105,7 +107,7 @@ describe("when Who is playing? shows", () => {
     const at = main.indexOf("if (EDITION_CHOSEN && whoIsPlayingDue())");
     expect(at).toBeGreaterThan(0);
     const branch = main.slice(at, at + 400);
-    expect(branch).toMatch(/openWhoIsPlaying\(ctx, \{ launch: true, before: \(\) => settled, onStay: \(\) => firstScreen\(false\) \}\)/);
+    expect(branch).toMatch(/openWhoIsPlaying\(ctx, \{ launch: true, firstScreen: true, before: \(\) => settled, onStay: \(\) => firstScreen\(false\) \}\)/);
     expect(branch).toMatch(/\} else \{\s+firstScreen\(true\);/);
   });
 });
@@ -122,6 +124,15 @@ describe("Who is playing? at the start of a visit", () => {
     expect(qa(doc, ".wp-add")).toHaveLength(1);
     expect(q(doc, ".wp-x")).toBeNull();
     expect(q(doc, ".wp-backdrop.is-launch")).not.toBeNull();
+  });
+
+  it("as the first screen of a visit, the arena does not draw behind it", () => {
+    const s = tablet(2);
+    const seen: { id: string; sceneMode: string }[] = [];
+    const off = on("screen", (e) => void seen.push(e));
+    openWhoIsPlaying({ tr }, { store: s, session: session(), launch: true, firstScreen: true });
+    off();
+    expect(seen).toEqual([{ id: WHO_SCREEN, sceneMode: "none" }]);
   });
 
   it("the player playing taps their badge: the game carries on, with no reload", () => {
