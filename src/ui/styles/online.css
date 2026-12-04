@@ -342,7 +342,7 @@
   height: auto;
 }
 .lobby-qr__note {
-  max-width: 240px;
+  max-width: 300px;
   text-align: center;
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
