@@ -109,6 +109,43 @@ describe("who wears which look", () => {
       common.setViewSide("player");
     }
   });
+
+  it("the battle's gate on the crew provider hands your outfit on (it once dropped it: every crew wore the usual clothes)", async () => {
+    const { towers } = await load("normal");
+    const asked: Array<string | undefined> = [];
+    const cast = {
+      make: (_kind: string, _side: string, _edition: string, outfit?: string) => {
+        asked.push(outfit);
+        return { group: new THREE.Group(), height: 1.9 };
+      },
+      animate: () => {},
+      dispose: () => {},
+    } as never;
+    let latched = true;
+    towers.setTowerCrewProvider(towers.gatedCrewProvider(cast, () => latched));
+    towers.setTowerLooks(MINE);
+    try {
+      towers.buildTowerMesh(tower("player", "princess-tower"));
+      towers.buildTowerMesh(tower("player", "king-tower"));
+      expect(asked).toEqual(["forest", "forest"]);
+      // A battle on the procedural roster keeps the hand-built crews: the gate makes none.
+      latched = false;
+      asked.length = 0;
+      towers.buildTowerMesh(tower("player", "princess-tower"));
+      expect(asked).toEqual([]);
+    } finally {
+      towers.setTowerCrewProvider(null);
+      towers.setTowerLooks(null);
+    }
+  });
+
+  it("the scene registers the cast's crews through that gate, not a wrapper of its own", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../../scene3d.ts", import.meta.url), "utf8") as string;
+    expect(src).toMatch(/const castTowerCrews: TowerCrewProvider = gatedCrewProvider\(castCrewProvider, castActiveForBattle\);/);
+    expect(src).toContain("setTowerCrewProvider(castTowerCrews)");
+  });
 });
 
 for (const edition of ["normal", "arabic"] as const) {
