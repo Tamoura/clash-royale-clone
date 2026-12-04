@@ -74,10 +74,13 @@ describe("Golden Age troop rigs carry no crescent, star or sign", () => {
  * front or from behind (35 degrees above level, the lean included), on the
  * camera's half of the body.
  */
-function topThirdTeam(root: THREE.Object3D, from: "front" | "back"): number {
+function topThirdTeam(root: THREE.Object3D, from: "front" | "back", held: THREE.Object3D[] = []): number {
   const all = meshes(root);
+  // The body's box: what a troop holds out (`held`: its arms, with a musket or lance) does not move its middle.
+  const inHand = new Set<THREE.Object3D>();
+  for (const h of held) h.traverse((o) => void inHand.add(o));
   const box = new THREE.Box3();
-  for (const m of all) box.expandByObject(m);
+  for (const m of all) if (!inHand.has(m)) box.expandByObject(m);
   const minY = box.min.y + ((box.max.y - box.min.y) * 2) / 3;
   const cz = (box.min.z + box.max.z) / 2;
   const e = ((49 - LEAN_DEG) * Math.PI) / 180;
@@ -105,6 +108,30 @@ function topThirdTeam(root: THREE.Object3D, from: "front" | "back"): number {
   }
   return area;
 }
+
+describe("the Golden Age fallback rigs wear their side in the top third too (S02)", () => {
+  // The whole battle uses these when the troop pack is late (main.ts
+  // CAST_WAIT_MS), so they keep the TOP-THIRD RULE like the pack's troops:
+  // a turban's middle roll, a helmet's wrap, a band on the hat.
+  const MIN_SHARE = 0.06;
+  it("the janissary, war drummer, cataphract, Mamluk amir and camel raider, front and back", async () => {
+    const m = await golden();
+    for (const id of ["musketeer", "witch", "pekka", "mega-knight", "hog-rider"] as CardId[]) {
+      for (const from of ["front", "back"] as const) {
+        const rig = m.buildTroop(id);
+        // The arms hold a musket, a lance, maces or reins out in front: the body is measured without them.
+        const held = [rig.arm, rig.offArm].filter((a): a is THREE.Object3D => !!a);
+        const inHand = new Set<THREE.Object3D>();
+        for (const h of held) h.traverse((o) => void inHand.add(o));
+        const box = new THREE.Box3();
+        for (const x of meshes(rig.group)) if (!inHand.has(x)) box.expandByObject(x);
+        const size = box.getSize(new THREE.Vector3());
+        const share = topThirdTeam(rig.group, from, held) / ((size.x * size.y) / 3);
+        expect(share, `${id} ${from}`).toBeGreaterThan(MIN_SHARE);
+      }
+    }
+  });
+});
 
 describe("Golden Age creatures wear their side in the top third (S02)", () => {
   // The share of the top third's box (width x a third of the height) that its
