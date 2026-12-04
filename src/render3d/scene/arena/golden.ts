@@ -124,7 +124,7 @@ const MIX_A = new THREE.Color();
 const MIX_B = new THREE.Color();
 const mixHex = (a: number, b: number, t: number): number => MIX_A.set(a).lerp(MIX_B.set(b), t).getHex();
 
-/** How far the town's limewash lifts the court plaster toward cream. */
+/** How far the town's limewash lifts its plaster toward cream. */
 const TOWN_LIFT = 0.72;
 /** Night sets: walls sit back in the dark (lamp-lit windows carry them). */
 const NIGHT_WALL = 0.56;
@@ -133,21 +133,23 @@ const NIGHT_WALL = 0.56;
 const KASBAH = [0xc98a5c, 0xb87a52, 0xd59c6e];
 
 /**
- * The town's palette for `look`: walls from the look's court plaster warmed
- * toward its lane sand (three tones), trim from its worn lane, and on the
+ * The town's palette for `look`: walls from the look's town plaster warmed
+ * toward its town sand (three tones), trim from its worn sand, and on the
  * night sets dimmed walls with lamp-lit windows, so no house reads as a
  * bright placeholder cube on a dark apron.
  */
 export function townPalette(look: ArenaLook): TownPalette {
   const t = look.islamic;
-  const plaster = t ? paletteHex(t.plaster) : 0xf0e6d0;
-  const lane = t ? paletteHex(t.lane) : 0xd6b25e;
-  const wear = t ? paletteHex(t.laneWear) : 0xa07c3a;
+  // The town's own sandy plaster, not the court's: the court floor takes a
+  // hue per look (S02), the houses stay limewashed sandstone.
+  const plaster = t ? paletteHex(t.town.plaster) : 0xf0e6d0;
+  const lane = t ? paletteHex(t.town.sand) : 0xd6b25e;
+  const wear = t ? paletteHex(t.town.wear) : 0xa07c3a;
   const snow = look.ambient === "snow";
   const night = look.nightPools;
-  // The court's plaster is a mid value now (calm floor, loud actors); the
-  // town's limewash lifts it back toward cream, in four tints toward the
-  // lane sand, so the houses stand off the apron and differ from each other.
+  // The town's plaster is a mid value (as the court's was before S02); its
+  // limewash lifts it back toward cream, in four tints toward the
+  // town sand, so the houses stand off the apron and differ from each other.
   const limewash = mixHex(plaster, 0xf2e8d4, TOWN_LIFT);
   let walls = snow ? KASBAH : [0.04, 0.14, 0.24, 0.34].map((k) => mixHex(limewash, lane, k));
   if (night) walls = walls.map((c) => tone(c, NIGHT_WALL, 0.8));

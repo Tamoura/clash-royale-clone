@@ -137,6 +137,12 @@ export interface StagePalette {
 export interface IslamicTiles {
   /** Plaster base under the tile pattern. */
   plaster: string;
+  /**
+   * The town outside the court keeps its own sandy tones (the court's old
+   * plaster, lane sand and worn sand), so its houses stay limewashed
+   * sandstone whatever hue the court takes (golden.ts townPalette).
+   */
+  town: { plaster: string; sand: string; wear: string };
   /** Eight-point star fill, small diamonds, and the gold strapwork. */
   star: string;
   diamond: string;
@@ -339,7 +345,7 @@ export const ARABIC_LOOK: ArenaLook = {
   neon: null, lanterns: [0xffc46b, 0x5ad7c8, 0xffe08a], torch: 0xffc46b,
   tree: { kind: "palm", trunk: 0x8a6a3e, leafA: 0x3f8f45, leafB: 0x57a83f }, rock: 0x8e9aa5, flowers: true,
   islamic: {
-    plaster: "#a27e66", star: "rgba(26,163,160,0.12)", diamond: "rgba(184,92,56,0.10)", strap: "202,162,63",
+    plaster: "#a27e66", town: { plaster: "#a27e66", sand: "136,100,62", wear: "100,72,44" }, star: "rgba(26,163,160,0.12)", diamond: "rgba(184,92,56,0.10)", strap: "202,162,63",
     lane: "136,100,62", laneWear: "100,72,44", dome: 0x0e7c84, domeKing: 0x1aa3a0, emblem: 0xe8b948,
   },
 };
@@ -361,7 +367,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     hemiSky: 0xffffff, hemiGround: 0x8a7a5a, hemiIntensity: 0.98, sun: 0xfff6e0, fill: 0xfff0d0,
     nightSky: 0x1a2350, skyTop: 0x3a8ad8, skyHorizon: 0xd8eef8, nightPools: false, backdrop: "minaret", ambient: "petals", lanterns: [0xffd27a, 0x7fe3d6],
     band: { ...I.band, fill: "#2a8ee0" },
-    islamic: tiles({ plaster: "#b7a17c", lane: "168,131,74", laneWear: "140,104,52", star: "rgba(26,163,160,0.24)", diamond: "rgba(184,92,56,0.18)", domeKing: 0x1aa3a0, dome: 0x2bb7b0 }),
+    islamic: tiles({ plaster: "#b7a17c", town: { plaster: "#b7a17c", sand: "168,131,74", wear: "140,104,52" }, lane: "168,131,74", laneWear: "140,104,52", star: "rgba(26,163,160,0.24)", diamond: "rgba(184,92,56,0.18)", domeKing: 0x1aa3a0, dome: 0x2bb7b0 }),
   },
   // Palm Oasis: green-and-turquoise tiles round a clear spring.
   oasis: {
@@ -372,7 +378,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x10304a, skyTop: 0x3aa0d0, skyHorizon: 0xd8f4ec, nightPools: false, backdrop: "oasis", ambient: "leaves", lanterns: [0xffe08a, 0x6fe0b0],
     band: { ...I.band, fill: "#1fb5b0", glint: 0xe0fff8, foam: 0xf0fffc },
     tree: { kind: "palm", trunk: 0x8a6a3e, leafA: 0x2f9a4a, leafB: 0x4cc05a },
-    islamic: tiles({ plaster: "#aea380", lane: "162,128,72", laneWear: "136,104,52", star: "rgba(40,160,90,0.26)", diamond: "rgba(26,163,160,0.2)", dome: 0x2f9a5a, domeKing: 0x1aa38a, emblem: 0xe8c04a }),
+    islamic: tiles({ plaster: "#aea380", town: { plaster: "#aea380", sand: "162,128,72", wear: "136,104,52" }, lane: "162,128,72", laneWear: "136,104,52", star: "rgba(40,160,90,0.26)", diamond: "rgba(26,163,160,0.2)", dome: 0x2f9a5a, domeKing: 0x1aa38a, emblem: 0xe8c04a }),
   },
   // Sand Valley: hot ochre dunes and terracotta stars at noon.
   dunes: {
@@ -383,7 +389,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x2a1a38, skyTop: 0x5a9ad8, skyHorizon: 0xffe2b4, nightPools: false, backdrop: "dunes", ambient: "sand", lanterns: [0xffb050, 0xffe08a],
     band: { ...I.band, fill: "#2c9aa8" },
     tree: { kind: "palm", trunk: 0x7a5a32, leafA: 0x6a8a3a, leafB: 0x8aa048 },
-    islamic: tiles({ plaster: "#c19c6b", star: "rgba(184,92,56,0.26)", diamond: "rgba(160,110,50,0.22)", lane: "170,126,72", laneWear: "130,88,44", dome: 0xc0703a, domeKing: 0xd08a3a, emblem: 0xf0c050 }),
+    islamic: tiles({ plaster: "#c19c6b", town: { plaster: "#c19c6b", sand: "170,126,72", wear: "130,88,44" }, star: "rgba(184,92,56,0.26)", diamond: "rgba(160,110,50,0.22)", lane: "170,126,72", laneWear: "130,88,44", dome: 0xc0703a, domeKing: 0xd08a3a, emblem: 0xf0c050 }),
   },
   // Copper Citadel: dark red stone, copper domes, a molten copper channel.
   copper: {
@@ -395,7 +401,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     band: { fill: "#d9642a", streak: "rgba(255,210,120,0.6)", glint: 0xffe0a0, glintOpacity: 0.8, foam: 0xffb060, foamOpacity: 0.5, bridge: "stone", kind: "lava" },
     tower: { ...I.tower, enemy: "dark", player: "dark", platformEnemy: 0x8a5a48, platformPlayer: 0x8a5a48, plinth: 0x8a5e52, battlement: 0x9e7466 },
     tree: { kind: "dead", trunk: 0x4a2a20, leafA: 0x5a3a2a, leafB: 0x5a3a2a }, flowers: false,
-    islamic: tiles({ plaster: "#9c7d59", star: "rgba(184,90,40,0.18)", diamond: "rgba(120,50,30,0.14)", lane: "142,96,62", laneWear: "100,62,36", dome: 0xb87333, domeKing: 0xd08840, emblem: 0xe89048 }),
+    islamic: tiles({ plaster: "#9c7d59", town: { plaster: "#9c7d59", sand: "142,96,62", wear: "100,62,36" }, star: "rgba(184,90,40,0.18)", diamond: "rgba(120,50,30,0.14)", lane: "142,96,62", laneWear: "100,62,36", dome: 0xb87333, domeKing: 0xd08840, emblem: 0xe89048 }),
   },
   // Andalusian Gardens: ivory arcades, green-and-blue tiles, cypresses.
   andalus: {
@@ -406,7 +412,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x142848, skyTop: 0x4a9ae0, skyHorizon: 0xe2f2fa, nightPools: false, backdrop: "alhambra", ambient: "petals", lanterns: [0xfff0b0, 0x8fe0c0],
     band: { ...I.band, fill: "#3aa0d8" },
     tree: { kind: "pine", trunk: 0x5a4028, leafA: 0x2a6a38, leafB: 0x357a42 },
-    islamic: tiles({ plaster: "#aba18a", lane: "160,127,71", laneWear: "136,104,52", star: "rgba(40,130,70,0.26)", diamond: "rgba(40,90,170,0.22)", dome: 0x2a7a4a, domeKing: 0x2a8a6a, emblem: 0xdcb040 }),
+    islamic: tiles({ plaster: "#aba18a", town: { plaster: "#aba18a", sand: "160,127,71", wear: "136,104,52" }, lane: "160,127,71", laneWear: "136,104,52", star: "rgba(40,130,70,0.26)", diamond: "rgba(40,90,170,0.22)", dome: 0x2a7a4a, domeKing: 0x2a8a6a, emblem: 0xdcb040 }),
   },
   // Artisans' House: warm wood and brass inlay.
   artisans: {
@@ -417,7 +423,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x2a1c20, skyTop: 0x6a8ac0, skyHorizon: 0xf4d8a8, nightPools: false, backdrop: "minaret", ambient: "none", lanterns: [0xffc46b, 0xffe08a],
     band: { ...I.band, fill: "#2a7ab8" },
     tree: { kind: "topiary", trunk: 0x5a3a20, leafA: 0x5a7a38, leafB: 0x6a8a40 },
-    islamic: tiles({ plaster: "#b9a179", star: "rgba(140,90,40,0.26)", diamond: "rgba(202,162,63,0.26)", lane: "168,124,70", laneWear: "124,88,44", dome: 0xc9a04a, domeKing: 0xd8b050, emblem: 0xc9a04a }),
+    islamic: tiles({ plaster: "#b9a179", town: { plaster: "#b9a179", sand: "168,124,70", wear: "124,88,44" }, star: "rgba(140,90,40,0.26)", diamond: "rgba(202,162,63,0.26)", lane: "168,124,70", laneWear: "124,88,44", dome: 0xc9a04a, domeKing: 0xd8b050, emblem: 0xc9a04a }),
   },
   // Alhambra Palace: rose-ivory stucco, deep red and gold, royal domes.
   alhambra: {
@@ -429,7 +435,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     band: { ...I.band, fill: "#2a86d8" },
     tower: { ...I.tower, enemy: "marble", player: "marble", platformEnemy: 0xe8d8c8, platformPlayer: 0xe8d8c8 },
     tree: { kind: "pine", trunk: 0x5a4028, leafA: 0x2a6a38, leafB: 0x357a42 },
-    islamic: tiles({ plaster: "#b49c8b", lane: "161,127,72", laneWear: "136,104,52", star: "rgba(170,40,40,0.22)", diamond: "rgba(202,162,63,0.28)", dome: 0xb8923a, domeKing: 0xd8aa3a, emblem: 0xe8b948 }),
+    islamic: tiles({ plaster: "#b49c8b", town: { plaster: "#b49c8b", sand: "161,127,72", wear: "136,104,52" }, lane: "161,127,72", laneWear: "136,104,52", star: "rgba(170,40,40,0.22)", diamond: "rgba(202,162,63,0.28)", dome: 0xb8923a, domeKing: 0xd8aa3a, emblem: 0xe8b948 }),
   },
   // Atlas Peaks: snowbound kasbah, icy tiles, cedar forest.
   atlas: {
@@ -441,7 +447,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     band: { fill: "#8fd0f0", streak: WHITE_STREAK, glint: 0xffffff, glintOpacity: 0.8, foam: 0xffffff, foamOpacity: 0.6, bridge: "stone", kind: "ice" },
     tower: { ...I.tower, enemy: "grey", player: "grey", platformEnemy: 0xc8d0da, platformPlayer: 0xc8d0da, plinth: 0x8a94a4, battlement: 0x8a94a4 },
     tree: { kind: "pine", trunk: 0x4a3a2a, leafA: 0x2a5a48, leafB: 0x356a52 }, flowers: false,
-    islamic: tiles({ plaster: "#97a2af", star: "rgba(40,110,190,0.24)", diamond: "rgba(26,163,160,0.2)", lane: "196,206,220", laneWear: "140,150,170", dome: 0x2a6ab0, domeKing: 0x3a88c8, emblem: 0xd8c070 }),
+    islamic: tiles({ plaster: "#97a2af", town: { plaster: "#97a2af", sand: "196,206,220", wear: "140,150,170" }, star: "rgba(40,110,190,0.24)", diamond: "rgba(26,163,160,0.2)", lane: "196,206,220", laneWear: "140,150,170", dome: 0x2a6ab0, domeKing: 0x3a88c8, emblem: 0xd8c070 }),
   },
   // Ghouta Orchards: Damascus rose and orchard green.
   ghouta: {
@@ -452,7 +458,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x241a3a, skyTop: 0x4a9ad8, skyHorizon: 0xf8e2ea, nightPools: false, backdrop: "oasis", ambient: "petals", lanterns: [0xffb0c8, 0xffe08a],
     band: { ...I.band, fill: "#2aa0c8" },
     tree: { kind: "topiary", trunk: 0x6a4a2a, leafA: 0x3f8f3a, leafB: 0x58a84a },
-    islamic: tiles({ plaster: "#b19d93", lane: "159,126,71", laneWear: "136,104,52", star: "rgba(200,70,110,0.24)", diamond: "rgba(60,140,60,0.22)", dome: 0x3a8a5a, domeKing: 0xc05a7a, emblem: 0xe0b048 }),
+    islamic: tiles({ plaster: "#b19d93", town: { plaster: "#b19d93", sand: "159,126,71", wear: "136,104,52" }, lane: "159,126,71", laneWear: "136,104,52", star: "rgba(200,70,110,0.24)", diamond: "rgba(60,140,60,0.22)", dome: 0x3a8a5a, domeKing: 0xc05a7a, emblem: 0xe0b048 }),
   },
   // Moonlit Medina: the legendary night city of lanterns and gold.
   medina: {
@@ -463,7 +469,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x06081a, skyTop: 0x03051a, skyHorizon: 0x2a2a6a, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,
     band: { fill: "#1a2a78", streak: "rgba(180,200,255,0.4)", glint: 0xffe8a0, glintOpacity: 0.7, foam: 0xc8d0ff, foamOpacity: 0.35, bridge: "stone", kind: "water" },
     tower: { ...I.tower, platformEnemy: 0xb8b0c8, platformPlayer: 0xb8b0c8, plinth: 0x7a7090, battlement: 0x7a7090 },
-    islamic: tiles({ plaster: "#857d9a", star: "rgba(60,50,150,0.16)", diamond: "rgba(202,162,63,0.2)", lane: "176,158,116", laneWear: "128,112,76", dome: 0xcaa23f, domeKing: 0xe8c050, emblem: 0xf0c848 }),
+    islamic: tiles({ plaster: "#857d9a", town: { plaster: "#857d9a", sand: "176,158,116", wear: "128,112,76" }, star: "rgba(60,50,150,0.16)", diamond: "rgba(202,162,63,0.2)", lane: "176,158,116", laneWear: "128,112,76", dome: 0xcaa23f, domeKing: 0xe8c050, emblem: 0xf0c848 }),
   },
 };
 

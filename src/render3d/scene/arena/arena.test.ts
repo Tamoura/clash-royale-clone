@@ -346,6 +346,13 @@ describe("toy tournament stage (all 22 looks)", () => {
     expect(Math.max(...night)).toBeLessThan(Math.min(...day) * 0.85);
   });
 
+  it("keeps the town's sandy limewash whatever colour the court takes", () => {
+    for (const look of golden) {
+      const recoloured: ArenaLook = { ...look, islamic: { ...look.islamic!, plaster: "#204060", lane: "20,40,60", laneWear: "10,20,30" } };
+      expect(townPalette(recoloured), look.id).toEqual(townPalette(look));
+    }
+  });
+
   it.each(classic.map((l) => [l.id, l] as const))("%s builds its surround, bridges, river and crowd", (_id, look) => {
     const parent = new THREE.Group();
     const seats = buildClassicScenery(parent, look);
