@@ -34,9 +34,9 @@ const VEIL = 0xd6bc86;
 /**
  * The sides and back of a FULL head cover, in `cloth`: a shell round the
  * sides and the back that frames the face and leaves it open, down to the
- * shoulders with a hem (gold by default), and a collar round the neck under
- * the chin. (The robed rig's bun, low at the nape under it, takes the
- * cover's colour: Variant.hairBack, see BUN below.)
+ * shoulders with a hem (gold by default), and a collar round the neck,
+ * below the chin in front. (The robed rig's bun, low at the nape under
+ * it, takes the cover's colour: Variant.hairBack, see BUN below.)
  */
 const coverSides = (cloth: Paint, hem: Paint = GOLD): ReturnType<typeof x>[] => {
   // From +41 degrees round the back to -41: the face, between the cheeks, stays open.
@@ -44,7 +44,11 @@ const coverSides = (cloth: Paint, hem: Paint = GOLD): ReturnType<typeof x>[] => 
   return [
     x("head", cloth, () => drape({ top: HEAD_Y + 0.2, bottom: 1.3, rx: [0.57, 0.63], rz: [0.55, 0.62], z: -0.02, arc, thick: 0.05, seg: 14, rows: 4, belly: 0.05 })),
     x("head", hem, () => drape({ top: 1.36, bottom: 1.28, rx: [0.645, 0.65], rz: [0.635, 0.64], z: -0.02, arc, thick: 0.05, seg: 14, rows: 1 })),
-    x("head", cloth, () => drape({ top: 1.46, bottom: 1.26, rx: [0.44, 0.52], rz: [0.42, 0.5], z: -0.02, arc: [-Math.PI, Math.PI], seg: 16, rows: 1, thick: 0.05 })),
+    // The collar: high round the back of the neck (the nape), and lower in
+    // front, under the chin, so from the battle camera above it never lies
+    // across the mouth (a dark collar there read as a beard).
+    x("head", cloth, () => drape({ top: 1.46, bottom: 1.26, rx: [0.44, 0.52], rz: [0.42, 0.5], z: -0.02, arc: [0.9, Math.PI * 2 - 0.9], seg: 12, rows: 1, thick: 0.05 })),
+    x("head", cloth, () => drape({ top: 1.35, bottom: 1.21, rx: [0.42, 0.5], rz: [0.36, 0.44], z: -0.04, arc: [-0.95, 0.95], seg: 6, rows: 1, thick: 0.05 })),
   ];
 };
 

@@ -100,6 +100,20 @@ describe("modest dress: every Golden Age woman's hair is covered, her face open"
     }
   });
 
+  it.each(WOMEN.map((id) => [id]))("%s: the collar sits under the chin in front, never across the mouth (from the camera above, a dark collar there read as a beard)", (id) => {
+    // In front of the face (within 35 degrees of straight ahead), no cloth between the chin line and the brows.
+    const across: string[] = [];
+    for (const x of (GOLDEN[id].extras ?? []).filter((e) => e.bone === "head" && !e.local)) {
+      const pos = x.geo().getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const [vx, vy, vz] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+        const front = vz > 0.2 && Math.abs(Math.atan2(vx, vz)) < 35 * DEG;
+        if (front && vy > 1.36 && vy < HEAD_Y - 0.05) across.push(`${vx.toFixed(2)},${vy.toFixed(2)},${vz.toFixed(2)}`);
+      }
+    }
+    expect(across.slice(0, 5)).toEqual([]);
+  });
+
   it("no hair pieces of our own (no ponytail, braids or bun) and no woman shares another's cover colour", () => {
     /** The cover's colour: the head cloth that hangs from above the ears to the shoulders. */
     const coverOf = (id: string): number => {
