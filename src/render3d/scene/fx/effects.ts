@@ -24,6 +24,7 @@ import { LOOK_AT, PREV_POS, arabic, disposeDeep, toWorld, viewSide, type EntityV
 import { addShake } from "../camera";
 import { CELL } from "./atlas";
 import { VfxPool } from "./pool";
+import type { EmoteArt } from "../../../ui/emoteArt";
 import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
 import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact } from "./comet";
@@ -777,8 +778,8 @@ export function deployFlash(b: Battle3D, ax: number, ay: number): void {
 }
 
 /** An emote bubble floating above a side's king tower. */
-export function emote(b: Battle3D, side: Side, emoji: string): void {
-  V(b).emote(side, emoji, side === "player" ? 13.5 : -13.5); // just above each king tower
+export function emote(b: Battle3D, side: Side, art: EmoteArt): void {
+  V(b).emote(side, art, side === "player" ? 13.5 : -13.5); // just above each king tower
 }
 
 /**

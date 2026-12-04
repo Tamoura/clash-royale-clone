@@ -31,6 +31,7 @@ import { ARABIC } from "../../render3d/theme";
 import { makeCardCanvas } from "../cardFrame";
 import { button, rewardBursts, sheet, toast } from "../components";
 import { fmtNum, formatDate } from "../i18n";
+import { emoteSvg } from "../emoteArt";
 import { icon } from "../icons";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { passBarLine } from "../passText";
@@ -101,9 +102,9 @@ export function rewardArt(r: PassReward): HTMLElement {
       art.innerHTML = lookArt("trim", passTrim(r.tier).id);
       break;
     case "emote": {
-      // An emote is the emoji itself: show the one this tier unlocks.
+      // The picture of the emote this tier unlocks, as the battle bubble draws it.
       const next = nextPassEmote();
-      art.innerHTML = next ? `<span class="rw-tier__emote">${next.glyph}</span>` : icon("heart");
+      art.innerHTML = next ? `<span class="rw-tier__emote">${emoteSvg(next.art, ARABIC)}</span>` : icon("heart");
       break;
     }
   }
@@ -208,7 +209,7 @@ export async function claimPassTier(ctx: AppCtx, t: number, from?: Element | DOM
       }
       case "emote": {
         const e = unlockNextEmote();
-        notes.push(e ? `${tr("New emote:", "تعبير جديد:")} ${e.glyph}` : tr("All emotes unlocked", "كل التعابير مفتوحة"));
+        notes.push(e ? `${tr("New emote:", "تعبير جديد:")} ${tr(...e.name)}` : tr("All emotes unlocked", "كل التعابير مفتوحة"));
         break;
       }
       case "chest":

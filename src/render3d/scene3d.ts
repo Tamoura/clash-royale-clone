@@ -97,6 +97,7 @@ import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
 import { zoneModeFor } from "./deployZone";
 import { getPrefs, reducedMotion } from "../ui/prefs";
+import type { EmoteArt } from "../ui/emoteArt";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
 import { barKeepOuts } from "./scene/views/barKeepOut";
@@ -691,9 +692,9 @@ export class Battle3D {
     this.effects.push({ obj, ttl, ttl0: ttl, delay, update });
   }
 
-  /** An emote bubble floating above a side's king tower. */
-  showEmote(side: Side, emoji: string): void {
-    emote(this, side, emoji);
+  /** An emote bubble floating above a side's king tower: its drawn picture (ui/emoteArt.ts). */
+  showEmote(side: Side, art: EmoteArt): void {
+    emote(this, side, art);
   }
 
   /**

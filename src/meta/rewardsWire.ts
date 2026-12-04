@@ -22,6 +22,7 @@ import { setTowerFlair } from "../render3d/scene3d";
 import { ARABIC } from "../render3d/theme";
 import { cardDisplayName } from "../render/cardNames";
 import { button, toast } from "../ui/components";
+import { emoteSvg } from "../ui/emoteArt";
 import { giftCount, giftName, leftLine } from "../ui/giftLook";
 import { fmtNum, nounAfterAr } from "../ui/i18n";
 import { icon } from "../ui/icons";
@@ -43,7 +44,7 @@ import {
   towerFlairUnlocked,
   unlockNextEmote,
   unlockTowerFlair,
-  unlockedEmoteGlyphs,
+  unlockedPassEmotes,
 } from "./pass";
 import { loadProfile } from "./progress";
 import { loadRoad } from "./road";
@@ -202,15 +203,17 @@ function syncEmoteTray(ctx: AppCtx, s: MatchStartPayload): void {
   if (!bar || !tray) return;
   tray.querySelectorAll(".rw-emote").forEach((b) => b.remove());
   if (s.online || s.replay) return;
-  for (const glyph of unlockedEmoteGlyphs()) {
+  for (const e of unlockedPassEmotes()) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "rw-emote";
-    b.textContent = glyph;
-    b.setAttribute("aria-label", ctx.tr("Crown Pass emote", "تعبير تذكرة التاج"));
+    b.dataset.emote = e.id;
+    // Drawn in the game's own style (ui/emoteArt.ts), the same on every tablet.
+    b.innerHTML = emoteSvg(e.art, ARABIC);
+    b.setAttribute("aria-label", ctx.tr(...e.name));
     b.addEventListener("click", () => {
-      ctx.scene.showEmote(s.mySide, glyph);
-      ctx.sound.emotePop();
+      ctx.scene.showEmote(s.mySide, e.art);
+      ctx.sound.emotePop(e.art);
       bar.classList.remove("open");
       bar.querySelector(".emote-toggle")?.setAttribute("aria-expanded", "false");
       emit("input", { kind: "emote" });

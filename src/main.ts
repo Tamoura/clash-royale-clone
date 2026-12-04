@@ -83,7 +83,8 @@ import { dailyDeck, dateKey } from "./game/daily";
 import { checkSeason, loadAchievements, loadSeason, saveSeason, seasonKey } from "./meta/achievements";
 import { SEASON_TOAST_MS, seasonStartText } from "./ui/seasonBanner";
 import { toast } from "./ui/components";
-import { EMOTES, EMOTE_PICKER, botReaction, emoteGlyph, type BotMoment } from "./ui/emotes";
+import { EMOTES, EMOTE_PICKER, botReaction, emoteArtFor, type BotMoment } from "./ui/emotes";
+import { emoteSvg } from "./ui/emoteArt";
 import { seasonName } from "./ui/screens/pass";
 import { loadQuests } from "./meta/quests";
 import { registerRewards } from "./meta/rewardsWire";
@@ -1320,15 +1321,18 @@ emoteToggle.addEventListener("click", (ev) => {
   setEmotesOpen(!emoteBar.classList.contains("open"));
 });
 for (const pick of EMOTE_PICKER) {
-  const emoji = EMOTES[pick.id];
+  const art = emoteArtFor(pick.id);
+  if (!art) continue;
   const btn = document.createElement("button");
-  btn.textContent = emoji;
+  // Our own drawn picture (ui/emoteArt.ts), the same on every tablet.
+  btn.innerHTML = emoteSvg(art, ARABIC);
+  btn.dataset.emote = art;
   btn.setAttribute("aria-label", tr(...pick.label));
   btn.addEventListener("click", () => {
     // Online emotes travel in the lockstep and pop on both screens together.
     if (!sendOnlineEmote(pick.id)) {
-      scene.showEmote(localSide(), emoji);
-      audio.emotePop();
+      scene.showEmote(localSide(), art);
+      audio.emotePop(art);
     }
     setEmotesOpen(false);
     emit("input", { kind: "emote" });
@@ -1347,11 +1351,11 @@ let botEmoteCooldown = 0;
  * laughing or gloating); `force` skips the cooldown (the post-match goodwill).
  */
 function botEmote(moment: BotMoment, force = false): void {
-  const glyph = emoteGlyph(botReaction(moment) ?? -1);
-  if (!glyph || (botEmoteCooldown > 0 && !force)) return;
+  const art = emoteArtFor(botReaction(moment) ?? -1);
+  if (!art || (botEmoteCooldown > 0 && !force)) return;
   botEmoteCooldown = 6;
-  scene.showEmote("enemy", glyph);
-  audio.emotePop();
+  scene.showEmote("enemy", art);
+  audio.emotePop(art);
 }
 
 function clearPreview(): void {

@@ -5,6 +5,7 @@
  * under its own build flags (vi.stubEnv) and page (vi.stubGlobal).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EMOTES, EMOTE_ID, EMOTE_PICKER } from "../ui/emotes";
 import { RELAY_STORE_KEY } from "../net/relayUrl";
 
 /** In-memory Storage stand-in. */
@@ -133,5 +134,15 @@ describe("emotes from the relay", () => {
     for (const bad of [3, -1, 1.5, NaN, Infinity, "1", "length", "constructor", "__proto__", null, undefined, {}, [0]]) {
       expect(online.emoteGlyphFor(glyphs, bad), String(bad)).toBeNull();
     }
+  });
+
+  it("cheer (7) reaches an older build as nothing, and its emotes reach us as our drawings (S08)", async () => {
+    const { online } = await loadOnline({ dev: false, search: "" });
+    // The table of the build that is live today (81b23b6), as it stands there.
+    const older = ["", "\u{1F62D}", "\u{1F44D}", "", "\u{1F44B}", "\u{1F62E}", "\u{2764}\u{FE0F}"];
+    expect(online.emoteGlyphFor(older, EMOTE_ID.cheer)).toBeNull();
+    for (const p of EMOTE_PICKER.filter((e) => e.id !== EMOTE_ID.cheer)) expect(online.emoteGlyphFor(older, p.id)).toBeTruthy();
+    // What the older build sends, this one shows as its drawing (nothing for the retired faces).
+    for (let id = 0; id < older.length; id++) expect(online.emoteGlyphFor(EMOTES, id)).toBe(older[id] && id !== 1 ? EMOTES[id] : null);
   });
 });
