@@ -25,7 +25,9 @@ import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
-import { brassFinial, crescentFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { archGateway, brassFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { toon } from "../render3d/characters3d";
+import { THEME } from "../render3d/theme";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
 import { icon } from "./icons";
 import { FESTIVE_WORDS } from "./festiveSheet";
@@ -115,6 +117,23 @@ const offences = (files: Record<string, string>): string[] =>
     .filter(([, text]) => SACRED_CHAR.test(text) || SACRED_ESCAPE.test(text))
     .map(([file]) => file);
 
+/**
+ * The gold ball-and-crescent finial the Golden Age once put on its domes and
+ * bridge gateways, kept here only so the guard can prove it still sees one
+ * (the game itself no longer draws it anywhere).
+ */
+function crescentFinial(s: number): THREE.Group {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(s * 0.3, 8, 6), toon(THEME.gold)));
+  const cres = new THREE.Mesh(new THREE.TorusGeometry(s * 0.55, s * 0.15, 8, 16, Math.PI * 1.35), toon(THEME.goldLight));
+  cres.position.y = s * 1.05;
+  cres.rotation.z = Math.PI * 0.33;
+  g.add(cres);
+  return g;
+}
+/** An onion dome under that old crescent. */
+const crescentDome = (r: number, color: number): THREE.Group => onionDome(r, color, crescentFinial);
+
 describe("no sacred mark used as an ornament", () => {
   it("reads the stylesheets and the sources", () => {
     expect(styles["src/ui/style.css"]).toMatch(/#hud::before/);
@@ -172,11 +191,11 @@ describe("no crescent on a tower that is smashed in battle", () => {
 
   it("the guard sees a crescent finial, on its own and inside a keep (the guard itself works)", () => {
     expect(crescentsIn(() => crescentFinial(1)).partRings).toBe(1);
-    expect(crescentsIn(() => onionDome(0.3, 0xffffff)).partRings).toBe(1);
+    expect(crescentsIn(() => crescentDome(0.3, 0xffffff)).partRings).toBe(1);
     const keep = () =>
       craftKeep({
         king: true, radius: 1.28, height: 2.7, team: 0x3b82f6, enemyTeam: false, camSide: 1, facing: -1,
-        gun: true, flair: towerFlair(0), style: towerStyle(ARABIC_LOOK, "golden"), dome: onionDome,
+        gun: true, flair: towerFlair(0), style: towerStyle(ARABIC_LOOK, "golden"), dome: crescentDome,
       }).mesh.geometry.dispose();
     expect(crescentsIn(keep, true).partRings).toBeGreaterThan(0);
     // A crescent cut from a disc (a hole off its centre) is caught too.
@@ -240,7 +259,7 @@ describe("no crescent on a tower that is smashed in battle", () => {
         k.mesh.geometry.dispose();
         return n;
       };
-      expect(tris(towerDome)).toBeLessThan(tris(onionDome));
+      expect(tris(towerDome)).toBeLessThan(tris(crescentDome));
     }
   });
 
@@ -248,6 +267,30 @@ describe("no crescent on a tower that is smashed in battle", () => {
     const top = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).max.y;
     expect(top(brassFinial(1))).toBeCloseTo(1.75, 6);
     expect(top(brassFinial(1))).toBeLessThanOrEqual(top(crescentFinial(1)) + 1e-6);
+  });
+});
+
+/**
+ * Owner rule: no crescent is drawn anywhere, so the arena's fixed pieces
+ * carry brass tops too (S06, round 9): the bridges' horseshoe gateways and
+ * the domes on their posts.
+ */
+describe("no crescent on the Golden Age bridges", () => {
+  it("the gateway and the post domes carry brass tops", () => {
+    // The gateway's only part rings are its semicircular arch and the arch's
+    // gold trim (exactly half a ring, standing over the deck); the crescent
+    // it carried on top (1.35 of a half ring) is gone.
+    expect(crescentsIn(() => archGateway())).toEqual({ partRings: 2, lunes: 0, keeps: 0 });
+    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([Math.PI, Math.PI]);
+    expect(archGateway().getObjectByName("brass-finial")).toBeDefined();
+    expect(crescentsIn(() => onionDome(0.16, THEME.teal))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+    expect(onionDome(0.16, THEME.teal).children[3].name).toBe("brass-finial");
+  });
+
+  it("the night sky's moon is round in both editions (its shader has no bite to take)", () => {
+    const sky = sources["src/render3d/scene/sky.ts"];
+    expect(sky).toMatch(/const MOON_FRAG/);
+    expect(sky).not.toMatch(/uCrescent|bite/);
   });
 });
 
