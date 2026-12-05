@@ -167,6 +167,19 @@ describe("the Tower wardrobe sheet", () => {
       expect(longestSentence(ar), ar).toBeLessThanOrEqual(WORDS_PER_LINE);
     }
   });
+
+  it("an outfit's picture shows its mantle wider than the head, as the battle does; the usual clothes have none", async () => {
+    const { w } = await load();
+    expect(w.lookArt("outfit", "usual")).not.toContain("v2-wardrobe-mantle");
+    for (const id of ["forest", "sea", "plum"]) {
+      const art = w.lookArt("outfit", id);
+      const head = Number(/<circle[^>]* r="([\d.]+)"/.exec(art)![1]);
+      const mantle = /<path class="v2-wardrobe-mantle"[^>]* d="M([\d.]+) [\d.]+h([\d.]+)q([\d.]+) [\d.]+ ([\d.]+) /.exec(art)!;
+      // Its widest span: the flat top plus a flare on each side.
+      const width = Number(mantle[2]) + 2 * Number(mantle[4]);
+      expect(width, id).toBeGreaterThan(2 * head * 1.5);
+    }
+  });
 });
 
 describe("the looks reach the towers", () => {

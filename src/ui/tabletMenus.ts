@@ -43,11 +43,12 @@ export function homeWindowVh(width: number, height: number): number {
 /** On a phone the window is never shorter than the 72 px strip... */
 export const PHONE_WINDOW_MIN = 72;
 /**
- * ...and leaves this much of the screen (px) to the top bar, Battle, the
- * setup, the quests, the gifts, the next card and the tabs (S20), so the
- * Battle tab fits one screen at 390 x 844 and the quests show at 320 x 640.
+ * ...and leaves this much of the screen (px) to the top bar, Battle, Play a
+ * friend under it (S21), the setup, the quests, the gifts, the next card
+ * and the tabs (S20), so the Battle tab fits one screen at 390 x 844 and
+ * the quests show at 320 x 640.
  */
-export const PHONE_WINDOW_ROOM = 724;
+export const PHONE_WINDOW_ROOM = 768;
 
 /**
  * The Battle tab's window height in px (styles/home.css and tablet.css):

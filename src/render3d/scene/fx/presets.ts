@@ -307,6 +307,15 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.PETAL, count: 7, life: [0.8, 1.1], dir: "out", speed: [1, 2], vy: [0.5, 1.5], height: 1.5, area: 0.3, drag: 1.5, gravity: 3, size0: [0.32, 0.42], size1: [0.24, 0.3], spin: [-9, 9], color0: 0xc62828, color1: 0x8e1c1c, alpha0: 1, alpha1: 0.3 },
     { pool: "alpha", cell: SMOKE, count: 4, life: [0.7, 0.9], dir: "up", spread: 0.8, speed: [0.5, 1], height: 1.4, area: 0.3, drag: 1.5, size0: 0.5, size1: 1.1, color0: 0xb8a990, alpha0: 0.75, alpha1: 0, push: 0.5, tint: false },
   ],
+  // A camp folding up (effects.ts campFold): big scraps of its canvas, each
+  // with an ink rim, tossed up and fluttering down, then a few lying on the
+  // ground a moment where it stood. Tinted with the tent's cloth by the
+  // caller. Sized to read on a phone (a scrap is about 14 px at 390 x 844)
+  // and kept at any graphics level (min), on pale sand as on dark stone.
+  "camp-scraps": [
+    { pool: "alpha", cell: CELL.SCRAP, count: 8, min: 6, life: [1.1, 1.4], dir: "out", speed: [1.2, 2.2], vy: [1.6, 2.6], height: 1.1, area: 0.35, drag: 1.4, gravity: 4, size0: [0.85, 1.05], size1: [0.7, 0.85], spin: [-5, 5], color0: 0xeadcbc, alpha0: 1, alpha1: 0.85 },
+    { pool: "alpha", cell: CELL.SCRAP, count: 3, min: 3, life: [1.3, 1.6], delay: [0.35, 0.55], dir: "out", speed: [0.8, 1.4], area: 0.25, height: 0.05, drag: 5, ground: true, size0: [0.95, 1.1], size1: [0.95, 1.1], color0: 0xeadcbc, alpha0: 1, alpha1: 0 },
+  ],
   // A Digger breaking the surface: a fountain of big, chunky clods
   // (re-tinted per arena: loam or sand). They keep a floor of clods at low
   // quality, so the pop still reads on a phone.

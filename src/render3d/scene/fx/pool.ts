@@ -28,6 +28,7 @@ import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH } from "./glyphs";
 import { IceDomes } from "./iceDome";
 import { emitPreset, type EmitOpts, type PoolKind, type Spawner } from "./presets";
 import { INK_COLOR, SCREEN_FLASH_MAX } from "../../look/material";
+import { drawEmote, isEmoteArt, type EmoteArt } from "../../../ui/emoteArt";
 
 /** Bloom contract (art bible 5): a screen flash never asks for more than this. */
 export const FX_MAX_FLASH = SCREEN_FLASH_MAX;
@@ -360,8 +361,15 @@ export function floorDust(look: ArenaLook): number {
   return c.getHex();
 }
 
-/** Draw an emote bubble into its (reused) canvas. */
-function paintBubble(ctx: CanvasRenderingContext2D, emoji: string): void {
+/** Where the picture sits in the bubble's 128 px canvas: centred on the disc, inside its rim. */
+export const EMOTE_ART = { cx: 66, cy: 56, size: 62 } as const;
+
+/**
+ * Draw an emote bubble into its (reused) canvas: the inked disc, then the
+ * emote's own drawn picture (ui/emoteArt.ts, never the tablet's emoji), in
+ * the edition's tints.
+ */
+export function paintBubble(ctx: CanvasRenderingContext2D, art: EmoteArt, golden: boolean): void {
   ctx.clearRect(0, 0, 128, 128);
   // One outline round the disc and its tail (pointing down-left, at the king).
   const outline = (): void => {
@@ -378,10 +386,9 @@ function paintBubble(ctx: CanvasRenderingContext2D, emoji: string): void {
   ctx.fillStyle = EMOTE_BUBBLE.fill;
   outline();
   ctx.fill();
-  ctx.font = "56px serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(emoji, 66, 58);
+  const { cx, cy, size } = EMOTE_ART;
+  // Bold: the hands deeper and the outline heavier, so they read at bubble size on a phone.
+  drawEmote(ctx, art, golden, cx - size / 2, cy - size / 2, size, true);
 }
 
 export class VfxPool implements FxApi, Spawner {
@@ -404,7 +411,11 @@ export class VfxPool implements FxApi, Spawner {
   /** Runs at the start of every update, before uploads (effects.ts flushes queued casts). */
   beforeUpdate: (() => void) | null = null;
 
+  /** The Golden Age's tints for the emote pictures. */
+  private readonly golden: boolean;
+
   constructor(private readonly host: VfxHost, opts: { arabic?: boolean } = {}) {
+    this.golden = opts.arabic ?? false;
     this.atlas = makeParticleAtlas();
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
@@ -606,10 +617,14 @@ export class VfxPool implements FxApi, Spawner {
     c.mat.opacity = Math.min(1, (1 - t) * 2.5);
   }
 
-  /** An emote bubble over `side`'s king tower (replaces that side's last one). */
-  emote(side: Side, emoji: string, kingZ: number): void {
+  /**
+   * An emote bubble over `side`'s king tower (replaces that side's last
+   * one). A name with no picture shows nothing.
+   */
+  emote(side: Side, art: EmoteArt, kingZ: number): void {
+    if (!isEmoteArt(art)) return;
     const b = this.bubbles[side];
-    if (b.ctx) paintBubble(b.ctx, emoji);
+    if (b.ctx) paintBubble(b.ctx, art, this.golden);
     b.tex.needsUpdate = true;
     b.t = 0;
     b.sprite.visible = true;

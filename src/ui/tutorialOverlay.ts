@@ -24,6 +24,7 @@ import {
   type TutorialTarget,
 } from "../game/tutorial";
 import { cleanCode, handleJoinLink } from "../match/online";
+import { onlineAllowed } from "../app/grownUps";
 import { applyMatchResult } from "../match/rewards";
 import { getPhase } from "./banner";
 import { button, confirm, sheet } from "./components";
@@ -1159,7 +1160,8 @@ export function startTutorial(ctx: AppCtx): void {
     return;
   }
   const code = inviteCode();
-  if (code && !inviteAnswered && ctx.variant) {
+  // Friend games off on this tablet (S51): no "Your friend is waiting!"; the lesson runs, and its end shows the gentle note.
+  if (code && !inviteAnswered && ctx.variant && onlineAllowed()) {
     offerInvite(ctx, code);
     return;
   }

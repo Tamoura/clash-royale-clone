@@ -636,6 +636,13 @@ describe("service worker navigations: the cached game never waits on a sleeping 
     expect(w.held(cacheOf("b1"))).not.toContain("healthz");
   });
 
+  it("the wake-up request from Play a friend (a plain GET of /healthz) is left to the network and never kept", async () => {
+    const { w, worker } = await installed(serverOf("b1"));
+    expect(await worker.get("healthz")).toBeNull();
+    expect(await worker.get("healthz")).toBeNull();
+    expect(w.held(cacheOf("b1"))).not.toContain("healthz");
+  });
+
   it("a newer deploy's page is shown but never kept as this build's shell", async () => {
     const { w, worker } = await installed(serverOf("b2"));
     expect((await worker.open("")).text).toBe(pageOf("b2"));

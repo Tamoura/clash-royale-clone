@@ -16,7 +16,9 @@
  *   and the bass also accepts R (root), F (fifth) and O (root an octave up)
  * - drums: one letter per drum (a token of several letters strikes them
  *   together), lower case = ghost (soft) stroke:
- *   - darbuka (the menu): D dum, T tak
+ *   - darbuka (the Golden Age menu): D dum, T tak
+ *   - the Classic menu's hand drum: K its low, round stroke, P a light
+ *     shaker tap
  *   - Classic war drums: B big war drum, L low war tom, H high war tom,
  *     S snare, R snare roll (fills its step), C stick / rim click
  *   - Golden Age war drums: U tabl dum, A tabl tak, N naqqara low, Q naqqara
@@ -92,6 +94,12 @@ export interface TrackDef {
    */
   rolls?: Readonly<Record<Edition, string>>;
   rollsFrom?: Intensity;
+  /**
+   * "Rhythm only" (S59): a soft time-keeper (the closed hat, or the riq's
+   * jingles), x on the beat and o softer between, so the drums alone keep a
+   * steady pulse instead of a lone stroke with gaps. Never with the full tune.
+   */
+  keep?: string;
   voices: Readonly<Record<Edition, { lead: InstrumentId; bass: InstrumentId; arp: InstrumentId }>>;
 }
 
@@ -123,8 +131,21 @@ const MENU: TrackDef = {
   pad: true,
   hats: "",
   hatsFrom: 0,
-  drums: { classic: "", arabic: bars(["D . . t D . t .", 8]) },
+  // The Classic menu's light drum line (S59): a soft hand drum and a shaker,
+  // so "Rhythm only" has a beat to keep here too. It plays under the full
+  // tune as well, quietly, like the Golden Age menu's darbuka.
+  drums: {
+    classic: [
+      "K . . p K . p .", "K . . p K . p .", "K . . p K . p .", "K . p p K . p p",
+      "K . p . K p . p", "K . p . K p . p", "K . p . K p . p", "K . K . K p p p",
+    ].join(" | "),
+    arabic: bars(["D . . t D . t .", 8]),
+  },
   drumsFrom: 0,
+  // Rhythm only: a soft shaker (riq) pulse on the eighths the drum's main
+  // strokes leave free, its beats a little firmer, so the pulse never stops
+  // (alone, the drum left gaps of 1.16 s) and never doubles a stroke's peak.
+  keep: bars([". o x o . o x o", 8]),
   voices: {
     classic: { lead: "flute", bass: "pluck", arp: "harp" },
     arabic: { lead: "ney", bass: "oud", arp: "qanun" },
@@ -375,6 +396,8 @@ export interface StepEvents {
   /** Chord tones held for the bar (only on the bar's first step). */
   pad?: Note[];
   hat?: "x" | "+" | "*";
+  /** Rhythm only's soft time-keeper on this step (TrackDef.keep): its level, 1 on the beat. */
+  keep?: number;
   /** Drum tokens: the groove, the answering drums and the rolls. */
   drum?: string;
   answer?: string;
@@ -474,6 +497,9 @@ export function compileTrack(def: TrackDef, edition: Edition): CompiledTrack {
   tokens(def.hats).forEach((t, i) => {
     if (i < length && (t === "x" || t === "+" || t === "*")) steps[i].hat = t;
   });
+  tokens(def.keep ?? "").forEach((t, i) => {
+    if (i < length && (t === "x" || t === "o")) steps[i].keep = t === "x" ? 1 : KEEP_OFFBEAT;
+  });
   const drumLine = (line: string | undefined, key: "drum" | "answer" | "roll"): void =>
     tokens(line ?? "").forEach((t, i) => {
       if (i < length && t !== ".") steps[i][key] = t;
@@ -567,6 +593,49 @@ export function finalLayerNote(def: TrackDef, edition: Edition, step: number): N
 export function finalLayerOn(secondsLeft: number, playing: boolean): boolean {
   return playing && secondsLeft > 0 && secondsLeft <= FINAL_LAYER.fromSeconds;
 }
+
+// ---- The Music choice and Calm sound (S59) -------------------------------
+
+/** The music played (Settings > Sound > Music): the full tune, its drum parts only, or none. */
+export type MusicStyle = "full" | "rhythm" | "off";
+
+/**
+ * What a Music choice plays of a track: the tune (melody, horns, drone, pad,
+ * plucked layers) and the drum parts (drums, answering drums, rolls, hats or
+ * riq jingles). "Rhythm only" keeps the drums alone; "Off" plays nothing
+ * (the scheduler still keeps time, as it does muted). Sound effects are not
+ * music and never change with it.
+ */
+export function styleParts(style: MusicStyle): { tune: boolean; drums: boolean } {
+  return { tune: style === "full", drums: style !== "off" };
+}
+
+/**
+ * How much "Rhythm only" lifts a track's drum parts (measured offline, see
+ * notes/features/emotes-sound.md and round8-integration.md): without the
+ * melody the drums alone are quieter, most of all in the menu, whose drums
+ * are light. The menu's lift keeps its peaks at about the full music's
+ * (5 put them 3 dB over it); its time-keeper fills the gaps, so it plays a
+ * little softer than Full, never louder.
+ */
+export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2 };
+
+/**
+ * Rhythm only's time-keeper level, relative to the lifted drums, and the
+ * off-beat's share of it: measured offline (notes/features/round8-integration.md)
+ * so its peaks stay under the full music's and no 400 ms stretch is silent.
+ */
+export const KEEP_LEVEL = 3;
+export const KEEP_OFFBEAT = 0.6;
+
+/**
+ * Calm sound (S59), for bedtime and younger children: the music's drums
+ * play softer (`drums`), the downbeat is not struck harder, and overtime
+ * adds no rolls or ghost strokes and no harder groove; sound effects are
+ * softer and duller (`sfx`, a low-pass at `sfxCutoff` Hz), and the crowd
+ * never roars.
+ */
+export const CALM = { drums: 0.6, sfx: 0.6, sfxCutoff: 3200 } as const;
 
 /** Seconds per step for a track at an intensity. */
 export function stepSeconds(def: TrackDef, level: Intensity): number {

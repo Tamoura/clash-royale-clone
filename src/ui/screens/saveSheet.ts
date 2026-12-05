@@ -1,15 +1,18 @@
 /**
  * Settings > Backup & move: keep the kid's game safe, or move it to another
  * tablet (or to the game's other web address, which keeps its own storage).
+ * Making a backup stays where the child can reach it; anything that
+ * replaces this tablet's progress sits in the Grown-ups corner, behind the
+ * grown-up gate (S51, ui/screens/grownUps.ts).
  *
  * - Copy my save code: the code (meta/saveCode.ts) in a read-only box with
  *   a Copy button (and Save to a file).
  * - Save to a file: downloads banner-lanes-save-<date>.txt holding the code.
- * - Load a save: paste a code or pick a file. A friendly line says what is
- *   wrong with a bad code; a good one opens the confirm screen.
- * - Undo the last load: while a pre-load backup exists. An undo keeps what
- *   was here in the backup slot instead, so the row then offers "Redo the
- *   last load": switching back and forth never throws progress away.
+ * - Load a save (Grown-ups): paste a code or pick a file. A friendly line
+ *   says what is wrong with a bad code; a good one opens the confirm screen.
+ * - Undo the last load (Grown-ups): while a pre-load backup exists. An undo
+ *   keeps what was here in the backup slot instead, so the row then offers
+ *   "Redo the last load": switching back and forth never throws progress away.
  *
  * The confirm screen shows what the save holds next to what this tablet
  * has now (trophies, arena, cards, gold, gifts; the name and the edition
@@ -21,6 +24,7 @@
  */
 import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { ARENAS } from "../../meta/arenas";
+import { playerCount } from "../../meta/players";
 import {
   CODE_MAX_CHARS,
   applySave,
@@ -162,7 +166,8 @@ const INK = 'stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" stroke-
  * 'Load a save': an arrow going down into a tray (the shared icon set has
  * no download glyph; drawn in its style: ink outline, flat fills).
  */
-const LOAD_ICON =
+/** Load a save's own picture (a tray and a green arrow in); What's new shows it too. */
+export const LOAD_ICON =
   `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">` +
   `<path ${INK} fill="#4f8cff" d="M2.5 13.5h5.2l1.6 2.6h5.4l1.6-2.6h5.2v7.5h-19z"/>` +
   `<path ${INK} fill="#3ee07a" d="M12 14.2 6.6 8.8h3.5V2.6h3.8v6.2h3.5z"/></svg>`;
@@ -181,11 +186,10 @@ function actionRow(ic: IconName | "load", label: string, act: string, onClick: (
 }
 
 /**
- * The Settings group. `closeSettings` runs before a sheet opens, so only
- * one sheet is ever up.
+ * The Settings group: make a backup (copy the code, or save it to a file).
+ * `closeSettings` runs before a sheet opens, so only one sheet is ever up.
  */
 export function backupGroup(closeSettings?: () => void, deps: SaveSheetDeps = {}): HTMLElement {
-  const r = resolve(deps);
   const g = document.createElement("section");
   g.className = "v2-set-group v2-save-group";
   const h = document.createElement("h3");
@@ -205,17 +209,31 @@ export function backupGroup(closeSettings?: () => void, deps: SaveSheetDeps = {}
   g.append(
     actionRow("copy", tr("Copy my save code", "انسخ رمز الحفظ"), "save-copy", then(() => void openCodeSheet(deps))),
     actionRow("save", tr("Save to a file", "احفظ في ملف"), "save-file", () => void saveToFile(deps)),
-    actionRow("load", tr("Load a save", "حمّل حفظًا"), "save-load", then(() => openLoadSheet(deps))),
   );
+  return g;
+}
+
+/**
+ * The rows that replace this tablet's progress, for the Grown-ups corner:
+ * Load a save, and Undo (or Redo) the last load while a backup exists.
+ * `closeCorner` runs before a sheet opens.
+ */
+export function loadRows(closeCorner?: () => void, deps: SaveSheetDeps = {}): HTMLButtonElement[] {
+  const r = resolve(deps);
+  const then = (fn: () => void) => () => {
+    closeCorner?.();
+    fn();
+  };
+  const rows = [actionRow("load", tr("Load a save", "حمّل حفظًا"), "save-load", then(() => openLoadSheet(deps)))];
   const slot = r.store ? readBackupSlot(r.store) : null;
   if (slot) {
     const label =
       slot.kind === "load"
         ? tr("Undo the last load", "تراجع عن آخر تحميل")
         : tr("Redo the last load", "أعِد آخر تحميل");
-    g.appendChild(actionRow("back", label, "save-undo", then(() => openUndo(deps))));
+    rows.push(actionRow("back", label, "save-undo", then(() => void openUndo(deps))));
   }
-  return g;
+  return rows;
 }
 
 // ---- Copy and file --------------------------------------------------------------------
@@ -255,8 +273,8 @@ export async function saveToFile(deps: SaveSheetDeps = {}, shown?: string): Prom
 /** How to use the code on another tablet (the code sheet's first line). */
 export function codeSheetIntro(): string {
   return tr(
-    "Copy this code. On the other tablet, open Settings, then Backup & move, then Load a save. New tablet? Pick an edition and tap Skip tutorial first.",
-    "انسخ هذا الرمز. في الجهاز الآخر افتح الإعدادات، ثم النسخ الاحتياطي والنقل، ثم حمّل حفظًا. جهاز جديد؟ اختر نسختك واضغط تخطَّ الشرح أولًا.",
+    "Copy this code. On the other tablet, a grown-up opens Settings, then Grown-ups corner, then Load a save. New tablet? Pick an edition and tap Skip tutorial first.",
+    "انسخ هذا الرمز. في الجهاز الآخر يفتح أحد الكبار الإعدادات، ثم «ركن الكبار»، ثم حمّل حفظًا. جهاز جديد؟ اختر نسختك واضغط تخطَّ الشرح أولًا.",
   );
 }
 
@@ -604,6 +622,15 @@ export function replacedCopyWarning(kept: SaveBackup, here: SaveSummary): string
     : tr(`Your Undo copy (${fmtNum(n)} ${en}) will be replaced.`, `ستُستبدل نسخة التراجع (الكؤوس: ${fmtNum(n)}).`);
 }
 
+/**
+ * With two players or more on this tablet (S61, meta/players.ts): a load or
+ * an undo changes only the game of the player playing now. Empty otherwise.
+ */
+export function otherPlayersLine(store: SaveStore | null): string {
+  if (playerCount(store) < 2) return "";
+  return ` ${tr("Only this player's game changes.", "تتغيّر لعبة هذا اللاعب فقط.")}`;
+}
+
 /** Ask, then load `data` onto this tablet and reload. */
 export async function openLoadConfirm(data: SaveData, deps: SaveSheetDeps = {}): Promise<boolean> {
   const r = resolve(deps);
@@ -618,10 +645,11 @@ export async function openLoadConfirm(data: SaveData, deps: SaveSheetDeps = {}):
   if (lost) warns.push(lost);
   const yes = await confirmSheet({
     title: tr("Load this save?", "تحميل هذا الحفظ؟"),
-    body: tr(
-      "This save will take the place of the progress on this tablet. We keep a copy, so you can undo it.",
-      "سيحلّ هذا الحفظ محلّ التقدّم في هذا الجهاز. سنحتفظ بنسخة، فيمكنك التراجع.",
-    ),
+    body:
+      tr(
+        "This save will take the place of the progress on this tablet. We keep a copy, so you can undo it.",
+        "سيحلّ هذا الحفظ محلّ التقدّم في هذا الجهاز. سنحتفظ بنسخة، فيمكنك التراجع.",
+      ) + otherPlayersLine(r.store),
     load,
     here,
     loadHead: tr("This save", "هذا الحفظ"),
@@ -680,8 +708,10 @@ export async function openUndo(deps: SaveSheetDeps = {}): Promise<boolean> {
   }
   const back = summarize(slot.data);
   const here = hereNow(r.store);
+  const words = undoWords(slot.kind);
   const yes = await confirmSheet({
-    ...undoWords(slot.kind),
+    ...words,
+    body: words.body + otherPlayersLine(r.store),
     load: back,
     here,
     hereHead: tr("This tablet now", "هذا الجهاز الآن"),

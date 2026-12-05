@@ -153,6 +153,7 @@ describe("the Problem report sheet", () => {
       screen: "390x844 @2x",
       quality: "auto L2",
       edition: "golden-age",
+      players: 1,
       now: 5,
     });
     expect(reportText(log, 0).split("\n").at(-1)).toBe("لا مشكلات حتى الآن!");

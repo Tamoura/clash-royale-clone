@@ -143,11 +143,14 @@ describe("a camp folds up, it does not crumble like a tower", () => {
 
   it("canvas scraps and a little dust for a camp; dust alone for any other building", async () => {
     const { towersOnEvent } = await import("./scene/views/towers");
-    const { campCanvas } = await import("./scene/fx/effects");
+    const { campAccent, campCanvas } = await import("./scene/fx/effects");
     const camp = fakeBattle();
     towersOnEvent(camp.b, { type: "death", kind: "building", cardId: "tombstone", side: "player", x: 6, y: 22 });
-    expect(camp.emitted.map((e) => e.preset)).toEqual(["smoke", "deflate"]);
+    // Round 8: the scraps are the inked "camp-scraps" (they were the balloon's
+    // plain "deflate" petals, faint on sand), in its canvas and its accent cloth.
+    expect(camp.emitted.map((e) => e.preset)).toEqual(["smoke", "camp-scraps", "camp-scraps"]);
     expect(camp.emitted[1].color).toBe(campCanvas());
+    expect(camp.emitted[2].color).toBe(campAccent());
     const cannon = fakeBattle();
     towersOnEvent(cannon.b, { type: "death", kind: "building", cardId: "cannon", side: "player", x: 6, y: 22 });
     expect(cannon.emitted.map((e) => e.preset)).toEqual(["smoke"]);
@@ -160,5 +163,80 @@ describe("a camp folds up, it does not crumble like a tower", () => {
     c.getHSL(hsl, THREE.SRGBColorSpace);
     expect(hsl.l).toBeGreaterThan(0.75);
     expect(c.r).toBeGreaterThan(c.b);
+  });
+});
+
+/** WCAG relative luminance of an sRGB colour (0xRRGGBB). */
+function luminance(hex: number): number {
+  const ch = (v: number): number => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch((hex >> 16) & 255) + 0.7152 * ch((hex >> 8) & 255) + 0.0722 * ch(hex & 255);
+}
+const contrast = (a: number, b: number): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+/** A css colour as the floors write it ("#9e8a5d", "rgba(226,194,128,0.94)" or a bare "214,178,94"). */
+function cssHex(css: string): number {
+  const h = /^#([0-9a-f]{6})$/i.exec(css.trim());
+  if (h) return parseInt(h[1], 16);
+  const [r, g, b] = (/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(css) ?? []).slice(1).map(Number);
+  return (r << 16) | (g << 8) | b;
+}
+/** The tint a cell's grey `k` takes on screen with colour `hex` (the alpha pool multiplies them). */
+const shade = (hex: number, k: number): number =>
+  (Math.round(((hex >> 16) & 255) * k) << 16) | (Math.round(((hex >> 8) & 255) * k) << 8) | Math.round((hex & 255) * k);
+
+describe("a folding camp's canvas scraps read on every arena floor (round 6 rough spot)", () => {
+  it("big inked scraps, kept at every graphics level, some lying a moment where it stood", async () => {
+    const { PRESETS } = await import("./scene/fx/presets");
+    const { CELL, SCRAP_RIM } = await import("./scene/fx/atlas");
+    const layers = PRESETS["camp-scraps"];
+    expect(layers.length).toBeGreaterThanOrEqual(2);
+    for (const L of layers) {
+      expect(L.cell).toBe(CELL.SCRAP);
+      // About 14 px on a 390 x 844 phone: more than twice the old petals (0.32).
+      const s0 = typeof L.size0 === "number" ? L.size0 : L.size0[0];
+      expect(s0).toBeGreaterThanOrEqual(0.85);
+    }
+    const flying = layers.find((L) => !L.ground)!;
+    expect(flying.min).toBeGreaterThanOrEqual(6);
+    expect(flying.alpha1).toBeGreaterThanOrEqual(0.8);
+    expect(layers.some((L) => L.ground)).toBe(true);
+    // A rim about a ninth of the scrap: some 1.5 to 2 px on a phone.
+    expect(SCRAP_RIM).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it("the cloth or its ink rim stands at least 3:1 off every floor (the bar for pictures) and lane, Classic and Golden Age (round 7's courts too)", async () => {
+    const { LOOKS, ISLAMIC_LOOKS } = await import("./arenaLooks");
+    const { CELL_INK } = await import("./scene/fx/atlas");
+    const { campCanvas } = await import("./scene/fx/effects");
+    const worst: { look: string; plain: number; inked: number }[] = [];
+    for (const [golden, looks] of [[false, LOOKS], [true, ISLAMIC_LOOKS]] as const) {
+      const canvas = campCanvas(golden);
+      const rim = shade(canvas, CELL_INK);
+      for (const [id, look] of Object.entries(looks)) {
+        const grounds = look.islamic ? [look.islamic.plaster, look.islamic.lane] : [look.floor.a, look.floor.lane];
+        for (const g of grounds.map(cssHex)) {
+          const plain = contrast(canvas, g);
+          const inked = Math.max(plain, contrast(rim, g));
+          worst.push({ look: id, plain, inked });
+          expect(inked, `${id} #${g.toString(16)}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+    // The plain cream on its own (the old scraps) fell well short on the sand courts.
+    expect(Math.min(...worst.map((w) => w.plain))).toBeLessThan(2);
+  });
+
+  it("each edition's camp has its own accent cloth among the scraps", async () => {
+    const { campAccent, campCanvas, CAMP_ACCENT_SCRAPS } = await import("./scene/fx/effects");
+    const { THEME } = await import("./theme");
+    expect(campAccent(true)).toBe(THEME.turquoise); // the Golden Age tent's band
+    expect(campAccent(false)).toBe(0x6f9a52); // the Bone Camp's patches
+    expect(campCanvas(true)).not.toBe(campCanvas(false));
+    expect(CAMP_ACCENT_SCRAPS).toBeGreaterThan(0);
   });
 });

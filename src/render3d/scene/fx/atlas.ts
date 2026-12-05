@@ -48,8 +48,13 @@ export const CELL = {
   ARROW: 21,
   /** One toon flame petal from the cell centre to its top, three tones (fireball pinwheel). */
   FPETAL: 22,
+  /**
+   * A torn scrap of tent canvas with a thick ink rim and a row of stitches
+   * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
+   */
+  SCRAP: 23,
 } as const;
-export const CELL_COUNT = 23;
+export const CELL_COUNT = 24;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
 export const SMOKE_CELLS: readonly number[] = [CELL.SMOKE_A, CELL.SMOKE_B, CELL.SMOKE_C];
@@ -211,6 +216,53 @@ function paintArrow(ctx: Ctx, cx: number, cy: number, s: number): void {
   };
   shape("ink");
   shape("fill");
+  ctx.restore();
+}
+
+/** The canvas scrap's outline (cell units, about the centre): a patch torn along its top edge. */
+export const SCRAP_SHAPE: ReadonlyArray<readonly [number, number]> = [
+  [-0.36, -0.16], [-0.25, -0.27], [-0.15, -0.17], [-0.04, -0.3], [0.07, -0.19], [0.18, -0.31], [0.28, -0.2], [0.37, -0.25],
+  [0.34, 0.26], [-0.33, 0.3],
+];
+/** Its ink rim, as a share of the cell (about 1.5 px on a 12 px scrap on a phone). */
+export const SCRAP_RIM = 0.11;
+
+/** A torn scrap of tent canvas: pale cloth, a thick ink rim, a row of stitches. */
+function paintScrap(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const ink = `rgb(${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)})`;
+  const outline = (): void => {
+    ctx.beginPath();
+    SCRAP_SHAPE.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(cx + x * s, cy + y * s) : ctx.lineTo(cx + x * s, cy + y * s)));
+    ctx.closePath();
+  };
+  ctx.save();
+  outline();
+  ctx.fillStyle = "rgb(240,240,240)";
+  ctx.fill();
+  ctx.save();
+  outline();
+  ctx.clip();
+  // A shaded fold across the lower part (the cloth's other side showing).
+  ctx.fillStyle = "rgb(184,184,184)";
+  ctx.fillRect(cx - 0.4 * s, cy + 0.12 * s, 0.8 * s, 0.3 * s);
+  // A row of stitches along the seam.
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = Math.max(1, s * 0.04);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 5; i++) {
+    const x = cx + (-0.24 + i * 0.12) * s;
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 0.02 * s);
+    ctx.lineTo(x + 0.06 * s, cy - 0.02 * s);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // The ink rim last, over everything at the edge.
+  outline();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = SCRAP_RIM * s;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -590,6 +642,7 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.PUFF, (cx, cy) => paintPuff(ctx, cx, cy, s));
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
+  cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
 }
 
 // --- decal cells -----------------------------------------------------------

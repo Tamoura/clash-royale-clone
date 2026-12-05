@@ -356,6 +356,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   tidy(event);
+  // The game server's health address, asked when Play a friend opens to wake
+  // a sleeping server: always the network's, never kept.
+  if (url.pathname.endsWith("/healthz")) return;
 
   if (url.pathname.startsWith(ASSETS) || url.pathname.startsWith(MODELS)) {
     // Hashed and immutable (assets), or fixed for a build (models): a cached

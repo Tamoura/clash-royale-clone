@@ -8,6 +8,7 @@
  * Options gated by unlocks.ts show a lock with the arena that opens them,
  * by name and trophies ("Firefly Marsh · 100"), never a bare "Arena N".
  */
+import { onlineAllowed } from "../../app/grownUps";
 import type { AppCtx } from "../../app/ctx";
 import { ABILITIES, ABILITY_IDS, saveAbility, type AbilityId } from "../../game/abilities";
 import { TOWER_TROOP_IDS, saveTowerTroop, type TowerTroopId } from "../../game/towers";
@@ -495,18 +496,21 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
   });
   const owned = ownedSet(meta.profile.owned);
   const hasChampion = meta.playerDeck.includes("champion");
-  const online = link(
-    "globe",
-    tr("Play online", "العب عبر الإنترنت"),
-    hasChampion
-      ? tr("Your Champion is for bot battles only", "بطلك لمعارك الروبوت فقط")
-      : tr("Play a friend with a code", "العب مع صديق بالرمز"),
-    () => {
-      close();
-      ctx.openLobby();
-    },
-  );
-  online.disabled = hasChampion || !isOwnedDeck(meta.playerDeck, owned);
+  // The friend row: only while friend games are on for this tablet (the Grown-ups corner, S51).
+  if (onlineAllowed()) {
+    const online = link(
+      "globe",
+      tr("Play online", "العب عبر الإنترنت"),
+      hasChampion
+        ? tr("Your Champion is for bot battles only", "بطلك لمعارك الروبوت فقط")
+        : tr("Play a friend with a code", "العب مع صديق بالرمز"),
+      () => {
+        close();
+        ctx.openLobby();
+      },
+    );
+    online.disabled = hasChampion || !isOwnedDeck(meta.playerDeck, owned);
+  }
   content.appendChild(links);
 
   // Start: the setup as chosen, straight into a battle (the same as the

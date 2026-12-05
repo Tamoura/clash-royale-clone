@@ -8,17 +8,21 @@
  *   Screen game starts empty, so it offers to copy the save code first).
  *   In the Home Screen game itself, the first Home with no trophies yet
  *   (often the edition gate) opens the one-time 'Played in Safari
- *   before?' hint, with a button straight to Load a save. Both wait until
+ *   before?' hint, with a button to Load a save (through the grown-up gate). Both wait until
  *   no other sheet, dialog or chest reveal is up, and a Home left first
  *   tries again next time.
- * - After a save was loaded or undone (Settings > Backup & move reloads
+ * - After a save was loaded or undone (the Grown-ups corner's Load a save and Undo reload
  *   the page), Home says so.
  * - When another open tab of the game loads a save or undoes one, this tab
  *   reloads too, before it can write its old profile back over the new one.
+ *   The same when another tab switches player (S61, meta/players.ts): and
+ *   if this tab tries to write a player's keys before the reload, the write
+ *   is refused (app/playersBoot.ts) and it reloads at once.
  *
  * A side-effect module: main.ts imports it with the other feature wiring.
  */
 import { on } from "../app/hooks";
+import { setStaleHandler, tabIsStale } from "../app/playersBoot";
 import { clearMatchMarker } from "../match/leftMatch";
 import {
   askToKeepSaveOnce,
@@ -30,6 +34,7 @@ import {
   type PersistApi,
 } from "../meta/keepSafe";
 import { defaultKV, type KV } from "../meta/kv";
+import { PLAYERS_KEY } from "../meta/players";
 import { SAVE_BACKUP_KEY, gatherSave, summarize, type SaveStore } from "../meta/saveCode";
 import { EDITION_CHOSEN } from "../render3d/theme";
 import { toast } from "./components";
@@ -57,6 +62,8 @@ export interface OtherTabDeps {
   kv: KV | null;
   reload: () => void;
   inMatch: boolean;
+  /** True when another tab has switched player since this tab started (app/playersBoot.ts). */
+  stale?: () => boolean;
 }
 
 let otherTabReloading = false;
@@ -74,10 +81,27 @@ export function onOtherTabStorage(
   e: { key: string | null; oldValue: string | null; newValue: string | null },
   deps: OtherTabDeps,
 ): boolean {
-  if (e.key !== SAVE_BACKUP_KEY || e.oldValue === e.newValue || otherTabReloading) return false;
+  if (e.oldValue === e.newValue || otherTabReloading) return false;
+  // Another tab switched player (the roster's switch count moved past this tab's).
+  const switched = e.key === PLAYERS_KEY && (deps.stale?.() ?? false);
+  if (e.key !== SAVE_BACKUP_KEY && !switched) return false;
   otherTabReloading = true;
   if (deps.inMatch) clearMatchMarker(deps.kv);
   window.setTimeout(deps.reload, OTHER_TAB_RELOAD_MS);
+  return true;
+}
+
+/**
+ * This tab tried to write a player's keys after another tab switched player
+ * (the write was refused): reload now, the same way as above, dropping the
+ * match being played here (it was the other player's). Returns true when a
+ * reload was started.
+ */
+export function onStaleWrite(deps: OtherTabDeps): boolean {
+  if (otherTabReloading) return false;
+  otherTabReloading = true;
+  if (deps.inMatch) clearMatchMarker(deps.kv);
+  deps.reload();
   return true;
 }
 
@@ -93,17 +117,23 @@ export function resetKeepSafeForTests(): void {
   screenNow = "";
 }
 
+function reloadHeld(): void {
+  holdSplashForReload();
+  location.reload();
+}
+
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) =>
     onOtherTabStorage(e, {
       kv: defaultKV(),
       inMatch,
-      reload: () => {
-        holdSplashForReload();
-        location.reload();
-      },
+      stale: tabIsStale,
+      reload: reloadHeld,
     }),
   );
+  setStaleHandler(() => {
+    onStaleWrite({ kv: defaultKV(), inMatch, reload: reloadHeld });
+  });
 }
 
 on("matchStart", () => {

@@ -16,6 +16,19 @@
  *   one-time notices about this device, session flags and the pre-load
  *   backup itself.
  *
+ * Players (meta/players.ts, S61): siblings on one tablet each keep their
+ * own game. The player who is playing now keeps theirs in the keys below,
+ * as before, so every loader works as it did; the other players' games wait
+ * in one device key ('cr-clone-player-saves') and never go into a save
+ * code (a code carries only the player who made it). Progress keys are each
+ * player's own. A few device keys are too ("perPlayer"): still never in a
+ * save code, but each player keeps their own on this tablet (the Undo copy,
+ * the one-time notices about the child's own game). So are four fields of
+ * the settings blob: the name, the profile crest, the friend-game nickname
+ * and Left-handed (players.ts PLAYER_PREFS says why). Volumes, graphics,
+ * text size, colours and the other switches suit the tablet and stay one
+ * for everyone.
+ *
  * Two choices, written down so nobody has to guess:
  * - The edition ('cr-clone-arena-theme') travels with the save: a kid who
  *   moves to a new tablet keeps playing the edition they know. A save made
@@ -52,6 +65,11 @@ export interface SaveKeyDef {
   keepIfAbsent?: boolean;
   /** Lives in sessionStorage, not localStorage. */
   session?: boolean;
+  /**
+   * Device keys only: never in a save code, but each player on this tablet
+   * keeps their own (meta/players.ts moves it with the player).
+   */
+  perPlayer?: boolean;
   /** Who owns it and why it is in its class. */
   note: string;
 }
@@ -154,7 +172,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-settings",
     cls: D,
     shape: "json",
-    note: "settings (prefs.ts): volumes, graphics, text size, the Sparks hint, Card tips, Left-handed and Seasonal decorations switches, the Golden Age's Numbers choice (digits), the friend-game nickname id; the name and crest travel separately",
+    note: "settings (prefs.ts): volumes, the Music choice (Full, Rhythm only, Off) and Calm sound, graphics, text size, the Sparks hint, Card tips, Left-handed and Seasonal decorations switches, the Golden Age's Numbers choice (digits), the friend-game nickname id; the name and crest travel separately",
   },
   {
     key: "cr-clone-relay",
@@ -162,7 +180,13 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     shape: "text",
     note: "relay picked with ?relay= (relayUrl.ts): only the dev server opened on its own computer; every other page removes it; never in a save",
   },
-  { key: "cr-clone-replay", cls: D, shape: "json", note: "the last battle's replay tape (main.ts); large" },
+  {
+    key: "cr-clone-replay",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "the last trophy battle's replay tape (main.ts); a few KB: each player's own, so Watch your last trophy battle is never a sibling's",
+  },
   { key: "cr-clone-left-match", cls: D, shape: "json", note: "a ladder match left mid-battle on this device (leftMatch.ts)" },
   { key: "cr-clone-lobby-tab", cls: D, shape: "text", note: "an old lobby tab, cleared when the lobby opens (lobby.ts)" },
   { key: "cr-clone-coach-rotation", cls: D, shape: "number", note: "which coach tip shows next (coachTips.ts)" },
@@ -170,11 +194,18 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-battle-help",
     cls: D,
     shape: "json",
-    note: "enemy cards already shown as new and the once-ever King tip (match/foeHelp.ts): one-time notices about this device",
+    perPlayer: true,
+    note: "enemy cards already shown as new and the once-ever King tip (match/foeHelp.ts): one-time notices, each player meets them",
   },
   { key: "cr-clone-splash-hold", cls: D, shape: "text", session: true, note: "keep the splash over a reload (editionGate.ts)" },
   { key: "cr-clone-pulse-chest", cls: D, shape: "text", session: true, note: "a gift was just earned this session: Home points at the shelf (ui/screens/chests.ts)" },
-  { key: "cr-clone-save-backup", cls: D, shape: "json", note: "progress before the last save was loaded (saveCode.ts)" },
+  {
+    key: "cr-clone-save-backup",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "progress before the last save was loaded (saveCode.ts): each player's own, so an Undo only ever puts back that player's game",
+  },
   { key: "cr-clone-persist-asked", cls: D, shape: "text", note: "storage persistence asked for once (keepSafe.ts)" },
   { key: "cr-clone-home-tip-seen", cls: D, shape: "text", note: "iPhone/iPad 'Add to Home Screen' tip shown (keepSafe.ts)" },
   {
@@ -196,19 +227,67 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-gfx-note-seen", cls: D, shape: "text", note: "graphics note shown (auto graphics)" },
   { key: "cr-clone-offline-ready-seen", cls: D, shape: "text", note: "'ready to play offline' note shown (offline boot)" },
   // ---- Round 6: What's new and Welcome back (S37), this tablet only
-  { key: "cr-clone-news-seen", cls: D, shape: "text", note: "the newest What's new sheet shown on this tablet (ui/whatsNew.ts): a one-time notice about this device" },
+  {
+    key: "cr-clone-news-seen",
+    cls: D,
+    shape: "text",
+    perPlayer: true,
+    note: "the newest What's new sheet shown on this tablet (ui/whatsNew.ts): a one-time notice, each player who knew the game sees it once",
+  },
   {
     key: "cr-clone-last-played",
     cls: D,
     shape: "json",
-    note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save",
+    perPlayer: true,
+    note: "the last day Home was open on this tablet and the card names seen then, for Welcome back (meta/comeback.ts): measured on this tablet only, never in a save; each player's own gap",
   },
   // ---- Round 7: Ramadan and Eid (S50), this tablet only
   {
     key: "cr-clone-festive-seen",
     cls: D,
     shape: "text",
-    note: "the Ramadan and Eid greetings already shown on this tablet, the newest few (ui/festiveSheet.ts): one-time notices about this device",
+    perPlayer: true,
+    note: "the Ramadan and Eid greetings already shown on this tablet, the newest few (ui/festiveSheet.ts): one-time notices, each player is greeted once",
+  },
+  // ---- Round 8: players on one tablet (S61), this tablet only
+  {
+    key: "cr-clone-players",
+    cls: D,
+    shape: "json",
+    note: "who plays on this tablet: each player's crest, who is playing now, and a half-done switch (meta/players.ts); absent with one player",
+  },
+  {
+    key: "cr-clone-player-saves",
+    cls: D,
+    shape: "json",
+    note: "the games of the players not playing now (meta/players.ts): never in a save code, which carries only the player who made it",
+  },
+  {
+    key: "cr-clone-player-removed",
+    cls: D,
+    shape: "json",
+    note: "the last player removed, kept until the next removal so a grown-up can bring them back from the Grown-ups corner (meta/players.ts): this tablet only, never in a save code",
+  },
+  {
+    key: "cr-clone-player-picked",
+    cls: D,
+    shape: "text",
+    session: true,
+    note: "Who is playing? was answered in this session: a reload does not ask again (ui/screens/players.ts)",
+  },
+  // ---- Round 8: the Grown-ups corner (S51), this tablet only
+  {
+    key: "cr-clone-grown-ups",
+    cls: D,
+    shape: "json",
+    note: "the grown-ups' switches (app/grownUps.ts): friend games on or off, the friend's emotes hidden, the break reminder's minutes; a grown-up sets them for this tablet, never in a save",
+  },
+  {
+    key: "cr-clone-play-clock",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere; each player's own, so a child who just picked up the tablet is not told to rest for a sibling's play (the grown-ups' minutes in cr-clone-grown-ups are the tablet's)",
   },
 ];
 
@@ -235,6 +314,11 @@ export function isProgressKey(key: string): boolean {
 export const PROGRESS_KEYS: readonly string[] = SAVE_KEYS.filter((d) => d.cls === "progress" && !d.prefix).map(
   (d) => d.key,
 );
+
+/** Device keys each player keeps their own of (exact keys, registry order). */
+export const PER_PLAYER_DEVICE_KEYS: readonly string[] = SAVE_KEYS.filter(
+  (d) => d.cls === "device" && d.perPlayer && !d.prefix && !d.session,
+).map((d) => d.key);
 
 /** Progress prefixes (none today); keys under them are found by listing the store. */
 export const PROGRESS_PREFIXES: readonly string[] = SAVE_KEYS.filter((d) => d.cls === "progress" && d.prefix).map(

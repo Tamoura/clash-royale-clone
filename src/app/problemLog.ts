@@ -1,6 +1,6 @@
 /**
  * The local problem log: the last few things that went wrong on this
- * device, so a grown-up can copy them into a message (Settings > Help >
+ * device, so a grown-up can copy them into a message (Settings > Grown-ups corner >
  * Problem report). Nothing here ever leaves the device. There is no remote
  * crash reporting and no analytics, on purpose (privacy): the copy button
  * is the only way out, and a grown-up presses it.
@@ -12,7 +12,7 @@
  * back. Everything is cleaned and size-capped on the way in and again on
  * the way out of storage, so a broken stored value never breaks boot.
  */
-import { ARENA_THEME_KEY } from "../render3d/theme";
+import { ARENA_THEME_KEY } from "../meta/editionKey";
 import { BUILD_ID } from "./buildInfo";
 
 /** localStorage key (registered with the save package's key list). */
@@ -265,6 +265,8 @@ export interface ReportHeader {
   screen: string;
   quality: string;
   edition: string;
+  /** How many players this tablet has (S61, meta/players.ts): a count only, never who they are. */
+  players?: number;
   /** When the report was made (ms since the epoch). */
   now: number;
 }
@@ -285,6 +287,8 @@ export interface ReportWords {
   none: string;
   /** "3 problems, newest first. Kept on this device only." */
   count(n: number): string;
+  /** "Players on this tablet: 2" */
+  players?(n: number): string;
 }
 
 export const ENGLISH_WORDS: ReportWords = {
@@ -297,6 +301,7 @@ export const ENGLISH_WORDS: ReportWords = {
   made: "Made",
   none: "No problems so far!",
   count: (n) => `${n} ${n === 1 ? "problem" : "problems"}, newest first. Kept on this device only.`,
+  players: (n) => `Players on this tablet: ${n}`,
 };
 
 /** "battle event 'death'" -> "frame (battle event 'death')"; just the kind when where adds nothing. */
@@ -334,8 +339,11 @@ export function problemReport(list: readonly Problem[], h: ReportHeader, w: Repo
     `${w.graphics}: ${cleanText(h.quality, MAX_FIELD_CHARS)}`,
     `${w.edition}: ${cleanText(h.edition, MAX_FIELD_CHARS)}`,
     `${w.made}: ${utcStamp(h.now)}`,
-    "",
   ];
+  if (typeof h.players === "number" && Number.isInteger(h.players) && h.players > 0) {
+    lines.push((w.players ?? ENGLISH_WORDS.players!)(h.players));
+  }
+  lines.push("");
   if (list.length === 0) {
     lines.push(w.none);
     return lines.join("\n");

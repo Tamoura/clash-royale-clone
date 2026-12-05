@@ -5,8 +5,11 @@ import { spellLandDelay } from "../render3d/spellTiming";
 import { ARABIC } from "../render3d/theme";
 import { getPrefs, onPrefs, setPrefs, type Prefs } from "../ui/prefs";
 import {
+  CALM,
   FINAL_LAYER,
   HUSH_LEVEL,
+  KEEP_LEVEL,
+  RHYTHM_LIFT,
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
   MUSIC_START_SEC,
@@ -20,6 +23,7 @@ import {
   layersAt,
   lookaheadFor,
   stepSeconds,
+  styleParts,
   type CompiledTrack,
   type Cursor,
   type Edition,
@@ -30,6 +34,7 @@ import {
   type TrackId,
 } from "./music";
 import { PHASE_SOUNDS, type PhaseSoundId } from "./phaseSounds";
+import type { EmoteArt } from "../ui/emoteArt";
 
 export type { Intensity, MusicId } from "./music";
 
@@ -38,6 +43,15 @@ export type { Intensity, MusicId } from "./music";
  * 2 = overtime), in milliseconds per battle-track step.
  */
 export const MUSIC_STEP_MS: readonly number[] = TRACKS.battle.stepSec.map((s) => Math.round(s * 1000));
+
+/**
+ * The emotes' notes (S08): root, third, fifth and octave. Classic on C
+ * (C5 E5 G5 C6), the Golden Age on D (D5 F#5 A5 D6, as its other jingles).
+ */
+export const EMOTE_NOTES = {
+  classic: [523, 659, 784, 1047],
+  arabic: [587, 740, 880, 1175],
+} as const;
 
 /** Deploy thump frequency: pricier cards land deeper. */
 export function deployPitch(cost: number): number {
@@ -51,8 +65,11 @@ const MASTER_LEVEL = 0.5;
 const MUSIC_LEVEL = 0.5;
 const SFX_LEVEL = 1.25;
 
-/** Bus gains for a set of prefs; muted silences the master only. */
-export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): {
+/**
+ * Bus gains for a set of prefs; muted silences the master only. Calm sound
+ * (S59) plays the effects softer.
+ */
+export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted"> & { calmSound?: boolean }): {
   master: number;
   music: number;
   sfx: number;
@@ -60,8 +77,13 @@ export function busGains(p: Pick<Prefs, "master" | "music" | "sfx" | "muted">): 
   return {
     master: p.muted ? 0 : p.master * MASTER_LEVEL,
     music: p.music * MUSIC_LEVEL,
-    sfx: p.sfx * SFX_LEVEL,
+    sfx: p.sfx * SFX_LEVEL * (p.calmSound ? CALM.sfx : 1),
   };
+}
+
+/** The effects' low-pass for a set of prefs: open, or Calm sound's duller top (S59). */
+export function sfxCutoff(p: { calmSound?: boolean }): number {
+  return p.calmSound ? CALM.sfxCutoff : 20000;
 }
 
 /** The full-Sparks drip plays at most this often (ms). */
@@ -336,6 +358,8 @@ export class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  /** The effects' tone: open, or duller under Calm sound (S59). */
+  private sfxTone: BiquadFilterNode | null = null;
   private musicBus: GainNode | null = null;
   private duckGain: GainNode | null = null;
   /** Where one-shots go: the sfx bus, or the current event's panner. */
@@ -397,7 +421,11 @@ export class SoundEngine {
       this.master = ctx.createGain();
       this.master.connect(limiter);
       this.sfxBus = ctx.createGain();
-      this.sfxBus.connect(this.master);
+      this.sfxTone = ctx.createBiquadFilter();
+      this.sfxTone.type = "lowpass";
+      this.sfxTone.Q.value = 0.7;
+      this.sfxTone.frequency.value = sfxCutoff(getPrefs());
+      this.sfxBus.connect(this.sfxTone).connect(this.master);
       this.duckGain = ctx.createGain();
       this.duckGain.connect(this.master);
       this.musicBus = ctx.createGain();
@@ -507,6 +535,7 @@ export class SoundEngine {
     set(this.master.gain, g.master);
     set(this.musicBus.gain, g.music);
     set(this.sfxBus.gain, g.sfx);
+    if (this.sfxTone) set(this.sfxTone.frequency, sfxCutoff(p));
   }
 
   /** Hold the music 8 dB down (results, reveals) until duck(false). */
@@ -656,7 +685,9 @@ export class SoundEngine {
   }
 
   private playStep(deck: Deck, step: number, t: number): void {
-    if (this.muted) return; // keep time, spend no nodes
+    const prefs = getPrefs();
+    const parts = styleParts(prefs.musicStyle);
+    if (prefs.muted || !parts.drums) return; // muted or Music off: keep time, spend no nodes
     const ev = deck.track.steps[step];
     const def = deck.track.def;
     const sec = stepSeconds(def, this.intensity);
@@ -665,34 +696,45 @@ export class SoundEngine {
     const hz = (n: Note): number => def.rootHz * Math.pow(2, n.semis / 12);
     const out = deck.gain;
     const bassLen = (n: Note): number => n.len * sec * (def.bassGate ?? 0.9);
+    // Rhythm only lifts the drums to keep the music about as loud (RHYTHM_LIFT);
+    // Calm sound plays them softer, the downbeat no harder, overtime no busier.
+    const calm = prefs.calmSound;
+    const drumLevel = (parts.tune ? 1 : RHYTHM_LIFT[def.id]) * (calm ? CALM.drums : 1);
     if (this.hushOn && def.id === "battle") {
+      if (!parts.tune) return; // the hushed bed is the drone: Rhythm only waits in silence
       const q = hushedLayers(def);
       if (ev.bass && q.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass * HUSH_LEVEL, out);
       if (ev.pad && q.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad * HUSH_LEVEL, out);
       return;
     }
-    if (ev.lead) this.voice(voices.lead, hz(ev.lead), t, ev.lead.len * sec, LAYER.lead, out);
-    if (ev.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass, out);
-    if (ev.arp && layers.arp) this.voice(voices.arp, hz(ev.arp), t, ev.arp.len * sec * 0.8, LAYER.arp, out);
-    if (ev.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad, out);
+    if (parts.tune) {
+      if (ev.lead) this.voice(voices.lead, hz(ev.lead), t, ev.lead.len * sec, LAYER.lead, out);
+      if (ev.bass) this.voice(voices.bass, hz(ev.bass), t, bassLen(ev.bass), LAYER.bass, out);
+      if (ev.arp && layers.arp) this.voice(voices.arp, hz(ev.arp), t, ev.arp.len * sec * 0.8, LAYER.arp, out);
+      if (ev.pad) for (const n of ev.pad) this.voice("pad", hz(n), t, n.len * sec, LAYER.pad, out);
+      if (this.finalOn) {
+        const n = finalLayerNote(def, this.edition, step);
+        if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
+      }
+    }
     if (ev.hat && layers.hats) {
-      if (ev.hat !== "+") this.hat(t, 1, out);
-      if (ev.hat !== "x") this.hat(t + sec / 2, 0.7, out);
+      if (ev.hat !== "+") this.hat(t, drumLevel, out);
+      if (ev.hat !== "x") this.hat(t + sec / 2, 0.7 * drumLevel, out);
     }
-    if (this.finalOn) {
-      const n = finalLayerNote(def, this.edition, step);
-      if (n) this.voice(FINAL_LAYER.voice[this.edition], hz(n), t, n.len * sec, FINAL_LAYER.level, out);
-    }
+    // Rhythm only: the soft time-keeper on the beats (the menu; never with the tune).
+    if (ev.keep && !parts.tune) this.keeper(t, ev.keep * KEEP_LEVEL * drumLevel, out);
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
     };
     if (def.id === "menu") {
-      kit(ev.drum, layers.drums, KIT.menu);
+      kit(ev.drum, layers.drums, KIT.menu * drumLevel);
     } else {
-      const a = strokeAccent(step);
-      kit(ev.drum, layers.drums, KIT.groove[this.intensity], a);
-      kit(ev.answer, layers.answers, KIT.answers, a);
-      kit(ev.roll, layers.rolls, KIT.rolls, a);
+      const accent = strokeAccent(step);
+      const a = calm ? { ...accent, slap: 1 } : accent;
+      const groove = KIT.groove[calm ? Math.min(this.intensity, 1) : this.intensity];
+      kit(ev.drum, layers.drums, groove * drumLevel, a);
+      kit(ev.answer, layers.answers, KIT.answers * drumLevel, a);
+      kit(ev.roll, layers.rolls && !calm, KIT.rolls * drumLevel, a);
     }
   }
 
@@ -765,6 +807,23 @@ export class SoundEngine {
   }
 
   /**
+   * Rhythm only's time-keeper: the Classic menu's shaker, the Golden Age's
+   * riq jingles, each with a soft 12 ms rise, so a steady pulse fills the
+   * gaps between the drum's strokes without sharp peaks.
+   */
+  private keeper(t: number, level: number, out: AudioNode): void {
+    const arabic = this.edition === "arabic";
+    this.noiseAt(t, arabic ? 0.08 : 0.07, {
+      vol: LAYER.hat * level,
+      type: "bandpass",
+      freq: arabic ? 8500 : 5200,
+      q: arabic ? 2.5 : 1.1,
+      attack: 0.012,
+      out,
+    });
+  }
+
+  /**
    * One drum stroke (see the drum letters in music.ts). `sec` is the step's
    * length, which a roll fills; `a.tune` scales the skins' pitch and
    * `a.slap` the stick's slap (see strokeAccent). Each stroke is 2-5 nodes
@@ -786,6 +845,14 @@ export class SoundEngine {
       case "T": // tak: crisp rim slap
         this.noiseAt(t, 0.06, { vol: v * 0.55, type: "bandpass", freq: 2600, q: 2.2, out });
         this.toneAt(t, 720, 0.035, { type: "triangle", vol: v * 0.2, out });
+        break;
+      // ---- The Classic menu's hand drum (S59)
+      case "K": // a low, round hand stroke on a frame drum: soft, no stick
+        skin(150, 104, 0.32, v * 0.85, 0.3);
+        this.noiseAt(t, 0.04, { vol: v * 0.2, type: "lowpass", freq: 450, out, brown: true });
+        break;
+      case "P": // a light shaker tap
+        this.noiseAt(t, 0.07, { vol: v * 0.32, type: "bandpass", freq: 5200, q: 1.1, attack: 0.012, out });
         break;
       // ---- Classic war drums
       case "B": // big war drum: a deep skin and the slap of the stick
@@ -1420,7 +1487,8 @@ export class SoundEngine {
   /** A crowd: several bands of noise, swelling and flickering like voices. */
   private crowd(cheer: boolean): void {
     const ctx = this.ensure();
-    if (!ctx || this.sfxOff()) return;
+    // Calm sound (S59): never a crowd roar, cheer or groan.
+    if (!ctx || this.sfxOff() || getPrefs().calmSound) return;
     const t = ctx.currentTime;
     const bands = cheer ? [900, 1500, 2400] : [380, 600];
     bands.forEach((f, i) => {
@@ -1583,9 +1651,70 @@ export class SoundEngine {
     this.tone(660, 0.1, { type: "sine", slideTo: 330, vol: 0.06, delay: 0.06 });
   }
 
-  /** Bubbly pop for emotes. */
-  emotePop(): void {
-    this.tone(700, 0.1, { type: "sine", slideTo: 1200, vol: 0.18 });
+  /**
+   * An emote's own tiny sound (S08), soft and short (under half a second),
+   * sine and triangle with a breath of noise, in the edition's notes (the
+   * Golden Age's on D, Classic's on C). With no picture named: the old
+   * bubbly pop. The send gap (net/session.ts EMOTE_GAP_MS) already keeps
+   * them apart online.
+   */
+  emotePop(art?: EmoteArt): void {
+    const arabic = this.edition === "arabic";
+    const [n1, n3, n5, n8] = arabic ? EMOTE_NOTES.arabic : EMOTE_NOTES.classic;
+    const soft = (f: number, sec: number, vol: number, delay = 0, type: OscillatorType = "triangle", slideTo?: number): void =>
+      this.tone(f, sec, { type, vol, delay, slideTo, attack: 0.012 });
+    switch (art) {
+      case "wave": // "hi, hi": two little rising blips
+        soft(n3, 0.08, 0.11, 0, "sine", n5);
+        soft(n5, 0.12, 0.1, 0.11, "sine", n8);
+        break;
+      case "thumbs": // a warm tok, then a bright note
+        soft(n1, 0.06, 0.09);
+        soft(n5, 0.16, 0.085, 0.07);
+        break;
+      case "wow": // three twinkles going up, and a shimmer
+        [n5, n8, n8 * 1.25].forEach((f, i) => soft(f * 1.5, 0.08, 0.055, i * 0.06));
+        this.noise(0.25, { vol: 0.022, type: "highpass", filterFreq: 6500, delay: 0.04, attack: 0.05 });
+        break;
+      case "heart": // a soft, warm "aww" of two notes
+        soft(n1, 0.2, 0.09, 0, "sine");
+        soft(n3, 0.26, 0.09, 0.16, "sine");
+        break;
+      case "cheer": // a flag's flutter and a little "ta-da" (with riq jingles in the Golden Age)
+        this.noise(0.16, { vol: 0.03, type: "bandpass", filterFreq: 1200, sweepTo: 2200, q: 1.2 });
+        soft(n5, 0.06, 0.075, 0.05);
+        soft(n8, 0.22, 0.075, 0.14);
+        if (arabic) this.noise(0.12, { vol: 0.02, type: "bandpass", filterFreq: 8500, q: 2.5, delay: 0.14 });
+        break;
+      case "crown": // a small bell
+        soft(n8, 0.32, 0.08);
+        soft(n8 * 2, 0.22, 0.03, 0.005, "sine");
+        break;
+      case "clap": // two soft claps
+        for (const d of [0, 0.13]) {
+          this.noise(0.03, { vol: 0.08, type: "bandpass", filterFreq: 1400, q: 0.9, delay: d });
+          this.noise(0.05, { vol: 0.055, type: "bandpass", filterFreq: 1900, q: 1.1, delay: d + 0.012 });
+        }
+        break;
+      case "kite": // a breeze lifting it up
+        this.noise(0.3, { vol: 0.04, type: "bandpass", filterFreq: 500, sweepTo: 2400, q: 1.2, attack: 0.08 });
+        soft(n3, 0.22, 0.06, 0.06, "sine", n5);
+        break;
+      case "rosette": // one round "ding"
+        soft(n8, 0.36, 0.08);
+        soft(n5 * 2, 0.24, 0.03, 0.02, "sine");
+        break;
+      case "sun": // a warm note rising, then a bright one
+        soft(n1, 0.28, 0.08, 0, "sine", n5);
+        soft(n8, 0.24, 0.05, 0.14);
+        break;
+      case "handshake": // pat, pat
+        soft(n1 * 0.75, 0.05, 0.1);
+        soft(n1, 0.06, 0.1, 0.1);
+        break;
+      default:
+        this.tone(700, 0.1, { type: "sine", slideTo: 1200, vol: 0.18 });
+    }
   }
 
   // ---- UI and reward one-shots (called by screens with optional chaining) ----

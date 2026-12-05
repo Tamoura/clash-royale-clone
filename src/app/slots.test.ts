@@ -73,6 +73,20 @@ describe("result extras", () => {
     expect(seen).toEqual([summary]);
   });
 
+  it("puts a line asked to come first before the others, still asking every provider in order", () => {
+    const asked: string[] = [];
+    const offs = [
+      slots.registerResultExtra(() => (asked.push("tip"), fakeEl("tip"))),
+      slots.registerResultExtra(() => (asked.push("break"), fakeEl("break")), { first: true }),
+      slots.registerResultExtra(() => (asked.push("road"), fakeEl("road"))),
+    ];
+    const out = slots.resultExtras(summary);
+    expect(out.map((e) => (e as unknown as { name: string }).name)).toEqual(["break", "tip", "road"]);
+    expect(asked).toEqual(["tip", "break", "road"]);
+    for (const off of offs) off();
+    expect(slots.resultExtras(summary)).toEqual([]);
+  });
+
   it("is empty by default and after unregistering", () => {
     expect(slots.resultExtras(summary)).toEqual([]);
     const off = slots.registerResultExtra(() => fakeEl("x"));

@@ -2,34 +2,35 @@
  * The battle emotes: a friendly set, and the bot's manners.
  *
  * EMOTES is the wire table: the index is the emote id online frames carry
- * (0..7, see net/lockstep.ts). Clients from before this set know only
- * 0..3 and drop anything else (match/online.ts showOnlineEmote skips an
- * index with no glyph), so the new emotes live on 4..7 and need no
- * protocol bump. The laughing (0) and angry (3) faces are retired: their
- * slots are empty, so a new client shows nothing when an old one sends
- * them. Crying (1) stays in the table so an old friend's emote still
- * shows, but it is not offered any more.
+ * (0..7, see net/lockstep.ts and net/validate.ts EMOTE_COUNT, which every
+ * build since the friend games shipped accepts). An older build closes the
+ * friend match on an id of 8 or more, so the set stays on these eight ids
+ * and needs no protocol bump. An id a build has no picture for shows
+ * nothing (match/online.ts emoteGlyphFor), so the newest, cheer (7), is
+ * simply not shown to a friend on an older build: nothing breaks.
  *
- * The bubble draws the glyph on the inked, off-white canvas bubble
- * (render3d/scene/fx/pool.ts paintBubble), like the Crown Pass emotes.
- * The glyphs are written as \u escapes, as meta/pass.ts writes its own:
- * emotes are emoji on purpose (the noEmoji ratchet exempts the emote
- * list), so they stay out of that ratchet's count for UI chrome.
+ * Each entry names a picture drawn in the game's own inked style
+ * (ui/emoteArt.ts), the same on every tablet; the bubble paints it
+ * (render3d/scene/fx/pool.ts) and the tray shows it as SVG. No emoji.
+ * The laughing (0), crying (1) and angry (3) faces are retired: their
+ * slots are empty, so this build shows nothing when an old one sends them.
  */
+import type { EmoteArt } from "./emoteArt";
 
-/** Wire id -> glyph ("" = retired: never shown). 7 is free for later. */
-export const EMOTES: readonly string[] = [
+/** Wire id -> picture ("" = retired: never shown). */
+export const EMOTES: readonly (EmoteArt | "")[] = [
   "", // 0: laughing face, retired
-  "\u{1F62D}", // 1: crying face (shown when an old client sends it; not offered)
-  "\u{1F44D}", // 2: thumbs up
+  "", // 1: crying face, retired
+  "thumbs", // 2: thumbs up
   "", // 3: angry face, retired
-  "\u{1F44B}", // 4: waving hand (hello, good game)
-  "\u{1F62E}", // 5: open-mouth face (wow)
-  "\u{2764}\u{FE0F}", // 6: red heart
+  "wave", // 4: a waving hand (hello, good game)
+  "wow", // 5: a sparkle burst (wow)
+  "heart", // 6: a heart
+  "cheer", // 7: a banner held high (older builds show nothing)
 ];
 
-/** Wire ids of the retired faces (laughing, angry). */
-export const RETIRED_EMOTES: readonly number[] = [0, 3];
+/** Wire ids of the retired faces (laughing, crying, angry). */
+export const RETIRED_EMOTES: readonly number[] = [0, 1, 3];
 
 /** Named wire ids. */
 export const EMOTE_ID = {
@@ -37,6 +38,7 @@ export const EMOTE_ID = {
   hello: 4,
   wow: 5,
   heart: 6,
+  cheer: 7,
 } as const;
 
 export interface PickerEmote {
@@ -46,16 +48,17 @@ export interface PickerEmote {
   label: [string, string];
 }
 
-/** The picker, in tray order: four friendly emotes. */
+/** The picker, in tray order: five friendly emotes. */
 export const EMOTE_PICKER: readonly PickerEmote[] = [
   { id: EMOTE_ID.hello, label: ["Hello!", "مرحبًا!"] },
   { id: EMOTE_ID.thumbsUp, label: ["Nice!", "أحسنت!"] },
   { id: EMOTE_ID.wow, label: ["Wow!", "واو!"] },
   { id: EMOTE_ID.heart, label: ["Love it!", "أعجبني!"] },
+  { id: EMOTE_ID.cheer, label: ["Let's go!", "هيّا!"] },
 ];
 
-/** The glyph for a wire id, or null when it is retired or unknown. */
-export function emoteGlyph(id: number): string | null {
+/** The picture for a wire id, or null when it is retired or unknown. */
+export function emoteArtFor(id: number): EmoteArt | null {
   return Number.isInteger(id) ? EMOTES[id] || null : null;
 }
 
@@ -76,6 +79,7 @@ export type BotMoment =
  * says wow when the kid takes its tower, gives a thumbs up when the kid
  * wins and waves a friendly 'good game' at the end otherwise. One emote
  * per moment: the tower that ends the match gets only the end's emote.
+ * It never raises the cheer banner (that could read as cheering its own win).
  */
 export function botReaction(m: BotMoment): number | null {
   if (m.type === "crown") return m.byKid && !m.matchOver ? EMOTE_ID.wow : null;

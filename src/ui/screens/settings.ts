@@ -1,9 +1,12 @@
 /**
  * Settings sheet: sound, haptics, motion, graphics, team colours, text
  * size, the Golden Age's Numbers (١٢٣ or 123) and Seasonal decorations,
- * edition, backup and move, tutorial and credits. Every control writes through
- * setPrefs (key 'cr-clone-settings'), so the change is saved at once and
- * subscribers (audio, renderer, CSS --text-scale) apply it live.
+ * edition, backup (copy the code, save a file), the tutorial, the
+ * Grown-ups corner and credits. Every control writes through setPrefs (key
+ * 'cr-clone-settings'), so the change is saved at once and subscribers
+ * (audio, renderer, CSS --text-scale) apply it live. Loading a save, its
+ * Undo, the Problem report and the grown-ups' switches sit in the Grown-ups
+ * corner, behind the grown-up gate (S51, screens/grownUps.ts).
  * Every control is at least 44px tall.
  */
 import { STUDIO_NAME, STUDIO_NAME_AR } from "../../app/brand";
@@ -17,6 +20,7 @@ import {
   onPrefs,
   setPrefs,
   type DigitChoice,
+  type MusicStyle,
   type Prefs,
   type QualityPref,
   type ReduceMotion,
@@ -26,7 +30,7 @@ import {
 import { levelName, liveQuality } from "../../render3d/quality";
 import { ARABIC } from "../../render3d/theme";
 import { EDITION_COPY, editionArt, switchEdition } from "./editionGate";
-import { problemReportRow } from "./problemReport";
+import { grownUpsGroup } from "./grownUps";
 import { ask, openSheet } from "./frame";
 import { backupGroup } from "./saveSheet";
 
@@ -93,7 +97,7 @@ function volumeRow(ic: IconName, label: string, key: "master" | "music" | "sfx")
 }
 
 /** The settings an on/off switch can hold. */
-type SwitchPref = "muted" | "haptics" | "sparksHint" | "cardTips" | "leftHanded" | "seasonal";
+type SwitchPref = "muted" | "calmSound" | "haptics" | "sparksHint" | "cardTips" | "leftHanded" | "seasonal";
 
 /**
  * An on/off switch row (role=switch) bound to a boolean pref. `how`, when
@@ -189,6 +193,26 @@ export function numbersRow(): HTMLElement {
   return row;
 }
 
+/**
+ * The Music choice (S59), in both editions: the full music, its drum parts
+ * only, or none. Sound effects stay on whatever is picked; the volume
+ * sliders and Mute everything work as before.
+ */
+export function musicOptions(): { value: MusicStyle; label: string; blurb: string }[] {
+  return [
+    { value: "full", label: tr("Full", "كاملة"), blurb: tr("The tune and its drums", "اللحن مع الطبول") },
+    { value: "rhythm", label: tr("Rhythm only", "الإيقاع فقط"), blurb: tr("Just the drums, no tune", "الطبول وحدها بلا لحن") },
+    { value: "off", label: tr("Off", "إيقاف"), blurb: tr("No music. Sound effects stay on.", "بلا موسيقى. تبقى المؤثرات.") },
+  ];
+}
+
+/** The Music row: Full, Rhythm only or Off. */
+export function musicRow(): HTMLElement {
+  const row = segRow<MusicStyle>("drum", tr("Music", "نوع الموسيقى"), musicOptions(), getPrefs().musicStyle, (v) => setPrefs({ musicStyle: v }));
+  row.dataset.pref = "musicStyle";
+  return row;
+}
+
 /** Two team discs previewing the chosen palette. */
 function paletteSwatch(p: TeamPalette): string {
   const [a, b] = p === "cb" ? ["var(--team-player-cb)", "var(--team-enemy-cb)"] : ["var(--team-player)", "var(--team-enemy)"];
@@ -275,8 +299,16 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   const sound = group(tr("Sound", "الصوت"));
   sound.append(
     volumeRow("sound", tr("Master volume", "الصوت العام"), "master"),
-    volumeRow("music", tr("Music", "الموسيقى"), "music"),
+    volumeRow("music", tr("Music volume", "الموسيقى"), "music"),
     volumeRow("sfx", tr("Effects", "المؤثرات"), "sfx"),
+    musicRow(),
+    // Calm sound (S59, off by default): for bedtime and younger children.
+    switchRow(
+      "cloud",
+      tr("Calm sound", "صوت هادئ"),
+      "calmSound",
+      tr("Softer sounds, gentle drums, no crowd cheers.", "أصوات أنعم وطبول هادئة بلا هتاف."),
+    ),
     switchRow("mute", tr("Mute everything", "كتم كل الأصوات"), "muted"),
   );
   root.appendChild(sound);
@@ -398,8 +430,10 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   // ---- Help
   const help = group(tr("Help", "المساعدة"));
   help.appendChild(tutorialRow(opts, close));
-  help.appendChild(problemReportRow(close));
   root.appendChild(help);
+
+  // ---- Grown-ups (S51): Settings closes, the gate opens; closed unpassed, Settings comes back.
+  root.appendChild(grownUpsGroup(() => close?.(), () => void openSettings(opts)));
 
   root.appendChild(creditsGroup());
   return root;

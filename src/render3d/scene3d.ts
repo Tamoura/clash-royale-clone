@@ -79,6 +79,7 @@ import {
 } from "./scene/views/troops";
 import {
   buildTowerMesh,
+  gatedCrewProvider,
   isTowerView,
   setTowerCrewProvider,
   towerBarBoxes,
@@ -97,6 +98,7 @@ import { towerCrewProvider as castCrewProvider } from "./cast/crew";
 import { DeployOverlay, type LaneCallout, type RefuseReason, type ZoneParts } from "./scene/deployOverlay";
 import { zoneModeFor } from "./deployZone";
 import { getPrefs, reducedMotion } from "../ui/prefs";
+import type { EmoteArt } from "../ui/emoteArt";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
 import { barKeepOuts } from "./scene/views/barKeepOut";
@@ -118,14 +120,10 @@ export type CanvasRect = Pick<DOMRectReadOnly, "left" | "top" | "width" | "heigh
  * on the first sync after the battle latched its roster, so `make` asks
  * castActiveForBattle(): a battle that started on the procedural roster
  * keeps the hand-built crews too, even if the pack lands a moment later
- * (no mixing). Each battle rebuilds its towers.
+ * (no mixing). Each battle rebuilds its towers. The gate hands `make` all
+ * its arguments, your wardrobe outfit included.
  */
-const castTowerCrews: TowerCrewProvider = {
-  ...castCrewProvider,
-  make(kind, side, edition) {
-    return castActiveForBattle() ? castCrewProvider.make(kind, side, edition) : null;
-  },
-};
+const castTowerCrews: TowerCrewProvider = gatedCrewProvider(castCrewProvider, castActiveForBattle);
 
 /** Readable spell telegraph colours. */
 const SPELL_TINT: Partial<Record<CardId, number>> = {
@@ -691,9 +689,9 @@ export class Battle3D {
     this.effects.push({ obj, ttl, ttl0: ttl, delay, update });
   }
 
-  /** An emote bubble floating above a side's king tower. */
-  showEmote(side: Side, emoji: string): void {
-    emote(this, side, emoji);
+  /** An emote bubble floating above a side's king tower: its drawn picture (ui/emoteArt.ts). */
+  showEmote(side: Side, art: EmoteArt): void {
+    emote(this, side, art);
   }
 
   /**

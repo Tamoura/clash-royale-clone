@@ -106,6 +106,8 @@ export interface SegmentOption<T> {
   icon?: IconName;
   /** One line shown under the group while this option is selected. */
   blurb?: string;
+  /** What a screen reader says, when the label is a short form ("20 min" read as "20 minutes"). */
+  ariaLabel?: string;
 }
 
 export interface SegmentedOpts<T> {
@@ -131,6 +133,7 @@ export function segmented<T>(o: SegmentedOpts<T>): HTMLDivElement & { setValue(v
     b.setAttribute("role", "radio");
     if (opt.icon) b.insertAdjacentHTML("beforeend", icon(opt.icon));
     b.appendChild(el("span", "", opt.label));
+    if (opt.ariaLabel) b.setAttribute("aria-label", opt.ariaLabel);
     b.addEventListener("click", () => select(opt.value, true));
     group.appendChild(b);
     return b;
@@ -381,25 +384,62 @@ function placeToasts(host: HTMLElement): void {
   host.style.bottom = `calc(${toastBottom(window.innerHeight, bars)}px + env(safe-area-inset-bottom, 0px))`;
 }
 
+/** Holds on new toasts (holdToasts) and the toasts waiting for them to end. */
+let toastHolds = 0;
+const heldToasts: { t: HTMLElement; ms: number }[] = [];
+
 /**
- * A short message that fades out after 2.4s (or `ms`, for a longer line a
- * young reader needs time for). Toasts stack near the bottom, above the tab
- * bar, so they never cover a screen's title or the wallet; with a sheet or
- * dialog open they sit just above its panel instead, clear of its buttons.
+ * Hold every new toast until the returned release runs (once; a second
+ * call does nothing). Home's sheets (What's new, Welcome back, the Ramadan
+ * and Eid greetings) hold them: the messages a start-up brings ("Ready to
+ * play offline!", the new season, "Save loaded!") would otherwise sit over
+ * the sheet's foot and its Got it button. When the last hold ends, the
+ * waiting toasts show, in order, each for its whole time.
  */
-export function toast(text: string, tone: Tone = "neutral", ms = TOAST_MS): HTMLElement {
+export function holdToasts(): () => void {
+  toastHolds++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    toastHolds = Math.max(0, toastHolds - 1);
+    if (toastHolds > 0) return;
+    for (const { t, ms } of heldToasts.splice(0)) showToast(t, ms);
+  };
+}
+
+/** How many toasts wait for a hold to end (tests and the boot's own checks). */
+export function toastsWaiting(): number {
+  return heldToasts.length;
+}
+
+function showToast(t: HTMLElement, ms: number): void {
   if (!toastHost || !toastHost.isConnected) {
     toastHost = el("div", "ui-toast-host");
     toastHost.setAttribute("role", "status");
     toastHost.setAttribute("aria-live", "polite");
     document.body.appendChild(toastHost);
   }
-  const t = el("div", `ui-toast ui-toast--${tone}`, text);
   toastHost.appendChild(t);
   // Placed once the new toast is in the stack, so its height counts.
   placeToasts(toastHost);
   setTimeout(() => t.classList.add("is-leaving"), ms);
   setTimeout(() => t.remove(), ms + 400);
+}
+
+/**
+ * A short message that fades out after 2.4s (or `ms`, for a longer line a
+ * young reader needs time for). Toasts stack near the bottom, above the tab
+ * bar, so they never cover a screen's title or the wallet; with a sheet or
+ * dialog open they sit just above its panel instead, clear of its buttons.
+ * While Home's sheet is up (holdToasts) a toast waits and shows when it
+ * closes; the element is returned at once either way.
+ */
+export function toast(text: string, tone: Tone = "neutral", ms = TOAST_MS, opts: { now?: boolean } = {}): HTMLElement {
+  const t = el("div", `ui-toast ui-toast--${tone}`, text);
+  // `now`: the answer to the child's own tap (Link copied) never waits for a hold.
+  if (toastHolds > 0 && !opts.now) heldToasts.push({ t, ms });
+  else showToast(t, ms);
   return t;
 }
 

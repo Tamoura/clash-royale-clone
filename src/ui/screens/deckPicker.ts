@@ -15,13 +15,18 @@
  * drop it.
  *
  * Deck codes (meta/deckCode.ts): Share shows the deck's code with a Copy
- * button; Enter code reads one, flags the cards the player hasn't found
- * and loads the rest into the current slot.
+ * button and a QR code of a deck link (S21, meta/deckLink.ts) for the other
+ * tablet's camera; Enter code reads one, flags the cards the player hasn't
+ * found and loads the rest into the current slot. A deck link opened on
+ * this tablet shows the deck first and asks before using it
+ * (openDeckLinkSheet, wired in ui/deckLinkWire.ts): it never replaces a
+ * deck by itself.
  */
 import type { AppCtx, DeckPickerOpts } from "../../app/ctx";
 import { DECK, getCard, type CardId } from "../../game/cards";
 import { canPutInDeck } from "../../meta/collection";
 import { encodeDeck, lockedCards, parseDeckCode, type DeckCodeError } from "../../meta/deckCode";
+import { deckLinkFor } from "../../meta/deckLink";
 import {
   SLOT_COUNT,
   SLOT_NAME_MAX,
@@ -40,6 +45,7 @@ import { button, toast } from "../components";
 import { codeDigits, fmtNum, sparksAr, sparksEn } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
+import { qrSvg } from "../qr";
 import { rarityPips } from "../rarityPips";
 import { setupChipRow } from "./battleSetup";
 import { cardSilhouette } from "./collection";
@@ -243,7 +249,7 @@ export function codeErrorText(tr: AppCtx["tr"], error: DeckCodeError, detail?: s
         "بطلك فريد من نوعه، فلا يمكن مشاركته. استبدله لتحصل على رمز.",
       );
     default:
-      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع تشكيلة حقيقية. اطلب الرمز مرة أخرى.");
+      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع تشكيلة صحيحة. اطلب الرمز مرة أخرى.");
   }
 }
 
@@ -396,7 +402,7 @@ function miniDeck(ctx: AppCtx, cards: readonly CardId[], owned?: Set<CardId>): H
 }
 
 /** The code for this deck, big and copyable. */
-function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): void {
+export function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): void {
   const { tr } = ctx;
   const title = tr(`Share ${name}`, `شارك ${name}`);
   const content = document.createElement("div");
@@ -426,6 +432,21 @@ function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): voi
     "اقرأه بصوت عالٍ أو أرسله لصديق. يضغط صديقك أدخل رمزًا في محرر التشكيلة.",
   );
   content.appendChild(hint);
+  // The same deck as a QR code (S21): a link to this game with the deck in it,
+  // for the other tablet's own camera. That tablet shows the deck and asks first.
+  const qr = qrSvg(deckLink(res.code), { label: tr("QR code of this deck", "رمز QR لهذه التشكيلة"), className: "dq-qr__svg" });
+  if (qr) {
+    const fig = document.createElement("figure");
+    fig.className = "dq-qr";
+    const art = document.createElement("div");
+    art.className = "dq-qr__art";
+    art.innerHTML = qr;
+    const note = document.createElement("figcaption");
+    note.className = "dq-qr__note";
+    note.textContent = tr("Or your friend points their camera here.", "أو يوجّه صديقك كاميرا جهازه إلى هنا.");
+    fig.append(art, note);
+    content.appendChild(fig);
+  }
   const copy = button({
     variant: "cta",
     size: "lg",
@@ -452,6 +473,67 @@ function openShareSheet(ctx: AppCtx, deck: readonly CardId[], name: string): voi
   copy.classList.add("dq-wide");
   content.appendChild(copy);
   openSheet({ title, content, className: "dq-share" });
+}
+
+/** This game's link that opens with the deck code `code` (meta/deckLink.ts). */
+export function deckLink(code: string): string {
+  return deckLinkFor(code, location.origin, import.meta.env.BASE_URL ?? "/");
+}
+
+/**
+ * A friend's deck from a deck link (S21): the eight cards (the ones not
+ * found yet locked), and a question. "Use in Deck 1" opens the deck editor
+ * with the deck loaded into the active slot, exactly as Enter code does;
+ * "Not now" (or closing the sheet) changes nothing. Never silent.
+ */
+export function openDeckLinkSheet(ctx: AppCtx, cards: readonly CardId[]): { el: HTMLElement; close: () => void } {
+  const { tr } = ctx;
+  const owned = ownedSet(ctx.meta.profile.owned);
+  const slots = readSlots(ctx);
+  const target = slotName(ctx, slots, slots.active);
+  const content = document.createElement("div");
+  content.className = "dq-sheet dq-link";
+  content.appendChild(miniDeck(ctx, cards, owned));
+  const msg = document.createElement("p");
+  const locked = lockedCards(cards, owned);
+  msg.className = `dq-msg ${locked.length ? "is-warn" : "is-ok"}`;
+  msg.textContent = locked.length
+    ? codeLockedText(tr, locked.map(cardDisplayName))
+    : tr("A real deck! You have every card in it.", "تشكيلة كاملة! لديك كل بطاقاتها.");
+  const ask = document.createElement("p");
+  ask.className = "v2-hint dq-hint";
+  ask.textContent = tr(`Use it in ${target}? Its cards change to these.`, `هل تستخدمها في ${target}؟ ستتغيّر بطاقاتها إلى هذه.`);
+  const actions = document.createElement("div");
+  actions.className = "dq-link__actions";
+  let chosen = false;
+  const use = button({
+    variant: "cta",
+    size: "lg",
+    icon: "check",
+    label: tr(`Use in ${target}`, `استخدمها في ${target}`),
+    onClick: () => {
+      if (chosen) return;
+      chosen = true;
+      sfx(ctx, "uiTap");
+      s.close();
+      ctx.openDeckPicker({ mode: "deck", load: [...cards] });
+    },
+  });
+  const notNow = button({
+    variant: "secondary",
+    size: "lg",
+    label: tr("Not now", "ليس الآن"),
+    onClick: () => {
+      chosen = true;
+      s.close();
+    },
+  });
+  use.classList.add("dq-link__use");
+  notNow.classList.add("dq-link__no");
+  actions.append(use, notNow);
+  content.append(msg, ask, actions);
+  const s = openSheet({ title: tr("A friend's deck", "تشكيلة من صديق"), content, className: "dq-link-sheet" });
+  return s;
 }
 
 /**
@@ -548,7 +630,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
     preview.appendChild(miniDeck(ctx, r.cards, owned));
     const locked = lockedCards(r.cards, owned);
     if (locked.length === 0) {
-      msg.textContent = tr("A real deck! You have every card in it.", "تشكيلة حقيقية! لديك كل بطاقاتها.");
+      msg.textContent = tr("A real deck! You have every card in it.", "تشكيلة كاملة! لديك كل بطاقاتها.");
       msg.classList.add("is-ok");
     } else {
       msg.textContent = codeLockedText(tr, locked.map(cardDisplayName));
@@ -1021,4 +1103,6 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
   document.addEventListener("keydown", onKey, { signal: keys.signal });
   drawSwitcher();
   sync();
+  // A deck link the child said yes to (S21): loaded as Enter code loads one.
+  if (opts.load) useCode([...opts.load]);
 }

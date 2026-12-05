@@ -2228,6 +2228,24 @@
   bottom: auto;
   left: calc(100% + var(--tray-gap));
 }
+/* With Crown Pass emotes won the tray holds up to eleven (round 8), and one
+   row ran off the screen's edge. From six it wraps into rows no wider than
+   the cards and the King beside it, hanging where the five do and reaching
+   down to the cards' bottom edge. When its rows need more height than that,
+   it grows upward over the board's edge for the moment a picture is picked,
+   never off the screen. The five alone keep the row above. */
+:root:not([data-layout="wide"]) .hud-v2 .emote-tray:has(> :nth-child(6)) {
+  top: auto;
+  bottom: calc(100% - 23px - var(--ch));
+  box-sizing: border-box;
+  min-height: calc(25px + var(--ch));
+  width: max-content;
+  max-width: calc(4 * var(--cw) + 4 * var(--tray-gap) + var(--kw));
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 5px;
+  padding: 5px;
+}
 
 /* ══ Left-handed (S66): the tray's mirror ══
    Settings, Feel, "Left-handed" (prefs.leftHanded, data-hand="left" on

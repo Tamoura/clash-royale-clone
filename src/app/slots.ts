@@ -48,27 +48,47 @@ export function renderHomeSlots(slot: HomeSlot, host: HTMLElement): () => void {
 
 export type ResultExtra = (summary: MatchEndPayload) => HTMLElement | null;
 
-const resultProviders: ResultExtra[] = [];
+interface ResultEntry {
+  provider: ResultExtra;
+  first: boolean;
+}
+
+const resultProviders: ResultEntry[] = [];
+
+export interface ResultExtraOpts {
+  /**
+   * Shown before the other lines (the break reminder): on a phone the
+   * result panel scrolls under its pinned Play again / OK, and the last
+   * line is the one they cover as it opens.
+   */
+  first?: boolean;
+}
 
 /** Add a line/badge to the match result screen (null = nothing this time). */
-export function registerResultExtra(provider: ResultExtra): () => void {
-  resultProviders.push(provider);
+export function registerResultExtra(provider: ResultExtra, opts: ResultExtraOpts = {}): () => void {
+  const entry: ResultEntry = { provider, first: opts.first === true };
+  resultProviders.push(entry);
   return () => {
-    const i = resultProviders.indexOf(provider);
+    const i = resultProviders.indexOf(entry);
     if (i >= 0) resultProviders.splice(i, 1);
   };
 }
 
-/** The extra result-screen elements for this match, in registration order. */
+/**
+ * The extra result-screen elements for this match: the ones asked to come
+ * first, then the rest, each in registration order (every provider is
+ * still asked in registration order).
+ */
 export function resultExtras(summary: MatchEndPayload): HTMLElement[] {
+  const head: HTMLElement[] = [];
   const out: HTMLElement[] = [];
-  for (const provider of resultProviders.slice()) {
+  for (const { provider, first } of resultProviders.slice()) {
     try {
       const el = provider(summary);
-      if (el) out.push(el);
+      if (el) (first ? head : out).push(el);
     } catch (err) {
       console.error("[slots] result extra failed", err);
     }
   }
-  return out;
+  return [...head, ...out];
 }

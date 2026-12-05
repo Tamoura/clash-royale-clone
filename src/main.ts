@@ -1,6 +1,10 @@
 // First: page-wide error listeners feed the local problem log before any
 // other module runs (src/app/errorTraps.ts; nothing leaves the device).
 import "./app/errorTraps";
+// Second: players on one tablet (S61). A switch that a closed tab cut off
+// half way is finished before any module reads the game, and a tab left
+// behind by another tab's switch refuses to write and reloads.
+import "./app/playersBoot";
 import "./ui/tokens.css";
 import "@fontsource/lilita-one/400.css";
 // Arabic glyphs: a rounded display face to pair with Lilita One (SIL OFL).
@@ -83,7 +87,8 @@ import { dailyDeck, dateKey } from "./game/daily";
 import { checkSeason, loadAchievements, loadSeason, saveSeason, seasonKey } from "./meta/achievements";
 import { SEASON_TOAST_MS, seasonStartText } from "./ui/seasonBanner";
 import { toast } from "./ui/components";
-import { EMOTES, EMOTE_PICKER, botReaction, emoteGlyph, type BotMoment } from "./ui/emotes";
+import { EMOTES, EMOTE_PICKER, botReaction, emoteArtFor, type BotMoment } from "./ui/emotes";
+import { emoteSvg } from "./ui/emoteArt";
 import { seasonName } from "./ui/screens/pass";
 import { loadQuests } from "./meta/quests";
 import { registerRewards } from "./meta/rewardsWire";
@@ -94,6 +99,8 @@ import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
+import { onGrownUps, onlineAllowed } from "./app/grownUps";
+import { installBreakReminder } from "./ui/breakReminder";
 import {
   emit,
   on,
@@ -123,6 +130,7 @@ import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type Arc
 import {
   clearOnline,
   forfeitOnline,
+  friendGamesOffNote,
   handleJoinLink,
   leaveOnline,
   onlineOpponentLabel,
@@ -157,11 +165,14 @@ import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
 import { openDeckPicker } from "./ui/screens/deckPicker";
+import { handleDeckLink } from "./ui/deckLinkWire";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 import { openFriendLobby } from "./ui/screens/lobby";
 import { openStudio } from "./ui/screens/studio";
+import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
+import { askGrownUp } from "./ui/grownUpGate";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
 import {
   MATCH_CLOCK,
@@ -1148,6 +1159,11 @@ const ctx: AppCtx = {
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
   openLobby: (opts) => {
+    // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
+    if (!onlineAllowed()) {
+      friendGamesOffNote();
+      return;
+    }
     party = null; // a friend game plays the lobby's mode
     openFriendLobby(ctx, meta.playerDeck.slice(), opts);
   },
@@ -1187,6 +1203,12 @@ if (import.meta.env.DEV) stageFestive(parseStaged(new URLSearchParams(location.s
 registerFestive(ctx);
 
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
+// Players on one tablet (S61): "Who is playing?" again after a long time away.
+registerPlayers(ctx);
+// Removing a player is for grown-ups: the gate asks two sums in a row
+// (S51, sumOnly: no hold a child could follow from its label), never the
+// child's own tap. The player's game is kept until the next removal.
+setGrownUpGate((done) => void askGrownUp({ sumOnly: true }).then(done));
 
 // The battle menu (Resume, Sound, Forfeit) is the HUD's own top-bar button.
 
@@ -1234,12 +1256,27 @@ onPrefs((p) => {
     chests: ctx.openChests,
   };
   const draw = again[screenNow];
-  if (!draw) return;
+  if (draw) drawAgainInPlace(draw);
+});
+
+/** Draw the menu screen under a sheet again, keeping its scroll. */
+function drawAgainInPlace(draw: () => void): void {
   const scroller = (): HTMLElement | null => pickerRoot.querySelector<HTMLElement>(".v2-panel, .v2-screen-body");
   const top = scroller()?.scrollTop ?? 0;
   draw();
   const fresh = scroller();
   if (fresh) fresh.scrollTop = top;
+}
+
+// Friend games switched on or off in the Grown-ups corner (S51): Home,
+// under the corner, is drawn again at once, so "Play a friend" comes or
+// goes before the corner closes (Battle setup is drawn when it opens).
+let onlineShown = onlineAllowed();
+onGrownUps(() => {
+  const now = onlineAllowed();
+  if (now === onlineShown) return;
+  onlineShown = now;
+  if (screenNow === "home") drawAgainInPlace(openHome);
 });
 
 async function settleLeftMatch(): Promise<void> {
@@ -1286,17 +1323,37 @@ function legacyPlayed(): boolean {
 // any trophies) keep their level.
 ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
+// The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
+installBreakReminder();
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
-// A first-time player (edition picked) learns in the guided battle first.
-if (EDITION_CHOSEN && !tutorialDone()) {
-  startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+/** The first screen: the guided battle for a first-time player, else Home (and a friend's invite). */
+function firstScreen(settle: boolean): void {
+  // A friend's deck link (?deck=, S21): the deck waits for Home and asks
+  // first. Read here, after Who is playing?, so the link stays in the
+  // address bar across a switch's reload and lands with the player who
+  // picked their badge.
+  handleDeckLink(ctx);
+  // A first-time player (edition picked) learns in the guided battle first.
+  if (EDITION_CHOSEN && !tutorialDone()) {
+    startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+  } else {
+    openHome();
+    // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
+    if (settle) void settleLeftMatch();
+    handleJoinLink(ctx); // ?join=CODE invite links open the lobby and join
+  }
+}
+// Players on one tablet (S61): with two or more, "Who is playing?" comes
+// first, once a session, before the guided battle, Home or an invite. A
+// battle left mid-way is counted for the player who left it, before any
+// switch. With one player the game opens straight to Home, as before.
+if (EDITION_CHOSEN && whoIsPlayingDue()) {
+  const settled = tutorialDone() ? settleLeftMatch() : Promise.resolve();
+  openWhoIsPlaying(ctx, { launch: true, firstScreen: true, before: () => settled, onStay: () => firstScreen(false) });
 } else {
-  openHome();
-  // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
-  void settleLeftMatch();
-  handleJoinLink(ctx); // ?join=CODE invite links open the lobby and join
+  firstScreen(true);
 }
 
 // ---- Emotes ------------------------------------------------------------
@@ -1320,15 +1377,18 @@ emoteToggle.addEventListener("click", (ev) => {
   setEmotesOpen(!emoteBar.classList.contains("open"));
 });
 for (const pick of EMOTE_PICKER) {
-  const emoji = EMOTES[pick.id];
+  const art = emoteArtFor(pick.id);
+  if (!art) continue;
   const btn = document.createElement("button");
-  btn.textContent = emoji;
+  // Our own drawn picture (ui/emoteArt.ts), the same on every tablet.
+  btn.innerHTML = emoteSvg(art, ARABIC);
+  btn.dataset.emote = art;
   btn.setAttribute("aria-label", tr(...pick.label));
   btn.addEventListener("click", () => {
     // Online emotes travel in the lockstep and pop on both screens together.
     if (!sendOnlineEmote(pick.id)) {
-      scene.showEmote(localSide(), emoji);
-      audio.emotePop();
+      scene.showEmote(localSide(), art);
+      audio.emotePop(art);
     }
     setEmotesOpen(false);
     emit("input", { kind: "emote" });
@@ -1347,11 +1407,11 @@ let botEmoteCooldown = 0;
  * laughing or gloating); `force` skips the cooldown (the post-match goodwill).
  */
 function botEmote(moment: BotMoment, force = false): void {
-  const glyph = emoteGlyph(botReaction(moment) ?? -1);
-  if (!glyph || (botEmoteCooldown > 0 && !force)) return;
+  const art = emoteArtFor(botReaction(moment) ?? -1);
+  if (!art || (botEmoteCooldown > 0 && !force)) return;
   botEmoteCooldown = 6;
-  scene.showEmote("enemy", glyph);
-  audio.emotePop();
+  scene.showEmote("enemy", art);
+  audio.emotePop(art);
 }
 
 function clearPreview(): void {

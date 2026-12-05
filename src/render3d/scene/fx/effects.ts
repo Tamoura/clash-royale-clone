@@ -24,6 +24,7 @@ import { LOOK_AT, PREV_POS, arabic, disposeDeep, toWorld, viewSide, type EntityV
 import { addShake } from "../camera";
 import { CELL } from "./atlas";
 import { VfxPool } from "./pool";
+import type { EmoteArt } from "../../../ui/emoteArt";
 import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
 import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact } from "./comet";
@@ -692,18 +693,32 @@ export function deflate(b: Battle3D, ax: number, ay: number, color: number): voi
 }
 
 /** A camp's canvas: the Classic Bone Camp's patched cream, the Golden Age tent's. */
-export function campCanvas(): number {
-  return arabic ? 0xf0e4c8 : 0xeadcbc;
+export function campCanvas(golden = arabic): number {
+  return golden ? 0xf0e4c8 : 0xeadcbc;
 }
 
 /**
+ * The cloth sewn on a camp's canvas: the Bone Camp's green patches, the
+ * Golden Age tent's turquoise band (characters3d.ts builds both tents).
+ */
+export function campAccent(golden = arabic): number {
+  return golden ? 0x1aa3a0 : 0x6f9a52;
+}
+
+/** How many of a camp's flying scraps are its accent cloth, against its canvas (presets.ts "camp-scraps"). */
+export const CAMP_ACCENT_SCRAPS = 3;
+
+/**
  * A camp (the Tombstone card: the Bone Camp, the Golden Age المعسكر) folds
- * up: a low puff of its dust and scraps of its canvas fluttering down, never
- * a tower's collapse.
+ * up: a low puff of its dust and big scraps of its canvas, each with an ink
+ * rim, fluttering down and lying a moment where it stood; a few are its
+ * accent cloth. Never a tower's collapse. The ink rims read on the pale
+ * sand courts, where the plain cream scraps used to vanish.
  */
 export function campFold(b: Battle3D, ax: number, ay: number): void {
   puff(b, ax, ay, 0x8b7c69, 1.2);
-  V(b).emit("deflate", ax, ay, { color: campCanvas() });
+  V(b).emit("camp-scraps", ax, ay, { color: campCanvas() });
+  V(b).emit("camp-scraps", ax, ay, { color: campAccent(), count: CAMP_ACCENT_SCRAPS });
 }
 
 /** Whether world (x, z) is on a tower's footprint (its hits print larger). */
@@ -777,8 +792,8 @@ export function deployFlash(b: Battle3D, ax: number, ay: number): void {
 }
 
 /** An emote bubble floating above a side's king tower. */
-export function emote(b: Battle3D, side: Side, emoji: string): void {
-  V(b).emote(side, emoji, side === "player" ? 13.5 : -13.5); // just above each king tower
+export function emote(b: Battle3D, side: Side, art: EmoteArt): void {
+  V(b).emote(side, art, side === "player" ? 13.5 : -13.5); // just above each king tower
 }
 
 /**

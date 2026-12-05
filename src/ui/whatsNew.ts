@@ -21,11 +21,13 @@
  *
  * It mounts through Home's "battle-top" slot (registered before the New
  * cards sheet, which waits for it, as do the unlock moments and the
- * graphics note). Closing it any way (Got it, the close button, Escape, a
+ * graphics note; a toast made while it is up waits too, components.ts
+ * holdToasts, so the boot's messages never cover its foot). Closing it any way (Got it, the close button, Escape, a
  * tap outside, the warm-up) marks it seen; leaving Home under it (a friend's
  * invite link) takes it down unseen, so it comes back on the next Home.
  */
 import type { AppCtx } from "../app/ctx";
+import { onlineAllowed } from "../app/grownUps";
 import { on } from "../app/hooks";
 import { registerHomeSlot } from "../app/slots";
 import { DECK, type CardId } from "../game/cards";
@@ -44,13 +46,15 @@ import { isOwnedDeck, ownedSet } from "../meta/progress";
 import { cardNameIn } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { makeCardCanvas } from "./cardFrame";
-import { button, trapOrder } from "./components";
+import { button, holdToasts, trapOrder } from "./components";
 import { festiveBody, festiveTitle, FESTIVE_WORDS, markGreetingSeen, type FestiveGreeting } from "./festiveSheet";
 import { festiveGreetingNow, wearEidCrest } from "./festiveWire";
 import { giftArt } from "./giftLook";
+import { playerCrestArt } from "./playerCrests";
 import { icon, type IconName } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
 import { giftGuideShowing } from "./screens/chests";
+import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
@@ -65,7 +69,10 @@ export type NewsPic =
   | "tabs" | "grow" | "gift" | "sparks" | "camp" | "party" | "wardrobe"
   // Round 7 (the Golden Age): its courts' own colours, the Numbers choice,
   // the team colour up top on every troop, the animals in game codes.
-  | "courts" | "digits" | "heads" | "animals";
+  | "courts" | "digits" | "heads" | "animals"
+  // Round 8 (both editions): Play a friend on Home with its square code,
+  // players on one tablet, and Load a save in the Grown-ups corner.
+  | "friend" | "players" | "corner";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -79,6 +86,11 @@ export interface NewsItem {
   line?: readonly [string, string];
   /** Shown in this edition only: a change the other edition never had. */
   edition?: "classic" | "golden";
+  /**
+   * Shown only while friend games are on (the Grown-ups corner's switch):
+   * news of a Play a friend button that is not there would only puzzle.
+   */
+  online?: true;
 }
 
 export interface NewsUpdate {
@@ -149,12 +161,39 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "animals", title: ["Animals in game codes", "حيوانات في رموز المباريات"], edition: "golden" },
     ],
   },
+  {
+    // Round 8, both editions: what moved or appeared where a child looks.
+    // Play a friend is a big button on Home now, with a square code a
+    // friend's camera can read; siblings each keep their own game (Who is
+    // playing? shows once a second player is added, from Me); then, smaller:
+    // Load a save moved into the Grown-ups corner in Settings. The drawn emotes, the
+    // Music choice and the rest are found where they always were.
+    id: "2026-12-friends-and-players",
+    items: [
+      {
+        // The picture is Home's two big buttons, Battle and Play a friend, and the square code.
+        pic: "friend",
+        title: ["Play a friend from Home", "العب مع صديق من الرئيسية"],
+        line: ["Your friend can scan the code.", "صديقك يصوّر الرمز وينضمّ."],
+        online: true,
+      },
+      {
+        pic: "players",
+        title: ["Players on one tablet", "لاعبون على جهاز واحد"],
+        // «أنا» is the tab's name and also the word "I": quoted, and held to قسم by a no-break space, so it never stands alone on a line.
+        // The same in English: "Me." held to "in", so the tab's name never ends up alone.
+        line: ["Each keeps their own game. Add one in\u00a0Me.", "لكل لاعب لعبته. أضف لاعبًا من قسم «أنا»."],
+      },
+      // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
+      { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
 ] as NewsUpdate[]);
 
-/** An update's items for one edition, in order. */
-export function newsItemsFor(update: NewsUpdate, arabic: boolean = ARABIC): NewsItem[] {
+/** An update's items for one edition, in order (Play a friend's only while friend games are on). */
+export function newsItemsFor(update: NewsUpdate, arabic: boolean = ARABIC, online: boolean = onlineAllowed()): NewsItem[] {
   const ed = arabic ? "golden" : "classic";
-  return update.items.filter((i) => !i.edition || i.edition === ed);
+  return update.items.filter((i) => (!i.edition || i.edition === ed) && (!i.online || online));
 }
 
 /** The words the sheets use: [English, Arabic]. Eight words or fewer a sentence. */
@@ -295,8 +334,35 @@ const TEAM_HEAD_SVG =
   '<circle fill="#1a1030" cx="9.8" cy="16" r=".9"/><circle fill="#1a1030" cx="14.2" cy="16" r=".9"/>' +
   "</svg>";
 
-/** A picture drawn wide, across the row under its title (the tab bar, with its names). */
-export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs"]);
+/** A picture drawn wide, across the row under its title (the tab bar, with its names; Home's two big buttons). */
+export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend"]);
+
+/**
+ * A square code as a picture: the three corner squares and a sprinkle of
+ * dots, drawn (not a real code, so it reads as nothing if a camera tries).
+ */
+const SQUARE_CODE_SVG = ((): string => {
+  const n = 17;
+  const finder = (x: number, y: number): string =>
+    `<rect x="${x}" y="${y}" width="5" height="5" fill="none" stroke="#1a1030" stroke-width="1"/><rect x="${x + 1.5}" y="${y + 1.5}" width="2" height="2" fill="#1a1030"/>`;
+  let dots = "";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const inFinder = (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+      if (inFinder || (x * 7 + y * 11 + x * y) % 3 !== 0) continue;
+      dots += `M${x} ${y}h1v1h-1z`;
+    }
+  }
+  return (
+    `<svg class="wn-code" viewBox="-1 -1 ${n + 2} ${n + 2}" aria-hidden="true" focusable="false">` +
+    `<rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" rx="1" fill="#ffffff"/>` +
+    finder(0.5, 0.5) +
+    finder(n - 5.5, 0.5) +
+    finder(0.5, n - 5.5) +
+    `<path fill="#1a1030" d="${dots}"/>` +
+    `</svg>`
+  );
+})();
 
 function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement, tr: (en: string, ar: string) => string): HTMLElement {
   const box = document.createElement("span");
@@ -353,6 +419,35 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "animals") {
     // One of the game codes' own animal pictures.
     box.innerHTML = codeAnimalSvg("LION", "wn-big");
+  } else if (pic === "friend") {
+    // Home's Battle tab as it is now: Battle, and under it the big Play a
+    // friend button (the same words and pictures), beside the square code
+    // the lobby shows for a friend's camera.
+    const row = document.createElement("i");
+    row.className = "wn-homerow";
+    const battle = document.createElement("i");
+    battle.className = "wn-homebtn wn-homebtn--battle";
+    battle.innerHTML = icon("sword");
+    const bl = document.createElement("span");
+    bl.textContent = tr("Battle", "قتال");
+    battle.appendChild(bl);
+    const friend = document.createElement("i");
+    friend.className = "wn-homebtn wn-homebtn--friend";
+    friend.innerHTML = icon("users");
+    const fl = document.createElement("span");
+    fl.textContent = tr("Play a friend", "العب مع صديق");
+    friend.appendChild(fl);
+    row.append(battle, friend);
+    const code = document.createElement("i");
+    code.className = "wn-codebox";
+    code.innerHTML = SQUARE_CODE_SVG;
+    box.append(row, code);
+  } else if (pic === "players") {
+    // Two of the players' own badges, side by side (the kite and the lion).
+    box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "corner") {
+    // The Load a save picture with the Grown-ups corner's lock on it.
+    box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
   } else {
     // One of the game's icons, big: Party modes' flags, a tower.
     const ic: IconName = pic === "party" ? "bunting" : "tower";
@@ -627,7 +722,11 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         return;
       }
       if (busy || other) return; // the next visit to Home has it
+      // Messages that arrive while it is up (the boot's "Ready to play
+      // offline!", a new season) wait and show once it is down.
+      let release: (() => void) | null = null;
       const sheet: HomeSheet = buildHomeSheet(deps, plan, () => {
+        release?.();
         if (open === sheet) open = null;
         rested = true;
         if (plan.kind === "news") markNewsSeen(store, plan.news.id);
@@ -635,6 +734,13 @@ export function installHomeSheet(deps: InstallDeps): () => void {
         noteVisit(store, today);
       });
       open = sheet;
+      release = holdToasts();
+      // Taken down unseen (Home left under it): the messages show now.
+      const takeDown = sheet.dispose;
+      sheet.dispose = () => {
+        takeDown();
+        release?.();
+      };
       document.body.appendChild(sheet.root);
     }
     // Home is left under it (an invite link, a battle started elsewhere):

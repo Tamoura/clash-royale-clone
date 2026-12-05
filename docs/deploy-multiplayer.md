@@ -84,24 +84,24 @@ already allows pages from `https://tamoura.github.io`. If your service has
 another address, set the repository variable `RELAY_URL` to
 `wss://<your-address>/ws` ([section (e)](#e-wiring-github-pages-to-the-relay));
 it wins over the default, and it is the only way to change it: Pages ignores
-`?relay=` links. The first connection to a sleeping server can time out, so
-try again after a minute.
+`?relay=` links. A sleeping server takes about a minute to wake; Play a
+friend wakes it and keeps trying by itself.
 
 **Two addresses, two saves.** The Render address and the Pages address
-(`https://tamoura.github.io/clash-royale-clone/`) are different websites to
-the browser, so each keeps its own trophies, cards and gold: the other
-address starts a new profile. To move progress across (or to a new tablet),
-open **Settings** (the gear) → **Backup & move** where the progress is, tap
-**Copy my save code** (or **Save to a file**), then on the other address tap
-**Load a save**, paste the code (or **Pick a file**), check the summary and
-tap **Load the save**. On a new tablet or address, first pick an edition and
-tap **Skip tutorial** to reach Settings. **Undo the last load** puts back
-what was there. The code never goes through a server. Volume, graphics and
-text size stay with each tablet; the edition, name and crest come along.
-Copy the save codes before moving the home-screen icon or renaming the
-Render service. On an iPhone or iPad, a game added to the Home Screen also
-keeps its own save, apart from Safari's: copy the code in Safari first, then
-tap **Load my save** when the new icon opens (it offers this once).
+(`https://tamoura.github.io/clash-royale-clone/`) are different websites to the
+browser, so each keeps its own trophies, cards and gold: the other address
+starts a new profile. To move progress across (or to a new tablet), open
+**Settings** (the gear) → **Backup & move** where the progress is, tap **Copy
+my save code** (or **Save to a file**), then on the other address a grown-up
+opens **Settings** → **Grown-ups corner** → **Load a save**, pastes the code
+(or **Pick a file**), checks the summary and taps **Load the save**. On a new
+tablet or address, first pick an edition and tap **Skip tutorial** to reach
+Settings. **Undo the last load** (same corner) puts back what was there. The
+code never goes through a server. Volume, graphics and text size stay with each
+tablet; the edition, name and crest come along. Copy the save codes before
+moving the home-screen icon or renaming the Render service. On an iPhone or
+iPad, a Home Screen game keeps its own save, apart from Safari's: copy the code
+in Safari, then a grown-up taps **Load my save** when the new icon first opens.
 
 **Any other Node host or your own computer.** Build once, then start:
 
@@ -451,12 +451,12 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
 * **Logs:** Render's **Logs** tab, `fly logs`, or your host's log view. Each
   line is one JSON event (`connect`, `create`, `match-start`, `refused`, …).
   IPs are not logged at the default level.
-* **Check the per-player limits once (Render).** They read `True-Client-IP`,
-  which Render's edge sets (observed; Render does not document it). Add
-  `LOG_LEVEL` = `debug` under **Environment**, open the game on two networks
-  (Wi-Fi and mobile data), and compare the `ip` of the two `connect-ip` lines
-  in **Logs**. If it is the same, every player shares one limit: set
-  `MAX_CONN_PER_IP` to `50`. Then delete `LOG_LEVEL`.
+* **Check the per-player limits once (Render), before other families play.**
+  They read `True-Client-IP` (set by Render's edge; observed, not documented).
+  Debug lines log addresses, so use only your own devices: add `LOG_LEVEL` =
+  `debug` under **Environment**, open the game on two networks (Wi-Fi, mobile
+  data), compare the `ip` of the two `connect-ip` lines in **Logs** (the same?
+  set `MAX_CONN_PER_IP` to `50`), then delete `LOG_LEVEL` straight away.
 * **Restarts and deploys** end matches in progress. Players see "server
   restart" and can start a new game. Deploy when nobody is playing.
 * **Memory:** a room keeps its match's frames so a dropped player can catch
@@ -505,10 +505,10 @@ exactly `https://tamoura.github.io` in `ALLOWED_ORIGINS`: no
 `fly secrets set …`, or edit the variable under Render's **Environment**).
 
 **A loading page, a slow first visit, or a first connection that fails
-once.** The server was asleep. A free Render service takes about a minute to
-wake (its loading page then opens the game by itself); a Fly machine takes
-1–3 s. The client waits 8 seconds for a socket, so try again. To avoid it on
-Fly, set `min_machines_running = 1` in `fly.toml` (about $2/month).
+once.** The server was asleep: a free Render service takes about a minute
+to wake, a Fly machine 1–3 s. Opening Play a friend asks `/healthz` once to
+wake it, and for about 75 s the lobby says so and tries again by itself.
+On Fly, `min_machines_running = 1` in `fly.toml` avoids it (about $2/month).
 
 **"All my trophies are gone" on the other link or a new tablet.** Each
 address keeps its own save. Copy the save code where the progress is and

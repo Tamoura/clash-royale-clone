@@ -211,7 +211,7 @@ describe("VfxPool", () => {
       v.decal("scorch", 9, 16, 2.5);
     }
     v.crown(9, 6);
-    v.emote("enemy", "x", -13.5);
+    v.emote("enemy", "wave", -13.5);
     for (let f = 0; f < 120; f++) v.update(1 / 60);
     const after = nextIds();
     expect(after.geo - before.geo).toBe(1);

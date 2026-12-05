@@ -144,13 +144,14 @@
 
 /* ── Arena window (diorama on Battle, strip elsewhere) ───── */
 /* On a phone the arena gives way to the Battle tab (S20): it keeps 38% of
-   the screen only where everything else still fits under it, and shrinks
-   to the 72 px strip on a short phone, so the quests always show without
-   scrolling (tabletMenus.ts homeWindowPx is its twin; a tablet keeps its
-   own height, styles/tablet.css). */
+   the screen only where everything else still fits under it (Play a
+   friend under Battle included, S21), and shrinks to the 72 px strip on a
+   short phone, so the quests always show without scrolling
+   (tabletMenus.ts homeWindowPx is its twin; a tablet keeps its own
+   height, styles/tablet.css). */
 .v2-home .home-window {
-  height: clamp(72px, calc(100vh - 724px), 38vh);
-  height: clamp(72px, calc(100dvh - 724px), 38dvh);
+  height: clamp(72px, calc(100vh - 768px), 38vh);
+  height: clamp(72px, calc(100dvh - 768px), 38dvh);
   margin-top: -6px;
   padding-inline: var(--sp-3);
   transition: height var(--dur-med) var(--ease-out);
@@ -221,8 +222,8 @@
   .v2-home .home-window:not(.is-strip) .home-road { margin: 0; }
   .v2-home .home-window:not(.is-strip) .home-arena-next { display: none; }
   .v2-home[data-tab="battle"] .v2-panel { gap: var(--sp-2); padding-block: var(--sp-3) var(--sp-4); }
-  .v2-home .home-battle,
-  .v2-home .home-friend { min-height: 60px; }
+  .v2-home .home-battle { min-height: 60px; }
+  .v2-home .home-friend { min-height: 52px; }
   #deckpicker .v2-home .home-battle { padding: 8px 16px; }
   .v2-home .home-battle .ui-icon { width: 30px; height: 30px; }
   .v2-home .quest-board { padding: var(--sp-2) var(--sp-3); }
@@ -248,6 +249,51 @@
   .v2-home .rw-goal__dots { display: none; }
 }
 
+/* ── A short phone (320 x 640, 360 x 640, 375 x 667) ──
+   The Battle tab closes up a little more, so all three quests show at
+   every text size in both editions (at 130% in the Golden Age the third
+   one needed a short scroll). 390 x 844 and taller phones, and tablets,
+   keep the layout above. The quests' Collect buttons stay 44 px tall. */
+@media (max-width: 759.98px) and (max-height: 719.98px), (max-height: 599.98px) {
+  .v2-home[data-tab="battle"] .v2-panel { gap: 6px; padding-top: var(--sp-2); }
+  .v2-home .home-battle,
+  .v2-home .home-friend { min-height: 54px; }
+  .v2-home .home-friend { gap: var(--sp-1); padding-block: 2px; line-height: 1.05; }
+  .v2-home .home-friend .ui-icon { width: 22px; height: 22px; }
+  /* Play a friend is a second full-width button under Battle (S21): both
+     close up here, with no word smaller. Battle's own later rule (68 px)
+     would win over the lines above, so these name the play row; Battle
+     stays the bigger one, and Play a friend keeps a 44 px touch. */
+  .v2-home .home-play-row .home-battle { min-height: 54px; padding-block: 4px; line-height: 1.1; }
+  .v2-home .home-play-row .home-friend { min-height: 44px; }
+  .v2-home .v2-setup-row { min-height: 44px; padding: 3px; }
+  .v2-home .v2-setup-chip { padding-block: 4px; }
+  .v2-home .quest-board { padding: 6px 10px; }
+  .v2-home .quest-board .v2-section-head { min-height: 24px; }
+  .v2-home .quest-board .v2-goal { min-height: 44px; padding-block: 1px; gap: var(--sp-2); }
+  .v2-home .quest-board .v2-goal-text { gap: 2px; }
+  .v2-home .quest-board .v2-goal-label { line-height: 1.25; }
+  /* The Season over card (rewards.css) a little tighter too. */
+  .v2-home .rw-inbox { padding-block: 6px; }
+  .v2-home .rw-inbox__art .ui-icon { width: 28px; height: 28px; }
+  /* While it waits, the quests come before it: at the biggest text the card
+     (about 110 px) pushed every quest under the tab bar. The card never
+     runs out, so it waits under the quests, a short scroll away. */
+  .v2-home .v2-panel:has(.rw-inbox) .home-play-row,
+  .v2-home .v2-panel:has(.rw-inbox) .v2-setup-row,
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board { order: -1; }
+}
+/* Any phone while a payout waits above the quests (the Season over card,
+   once a month until it is collected): the quests close up the same way,
+   so they stay in view under it. */
+@media (max-width: 759.98px), (max-height: 599.98px) {
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board { padding: 6px 10px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-section-head { min-height: 24px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal { min-height: 44px; padding-block: 1px; gap: var(--sp-2); }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal-text { gap: 2px; }
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board .v2-goal-label { line-height: 1.25; }
+}
+
 /* ── Panel ───────────────────────────────────────────────── */
 .v2-home .v2-panel {
   gap: var(--sp-3);
@@ -255,14 +301,17 @@
   overscroll-behavior: contain;
 }
 .v2-panel > * { flex: none; }
-/* Battle and, beside it, Play a friend (S20): Battle stays the big one. */
+/* Battle, and under it a second big button, Play a friend (S21): one tap
+   to play the person beside you. Battle stays the bigger one; both take
+   the whole width. */
 .home-play-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: var(--sp-2);
   width: 100%;
 }
+#deckpicker .home-play-row .home-battle { width: 100%; }
 .v2-home .home-battle {
   width: 100%;
   min-height: 68px;
@@ -272,19 +321,19 @@
 .v2-home .home-battle .ui-icon { width: 36px; height: 36px; }
 .home-friend {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: calc(88px * var(--text-scale-menu, 1));
-  min-height: 68px;
-  padding: var(--sp-1) var(--sp-2);
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-1) var(--sp-3);
   border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--r-lg);
   background: linear-gradient(180deg, #3d6fd6, #1f3f8f);
   color: #fff;
   font-family: var(--cr-font);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-lg);
   line-height: 1.1;
   text-align: center;
   text-shadow: var(--cr-outline);
@@ -292,7 +341,7 @@
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #13285c;
   touch-action: manipulation;
 }
-.home-friend .ui-icon { width: 28px; height: 28px; }
+.home-friend .ui-icon { flex: none; width: 30px; height: 30px; }
 .home-friend:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 2px 0 #13285c; }
 .home-friend.is-disabled { filter: grayscale(0.8) brightness(0.8); }
 :root[data-edition="arabic"] .home-friend {
@@ -1576,6 +1625,10 @@
 
 /* Settings */
 .v2-settings { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* A choice that does not fit one row (Graphics' four words in the Golden
+   Age at 130% on a 320 px phone) goes onto a second row instead of
+   spilling past its box; where it fits, it looks as before. */
+.v2-settings .ui-seg__group { flex-wrap: wrap; }
 .v2-set-group { display: flex; flex-direction: column; gap: var(--sp-1); }
 .v2-set-title {
   margin: 0 0 var(--sp-1);
@@ -1604,6 +1657,10 @@
   font-size: var(--fs-md);
 }
 .v2-set-row--slider .v2-set-label { flex: 0 0 auto; width: 40%; }
+/* On a 320 px phone the label (40%), two gaps and the value leave the
+   slider about 80 px: it gives way instead of pushing "100%" off the sheet. */
+.v2-set-row--slider .v2-range { min-width: 64px; }
+.v2-set-row--slider .v2-set-value { flex: none; }
 .v2-set-label .ui-icon { width: 24px; height: 24px; }
 /* A switch's short line under its label: how to use it (Card tips). */
 .v2-set-words { display: flex; flex-direction: column; min-width: 0; }

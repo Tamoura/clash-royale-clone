@@ -22,6 +22,7 @@ import { setTowerFlair } from "../render3d/scene3d";
 import { ARABIC } from "../render3d/theme";
 import { cardDisplayName } from "../render/cardNames";
 import { button, toast } from "../ui/components";
+import { emoteSvg } from "../ui/emoteArt";
 import { giftCount, giftName, leftLine } from "../ui/giftLook";
 import { fmtNum, nounAfterAr } from "../ui/i18n";
 import { icon } from "../ui/icons";
@@ -43,7 +44,7 @@ import {
   towerFlairUnlocked,
   unlockNextEmote,
   unlockTowerFlair,
-  unlockedEmoteGlyphs,
+  unlockedPassEmotes,
 } from "./pass";
 import { loadProfile } from "./progress";
 import { loadRoad } from "./road";
@@ -202,15 +203,17 @@ function syncEmoteTray(ctx: AppCtx, s: MatchStartPayload): void {
   if (!bar || !tray) return;
   tray.querySelectorAll(".rw-emote").forEach((b) => b.remove());
   if (s.online || s.replay) return;
-  for (const glyph of unlockedEmoteGlyphs()) {
+  for (const e of unlockedPassEmotes()) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "rw-emote";
-    b.textContent = glyph;
-    b.setAttribute("aria-label", ctx.tr("Crown Pass emote", "تعبير تذكرة التاج"));
+    b.dataset.emote = e.id;
+    // Drawn in the game's own style (ui/emoteArt.ts), the same on every tablet.
+    b.innerHTML = emoteSvg(e.art, ARABIC);
+    b.setAttribute("aria-label", ctx.tr(...e.name));
     b.addEventListener("click", () => {
-      ctx.scene.showEmote(s.mySide, glyph);
-      ctx.sound.emotePop();
+      ctx.scene.showEmote(s.mySide, e.art);
+      ctx.sound.emotePop(e.art);
       bar.classList.remove("open");
       bar.querySelector(".emote-toggle")?.setAttribute("aria-expanded", "false");
       emit("input", { kind: "emote" });
@@ -266,8 +269,12 @@ function payLeft(ctx: AppCtx, left: SeasonLeft, extraGold: number): void {
   for (let i = 0; i < left.emotes; i++) unlockNextEmote();
 }
 
-/** A waiting payout on the Battle tab: the season reward and the pass tiers it left. */
-function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLElement {
+/**
+ * A waiting payout on the Battle tab: the season reward and the pass tiers
+ * it left. Its parts carry their own classes (title, sub, more, left, cta)
+ * so the compact card (styles/rewards.css) can lay them out in rows.
+ */
+export function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLElement {
   const { tr } = ctx;
   const card = document.createElement("div");
   card.className = `rw-inbox rw-inbox--${item.kind}`;
@@ -277,7 +284,9 @@ function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLEleme
   const text = document.createElement("div");
   text.className = "rw-inbox__text";
   const title = document.createElement("b");
+  title.className = "rw-inbox__title";
   const sub = document.createElement("span");
+  sub.className = "rw-inbox__sub";
   text.append(title, sub);
   const left = item.left;
   const seasonGold = item.kind === "season" ? item.gold : 0;
@@ -323,6 +332,7 @@ function inboxCard(ctx: AppCtx, item: InboxItem, refresh: () => void): HTMLEleme
       refresh();
     },
   });
+  cta.classList.add("rw-inbox__cta");
   card.append(art, text, cta);
   return card;
 }

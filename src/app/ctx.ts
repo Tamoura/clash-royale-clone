@@ -35,6 +35,12 @@ export interface MetaState {
 
 export interface DeckPickerOpts {
   mode: "battle" | "deck";
+  /**
+   * A shared deck the child agreed to use (a deck link's sheet, S21): loaded
+   * into the active deck slot as Enter code does, with locked cards kept as
+   * ghosts in their spots.
+   */
+  load?: CardId[];
 }
 
 /** The online lobby is Play a friend only: no Quick match, no strangers. */
