@@ -72,7 +72,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (both editions): every spell card's new 3D picture.
+  | "spells";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +188,20 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions. Each round 9 change a child will notice adds
+    // its own item here (S07: every spell card's new 3D picture).
+    id: "2026-12-round-9",
+    items: [
+      {
+        // The picture: two of the new spell pictures (Classic: the Fireball
+        // and the war horn; Golden Age: the war drums and the flask).
+        pic: "spells",
+        title: ["New spell pictures", "صور جديدة للحيل"],
+        line: ["Each spell shows what it does.", "كل حيلة تُظهر ما تفعله."],
+      },
     ],
   },
 ] as NewsUpdate[]);
@@ -445,6 +461,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "spells") {
+    // Two of the new spell pictures, as their cards show them.
+    for (const id of (ARABIC ? ["rage", "heal"] : ["fireball", "rage"]) as CardId[]) box.appendChild(portrait(id, 30));
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
