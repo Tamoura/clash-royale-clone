@@ -148,6 +148,71 @@ describe("the gate on screen", () => {
     expect(answer).toHaveBeenCalledWith(true);
   });
 
+  it("asks the sum first; the hold is a plain button under it, with no picture, whose words never urge a child on", async () => {
+    const { askGrownUp } = await import("./grownUpGate");
+    void askGrownUp();
+    const kids = doc.querySelector(".gu-gate")!.children.map((c) => (c as FakeElement).className.split(" ")[0]);
+    expect(kids).toEqual(["gu-gate__lead", "gu-sum", "gu-gate__or", "gu-hold"]);
+    expect(hold().querySelector("svg")).toBeNull();
+    expect(hold().querySelector(".ui-icon")).toBeNull();
+    const label = () => doc.querySelector(".gu-hold__label")!.textContent;
+    const before = label();
+    press(hold());
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(hold().classList.contains("is-holding")).toBe(true);
+    expect(label()).toBe(before);
+  });
+
+  it("a door that matters asks only sums, two right in a row; a wrong one starts the row again, never a lock", async () => {
+    const { askGrownUp, sumQuestion, SUMS_IN_A_ROW } = await import("./grownUpGate");
+    expect(SUMS_IN_A_ROW).toBe(2);
+    // Rolls: 21 + 3 first, then 39 + 19 for every later sum.
+    const answer = vi.fn();
+    void askGrownUp({ sumOnly: true, rng: dice(0, 0, 0.999) }).then(answer);
+    expect(hold()).toBeNull();
+    expect(doc.querySelector(".gu-gate__or")).toBeNull();
+    const q = () => doc.querySelector(".gu-sum__q")!.textContent;
+    const shown = (sel: string) => !(doc.querySelector(sel) as FakeElement).hidden;
+    expect(q()).toBe(sumQuestion({ a: 21, b: 3 }, false));
+    // One right: not open yet, one more is asked.
+    submit("24");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(answer).not.toHaveBeenCalled();
+    expect(shown(".gu-sum__more")).toBe(true);
+    expect(shown(".gu-sum__wrong")).toBe(false);
+    expect(q()).toBe(sumQuestion({ a: 39, b: 19 }, false));
+    // Then a wrong one: the row starts again.
+    submit("57");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(shown(".gu-sum__wrong")).toBe(true);
+    expect(shown(".gu-sum__more")).toBe(false);
+    submit("58");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(answer).not.toHaveBeenCalled();
+    // Two right in a row: open.
+    submit("58");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(answer).toHaveBeenCalledWith(true);
+  });
+
+  it("pressing random numbers almost never opens a door that matters", async () => {
+    const { askGrownUp } = await import("./grownUpGate");
+    // A fixed dice for the sums and for the child's answers (two digits, 10 to 99), never today's date.
+    let seed = 12345;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const answer = vi.fn();
+    void askGrownUp({ sumOnly: true, rng: rnd }).then(answer);
+    let tries = 0;
+    for (; tries < 400 && !answer.mock.calls.length; tries++) {
+      submit(String(10 + Math.floor(rnd() * 90)));
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(answer).not.toHaveBeenCalled();
+  });
+
   it("closed without either, it answers no; a second ask while it is open gets the same answer", async () => {
     const { askGrownUp } = await import("./grownUpGate");
     const a = askGrownUp();
@@ -289,7 +354,7 @@ describe("the gate on screen", () => {
     const { askGrownUp, sumQuestion } = await import("./grownUpGate");
     void askGrownUp({ both: true, rng: dice(0.1, 0.5) });
     const lines = (sel: string) => doc.querySelector(sel)!.querySelectorAll("span").map((s) => s.textContent);
-    expect(lines(".gu-gate__lead")).toEqual(["Ask a grown-up to open this.", "اطلب من أحد الكبار فتح هذا."]);
+    expect(lines(".gu-gate__lead")).toEqual(["Ask a grown-up to open this.", "اطلب من أحد الكبار أن يفتح هذا."]);
     const sum = doc.querySelector(".gu-sum__q")!.querySelectorAll("span");
     expect(sum).toHaveLength(2);
     expect(sum[0].textContent).toMatch(/^What is [a-z-]+ plus [a-z-]+\?$/);

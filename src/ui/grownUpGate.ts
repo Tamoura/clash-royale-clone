@@ -11,6 +11,15 @@
  * It never locks: there is no count of tries and no waiting. It only slows a
  * child down. Close it (the X, Esc or a tap outside) and nothing opens.
  *
+ * The sum comes first and the hold is a plain outlined button under it,
+ * with no picture and a faint fill, so the hold is not the most inviting
+ * thing on the sheet for a child who cannot read yet.
+ *
+ * The doors that matter (removing a player, the link out to the privacy
+ * page) ask with `sumOnly`: no hold (a label a child can follow), and two
+ * sums right in a row, so pressing random numbers almost never gets
+ * through. Still no lock: a wrong answer brings a new first sum at once.
+ *
  * One piece for every grown-up door: Settings > Grown-ups, the Home Screen
  * game's "Load my save", and later rounds' switches (read-aloud, the Helper,
  * removing a player). Call askGrownUp() and go on only when it says true.
@@ -22,7 +31,6 @@
 import { ARABIC } from "../render3d/theme";
 import { button, sheet } from "./components";
 import { fmtNum, measureAr, tr } from "./i18n";
-import { icon } from "./icons";
 import { reducedMotion } from "./prefs";
 import "./styles/grownups.css";
 
@@ -130,7 +138,12 @@ export interface GateOpts {
   rng?: () => number;
   /** How long the hold takes (HOLD_MS). */
   holdMs?: number;
+  /** A door that matters: no hold, and SUMS_IN_A_ROW sums right in a row. */
+  sumOnly?: boolean;
 }
+
+/** Sums a sum-only gate asks right in a row. */
+export const SUMS_IN_A_ROW = 2;
 
 /** English, then Arabic. */
 type Words = readonly [en: string, ar: string];
@@ -210,7 +223,6 @@ export function guardRelease(how: "pointer" | "key", target: EventTarget = docum
 }
 
 const holdWords = (): Words => [`Hold for ${fmtNum(3)} seconds`, `اضغط مطولًا لمدة ${measureAr(3, "second")}`];
-const KEEP_HOLDING: Words = ["Keep holding…", "واصل الضغط…"];
 
 /**
  * Ask for a grown-up. Resolves true once the button was held for 3 seconds
@@ -236,11 +248,23 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     };
     let sum = makeSum(rng);
 
-    const root = document.createElement("div");
-    root.className = "gu-gate";
-    root.appendChild(para("gu-gate__lead", ["Ask a grown-up to open this.", "اطلب من أحد الكبار فتح هذا."], both));
+    const sumOnly = opts.sumOnly === true;
+    const need = sumOnly ? SUMS_IN_A_ROW : 1;
+    let right = 0;
 
-    // ---- Hold
+    const root = document.createElement("div");
+    root.className = `gu-gate${sumOnly ? " gu-gate--sums" : ""}`;
+    root.appendChild(
+      para(
+        "gu-gate__lead",
+        sumOnly
+          ? ["Ask a grown-up to answer two sums.", "اطلب من أحد الكبار أن يحلّ مسألتين."]
+          : ["Ask a grown-up to open this.", "اطلب من أحد الكبار أن يفتح هذا."],
+        both,
+      ),
+    );
+
+    // ---- Hold (a plain button: no picture, a faint fill; never on a sum-only door)
     const hold = document.createElement("button");
     hold.type = "button";
     hold.className = "gu-hold";
@@ -249,17 +273,11 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     fill.setAttribute("aria-hidden", "true");
     const face = document.createElement("span");
     face.className = "gu-hold__face";
-    face.insertAdjacentHTML("beforeend", icon("hand"));
     const label = document.createElement("span");
     label.className = "gu-hold__label";
     face.appendChild(label);
     hold.append(fill, face);
-    const showLabel = (w: Words): void => {
-      label.replaceChildren();
-      label.classList.remove("gu-both");
-      words(label, w, both);
-    };
-    showLabel(holdWords());
+    words(label, holdWords(), both);
 
     let startedAt = 0;
     let doneTimer = 0;
@@ -277,10 +295,9 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
       raf = requestAnimationFrame(frame);
     };
     const start = (): void => {
-      if (startedAt || passed) return;
+      if (startedAt || passed || sumOnly) return;
       startedAt = performance.now() || 1;
       hold.classList.add("is-holding");
-      showLabel(KEEP_HOLDING);
       doneTimer = window.setTimeout(() => pass(), holdMs);
       raf = requestAnimationFrame(frame);
     };
@@ -291,7 +308,6 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
       cancelAnimationFrame(raf);
       hold.classList.remove("is-holding");
       paint(0);
-      showLabel(holdWords());
     };
     hold.addEventListener("pointerdown", (e: PointerEvent) => {
       if (e.button !== undefined && e.button !== 0) return;
@@ -326,9 +342,6 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     });
     // A click (or a tap) on its own does nothing: only the hold opens.
     hold.addEventListener("click", (e) => e.preventDefault());
-    root.appendChild(hold);
-
-    root.appendChild(para("gu-gate__or", ["or answer this", "أو أجب عن هذا السؤال"], both));
 
     // ---- Sum in words
     const form = document.createElement("form");
@@ -358,21 +371,27 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
     check.type = "submit";
     check.classList.add("gu-sum__ok");
     row.append(input, check);
-    const wrong = para("gu-sum__wrong", ["Not quite. Here is a new one.", "ليس تمامًا. إليك سؤالًا جديدًا."], both);
+    const wrong = para("gu-sum__wrong", ["Not quite. Here is a new one.", "الإجابة غير صحيحة. إليك سؤالًا جديدًا."], both);
     wrong.setAttribute("role", "status");
     wrong.hidden = true;
-    form.append(question, row, wrong);
+    const more = para("gu-sum__more", ["Right! Now one more.", "صحيح! وبقي سؤال آخر."], both);
+    more.setAttribute("role", "status");
+    more.hidden = true;
+    form.append(question, row, wrong, more);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (answers(sum, input.value)) {
+      const ok = answers(sum, input.value);
+      right = ok ? right + 1 : 0;
+      if (right >= need) {
         pass();
         return;
       }
-      // Never a lock: a new sum straight away.
+      // Never a lock: a new sum straight away (after a wrong one, the row starts again).
       sum = makeSum(rng);
       showSum();
       input.value = "";
-      wrong.hidden = false;
+      wrong.hidden = ok;
+      more.hidden = !ok;
     });
     input.addEventListener("input", () => {
       wrong.hidden = true;
@@ -384,6 +403,10 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
       if (e.key === "Enter") enterDown = false;
     });
     root.appendChild(form);
+    if (!sumOnly) {
+      root.appendChild(para("gu-gate__or", ["or", "أو"], both));
+      root.appendChild(hold);
+    }
 
     const title: Words = ["For grown-ups", "للكبار"];
     const s = sheet({
