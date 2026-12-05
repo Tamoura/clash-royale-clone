@@ -258,8 +258,9 @@ All on this machine (4 CPUs shared with other work, software GL).
 
 Owner pictures at DPR 2 are in the round's scratch folder
 `r9/owner-shots/classic-arenas/`: each Classic arena before and after at
-390x844 (`00`-`10`), the Trail pictures of both editions (`20`), and the
-Trail screen in both editions (`21`).
+390x844 (`00`-`10`), the Trail pictures of both editions (`20`), the
+Trail screen in both editions (`21`), and Treehouse Woods and the Kite
+Festival on a 1024x768 tablet (`30`).
 
 ## Still open
 
