@@ -121,6 +121,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     note: "keepsakes given once and kept forever: the Eid crest, a wardrobe banner (keepsakes.ts, S50)",
   },
   { key: "cr-clone-road", cls: P, shape: "json", note: "Trophy Trail claims (road.ts)" },
+  {
+    key: "cr-clone-banners",
+    cls: P,
+    shape: "json",
+    note: "Four Banners (fourBanners.ts, S41): the run in progress (its decks, banners planted, tries left), runs finished (they earn looks) and which sizes were announced and opened",
+  },
   { key: "cr-clone-quests", cls: P, shape: "json", note: "quests, kept until collected (quests.ts)" },
   { key: "cr-clone-achievements", cls: P, shape: "json", note: "achievements and lifetime counters (achievements.ts)" },
   { key: "cr-clone-season", cls: P, shape: "json", note: "season and its best (achievements.ts)" },
