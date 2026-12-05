@@ -111,6 +111,11 @@ export interface TrackDef {
    * instead of looping. Its last bar rings out for one more bar of silence.
    */
   once?: boolean;
+  /**
+   * How loud the whole track plays (its deck's gain, 1 when left out), per
+   * edition: measured offline so a tune sits as loud as the menu theme.
+   */
+  gain?: Readonly<Record<Edition, number>>;
   voices: Readonly<Record<Edition, { lead: InstrumentId; bass: InstrumentId; arp: InstrumentId }>>;
 }
 
@@ -430,6 +435,9 @@ const VICTORY: TrackDef = {
   },
   drumsFrom: 0,
   once: true,
+  // Its brass and mizmar are the battle's quieter second-horn patches: lifted
+  // to sit with the menu theme (+2 dB Classic, +4.5 dB Golden Age, measured).
+  gain: { classic: 1.26, arabic: 1.68 },
   voices: {
     classic: { lead: "brass", bass: "pluck", arp: "harp" },
     arabic: { lead: "mizmar", bass: "oud", arp: "qanun" },
@@ -719,9 +727,12 @@ export function styleParts(style: MusicStyle): { tune: boolean; drums: boolean }
  * melody the drums alone are quieter, most of all in the menu, whose drums
  * are light. The menu's lift keeps its peaks at about the full music's
  * (5 put them 3 dB over it); its time-keeper fills the gaps, so it plays a
- * little softer than Full, never louder.
+ * little softer than Full, never louder. The results tunes (S16, measured
+ * the same way, notes/features/celebration.md): the victory tune's drums are
+ * busy, so a small lift keeps it 3 to 4 LU under Full; the warm tune's are
+ * light like the menu's, and its lift keeps it about 5 LU under Full.
  */
-export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2, victory: 2, warm: 3.5 };
+export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2, victory: 2, warm: 4.2 };
 
 /**
  * Rhythm only's time-keeper level, relative to the lifted drums, and the

@@ -252,6 +252,9 @@ export const LOSS_JINGLE = {
   ring: 0.9,
 } as const;
 
+/** Claps in the crowd's kind applause after a loss or a draw (S16). */
+export const APPLAUSE_CLAPS = 12;
+
 /** The crown chimes on the results card, rising (S16): a chord's notes, one per crown. */
 export const CROWN_CHIMES = {
   classic: [1047, 1319, 1568],
@@ -681,9 +684,10 @@ export class SoundEngine {
       const quick = !replacing && (this.wanted === "battle" || def.once === true);
       const at = Math.max(t, quick ? this.startAt : t);
       this.startAt = 0;
+      const level = def.gain?.[this.edition] ?? 1;
       gain.gain.setValueAtTime(0, t);
       if (at > t) gain.gain.setValueAtTime(0, at); // silent until the jingle has rung out
-      gain.gain.linearRampToValueAtTime(1, at + (quick ? MUSIC_START_SEC : MUSIC_FADE_SEC));
+      gain.gain.linearRampToValueAtTime(level, at + (quick ? MUSIC_START_SEC : MUSIC_FADE_SEC));
       gain.connect(this.musicBus);
       this.deck = { id: this.wanted, track: this.track(this.wanted), gain, cursor: { step: 0, time: at + 0.05 } };
     }
@@ -1862,7 +1866,8 @@ export class SoundEngine {
   /**
    * The end-of-match jingle at the finish. A loss is kind (S16): soft
    * triangle and sine notes stepping down to the home note, which rings as a
-   * gentle chord. No buzzy sawtooth and no falling slide at its end.
+   * gentle sine chord, and the crowd applauds instead of groaning. No buzzy
+   * sawtooth and no falling slide at its end.
    */
   private jingle(kind: "win" | "lose" | "draw"): void {
     this.playMusic("none");
@@ -1883,7 +1888,24 @@ export class SoundEngine {
       );
       this.noteJingleEnd(wait + (seq.length - 1) * 0.16 + 0.5);
     }
-    if (kind !== "draw") this.crowd(kind === "win");
+    // A win: the crowd cheers. A loss or a draw: a warm round of applause for
+    // both sides, never the crowd's falling groan at the child's loss (S16).
+    if (kind === "win") this.crowd(true);
+    else this.applause(wait + 0.3);
+  }
+
+  /** The crowd's kind applause (S16): a dozen soft claps that thin out. Never under Calm sound. */
+  private applause(delay: number): void {
+    const ctx = this.ctx;
+    const out = this.sfxBus;
+    if (!ctx || !out || this.sfxOff() || getPrefs().calmSound) return;
+    const t0 = ctx.currentTime + delay;
+    for (let i = 0; i < APPLAUSE_CLAPS; i++) {
+      const t = t0 + i * 0.11 + (((i * 7) % 5) - 2) * 0.012;
+      const fade = 1 - i / (APPLAUSE_CLAPS + 2);
+      this.noiseAt(t, 0.03, { vol: 0.05 * fade, type: "bandpass", freq: 1300 + ((i * 3) % 4) * 120, q: 0.9, out });
+      this.noiseAt(t + 0.012, 0.045, { vol: 0.035 * fade, type: "bandpass", freq: 1900, q: 1.1, out });
+    }
   }
 
   /**
@@ -1895,7 +1917,7 @@ export class SoundEngine {
     const j = LOSS_JINGLE[this.edition];
     j.steps.forEach((f, i) => this.tone(f, 0.26, { type: i % 2 ? "sine" : "triangle", vol: 0.12, delay: wait + i * 0.18, attack: 0.012 }));
     const at = wait + j.steps.length * 0.18;
-    j.chord.forEach((f, i) => this.tone(f, LOSS_JINGLE.ring, { type: i === 0 ? "triangle" : "sine", vol: i === 0 ? 0.1 : 0.05, delay: at, attack: 0.06 }));
+    j.chord.forEach((f, i) => this.tone(f, LOSS_JINGLE.ring, { type: "sine", vol: i === 0 ? 0.11 : 0.05, delay: at, attack: 0.06 }));
     this.noteJingleEnd(at + LOSS_JINGLE.ring);
   }
 

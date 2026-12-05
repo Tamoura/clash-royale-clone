@@ -131,7 +131,8 @@ describe("the results tunes", () => {
     const { engine, ctx } = await engineFor("classic");
     engine.onEvent({ type: "finish", winner: "enemy" } as never);
     const at = ctx.currentTime;
-    const jingle = ctx.started.map(voiceOf);
+    // The jingle's notes (the applause under it may run on into the tune).
+    const jingle = ctx.started.map(voiceOf).filter((v) => !v.noise);
     const jingleEnd = Math.max(...jingle.map((v) => v.end));
     engine.playResults("lose");
     const n = ctx.started.length;
@@ -187,6 +188,38 @@ describe("the finish jingle after a loss", () => {
       expect(lossPeak).toBeLessThan(winPeak);
     });
   }
+});
+
+describe("the crowd at the finish", () => {
+  for (const edition of ["classic", "arabic"] as const) {
+    it(`${edition}: a loss or a draw gets soft applause, never the falling groan; a win the cheer`, async () => {
+      for (const winner of ["enemy", "draw"] as const) {
+        const { engine, ctx } = await engineFor(edition);
+        engine.onEvent({ type: "finish", winner } as never);
+        const v = ctx.started.map(voiceOf);
+        // Nothing slides down and nothing buzzes: no sawtooth or square anywhere.
+        for (const x of v.filter((x) => !x.noise)) {
+          expect(["sine", "triangle"].concat(winner === "draw" ? ["square"] : [])).toContain(x.type);
+          expect(new Set(x.freqs.map(Math.round)).size).toBe(1);
+        }
+        // The applause: a dozen short, soft claps.
+        const claps = v.filter((x) => x.noise && x.end - x.start < 0.1);
+        expect(claps.length).toBeGreaterThanOrEqual(12);
+        for (const c of claps) expect(c.peak).toBeLessThanOrEqual(0.05);
+        // No long crowd noise (the groan's bands lasted over a second).
+        expect(v.filter((x) => x.noise && x.end - x.start > 1).length).toBe(0);
+      }
+      const { engine, ctx } = await engineFor(edition);
+      engine.onEvent({ type: "finish", winner: "player" } as never);
+      expect(ctx.started.map(voiceOf).filter((x) => x.noise && x.end - x.start > 1).length).toBeGreaterThan(0);
+    });
+  }
+
+  it("Calm sound: no applause either (no crowd at all)", async () => {
+    const { engine, ctx } = await engineFor("classic", { calmSound: true });
+    engine.onEvent({ type: "finish", winner: "enemy" } as never);
+    expect(ctx.started.map(voiceOf).filter((x) => x.noise).length).toBe(0);
+  });
 });
 
 describe("crown chimes and coin ticks on the results card", () => {
