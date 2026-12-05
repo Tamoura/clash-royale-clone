@@ -11,6 +11,7 @@ import { CONTACT_MARKS, contactLine, fillContact } from "../app/contact";
 import { DEFAULT_DECK } from "../game/cards";
 import { buildOnlineBattle } from "../net/session";
 import { ACCESS, BACKUP, CARD_LINES, CONTACT_LEAD, FREE, FRIENDS_ONLY, OFFLINE, ON_TABLET, SERVER } from "./grownUpsWords";
+import { PRIVACY_AR } from "./screens/grownUps";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const page = readFileSync(`${ROOT}public/privacy.html`, "utf8") as string;
@@ -42,8 +43,10 @@ describe("the privacy page says what the card says", () => {
 
   it("has an English half and a right-to-left Arabic half", () => {
     expect(page).toMatch(/<section lang="en" dir="ltr">/);
-    expect(page).toMatch(/<section lang="ar" dir="rtl">/);
-    expect(page).toContain("<title>Banner Lanes: privacy</title>");
+    // The Golden Age opens the page at its Arabic half (grownUps.ts PRIVACY_AR), and the tab's title reads in both.
+    expect(page).toMatch(/<section id="ar" lang="ar" dir="rtl">/);
+    expect(PRIVACY_AR).toBe("#ar");
+    expect(page).toContain("<title>Banner Lanes: privacy · درب الرايات: الخصوصية</title>");
     expect(text).toContain("درب الرايات: الخصوصية");
   });
 
