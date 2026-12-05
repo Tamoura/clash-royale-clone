@@ -198,6 +198,76 @@ Sounds, not words, but for the reader's ear too: the Golden Age victory tune
 is in maqam Rast with its quarter tones (is it festive to a Gulf child's ear,
 or would plain Ajam be better?), and the warm tune in Bayati like the menu.
 
+### How it was checked
+
+Hook builds (`NODE_ENV=development vite build`) of this branch and of
+094879b, each served by the production relay (this branch on 5472; 094879b
+on 5473, its friend games pointed at the 5472 relay), real touch on phones
+and tablets, a mouse at 1440 x 900. Timings are read in the page
+(performance.now()). The machine was shared with other tracks.
+
+- **The moment**, both editions, 390 x 844 (win, a loss by a fallen King, a
+  loss on time, a draw): your crews turn, puff up, hop and cheer under team
+  confetti (three bursts over each tower); the King steps out from under his
+  canopy; after a fallen King he stands up on the rubble and shrugs; on a
+  draw both Kings wave; on a loss nothing on the other side moves. The card
+  came 3.6 to 3.9 s after the finish (1.1 + 2.4 s plus the machine's lag).
+  Close-ups at DPR 2 in the scratch folder `r9/cel/shots2`.
+- **A tap skips**: the card came 21 ms after the tap (tap 2.3 s after the
+  finish). **Less motion** (the tablet's setting): the card after 0.57 s,
+  no moment.
+- **The card and the arena above it**: 390 x 844, Classic, a 3-crown win
+  with a gift and the break reminder due: the card stops 147 to 152 px from
+  the top (the scoreboard, the far stands and gate in view), the break card
+  sits above the pinned buttons and its X closes it. A loss: the card at
+  158 px. 320 x 640 at the biggest text (Golden Age): the card stops 96 px
+  down (the scoreboard in view); the break card is a scroll down inside the
+  card (it was a scroll down before this round too), and its X closes it
+  there. 1024 x 768 tablet (Classic, a win with the break reminder) and
+  1440 x 900 with a mouse (Golden Age, a loss): the card at the foot of the
+  board, the far King and stands in view. No sideways scroll, no text under
+  12 px on the card, no page or console error in any run.
+- **Play again keeps its timing** (390 x 844, Classic, three rounds each):
+  tap to the next countdown 335 to 393 ms on 094879b, 282 to 337 ms now; to
+  play 4.8 to 4.9 s on both. From the finish to the card: 1.7 to 1.8 s on
+  094879b, 3.6 to 3.8 s now (the moment), 1.0 s when the child taps at 0.7 s.
+- **Friend games and rematches**, played to a real draw after overtime (no
+  cards played), then both players tap Rematch, the second about a second
+  after the first. Every pairing reached the rematch, its clocks moving
+  together with no errors:
+  - this build hosting, 094879b joining: the 094879b player saw "Your friend
+    wants a rematch!", tapped, and got the countdown 0.65 s later;
+  - 094879b hosting, this build joining (after its moment): the same line,
+    the countdown 2.2 s after its tap;
+  - 094879b with 094879b: the second tap to the countdown 2.9 s;
+  - this build with this build: 1.4 s.
+  The spread comes from the busy machine (two matches ran at once), not the
+  builds: the rematch path does not pass through the moment.
+
+- **perf:budget** (`tools/perf-budget.mjs --matrix`, pointed with `--url`
+  at the hook build on this track's own port, with the new `--moment`
+  option), both editions, 390 x 844 at DPR 2 and 1440 x 900, at the top and
+  the lowest graphics level. The empty battle and the 12-card fight are as
+  round 8 measured them (top: Classic 96 / 251,210 and 175 / 634,410; Golden
+  Age 103 / 250,118 and 196 / 660,286; lowest: 65 / 107,053, 125 / 208,888;
+  72 / 108,109, 147 / 226,014). The moment, read 0.45 s into a win (the
+  first confetti in the air) or 1.1 s into a loss (the King on his rubble),
+  draw calls / triangles / textures, gated like the fight (450 / 850,000 /
+  110):
+
+  | | top level, win | top level, loss | lowest, win | lowest, loss |
+  |---|---|---|---|---|
+  | Classic 390 | 186 / 605,312 / 71 | 185 / 615,432 / 72 | 138 / 196,890 / 58 | 146 / 221,553 / 62 |
+  | Classic 1440 | 190 / 630,380 / 71 | 188 / 640,498 / 72 | 142 / 217,414 / 58 | 151 / 242,181 / 62 |
+  | Golden 390 | 206 / 639,644 / 70 | 220 / 712,770 / 74 | 161 / 216,672 / 57 | 167 / 237,425 / 61 |
+  | Golden 1440 | 211 / 657,608 / 70 | 227 / 730,954 / 74 | 161 / 219,736 / 57 | 169 / 240,493 / 61 |
+
+  The confetti is the shared particle pool (no draw call of its own); the
+  King on the rubble is one skinned figure (a few calls, its bone texture).
+  Every run within every gate. (The plain `npm run perf:budget` starts its
+  own dev server on a port outside this track's range, so the same matrix
+  was run with `--url` instead.)
+
 ### Still to do in this round
 
 - Tests for the HUD timeline, the skip and the crown landing; the tutorial
