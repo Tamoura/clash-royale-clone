@@ -72,7 +72,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (the Golden Age): a landmark on an island in every arena's canal.
+  | "landmark";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +188,20 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9. The Golden Age: every arena has its own landmark on an island
+    // in the canal, between the bridges (a fountain, a well, dyers' vats...).
+    // معلَم carries its fatha so it never reads as مُعلِّم (a teacher).
+    id: "2026-12-round-9",
+    items: [
+      {
+        pic: "landmark",
+        title: ["Each arena has its own landmark", "لكل ساحة معلَمها"],
+        line: ["In the canal, between the bridges.", "في القناة بين الجسرين."],
+        edition: "golden",
+      },
     ],
   },
 ] as NewsUpdate[]);
@@ -334,6 +350,29 @@ const TEAM_HEAD_SVG =
   '<circle fill="#1a1030" cx="9.8" cy="16" r=".9"/><circle fill="#1a1030" cx="14.2" cy="16" r=".9"/>' +
   "</svg>";
 
+/**
+ * A canal between two bridges' gold arches, and on its island the Training
+ * Ground's landmark: a round fountain between two clipped hedges (drawn,
+ * no image file).
+ */
+const LANDMARK_SVG =
+  '<svg class="ui-icon" viewBox="0 0 48 40" aria-hidden="true" focusable="false">' +
+  // The court on both banks, the canal across, its tiled edges.
+  '<rect x="0" y="0" width="48" height="40" fill="#9e8a5d"/>' +
+  '<rect x="0" y="11" width="48" height="18" fill="#2a8ee0"/>' +
+  '<rect x="0" y="10" width="48" height="2" fill="#1aa3a0"/><rect x="0" y="28" width="48" height="2" fill="#1aa3a0"/>' +
+  // The two bridges crossing it: pale decks with brass rails.
+  '<rect stroke="#1a1030" stroke-width="1.2" fill="#d8c29a" x="2" y="7" width="7" height="26"/>' +
+  '<rect stroke="#1a1030" stroke-width="1.2" fill="#d8c29a" x="39" y="7" width="7" height="26"/>' +
+  '<path stroke="#a8843e" stroke-width="1.4" d="M3.4 8v24M7.6 8v24M40.4 8v24M44.6 8v24"/>' +
+  // The island between them: a fountain between two clipped hedges.
+  '<rect stroke="#1a1030" stroke-width="1.4" fill="#cbb38a" x="12" y="15" width="24" height="10" rx="5"/>' +
+  '<rect stroke="#1a1030" stroke-width="1" fill="#3f7f3a" x="14.5" y="17" width="5" height="6" rx="1"/>' +
+  '<rect stroke="#1a1030" stroke-width="1" fill="#3f7f3a" x="28.5" y="17" width="5" height="6" rx="1"/>' +
+  '<circle stroke="#1a1030" stroke-width="1.2" fill="#1a8a84" cx="24" cy="20" r="4.4"/>' +
+  '<circle fill="#7fd8e0" cx="24" cy="20" r="2.6"/><circle fill="#e8dcc0" cx="24" cy="20" r="1"/>' +
+  "</svg>";
+
 /** A picture drawn wide, across the row under its title (the tab bar, with its names; Home's two big buttons). */
 export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend"]);
 
@@ -445,6 +484,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "landmark") {
+    // The canal between two bridges, the Training Ground's fountain on its island.
+    box.innerHTML = `<i class="wn-landmark">${LANDMARK_SVG}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
