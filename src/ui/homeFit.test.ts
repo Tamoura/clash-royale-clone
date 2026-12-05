@@ -91,6 +91,17 @@ describe("a short phone's Battle tab: all three quests in view", () => {
     expect(decls(home, ".v2-home .home-battle")["min-height"]).toBe("68px");
   });
 
+  it("while the Season over card waits, the quests come before it (at the biggest text the card pushed every quest under the tab bar)", () => {
+    const sel = [
+      ".v2-home .v2-panel:has(.rw-inbox) .home-play-row",
+      ".v2-home .v2-panel:has(.rw-inbox) .v2-setup-row",
+      ".v2-home .v2-panel:has(.rw-inbox) .quest-board",
+    ].join(",\n  ");
+    expect(short).toContain(`${sel} { order: -1; }`);
+    // Only on a short phone: 390 x 844 and tablets keep the card above the quests.
+    expect(blocks(home, PHONE).join("\n")).not.toContain("order: -1");
+  });
+
   it("never makes a word smaller, and the quests' Collect buttons stay a full 44 px", () => {
     expect(short).not.toMatch(/font-size|--fs-|--text-scale/);
     // A quest row is at least as tall as its Collect button...

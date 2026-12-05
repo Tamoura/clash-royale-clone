@@ -276,6 +276,12 @@
   /* The Season over card (rewards.css) a little tighter too. */
   .v2-home .rw-inbox { padding-block: 6px; }
   .v2-home .rw-inbox__art .ui-icon { width: 28px; height: 28px; }
+  /* While it waits, the quests come before it: at the biggest text the card
+     (about 110 px) pushed every quest under the tab bar. The card never
+     runs out, so it waits under the quests, a short scroll away. */
+  .v2-home .v2-panel:has(.rw-inbox) .home-play-row,
+  .v2-home .v2-panel:has(.rw-inbox) .v2-setup-row,
+  .v2-home .v2-panel:has(.rw-inbox) .quest-board { order: -1; }
 }
 /* Any phone while a payout waits above the quests (the Season over card,
    once a month until it is collected): the quests close up the same way,
