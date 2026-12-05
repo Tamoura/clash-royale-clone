@@ -286,6 +286,17 @@ no real older tablet here).
   the shipped bundle, the relay bundle byte for byte the one 094879b
   builds; `npm audit` 0 vulnerabilities; `git diff 81b23b6 -- src/game` and
   `-- server` empty.
+- The perf gate: `tools/perf-budget.mjs --matrix` (what `npm run
+  perf:budget` runs, pointed with `--url` at a hook build of this branch's
+  end on the production relay on this track's own port, since the npm
+  script opens its own server on a port outside it): 15 runs, all within
+  every gate. Top level: Classic 92 / 251,208 empty and 170 / 634,252
+  fight at 390x844@2, 98 / 276,300 and 175 / 659,452 at 1440x900; Golden
+  92 / 252,444 and 185 / 662,608, 100 / 270,648 and 192 / 680,848; the 11
+  Golden looks at 390x844@2 91-98 calls / 248,952-259,046 triangles empty
+  and 184-191 / 659,180-669,078 in the fight, 70 or 71 textures. Both
+  editions' empty battle at 1440x900 stays over the 260,000-triangle target
+  (not a gate), as on 094879b.
 - Shipped size (`npm run build:all`): 3,401,795 bytes on 094879b, 3,417,029
   here (+15,234); JavaScript 2,073,939 to 2,089,067 (gzip -9 655,703 to
   661,096, +5,393); stylesheet 285,809 to 285,913.
@@ -317,6 +328,10 @@ Browser checks (screenshots looked at, no page or console error in any):
 - The shipped build on the production relay, no test hooks: a Golden bot
   battle started by taps at 390x844 (Gardens of Andalus) and 1024x768
   (the top arena, medina) shows the landmark.
+- Ramadan staged (`?festive=ramadan`), the top arena at 1440x900, top
+  level: the empty battle drew 140 calls on 094879b and 112 here, the fight
+  230 and 206 (gates 220 and 450); the lantern strings and Ramadan's
+  lanterns show the same colours side by side.
 - What's new at 390x844 and 320x640 at the biggest text: one item, its
   picture and two lines, smallest text 16 px.
 
