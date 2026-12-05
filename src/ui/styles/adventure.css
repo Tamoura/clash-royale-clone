@@ -92,7 +92,7 @@
 .adv-stop-line { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
 .adv-stop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block-start: 2px; }
 .adv-stop-actions .adv-play { flex: 1 1 100%; }
-.adv-stop.is-won .adv-stop-actions .ui-btn { flex: 1 1 0; min-width: 0; padding-inline: var(--sp-2); }
+.adv-stop.is-won .adv-stop-actions .ui-btn { flex: 1 1 8.5em; min-width: 0; padding-inline: var(--sp-2); }
 /* The banner marks: small pennants, earned ones in colour. */
 .adv-marks { flex: none; display: inline-flex; gap: 2px; }
 .adv-mark-art { display: block; width: 20px; height: 20px; }

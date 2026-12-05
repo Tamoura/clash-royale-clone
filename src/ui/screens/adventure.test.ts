@@ -307,6 +307,7 @@ describe("the start card", () => {
     expect(h.hint).toBe("المعركة الأصعب!");
     expect(t.wire.trailOpponentName(b)).toBe("روبوت المغامرة");
     expect(t.wire.trailOpponentName(t.content.trailBattle("adv-gate-2")!)).toBe("ريم");
+    expect(t.wire.trailOpponentName(t.content.trailBattle("adv-big-push")!)).toBe("الهجوم الكبير");
   });
 
   it("a puzzle battle shows its goal chip; a gentler try shows its hint, the battle itself does not", async () => {

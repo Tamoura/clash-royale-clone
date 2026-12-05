@@ -147,6 +147,8 @@ export interface Gatekeeper {
   name: Words;
   /** Their work, as a title. */
   title: Words;
+  /** "Gatekeeper" for them: the Arabic word follows the Golden Age Gatekeeper (حارس or حارسة). */
+  role: Words;
   /** What they say before the battle. */
   line: Words;
   /** The look they give the first time they are beaten. */
@@ -160,6 +162,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Sami, a date-palm farmer.
     name: ["Hazel", "سامي"],
     title: ["the Meadow Warden", "مزارع النخيل"],
+    role: ["Gatekeeper", "حارس البوابة"],
     line: ["My garden troops never give up!", "حرّاس النخيل لا يتعبون أبدًا!"],
     look: { slot: "outfit", id: "olive" },
   },
@@ -169,6 +172,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Reem, a caravan leader.
     name: ["Flint", "ريم"],
     title: ["the Fossil Finder", "قائدة القافلة"],
+    role: ["Gatekeeper", "حارسة البوابة"],
     line: ["Fast riders, strong walls. Ready?", "القافلة سريعة ولا تتوقف. هل أنت مستعد؟"],
     look: { slot: "trim", id: "bronze" },
   },
@@ -178,6 +182,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Jad, a coppersmith.
     name: ["Cobb", "جاد"],
     title: ["the Forge Master", "النحّاس"],
+    role: ["Gatekeeper", "حارس البوابة"],
     line: ["Hammer and fire! Let us begin.", "المطرقة جاهزة والنار مشتعلة. لنبدأ!"],
     look: { slot: "trim", id: "silver" },
   },
@@ -187,6 +192,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Yasmin, a master dyer.
     name: ["Wren", "ياسمين"],
     title: ["the Tinker", "الصبّاغة"],
+    role: ["Gatekeeper", "حارسة البوابة"],
     line: ["I build, I fly, I fix. Watch!", "ألواني كثيرة، وخططي أكثر!"],
     look: { slot: "outfit", id: "violet" },
   },
@@ -196,6 +202,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Rami, a falconer.
     name: ["Juniper", "رامي"],
     title: ["the Ranger", "الصقّار"],
+    role: ["Gatekeeper", "حارس البوابة"],
     line: ["My birds see everything from above!", "صقوري ترى كل شيء من فوق!"],
     look: { slot: "trim", id: "jade" },
   },
@@ -205,6 +212,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
     // Golden Age: Dalia, a lantern maker.
     name: ["Lumen", "داليا"],
     title: ["the Lantern Owl", "صانعة الفوانيس"],
+    role: ["Gatekeeper", "حارسة البوابة"],
     line: ["My lanterns light the way. Come!", "فوانيسي تضيء الدرب. تعال!"],
     look: { slot: "banner", id: "kite" },
   },

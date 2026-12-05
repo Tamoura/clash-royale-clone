@@ -36,9 +36,13 @@ import { icon } from "./icons";
 import { markWords } from "./screens/adventure";
 import "./styles/adventure.css";
 
-/** The opponent's name: the Gatekeeper's own, or the trail's bot (it says it is a bot). */
+/**
+ * The opponent's name: the Gatekeeper's own, a puzzle's own name (there is
+ * no computer player), or the trail's bot (it says it is a bot).
+ */
 export function trailOpponentName(b: TrailBattle): string {
-  return b.gate ? tr(...gatekeeperById(b.gate).name) : tr(...TRAIL_BOT);
+  if (b.gate) return tr(...gatekeeperById(b.gate).name);
+  return b.puzzle ? tr(...b.name) : tr(...TRAIL_BOT);
 }
 
 /** The start card of a battle that keeps the match clock: its picture, words and version. */

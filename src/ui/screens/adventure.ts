@@ -30,7 +30,6 @@ import { gatekeeperPortrait, markArt } from "../adventureArt";
 import {
   ADVENTURE_INTRO,
   ADVENTURE_TITLE,
-  GATEKEEPER_WORD,
   GENTLER,
   HARDER,
   LOCKED,
@@ -118,7 +117,7 @@ function stopRow(ctx: AppCtx, b: TrailBattle, p: AdventureProgress, start: (b: T
   if (gk) {
     const who = document.createElement("span");
     who.className = "adv-stop-who";
-    who.textContent = `${tr(...GATEKEEPER_WORD)}: ${tr(...gatekeeperFull(gk))}`;
+    who.textContent = `${tr(...gk.role)}: ${tr(...gatekeeperFull(gk))}`;
     body.appendChild(who);
   }
   if (state !== "locked") {

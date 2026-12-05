@@ -24,9 +24,6 @@ export function partTitle(n: number): Pair {
   return [`Part ${fmtNum(n)}`, `الجزء ${fmtNum(n)}`];
 }
 
-/** "Gatekeeper" over a portrait. */
-export const GATEKEEPER_WORD: Pair = ["Gatekeeper", "حارس البوابة"];
-
 /** The Gatekeeper's full name: "Hazel, the Meadow Warden" / «سامي، مزارع النخيل». */
 export function gatekeeperFull(g: Gatekeeper): Pair {
   return [`${g.name[0]}, ${g.title[0]}`, `${g.name[1]}، ${g.title[1]}`];
@@ -48,7 +45,7 @@ export function cardsMarkWords(max: number): Pair {
 /** What each twist is, for screen readers beside its picture. */
 export const TWIST_WORDS: Readonly<Record<Twist, Pair>> = {
   king: ["A weaker King", "ملك أضعف"],
-  deck: ["A special deck", "مجموعة خاصة"],
+  deck: ["A special deck", "تشكيلة خاصة"],
   puzzle: ["A puzzle", "لغز"],
   waves: ["More troops march in", "جنود إضافيون يزحفون"],
   mode: ["Faster Sparks", "شرارات أسرع"],
