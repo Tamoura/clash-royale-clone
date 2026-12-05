@@ -44,6 +44,34 @@ export function landmarkHeightLimit(z: number): number {
   return Math.min(LANDMARK_MAX_Y, SIGHT_SLOPE * (1 - Math.abs(z)) - 0.05);
 }
 
+/** A river jumper's leap over a landmark: its height, and how far out from the island it reaches full height. */
+export const LEAP_HEIGHT = 0.9;
+/** The widest troop's half-width (the Hog Rider's 0.6): full height while any of it is over the island. */
+export const LEAP_REACH = 0.6;
+/** Across the canal: the leap starts this far from the canal's middle... */
+export const LEAP_START_Z = 2.2;
+/** ...and is at full height from here in (the island's half-depth plus LEAP_REACH, and a little). */
+export const LEAP_FULL_Z = LANDMARK_HALF_Z + LEAP_REACH + 0.03;
+
+function smooth(e0: number, e1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * How high a ground troop that jumps the river (the Hog Rider's kind) rides
+ * at (x, z) on its way over the canal: over a landmark it leaps clear of
+ * the island instead of walking through it (views/animate.ts), so the
+ * landmark never hides it. 0 away from the island, and on every look
+ * without a landmark (all of Classic's).
+ */
+export function landmarkLeap(x: number, z: number, look: ArenaLook): number {
+  if (!look.islamic || !GOLDEN_LANDMARKS[look.id]) return 0;
+  const along = smooth(LANDMARK_HALF_X + LEAP_REACH + 0.7, LANDMARK_HALF_X + LEAP_REACH, Math.abs(x));
+  if (along === 0) return 0;
+  return LEAP_HEIGHT * along * smooth(LEAP_START_Z, LEAP_FULL_Z, Math.abs(z));
+}
+
 /** A built landmark: the lit mesh, the glow mesh (lamps, coals) and where its lamps hang. */
 export interface BuiltLandmark {
   id: LandmarkId;

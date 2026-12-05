@@ -13,8 +13,10 @@ import {
   LANDMARK_MAX_Y,
   LANDMARK_TRIANGLE_BUDGET,
   SIGHT_SLOPE,
+  LEAP_REACH,
   buildGoldenLandmark,
   landmarkHeightLimit,
+  landmarkLeap,
   type BuiltLandmark,
 } from "./landmarks";
 import { CAM_HOME } from "../common";
@@ -109,6 +111,32 @@ describe("landmarks never cover a troop", () => {
   it("the lowest flyer hovers above every landmark", () => {
     // characters3d.ts: the lowest hover is the bats' 0.85.
     expect(LANDMARK_MAX_Y).toBeLessThan(0.85);
+  });
+});
+
+describe("a river jumper leaps the island, never walks through it", () => {
+  it.each(GOLDEN.map((l) => [l.id] as const))("%s: wherever a jumper's body is over the island, its feet are above every part under it", (id) => {
+    const look = ISLAMIC_LOOKS[id];
+    const verts = vertices(built.get(id)!);
+    for (let tx = -LANDMARK_HALF_X - 1.2; tx <= LANDMARK_HALF_X + 1.2; tx += 0.1) {
+      for (let tz = -2.4; tz <= 2.4; tz += 0.1) {
+        let under = 0;
+        for (const v of verts) if (Math.hypot(v.x - tx, v.z - tz) <= LEAP_REACH && v.y > under) under = v.y;
+        expect(landmarkLeap(tx, tz, look), `(${tx.toFixed(1)}, ${tz.toFixed(1)})`).toBeGreaterThanOrEqual(under);
+      }
+    }
+  });
+
+  it("stays on the ground on the bridges, on the banks and in every Classic arena", () => {
+    const look = ISLAMIC_LOOKS.courtyard;
+    for (const bx of BRIDGE_XS) for (let z = -3; z <= 3; z += 0.25) expect(landmarkLeap(bx - ARENA_WIDTH / 2, z, look)).toBe(0);
+    for (let x = -9; x <= 9; x += 0.5) {
+      expect(landmarkLeap(x, 2.3, look)).toBe(0);
+      expect(landmarkLeap(x, -2.3, look)).toBe(0);
+    }
+    for (const l of Object.values(LOOKS)) expect(landmarkLeap(0, 0, l)).toBe(0);
+    // Over the island's middle it rides above everything a landmark may hold.
+    expect(landmarkLeap(0, 0, look)).toBeGreaterThan(LANDMARK_MAX_Y);
   });
 });
 

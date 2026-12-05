@@ -35,7 +35,8 @@
 // oasis, dunes, souk, copper, Andalus, artisans, palace, Atlas, Ghouta,
 // medina) at 390x844@2, against the same gates, and lists them in the table
 // by arena. --looks off leaves them out; --looks golden measures only them
-// (at --view, 390x844@2 unless given).
+// (at --view, 390x844@2 unless given); --looks classic and --looks all do
+// the same for Classic's looks and for both editions' (for comparisons).
 //
 // --frame-time N (report only, never a gate) then holds the 12-card fight
 // with the page's CPU slowed N times (Chromium's CPU throttling, a stand-in
@@ -70,7 +71,7 @@ const QUALITY = ["high", "medium", "low"].includes(opt("quality", "high")) ? opt
 const SEED = JSON.parse(opt("seed", "{}"));
 const ZONE = args.includes("--zone");
 const ARENA = opt("arena", null);
-const LOOKS = ["golden", "off"].includes(opt("looks", "")) ? opt("looks", "") : null;
+const LOOKS = ["golden", "classic", "all", "off"].includes(opt("looks", "")) ? opt("looks", "") : null;
 const FRAME_TIME = Number(opt("frame-time", "0")) || 0;
 /** The Trophy Trail's arenas in order; the Golden Age stages each in its own look (render3d/arenaLooks.ts). */
 const TRAIL = [
@@ -108,9 +109,13 @@ const ENEMY = [
   ["baby-dragon", 12, 7], ["hog-rider", 3, 12], ["witch", 15, 8],
 ];
 
-const goldenLooks = (view) => TRAIL.map((arena) => ({ edition: "arabic", view, arena }));
-const runs = LOOKS === "golden"
-  ? goldenLooks(parseView(opt("view", "")))
+const trailLooks = (edition, view) => TRAIL.map((arena) => ({ edition, view, arena }));
+const goldenLooks = (view) => trailLooks("arabic", view);
+const runs = LOOKS === "golden" || LOOKS === "classic" || LOOKS === "all"
+  ? [
+      ...(LOOKS === "classic" ? [] : goldenLooks(parseView(opt("view", "")))),
+      ...(LOOKS === "golden" ? [] : trailLooks("normal", parseView(opt("view", "")))),
+    ]
   : MATRIX
     ? [
         ...["normal", "arabic"].flatMap((edition) => ["390x844@2", "1440x900@1"].map((v) => ({ edition, view: parseView(v), arena: ARENA }))),
@@ -292,7 +297,7 @@ try {
   await server?.close();
 }
 
-if (MATRIX || LOOKS === "golden") {
+if (MATRIX || (LOOKS && LOOKS !== "off")) {
   const fmt = (n) => n.toLocaleString("en");
   const mark = (v, target) => (v > target ? `${fmt(v)} (over target)` : fmt(v));
   const lines = [

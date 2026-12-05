@@ -48,6 +48,7 @@ import {
   FLASH_TIME,
   HIT_JIGGLE_TIME,
   HOP_TIME,
+  LOOK,
   SPAWN_POP_TIME,
   TOWER_DEATH_TIME,
   TROOP_DEATH_TIME,
@@ -59,6 +60,7 @@ import {
   type EntityView,
 } from "../common";
 import { addShake } from "../camera";
+import { landmarkLeap } from "../arena/landmarks";
 import { contactRing, damagePopup, emitSparks, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
 import { fxTeamColor } from "../fx/spells";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
@@ -609,6 +611,13 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     view.root.position.x = (view.hopFromX ?? w.x) + (w.x - (view.hopFromX ?? w.x)) * f;
     view.root.position.z = (view.hopFromZ ?? w.z) + (w.z - (view.hopFromZ ?? w.z)) * f;
     view.root.position.y = Math.sin(f * Math.PI) * 2.4;
+  }
+
+  // A river jumper crossing by a Golden Age landmark leaps the island (S06,
+  // arena/landmarks.ts) instead of walking through it, so it is never hidden.
+  if (e.jumpsRiver && !e.flying && !(view.hopT && view.hopT > 0)) {
+    const leap = landmarkLeap(view.root.position.x, view.root.position.z, LOOK);
+    if (leap > view.root.position.y) view.root.position.y = leap;
   }
 
   // A landed blow: flash, squint, and a recoil away from the attacker.
