@@ -15,6 +15,7 @@ import {
   PLAYERS_KEY,
   PLAYER_CREST_COUNT,
   PLAYER_SAVES_KEY,
+  REMOVED_KEY,
   addPlayer,
   bundleOf,
   bundleSummary,
@@ -25,6 +26,8 @@ import {
   readRoster,
   recoverPlayers,
   removePlayer,
+  removedPlayer,
+  restoreRemoved,
   sanitizeRoster,
   setPlayerCrest,
   switchPlayer,
@@ -86,7 +89,7 @@ describe("the saves module and the players agree", () => {
   });
 
   it("registers the new keys as this tablet's, never in a save code", () => {
-    for (const k of [PLAYERS_KEY, PLAYER_SAVES_KEY]) {
+    for (const k of [PLAYERS_KEY, PLAYER_SAVES_KEY, REMOVED_KEY]) {
       expect(SAVE_KEYS.find((d) => d.key === k)?.cls).toBe("device");
       expect(isProgressKey(k)).toBe(false);
     }
@@ -424,13 +427,100 @@ describe("removing a player", () => {
   it("a removal cut off after the roster leaves a bundle the next start drops", () => {
     const s = testStore({ ...fullGame("A") });
     const b = addAndSwitch(s, 5);
-    s.dieAfter = 1;
+    s.dieAfter = 2; // the kept copy, then the roster
     removePlayer(s, "p1", readRoster(s)!.gen);
     s.dieAfter = Infinity;
     expect(Object.keys(readBundles(s))).toEqual(["p1"]);
     expect(recoverPlayers(s)).toBe("tidied");
     expect(readBundles(s)).toEqual({});
     expect(readRoster(s)!.active).toBe(b);
+  });
+});
+
+describe("a player removed can be brought back", () => {
+  /** A, then B, C (crests 5, 1) added; A playing. */
+  function three(): { s: TestStore; b: string; c: string; gameC: PlayerBundle } {
+    const s = testStore({ ...fullGame("A") });
+    const b = addAndSwitch(s, 5);
+    for (const [k, v] of Object.entries(fullGame("B"))) s.setItem(k, v);
+    const c = addAndSwitch(s, 1);
+    for (const [k, v] of Object.entries(fullGame("C"))) s.setItem(k, v);
+    s.setItem("cr-clone-trophies", "1777");
+    switchTo(s, "p1");
+    return { s, b, c, gameC: readBundles(s)[c] };
+  }
+
+  it("keeps their game aside, and a grown-up brings it back whole", () => {
+    const { s, c, gameC } = three();
+    expect(removedPlayer(s)).toBeNull();
+    expect(removePlayer(s, c, readRoster(s)!.gen, NOW)).toEqual({ ok: true, id: c });
+    expect(readBundles(s)[c]).toBeUndefined();
+    expect(removedPlayer(s)).toEqual({ crest: 1, at: NOW, bundle: gameC });
+    const back = restoreRemoved(s, readRoster(s)!.gen);
+    expect(back.ok).toBe(true);
+    const id = back.ok ? back.id : "";
+    expect(id).not.toBe(c); // a new id: never mixed with anything left of the old one
+    expect(readRoster(s)!.players.map((p) => [p.id, p.crest])).toEqual([
+      ["p1", 0],
+      ["p2", 5],
+      [id, 1],
+    ]);
+    expect(readBundles(s)[id]).toEqual(gameC);
+    expect(s.data[REMOVED_KEY]).toBeUndefined();
+    expect(removedPlayer(s)).toBeNull();
+    // Their game plays again exactly as it was.
+    switchTo(s, id);
+    expect(s.data["cr-clone-trophies"]).toBe("1777");
+  });
+
+  it("only the last one removed is kept", () => {
+    const { s, b, c, gameC } = three();
+    removePlayer(s, b, readRoster(s)!.gen, NOW);
+    removePlayer(s, c, readRoster(s)!.gen, NOW + 1);
+    expect(removedPlayer(s)?.bundle).toEqual(gameC);
+    expect(restoreRemoved(s, readRoster(s)!.gen).ok).toBe(true);
+    expect(restoreRemoved(s, readRoster(s)!.gen)).toEqual({ ok: false, reason: "missing" });
+    expect(readRoster(s)!.players).toHaveLength(2);
+  });
+
+  it("keeps their badge unless another player took it meanwhile", () => {
+    const { s, c } = three();
+    removePlayer(s, c, readRoster(s)!.gen, NOW);
+    const d = addPlayer(s, 1, readRoster(s)!.gen, NOW);
+    expect(d.ok).toBe(true);
+    const back = restoreRemoved(s, readRoster(s)!.gen);
+    const crests = readRoster(s)!.players.map((p) => p.crest);
+    expect(new Set(crests).size).toBe(crests.length);
+    expect(readRoster(s)!.players.find((p) => back.ok && p.id === back.id)?.crest).toBe(2);
+  });
+
+  it("not past four players, not from a tab that is out of date, not mid-switch", () => {
+    const { s, c } = three();
+    removePlayer(s, c, readRoster(s)!.gen, NOW);
+    const gen = readRoster(s)!.gen;
+    expect(restoreRemoved(s, gen - 1)).toEqual({ ok: false, reason: "stale" });
+    expect(addPlayer(s, 6, gen, NOW).ok).toBe(true);
+    expect(addPlayer(s, 7, gen, NOW).ok).toBe(true);
+    expect(restoreRemoved(s, gen)).toEqual({ ok: false, reason: "full" });
+    expect(removedPlayer(s)).not.toBeNull(); // still kept for later
+  });
+
+  it("no room to keep their game: nothing is removed", () => {
+    const { s, c } = three();
+    const before = { ...s.data };
+    s.quota = Object.entries(s.data).reduce((n, [k, v]) => n + k.length + v.length, 0) + 10;
+    expect(removePlayer(s, c, readRoster(s)!.gen, NOW)).toEqual({ ok: false, reason: "storage" });
+    expect(s.data).toEqual(before);
+  });
+
+  it("a removal cut off before the roster changed offers nothing to bring back", () => {
+    const { s, c } = three();
+    s.dieAfter = 1; // only the kept copy
+    removePlayer(s, c, readRoster(s)!.gen, NOW);
+    s.dieAfter = Infinity;
+    expect(readRoster(s)!.players.map((p) => p.id)).toContain(c);
+    expect(removedPlayer(s)).toBeNull();
+    expect(restoreRemoved(s, readRoster(s)!.gen)).toEqual({ ok: false, reason: "missing" });
   });
 });
 
