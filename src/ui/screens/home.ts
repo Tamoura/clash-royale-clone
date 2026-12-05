@@ -13,7 +13,7 @@
  *   trail and 'battle-bottom'.
  *   On a phone it fits one screen with the quests in view.
  * - Trail (id "events"): the 'trail' slot (the Trophy Trail), the
- *   Adventure Trail (S38), Challenges, Party modes, Draft, Daily and the
+ *   Adventure Trail (S38), Four Banners (S41, from 16 cards), Challenges, Party modes, Draft, Daily and the
  *   last-battle replay, then the 'events' slot (the Crown Pass, its one
  *   place).
  * - Me (id "profile"): identity, record, the Tower wardrobe, achievements
@@ -73,6 +73,7 @@ import {
 } from "./frame";
 import { openPartyModes, partyIsNew } from "./partyModes";
 import { adventureTile } from "./adventure";
+import { bannersTile } from "./fourBanners";
 import { buildProfileTab } from "./profile";
 import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
 
@@ -551,6 +552,9 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
   grid.className = "v2-events";
   // The Adventure Trail (S38): first and full width, with the next Gatekeeper's portrait.
   grid.appendChild(adventureTile(ctx, () => ctx.openAdventure()));
+  // Four Banners (S41), right under the Adventure once the child has 16 cards.
+  const banners = bannersTile(ctx);
+  if (banners) grid.appendChild(banners);
   grid.appendChild(
     eventTile(ctx, {
       key: "challenges",

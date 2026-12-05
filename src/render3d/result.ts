@@ -47,7 +47,10 @@ export interface ResultData {
   mySide: Side;
   /** Online match: "Play again" reads "Rematch". */
   online: boolean;
-  /** Its own words for Play again (a missed puzzle's "Try again"), or none. */
+  /**
+   * Its own words for Play again (a missed puzzle's "Try again", a trail
+   * battle's or a Four Banners run's "Next battle"), or none. Never online.
+   */
   again?: string | null;
 }
 
@@ -273,7 +276,7 @@ export class ResultScreen {
     const again = button({
       variant: "secondary",
       size: "lg",
-      label: d.again ?? (d.online ? tr("Rematch", "مباراة ثأرية") : tr("Play again", "العب مجددًا")),
+      label: d.online ? tr("Rematch", "مباراة ثأرية") : (d.again ?? tr("Play again", "العب مجددًا")),
       onClick: () => act.onAgain(),
     });
     again.classList.add("res-again");

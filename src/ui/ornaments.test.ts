@@ -238,8 +238,8 @@ describe("no crescent on a tower that is smashed in battle", () => {
   });
 
   it("with every wardrobe trim and banner pattern: plain shapes, no crescent, no sign (S36)", () => {
-    for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
-      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const) {
+    for (const trim of ["stone", "gold", "ruby", "copper", "marble", "emerald"] as const) {
+      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "pennants", "quarters"] as const) {
         for (const king of [false, true]) {
           const build = () =>
             craftKeep({

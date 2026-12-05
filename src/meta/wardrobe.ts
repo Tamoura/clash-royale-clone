@@ -7,8 +7,9 @@
  * Looks are EARNED, never sold: on the Trophy Trail (the best trophies
  * ever reached, so a season reset never takes one away), by winning
  * Challenges, on the Crown Pass (its tower decoration: the trims the
- * pass already paid, read from 'cr-clone-tower-flair') and from the
- * Adventure Trail's Gatekeepers (S38, 'cr-clone-adventure'). There is no
+ * pass already paid, read from 'cr-clone-tower-flair'), from the
+ * Adventure Trail's Gatekeepers (S38, 'cr-clone-adventure') and by
+ * finishing a Four Banners run (S41, 'cr-clone-banners'). There is no
  * currency, no rarity grade and no "limited" look: what is earned stays.
  *
  * Owning is worked out from progress the save code already carries
@@ -30,8 +31,8 @@ export const WARDROBE_KEY = "cr-clone-wardrobe";
 export type LookSlot = "trim" | "banner" | "outfit";
 export const LOOK_SLOTS: readonly LookSlot[] = ["trim", "banner", "outfit"];
 
-export const TRIM_IDS = ["stone", "gold", "ruby", "copper", "marble", "bronze", "silver", "jade"] as const;
-export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "kite"] as const;
+export const TRIM_IDS = ["stone", "gold", "ruby", "copper", "marble", "bronze", "silver", "jade", "emerald"] as const;
+export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "kite", "pennants", "quarters"] as const;
 export const OUTFIT_IDS = ["usual", "forest", "sea", "plum", "olive", "violet"] as const;
 export type TrimId = (typeof TRIM_IDS)[number];
 export type BannerId = (typeof BANNER_IDS)[number];
@@ -46,7 +47,13 @@ export type Earn =
   /** A keepsake (meta/keepsakes.ts): given once, kept forever, and shown only once the child has it. */
   | { from: "keepsake"; id: KeepsakeId }
   /** An Adventure Trail Gatekeeper beaten (meta/adventureProgress.ts, S38). */
-  | { from: "gate"; gate: GatekeeperId };
+  | { from: "gate"; gate: GatekeeperId }
+  /**
+   * A Four Banners run finished (meta/fourBanners.ts, S41): size 2 is any
+   * finished run (a Four Banners run plants two banners and more), size 4
+   * only a finished Four Banners run.
+   */
+  | { from: "banners"; size: 2 | 4 };
 
 export interface LookDef {
   slot: LookSlot;
@@ -74,6 +81,8 @@ export const LOOKS: readonly LookDef[] = [
   { slot: "trim", id: "bronze", name: ["Bronze", "برونز"], earn: [{ from: "gate", gate: "gk2" }] },
   { slot: "trim", id: "silver", name: ["Silver", "فضة"], earn: [{ from: "gate", gate: "gk3" }] },
   { slot: "trim", id: "jade", name: ["Jade", "يشم"], earn: [{ from: "gate", gate: "gk5" }] },
+  // Four Banners (S41): a green stone for finishing the full run.
+  { slot: "trim", id: "emerald", name: ["Emerald", "زمرّد"], earn: [{ from: "banners", size: 4 }] },
   { slot: "banner", id: "usual", name: ["Usual", "المعتاد"], earn: START },
   { slot: "banner", id: "stripes", name: ["Stripes", "خطوط"], earn: [{ from: "trail", trophies: 200 }] },
   { slot: "banner", id: "diamonds", name: ["Diamonds", "معيّنات"], earn: [{ from: "challenges", wins: 2 }] },
@@ -83,6 +92,9 @@ export const LOOKS: readonly LookDef[] = [
   { slot: "banner", id: "crest", name: ["Eid crest", "شعار العيد"], earn: [{ from: "keepsake", id: EID_CREST }] },
   // The last Gatekeeper's look (S38): a kite with a ribbon tail.
   { slot: "banner", id: "kite", name: ["Kite", "طائرة ورقية"], earn: [{ from: "gate", gate: "gk6" }] },
+  // Four Banners (S41): two small pennants for any finished run, four squares for the full one.
+  { slot: "banner", id: "pennants", name: ["Pennants", "رايات صغيرة"], earn: [{ from: "banners", size: 2 }] },
+  { slot: "banner", id: "quarters", name: ["Four squares", "أربعة مربعات"], earn: [{ from: "banners", size: 4 }] },
   { slot: "outfit", id: "usual", name: ["Usual", "المعتاد"], earn: START },
   { slot: "outfit", id: "forest", name: ["Forest", "غابة"], earn: [{ from: "trail", trophies: 400 }] },
   { slot: "outfit", id: "sea", name: ["Sea", "بحر"], earn: [{ from: "challenges", wins: 3 }] },
@@ -127,6 +139,8 @@ export interface LookFacts {
   keepsakes?: readonly KeepsakeId[];
   /** The Adventure Trail's Gatekeepers beaten (S38); none when absent. */
   gates?: readonly GatekeeperId[];
+  /** Four Banners runs finished, by size (meta/fourBanners.ts); none when absent. */
+  bannerRuns?: { two: number; four: number };
 }
 
 const CHALLENGE_IDS = new Set([...CHALLENGES, ...TRIAL_CHALLENGES].map((c) => c.id));
@@ -152,6 +166,10 @@ export function earned(e: Earn, f: LookFacts): boolean {
       return (f.keepsakes ?? []).includes(e.id);
     case "gate":
       return (f.gates ?? []).includes(e.gate);
+    case "banners": {
+      const runs = f.bannerRuns ?? { two: 0, four: 0 };
+      return e.size === 4 ? runs.four > 0 : runs.two + runs.four > 0;
+    }
   }
 }
 

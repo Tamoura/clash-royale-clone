@@ -11,6 +11,7 @@ import type { Challenge } from "../game/challenges";
 import type { Puzzle } from "../content/puzzles";
 import type { TrailBattle } from "../content/adventure";
 import type { TrailVariant } from "../match/adventureRun";
+import type { BannerFoe } from "../content/bannerFoes";
 import type { TowerTroopId } from "../game/towers";
 import type { GameMode as GameVariant } from "../launcher/mode";
 import type { AchievementState, SeasonState } from "../meta/achievements";
@@ -52,6 +53,15 @@ export interface LobbyOpts {
   code?: string;
 }
 
+/** One battle of a Four Banners run (S41): the banner's deck against its bot. */
+export interface BannerBattle {
+  /** The run it belongs to, and which banner it plants (meta/fourBanners.ts). */
+  runId: number;
+  index: number;
+  deck: CardId[];
+  foe: BannerFoe;
+}
+
 export interface AppCtx {
   // ---- Match start paths
   startLadder(): void;
@@ -74,6 +84,8 @@ export interface AppCtx {
    * the gentlest bot (Warm-up), level cards, no trophies and no gift.
    */
   startWarmUp(): void;
+  /** A Four Banners battle (S41): the banner's deck against its bot, no card levels, no trophies. */
+  startBanners(b: BannerBattle): void;
 
   // ---- Screens
   openHome(): void;
@@ -86,6 +98,8 @@ export interface AppCtx {
   openDraft(): void;
   openStudio(): void;
   openLobby(opts?: LobbyOpts): void;
+  /** The Four Banners screen (S41). */
+  openBanners(): void;
 
   // ---- Services
   scene: Battle3D;

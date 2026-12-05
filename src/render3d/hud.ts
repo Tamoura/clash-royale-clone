@@ -72,8 +72,8 @@ export interface HudCallbacks {
   onRestart(): void;
   /**
    * The result screen's Play again in other words, read when it shows (an
-   * Adventure Trail battle's "Next battle" or "Try again", S38); null keeps
-   * Play again.
+   * Adventure Trail battle's "Next battle" or "Try again", S38; a Four
+   * Banners run's "Next battle" or "Try again", S41); null keeps Play again.
    */
   againLabel?(): string | null;
   /** @deprecated Sound lives in the battle menu now (prefs.muted); see onMuted. */
@@ -1614,7 +1614,8 @@ export class Hud {
         mySide: this.mySide,
         online,
         // A missed puzzle: try again, with no cost (S39). An Adventure Trail
-        // battle names its own (S38): "Next battle" after a win.
+        // battle (S38) or a Four Banners run (S41) names its own: "Next
+        // battle" after a win.
         again: online
           ? null
           : (this.cb.againLabel?.() ??

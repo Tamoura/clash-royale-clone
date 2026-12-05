@@ -169,8 +169,8 @@ for (const edition of ["normal", "arabic"] as const) {
         const refBox = box(ref);
         const refTris = tris(ref);
         const refTops = Math.max(...ref.tops.map((t) => t.y));
-        for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
-          for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const) {
+        for (const trim of ["stone", "gold", "ruby", "copper", "marble", "emerald"] as const) {
+          for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "pennants", "quarters"] as const) {
             const k = build(king, styles.trimFlair(trim), banner);
             const at = `${trim} trim, ${banner} banner, ${king ? "king" : "side tower"}`;
             expect(k.mesh.isMesh, at).toBe(true);
@@ -187,7 +187,7 @@ for (const edition of ["normal", "arabic"] as const) {
       }
     });
 
-    it("copper and marble are the gilded parts in their own colour: the same geometry as gold", async () => {
+    it("copper, marble and emerald are the gilded parts in their own colour: the same geometry as gold", async () => {
       const { styles, craft, looks, towerDome } = await load(edition);
       const ed = edition === "arabic" ? "golden" : "classic";
       const look = Object.values(edition === "arabic" ? looks.ISLAMIC_LOOKS : looks.LOOKS)[0];
@@ -202,7 +202,7 @@ for (const edition of ["normal", "arabic"] as const) {
         return { n, colors };
       };
       const gold = verts(styles.trimFlair("gold"));
-      for (const trim of ["copper", "marble"] as const) {
+      for (const trim of ["copper", "marble", "emerald"] as const) {
         const other = verts(styles.trimFlair(trim));
         expect(other.n, trim).toBe(gold.n);
         expect(other.colors, trim).not.toEqual(gold.colors);

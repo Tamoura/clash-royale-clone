@@ -62,6 +62,7 @@ import { arenaPicture } from "./arenaArt";
 import { TABS } from "./tabNames";
 import { gatekeeperPortrait } from "./adventureArt";
 import { NEWS_ADVENTURE } from "./adventureWords";
+import { bannersTileArt } from "./bannersArt";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -85,7 +86,9 @@ export type NewsPic =
   | "spells"
   // Round 9 (both editions): attack puzzles in Challenges, the Adventure
   // Trail's Gatekeepers.
-  | "puzzles" | "adventure";
+  | "puzzles" | "adventure"
+  // Round 9 (both editions): Four Banners on the Trail.
+  | "banners";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -242,6 +245,13 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "adventure",
         title: NEWS_ADVENTURE.title,
         line: NEWS_ADVENTURE.line,
+      },
+      // Both editions (S41): Four Banners on the Trail.
+      {
+        // The picture: four little banners planted on a hill (ui/bannersArt.ts).
+        pic: "banners",
+        title: ["Four Banners in Trail", "أربع رايات في الرحلة"],
+        line: ["Four decks, no card twice. Plant banners!", "أربع تشكيلات بلا بطاقة مكررة. اغرس الرايات!"],
       },
       // Both editions, a small tile: each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
@@ -546,6 +556,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "adventure") {
     // The first Gatekeeper (this edition's own), with the trail's flag.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;
+  } else if (pic === "banners") {
+    // Four little banners planted on a hill, as on the Trail's tile.
+    box.innerHTML = `<i class="wn-big">${bannersTileArt(4)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

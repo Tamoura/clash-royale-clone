@@ -105,6 +105,8 @@ import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
+import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
+import { openFourBanners } from "./ui/screens/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
@@ -763,6 +765,11 @@ function restart(): void {
     startWarmUp();
     return;
   }
+  if (battleKind === "banners") {
+    // A Four Banners run (S41): the next battle, the same bot again, or the run's screen.
+    bannersAgain(ctx);
+    return;
+  }
   startLadder();
 }
 
@@ -1130,9 +1137,10 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
-  // After an Adventure Trail battle (S38), OK and Leave go back to the trail.
-  onHome: () => (battleKind === "adventure" && !onlineSession() ? ctx.openAdventure() : openHome()),
-  againLabel: () => (battleKind === "adventure" && !onlineSession() ? trailAgainLabel(battle) : null),
+  // After an Adventure Trail battle (S38), OK and Leave go back to the trail;
+  // after a Four Banners battle (S41), to the run's screen.
+  onHome: () => (battleKind === "adventure" && !onlineSession() ? ctx.openAdventure() : battleKind === "banners" && !onlineSession() ? ctx.openBanners() : openHome()),
+  againLabel: () => (onlineSession() ? null : battleKind === "adventure" ? trailAgainLabel(battle) : battleKind === "banners" ? bannersAgainLabel() : null),
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {
     openHome();
@@ -1276,6 +1284,13 @@ const ctx: AppCtx = {
       party = null;
       startWarmUp();
     }),
+  startBanners: (b) =>
+    afterCastGate(() => {
+      party = null;
+      activeChallenge = null;
+      noteBannerBattle(b);
+      startSpecialBattle("banners", b.deck, [...b.foe.deck], tr(...b.foe.name), b.foe.tier);
+    }),
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
@@ -1288,6 +1303,10 @@ const ctx: AppCtx = {
   },
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
+  openBanners: () => {
+    leaveOnline();
+    openFourBanners(ctx);
+  },
   openLobby: (opts) => {
     // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
     if (!onlineAllowed()) {
@@ -1326,6 +1345,8 @@ registerHomeSheet(ctx);
 registerNewCards(ctx);
 // Your tower looks (S36): handed to the towers before every battle and on Home.
 registerWardrobe(ctx);
+// Four Banners (S41): its battles' results, its results card and its Unlocked toast.
+registerFourBanners(ctx);
 // Ramadan and Eid (S50, Golden Age): the tablet's own calendar, the lanterns,
 // the dusk sky and the Eid keepsake. A hook build can stage a day with
 // ?festive=ramadan|eid|none (the shipped game always follows the calendar).
@@ -1385,6 +1406,7 @@ onPrefs((p) => {
     challenges: ctx.openChallenges,
     chests: ctx.openChests,
     adventure: ctx.openAdventure,
+    banners: ctx.openBanners,
   };
   const draw = again[screenNow];
   if (draw) drawAgainInPlace(draw);

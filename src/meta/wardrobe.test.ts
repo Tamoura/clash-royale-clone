@@ -35,8 +35,9 @@ describe("the wardrobe's looks", () => {
     for (const slot of LOOK_SLOTS) {
       const looks = looksIn(slot);
       expect(looks.length).toBeGreaterThanOrEqual(4);
-      // Round 9 (S38): the Adventure Trail's six Gatekeepers each give one look.
-      expect(looks.length).toBeLessThanOrEqual(8);
+      // Round 9 (S38): the Adventure Trail's six Gatekeepers each give one look;
+      // (S41) Four Banners adds three: the banners are nine.
+      expect(looks.length).toBeLessThanOrEqual(9);
       expect(looks[0].earn).toEqual([{ from: "start" }]);
     }
     expect(looksIn("trim").map((l) => l.id)).toEqual([...TRIM_IDS]);
@@ -44,12 +45,22 @@ describe("the wardrobe's looks", () => {
     expect(looksIn("outfit").map((l) => l.id)).toEqual([...OUTFIT_IDS]);
   });
 
-  it("are earned on the Trophy Trail, in Challenges, on the Crown Pass and from the Gatekeepers, or given as a keepsake, never bought", () => {
+  it("are earned on the Trophy Trail, in Challenges, on the Crown Pass, from the Gatekeepers and in Four Banners, or given as a keepsake, never bought", () => {
     // Round 7 (S50) added the keepsake: the Eid crest, given once at Eid and kept.
-    // Round 9 (S38): the Adventure Trail's Gatekeepers each give one look.
+    // Round 9 (S38): the Adventure Trail's Gatekeepers each give one look;
+    // (S41) a finished Four Banners run earns its looks.
     const sources = new Set(LOOKS.flatMap((l) => l.earn.map((e) => e.from)));
-    expect([...sources].sort()).toEqual(["challenges", "gate", "keepsake", "pass", "start", "trail"]);
-    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass", "keepsake", "gate"]).toContain(e.from);
+    expect([...sources].sort()).toEqual(["banners", "challenges", "gate", "keepsake", "pass", "start", "trail"]);
+    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass", "keepsake", "gate", "banners"]).toContain(e.from);
+  });
+
+  it("Four Banners: any finished run earns the pennants; the full run the four squares and emerald", () => {
+    const ids = (f: LookFacts) => [...ownedIn("banner", f), ...ownedIn("trim", f)].map((l) => l.id);
+    expect(ids({ ...NEW, bannerRuns: { two: 0, four: 0 } })).toEqual(["usual", "stone"]);
+    expect(ids({ ...NEW, bannerRuns: { two: 1, four: 0 } })).toEqual(["usual", "pennants", "stone"]);
+    expect(ids({ ...NEW, bannerRuns: { two: 0, four: 2 } })).toEqual(["usual", "pennants", "quarters", "stone", "emerald"]);
+    // Only worn while owned.
+    expect(resolveLooks({ banner: "quarters", trim: "emerald" }, { ...NEW, bannerRuns: { two: 3, four: 0 } })).toEqual(DEFAULT_LOOKS);
   });
 
   it("carry no grade, no 'limited' and no price: a name and where it is earned, nothing else", () => {
@@ -74,13 +85,14 @@ describe("the wardrobe's looks", () => {
     expect(ownedIn("trim", { ...NEW, reached: 1200 }).map((l) => l.id)).toEqual(["stone", "gold", "ruby"]);
   });
 
-  it("every look can be earned: everything but a keepsake is owned at the top of the trail with the challenges won", () => {
+  it("every look can be earned: everything but a keepsake is owned at the top of the trail with the challenges won and a Four Banners run", () => {
     // Since round 7 (S50) one look is a keepsake, given at Eid, not earned on the trail.
     const most: LookFacts = {
       reached: 3000,
       challengesWon: CHALLENGES.length + TRIAL_CHALLENGES.length,
       passFlair: 0,
       gates: ["gk1", "gk2", "gk3", "gk4", "gk5", "gk6"],
+      bannerRuns: { two: 0, four: 1 },
     };
     for (const slot of LOOK_SLOTS) expect(ownedIn(slot, most)).toEqual(looksIn(slot).filter((l) => !isKeepsakeLook(l)));
     const withCrest: LookFacts = { ...most, keepsakes: [EID_CREST] };
@@ -218,7 +230,7 @@ describe("the Eid crest, a keepsake banner (S50)", () => {
     expect(shownIn("banner", { ...NEW, keepsakes: [EID_CREST] }).map((l) => l.id)).toEqual([...BANNER_IDS]);
     // Every other look shows as before, earned or not.
     expect(shownIn("trim", NEW)).toEqual(looksIn("trim"));
-    expect(shownIn("banner", NEW).map((l) => l.id)).toEqual(["usual", "stripes", "diamonds", "chevrons", "tree", "kite"]);
+    expect(shownIn("banner", NEW).map((l) => l.id)).toEqual(["usual", "stripes", "diamonds", "chevrons", "tree", "kite", "pennants", "quarters"]);
   });
 
   it("dresses the towers only while the child has it (Classic passes no keepsakes)", () => {

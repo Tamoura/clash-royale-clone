@@ -1296,6 +1296,10 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+    case "pennants":
+    case "quarters":
+      runPattern(c, banner, cx, king ? cy : cy + 0.02, king ? 0.75 : 1.25, ez);
+      break;
     case "crest": {
       // The Eid keepsake (S50): a rosette of ten round cream petals round a
       // gold heart, over a band of three gold diamonds. A flower, not a star:
@@ -1343,6 +1347,41 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+  }
+}
+
+/**
+ * Four Banners' patterns (S41): two small cream pennants (any finished run)
+ * and four squares, two cream and two gold, like a quartered field (the
+ * full run). Plain shapes, a few plates each, inside the patterns' budget.
+ */
+function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: number, k: number, ez: number): void {
+  const { s, lit } = c;
+  const o: PartOpts = { to: 2 };
+  if (which === "pennants") {
+    // Each a small triangle on a gold staff, side by side (a row on the king's band).
+    for (const sx of [-1, 1]) {
+      const x = cx + sx * 0.12 * k;
+      const staff = new THREE.BoxGeometry(0.03 * k, 0.26 * k, 0.02);
+      s.add(staff, GOLD, x - 0.04 * k, cy, ez, 0, lit, o);
+      // A flat three-sided cone lying on its side: a triangle that points away from the staff.
+      const flag = new THREE.ConeGeometry(0.075 * k, 0.17 * k, 3);
+      flag.rotateZ(-Math.PI / 2);
+      flag.scale(1, 1, 0.15);
+      s.add(flag, PATTERN_CREAM, x + 0.045 * k, cy + 0.06 * k, ez, 0, lit, o);
+    }
+    return;
+  }
+  // Four squares in a two-by-two block.
+  const q = 0.1 * k;
+  for (const [dx, dy, color] of [
+    [-1, 1, PATTERN_CREAM],
+    [1, 1, GOLD],
+    [-1, -1, GOLD],
+    [1, -1, PATTERN_CREAM],
+  ] as const) {
+    const g = new THREE.BoxGeometry(q * 0.92, q * 0.92, 0.02);
+    s.add(g, color, cx + (dx * q) / 2, cy + (dy * q) / 2, ez, 0, lit, o);
   }
 }
 
