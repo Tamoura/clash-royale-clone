@@ -30,13 +30,15 @@
 // 1440x900@1 in one browser and prints one table (Markdown) after the JSON
 // lines. The page runs at ?quality=high (L0, the most expensive level).
 //
-// Every Golden Age arena look (S10): --matrix also measures the Golden Age
-// once per arena on the Trophy Trail (each stages its own look: courtyard,
-// oasis, dunes, souk, copper, Andalus, artisans, palace, Atlas, Ghouta,
-// medina) at 390x844@2, against the same gates, and lists them in the table
-// by arena. --looks off leaves them out; --looks golden measures only them
-// (at --view, 390x844@2 unless given); --looks classic and --looks all do
-// the same for Classic's looks and for both editions' (for comparisons).
+// Every arena look, both editions (S10, S06): --matrix also measures each
+// edition once per arena on the Trophy Trail (each stages its own look: the
+// Golden Age's courtyard, oasis, dunes, souk, copper, Andalus, artisans,
+// palace, Atlas, Ghouta and medina; Classic's Kite Workshop up to the Kite
+// Festival, each with its own far set and landmark) at 390x844@2, against
+// the same gates, and lists them in the table by arena. --looks off leaves
+// them out; --looks golden measures only the Golden Age's (at --view,
+// 390x844@2 unless given); --looks classic and --looks all do the same for
+// Classic's and for both editions'.
 //
 // --frame-time N (report only, never a gate) then holds the 12-card fight
 // with the page's CPU slowed N times (Chromium's CPU throttling, a stand-in
@@ -119,7 +121,7 @@ const runs = LOOKS === "golden" || LOOKS === "classic" || LOOKS === "all"
   : MATRIX
     ? [
         ...["normal", "arabic"].flatMap((edition) => ["390x844@2", "1440x900@1"].map((v) => ({ edition, view: parseView(v), arena: ARENA }))),
-        ...(LOOKS === "off" || ARENA ? [] : goldenLooks(parseView("390x844@2"))),
+        ...(LOOKS === "off" || ARENA ? [] : [...goldenLooks(parseView("390x844@2")), ...trailLooks("normal", parseView("390x844@2"))]),
       ]
     : [{ edition: opt("edition", "clash") === "arabic" ? "arabic" : "normal", view: parseView(opt("view", "")), arena: ARENA }];
 
