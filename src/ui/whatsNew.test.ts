@@ -250,44 +250,66 @@ describe("What's new", () => {
     }
   });
 
-  it("round 9 in the Golden Age: a landmark in every arena, drawn, and the Trail's pictures", async () => {
-    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic", "cr-clone-news-seen": "2026-12-friends-and-players" });
-    const r9 = wn.NEWS.find((u) => u.id === "2026-12-round-9")!;
-    expect(wn.newsItemsFor(r9, false).map((i) => i.pic)).toEqual(expect.arrayContaining(["places", "trailpics"]));
-    expect(wn.newsItemsFor(r9, true).map((i) => i.pic)).toEqual(expect.arrayContaining(["landmark", "trailpics"]));
-    expect(wn.newsItemsFor(r9, false).map((i) => i.pic)).not.toContain("landmark");
-    expect(wn.newsItemsFor(r9, true).map((i) => i.pic)).not.toContain("places");
-    visit();
-    const s = sheet()!;
-    expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(expect.arrayContaining(["landmark", "trailpics"]));
-    // The small tile: the Golden Age's first arena as the Trail draws it.
-    const tile = s.querySelector(".wn-pic--trailpics")!.innerHTML;
-    expect(tile).toContain('class="wn-arena"');
-    expect(tile).not.toMatch(/<img|<text|href=/);
-    // The picture: the canal between two bridges, the fountain on its island (drawn, no image file).
-    const pic = s.querySelector(".wn-pic--landmark")!.innerHTML;
-    expect(pic).toContain("<svg");
-    expect(pic).not.toMatch(/<img|<text|href=/);
-    const text = textOf(s);
-    for (const w of ["لكل ساحة معلَمها", "في القناة بين الجسرين.", "صور الساحات في سلّم الكؤوس"]) expect(text).toContain(w);
-    expect(text).not.toMatch(/[A-Za-z]/);
-    (s.querySelector(".wn-done") as FakeElement).click();
-    expect(store.data[wn.NEWS_SEEN_KEY]).toBe("2026-12-round-9");
+  it("round 9: one sheet in each edition, three rows with a line, then small tiles, two to a row", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      const r9 = wn.NEWS.find((u) => u.id === "2026-12-round-9")!;
+      expect(wn.latestNews(wn.NEWS, golden)).toBe(r9);
+      visit();
+      const s = sheet()!;
+      expect(s, ed).not.toBeNull();
+      // Everything children will notice this round, once: the new things to
+      // play or watch for in rows, the rest as tiles.
+      expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["adventure", "banners", "cheer"]);
+      expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic), ed).toEqual([
+        golden ? "landmark" : "places",
+        "spells",
+        "puzzles",
+        "trailpics",
+        "watch",
+        "family",
+      ]);
+      // Six tiles: three full rows of two, nothing left alone on a row.
+      expect(s.querySelectorAll(".wn-more > .wn-item--small").length % 2, ed).toBe(0);
+      for (const i of s.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic"), `${ed} ${i.dataset.pic}`).not.toBeNull();
+      const text = textOf(s);
+      const words = golden
+        ? ["المغامرة", "ثلاثون معركة وستة حراس في «الرحلة».", "أربع رايات في الرحلة", "أربع تشكيلات بلا بطاقة مكررة.", "اغرس الرايات!", "ملكك يحتفل معك", "اضغط في أي مكان لترى مكافآتك.", "لكل ساحة معلَمها", "صور جديدة للحيل", "ألغاز الهجوم في التحديات", "صور الساحات في سلّم الكؤوس", "شاهد معاركك مجددًا", "أدوار العائلة في الرحلة"]
+        : ["Adventure", "Thirty battles and six Gatekeepers in Trail.", "Four Banners in Trail", "Four decks, no card twice.", "Plant banners!", "Your King celebrates with you", "Tap anywhere to see your rewards.", "Every arena is a new place", "New spell pictures", "Attack puzzles in Challenges", "Arena pictures on the Trophy Trail", "Watch your battles again", "Family turns in Trail"];
+      for (const w of words) expect(text, ed).toContain(w);
+      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
+      // Each edition's own: the landmark tile is the Golden Age's, the new places Classic's.
+      expect(text, ed).not.toContain(golden ? "كل ساحة مكان جديد" : "Each arena has its own landmark");
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
+    }
   });
 
-  it("round 9 in Classic: every arena a new place, three of them drawn wide, and the Trail's pictures", async () => {
-    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-news-seen": "2026-12-friends-and-players" });
-    visit();
-    const s = sheet()!;
-    expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(expect.arrayContaining(["places"]));
-    expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic)).toEqual(expect.arrayContaining(["trailpics"]));
-    const places = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "places")!;
-    expect(places.classList.contains("wn-item--wide")).toBe(true);
-    expect(places.querySelector(".wn-pic--places")!.innerHTML.match(/class="wn-arena"/g)).toHaveLength(3);
-    const text = textOf(s);
-    for (const w of ["Every arena is a new place", "Look for its landmark in the river.", "Arena pictures on the Trophy Trail"]) expect(text).toContain(w);
-    (s.querySelector(".wn-done") as FakeElement).click();
-    expect(store.data[wn.NEWS_SEEN_KEY]).toBe("2026-12-round-9");
+  it("round 9's pictures: each drawn in the game's own art, no image file and no writing", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      visit();
+      const s = sheet()!;
+      const pic = (name: string): FakeElement => s.querySelector(`.wn-pic--${name}`)!;
+      // The first Gatekeeper, this edition's own, with the trail's flag.
+      const { gatekeeperPortrait } = await import("./adventureArt");
+      expect(pic("adventure").innerHTML, ed).toContain("adv-portrait-art");
+      expect(pic("adventure").innerHTML, ed).toContain(gatekeeperPortrait("gk1", golden).slice(0, 300));
+      // Four little banners on a hill; a gold crown with the cheer emote.
+      expect(pic("banners").innerHTML, ed).toContain("fb-tile-art");
+      expect(pic("cheer").innerHTML, ed).toContain('class="emote-art"');
+      // Two of the new spell pictures, as their cards show them.
+      expect(pic("spells").children.length, ed).toBe(2);
+      // A tower with the puzzle piece; the Trail's TV; two badges and a crown.
+      for (const n of ["puzzles", "watch", "family"]) expect(pic(n).innerHTML, `${ed} ${n}`).toContain('class="wn-lockbadge"');
+      // Arena pictures as the Trail draws them; the Golden Age's canal and fountain.
+      expect(pic("trailpics").innerHTML, ed).toContain('class="wn-arena"');
+      if (golden) expect(pic("landmark").innerHTML).toContain("<svg");
+      else expect(pic("places").innerHTML).toContain('class="wn-arena"');
+      for (const n of ["trailpics", golden ? "landmark" : "places"]) expect(pic(n).innerHTML, `${ed} ${n}`).not.toMatch(/<img|<text|href=/);
+    }
   });
 
   it("round 8's little Battle button keeps its dark ink on gold, not the row's pale line colour", async () => {
@@ -315,128 +337,6 @@ describe("What's new", () => {
     // The newest sheet (round 9) shows as usual.
     visit();
     expect(sheet()!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
-  });
-
-  it("round 9 in both editions: new spell pictures, shown with two of the cards' own pictures", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      expect(s, ed).not.toBeNull();
-      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "spells")!;
-      expect(item, ed).toBeTruthy();
-      // Two card pictures: Classic shows the Fireball and the war horn, the Golden Age the war drums and the flask.
-      expect(item.querySelector(".wn-pic--spells")!.children.length, ed).toBe(2);
-      const text = textOf(s);
-      for (const w of golden ? ["صور جديدة للحيل", "كل حيلة تُظهر ما تفعله."] : ["New spell pictures", "Each spell shows what it does."]) expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-      (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
-    }
-  });
-
-  it("round 9 in both editions: attack puzzles in Challenges, with a tower and the puzzle piece", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      expect(s, ed).not.toBeNull();
-      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "puzzles")!;
-      expect(item, ed).toBeTruthy();
-      const pic = item.querySelector(".wn-pic--puzzles")!.innerHTML;
-      expect(pic, ed).toContain('class="wn-big"');
-      expect(pic, ed).toContain('class="wn-lockbadge"');
-      const text = textOf(s);
-      for (const w of golden ? ["ألغاز الهجوم", "أسقط الأبراج في التحديات."] : ["Attack puzzles", "Knock down towers in Challenges."]) expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-      (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
-    }
-  });
-
-  it("round 9 in both editions: Four Banners in Trail, with four little banners", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      expect(s, ed).not.toBeNull();
-      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "banners")!;
-      expect(item, ed).toBeTruthy();
-      const pic = item.querySelector(".wn-pic--banners")!.innerHTML;
-      expect(pic, ed).toContain('class="wn-big"');
-      expect(pic, ed).toContain("fb-tile-art");
-      const text = textOf(s);
-      for (const w of golden
-        ? ["أربع رايات في الرحلة", "أربع تشكيلات بلا بطاقة مكررة.", "اغرس الرايات!"]
-        : ["Four Banners in Trail", "Four decks, no card twice.", "Plant banners!"])
-        expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-      (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
-    }
-  });
-
-  it("round 9 in both editions: your King celebrates with you, and a tap skips to the rewards", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      expect(s, ed).not.toBeNull();
-      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "cheer")!;
-      expect(item, ed).toBeTruthy();
-      // The picture: a gold crown and the cheer emote's banner (drawn, no emoji, no writing).
-      const pic = item.querySelector(".wn-pic--cheer")!;
-      expect(pic.innerHTML, ed).toContain('class="wn-big"');
-      expect(pic.innerHTML, ed).toContain('class="emote-art"');
-      const text = textOf(s);
-      for (const w of golden ? ["ملكك يحتفل معك", "اضغط في أي مكان لترى مكافآتك."] : ["Your King celebrates with you", "Tap anywhere to see your rewards."]) expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-      (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
-    }
-  });
-
-  it("round 9 in both editions: Watch again and Family turns, two small tiles with their pictures", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      expect(s, ed).not.toBeNull();
-      for (const pic of ["watch", "family"]) {
-        const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === pic)!;
-        expect(item, `${ed} ${pic}`).toBeTruthy();
-        expect(item.querySelector(`.wn-pic--${pic}`)!.innerHTML, ed).toContain('class="wn-lockbadge"');
-      }
-      const text = textOf(s);
-      for (const w of golden ? ["شاهد معاركك مجددًا", "أدوار العائلة في الرحلة"] : ["Watch your battles again", "Family turns in Trail"]) expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-      (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
-    }
-  });
-
-  it("round 9 in both editions: the Adventure, with the edition's own first Gatekeeper", async () => {
-    for (const ed of ["normal", "arabic"] as const) {
-      const golden = ed === "arabic";
-      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
-      visit();
-      const s = sheet()!;
-      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "adventure")!;
-      expect(item, ed).toBeTruthy();
-      const pic = item.querySelector(".wn-pic--adventure")!.innerHTML;
-      expect(pic, ed).toContain("adv-portrait-art");
-      expect(pic, ed).toContain('class="wn-lockbadge"');
-      const { gatekeeperPortrait } = await import("./adventureArt");
-      expect(pic, ed).toContain(gatekeeperPortrait("gk1", golden).slice(0, 300));
-      const text = textOf(s);
-      for (const w of golden ? ["المغامرة", "ثلاثون معركة وستة حراس في «الرحلة»."] : ["Adventure", "Thirty battles and six Gatekeepers in Trail."]) expect(text, ed).toContain(w);
-      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
-    }
   });
 
   it("a newer update seen in one edition counts as seen in the other, so an older one never comes back", () => {

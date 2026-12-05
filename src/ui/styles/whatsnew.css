@@ -195,16 +195,10 @@
 /* Round 9 (Golden Age): a canal between two bridges, a landmark on its island. */
 .wn-pic--landmark { overflow: hidden; }
 .wn-landmark { width: 56px; height: 47px; border-radius: 6px; overflow: hidden; }
-/* Round 9 (Classic): three new places side by side, across the row; (both) one arena's Trail picture. */
-.wn-pic--places {
-  width: 100%;
-  height: auto;
-  margin: 4px 0 2px;
-  gap: 4px;
-  padding: 0;
-}
-.wn-pic--places .wn-arena { flex: 1; min-width: 0; aspect-ratio: 160 / 72; height: auto; border-radius: 6px; }
+/* Round 9: Classic's first new place, and (both editions) one arena's Trail picture, each filling its tile's picture. */
+.wn-pic--places,
 .wn-pic--trailpics { overflow: hidden; }
+.wn-pic--places .wn-arena,
 .wn-pic--trailpics .wn-arena { width: 100%; height: 100%; border-radius: 6px; }
 /* The Numbers choice: the abacus over the two choices side by side, each in
    its own digits (a row, so both fit the 56 px picture). */
@@ -346,6 +340,14 @@
   flex-direction: column;
   gap: var(--sp-2);
   margin-top: var(--sp-3);
+  /* Where the sheet must scroll (a small phone at the biggest text), its
+     button stays in view at the foot, over the sheet's own colour. */
+  position: sticky;
+  bottom: calc(-1 * var(--sp-4));
+  z-index: 1;
+  padding: var(--sp-2) 0 var(--sp-4);
+  margin-bottom: calc(-1 * var(--sp-4));
+  background: var(--surface-1, #14203a);
 }
 .wn-foot .ui-btn { width: 100%; margin: 0; min-height: 48px; }
 .wn-warm-line {

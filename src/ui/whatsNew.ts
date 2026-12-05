@@ -210,67 +210,47 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
     ],
   },
   {
-    // Round 9. The Golden Age: every arena has its own landmark on an island
-    // in the canal, between the bridges (a fountain, a well, dyers' vats...).
-    // معلَم carries its fatha so it never reads as مُعلِّم (a teacher).
+    // Round 9, both editions: one sheet for everything a child will notice
+    // this round. The three new things to play or watch for get a row with a
+    // line; the rest are small tiles, two to a row, so the sheet stays one
+    // phone screen (and its Got it stays in view where text is biggest).
     id: "2026-12-round-9",
     items: [
       {
-        pic: "landmark",
-        title: ["Each arena has its own landmark", "لكل ساحة معلَمها"],
-        line: ["In the canal, between the bridges.", "في القناة بين الجسرين."],
-        edition: "golden",
-      },
-      // Classic: the arenas are new places of our own (the Kite Workshop up to
-      // the Kite Festival), each with its landmark in the river. The Arabic is
-      // never shown (Classic only) but kept, as every line has both.
-      {
-        pic: "places",
-        title: ["Every arena is a new place", "كل ساحة مكان جديد"],
-        line: ["Look for its landmark in the river.", "ابحث عن معلَمها في النهر."],
-        edition: "classic",
-      },
-      // Both editions (S07): every spell card's new 3D picture.
-      {
-        // The picture: two of the new spell pictures (Classic: the Fireball
-        // and the war horn; Golden Age: the war drums and the flask).
-        pic: "spells",
-        title: ["New spell pictures", "صور جديدة للحيل"],
-        line: ["Each spell shows what it does.", "كل حيلة تُظهر ما تفعله."],
-      },
-      // Both editions (S39): attack puzzles in Challenges; (S38) the Adventure Trail.
-      {
-        // The picture: a tower with the puzzle piece on it.
-        pic: "puzzles",
-        title: ["Attack puzzles", "ألغاز الهجوم"],
-        line: ["Knock down towers in Challenges.", "أسقط الأبراج في التحديات."],
-      },
-      {
-        // The picture: the first Gatekeeper's portrait (each edition its own) with a flag.
+        // S38. The picture: the first Gatekeeper's portrait (each edition its own) with a flag.
         pic: "adventure",
         title: NEWS_ADVENTURE.title,
         line: NEWS_ADVENTURE.line,
       },
-      // Both editions (S41): Four Banners on the Trail.
       {
-        // The picture: four little banners planted on a hill (ui/bannersArt.ts).
+        // S41. The picture: four little banners planted on a hill (ui/bannersArt.ts).
         pic: "banners",
         title: ["Four Banners in Trail", "أربع رايات في الرحلة"],
         line: ["Four decks, no card twice. Plant banners!", "أربع تشكيلات بلا بطاقة مكررة. اغرس الرايات!"],
       },
-      // Both editions (S16): the celebration on the field after a match.
       {
-        // The picture: a gold crown with the cheer emote's banner held high.
+        // S16. The picture: a gold crown with the cheer emote's banner held high.
         pic: "cheer",
         title: ["Your King celebrates with you", "ملكك يحتفل معك"],
         line: ["Tap anywhere to see your rewards.", "اضغط في أي مكان لترى مكافآتك."],
       },
-      // Both editions, a small tile: each arena's picture on the Trophy Trail.
+      // S06, the Golden Age: every arena has its own landmark on an island in
+      // the canal, between the bridges (a fountain, a well, dyers' vats...).
+      // معلَم carries its fatha so it never reads as مُعلِّم (a teacher).
+      { pic: "landmark", title: ["Each arena has its own landmark", "لكل ساحة معلَمها"], edition: "golden" },
+      // S06, Classic: the arenas are new places of our own (the Kite Workshop
+      // up to the Kite Festival). The Arabic is never shown (Classic only) but
+      // kept, as every line has both.
+      { pic: "places", title: ["Every arena is a new place", "كل ساحة مكان جديد"], edition: "classic" },
+      // S07: every spell card's new 3D picture (Classic: the Fireball and the
+      // war horn; Golden Age: the war drums and the flask).
+      { pic: "spells", title: ["New spell pictures", "صور جديدة للحيل"] },
+      // S39: attack puzzles, a tower with the puzzle piece on it.
+      { pic: "puzzles", title: ["Attack puzzles in Challenges", "ألغاز الهجوم في التحديات"] },
+      // S06 (both editions): each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
-      // Both editions, small tiles (S43 Watch again, S42 Family turns).
-      // The picture: the Trail tile's TV with a play mark.
+      // S43 Watch again, S42 Family turns.
       { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
-      // The picture: two players' badges and a crown, the family's.
       { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
     ],
   },
@@ -444,7 +424,7 @@ const LANDMARK_SVG =
   "</svg>";
 
 /** A picture drawn wide, across the row under its title (the tab bar, with its names; Home's two big buttons). */
-export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend", "places"]);
+export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend"]);
 
 /**
  * A square code as a picture: the three corner squares and a sprinkle of
@@ -558,8 +538,8 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     // The canal between two bridges, the Training Ground's fountain on its island.
     box.innerHTML = `<i class="wn-landmark">${LANDMARK_SVG}</i>`;
   } else if (pic === "places") {
-    // Three of Classic's new places as the Trophy Trail draws them: the first, the coast, the last.
-    box.innerHTML = ["training-camp", "goblin-stadium", "legendary-peak"].map((id) => arenaPicture(id, false, "wn-arena")).join("");
+    // Classic's first new place as the Trophy Trail draws it: the Kite Workshop.
+    box.innerHTML = arenaPicture("training-camp", false, "wn-arena");
   } else if (pic === "trailpics") {
     // One arena's picture, as the Trail's gate banner shows it: the Golden Age's
     // fountain court, Classic's kite festival.
