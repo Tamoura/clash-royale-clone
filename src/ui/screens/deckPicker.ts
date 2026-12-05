@@ -249,7 +249,7 @@ export function codeErrorText(tr: AppCtx["tr"], error: DeckCodeError, detail?: s
         "بطلك فريد من نوعه، فلا يمكن مشاركته. استبدله لتحصل على رمز.",
       );
     default:
-      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع تشكيلة حقيقية. اطلب الرمز مرة أخرى.");
+      return tr("That code doesn't make a real deck. Ask for the code again.", "هذا الرمز لا يصنع تشكيلة صحيحة. اطلب الرمز مرة أخرى.");
   }
 }
 
@@ -499,7 +499,7 @@ export function openDeckLinkSheet(ctx: AppCtx, cards: readonly CardId[]): { el: 
   msg.className = `dq-msg ${locked.length ? "is-warn" : "is-ok"}`;
   msg.textContent = locked.length
     ? codeLockedText(tr, locked.map(cardDisplayName))
-    : tr("A real deck! You have every card in it.", "تشكيلة حقيقية! لديك كل بطاقاتها.");
+    : tr("A real deck! You have every card in it.", "تشكيلة كاملة! لديك كل بطاقاتها.");
   const ask = document.createElement("p");
   ask.className = "v2-hint dq-hint";
   ask.textContent = tr(`Use it in ${target}? Its cards change to these.`, `هل تستخدمها في ${target}؟ ستتغيّر بطاقاتها إلى هذه.`);
@@ -630,7 +630,7 @@ function openCodeSheet(ctx: AppCtx, target: string, owned: Set<CardId>, onUse: (
     preview.appendChild(miniDeck(ctx, r.cards, owned));
     const locked = lockedCards(r.cards, owned);
     if (locked.length === 0) {
-      msg.textContent = tr("A real deck! You have every card in it.", "تشكيلة حقيقية! لديك كل بطاقاتها.");
+      msg.textContent = tr("A real deck! You have every card in it.", "تشكيلة كاملة! لديك كل بطاقاتها.");
       msg.classList.add("is-ok");
     } else {
       msg.textContent = codeLockedText(tr, locked.map(cardDisplayName));

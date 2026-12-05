@@ -208,7 +208,7 @@ export function musicOptions(): { value: MusicStyle; label: string; blurb: strin
 
 /** The Music row: Full, Rhythm only or Off. */
 export function musicRow(): HTMLElement {
-  const row = segRow<MusicStyle>("drum", tr("Music", "الموسيقى"), musicOptions(), getPrefs().musicStyle, (v) => setPrefs({ musicStyle: v }));
+  const row = segRow<MusicStyle>("drum", tr("Music", "نوع الموسيقى"), musicOptions(), getPrefs().musicStyle, (v) => setPrefs({ musicStyle: v }));
   row.dataset.pref = "musicStyle";
   return row;
 }
@@ -299,7 +299,7 @@ export function buildSettings(opts: SettingsOpts = {}, close?: () => void): HTML
   const sound = group(tr("Sound", "الصوت"));
   sound.append(
     volumeRow("sound", tr("Master volume", "الصوت العام"), "master"),
-    volumeRow("music", tr("Music volume", "صوت الموسيقى"), "music"),
+    volumeRow("music", tr("Music volume", "الموسيقى"), "music"),
     volumeRow("sfx", tr("Effects", "المؤثرات"), "sfx"),
     musicRow(),
     // Calm sound (S59, off by default): for bedtime and younger children.

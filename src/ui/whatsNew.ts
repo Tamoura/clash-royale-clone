@@ -180,7 +180,8 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       {
         pic: "players",
         title: ["Players on one tablet", "لاعبون على جهاز واحد"],
-        line: ["Each keeps their own game. Add one in Me.", "لكل لاعب لعبته. أضف لاعبًا من قسم أنا."],
+        // «أنا» is the tab's name and also the word "I": quoted, and held to قسم by a no-break space, so it never stands alone on a line.
+        line: ["Each keeps their own game. Add one in Me.", "لكل لاعب لعبته. أضف لاعبًا من قسم «أنا»."],
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },

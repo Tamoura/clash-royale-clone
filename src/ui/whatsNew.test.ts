@@ -228,7 +228,7 @@ describe("What's new", () => {
       expect(corner, ed).toContain("#3ee07a"); // Load a save's own green arrow
       const text = textOf(s);
       const words = golden
-        ? ["العب مع صديق من الرئيسية", "صديقك يصوّر الرمز وينضمّ.", "لاعبون على جهاز واحد", "أضف لاعبًا من قسم أنا.", "تحميل الحفظ: في ركن الكبار"]
+        ? ["العب مع صديق من الرئيسية", "صديقك يصوّر الرمز وينضمّ.", "لاعبون على جهاز واحد", "أضف لاعبًا من قسم «أنا».", "تحميل الحفظ: في ركن الكبار"]
         : ["Play a friend from Home", "Your friend can scan the code.", "Players on one tablet", "Add one in Me.", "Load a save: in the Grown-ups corner"];
       for (const w of words) expect(text, ed).toContain(w);
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
