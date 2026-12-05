@@ -197,7 +197,7 @@ function openSetup(ctx: AppCtx): void {
       deckBox.appendChild(el("h3", "v2-challenge-section", tr("Everyone plays this deck", "الكل يلعب بهذه التشكيلة")));
       const grid = el("div", "fam-deck__cards");
       for (const id of ctx.meta.playerDeck.slice(0, 8)) {
-        const c = makeCardCanvas(id, { size: 56, pips: false });
+        const c = makeCardCanvas(id, { size: 56, pips: true });
         c.classList.add("fam-deck__card");
         c.setAttribute("aria-label", cardDisplayName(id));
         grid.appendChild(c);

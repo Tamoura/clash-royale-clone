@@ -149,7 +149,7 @@ function clipRow(ctx: AppCtx, c: Clip): HTMLElement {
   row.dataset.clip = c.spec.id;
   const art = el("span", "watch-clip__cards");
   for (const id of c.spec.shows) {
-    const canvas = makeCardCanvas(id as CardId, { size: 64, pips: false });
+    const canvas = makeCardCanvas(id as CardId, { size: 64, pips: true });
     canvas.classList.add("watch-clip__card");
     art.appendChild(canvas);
   }
