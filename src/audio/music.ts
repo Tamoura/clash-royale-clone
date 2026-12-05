@@ -94,6 +94,12 @@ export interface TrackDef {
    */
   rolls?: Readonly<Record<Edition, string>>;
   rollsFrom?: Intensity;
+  /**
+   * "Rhythm only" (S59): a soft time-keeper (the closed hat, or the riq's
+   * jingles), x on the beat and o softer between, so the drums alone keep a
+   * steady pulse instead of a lone stroke with gaps. Never with the full tune.
+   */
+  keep?: string;
   voices: Readonly<Record<Edition, { lead: InstrumentId; bass: InstrumentId; arp: InstrumentId }>>;
 }
 
@@ -136,6 +142,10 @@ const MENU: TrackDef = {
     arabic: bars(["D . . t D . t .", 8]),
   },
   drumsFrom: 0,
+  // Rhythm only: a soft shaker (riq) pulse on the eighths the drum's main
+  // strokes leave free, its beats a little firmer, so the pulse never stops
+  // (alone, the drum left gaps of 1.16 s) and never doubles a stroke's peak.
+  keep: bars([". o x o . o x o", 8]),
   voices: {
     classic: { lead: "flute", bass: "pluck", arp: "harp" },
     arabic: { lead: "ney", bass: "oud", arp: "qanun" },
@@ -386,6 +396,8 @@ export interface StepEvents {
   /** Chord tones held for the bar (only on the bar's first step). */
   pad?: Note[];
   hat?: "x" | "+" | "*";
+  /** Rhythm only's soft time-keeper on this step (TrackDef.keep): its level, 1 on the beat. */
+  keep?: number;
   /** Drum tokens: the groove, the answering drums and the rolls. */
   drum?: string;
   answer?: string;
@@ -484,6 +496,9 @@ export function compileTrack(def: TrackDef, edition: Edition): CompiledTrack {
   }
   tokens(def.hats).forEach((t, i) => {
     if (i < length && (t === "x" || t === "+" || t === "*")) steps[i].hat = t;
+  });
+  tokens(def.keep ?? "").forEach((t, i) => {
+    if (i < length && (t === "x" || t === "o")) steps[i].keep = t === "x" ? 1 : KEEP_OFFBEAT;
   });
   const drumLine = (line: string | undefined, key: "drum" | "answer" | "roll"): void =>
     tokens(line ?? "").forEach((t, i) => {
@@ -596,12 +611,22 @@ export function styleParts(style: MusicStyle): { tune: boolean; drums: boolean }
 }
 
 /**
- * How much "Rhythm only" lifts a track's drum parts, so it plays about as
- * loud as the full music (measured offline in integrated loudness, see
- * notes/features/emotes-sound.md): without the melody, the drums alone are
- * quieter, most of all in the menu, whose drums are light.
+ * How much "Rhythm only" lifts a track's drum parts (measured offline, see
+ * notes/features/emotes-sound.md and round8-integration.md): without the
+ * melody the drums alone are quieter, most of all in the menu, whose drums
+ * are light. The menu's lift keeps its peaks at about the full music's
+ * (5 put them 3 dB over it); its time-keeper fills the gaps, so it plays a
+ * little softer than Full, never louder.
  */
-export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 5, battle: 1.2 };
+export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2 };
+
+/**
+ * Rhythm only's time-keeper level, relative to the lifted drums, and the
+ * off-beat's share of it: measured offline (notes/features/round8-integration.md)
+ * so its peaks stay under the full music's and no 400 ms stretch is silent.
+ */
+export const KEEP_LEVEL = 3;
+export const KEEP_OFFBEAT = 0.6;
 
 /**
  * Calm sound (S59), for bedtime and younger children: the music's drums

@@ -7,7 +7,7 @@
  * tune got a light drum line, so Rhythm only is not silent there.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CALM, RHYTHM_LIFT, STEPS_PER_BAR, TRACKS, compileTrack, parseLine, styleParts, type MusicStyle, type TrackId } from "./music";
+import { CALM, KEEP_LEVEL, KEEP_OFFBEAT, RHYTHM_LIFT, STEPS_PER_BAR, TRACKS, compileTrack, parseLine, styleParts, type MusicStyle, type TrackId } from "./music";
 import { FakeAudioContext, voiceOf, type FakeFilter, type FakeGain } from "./fakeAudio.testkit";
 
 function memoryStorage(seed: Record<string, string> = {}): Storage {
@@ -45,6 +45,7 @@ interface Priv {
   drum: (k: string, t: number, out: unknown, level: number, sec: number, a?: Accent) => void;
   voice: (id: string, f: number, t: number, dur: number, level: number, out: unknown) => void;
   hat: (t: number, accent: number, out: unknown) => void;
+  keeper: (t: number, level: number, out: unknown) => void;
 }
 
 /** Play a whole loop of `track` through the engine's own step player, logging what it books. */
@@ -57,6 +58,7 @@ async function loop(edition: "classic" | "arabic", track: TrackId, settings: Rec
   const strokes: { k: string; level: number; a?: Accent }[] = [];
   const voices: string[] = [];
   const hats: number[] = [];
+  const keeps: number[] = [];
   const drum = priv.drum.bind(engine);
   vi.spyOn(priv, "drum").mockImplementation((k, t, out, lv, sec, a) => {
     strokes.push({ k, level: lv, a });
@@ -64,9 +66,10 @@ async function loop(edition: "classic" | "arabic", track: TrackId, settings: Rec
   });
   vi.spyOn(priv, "voice").mockImplementation((id) => void voices.push(id));
   vi.spyOn(priv, "hat").mockImplementation((_t, accent) => void hats.push(accent));
+  vi.spyOn(priv, "keeper").mockImplementation((_t, level) => void keeps.push(level));
   const length = compileTrack(TRACKS[track], edition).length;
   for (let step = 0; step < length; step++) priv.playStep(priv.deck, step, 1 + step * 0.25);
-  return { strokes, voices, hats };
+  return { strokes, voices, hats, keeps };
 }
 
 beforeEach(() => {
@@ -114,17 +117,41 @@ describe("the Music choice: what each plays", () => {
           expect(rhythm.strokes.map((s) => s.k)).toEqual(full.strokes.map((s) => s.k));
           expect(rhythm.strokes.length).toBeGreaterThan(0);
           rhythm.strokes.forEach((s, i) => expect(s.level).toBeCloseTo(full.strokes[i].level * RHYTHM_LIFT[track], 9));
+          // The hats or riq jingles of Full, lifted; the menu's Rhythm only adds its soft time-keeper
+          // on every beat (Full has none there), at KEEP_LEVEL of the lifted drums.
+          const keeps = compileTrack(TRACKS[track], edition).steps.filter((st) => st.keep).length;
+          expect(keeps).toBe(track === "menu" ? TRACKS.menu.chords.length * 6 : 0);
           expect(rhythm.hats.length).toBe(full.hats.length);
           rhythm.hats.forEach((h, i) => expect(h).toBeCloseTo(full.hats[i] * RHYTHM_LIFT[track], 9));
+          expect(full.keeps).toEqual([]);
+          expect(rhythm.keeps.length).toBe(keeps);
+          for (const k of rhythm.keeps) {
+            expect([KEEP_LEVEL * RHYTHM_LIFT[track], KEEP_LEVEL * KEEP_OFFBEAT * RHYTHM_LIFT[track]].some((v) => Math.abs(v - k) < 1e-9)).toBe(true);
+          }
         }
       });
     }
   }
 
+  it("Rhythm only keeps a steady pulse in the menu: never a gap longer than one beat (the drum alone left 1.16 s gaps)", () => {
+    for (const edition of ["classic", "arabic"] as const) {
+      const c = compileTrack(TRACKS.menu, edition);
+      const sounding = c.steps.map((st, i) => (st.drum || st.keep ? i : -1)).filter((i) => i >= 0);
+      let longest = 0;
+      sounding.forEach((at, k) => {
+        const next = k + 1 < sounding.length ? sounding[k + 1] : sounding[0] + c.length;
+        longest = Math.max(longest, next - at);
+      });
+      expect(longest, edition).toBeLessThanOrEqual(2); // two eighth-note steps: one beat
+      // Full never plays the time-keeper: its tune keeps the time.
+      expect(TRACKS.battle.keep).toBeUndefined();
+    }
+  });
+
   it("Off books nothing, but the music keeps its time (switching back picks up where it is)", async () => {
     for (const edition of ["classic", "arabic"] as const) {
       const off = await loop(edition, "battle", { musicStyle: "off" }, 1);
-      expect(off).toEqual({ strokes: [], voices: [], hats: [] });
+      expect(off).toEqual({ strokes: [], voices: [], hats: [], keeps: [] });
     }
     const { engine, prefs } = await engineFor("classic", { musicStyle: "off" });
     engine.playMusic("menu");
@@ -144,7 +171,7 @@ describe("the Music choice: what each plays", () => {
 
   it("a held clock's drone bed waits in silence under Rhythm only", async () => {
     const rhythm = await loop("arabic", "battle", { musicStyle: "rhythm" }, 0, true);
-    expect(rhythm).toEqual({ strokes: [], voices: [], hats: [] });
+    expect(rhythm).toEqual({ strokes: [], voices: [], hats: [], keeps: [] });
     const full = await loop("arabic", "battle", {}, 0, true);
     expect(full.voices.length).toBeGreaterThan(0);
   });

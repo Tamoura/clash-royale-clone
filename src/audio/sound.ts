@@ -8,6 +8,7 @@ import {
   CALM,
   FINAL_LAYER,
   HUSH_LEVEL,
+  KEEP_LEVEL,
   RHYTHM_LIFT,
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
@@ -720,6 +721,8 @@ export class SoundEngine {
       if (ev.hat !== "+") this.hat(t, drumLevel, out);
       if (ev.hat !== "x") this.hat(t + sec / 2, 0.7 * drumLevel, out);
     }
+    // Rhythm only: the soft time-keeper on the beats (the menu; never with the tune).
+    if (ev.keep && !parts.tune) this.keeper(t, ev.keep * KEEP_LEVEL * drumLevel, out);
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
     };
@@ -799,6 +802,23 @@ export class SoundEngine {
       type: arabic ? "bandpass" : "highpass",
       freq: arabic ? 8500 : 7000,
       q: arabic ? 2.5 : 0.7,
+      out,
+    });
+  }
+
+  /**
+   * Rhythm only's time-keeper: the Classic menu's shaker, the Golden Age's
+   * riq jingles, each with a soft 12 ms rise, so a steady pulse fills the
+   * gaps between the drum's strokes without sharp peaks.
+   */
+  private keeper(t: number, level: number, out: AudioNode): void {
+    const arabic = this.edition === "arabic";
+    this.noiseAt(t, arabic ? 0.08 : 0.07, {
+      vol: LAYER.hat * level,
+      type: "bandpass",
+      freq: arabic ? 8500 : 5200,
+      q: arabic ? 2.5 : 1.1,
+      attack: 0.012,
       out,
     });
   }
