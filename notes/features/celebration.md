@@ -270,8 +270,47 @@ and tablets, a mouse at 1440 x 900. Timings are read in the page
   own dev server on a port outside this track's range, so the same matrix
   was run with `--url` instead.)
 
-### Still to do in this round
+- **The shipped build** (`npm run build:all`, the production relay on this
+  track's port 5474), Classic 390 x 844 with touch: What's new shows the one
+  round 9 item ("Your King celebrates with you" / "Tap anywhere to see your
+  rewards."), on one screen, nothing under 12 px; a bot battle, the battle
+  menu's Forfeit: the "Good try!" card slid up about 2 s after the tap (no
+  moment after leaving), the top of the arena in view above it; Play again
+  started the next battle; no page or console error. The shipped bundle has
+  no `window.__cr` (the moment itself needs a real finish, so it was
+  checked on the hook build, from the same source). What's new in the
+  Golden Age at 320 x 640, biggest text: fits, no sideways scroll.
+- **Gates** on this branch: `npx tsc --noEmit` clean; `npx vitest run` 296
+  files, 4,277 tests, all pass, no unhandled errors; `npm run build:all`
+  passes (dist 3,416,739 bytes in 9 entries, round 8: 3,401,799); `npm
+  audit` 0 vulnerabilities; `git diff 81b23b6 -- src/game` and `-- server`
+  empty; SIM_VERSION 3, PROTOCOL_VERSION 3.
 
-- Tests for the HUD timeline, the skip and the crown landing; the tutorial
-  ending; What's new; loudness renders; perf budget; browser checks in both
-  editions at every size; play again and rematch timing.
+Owner pictures at DPR 2 (before on 094879b, after on this branch, both
+editions, a win and a loss) with one caption each are in the round's scratch
+folder `r9/owner-shots/celebration` (`captions.txt`).
+
+### Still open
+
+- The moment was judged from screenshots, close-ups and numbers, and the
+  music from renders and loudness numbers: nobody has heard it or watched it
+  on a real tablet. The MP3s are in `r9/cel/renders` for the family.
+- On a 320 x 640 phone at the biggest text the card stops 96 px down, so
+  only the scoreboard shows above it, and the break reminder is a scroll
+  down inside the card (it was before this round too, now about 80 px
+  further). On a 390 x 844 phone a 3-crown win with a gift and the break
+  reminder leaves the scoreboard and the far stands in view; lighter cards
+  leave more.
+- The tutorial's ending comes with the results card or 3.75 s after the
+  finish at the latest; the whole guided battle was not replayed in a
+  browser this round (its ending timer is in `src/ui/tutorialOverlay.ts`).
+- The crowd still groans when one of your towers falls during a battle;
+  only the end of the match changed.
+- A gift line shows a small star icon next to a new card's name
+  (`giftInside` in `src/ui/giftLook.ts`, older than this round): the owner's
+  rule says no stars, for a later round.
+- `npm run perf:budget` starts its own dev server on a port outside this
+  track's range; the same matrix was run with `--url` on the hook build.
+- A friend match cannot be finished early without changing the battle, so
+  the rematch checks played real 4-minute draws; the timings spread with the
+  machine's load.
