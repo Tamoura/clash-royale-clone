@@ -80,8 +80,15 @@ describe("card portraits", () => {
     expect(fake().instances.length).toBe(2);
   });
 
-  it("keeps spells on painted art", async () => {
-    const { cardPortrait } = await import("./cardportraits");
-    expect(cardPortrait("fireball")).toBeNull();
+  it("renders spell pictures with the same renderer and frees them the same way (S07)", async () => {
+    const { cardPortrait, portraitRendererAlive } = await import("./cardportraits");
+    const { disposeDeep } = await import("./scene/common");
+    vi.mocked(disposeDeep).mockClear();
+    for (const id of ["fireball", "arrows", "zap", "rage", "freeze", "heal", "tornado", "mirror", "skeleton-barrel"] as const) {
+      expect(cardPortrait(id), id).not.toBeNull();
+    }
+    expect(fake().instances.length).toBe(1);
+    expect(disposeDeep).toHaveBeenCalledTimes(9);
+    expect(portraitRendererAlive()).toBe(true);
   });
 });

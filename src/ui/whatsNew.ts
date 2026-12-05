@@ -78,7 +78,9 @@ export type NewsPic =
   | "landmark"
   // Round 9 (Classic): every arena a new place of its own; (both editions)
   // each arena's picture on the Trophy Trail.
-  | "places" | "trailpics";
+  | "places" | "trailpics"
+  // Round 9 (both editions): every spell card's new 3D picture.
+  | "spells";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -214,6 +216,14 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         title: ["Every arena is a new place", "كل ساحة مكان جديد"],
         line: ["Look for its landmark in the river.", "ابحث عن معلَمها في النهر."],
         edition: "classic",
+      },
+      // Both editions (S07): every spell card's new 3D picture.
+      {
+        // The picture: two of the new spell pictures (Classic: the Fireball
+        // and the war horn; Golden Age: the war drums and the flask).
+        pic: "spells",
+        title: ["New spell pictures", "صور جديدة للحيل"],
+        line: ["Each spell shows what it does.", "كل حيلة تُظهر ما تفعله."],
       },
       // Both editions, a small tile: each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
@@ -509,6 +519,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     // One arena's picture, as the Trail's gate banner shows it: the Golden Age's
     // fountain court, Classic's kite festival.
     box.innerHTML = arenaPicture(ARABIC ? "training-camp" : "legendary-peak", ARABIC, "wn-arena");
+  } else if (pic === "spells") {
+    // Two of the new spell pictures, as their cards show them.
+    for (const id of (ARABIC ? ["rage", "heal"] : ["fireball", "rage"]) as CardId[]) box.appendChild(portrait(id, 30));
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

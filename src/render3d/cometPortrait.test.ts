@@ -45,7 +45,7 @@ describe("Comet card portrait", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the Comet as a 3D flaming rock while other spells keep painted art", async () => {
+  it("renders the Comet as a 3D flaming rock, and every other spell gets its own picture too", async () => {
     const { cardPortrait, SPELL_PORTRAITS } = await import("./cardportraits");
     expect(SPELL_PORTRAITS.has("comet")).toBe(true);
     expect(cardPortrait("comet")).not.toBeNull();
@@ -54,7 +54,8 @@ describe("Comet card portrait", () => {
     expect(shot.names.has("comet-vein")).toBe(true);
     // The tail: unlit flame shells streaming off the rock.
     expect(shot.cones).toBeGreaterThanOrEqual(3);
-    expect(cardPortrait("zap")).toBeNull();
+    expect(cardPortrait("zap")).not.toBeNull();
+    expect(fake().rendered.at(-1)!.names.has("zap-bolt")).toBe(true);
   });
 
   it("the new troops get 3D portraits from their own rigs", async () => {
