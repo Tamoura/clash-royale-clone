@@ -141,7 +141,95 @@ back to Family turns.
 
 ### Arabic checklist (for the family's reader)
 
-See the end of this file (kept current with the code).
+Every Arabic word here is best effort. The child is spoken to in the
+masculine singular, as the whole game does; the grown-up being taught is
+«مَن معك» (the one with you), which says nothing about who they are. The
+Arabic shows only in the Golden Age, so card names are the Golden names.
+
+**Watch again (S43)**
+1. شاهد مجددًا (Watch again: the tile, the screen and the button). Or شاهد
+   من جديد / أعد المشاهدة.
+2. معاركك ومقاطع تشرح البطاقات (Your battles and show-me clips, the tile's
+   line). Or معاركك ومقاطع تعليمية.
+3. شاهد معاركك، أو تعلّم كيف تعمل البطاقات. (تعمل agrees with البطاقات, a
+   plural of things.)
+4. معاركك · شاهد وتعلّم · العب معركة، وستظهر هنا. · شاهد · آخر معركة كؤوس ·
+   معركة كؤوس · تحدٍّ · مقطع قصير · ضد روبوت دبدوب (Against Teddy Bot).
+5. إصدار أقدم (Older version). Or نسخة أقدم. With: لُعبت بقواعد أقدم، فلا
+   يمكن عرضها.
+6. The results card: أرِ غيرك كيف جرت المعركة! (Show someone how it went!).
+   Or أرِ أحدًا كيف جرت المعركة! The ×٢ button; its spoken name شاهد مجددًا
+   بسرعة مضاعفة.
+7. The crowns chip, spoken: التيجان ١ مقابل ٠.
+8. A clip's end sheet: مقاطع أخرى (More clips).
+9. What's new tiles: شاهد معاركك مجددًا · أدوار العائلة في الرحلة.
+
+**The show-me clips** (each agreeing word was written for the gender in
+`src/render/cardGender.ts`; the test checks it)
+10. فيل الحرب والرماة: فريق واحد / فيل الحرب يمشي في الأمام، والرماة خلفه
+    يرمون.
+11. المنجنيق يشغل فيل الحرب / ضع المنجنيق في الوسط. يذهب إليه فيل الحرب
+    ويترك برجك. (يشغل, "keeps it busy"; or يجذب, "draws", or يلهي.)
+12. دورة السيّافة / ضربتها الدائرية تصيب كل الأعداء حولها معًا.
+13. راكب الجمل يقصد الأبراج / يقفز فوق النهر ويتجه مباشرة إلى البرج.
+14. وابل السهام يوقف السرب / طيور صغيرة كثيرة؟ وابل واحد من السهام يكفي لها
+    كلها. (Or يصيبها كلها.)
+
+**The gender of each Golden card name** (`src/render/cardGender.ts`): m for
+فارس، رامٍ بارع، فيل الحرب، إنكشاري، مبارز، خيميائي، راكب الجمل، فرخ الرخ، سرب
+الصقور، حشد المشاة، حامل الفأس، نفّاط البرق، زارع الحسك، أمير المماليك، عملاق
+المدفع، رمّاح، مدرّع، منجنيق، المعسكر، خان القوافل، وابل السهام، مسحوق الوميض،
+حسك، شفاء، برميل المشاة، حارس الحَجَر، حفّار الرمال، شِهاب; f for نفّاطة، قارعة
+الطبول، طائرة نارية، صاحبة القوس، سيّافة، قذيفة نفط، حماسة، زوبعة، مرآة، حصاة;
+a plural of people (mp) for رماة and المشاة; a plural of things (np, agrees as
+feminine singular) for صقور الحرب and خفافيش; the champion's name is the
+child's own, so nothing agrees with it. Worth a look: سرب الصقور, حشد المشاة
+and وابل السهام taken as one (masculine); حسك as masculine.
+
+**Family turns (S42)**
+15. أدوار العائلة (Family turns). Or جولة العائلة / دور لكل واحد.
+16. The tile: كل واحد يلعب دوره على جهاز واحد. The screen: كل واحد يلعب دوره،
+    ثم شاهدوا مجموع العائلة. (شاهدوا: to the whole family.)
+17. لاعب على هذا الجهاز · ضيف · خارج الدور (Sit out; or يستريح هذه المرة) ·
+    انضم · أزل هذا الضيف · أضف ضيفًا · اختر شارة لهذا الدور. · شارة الضيف ·
+    خصم أسد (spoken: the lion's opponent).
+18. The levels keep round 6's names: إحماء · ودود · متمهّل · متكافئ.
+19. الكل يلعب بهذه التشكيلة · لا تتغيّر كؤوس أحد ولا هداياه. · ابدأ الأدوار.
+20. Before a turn: الدور الآن: طائرة ورقية! (the badge's name after a colon,
+    so nothing agrees with it; or حان دور الطائرة الورقية!) · مرّروا الجهاز،
+    ثم اضغطوا «العب». · الخصم: ودود · تيجاننا: ٣ · تخطَّ هذا الدور · العب ·
+    روبوت العائلة.
+21. Ending a round: أتنهي أدوار العائلة؟ · سيذهب مجموع العائلة حتى الآن. ·
+    أنهِ · واصلوا اللعب.
+22. After a turn: تيجانك تنضمّ إلى مجموع العائلة. · التالي: أسد · شاهدوا مجموع
+    العائلة.
+23. The end: مجموع العائلة · تيجاننا: ٧ · كل تاج للعائلة كلها. · جولة أخرى ·
+    تمّ. The moments: سقط برج الملك! · سقط برجان! · سقط برج! · بقيت الأبراج
+    كلها صامدة! · أقوى بطاقة: فيل الحرب · محاولة شجاعة!
+
+**Teach a grown-up (S42)** (`src/ui/teachWords.ts`)
+24. علِّم أحد الكبار (or درّب أحد الكبار) · العب المعركة الأولى مجددًا. أنت
+    المدرّب! · علِّم.
+25. The lessons: أنت المدرّب! أرِ مَن معك: بطاقة فارس، ثم المربع المضيء. ·
+    شيء ضخم قادم! ساعد مَن معك على وضع بطاقة إنكشاري هنا. · قل لمن معك: كل
+    بطاقة تكلّف بعض الشرارات. · ساعده على رمي بطاقة قذيفة نفط على المتجمّعين!
+    · أرِ مَن معك كيف يعبر فيل الحرب الجسر! (the verb's form follows the card:
+    تعبر for a feminine card or a plural of things) · استيقظ ملكهم! أرِ مَن معك
+    قوة ملكك. · الآن ساعد مَن معك ليُسقط برج الملك!
+26. «بطاقة فارس» is how the game already names a card in its nudges; «بطاقة
+    الفارس» would read more naturally (each card's definite form would then
+    need writing out by hand).
+27. Between lessons: بطاقة فارس في الميدان. راقبا الجسر الآخر معًا! (راقبا: you
+    two) · برجك يساعد. استعدّا معًا… · إلى برجهم! أرسلا مزيدًا من الجنود معًا!
+    · ويمكنه أيضًا سحب البطاقة إلى هناك.
+28. Nudges: ليست هذه. أرِ مَن معك البطاقة المضيئة: فارس! · ساعد مَن معك ليضغط
+    البطاقة المضيئة: فارس! · الآن ساعده ليضغط البقعة المضيئة! · ليست بطاقة هذه
+    المرة. أرِه قوة الملك! · ساعد مَن معك ليضغط قوة الملك المضيئة! (المضيئة
+    agrees with البطاقة / البقعة / قوة, never with a card's name.)
+29. The rest: استيقظ ملكهم! ساعد مَن معك ليُسقط برجه. · أحسنت التعليم! صار مَن
+    معك يعرف اللعب. · اقتربتما كثيرًا! لنحاول مرة أخرى. · أوقف الدرس ·
+    أتوقف الدرس؟ · يمكنك التعليم مجددًا من أدوار العائلة. · أوقف · واصل
+    التعليم.
 
 ### How it was checked
 
