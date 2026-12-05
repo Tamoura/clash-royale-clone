@@ -188,7 +188,7 @@ and وابل السهام taken as one (masculine); حسك as masculine.
 
 **Family turns (S42)**
 15. أدوار العائلة (Family turns). Or جولة العائلة / دور لكل واحد.
-16. The tile: كل واحد يلعب دوره على جهاز واحد. The screen: كل واحد يلعب دوره،
+16. The tile: أدوار على جهاز واحد (Take turns on one tablet). The screen: كل واحد يلعب دوره،
     ثم شاهدوا مجموع العائلة. (شاهدوا: to the whole family.)
 17. لاعب على هذا الجهاز · ضيف · خارج الدور (Sit out; or يستريح هذه المرة) ·
     انضم · أزل هذا الضيف · أضف ضيفًا · اختر شارة لهذا الدور. · شارة الضيف ·

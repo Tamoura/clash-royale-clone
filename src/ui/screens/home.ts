@@ -601,7 +601,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
       key: "family",
       icon: "users",
       title: tr("Family turns", "أدوار العائلة"),
-      sub: tr("Everyone takes a turn on one tablet", "كل واحد يلعب دوره على جهاز واحد"),
+      sub: tr("Take turns on one tablet", "أدوار على جهاز واحد"),
       onTap: () => ctx.openFamily(),
     }),
   );
