@@ -100,6 +100,29 @@ describe("QR codes: every code reads back", () => {
     }
   });
 
+  it("the penalty rules give the standard's scores on small matrices worked out by hand", () => {
+    const grid = (n: number, dark: (x: number, y: number) => boolean): boolean[][] =>
+      Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => dark(x, y)));
+    // 7x7 all dark. Runs (N1): each row and column is one run of 7, 3 + (7 - 5) = 5, 14 of them: 70.
+    // Blocks (N2): 6 x 6 two-by-two blocks, 3 each: 108. Balance (N4): 100% dark, 9 steps of 5%: 90.
+    expect(penalty(grid(7, () => true))).toBe(70 + 108 + 90);
+    // A 7x7 checkerboard: no run of 5, no block, 25 of 49 dark (within 5% of half): 0.
+    expect(penalty(grid(7, (x, y) => (x + y) % 2 === 0))).toBe(0);
+    // 11x11: the top row looks like a finder (1011101 0000), the rest a checkerboard.
+    // Finder look-alike (N3): one, 40. No run of 5 (the longest is the four light at the row's end),
+    // no block (the checkerboard row under it alternates), 60 of 121 dark: 0.
+    const FINDER = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+    expect(penalty(grid(11, (x, y) => (y === 0 ? FINDER[x] === 1 : (x + y) % 2 === 0)))).toBe(40);
+    // A 7x7 checkerboard whose middle row starts with six dark: one run of 6, 3 + 1 = 4 (the columns
+    // reach runs of 3 at most, and no block forms); 28 of 49 dark is 57%, one step of 5%: 10.
+    expect(penalty(grid(7, (x, y) => (y === 3 && x < 6) || (x + y) % 2 === 0))).toBe(4 + 10);
+  });
+
+  it("an invite link's mask is pinned (the one the penalty picks today)", () => {
+    // The same encoder's matrices were checked bit for bit against an independent encoder for every mask.
+    expect(INVITES.map((t) => makeQr(t)!.mask)).toEqual([4, 2, 2, 4]);
+  });
+
   it("an invite link is a small code (version 5 or under at M), and too much text makes none", () => {
     for (const text of INVITES) expect(makeQr(text)!.version).toBeLessThanOrEqual(5);
     expect(makeQr("x".repeat(214))).toBeNull();
