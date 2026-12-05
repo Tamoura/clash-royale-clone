@@ -91,10 +91,19 @@ describe("the saves module and the players agree", () => {
       expect(isProgressKey(k)).toBe(false);
     }
     expect(PER_PLAYER_DEVICE_KEYS).toEqual(
-      expect.arrayContaining(["cr-clone-save-backup", "cr-clone-battle-help", "cr-clone-last-played", "cr-clone-news-seen", "cr-clone-festive-seen"]),
+      expect.arrayContaining([
+        "cr-clone-save-backup",
+        "cr-clone-battle-help",
+        "cr-clone-last-played",
+        "cr-clone-news-seen",
+        "cr-clone-festive-seen",
+        "cr-clone-play-clock",
+        // The last trophy battle's tape: Home offers it as "your" last battle.
+        "cr-clone-replay",
+      ]),
     );
     // The tablet's own device keys stay one for everyone.
-    for (const k of ["cr-clone-settings", "cr-clone-gfx-memory", "cr-clone-replay", "cr-clone-problem-log", "cr-clone-left-match"]) {
+    for (const k of ["cr-clone-settings", "cr-clone-gfx-memory", "cr-clone-problem-log", "cr-clone-left-match"]) {
       expect(PER_PLAYER_DEVICE_KEYS).not.toContain(k);
     }
   });
