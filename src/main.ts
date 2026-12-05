@@ -86,6 +86,11 @@ import type { Puzzle } from "./content/puzzles";
 import { PuzzleRun, setCurrentPuzzle } from "./match/puzzleRun";
 import { notePuzzleMiss } from "./meta/puzzleProgress";
 import { puzzleClock, registerPuzzleResults } from "./ui/puzzleHud";
+import type { TrailBattle } from "./content/adventure";
+import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
+import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
+import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
+import { openAdventure } from "./ui/screens/adventure";
 import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
@@ -413,6 +418,8 @@ function persistProfile(): void {
 function battleArenaId(): string {
   const forced = new URLSearchParams(location.search).get("arena");
   if (forced && ARENAS.some((a) => a.id === forced)) return forced;
+  // An Adventure Trail battle (S38) is played in its own arena look.
+  if (trailArena) return trailArena;
   return ARENAS[arenaIndexAt(meta.profile.trophies)].id;
 }
 
@@ -507,6 +514,14 @@ let waveCursor = { next: 0 };
 let activePuzzle: PuzzleRun | null = null;
 const livePuzzle = (): PuzzleRun | null => (activePuzzle && activePuzzle.battle === battle ? activePuzzle : null);
 let draftDecks: { mine: CardId[]; bot: CardId[] } | null = null;
+/**
+ * The Adventure Trail battle being played (S38), or null. It belongs to one
+ * battle (liveTrail reads null once another starts); `trailArena` is its
+ * arena look while it is on screen, cleared by any other start and Home.
+ */
+let activeTrail: TrailRun | null = null;
+const liveTrail = (): TrailRun | null => (activeTrail && activeTrail.battle === battle ? activeTrail : null);
+let trailArena: string | null = null;
 
 // ---- Game variant (Classic edition vs Golden Age edition) ---------------
 // The variant is the arena theme under the hood; switching reloads the page.
@@ -720,6 +735,13 @@ function restart(): void {
     restartOnline(ctx);
     return;
   }
+  if (battleKind === "adventure" && activeTrail) {
+    // The trail (S38): the next battle after a win, else the same battle again.
+    const r = trailResult(activeTrail.battle);
+    const t = r ? againTarget(r) : { battle: activeTrail.trail, variant: activeTrail.setup.variant };
+    startAdventure(t.battle, t.variant);
+    return;
+  }
   if (battleKind === "challenge" && activePuzzle && activeChallenge === activePuzzle.challenge) {
     startPuzzle(activePuzzle.puzzle); // a fresh try, with no cost
     return;
@@ -746,6 +768,7 @@ function restart(): void {
 /** A normal trophy/chest bot match with the saved deck + selected mode. */
 function startLadder(): void {
   leaveOnline();
+  trailArena = null;
   battleKind = "ladder";
   activeChallenge = null;
   const gameMode = activeMode();
@@ -854,6 +877,7 @@ function startLadder(): void {
 function startReplay(): void {
   const rep = storedReplay();
   if (!rep) return;
+  trailArena = null;
   battleKind = "ladder";
   activeChallenge = null;
   clearOnline();
@@ -911,6 +935,7 @@ function startSpecialBattle(
   /** A battle already set up (an attack puzzle's, S39); else a fresh one from the decks. */
   made?: BattleState,
 ): void {
+  if (kind !== "adventure") trailArena = null;
   battleKind = kind;
   clearOnline();
   setCardOverrides(null);
@@ -960,6 +985,36 @@ function startPuzzle(p: Puzzle): void {
   hud.setClockGoal(battle, puzzleClock(run));
   const rules = p.goal.rules;
   hud.setCardGate(battle, rules?.onlyCards || rules?.maxPlays !== undefined ? (id) => run.allows(id) : null);
+}
+
+/**
+ * An Adventure Trail battle (S38): the battle's own setup (match/adventureRun.ts:
+ * your deck and loadout against its computer, or a puzzle's fixed deck), in
+ * its arena look, with its card at the start. A puzzle battle runs through
+ * the attack puzzles' own run, card rule and goal chip included. Every try
+ * is free.
+ */
+function startAdventure(b: TrailBattle, variant: TrailVariant): void {
+  const setup = trailSetup(b, variant, { deck: meta.playerDeck, towerTroop: meta.towerTroop, ability: meta.abilityChoice });
+  const run = new TrailRun(setup);
+  activeTrail = run;
+  setCurrentTrail(run);
+  activePuzzle = run.puzzle;
+  setCurrentPuzzle(null);
+  activeChallenge = null;
+  trailArena = b.arena;
+  startSpecialBattle("adventure", setup.myDeck, setup.foeDeck, trailOpponentName(b), undefined, run.battle);
+  // The battle's computer plays at its own level (no computer in a puzzle).
+  if (setup.profile) bot = createBot(Date.now() & 0xffff, setup.profile);
+  const goal = trailPuzzleClock(run);
+  if (goal && run.puzzle) {
+    hud.setClockGoal(battle, goal);
+    const rules = run.puzzle.puzzle.goal.rules;
+    hud.setCardGate(battle, rules?.onlyCards || rules?.maxPlays !== undefined ? (id) => run.allows(id) : null);
+  } else {
+    const card = trailStartCard(run);
+    hud.showStartCard(card.art, card);
+  }
 }
 
 /** A card the puzzle does not use was picked: say so at the card, softly. */
@@ -1054,6 +1109,7 @@ function showPicker(id: string): void {
 
 function openHome(): void {
   leaveOnline();
+  trailArena = null;
   buildHome(ctx);
   showPicker("home");
 }
@@ -1073,7 +1129,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
-  onHome: openHome,
+  // After an Adventure Trail battle (S38), OK and Leave go back to the trail.
+  onHome: () => (battleKind === "adventure" && !onlineSession() ? ctx.openAdventure() : openHome()),
+  againLabel: () => (battleKind === "adventure" && !onlineSession() ? trailAgainLabel(battle) : null),
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {
     openHome();
@@ -1098,9 +1156,10 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
-  // A puzzle (S39) is left freely: no "counts as a loss" question, nothing counted.
+  // A puzzle (S39) or a trail battle (S38) is left freely: no "counts as a
+  // loss" question, nothing counted.
   leaveCost: () =>
-    replaying || (isSandbox() && !onlineSession()) || livePuzzle()
+    replaying || (isSandbox() && !onlineSession()) || livePuzzle() || liveTrail()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -1201,6 +1260,11 @@ const ctx: AppCtx = {
       party = null;
       startPuzzle(p);
     }),
+  startAdventure: (b, v) =>
+    afterCastGate(() => {
+      party = null;
+      startAdventure(b, v);
+    }),
   startReplay: () =>
     afterCastGate(() => {
       party = null;
@@ -1216,6 +1280,11 @@ const ctx: AppCtx = {
   openCollection: () => openCollection(ctx),
   openChests: () => openChests(ctx),
   openChallenges: () => openChallenges(ctx),
+  openAdventure: () => {
+    leaveOnline();
+    trailArena = null;
+    openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
+  },
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
   openLobby: (opts) => {
@@ -1314,6 +1383,7 @@ onPrefs((p) => {
     collection: ctx.openCollection,
     challenges: ctx.openChallenges,
     chests: ctx.openChests,
+    adventure: ctx.openAdventure,
   };
   const draw = again[screenNow];
   if (draw) drawAgainInPlace(draw);
@@ -1387,6 +1457,8 @@ installAutoDifficulty(() => meta.profile.trophies);
 installBreakReminder();
 // A missed attack puzzle's hint on the results screen, after two tries (S39).
 registerPuzzleResults();
+// The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.
+registerAdventureResults((b, v) => ctx.startAdventure(b, v));
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
@@ -1660,6 +1732,8 @@ function tryDeployAt(clientX: number, clientY: number): void {
     }
     if (deployCard(battle, side, selectedCard, pos.x, pos.y)) {
       puzzle?.notePlay(selectedCard); // the goal checker counts it (S39)
+      const trailRun = liveTrail();
+      if (trailRun && !trailRun.puzzle) trailRun.notePlay(selectedCard); // a trail battle's few-cards mark (S38)
       scene.dismissLaneCallout();
       // Replay tape: remember the card and the exact tick it went down.
       if (recording && mode() === "solo") {
@@ -1970,16 +2044,20 @@ function frameBody(now: number): void {
         }
         tick(battle, SIM_DT);
         // Sandbox: the bot sleeps (towers still defend) — pure practice.
-        // Challenges: the scripted waves ARE the opponent.
-        if (!isSandbox() && battleKind !== "challenge") {
+        // Challenges: the scripted waves ARE the opponent. A trail battle
+        // (S38) always has its computer, except a puzzle.
+        const trail = battleKind === "adventure" ? liveTrail() : null;
+        if (trail ? !trail.puzzle : !isSandbox() && battleKind !== "challenge") {
           tickBot(battle, bot, SIM_DT);
         }
         soloTick++;
-        const puzzle = battleKind === "challenge" ? livePuzzle() : null;
+        if (trail && !trail.puzzle) trail.afterStep(); // its enemy waves
+        const puzzle = battleKind === "challenge" || trail ? livePuzzle() : null;
         if (puzzle) {
           // An attack puzzle: its waves, then its goal (src/meta/goals.ts); a
-          // verdict ends the battle. A try that missed counts toward the hint.
-          if (puzzle.status.state === "playing" && puzzle.afterStep().state === "lost") notePuzzleMiss(puzzle.puzzle.id);
+          // verdict ends the battle. A try that missed counts toward the hint
+          // (a trail puzzle's misses are the trail's own, counted at its end).
+          if (puzzle.status.state === "playing" && puzzle.afterStep().state === "lost" && !trail) notePuzzleMiss(puzzle.puzzle.id);
         } else if (battleKind === "challenge" && activeChallenge && !battle.result) {
           applyWaves(battle, activeChallenge, waveCursor);
           const status = challengeStatus(battle, activeChallenge);

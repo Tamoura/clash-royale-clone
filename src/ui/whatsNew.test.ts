@@ -286,6 +286,25 @@ describe("What's new", () => {
     }
   });
 
+  it("round 9 in both editions: the Adventure, with the edition's own first Gatekeeper", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      visit();
+      const s = sheet()!;
+      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "adventure")!;
+      expect(item, ed).toBeTruthy();
+      const pic = item.querySelector(".wn-pic--adventure")!.innerHTML;
+      expect(pic, ed).toContain("adv-portrait-art");
+      expect(pic, ed).toContain('class="wn-lockbadge"');
+      const { gatekeeperPortrait } = await import("./adventureArt");
+      expect(pic, ed).toContain(gatekeeperPortrait("gk1", golden).slice(0, 300));
+      const text = textOf(s);
+      for (const w of golden ? ["المغامرة", "ثلاثون معركة وستة حراس في «الرحلة»."] : ["Adventure", "Thirty battles and six Gatekeepers in Trail."]) expect(text, ed).toContain(w);
+      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
+    }
+  });
+
   it("a newer update seen in one edition counts as seen in the other, so an older one never comes back", () => {
     const news = [
       { id: "a", items: [{ pic: "gift", title: ["A", "أ"] }] },

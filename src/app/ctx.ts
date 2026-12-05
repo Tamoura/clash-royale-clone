@@ -9,6 +9,8 @@ import type { AbilityId } from "../game/abilities";
 import type { CardId } from "../game/cards";
 import type { Challenge } from "../game/challenges";
 import type { Puzzle } from "../content/puzzles";
+import type { TrailBattle } from "../content/adventure";
+import type { TrailVariant } from "../match/adventureRun";
 import type { TowerTroopId } from "../game/towers";
 import type { GameMode as GameVariant } from "../launcher/mode";
 import type { AchievementState, SeasonState } from "../meta/achievements";
@@ -64,6 +66,8 @@ export interface AppCtx {
   startChallenge(ch: Challenge): void;
   /** An attack puzzle (S39): a goal to reach, free to try again. */
   startPuzzle(p: Puzzle): void;
+  /** An Adventure Trail battle (S38) in one of its versions: free to try again. */
+  startAdventure(b: TrailBattle, variant: TrailVariant): void;
   startReplay(): void;
   /**
    * A warm-up match (the Welcome back sheet, S37): the saved deck against
@@ -77,6 +81,8 @@ export interface AppCtx {
   openCollection(): void;
   openChests(): void;
   openChallenges(): void;
+  /** The Adventure Trail (S38). */
+  openAdventure(): void;
   openDraft(): void;
   openStudio(): void;
   openLobby(opts?: LobbyOpts): void;

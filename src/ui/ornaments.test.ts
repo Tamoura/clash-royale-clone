@@ -32,6 +32,8 @@ import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./cr
 import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
 import { icon } from "./icons";
 import { FESTIVE_WORDS } from "./festiveSheet";
+import { allPortraits, markArt } from "./adventureArt";
+import { lookArt } from "./screens/wardrobe";
 import { setViewSide } from "../render3d/scene/common";
 
 /**
@@ -515,6 +517,44 @@ describe("no star in the Golden Age's pictures", () => {
   it("the Ramadan and Eid pictures draw no star", () => {
     for (const markup of [eidCrestArt(), crestPatternArt(24, 24, 1.25), rosetteArt(20, 20, 8), lanternStringArt(), icon("lantern")]) {
       expect(starsIn(markup)).toEqual([]);
+    }
+  });
+});
+
+/**
+ * The Adventure Trail (S38): the Gatekeepers' portraits (both editions'),
+ * the banner marks and the kite banner the last Gatekeeper gives. No star,
+ * no crescent (no part ring, no arc-only path), no writing; the backdrop
+ * behind a head is sky and land, never a halo.
+ */
+describe("the Adventure Trail's pictures carry no star, crescent or writing", () => {
+  const pictures = (): string[] => [
+    ...allPortraits(),
+    ...(["towers", "crowns", "cards", "hard"] as const).flatMap((m) => [markArt(m, true), markArt(m, false)]),
+    lookArt("banner", "kite"),
+  ];
+
+  it("no star and no crescent", () => {
+    for (const markup of pictures()) {
+      expect(starsIn(markup), markup.slice(0, 80)).toEqual([]);
+      expect(arcOnlySubpaths(markup), markup.slice(0, 80)).toEqual([]);
+    }
+  });
+
+  it("drawn, not written", () => {
+    for (const markup of pictures()) expect(markup).not.toMatch(/<text|[\u0600-\u06ff]/);
+  });
+
+  it("the kite banner on both tower kinds and from either camera side makes no part ring", () => {
+    for (const king of [false, true]) {
+      for (const camSide of [1, -1]) {
+        const build = () =>
+          craftKeep({
+            king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide,
+            facing: -camSide, gun: king, flair: trimFlair("jade"), banner: "kite", style: towerStyle(ARABIC_LOOK, "golden"), dome: towerDome,
+          }).mesh.geometry.dispose();
+        expect(crescentsIn(build), `${king ? "king" : "side tower"}, camera side ${camSide}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+      }
     }
   });
 });

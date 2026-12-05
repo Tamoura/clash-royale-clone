@@ -59,6 +59,8 @@ import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { TABS } from "./tabNames";
+import { gatekeeperPortrait } from "./adventureArt";
+import { NEWS_ADVENTURE } from "./adventureWords";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -73,8 +75,9 @@ export type NewsPic =
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
   | "friend" | "players" | "corner"
-  // Round 9 (both editions): attack puzzles in Challenges.
-  | "puzzles";
+  // Round 9 (both editions): attack puzzles in Challenges, the Adventure
+  // Trail's Gatekeepers.
+  | "puzzles" | "adventure";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -200,6 +203,12 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "puzzles",
         title: ["Attack puzzles", "ألغاز الهجوم"],
         line: ["Knock down towers in Challenges.", "أسقط الأبراج في التحديات."],
+      },
+      {
+        // The picture: the first Gatekeeper's portrait (each edition its own) with a flag.
+        pic: "adventure",
+        title: NEWS_ADVENTURE.title,
+        line: NEWS_ADVENTURE.line,
       },
     ],
   },
@@ -463,6 +472,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "puzzles") {
     // A tower with the Challenges' puzzle piece on it.
     box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "adventure") {
+    // The first Gatekeeper (this edition's own), with the trail's flag.
+    box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

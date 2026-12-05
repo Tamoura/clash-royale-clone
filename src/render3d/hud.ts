@@ -70,6 +70,12 @@ export interface HudCallbacks {
   onDeployAt(clientX: number, clientY: number): void;
   /** "Play again" / "Rematch" on the result screen. */
   onRestart(): void;
+  /**
+   * The result screen's Play again in other words, read when it shows (an
+   * Adventure Trail battle's "Next battle" or "Try again", S38); null keeps
+   * Play again.
+   */
+  againLabel?(): string | null;
   /** @deprecated Sound lives in the battle menu now (prefs.muted); see onMuted. */
   onToggleSound?(): boolean;
   /** Fired once when elixir hits the leak threshold (10). */
@@ -1145,26 +1151,37 @@ export class Hud {
     } else if (mode.kind === "goal") {
       // The goal at the start: its picture and words, the rules, and after
       // two missed tries the hint (it stays a little longer to be read).
-      this.goalCard.innerHTML = icon(mode.icon);
-      const words = document.createElement("span");
-      words.className = "hud-goal__words";
-      words.dir = "auto";
-      el("b", "hud-goal__head", words).textContent = mode.start.head;
-      if (mode.start.sub) el("span", "hud-goal__sub", words).textContent = mode.start.sub;
-      if (mode.start.hint) {
-        const hint = el("span", "hud-goal__hint", words);
-        hint.innerHTML = icon("info");
-        el("span", "", hint).textContent = mode.start.hint;
-      }
-      this.goalCard.appendChild(words);
-      this.goalCard.classList.add("is-puzzle");
-      this.goalCard.hidden = false;
-      this.restartAnim(this.goalCard, "pop");
-      this.goalTimer = window.setTimeout(() => {
-        this.goalCard.hidden = true;
-        this.goalCard.classList.remove("is-puzzle");
-      }, mode.start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
+      this.showStartCard(icon(mode.icon), mode.start);
     }
+  }
+
+  /**
+   * The card at the start of a battle: a picture (an icon, or a Gatekeeper's
+   * portrait on the Adventure Trail, S38), a line in bold, a line under it
+   * and a hint. It goes by itself; a hint keeps it up a little longer. A
+   * battle that keeps the match clock can show one too (setClockGoal first).
+   */
+  showStartCard(art: string, start: { head: string; sub: string | null; hint: string | null }): void {
+    window.clearTimeout(this.goalTimer);
+    this.goalCard.innerHTML = art;
+    const words = document.createElement("span");
+    words.className = "hud-goal__words";
+    words.dir = "auto";
+    el("b", "hud-goal__head", words).textContent = start.head;
+    if (start.sub) el("span", "hud-goal__sub", words).textContent = start.sub;
+    if (start.hint) {
+      const hint = el("span", "hud-goal__hint", words);
+      hint.innerHTML = icon("info");
+      el("span", "", hint).textContent = start.hint;
+    }
+    this.goalCard.appendChild(words);
+    this.goalCard.classList.add("is-puzzle");
+    this.goalCard.hidden = false;
+    this.restartAnim(this.goalCard, "pop");
+    this.goalTimer = window.setTimeout(() => {
+      this.goalCard.hidden = true;
+      this.goalCard.classList.remove("is-puzzle");
+    }, start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
   }
 
   /**
@@ -1596,8 +1613,12 @@ export class Hud {
         tip,
         mySide: this.mySide,
         online,
-        // A missed puzzle: try again, with no cost (S39).
-        again: this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null,
+        // A missed puzzle: try again, with no cost (S39). An Adventure Trail
+        // battle names its own (S38): "Next battle" after a win.
+        again: online
+          ? null
+          : (this.cb.againLabel?.() ??
+            (this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null)),
       },
       {
         onOk: () => {
