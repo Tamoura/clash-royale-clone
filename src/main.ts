@@ -1137,6 +1137,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
+  // The moment on the field before the results card (S16): a cheer, a kind
+  // shrug or a wave. Not after Leave: the child asked to go.
+  onFieldMoment: (outcome) => !forfeited && scene.fieldMoment(outcome),
   // After an Adventure Trail battle (S38), OK and Leave go back to the trail;
   // after a Four Banners battle (S41), to the run's screen.
   onHome: () => (battleKind === "adventure" && !onlineSession() ? ctx.openAdventure() : battleKind === "banners" && !onlineSession() ? ctx.openBanners() : openHome()),
@@ -1690,7 +1693,10 @@ function flyCardToField(cardId: CardId, clientX: number, clientY: number): void 
     .finished.finally(() => fly.remove());
 }
 
-/** A fallen tower's crown arcs up to the scoreboard of whoever earned it. */
+/**
+ * A fallen tower's crown arcs up to the scoreboard of whoever earned it; the
+ * scoreboard's count changes and pops as it lands (S16), not before.
+ */
 function flyCrown(ax: number, ay: number, towerSide: Side): void {
   if (reduceMotion()) return;
   const earner = towerSide === localSide() ? "enemy" : "player";
@@ -1706,6 +1712,7 @@ function flyCrown(ax: number, ay: number, towerSide: Side): void {
   document.body.appendChild(crown);
   const dx = t.left + t.width / 2 - from.x;
   const dy = t.top + t.height / 2 - from.y;
+  const land = hud.crownFlying(earner);
   crown
     .animate(
       [
@@ -1716,7 +1723,10 @@ function flyCrown(ax: number, ay: number, towerSide: Side): void {
       ],
       { duration: 900, easing: "cubic-bezier(.3,.1,.4,1)" },
     )
-    .finished.finally(() => crown.remove());
+    .finished.finally(() => {
+      crown.remove();
+      land();
+    });
 }
 
 function tryDeployAt(clientX: number, clientY: number): void {

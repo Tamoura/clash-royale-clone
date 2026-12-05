@@ -57,6 +57,7 @@ import { giftGuideShowing } from "./screens/chests";
 import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
+import { emoteSvg } from "./emoteArt";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { arenaPicture } from "./arenaArt";
 import { TABS } from "./tabNames";
@@ -88,7 +89,9 @@ export type NewsPic =
   // Trail's Gatekeepers.
   | "puzzles" | "adventure"
   // Round 9 (both editions): Four Banners on the Trail.
-  | "banners";
+  | "banners"
+  // Round 9 (both editions): the celebration on the field after a match.
+  | "cheer";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -252,6 +255,13 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "banners",
         title: ["Four Banners in Trail", "أربع رايات في الرحلة"],
         line: ["Four decks, no card twice. Plant banners!", "أربع تشكيلات بلا بطاقة مكررة. اغرس الرايات!"],
+      },
+      // Both editions (S16): the celebration on the field after a match.
+      {
+        // The picture: a gold crown with the cheer emote's banner held high.
+        pic: "cheer",
+        title: ["Your King celebrates with you", "ملكك يحتفل معك"],
+        line: ["Tap anywhere to see your rewards.", "اضغط في أي مكان لترى مكافآتك."],
       },
       // Both editions, a small tile: each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
@@ -559,6 +569,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "banners") {
     // Four little banners planted on a hill, as on the Trail's tile.
     box.innerHTML = `<i class="wn-big">${bannersTileArt(4)}</i>`;
+  } else if (pic === "cheer") {
+    // A gold crown, with the cheer emote's banner held high on its badge.
+    box.innerHTML = `<i class="wn-big">${icon("crown-filled")}</i><i class="wn-lockbadge">${emoteSvg("cheer", ARABIC)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

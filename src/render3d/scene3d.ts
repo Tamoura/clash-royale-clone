@@ -81,6 +81,7 @@ import {
   buildTowerMesh,
   gatedCrewProvider,
   isTowerView,
+  momentCrew,
   setTowerCrewProvider,
   towerBarBoxes,
   towerHpSpots,
@@ -92,6 +93,7 @@ import {
   type TowerRoof,
 } from "./scene/views/towers";
 import { beginDeath, updateTroop, updateTroopDeath, viewsOnEvent } from "./scene/views/animate";
+import { FIELD_MOMENT_SEC, fieldMomentActive, startFieldMoment, stopFieldMoment, updateFieldMoment, type FieldMoment } from "./scene/celebrate";
 import { makeSeeFrame, seeFrame } from "./scene/views/seeCollect";
 import { castActiveForBattle, setLeanCamera } from "./cast/index";
 import { towerCrewProvider as castCrewProvider } from "./cast/crew";
@@ -716,6 +718,24 @@ export class Battle3D {
     return view ? towerRoof(view) : null;
   }
 
+  /**
+   * The moment on the field before the results card (S16, scene/celebrate.ts):
+   * a cheer with team confetti, a kind shrug, or a friendly wave. Never on
+   * the home diorama or with reduced motion; returns whether it plays.
+   */
+  fieldMoment(moment: FieldMoment): boolean {
+    if (this.showcase || reducedMotion()) return false;
+    startFieldMoment(this, moment);
+    // The stands cheer along with a win.
+    if (moment === "win") this.cheer = Math.max(this.cheer, FIELD_MOMENT_SEC);
+    return true;
+  }
+
+  /** True while the moment on the field plays. */
+  get fieldMomentPlaying(): boolean {
+    return fieldMomentActive(this);
+  }
+
   /** Visual reactions to gameplay events. */
   onEvent(ev: BattleEvent): void {
     fxOnEvent(this, ev);
@@ -818,6 +838,7 @@ export class Battle3D {
       updateTroop(this, view, e, dt, alpha);
       if (!view.isTroop) updateTower(this, view, e, dt);
     }
+    updateFieldMoment(this, dt, momentCrew);
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
         this.views.delete(id);
@@ -980,6 +1001,7 @@ export class Battle3D {
   /** Remove every entity mesh (used on battle restart). */
   reset(): void {
     this.hitStop.reset();
+    stopFieldMoment(this);
     this.flareT = 0;
     this.gustT = 0;
     this.hpLayer.clear();

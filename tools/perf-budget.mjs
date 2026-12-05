@@ -20,6 +20,11 @@
 // ?festive= (dev or hook builds only; the shipped game ignores it): ramadan
 // puts up the Golden Age's extra lantern strings and dusk sky.
 //
+// --moment win|loss (S16) also reads one frame of the moment on the field
+// after the fight ends: a win's crews cheering under their team confetti, or
+// a loss's King on his tower's rubble. It is gated like the 12-card fight
+// (calls, triangles, textures), whose troops are still on the field.
+//
 // --zone (report only, never a gate) also reads the empty battle with the
 // placement map up (setZoneVisible(true) for a troop, as holding a Knight
 // does) and reports emptyZone and its delta against the empty frame.
@@ -72,6 +77,7 @@ const MATRIX = args.includes("--matrix");
 const QUALITY = ["high", "medium", "low"].includes(opt("quality", "high")) ? opt("quality", "high") : "high";
 const SEED = JSON.parse(opt("seed", "{}"));
 const ZONE = args.includes("--zone");
+const MOMENT = ["win", "loss"].includes(opt("moment", "")) ? opt("moment", "") : null;
 const ARENA = opt("arena", null);
 const LOOKS = ["golden", "classic", "all", "off"].includes(opt("looks", "")) ? opt("looks", "") : null;
 const FRAME_TIME = Number(opt("frame-time", "0")) || 0;
@@ -230,6 +236,22 @@ async function measure(browser, { edition, view, arena }, errors) {
       polling: 50,
     });
     const fight = await frame();
+    let moment = null;
+    if (MOMENT) {
+      // End the fight: a King falls (the enemy's for a win, yours for a loss), then the moment plays.
+      await page.evaluate((m) => {
+        const loser = m === "win" ? "enemy" : "player";
+        const b = window.__cr.battle();
+        const k = b.entities.find((e) => e.kind === "king-tower" && e.side === loser);
+        k.hp = 1;
+        k.active = true;
+        for (let i = 0; i < 4; i++) window.__cr.spawn(loser === "enemy" ? "player" : "enemy", "knight", 8 + i * 0.6, loser === "enemy" ? 6.2 : 25.8);
+      }, MOMENT);
+      await page.waitForFunction(() => window.__cr.scene().fieldMomentPlaying, { timeout: 60000, polling: 50 });
+      // Into the moment: the first confetti in the air, the King up on his rubble.
+      await wait(MOMENT === "win" ? 450 : 1100);
+      moment = await frame();
+    }
     // Whether Ramadan's decorations were up in the measured battle (S50).
     const festive = await page.evaluate(() => !!window.__cr.scene().festive);
     // The look the battle was staged in (render3d/arenaLooks.ts id).
@@ -261,7 +283,7 @@ async function measure(browser, { edition, view, arena }, errors) {
       frameTime.cpu = FRAME_TIME;
       await page.emulateCPUThrottling(1);
     }
-    return { edition, view: viewName(view), ...(arena ? { arena } : {}), look, quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight, ...(frameTime ? { frameTime } : {}) };
+    return { edition, view: viewName(view), ...(arena ? { arena } : {}), look, quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight, ...(moment ? { moment } : {}), ...(frameTime ? { frameTime } : {}) };
   } finally {
     await ctx.close();
   }
@@ -276,6 +298,11 @@ function overBudget(r) {
   check(GATES.emptyCalls, r.empty.calls, "empty battle draw calls");
   check(GATES.emptyTriangles, r.empty.triangles, "empty battle triangles");
   check(GATES.fightCalls, r.fight.calls, "12-card fight draw calls");
+  if (r.moment) {
+    check(GATES.fightCalls, r.moment.calls, "moment on the field draw calls");
+    check(GATES.fightTriangles, r.moment.triangles, "moment on the field triangles");
+    check(GATES.fightTextures, r.moment.textures, "moment on the field textures");
+  }
   check(GATES.fightTriangles, r.fight.triangles, "12-card fight triangles");
   check(GATES.fightTextures, r.fight.textures, "12-card fight textures");
   return out;
@@ -311,6 +338,13 @@ if (MATRIX || (LOOKS && LOOKS !== "off")) {
         `| ${r.view} | ${r.edition === "arabic" ? "Golden Age" : "Classic"} | ${r.arena ? `${r.arena} (${r.look})` : "trophies' own"} | ${r.cast} | ${mark(r.empty.calls, TARGETS.emptyCalls)} | ${mark(r.empty.triangles, TARGETS.emptyTriangles)} | ${mark(r.fight.calls, TARGETS.fightCalls)} | ${mark(r.fight.triangles, TARGETS.fightTriangles)} | ${r.fight.textures} |${r.frameTime ? ` ${r.frameTime.renderMs} |` : ""}`,
     ),
     "",
+    ...(MOMENT
+      ? [
+          `The moment on the field after a ${MOMENT} (gated like the fight): ` +
+            results.map((r) => `${r.view} ${r.edition === "arabic" ? "Golden Age" : "Classic"} ${fmt(r.moment.calls)} calls, ${fmt(r.moment.triangles)} tris, ${r.moment.textures} textures`).join("; "),
+          "",
+        ]
+      : []),
     ...(ZONE
       ? [
           "Placement map held (report only): " +

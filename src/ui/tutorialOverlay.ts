@@ -34,6 +34,10 @@ import { reducedMotion } from "./prefs";
 import { roomCodeText } from "./roomCode";
 import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
+import { BLOW_MS, MOMENT_MS } from "../render3d/celebration";
+
+/** The latest the ending comes after the finish: once the moment on the field is over (S16). */
+const TUTORIAL_ENDING_LATEST_MS = BLOW_MS + MOMENT_MS + 250;
 
 export { tutorialDone } from "../game/tutorial";
 
@@ -75,6 +79,9 @@ interface Session {
   /** The skip/retry dialog is open: keep the battle frozen. */
   modal: boolean;
   ended: "won" | "lost" | null;
+  /** The ending's timer after the finish, and the ending itself (resultShown may bring it sooner). */
+  endTimer?: number;
+  endNow?: () => void;
   root: HTMLElement;
   mask: SVGSVGElement;
   maskPath: SVGPathElement;
@@ -1301,12 +1308,23 @@ function runTutorial(ctx: AppCtx): void {
         applyMatchResult(ctx, "player");
         markTutorialPaid();
       }
-      window.setTimeout(() => {
-        if (session === s) showEnding(s, won);
-      }, reducedMotion() ? 300 : 1400);
+      // The ending waits for the moment on the field (S16): it comes with the
+      // results card (resultShown, also after a tap that skips the moment),
+      // or after the moment's own time at the latest.
+      const end = (): void => {
+        if (session === s && !s.root.classList.contains("ending")) showEnding(s, won);
+      };
+      s.endTimer = window.setTimeout(end, reducedMotion() ? 300 : TUTORIAL_ENDING_LATEST_MS);
+      s.endNow = end;
       s.ended = won ? "won" : "lost";
       s.root.hidden = true;
       stopAnims(s);
+    }),
+    on("resultShown", ({ battle }) => {
+      if (battle !== s.battle || !s.ended || !s.endNow) return;
+      window.clearTimeout(s.endTimer);
+      // A beat after the card, so the moment's last confetti has fallen.
+      s.endTimer = window.setTimeout(s.endNow, reducedMotion() ? 0 : 250);
     }),
     on("frame", ({ battle }) => {
       if (!battle || battle !== s.battle) return;

@@ -5,9 +5,12 @@
  * music; sound effects stay on in every choice. Calm sound plays softer,
  * duller effects, never a crowd roar, and gentle drums. The Classic menu
  * tune got a light drum line, so Rhythm only is not silent there.
+ *
+ * The results tunes (S16, "victory" and "warm") are music too: every rule
+ * here applies to them exactly as to the menu theme.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CALM, KEEP_LEVEL, KEEP_OFFBEAT, RHYTHM_LIFT, STEPS_PER_BAR, TRACKS, compileTrack, parseLine, styleParts, type MusicStyle, type TrackId } from "./music";
+import { CALM, KEEP_LEVEL, KEEP_OFFBEAT, RHYTHM_LIFT, STEPS_PER_BAR, TRACKS, compileTrack, parseLine, styleParts, tokens, type MusicStyle, type TrackId } from "./music";
 import { FakeAudioContext, voiceOf, type FakeFilter, type FakeGain } from "./fakeAudio.testkit";
 
 function memoryStorage(seed: Record<string, string> = {}): Storage {
@@ -107,7 +110,7 @@ describe("the Music choice: what each plays", () => {
   });
 
   for (const edition of ["classic", "arabic"] as const) {
-    for (const track of ["menu", "battle"] as const) {
+    for (const track of ["menu", "battle", "victory", "warm"] as const) {
       it(`${edition} ${track}: Rhythm only books every drum stroke of Full and no tune, lifted to keep the loudness`, async () => {
         for (const level of track === "battle" ? ([0, 1, 2] as const) : ([0] as const)) {
           const full = await loop(edition, track, {}, level);
@@ -120,7 +123,9 @@ describe("the Music choice: what each plays", () => {
           // The hats or riq jingles of Full, lifted; the menu's Rhythm only adds its soft time-keeper
           // on every beat (Full has none there), at KEEP_LEVEL of the lifted drums.
           const keeps = compileTrack(TRACKS[track], edition).steps.filter((st) => st.keep).length;
-          expect(keeps).toBe(track === "menu" ? TRACKS.menu.chords.length * 6 : 0);
+          expect(keeps).toBe(tokens(TRACKS[track].keep ?? "").filter((t) => t !== ".").length);
+          if (track === "menu") expect(keeps).toBe(TRACKS.menu.chords.length * 6);
+          if (track === "battle") expect(keeps).toBe(0);
           expect(rhythm.hats.length).toBe(full.hats.length);
           rhythm.hats.forEach((h, i) => expect(h).toBeCloseTo(full.hats[i] * RHYTHM_LIFT[track], 9));
           expect(full.keeps).toEqual([]);
@@ -148,10 +153,28 @@ describe("the Music choice: what each plays", () => {
     }
   });
 
+  it("the results tunes keep a steady pulse under Rhythm only until their last bar", () => {
+    for (const edition of ["classic", "arabic"] as const) {
+      for (const track of ["victory", "warm"] as const) {
+        const c = compileTrack(TRACKS[track], edition);
+        // Up to the last bar (the held ending), a drum stroke, a hat or the time-keeper at least every beat.
+        const body = c.length - STEPS_PER_BAR;
+        const sounding = c.steps.slice(0, body + 1).map((st, i) => (st.drum || st.keep || st.hat ? i : -1)).filter((i) => i >= 0);
+        expect(sounding[0], `${edition} ${track}`).toBe(0);
+        for (let k = 1; k < sounding.length; k++) expect(sounding[k] - sounding[k - 1], `${edition} ${track}`).toBeLessThanOrEqual(2);
+        // The last bar opens on a drum stroke, so Rhythm only lands with the tune.
+        expect(c.steps[body].drum, `${edition} ${track}`).toBeTruthy();
+      }
+    }
+  });
+
   it("Off books nothing, but the music keeps its time (switching back picks up where it is)", async () => {
     for (const edition of ["classic", "arabic"] as const) {
       const off = await loop(edition, "battle", { musicStyle: "off" }, 1);
       expect(off).toEqual({ strokes: [], voices: [], hats: [], keeps: [] });
+      for (const track of ["victory", "warm"] as const) {
+        expect(await loop(edition, track, { musicStyle: "off" }), track).toEqual({ strokes: [], voices: [], hats: [], keeps: [] });
+      }
     }
     const { engine, prefs } = await engineFor("classic", { musicStyle: "off" });
     engine.playMusic("menu");
@@ -246,4 +269,22 @@ describe("Calm sound", () => {
     both.strokes.forEach((s, i) => expect(s.level).toBeCloseTo(full.strokes[i].level * CALM.drums * RHYTHM_LIFT.menu, 9));
     expect(both.voices).toEqual([]);
   });
+
+  for (const edition of ["classic", "arabic"] as const) {
+    it(`${edition}: the results tunes are gentle too, alone and with Rhythm only, and keep their tune`, async () => {
+      for (const track of ["victory", "warm"] as const) {
+        const full = await loop(edition, track, {});
+        const calm = await loop(edition, track, { calmSound: true });
+        const both = await loop(edition, track, { calmSound: true, musicStyle: "rhythm" });
+        expect(calm.strokes.map((s) => s.k)).toEqual(full.strokes.map((s) => s.k));
+        calm.strokes.forEach((s, i) => expect(s.level).toBeCloseTo(full.strokes[i].level * CALM.drums, 9));
+        calm.hats.forEach((h, i) => expect(h).toBeCloseTo(full.hats[i] * CALM.drums, 9));
+        both.strokes.forEach((s, i) => expect(s.level).toBeCloseTo(full.strokes[i].level * CALM.drums * RHYTHM_LIFT[track], 9));
+        expect(calm.voices).toEqual(full.voices);
+        expect(both.voices).toEqual([]);
+        // No accents and no harder downbeat: like the menu, never like War Drums.
+        for (const s of full.strokes) expect(s.a ?? { slap: 1 }).toMatchObject({ slap: 1 });
+      }
+    });
+  }
 });

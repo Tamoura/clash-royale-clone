@@ -99,6 +99,8 @@ export interface EmitOpts {
    * layers' own push): a burst over a tower's roof stays in front of it.
    */
   push?: number;
+  /** Colours in place of a layer's own palette (the celebration's team-coloured confetti, S16). */
+  palette?: readonly number[];
 }
 
 const SMOKE = SMOKE_CELLS;
@@ -220,6 +222,13 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Melee contact: a soft, quick ring (many land per second in a brawl).
   contact: [
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.24, dir: "none", speed: 0, height: 0.06, size0: 0.6, size1: 2, ground: true, color0: CREAM, alpha0: 0.55, alpha1: 0 },
+  ],
+  // The moment on the field after a win (S16, scene/celebrate.ts): big
+  // pieces thrown up over your towers, slow to fall, nudged toward the camera
+  // so a roof never hides them. The caller passes your team's palette; at
+  // the lowest graphics levels a burst keeps at least its floor of pieces.
+  "team-confetti": [
+    { pool: "alpha", cell: CELL.CONFETTI, count: 40, min: 24, life: [1.8, 2.5], dir: "up", spread: 0.75, speed: [5, 8.5], area: 0.7, height: 0.3, drag: 1.8, gravity: 3.6, size0: [0.46, 0.62], size1: [0.4, 0.54], spin: [-10, 10], palette: [0x3b82f6, 0x93c5fd, 0xffd23f, 0xfff1c4], color0: 0xffffff, alpha0: 1, alpha1: 0.9, tint: false, push: 0.8 },
   ],
   // Celebration confetti.
   confetti: [
@@ -411,8 +420,9 @@ export function emitPreset(sp: Spawner, name: string, wx: number, wy: number, wz
       // Colours: linear, scaled into HDR by hdr0/hdr1. Floor dust takes the
       // arena's floor colour and settles a shade deeper.
       const floorC = L.floor && !tinted && sp.floorColor ? sp.floorColor() : undefined;
-      const c0 = L.palette ? L.palette[Math.floor(rand() * L.palette.length)] : tinted ? opts!.color! : (floorC ?? L.color0);
-      const c1 = L.palette ? c0 : tinted ? opts!.color! : (floorC ?? L.color1 ?? L.color0);
+      const pal = L.palette ? (opts?.palette ?? L.palette) : undefined;
+      const c0 = pal ? pal[Math.floor(rand() * pal.length)] : tinted ? opts!.color! : (floorC ?? L.color0);
+      const c1 = pal ? c0 : tinted ? opts!.color! : (floorC ?? L.color1 ?? L.color0);
       const h0 = L.hdr0 ?? 1;
       const h1 = (L.hdr1 ?? h0) * (floorC !== undefined ? 0.86 : 1);
       TMP.setHex(c0);

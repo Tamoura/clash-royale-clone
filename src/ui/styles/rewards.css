@@ -1846,8 +1846,8 @@
    piece simply shows (hud.css stops all result animations). ── */
 #overlay.v2.show[data-celebrate="three"] {
   background:
-    radial-gradient(ellipse 90% 52% at 50% 24%, rgba(250, 204, 21, 0.5) 0%, transparent 72%),
-    var(--scrim);
+    radial-gradient(ellipse 90% 45% at 50% 70%, rgba(250, 204, 21, 0.45) 0%, transparent 72%),
+    var(--res-scrim, var(--scrim));
 }
 #overlay.v2[data-celebrate="three"] .res-ribbon {
   box-shadow: 0 0 24px rgba(250, 204, 21, 0.55);

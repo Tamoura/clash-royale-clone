@@ -284,6 +284,11 @@
   box-shadow: 0 0 0 1.5px #1a1030;
 }
 
+/* Round 9 (S16): a gold crown with the cheer emote's banner on a bigger badge. */
+.wn-pic--cheer .wn-big { width: 46px; height: 46px; margin-inline-end: 10px; margin-block-end: 6px; }
+.wn-pic--cheer .wn-lockbadge { width: 24px; height: 24px; padding: 1px; inset-block-end: 2px; inset-inline-end: 2px; }
+.wn-pic--cheer .emote-art { display: block; width: 100%; height: 100%; }
+
 /* The smaller news: small tiles, two to a row (an odd last one takes the row). */
 .wn-more {
   display: grid;
