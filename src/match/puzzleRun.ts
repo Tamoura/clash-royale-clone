@@ -121,3 +121,16 @@ export class PuzzleRun {
     return this.tracker.settled ?? { state: "playing" };
   }
 }
+
+/** The puzzle being played on this screen (one at a time), or null. */
+let current: PuzzleRun | null = null;
+
+/** main.ts: a puzzle starts (or null: another battle does). */
+export function setCurrentPuzzle(run: PuzzleRun | null): void {
+  current = run;
+}
+
+/** The puzzle `battle` is, or null when it is any other battle. */
+export function puzzleFor(battle: BattleState | null | undefined): PuzzleRun | null {
+  return current && battle && current.battle === battle ? current : null;
+}

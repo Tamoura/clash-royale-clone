@@ -82,6 +82,11 @@ import {
   type AbilityId,
 } from "./game/abilities";
 import { applyWaves, challengeStatus, type Challenge } from "./game/challenges";
+import type { Puzzle } from "./content/puzzles";
+import { PuzzleRun, setCurrentPuzzle } from "./match/puzzleRun";
+import { notePuzzleMiss } from "./meta/puzzleProgress";
+import { puzzleClock, registerPuzzleResults } from "./ui/puzzleHud";
+import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
 import { checkSeason, loadAchievements, loadSeason, saveSeason, seasonKey } from "./meta/achievements";
@@ -495,6 +500,12 @@ function isSandbox(): boolean {
 let battleKind: BattleKind = "ladder";
 let activeChallenge: Challenge | null = null;
 let waveCursor = { next: 0 };
+/**
+ * The attack puzzle being played (S39), or null. It belongs to one battle:
+ * any other battle that starts leaves it behind (livePuzzle reads null).
+ */
+let activePuzzle: PuzzleRun | null = null;
+const livePuzzle = (): PuzzleRun | null => (activePuzzle && activePuzzle.battle === battle ? activePuzzle : null);
 let draftDecks: { mine: CardId[]; bot: CardId[] } | null = null;
 
 // ---- Game variant (Classic edition vs Golden Age edition) ---------------
@@ -617,6 +628,12 @@ if (import.meta.env.DEV) {
 
 function selectCard(id: CardId | null): void {
   if (replaying) id = null; // replays are watch-only
+  // An attack puzzle's card rule (S39): a resting card is not picked up.
+  const puzzle = id === null ? null : livePuzzle();
+  if (id !== null && puzzle && !puzzle.allows(id)) {
+    restingCardHint(id);
+    id = null;
+  }
   selectedCard = id;
   if (id !== null) emit("input", { kind: "select", cardId: id });
   hud.setSelected(id);
@@ -701,6 +718,10 @@ function restart(): void {
   // Online: Rematch the same friend, or back to the lobby; never a bot match.
   if (onlineSession()) {
     restartOnline(ctx);
+    return;
+  }
+  if (battleKind === "challenge" && activePuzzle && activeChallenge === activePuzzle.challenge) {
+    startPuzzle(activePuzzle.puzzle); // a fresh try, with no cost
     return;
   }
   if (battleKind === "challenge" && activeChallenge) {
@@ -887,20 +908,24 @@ function startSpecialBattle(
   theirs: CardId[],
   opponentName: string,
   tier?: Tier,
+  /** A battle already set up (an attack puzzle's, S39); else a fresh one from the decks. */
+  made?: BattleState,
 ): void {
   battleKind = kind;
   clearOnline();
   setCardOverrides(null);
   // Level playing field: no card levels in special modes.
   const foeLoadout = botLoadout();
-  battle = createBattle(
-    mine,
-    theirs,
-    {},
-    1,
-    { player: meta.towerTroop, enemy: foeLoadout.towerTroop },
-    { player: meta.abilityChoice, enemy: foeLoadout.ability },
-  );
+  battle =
+    made ??
+    createBattle(
+      mine,
+      theirs,
+      {},
+      1,
+      { player: meta.towerTroop, enemy: foeLoadout.towerTroop },
+      { player: meta.abilityChoice, enemy: foeLoadout.ability },
+    );
   recording = null;
   replaying = false;
   bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
@@ -919,7 +944,36 @@ function startSpecialBattle(
   announceMatchStart();
 }
 
+/**
+ * An attack puzzle (S39): its own battle (match/puzzleRun.ts: the fixed
+ * deck, plain tower defenders, no King's ability, the weakened King), the
+ * goal chip in the clock's place, and its card rule in the hand. Every try
+ * is free; Play again is a fresh try.
+ */
+function startPuzzle(p: Puzzle): void {
+  const run = new PuzzleRun(p);
+  activePuzzle = run;
+  setCurrentPuzzle(run);
+  activeChallenge = run.challenge;
+  waveCursor = { next: 0 };
+  startSpecialBattle("challenge", [...p.deck], [...p.deck], challengeName(run.challenge), undefined, run.battle);
+  hud.setClockGoal(battle, puzzleClock(run));
+  const rules = p.goal.rules;
+  hud.setCardGate(battle, rules?.onlyCards || rules?.maxPlays !== undefined ? (id) => run.allows(id) : null);
+}
+
+/** A card the puzzle does not use was picked: say so at the card, softly. */
+function restingCardHint(id: CardId): void {
+  const slot = Array.from(document.querySelectorAll<HTMLElement>("#hud button.card")).find((b) => b.dataset.card === id);
+  const r = slot?.getBoundingClientRect();
+  if (!r) return;
+  hud.dropHint(restingCardText(), r.left + r.width / 2, r.top);
+  audio.cantPlaceHere();
+}
+
 function startChallenge(ch: Challenge): void {
+  activePuzzle = null;
+  setCurrentPuzzle(null);
   activeChallenge = ch;
   waveCursor = { next: 0 };
   startSpecialBattle("challenge", ch.deck, ch.deck, challengeName(ch));
@@ -1141,6 +1195,11 @@ const ctx: AppCtx = {
       party = null;
       startChallenge(ch);
     }),
+  startPuzzle: (p) =>
+    afterCastGate(() => {
+      party = null;
+      startPuzzle(p);
+    }),
   startReplay: () =>
     afterCastGate(() => {
       party = null;
@@ -1325,6 +1384,8 @@ ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
 // The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
 installBreakReminder();
+// A missed attack puzzle's hint on the results screen, after two tries (S39).
+registerPuzzleResults();
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
@@ -1590,7 +1651,14 @@ function tryDeployAt(clientX: number, clientY: number): void {
       clearPreview();
       return;
     }
+    const puzzle = livePuzzle();
+    if (puzzle && !puzzle.allows(selectedCard)) {
+      restingCardHint(selectedCard);
+      selectCard(null);
+      return;
+    }
     if (deployCard(battle, side, selectedCard, pos.x, pos.y)) {
+      puzzle?.notePlay(selectedCard); // the goal checker counts it (S39)
       scene.dismissLaneCallout();
       // Replay tape: remember the card and the exact tick it went down.
       if (recording && mode() === "solo") {
@@ -1906,7 +1974,12 @@ function frameBody(now: number): void {
           tickBot(battle, bot, SIM_DT);
         }
         soloTick++;
-        if (battleKind === "challenge" && activeChallenge && !battle.result) {
+        const puzzle = battleKind === "challenge" ? livePuzzle() : null;
+        if (puzzle) {
+          // An attack puzzle: its waves, then its goal (src/meta/goals.ts); a
+          // verdict ends the battle. A try that missed counts toward the hint.
+          if (puzzle.status.state === "playing" && puzzle.afterStep().state === "lost") notePuzzleMiss(puzzle.puzzle.id);
+        } else if (battleKind === "challenge" && activeChallenge && !battle.result) {
           applyWaves(battle, activeChallenge, waveCursor);
           const status = challengeStatus(battle, activeChallenge);
           if (status !== "playing") {

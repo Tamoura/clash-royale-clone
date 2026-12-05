@@ -12,6 +12,8 @@ import { ARENAS, arenaIndexAt } from "../meta/arenas";
 import { DAILY_BATTLE_GOLD } from "../meta/economy";
 import { loadGifts, matchGift, saveGifts } from "../meta/gifts";
 import { applyMatchResult as applyMetaMatchResult } from "../meta/progress";
+import { markPuzzleSolved } from "../meta/puzzleProgress";
+import { puzzleById } from "../content/puzzles";
 import { loadQuests, recordMatch as recordQuestMatch, saveQuests } from "../meta/quests";
 import { cardDisplayName } from "../render/cardNames";
 import type { AppCtx } from "../app/ctx";
@@ -67,15 +69,25 @@ export const currentStreak = (): { wins: number; losses: number } => streak;
 
 // ---- Rewards ---------------------------------------------------------------
 
+/** A challenge's or a puzzle's first win: its gold, and the line that says so. */
+function payFirstWin(ctx: AppCtx, gold: number): void {
+  const { meta, hud, tr } = ctx;
+  meta.profile = { ...meta.profile, gold: meta.profile.gold + gold };
+  ctx.persistProfile();
+  hud.setReward(tr(`First win bonus! +${fmtNum(gold)} 🪙`, `مكافأة أول فوز! +${fmtNum(gold)} 🪙`));
+}
+
 /** First-time gold for beating a challenge / the daily (never trophies). */
 export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeChallenge: Challenge | null): void {
   const { meta, hud, tr } = ctx;
-  if (battleKind === "challenge" && activeChallenge) {
+  if (battleKind === "challenge" && activeChallenge && puzzleById(activeChallenge.id)) {
+    // An attack puzzle (S39): its own progress key; the first solve pays its gold.
+    if (!markPuzzleSolved(activeChallenge.id)) return;
+    payFirstWin(ctx, activeChallenge.goldReward);
+  } else if (battleKind === "challenge" && activeChallenge) {
     if (challengesDone().has(activeChallenge.id)) return;
     markChallengeDone(activeChallenge.id);
-    meta.profile = { ...meta.profile, gold: meta.profile.gold + activeChallenge.goldReward };
-    ctx.persistProfile();
-    hud.setReward(tr(`First win bonus! +${fmtNum(activeChallenge.goldReward)} 🪙`, `مكافأة أول فوز! +${fmtNum(activeChallenge.goldReward)} 🪙`));
+    payFirstWin(ctx, activeChallenge.goldReward);
   } else if (battleKind === "daily") {
     if (isDailyDone()) return;
     localStorage.setItem(DAILY_DONE_KEY, dateKey(new Date()));

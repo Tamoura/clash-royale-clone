@@ -825,6 +825,36 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+/* A missed puzzle's hint (S39), after two tries: a calm note, never red. */
+#overlay.v2 .puzzle-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, #3ee07a 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #3ee07a 45%, transparent);
+  text-align: start;
+}
+#overlay.v2 .puzzle-hint > .ui-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+#overlay.v2 .puzzle-hint__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#overlay.v2 .puzzle-hint__text b {
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+}
+#overlay.v2 .puzzle-hint__text span {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
 
 /* Buttons. On a short phone the panel scrolls (a gift row, the Good try
    bonus and a coach tip can fill it): OK and Play again stay pinned at its
@@ -1924,6 +1954,60 @@
 @keyframes hudGoalIn {
   from { opacity: 0; transform: translate(-50%, -12px) scale(0.8); }
   to   { opacity: 1; transform: translateX(-50%); }
+}
+
+/* ── Attack puzzles (S39) ── */
+/* The goal card at a puzzle's start: the goal, its rules and, after two
+   missed tries, the hint, each on its own line. */
+.hud-goal.is-puzzle {
+  align-items: flex-start;
+  max-width: min(calc(100% - 32px), 30em);
+}
+.hud-goal__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hud-goal__sub {
+  font-size: var(--fs-sm);
+  color: var(--cr-elixir-text);
+}
+.hud-goal__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: #fff6c9;
+}
+.hud-goal .hud-goal__hint .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+/* A puzzle with no clock: the clock box shows the goal's picture, nothing counts down. */
+#topbar.v2 .clock.goal-only .clock-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#topbar.v2 .clock.goal-only .clock-num .ui-icon {
+  width: 26px;
+  height: 26px;
+}
+/* The goal chip has the phase chip's place and look, in the challenge green. */
+#topbar.v2 .phase-chip[data-phase="goal"] {
+  box-shadow: 0 0 0 2px #3ee07a, 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+#topbar.v2 .phase-chip[data-phase="goal"] .phase-chip-head {
+  color: #fff;
+}
+#topbar.v2 .phase-chip[data-phase="goal"] .phase-chip-sub {
+  color: var(--cr-elixir-text);
+}
+/* A card the puzzle does not use rests in the hand: dimmed and grey. */
+#hud.v2 button.card.rest {
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.6;
 }
 
 /* ── Replay speed: one big pill under the clock (placed by hud.ts) ── */

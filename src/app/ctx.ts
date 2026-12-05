@@ -8,6 +8,7 @@ import type { BattleState, CardLevels } from "../game/battle";
 import type { AbilityId } from "../game/abilities";
 import type { CardId } from "../game/cards";
 import type { Challenge } from "../game/challenges";
+import type { Puzzle } from "../content/puzzles";
 import type { TowerTroopId } from "../game/towers";
 import type { GameMode as GameVariant } from "../launcher/mode";
 import type { AchievementState, SeasonState } from "../meta/achievements";
@@ -61,6 +62,8 @@ export interface AppCtx {
   startDaily(): void;
   startDraft(mine: CardId[], bot: CardId[]): void;
   startChallenge(ch: Challenge): void;
+  /** An attack puzzle (S39): a goal to reach, free to try again. */
+  startPuzzle(p: Puzzle): void;
   startReplay(): void;
   /**
    * A warm-up match (the Welcome back sheet, S37): the saved deck against

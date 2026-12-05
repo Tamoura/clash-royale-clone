@@ -72,7 +72,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (both editions): attack puzzles in Challenges.
+  | "puzzles";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +188,19 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions. Each round 9 change a child will notice adds
+    // its own item here (S39: attack puzzles in Challenges).
+    id: "2026-12-round-9",
+    items: [
+      {
+        // The picture: a tower with the puzzle piece on it.
+        pic: "puzzles",
+        title: ["Attack puzzles", "ألغاز الهجوم"],
+        line: ["Knock down towers in Challenges.", "أسقط الأبراج في التحديات."],
+      },
     ],
   },
 ] as NewsUpdate[]);
@@ -445,6 +460,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "puzzles") {
+    // A tower with the Challenges' puzzle piece on it.
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
