@@ -149,8 +149,8 @@ This branch is the Trail track's base. To give a trail battle an extra goal:
   is ever taken.
 - **The hint** after two tries that missed (`HINT_AFTER_MISSES`), on the
   results and on every later start card (which stays 9 s instead of 5.2 s).
-  Giving up from the battle menu ("Forfeit") counts as a missed try, so a
-  stuck child gets the hint sooner. Leaving by closing the page does not.
+  Leaving a puzzle from the battle menu is a plain "Leave" (no "counts as
+  a loss" question) and counts nothing, like closing the page.
 - **Order on the Challenges screen**: card trials, attack puzzles, defense
   puzzles. The old "Puzzles" title became "Defense puzzles" / «ألغاز
   الدفاع», with its old intro line under it.

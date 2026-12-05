@@ -1098,8 +1098,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
+  // A puzzle (S39) is left freely: no "counts as a loss" question, nothing counted.
   leaveCost: () =>
-    replaying || (isSandbox() && !onlineSession())
+    replaying || (isSandbox() && !onlineSession()) || livePuzzle()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
