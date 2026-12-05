@@ -86,6 +86,7 @@ describe("What's new", () => {
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("puzzles");
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("banners");
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("cheer");
+    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("watch");
     for (const i of shown!.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic")).not.toBeNull();
     (shown!.querySelector(".wn-done") as FakeElement).click();
     expect(sheet()).toBeNull();
@@ -393,6 +394,26 @@ describe("What's new", () => {
       expect(pic.innerHTML, ed).toContain('class="emote-art"');
       const text = textOf(s);
       for (const w of golden ? ["ملكك يحتفل معك", "اضغط في أي مكان لترى مكافآتك."] : ["Your King celebrates with you", "Tap anywhere to see your rewards."]) expect(text, ed).toContain(w);
+      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
+    }
+  });
+
+  it("round 9 in both editions: Watch again and Family turns, two small tiles with their pictures", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      visit();
+      const s = sheet()!;
+      expect(s, ed).not.toBeNull();
+      for (const pic of ["watch", "family"]) {
+        const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === pic)!;
+        expect(item, `${ed} ${pic}`).toBeTruthy();
+        expect(item.querySelector(`.wn-pic--${pic}`)!.innerHTML, ed).toContain('class="wn-lockbadge"');
+      }
+      const text = textOf(s);
+      for (const w of golden ? ["شاهد معاركك مجددًا", "أدوار العائلة في الرحلة"] : ["Watch your battles again", "Family turns in Trail"]) expect(text, ed).toContain(w);
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
       (s.querySelector(".wn-done") as FakeElement).click();
       expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");

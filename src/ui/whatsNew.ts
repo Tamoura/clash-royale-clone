@@ -91,7 +91,9 @@ export type NewsPic =
   // Round 9 (both editions): Four Banners on the Trail.
   | "banners"
   // Round 9 (both editions): the celebration on the field after a match.
-  | "cheer";
+  | "cheer"
+  // Round 9 (both editions): Watch again on the Trail tab, Family turns.
+  | "watch" | "family";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -265,6 +267,11 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // Both editions, a small tile: each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
+      // Both editions, small tiles (S43 Watch again, S42 Family turns).
+      // The picture: the Trail tile's TV with a play mark.
+      { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
+      // The picture: two players' badges and a crown, the family's.
+      { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -572,6 +579,12 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "cheer") {
     // A gold crown, with the cheer emote's banner held high on its badge.
     box.innerHTML = `<i class="wn-big">${icon("crown-filled")}</i><i class="wn-lockbadge">${emoteSvg("cheer", ARABIC)}</i>`;
+  } else if (pic === "watch") {
+    // The Trail tile's TV, with a play mark.
+    box.innerHTML = `<i class="wn-big">${icon("tv")}</i><i class="wn-lockbadge">${icon("play")}</i>`;
+  } else if (pic === "family") {
+    // Two of the players' own badges (the flower and the boat) and the family's crown.
+    box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

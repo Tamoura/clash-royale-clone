@@ -35,6 +35,7 @@ import { roomCodeText } from "./roomCode";
 import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { BLOW_MS, MOMENT_MS } from "../render3d/celebration";
+import { TEACH_LINES, teachIdleText, teachNudgeCopy, teachStepHint, teachStepText } from "./teachWords";
 
 /** The latest the ending comes after the finish: once the moment on the field is over (S16). */
 const TUTORIAL_ENDING_LATEST_MS = BLOW_MS + MOMENT_MS + 250;
@@ -116,6 +117,12 @@ interface Session {
   /** Presses on the dimmed area during this battle (a dev/test aid). */
   nudges: number;
   offs: (() => void)[];
+  /**
+   * Teach a grown-up (S42): the same guided battle with the coach's lines
+   * for the child as the teacher, kept apart from the child's own lesson
+   * (nothing saved, nothing paid); `done` runs when it ends.
+   */
+  guide: { done: () => void } | null;
 }
 
 let session: Session | null = null;
@@ -285,11 +292,12 @@ export function pressNudge(
   now: number,
   name: (id: CardId) => string,
   picked = false,
+  words: typeof nudgeCopy = nudgeCopy,
 ): { fresh: boolean; target: CardId | null } | null {
   const step = machine.current;
   if (!step) return null;
   const target = step.target?.(b)?.cardId ?? null;
-  const copy = nudgeCopy(step, target, pressed, name, picked);
+  const copy = words(step, target, pressed, name, picked);
   if (!copy) return null;
   return { fresh: sayNudge(st, copy, now), target };
 }
@@ -432,7 +440,7 @@ function buildOverlay(): Pick<
 function skipLink(s: Session): HTMLButtonElement {
   const b = el("button", "tut-skip");
   b.type = "button";
-  b.textContent = tr("Skip tutorial", "تخطَّ الشرح");
+  b.textContent = s.guide ? tr(...TEACH_LINES.stop) : tr("Skip tutorial", "تخطَّ الشرح");
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
     void askSkip(s);
@@ -445,13 +453,23 @@ async function askSkip(s: Session): Promise<void> {
   s.modal = true;
   // 'Keep learning' is the big yellow button and Esc / a backdrop tap mean
   // keep learning too: skipping takes a deliberate tap on the plain one.
-  const answer = confirm({
-    title: tr("Skip the tutorial?", "تخطّي الشرح؟"),
-    body: tr(...TUTORIAL_LINES.skipBody),
-    okLabel: tr("Skip", "تخطَّ"),
-    cancelLabel: tr("Keep learning", "أكمل التعلّم"),
-    emphasis: "cancel",
-  });
+  const answer = confirm(
+    s.guide
+      ? {
+          title: tr(...TEACH_LINES.stopTitle),
+          body: tr(...TEACH_LINES.stopBody),
+          okLabel: tr(...TEACH_LINES.stopOk),
+          cancelLabel: tr(...TEACH_LINES.keep),
+          emphasis: "cancel",
+        }
+      : {
+          title: tr("Skip the tutorial?", "تخطّي الشرح؟"),
+          body: tr(...TUTORIAL_LINES.skipBody),
+          okLabel: tr("Skip", "تخطَّ"),
+          cancelLabel: tr("Keep learning", "أكمل التعلّم"),
+          emphasis: "cancel",
+        },
+  );
   // The dialog mounts on <body>: mirror it for Arabic.
   const modals = document.querySelectorAll<HTMLElement>("body > .ui-modal");
   if (ARABIC && modals.length) modals[modals.length - 1].dir = "rtl";
@@ -463,6 +481,19 @@ async function askSkip(s: Session): Promise<void> {
 /** Done (won or skipped): never again, straight to Home. */
 function finish(s: Session): void {
   s.machine.skip();
+  if (s.guide) {
+    // Teach a grown-up: the child's own lesson and game are untouched.
+    const done = s.guide.done;
+    stopTutorial();
+    const shown = document.getElementById("overlay");
+    if (shown) {
+      shown.classList.remove("show");
+      shown.replaceChildren();
+      delete shown.dataset.kind;
+    }
+    done();
+    return;
+  }
   markTutorialDone();
   const ctx = s.ctx;
   const won = s.ended === "won";
@@ -845,12 +876,12 @@ export function idleText(step: Pick<TutorialStep, "id" | "idleText">): [string, 
 }
 
 /** Coach copy for the current state of the step. */
-function coachCopy(step: TutorialStep, b: BattleState, holding: boolean): [string, string] {
-  if (step.id === "king" && b.player.ability === null) return [...TUTORIAL_LINES.kingNoPower];
+function coachCopy(step: TutorialStep, b: BattleState, holding: boolean, guide = false): [string, string] {
+  if (step.id === "king" && b.player.ability === null) return guide ? [...TEACH_LINES.kingNoPower] : [...TUTORIAL_LINES.kingNoPower];
   const target = step.target?.(b);
-  const idle = idleText(step);
+  const idle = guide ? (step.idleText ? teachIdleText(step.id, step.id === "defend" ? "knight" : null) : null) : idleText(step);
   if (step.target && !target && idle) return idle;
-  const text = stepText(step);
+  const text = guide ? teachStepText(step.id, target?.cardId ?? null) : stepText(step);
   if (target && !holding && !canPlay(b, target.cardId) && step.hold) {
     return [`${text[0]} ${TUTORIAL_LINES.waitSparks[0]}`, `${text[1]} ${TUTORIAL_LINES.waitSparks[1]}`];
   }
@@ -895,13 +926,13 @@ export function coachDock(step: TutorialStep, b: BattleState, holding: boolean, 
 function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: boolean): void {
   const line = nudgeLine(s.nudge, holding, performance.now());
   const nudging = line !== null;
-  const [en, ar] = line ?? coachCopy(step, b, holding);
+  const [en, ar] = line ?? coachCopy(step, b, holding, s.guide !== null);
   const tap = step.tapToContinue || (step.id === "king" && b.player.ability === null);
   const index = typeof s.machine.step === "number" ? s.machine.step : TUTORIAL_STEP_COUNT;
   // Free-play steps dock the bubble low so the enemy towers stay in view (coachPlace).
   const placement = coachDock(step, b, holding, tap);
   // The lesson's small second line, while its card is to be played (not over a nudge).
-  const hint = !nudging && holding && step.target?.(b) ? stepHint(step) : null;
+  const hint = !nudging && holding && step.target?.(b) ? (s.guide ? teachStepHint(step.id) : stepHint(step)) : null;
   const key = `${en}|${tap}|${index}|${placement}|${hint ? hint[0] : ""}`;
   if (key === s.textKey) return;
   s.textKey = key;
@@ -1045,7 +1076,10 @@ function nudge(s: Session, b: BattleState, ev: PointerEvent): void {
   const pressed = cardAt(cards, ev.clientX, ev.clientY);
   const target = s.machine.current?.target?.(b)?.cardId ?? null;
   const picked = target !== null && cardButton(target)?.classList.contains("selected") === true;
-  const r = pressNudge(s.nudge, s.machine, b, pressed, performance.now(), cardDisplayName, picked);
+  const words: typeof nudgeCopy | undefined = s.guide
+    ? (st, tgt, prs, _name, pk) => teachNudgeCopy(st.anchor, tgt, prs, pk)
+    : undefined;
+  const r = pressNudge(s.nudge, s.machine, b, pressed, performance.now(), cardDisplayName, picked, words);
   if (!r) return;
   s.nudge.pointer = ev.pointerId;
   s.nudge.lost = false;
@@ -1101,7 +1135,9 @@ function showEnding(s: Session, won: boolean): void {
   s.coach.classList.remove("nudge");
   s.coach.dataset.place = "center";
   s.dots.querySelectorAll("i").forEach((d) => (d.className = won ? "done" : ""));
-  s.coachText.textContent = won ? tr(...TUTORIAL_LINES.won) : tr(...TUTORIAL_LINES.lost);
+  const [wonEn, wonAr] = s.guide ? TEACH_LINES.won : TUTORIAL_LINES.won;
+  const [lostEn, lostAr] = s.guide ? TEACH_LINES.lost : TUTORIAL_LINES.lost;
+  s.coachText.textContent = won ? tr(wonEn, wonAr) : tr(lostEn, lostAr);
   s.coachHint.hidden = true;
   s.skipSlot.replaceChildren();
   const actions: HTMLElement[] = [];
@@ -1110,7 +1146,16 @@ function showEnding(s: Session, won: boolean): void {
   } else {
     const ctx = s.ctx;
     actions.push(
-      button({ variant: "cta", size: "lg", label: tr("Try again", "حاول مجددًا"), onClick: () => startTutorial(ctx) }),
+      button({
+        variant: "cta",
+        size: "lg",
+        label: tr("Try again", "حاول مجددًا"),
+        onClick: () => {
+          const guide = s.guide;
+          if (guide) startTeachGrownUp(ctx, guide.done);
+          else startTutorial(ctx);
+        },
+      }),
       skipLink(s),
     );
   }
@@ -1175,9 +1220,30 @@ export function startTutorial(ctx: AppCtx): void {
   runTutorial(ctx);
 }
 
-function runTutorial(ctx: AppCtx): void {
+/**
+ * Teach a grown-up (S42): the guided battle again from its first lesson,
+ * with the coach's lines for the child as the teacher. Its lesson steps
+ * live in memory only (the child's own lesson stays as it is), it pays
+ * nothing, and the battle counts for nobody (a guest battle, settled like
+ * Sandbox). `done` runs when it ends (Continue, or Stop teaching).
+ */
+export function startTeachGrownUp(ctx: AppCtx, done: () => void): void {
+  runTutorial(ctx, { done });
+}
+
+/** A lesson record kept in memory only (Teach a grown-up). */
+function memoryLesson(): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void } {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  };
+}
+
+function runTutorial(ctx: AppCtx, guide: { done: () => void } | null = null): void {
   stopTutorial();
-  const machine = new Tutorial();
+  const machine = guide ? new Tutorial(memoryLesson()) : new Tutorial();
   if (machine.done) {
     ctx.openHome();
     return;
@@ -1202,6 +1268,7 @@ function runTutorial(ctx: AppCtx): void {
     nudge: newNudge(),
     nudges: 0,
     offs: [],
+    guide,
   };
   session = s;
 
@@ -1304,7 +1371,7 @@ function runTutorial(ctx: AppCtx): void {
       const won = m.winner === "player";
       // The first win pays out like a ladder win: trophies, gold, a gift.
       // A replay from Settings teaches again but pays only once.
-      if (won && !tutorialPaid()) {
+      if (won && !s.guide && !tutorialPaid()) {
         applyMatchResult(ctx, "player");
         markTutorialPaid();
       }
@@ -1349,5 +1416,6 @@ function runTutorial(ctx: AppCtx): void {
   };
   window.addEventListener("resize", onResize);
 
-  ctx.startChallenge(ch);
+  if (guide) ctx.startChallenge(ch, { guest: true });
+  else ctx.startChallenge(ch);
 }
