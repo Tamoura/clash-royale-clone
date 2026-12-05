@@ -29,7 +29,7 @@ import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
-import { buildGoldenLandmark } from "./landmarks";
+import { buildLandmark } from "./landmarks";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
@@ -570,7 +570,7 @@ export function buildArena(b: Battle3D): void {
   if (tufts) b.arenaGroup.add(tufts);
   const lights: LightSpot[] = [];
   const seats = decorate(b, lights, surround);
-  if (arabic) placeLandmark(b, surround, lights);
+  placeLandmark(b, surround, lights);
 
   // The stadium backdrop behind the enemy king, with its own crowd stand
   // (seated first, so cheering can skip the off-screen side stands).
@@ -721,17 +721,22 @@ export function joinSculpt(into: THREE.Object3D | undefined, part: THREE.Mesh): 
 }
 
 /**
- * The look's landmark (S06, landmarks.ts): an island in the middle of the
- * canal. It lives in the surround, which turns for the online guest; its lit
- * mesh rides in the galleries' draw (S10), its lamps (if any) are one glow
- * draw, and their halos turn with it.
+ * The look's landmark (S06, landmarks.ts and classicLandmarks.ts): an island
+ * in the middle of the river, and in Classic its floor emblem in the middle
+ * of each half. It lives in the surround, which turns for the online guest;
+ * its lit meshes ride in the galleries' (Golden) or the scenery's (Classic)
+ * draw (S10), its lamps (if any) are one glow draw, and their halos turn
+ * with it.
  */
 function placeLandmark(b: Battle3D, surround: THREE.Group, lights: LightSpot[]): void {
-  const mark = buildGoldenLandmark(LOOK, (c) => b.glow(c));
+  const mark = buildLandmark(LOOK, (c) => b.glow(c));
   if (!mark) return;
-  const galleries = surround.getObjectByName("golden-galleries");
-  if (joinSculpt(galleries, mark.solid)) galleries!.userData.landmark = mark.id;
-  else surround.add(mark.solid);
+  const host = surround.getObjectByName(arabic ? "golden-galleries" : "classic-scenery");
+  for (const part of [mark.solid, mark.emblem ?? null]) {
+    if (!part) continue;
+    if (joinSculpt(host, part)) host!.userData.landmark = mark.id;
+    else surround.add(part);
+  }
   if (mark.glow) surround.add(mark.glow);
   surround.userData.landmark = mark.id;
   for (const l of mark.lamps) lights.push({ ...l, radius: 1.2, backdrop: true });
@@ -767,8 +772,8 @@ export function finishArena(b: Battle3D): RiverHandle {
     b.arenaGroup.add(b.waterSparkles);
   }
 
-  // A gold rosette emblem on each half (Golden Age). The normal edition
-  // bakes its faint crown watermark into the floor texture instead.
+  // A gold rosette emblem on each half (Golden Age). Classic's floor
+  // emblems belong to each place's landmark (classicLandmarks.ts).
   if (arabic) {
     for (const sz of [-1, 1]) {
       const z = sz * (ARENA_HEIGHT / 4 + 0.5);

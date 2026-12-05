@@ -1,5 +1,5 @@
 /**
- * Trophy Trail: a vertical road from Practice Meadow (bottom) to the summit
+ * Trophy Trail: a vertical road from Kite Workshop (bottom) to the summit
  * (top), split by arena gates named in both editions. Reached nodes pulse
  * until claimed; a marker shows where the player stands. Opened from the
  * button at the top of the Trail tab (the 'trail' home slot).

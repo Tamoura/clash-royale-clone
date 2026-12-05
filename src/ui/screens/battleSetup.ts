@@ -6,7 +6,7 @@
  * so the one-tap Battle button always plays the saved setup.
  *
  * Options gated by unlocks.ts show a lock with the arena that opens them,
- * by name and trophies ("Firefly Marsh · 100"), never a bare "Arena N".
+ * by name and trophies ("Pebble Lighthouse · 100"), never a bare "Arena N".
  */
 import { onlineAllowed } from "../../app/grownUps";
 import type { AppCtx } from "../../app/ctx";
@@ -73,7 +73,7 @@ export function lockArena(f: Feature): ArenaDef {
   return ARENAS[Math.min(ARENAS.length - 1, Math.max(0, featureArena(f)))];
 }
 
-/** The lock caption in words: [English, Arabic], e.g. "Firefly Marsh · 100". */
+/** The lock caption in words: [English, Arabic], e.g. "Pebble Lighthouse · 100". */
 export function lockCaption(f: Feature, num: (n: number) => string = String): [string, string] {
   const a = lockArena(f);
   return [`${a.name} · ${num(a.trophies)}`, `${a.ar} · ${num(a.trophies)}`];
@@ -81,7 +81,7 @@ export function lockCaption(f: Feature, num: (n: number) => string = String): [s
 
 /**
  * A lock pill naming the arena that opens `f` and its trophies:
- * lock icon, "Firefly Marsh", "·", trophy icon, "100". The parts are
+ * lock icon, "Pebble Lighthouse", "·", trophy icon, "100". The parts are
  * separate spans so a narrow option can stack them on two lines.
  */
 export function arenaLockBadge(ctx: AppCtx, f: Feature): HTMLElement {

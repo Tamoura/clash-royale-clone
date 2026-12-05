@@ -104,7 +104,7 @@ export interface LockInfo {
 }
 
 /**
- * For a card the player does not own yet: "Unlocks in Fossil Hollow (200
+ * For a card the player does not own yet: "Unlocks in Windmill Gate (200
  * trophies)" while its arena is ahead, "It comes in a gift" once the player
  * stands in it (the collection's "In gifts"). null for an owned card.
  */

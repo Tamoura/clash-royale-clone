@@ -1344,7 +1344,7 @@ export function undoLastLoad(store: SaveStore, now = Date.now()): ApplyResult {
 
 export interface SaveSummary {
   trophies: number;
-  /** Arena index (0 = Practice Meadow). */
+  /** Arena index (0 = Kite Workshop). */
   arena: number;
   /** Cards owned. */
   cards: number;

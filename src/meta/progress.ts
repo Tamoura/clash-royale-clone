@@ -199,7 +199,7 @@ export { trophyLossAt };
 
 /**
  * Apply solo match outcome. Online matches must not call this. A loss
- * costs trophyLossAt(trophies): nothing in Practice Meadow, and never enough
+ * costs trophyLossAt(trophies): nothing in Kite Workshop, and never enough
  * to fall out of the arena the kid stands in. The gift a win pays (and the
  * fixed reward of a loss) comes from gifts.ts matchGift.
  */

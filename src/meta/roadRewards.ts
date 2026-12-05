@@ -37,7 +37,7 @@ export function roadBonusGold(at: number): number {
   return at % ROAD_BONUS_EVERY === 0 ? 5 * (1 + Math.floor(at / 1000)) * GEM_GOLD : 0;
 }
 
-/** Arena id -> the trophy count that opens it (Practice Meadow excluded). */
+/** Arena id -> the trophy count that opens it (Kite Workshop excluded). */
 export const ROAD_GATES: Readonly<Record<string, number>> = Object.fromEntries(
   ARENAS.filter((a) => a.trophies > 0).map((a) => [a.id, a.trophies]),
 );

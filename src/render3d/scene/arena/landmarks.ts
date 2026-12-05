@@ -1,14 +1,18 @@
 /**
- * One landmark per Golden Age arena look (S06): a small island in the middle
- * of the canal, between the two bridges, where every screen shows it (on a
- * phone the far set sits under the scoreboard and the far King, and the
- * sides are off screen). Each comes from souk, garden, craft, trade and
- * water life: a fountain, a well, a trader's scale, spice cones, copper
- * pots, an orange tree, dyers' vats, roses, a weaver's loom, a fruit cart
- * and a lantern stall. No building of worship, no tower, no crescent, star,
- * writing or sign of any faith.
+ * One landmark per arena look (S06): a small island in the middle of the
+ * river, between the two bridges, where every screen shows it (on a phone
+ * the far set sits under the scoreboard and the far King, and the sides are
+ * off screen). This file holds the Golden Age's eleven and builds either
+ * edition's (Classic's are in classicLandmarks.ts).
  *
- * Rules every landmark keeps (landmarks.test.ts checks each):
+ * The Golden Age's come from souk, garden, craft, trade and water life: a
+ * fountain, a well, a trader's scale, spice cones, copper pots, an orange
+ * tree, dyers' vats, roses, a weaver's loom, a fruit cart and a lantern
+ * stall. No landmark in either edition shows a building of worship, a
+ * crescent, a star, writing or the sign of any faith.
+ *
+ * Rules every landmark keeps, in both editions (landmarks.test.ts and
+ * classicLandmarks.test.ts check each):
  *  - it sits in the canal, clear of both bridges and their lanes: nowhere a
  *    troop can be dropped, nowhere a troop walks;
  *  - it is low: never over LANDMARK_MAX_Y (the lowest flyer hovers above
@@ -23,39 +27,52 @@
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
+import { CLASSIC_LANDMARKS, buildClassicEmblem } from "./classicLandmarks";
+import {
+  LANDMARK_HALF_X,
+  LEAP_FULL_Z,
+  LEAP_HEIGHT,
+  LEAP_REACH,
+  LEAP_START_Z,
+  TOP,
+  ball,
+  block,
+  bush,
+  cone,
+  cyl,
+  island,
+  jar,
+  lamp,
+  lit,
+  stoneOf,
+  type BuiltLandmark,
+  type Kit,
+  type LandmarkId,
+} from "./landmarkKit";
 
-/** Half-length along the canal (world units): the bridges' decks start at 4.5. */
-export const LANDMARK_HALF_X = 2.75;
-/** Half-depth across the canal: the canal runs 1 each side of its middle. */
-export const LANDMARK_HALF_Z = 0.72;
-/** Nothing of a landmark rises above this (the lowest flyer hovers at 0.85). */
-export const LANDMARK_MAX_Y = 0.8;
-/** The battle camera's sight lines rise this much per unit toward it (30 up for 26 back). */
-export const SIGHT_SLOPE = 30 / 26;
-/** Triangles one landmark may use (its lit mesh and its glow together). */
-export const LANDMARK_TRIANGLE_BUDGET = 1800;
-
-/**
- * The most a landmark may rise at depth `z`: under LANDMARK_MAX_Y, and under
- * the sight line from the camera to the feet of a troop on either bank
- * (|z| = 1), less a small margin, so no troop is ever hidden.
- */
-export function landmarkHeightLimit(z: number): number {
-  return Math.min(LANDMARK_MAX_Y, SIGHT_SLOPE * (1 - Math.abs(z)) - 0.05);
-}
-
-/** A river jumper's leap over a landmark: its height, and how far out from the island it reaches full height. */
-export const LEAP_HEIGHT = 0.9;
-/** The widest troop's half-width (the Hog Rider's 0.6): full height while any of it is over the island. */
-export const LEAP_REACH = 0.6;
-/** Across the canal: the leap starts this far from the canal's middle... */
-export const LEAP_START_Z = 2.2;
-/** ...and is at full height from here in (the island's half-depth plus LEAP_REACH, and a little). */
-export const LEAP_FULL_Z = LANDMARK_HALF_Z + LEAP_REACH + 0.03;
+export {
+  LANDMARK_HALF_X,
+  LANDMARK_HALF_Z,
+  LANDMARK_MAX_Y,
+  LANDMARK_TRIANGLE_BUDGET,
+  LEAP_FULL_Z,
+  LEAP_HEIGHT,
+  LEAP_REACH,
+  LEAP_START_Z,
+  SIGHT_SLOPE,
+  landmarkHeightLimit,
+  type BuiltLandmark,
+  type LandmarkId,
+} from "./landmarkKit";
 
 function smooth(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
+}
+
+/** The look's landmark spec, either edition (undefined: none). */
+function specFor(look: ArenaLook): LandmarkSpec | undefined {
+  return look.islamic ? GOLDEN_LANDMARKS[look.id] : CLASSIC_LANDMARKS[look.id];
 }
 
 /**
@@ -63,109 +80,20 @@ function smooth(e0: number, e1: number, x: number): number {
  * at (x, z) on its way over the canal: over a landmark it leaps clear of
  * the island instead of walking through it (views/animate.ts), so the
  * landmark never hides it. 0 away from the island, and on every look
- * without a landmark (all of Classic's).
+ * without a landmark.
  */
 export function landmarkLeap(x: number, z: number, look: ArenaLook): number {
-  if (!look.islamic || !GOLDEN_LANDMARKS[look.id]) return 0;
+  if (!specFor(look)) return 0;
   const along = smooth(LANDMARK_HALF_X + LEAP_REACH + 0.7, LANDMARK_HALF_X + LEAP_REACH, Math.abs(x));
   if (along === 0) return 0;
   return LEAP_HEIGHT * along * smooth(LEAP_START_Z, LEAP_FULL_Z, Math.abs(z));
 }
 
-/** A built landmark: the lit mesh, the glow mesh (lamps, coals) and where its lamps hang. */
-export interface BuiltLandmark {
+/** One landmark: its id, what it is (for tests and notes) and how to build it. */
+export interface LandmarkSpec {
   id: LandmarkId;
-  solid: THREE.Mesh;
-  glow: THREE.Mesh | null;
-  /** Lamp centres (host view), for their halos at dusk. */
-  lamps: Array<{ x: number; y: number; z: number; color: number }>;
-}
-
-export type LandmarkId =
-  | "fountain" | "well" | "scale" | "spices" | "copper" | "orange-tree"
-  | "dye-vats" | "roses" | "loom" | "fruit-cart" | "lanterns";
-
-const lit = (_x: number, _y: number, _z: number, ny: number): number => (ny > 0.7 ? 1.06 : ny < -0.4 ? 0.7 : 1);
-
-/** "#rrggbb" or "r,g,b" (the IslamicTiles formats) as a hex number. */
-function hexOf(c: string): number {
-  if (c.startsWith("#")) return parseInt(c.slice(1), 16);
-  const [r, g, b] = c.split(",").map((v) => Math.round(+v) & 255);
-  return (r << 16) | (g << 8) | b;
-}
-
-/** What a landmark builder draws into. */
-interface Kit {
-  s: Sculpt;
-  g: Sculpt;
-  look: ArenaLook;
-  lamps: BuiltLandmark["lamps"];
-}
-
-// --- Primitive helpers (low segment counts on purpose) ---------------------
-
-/** A cylinder standing on `y0`. */
-function cyl(s: Sculpt, rt: number, rb: number, h: number, color: number, x: number, y0: number, z: number, seg = 10): void {
-  s.add(new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y0 + h / 2, z);
-}
-/** A cone standing on `y0`, point up. */
-function cone(s: Sculpt, r: number, h: number, color: number, x: number, y0: number, z: number, seg = 8): void {
-  s.add(new THREE.ConeGeometry(r, h, seg), color, x, y0 + h / 2, z);
-}
-/** A ball centred at y, squashed or stretched per axis. */
-function ball(s: Sculpt, r: number, color: number, x: number, y: number, z: number, sy = 1, w = 8, h = 6): void {
-  const g = new THREE.SphereGeometry(r, w, h);
-  if (sy !== 1) g.scale(1, sy, 1);
-  s.add(g, color, x, y, z);
-}
-/** A box standing on `y0`. */
-function block(s: Sculpt, w: number, h: number, d: number, color: number, x: number, y0: number, z: number, ry = 0): void {
-  s.box(w, h, d, color, x, y0 + h / 2, z, ry, lit);
-}
-/** A low bush: a faceted ball. */
-function bush(s: Sculpt, r: number, color: number, x: number, y: number, z: number, sy = 0.85): void {
-  const g = new THREE.IcosahedronGeometry(r, 1);
-  g.scale(1, sy, 1);
-  s.add(g, color, x, y, z);
-}
-
-/** Island top: every landmark stands on this. */
-const TOP = 0.13;
-
-/**
- * The island: a rounded stone slab (a box between two half-rounds) on a
- * darker kerb, so it reads off the water from any height of screen.
- */
-function island(k: Kit, stone: number, halfX = LANDMARK_HALF_X - 0.07, halfZ = 0.66): void {
-  const { s } = k;
-  const kerb = tone(stone, 0.72, 0.9);
-  const len = 2 * (halfX - halfZ);
-  // Kerb: a little wider, a little lower.
-  s.box(len, TOP + 0.04, 2 * (halfZ + 0.04), kerb, 0, (TOP - 0.04) / 2 - 0.04, 0, 0, lit);
-  for (const sx of [-1, 1]) s.add(new THREE.CylinderGeometry(halfZ + 0.04, halfZ + 0.06, TOP + 0.04, 12), kerb, sx * (halfX - halfZ), (TOP - 0.04) / 2 - 0.04, 0, 0, lit);
-  // The paved top.
-  s.box(len, 0.06, 2 * halfZ, stone, 0, TOP - 0.03, 0, 0, lit);
-  for (const sx of [-1, 1]) s.add(new THREE.CylinderGeometry(halfZ, halfZ, 0.06, 12), stone, sx * (halfX - halfZ), TOP - 0.03, 0, 0, lit);
-}
-
-/** A clay jar: a round body and a short neck. */
-function jar(k: Kit, x: number, z: number, color = 0xb5623a): void {
-  ball(k.s, 0.15, color, x, TOP + 0.17, z, 1.2);
-  cyl(k.s, 0.06, 0.07, 0.08, tone(color, 0.85), x, TOP + 0.33, z, 8);
-}
-
-/** A lamp: a glowing body in the glow mesh under a brass cap. */
-function lamp(k: Kit, x: number, y: number, z: number, color: number, r = 0.07): void {
-  k.g.add(new THREE.CylinderGeometry(r, r * 0.85, r * 1.9, 8), color, x, y, z);
-  cone(k.s, r * 1.3, r * 1.2, 0xcaa23f, x, y + r * 0.95, z, 8);
-  ball(k.s, r * 0.35, 0xcaa23f, x, y - r * 1.05, z, 1, 5, 3);
-  k.lamps.push({ x, y, z, color });
-}
-
-/** The island stone for a look: its town's limewash, a mid tone (never brighter than the bridges). */
-function stoneOf(look: ArenaLook, k = 0.86): number {
-  const t = look.islamic?.town;
-  return tone(t ? hexOf(t.plaster) : 0xb7a17c, k, 0.9);
+  what: string;
+  build: (k: Kit) => void;
 }
 
 // --- The landmarks -----------------------------------------------------------
@@ -510,7 +438,7 @@ function lanterns(k: Kit): void {
 }
 
 /** Each Golden Age look's landmark, by look id (render3d/arenaLooks.ts ISLAMIC_LOOKS). */
-export const GOLDEN_LANDMARKS: Readonly<Record<string, { id: LandmarkId; what: string; build: (k: Kit) => void }>> = {
+export const GOLDEN_LANDMARKS: Readonly<Record<string, LandmarkSpec>> = {
   courtyard: { id: "fountain", what: "a tiled fountain between clipped hedges and potted lemon trees", build: fountain },
   oasis: { id: "well", what: "a stone well with its crossbar and bucket, water jars and young date palms", build: well },
   dunes: { id: "scale", what: "a trader's brass scale among cloth bales, grain sacks and jars", build: scale },
@@ -525,12 +453,20 @@ export const GOLDEN_LANDMARKS: Readonly<Record<string, { id: LandmarkId; what: s
 };
 
 /**
- * Build the landmark for a Golden Age look (null for a look without one:
- * every Classic look). `glow` makes the dimmable glow material its lamps
- * draw with (Battle3D.glow); without it they are sculpted lit.
+ * Build the landmark for a Golden Age look (null for any other look).
+ * `glow` makes the dimmable glow material its lamps draw with
+ * (Battle3D.glow); without it they are sculpted lit.
  */
 export function buildGoldenLandmark(look: ArenaLook, glow?: (color: number) => THREE.Material): BuiltLandmark | null {
-  const spec = look.islamic ? GOLDEN_LANDMARKS[look.id] : undefined;
+  return look.islamic ? buildLandmark(look, glow) : null;
+}
+
+/**
+ * Build the landmark for any look, either edition (null for a look without
+ * one). A Classic landmark also brings its floor emblem (classicLandmarks.ts).
+ */
+export function buildLandmark(look: ArenaLook, glow?: (color: number) => THREE.Material): BuiltLandmark | null {
+  const spec = specFor(look);
   if (!spec) return null;
   const s = new Sculpt(lit);
   const g = new Sculpt(() => 1);
@@ -554,5 +490,6 @@ export function buildGoldenLandmark(look: ArenaLook, glow?: (color: number) => T
     if (glowMesh) glowMesh.castShadow = false;
   }
   if (glowMesh) glowMesh.userData.landmark = spec.id;
-  return { id: spec.id, solid, glow: glowMesh, lamps: kit.lamps };
+  const emblem = look.islamic ? null : buildClassicEmblem(look);
+  return { id: spec.id, solid, glow: glowMesh, lamps: kit.lamps, emblem };
 }

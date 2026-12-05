@@ -328,10 +328,10 @@ function terrace(s: Sculpt, sx: number, zc: number, len: number, cloth: number, 
  * `phoneReach` is how far past the court a portrait phone sees (bushes there).
  */
 /** Outer-ring theme per look (art bible section 4). */
-export type OuterTheme = "village" | "chalets" | "spires" | "basalt" | "crystal" | "city";
+export type OuterTheme = "village" | "chalets" | "basalt" | "toys";
 export const OUTER_THEMES: Readonly<Record<string, OuterTheme>> = {
   meadow: "village", swamp: "village", jungle: "village", workshop: "village", royal: "village",
-  snow: "chalets", ice: "chalets", bone: "spires", forge: "basalt", mystic: "crystal", neon: "city",
+  bone: "village", mystic: "village", snow: "chalets", ice: "chalets", forge: "basalt", neon: "toys",
 };
 
 /** Where the outer ring's set pieces stand: clear of the river, spread along the side. */
@@ -420,12 +420,6 @@ function outerPiece(s: Sculpt, theme: OuterTheme, i: number, x: number, z: numbe
       pineTree(s, x + 1.3, z - 0.8, 1.1, look);
       s.add(new THREE.ConeGeometry(0.42, 0.5, 9), 0xf4f8fc, x + 1.3, 2.05, z - 0.8);
       break;
-    case "spires":
-      for (let k = 0; k < 3; k++) {
-        const g = new THREE.ConeGeometry(0.5 - k * 0.1, 2.2 + k * 0.8, 6);
-        s.add(g, tone(look.rock, 0.9 + k * 0.08), x + (k - 1) * 0.7, (2.2 + k * 0.8) / 2, z + (k % 2) * 0.5, rand() * 3, (_x, y) => 0.7 + 0.35 * smooth(0, 3, y));
-      }
-      break;
     case "basalt":
       for (let k = 0; k < 4; k++) {
         const g = new THREE.CylinderGeometry(0.42, 0.5, 1.2 + k * 0.5, 6);
@@ -434,19 +428,16 @@ function outerPiece(s: Sculpt, theme: OuterTheme, i: number, x: number, z: numbe
       s.box(1.0, 0.7, 0.8, 0x3a3236, x, 0.35, z + 1.2, 0, lit);
       s.box(0.5, 0.25, 0.04, 0xff8a3a, x, 0.35, z + 1.61, 0, () => 1);
       break;
-    case "crystal":
-      for (let k = 0; k < 4; k++) {
-        const g = new THREE.OctahedronGeometry(0.4);
-        g.scale(0.7, 2.4 + k * 0.6, 0.7);
-        s.add(g, k % 2 ? 0xc8a8ff : 0x9a7ae0, x + (k - 1.5) * 0.55, 0.9 + k * 0.25, z + (k % 2) * 0.4, rand(), lit);
+    case "toys": {
+      // The Marble Run's toy town: a stack of building blocks, a marble on top.
+      const blocks = [0xe0455a, 0x3b6fe0, 0xf2c14e, 0x59c8a0, 0xb070e0];
+      let y = 0;
+      for (let k = 0; k < 3; k++) {
+        const sz = 1.2 - k * 0.25;
+        s.box(sz, sz * 0.8, sz, blocks[(i + k) % blocks.length], x + (k % 2 ? 0.12 : -0.1), y + sz * 0.4, z, (i + k) * 0.4, lit);
+        y += sz * 0.8;
       }
-      break;
-    case "city": {
-      const h = 2.2 + rand() * 2.4;
-      s.box(1.4, h, 1.2, 0x2a2f48, x, h / 2, z, 0, lit);
-      for (let r = 0; r < Math.floor(h / 0.5); r++) {
-        s.box(1.1, 0.12, 0.03, r % 2 ? 0x59d6ff : 0xff6ad8, x, 0.4 + r * 0.5, z + 0.61, 0, () => 1);
-      }
+      s.add(new THREE.SphereGeometry(0.32, 10, 8), blocks[(i + 3) % blocks.length], x, y + 0.3, z, 0, lit);
       break;
     }
   }

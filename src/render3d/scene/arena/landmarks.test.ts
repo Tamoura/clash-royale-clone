@@ -127,14 +127,13 @@ describe("a river jumper leaps the island, never walks through it", () => {
     }
   });
 
-  it("stays on the ground on the bridges, on the banks and in every Classic arena", () => {
+  it("stays on the ground on the bridges and on the banks (Classic's islands: classicLandmarks.test.ts)", () => {
     const look = ISLAMIC_LOOKS.courtyard;
     for (const bx of BRIDGE_XS) for (let z = -3; z <= 3; z += 0.25) expect(landmarkLeap(bx - ARENA_WIDTH / 2, z, look)).toBe(0);
     for (let x = -9; x <= 9; x += 0.5) {
       expect(landmarkLeap(x, 2.3, look)).toBe(0);
       expect(landmarkLeap(x, -2.3, look)).toBe(0);
     }
-    for (const l of Object.values(LOOKS)) expect(landmarkLeap(0, 0, l)).toBe(0);
     // Over the island's middle it rides above everything a landmark may hold.
     expect(landmarkLeap(0, 0, look)).toBeGreaterThan(LANDMARK_MAX_Y);
   });
@@ -148,15 +147,17 @@ describe("landmark speed", () => {
     expect([b.solid, b.glow].filter(Boolean).length).toBeLessThanOrEqual(2);
   });
 
-  it("never moves: nothing in the module animates", () => {
-    const src = readFileSync(new URL("./landmarks.ts", import.meta.url), "utf8") as string;
-    expect(src).not.toMatch(/uTime|update\(|requestAnimationFrame|performance\.now|Date\.now/);
+  it("never moves: nothing in the landmark modules animates (both editions)", () => {
+    for (const file of ["./landmarks.ts", "./landmarkKit.ts", "./classicLandmarks.ts"]) {
+      const src = readFileSync(new URL(file, import.meta.url), "utf8") as string;
+      expect(src, file).not.toMatch(/uTime|update\(|requestAnimationFrame|performance\.now|Date\.now/);
+    }
   });
 });
 
 describe("landmark shapes (owner rules)", () => {
   it("draws no part ring or cut circle (a crescent cannot come in by any route)", () => {
-    const src = readFileSync(new URL("./landmarks.ts", import.meta.url), "utf8") as string;
+    const src = ["./landmarks.ts", "./landmarkKit.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8") as string).join("\n");
     // Every torus is a whole ring (four arguments, no arc), and no ring or circle shapes at all.
     for (const m of src.matchAll(/TorusGeometry\(([^)]*)\)/g)) expect(m[1].split(",").length, m[0]).toBeLessThanOrEqual(4);
     expect(src).not.toMatch(/RingGeometry|CircleGeometry|ShapeGeometry|ExtrudeGeometry|LatheGeometry/);
