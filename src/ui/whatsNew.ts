@@ -57,6 +57,7 @@ import { giftGuideShowing } from "./screens/chests";
 import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
+import { emoteSvg } from "./emoteArt";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { TABS } from "./tabNames";
 import "./styles/whatsnew.css";
@@ -72,7 +73,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (both editions): the celebration on the field after a match.
+  | "cheer";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +189,19 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions. Each round 9 change a child will notice adds
+    // its own item here (S16: the celebration on the field after a match).
+    id: "2026-12-round-9",
+    items: [
+      {
+        // The picture: a gold crown with the cheer emote's banner held high.
+        pic: "cheer",
+        title: ["Your King celebrates with you", "ملكك يحتفل معك"],
+        line: ["Tap anywhere to see your rewards.", "اضغط في أي مكان لترى مكافآتك."],
+      },
     ],
   },
 ] as NewsUpdate[]);
@@ -445,6 +461,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "cheer") {
+    // A gold crown, with the cheer emote's banner held high on its badge.
+    box.innerHTML = `<i class="wn-big">${icon("crown-filled")}</i><i class="wn-lockbadge">${emoteSvg("cheer", ARABIC)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
