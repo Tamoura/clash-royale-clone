@@ -1,9 +1,10 @@
 /**
  * Links out of the game appear only inside the grown-up gate (S51). The
- * one link out today is the privacy page, in the Grown-ups corner
+ * one page out today is the privacy page, in the Grown-ups corner
  * (screens/grownUps.ts). Anything else that opens another page, a new tab,
- * a mail or a phone app fails here; the save file's download link is a
- * file on the tablet, never a page, and says so below.
+ * a mail or a phone app, or the system share menu fails here; the save
+ * file's download link is a file on the tablet, never a page, and the
+ * lobby's Share sends only a game's invite link (the parents' card says so).
  */
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readdirSync, readFileSync } from "node:fs";
@@ -15,10 +16,13 @@ const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const ALLOWED: Record<string, string> = {
   "src/ui/screens/grownUps.ts": "the privacy page, opened from the Grown-ups corner, behind the gate",
   "src/ui/screens/saveSheet.ts": "Save to a file: a download of the save code (a blob on the tablet), never a page",
+  "src/ui/screens/lobby.ts":
+    "Share on Play a friend: the tablet's own share menu with this game's invite link and code only (the card and the privacy page say so); a friend still needs the host's Let them in",
 };
 
-/** What opens somewhere else: a new window or tab, a link element, mail or phone links, or leaving for another address. */
-const LINK_OUT = /window\.open\(|_blank|createElement\(\s*["']a["']\s*\)|<a\s|\bmailto:|\btel:|location\.assign\(|location\.href\s*=[^=]/;
+/** What opens somewhere else: a new window or tab, a link element, mail or phone links, the system share menu, or leaving for another address. */
+const LINK_OUT =
+  /window\.open\(|_blank|createElement\(\s*["']a["']\s*\)|<a\s|\bmailto:|\btel:|location\.assign\(|location\.href\s*=[^=]|navigator\.share\b|navigator\.canShare\b/;
 
 function sources(): string[] {
   return (readdirSync(`${ROOT}src`, { recursive: true, encoding: "utf8" }) as string[])
@@ -44,6 +48,20 @@ describe("links out of the game", () => {
     expect(settings).not.toMatch(/openGrownUps\(|openPrivacyPage\(/);
     const callers = sources().filter((f) => f !== "src/ui/screens/grownUps.ts" && /\bopenGrownUps\(|openPrivacyPage\(/.test(readFileSync(`${ROOT}${f}`, "utf8") as string));
     expect(callers).toEqual([]);
+  });
+
+  it("the lobby's Share sends only the invite link and its code, and the parents are told", () => {
+    const lobby = readFileSync(`${ROOT}src/ui/screens/lobby.ts`, "utf8") as string;
+    expect(lobby.match(/navigator\.share\(/g)).toHaveLength(1);
+    expect(lobby).toMatch(/await navigator\.share\(\{ title: document\.title, text, url \}\);/);
+    expect(lobby).toMatch(/const url = inviteLink\(code\);/);
+    const card = readFileSync(`${ROOT}src/ui/grownUpsWords.ts`, "utf8") as string;
+    expect(card).toContain("Share sends only the game's invite link.");
+  });
+
+  it("the privacy page asks two sums first, and opens inside the tap that passes them", () => {
+    const corner = readFileSync(`${ROOT}src/ui/screens/grownUps.ts`, "utf8") as string;
+    expect(corner).toMatch(/askGrownUp\(\{ sumOnly: true, onPass: \(\) => openPrivacyPage\(deps\.open\) \}\)/);
   });
 
   it("the save file link is a download of the code, not a page", () => {

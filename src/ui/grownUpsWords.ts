@@ -41,8 +41,8 @@ export const SERVER: Words = [
 ];
 
 export const FRIENDS_ONLY: Words = [
-  "Friends join only with your game code, and the player who made the game says who comes in. They see a made-up nickname, never your child's name.",
-  "ينضم الأصدقاء فقط برمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. ويرون لقبًا من اللعبة، لا اسم طفلكم أبدًا.",
+  "Friends join only with your game code, and the player who made the game says who comes in. They see a made-up nickname, never your child's name. Share sends only the game's invite link.",
+  "ينضم الأصدقاء فقط برمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. ويرون لقبًا من اللعبة، لا اسم طفلكم أبدًا. ولا يرسل زر «مشاركة» إلا رابط الدعوة إلى المباراة.",
 ];
 
 export const ON_TABLET: Words = [
