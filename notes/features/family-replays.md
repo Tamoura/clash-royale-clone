@@ -18,7 +18,7 @@ PROTOCOL_VERSION 3.
 - [x] S42 Family turns (`src/match/familyTurns.ts`, `src/ui/screens/family.ts`)
 - [x] S42 Teach a grown-up (`src/ui/teachWords.ts`, coach mode in `src/ui/tutorialOverlay.ts`)
 - [x] What's new: two small tiles in the round 9 update
-- [ ] Gates and browser checks (see How it was checked)
+- [x] Gates and browser checks (see How it was checked)
 
 ### What children and grown-ups see
 
@@ -233,4 +233,90 @@ and وابل السهام taken as one (masculine); حسك as masculine.
 
 ### How it was checked
 
-See below; filled in at the end of the round.
+Gates, in the worktree:
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 300 files, 4,334 tests, all pass, no unhandled errors
+  (094879b: 293 files, 4,220 tests). New: `src/match/tape.test.ts` (every
+  solo kind recorded live with a scripted child and the bot, stored as text,
+  played back from both sides' moves without the bot, ending on the same
+  checksum, winner and crowns: trophy battles with levels, tower troops and
+  King's abilities, Triple, Mega, Mirror, Crazy, Sandbox, the daily, a
+  draft, the warm-up, the Studio champion, six challenges),
+  `src/meta/replays.test.ts`, `src/content/clips.test.ts` (each clip plays
+  back exactly, shows its cards, was built under today's rules and specs,
+  and rebuilding gives the same file), `src/match/familyTurns.test.ts`
+  (at every family level the computer places at least 4 cards in 90 s;
+  every turn the same setup and seed), `src/ui/teachWords.test.ts`
+  (agreement for every card), `src/ui/screens/watch.test.ts`,
+  `src/ui/screens/family.test.ts`.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3.
+- `npm run build:all`: passes; dist 3,444,071 bytes in 30 files (round 8:
+  3,401,799); main script 1,372,505 (gzip -9 474,628), stylesheet 291,851
+  (56,513). No `window.__cr` in the shipped bundle.
+- `tools/perf-budget.mjs --matrix` on a hook build (this branch has no
+  battle drawing changes), both editions, 390x844@2 and 1440x900@1, every
+  run within every gate. Top level, empty / fight, calls and triangles:
+  Classic 96 / 251,210, 176 / 634,446 and 102 / 276,302, 179 / 659,446;
+  Golden 103 / 250,118, 197 / 660,342 and 109 / 268,298, 203 / 678,530.
+  Lowest level: Classic 67 / 107,077, 125 / 208,888 and 69 / 127,597,
+  127 / 229,318; Golden 72 / 108,109, 146 / 226,000 and 76 / 111,201,
+  148 / 229,068. The same as the other round 9 tracks' runs of 094879b.
+
+Browser checks (hook build and the shipped build, each served by the
+production relay; touch on phones and tablets, the mouse at 1440). No page
+or console error in any run.
+
+- **Watch again**, both editions at 390x844, 320x640 with the biggest text,
+  1024x768, and Classic at 1440x900: a challenge played by real taps was
+  kept; its results screen showed the Watch again card; ×2 played it back
+  with the pill on 2x, and it ended on the very checksum the battle ended on
+  (no move refused); the Watch screen listed it and the five clips; the
+  first clip played to its end sheet on its recorded checksum, and More
+  clips went back.
+- **Party modes**: a Mega Sparks battle (Golden, 1440, mouse) and a Crazy
+  battle (Classic, 390, touch), played by real taps to three crowns, were
+  taped and played back to the same checksum; Play again on the replay's
+  results played the same party mode again.
+- **The older tape across builds**, both editions: a trophy battle played on
+  a 094879b build (its own "Last battle" tape), loaded into this build,
+  listed as "Last trophy battle" and watched at 4x, ended on exactly the
+  094879b battle's checksum and result.
+- **Friend games across builds**: this build hosting (Golden) with a
+  094879b guest (Classic), and a 094879b host with this build's guest: both
+  sides reached the battle, the clocks moved together (about 200 ticks in
+  12 s) and the sync checks agreed; nothing was taped.
+- **Family turns**, both editions at 390x844, 320x640 with the biggest text,
+  1024x768 and Golden at 1440x900, with the saved Battle setup on Sandbox:
+  two tablet players and a guest (Palm, at Warm-up); the computer played
+  (its cards on the field and Sparks spent) although the saved setup was
+  Sandbox; Leave went back to the same player's turn; a turn played to three
+  crowns showed the family card and Next: Lion and no Watch again card;
+  Skip, then the total; trophies stayed 600 and no replay was kept. At the
+  smallest sizes the scripted fast-forward sometimes did not reach three
+  crowns in time (a test script's spamming, run again ending the turn
+  through the test hook, which goes through the same finish).
+- **Teach a grown-up**, Classic 390, Golden 320 with the biggest text and
+  Golden 1024: the coach's lines and the wrong-card nudge in each edition;
+  nothing taped; Stop teaching asked, then went back to Family turns; the
+  child's own lesson record and trophies untouched.
+- **Shipped build**, Classic 390 and Golden 320 (biggest text) and 1024:
+  What's new showed the two tiles; the Trail tab had Family turns and Watch
+  again; a clip played to its end sheet; Family turns and its Teach a
+  grown-up row opened.
+
+Pictures for the owner (DPR 2, with captions) are in the round's scratch
+folder `r9/fr-owner` (`captions.txt`).
+
+### Still open
+
+- The "Trail reward ready" line shows on a family turn's results screen when
+  the playing child has a Trophy Trail reward waiting (as it does after a
+  Sandbox battle today); nothing about it changes.
+- The once-ever battle help (the King tip, new enemy cards) belongs to the
+  child whose game is open; a guest in Family turns may see it, and then
+  the child will not.
+- Attack puzzles and other round 9 battles built outside a plain setup are
+  not taped (see Hand-offs).
+- Replays of friend games, the guided battle and forfeits are not offered.
