@@ -10,20 +10,24 @@
  *
  * Colours keep out of both teams' hue families (rules.ts TEAM RULE) and
  * away from the colour-blind palette's orange, so a crew in an outfit
- * never reads as the other side: forest green, sea teal and plum.
+ * never reads as the other side: forest green, sea teal, plum, olive and
+ * violet.
  */
 import type { CrewKind } from "./crew";
 import { drape, x } from "./props";
 import type { Edition, Extra, Paint, Swatch, Variant } from "./types";
 
-export type CrewOutfit = "usual" | "forest" | "sea" | "plum";
-export const CREW_OUTFITS: readonly CrewOutfit[] = ["usual", "forest", "sea", "plum"];
+export type CrewOutfit = "usual" | "forest" | "sea" | "plum" | "olive" | "violet";
+export const CREW_OUTFITS: readonly CrewOutfit[] = ["usual", "forest", "sea", "plum", "olive", "violet"];
 
 /** Each outfit's cloth: the main colour (tunic, robe, sleeves) and its darker trim. */
 export const OUTFIT_COLORS: Readonly<Record<Exclude<CrewOutfit, "usual">, { main: number; dark: number }>> = {
   forest: { main: 0x3f8a3c, dark: 0x285526 },
   sea: { main: 0x1f8f86, dark: 0x125a55 },
   plum: { main: 0x8a4a9c, dark: 0x562a63 },
+  // The Adventure Trail's Gatekeepers (S38): olive and violet.
+  olive: { main: 0x7a8a2e, dark: 0x4b5619 },
+  violet: { main: 0x7b52c4, dark: 0x4a2f7d },
 };
 
 /**

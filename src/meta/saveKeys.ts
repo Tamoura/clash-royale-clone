@@ -142,6 +142,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     shape: "json",
     note: "attack puzzles solved, and the misses that bring a puzzle's hint (puzzleProgress.ts, S39)",
   },
+  {
+    key: "cr-clone-adventure",
+    cls: P,
+    shape: "json",
+    note: "Adventure Trail battles won, harder versions won, banner marks, and the misses that offer a gentler try (adventureProgress.ts, S38)",
+  },
   { key: "cr-clone-daily-done", cls: P, shape: "text", note: "the day the daily was cleared (match/rewards.ts)" },
   { key: "cr-clone-streak", cls: P, shape: "json", note: "win/loss streak (match/rewards.ts)" },
   { key: "cr-clone-friendly-wins", cls: P, shape: "number", note: "friendly match wins (online.ts)" },

@@ -1,0 +1,405 @@
+/**
+ * The Adventure Trail's pictures (S38): each Gatekeeper's portrait, the
+ * small banner mark, and the trail's path.
+ *
+ * The portraits are drawn here in the troop cards' portrait style: a
+ * character from the chest up, a little turned, with a big friendly head,
+ * flat toy colours with one shade, a dark ink outline, in front of their
+ * own place. Each edition has its own six: Classic's come from the Classic
+ * world (a meadow warden, a fossil finder, a forge master, a tinker, a
+ * ranger, a lantern owl); the Golden Age's are invented people at their
+ * work (a date-palm farmer, a caravan leader, a coppersmith, a master dyer,
+ * a falconer, a lantern maker). Every Golden Age woman wears a full head
+ * cover with her face open; everyone is dressed modestly. No writing, no
+ * crescent, no star, no sign, and nothing behind a head that reads as a
+ * halo: the backdrop is sky and land.
+ *
+ * Plain SVG strings: no canvas, nothing fetched, the same on every tablet.
+ */
+import type { GatekeeperId, MarkId } from "../content/adventure";
+
+const INK = "#1a1030";
+const W = 'stroke="#1a1030" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const THIN = 'stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
+
+/** Skin tones (each portrait picks one). */
+const SKIN = { light: "#f1c9a5", medium: "#d9a066", tan: "#c68642", deep: "#8d5524" } as const;
+type Skin = keyof typeof SKIN;
+
+/** The backdrop: a sky over the character's own land, in a rounded frame. */
+function backdrop(sky: string, land: string, extra = ""): string {
+  return (
+    `<rect x="1" y="1" width="98" height="98" rx="14" fill="${sky}"/>` +
+    extra +
+    `<path fill="${land}" d="M1 74q24 -10 50 -4t48 -2V85q0 14 -14 14H15Q1 99 1 85z"/>`
+  );
+}
+
+/** The shoulders and chest in a robe or coat, with an open collar in `collar`. */
+function body(cloth: string, shade: string, collar: string): string {
+  return (
+    `<path fill="${cloth}" ${W} d="M16 100q0 -26 20 -32h28q20 6 20 32z"/>` +
+    `<path fill="${shade}" d="M64 68q20 6 20 32H66q4 -16 -2 -32z" opacity="0.55"/>` +
+    `<path fill="${collar}" ${THIN} d="M42 68l8 12 8 -12z"/>`
+  );
+}
+
+/** A face: two kind eyes with a glint, small brows, a nose, a smile and warm cheeks. */
+function face(skin: string, cx = 50, cy = 46): string {
+  return (
+    `<circle fill="${INK}" cx="${cx - 7}" cy="${cy}" r="2.6"/>` +
+    `<circle fill="${INK}" cx="${cx + 7}" cy="${cy}" r="2.6"/>` +
+    `<circle fill="#fff" cx="${cx - 6.2}" cy="${cy - 1}" r="0.9"/>` +
+    `<circle fill="#fff" cx="${cx + 7.8}" cy="${cy - 1}" r="0.9"/>` +
+    `<path fill="none" ${THIN} d="M${cx - 10} ${cy - 5}q3 -2 6 0M${cx + 4} ${cy - 5}q3 -2 6 0"/>` +
+    `<path fill="none" stroke="${shadeOf(skin)}" stroke-width="1.6" stroke-linecap="round" d="M${cx} ${cy + 1}q2 3 0 4.5"/>` +
+    `<path fill="none" ${THIN} d="M${cx - 5} ${cy + 8}q5 4 10 0"/>` +
+    `<circle fill="#e8707a" opacity="0.35" cx="${cx - 11}" cy="${cy + 6}" r="3"/>` +
+    `<circle fill="#e8707a" opacity="0.35" cx="${cx + 11}" cy="${cy + 6}" r="3"/>`
+  );
+}
+
+/** A darker tone of a skin, for the nose and the shade. */
+function shadeOf(skin: string): string {
+  switch (skin) {
+    case SKIN.light:
+      return "#d9a27c";
+    case SKIN.medium:
+      return "#b77d45";
+    case SKIN.tan:
+      return "#9c6630";
+    default:
+      return "#6a3d17";
+  }
+}
+
+/** A head (big, round, the troop cards' proportions) with its shade on one side. */
+function head(skin: Skin, cx = 50, cy = 44): string {
+  const c = SKIN[skin];
+  return (
+    `<rect fill="${c}" ${W} x="${cx - 6}" y="${cy + 14}" width="12" height="12" rx="3"/>` +
+    `<ellipse fill="${c}" ${W} cx="${cx}" cy="${cy}" rx="19" ry="21"/>` +
+    `<path fill="${shadeOf(c)}" opacity="0.45" d="M${cx + 10} ${cy - 17}q10 8 8 20q-2 12 -12 18q8 -16 4 -38z"/>`
+  );
+}
+
+/** A wound head wrap (a turban): the cloth over the top of the head, with folds and a band. */
+function turban(cloth: string, band: string, cy = 44): string {
+  return (
+    `<path fill="${cloth}" ${W} d="M29 ${cy - 2}q-2 -26 21 -27q23 1 21 27q-10 -7 -21 -7t-21 7z"/>` +
+    `<path fill="none" ${THIN} d="M33 ${cy - 12}q17 -9 34 0M36 ${cy - 20}q14 -6 28 0"/>` +
+    `<path fill="${band}" ${THIN} d="M30 ${cy - 4}q20 -8 40 0l-1 4q-19 -7 -38 0z"/>`
+  );
+}
+
+/**
+ * A full head cover (every Golden Age woman): the cloth goes round the head
+ * and down to the shoulders, and only the face shows, framed by its hem.
+ */
+function headCover(cloth: string, hem: string, skin: Skin): string {
+  const c = SKIN[skin];
+  return (
+    `<path fill="${cloth}" ${W} d="M27 48q-3 -32 23 -33q26 1 23 33l5 22q-28 9 -56 0z"/>` +
+    `<path fill="${shadeOf(cloth === "#2f3f8f" ? SKIN.deep : SKIN.tan)}" opacity="0.18" d="M62 20q13 8 11 28l5 22q-6 2 -12 3q6 -26 -4 -53z"/>` +
+    `<ellipse fill="${c}" stroke="${hem}" stroke-width="3" cx="50" cy="47" rx="14.5" ry="16.5"/>` +
+    `<ellipse fill="none" ${THIN} cx="50" cy="47" rx="16" ry="18"/>`
+  );
+}
+
+/** A hood with a pointed top (Classic), a fringe of hair showing under it. */
+function hood(cloth: string, hair: string): string {
+  return (
+    `<path fill="${cloth}" ${W} d="M26 50q-2 -30 24 -36q26 6 24 36l4 20q-28 8 -56 0z"/>` +
+    `<path fill="${hair}" ${THIN} d="M33 38q8 -12 17 -9q9 -3 17 9q-9 -4 -17 -1q-8 -3 -17 1z"/>`
+  );
+}
+
+/** A short beard round the chin. */
+function beard(color: string): string {
+  return `<path fill="${color}" ${W} d="M32 48q2 20 18 22q16 -2 18 -22q-4 8 -10 9q-8 -4 -16 0q-6 -1 -10 -9z"/>`;
+}
+
+/** The finished portrait in an SVG, labelled for screen readers by its caller. */
+function svg(parts: string): string {
+  return `<svg class="adv-portrait-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${parts}</svg>`;
+}
+
+// ---- Classic ------------------------------------------------------------------------------
+
+/** Hazel, the Meadow Warden: a green hooded cloak, a watering can. */
+function hazel(): string {
+  return svg(
+    backdrop("#bfe3f2", "#7cc46a") +
+      body("#3f8a3c", "#285526", "#f2ead8") +
+      hood("#4f9d4a", "#7a4a26") +
+      head("light", 50, 46).replace(/<rect[^>]*\/>/, "") +
+      face(SKIN.light, 50, 48) +
+      // The watering can, held low on the right.
+      `<path fill="#9fb4c4" ${W} d="M66 82h18v14H66z"/>` +
+      `<path fill="none" ${W} d="M84 86l10 -8"/>` +
+      `<path fill="none" ${THIN} d="M69 82q6 -8 12 0"/>`,
+  );
+}
+
+/** Flint, the Fossil Finder: a wide-brimmed hat, a scarf, a spiral shell fossil. */
+function flint(): string {
+  return svg(
+    backdrop("#f6dcb0", "#c9a36b") +
+      body("#a0663a", "#6e4424", "#e8c766") +
+      head("tan") +
+      face(SKIN.tan) +
+      `<ellipse fill="#c49a5a" ${W} cx="50" cy="28" rx="30" ry="6"/>` +
+      `<path fill="#c49a5a" ${W} d="M34 28q0 -16 16 -16t16 16z"/>` +
+      `<path fill="#7a4a26" d="M34 25h32v3H34z"/>` +
+      // The fossil: a round shell with a spiral, held up on the left.
+      `<circle fill="#e9dcc2" ${W} cx="24" cy="84" r="10"/>` +
+      `<path fill="none" ${THIN} d="M24 84q4 0 4 -4t-6 -4q-8 2 -6 10t12 6q8 -4 6 -12"/>`,
+  );
+}
+
+/** Cobb, the Forge Master: a grey beard, a headband, a leather apron, a hammer. */
+function cobb(): string {
+  return svg(
+    backdrop("#ffd2a8", "#8a5a44") +
+      body("#5b6b7a", "#3a4652", "#f2ead8") +
+      `<path fill="#7a4a26" ${W} d="M34 72h32v28H34z"/>` +
+      head("light") +
+      beard("#c9c3b8") +
+      face(SKIN.light) +
+      `<path fill="#c0392b" ${W} d="M31 34q19 -6 38 0v5q-19 -6 -38 0z"/>` +
+      // The hammer, over the right shoulder.
+      `<path fill="#8a5a2b" ${W} d="M72 98l8 -30h4l-6 30z"/>` +
+      `<path fill="#7d8792" ${W} d="M72 62h20v10H72z"/>`,
+  );
+}
+
+/** Wren, the Tinker: a cap with goggles, a work coat, a big wrench. */
+function wren(): string {
+  return svg(
+    backdrop("#d7e6ff", "#9aa7b4") +
+      body("#2f6f8f", "#1f4b61", "#e8c766") +
+      head("deep") +
+      `<path fill="#2b1a10" ${THIN} d="M31 46q-2 -10 4 -16l2 18z"/>` +
+      face(SKIN.deep) +
+      `<path fill="#e0a43a" ${W} d="M30 34q0 -18 20 -18t20 18z"/>` +
+      `<path fill="#e0a43a" ${W} d="M66 32l12 2v3l-12 -1z"/>` +
+      `<circle fill="#9ad3e6" ${W} cx="42" cy="32" r="5"/>` +
+      `<circle fill="#9ad3e6" ${W} cx="58" cy="32" r="5"/>` +
+      `<path fill="none" ${THIN} d="M47 32h6"/>` +
+      // The wrench, held up on the left.
+      `<path fill="#aab4be" ${W} d="M20 98l6 -26h5l-4 26z"/>` +
+      `<path fill="#aab4be" ${W} d="M21 72q-6 -2 -6 -9l5 1 2 -4 -3 -4q8 -1 11 6t-3 10z"/>`,
+  );
+}
+
+/** Juniper, the Ranger: a leaf-green hooded cloak with a clasp, a long staff with leaves. */
+function juniper(): string {
+  return svg(
+    backdrop("#cfeedd", "#4f8a5a") +
+      body("#2f6b4f", "#1e4634", "#c9a36b") +
+      hood("#3a7d5c", "#2b1a10") +
+      head("medium", 50, 46).replace(/<rect[^>]*\/>/, "") +
+      face(SKIN.medium, 50, 48) +
+      `<circle fill="#e8c766" ${THIN} cx="50" cy="72" r="3"/>` +
+      // The staff with three leaves.
+      `<path fill="none" stroke="#7a4a26" stroke-width="4" stroke-linecap="round" d="M82 98V40"/>` +
+      `<path fill="none" ${THIN} d="M80 98V40"/>` +
+      `<path fill="#6dbb5a" ${THIN} d="M82 44q10 -6 12 2q-8 4 -12 -2zM82 52q-10 -4 -12 3q8 3 12 -3zM82 38q4 -10 10 -6q-4 7 -10 6z"/>`,
+  );
+}
+
+/** Lumen, the Lantern Owl: a round owl with ear tufts and big ringed eyes, holding a lantern. */
+function lumen(): string {
+  return svg(
+    backdrop("#3b3f7a", "#5a4a7a", `<circle fill="#fff4c2" opacity="0.9" cx="20" cy="22" r="2"/><circle fill="#fff4c2" opacity="0.7" cx="80" cy="16" r="1.6"/>`) +
+      // The body, an egg of soft feathers with a lighter front.
+      `<path fill="#a8774a" ${W} d="M22 100q-4 -40 10 -58q18 -16 36 0q14 18 10 58z"/>` +
+      `<path fill="#e6c99a" ${THIN} d="M36 100q-2 -30 14 -34q16 4 14 34z"/>` +
+      `<path fill="none" ${THIN} d="M44 82q6 3 12 0M42 90q8 3 16 0"/>` +
+      // Ear tufts.
+      `<path fill="#a8774a" ${W} d="M32 40l-4 -14 12 8zM68 40l4 -14 -12 8z"/>` +
+      // Big ringed eyes and a small beak.
+      `<circle fill="#f4e3b8" ${W} cx="40" cy="50" r="10"/>` +
+      `<circle fill="#f4e3b8" ${W} cx="60" cy="50" r="10"/>` +
+      `<circle fill="${INK}" cx="41" cy="51" r="4.2"/>` +
+      `<circle fill="${INK}" cx="61" cy="51" r="4.2"/>` +
+      `<circle fill="#fff" cx="42.5" cy="49.4" r="1.4"/>` +
+      `<circle fill="#fff" cx="62.5" cy="49.4" r="1.4"/>` +
+      `<path fill="#e0a43a" ${THIN} d="M46 58h8l-4 7z"/>` +
+      // The wing holds the lantern up on the right: a glass box with a brass cap and ball.
+      `<path fill="#8a5f38" ${W} d="M70 70q12 0 16 -10l-4 -2q-6 6 -14 6z"/>` +
+      `<path fill="none" ${THIN} d="M86 56v-6"/>` +
+      `<rect fill="#ffd66b" ${W} x="80" y="60" width="13" height="16" rx="2"/>` +
+      `<path fill="#c9962e" ${THIN} d="M79 60h15l-3 -4h-9z"/>` +
+      `<circle fill="#c9962e" ${THIN} cx="86.5" cy="53" r="2.2"/>` +
+      `<path fill="none" stroke="#c9962e" stroke-width="1.2" d="M86.5 60v16M80 68h13"/>`,
+  );
+}
+
+// ---- Golden Age -----------------------------------------------------------------------------
+
+/** Sami, a date-palm farmer: a white head wrap, a short beard, a basket of dates, a palm behind. */
+function sami(): string {
+  return svg(
+    backdrop(
+      "#ffe3a8",
+      "#d8b06a",
+      // A date palm on the left behind him.
+      `<path fill="none" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round" d="M14 78q2 -24 -2 -44"/>` +
+        `<path fill="#4f9d4a" ${THIN} d="M12 34q-10 -2 -10 6q6 -4 10 -6zM12 34q10 -6 16 0q-8 -2 -16 0zM12 34q-4 -10 4 -12q-2 6 -4 12z"/>`,
+    ) +
+      body("#e9dcc2", "#c4b291", "#8a6a3a") +
+      head("tan") +
+      beard("#3a2414") +
+      face(SKIN.tan) +
+      turban("#f6f1e4", "#c9962e") +
+      // The basket of dates in his hands.
+      `<path fill="#c49a5a" ${W} d="M58 82h28l-4 16H62z"/>` +
+      `<path fill="none" ${THIN} d="M60 88h24M61 93h22"/>` +
+      `<circle fill="#7a3418" ${THIN} cx="64" cy="80" r="3"/><circle fill="#8f3c1b" ${THIN} cx="71" cy="78.5" r="3"/><circle fill="#7a3418" ${THIN} cx="78" cy="80" r="3"/>`,
+  );
+}
+
+/** Reem, a caravan leader: an indigo head cover, a long coat, a staff with a little bell; a camel behind. */
+function reem(): string {
+  return svg(
+    backdrop(
+      "#ffd9a0",
+      "#e0b070",
+      // The camel's head and neck peeking in on the right.
+      `<path fill="#c08a52" ${W} d="M99 70q-12 -2 -14 -18q-1 -8 -8 -10q-6 0 -6 5q4 4 9 3q2 14 19 22z"/>` +
+        `<circle fill="${INK}" cx="77" cy="44" r="1.3"/>`,
+    ) +
+      body("#2f3f8f", "#1e2a61", "#c9962e") +
+      headCover("#2f3f8f", "#c9962e", "medium") +
+      face(SKIN.medium, 50, 46) +
+      // The staff with a brass bell, held on the left.
+      `<path fill="none" stroke="#7a4a26" stroke-width="4" stroke-linecap="round" d="M20 98V46"/>` +
+      `<path fill="#c9962e" ${THIN} d="M15 56q5 -10 10 0v4H15z"/>` +
+      `<path fill="none" ${THIN} d="M20 46v4"/>`,
+  );
+}
+
+/** Jad, a coppersmith: a dark cloth cap, a leather apron, a hammer and a shining copper pot. */
+function jad(): string {
+  return svg(
+    backdrop("#ffcfa0", "#a0603a") +
+      body("#5a6b5a", "#3b473b", "#e9dcc2") +
+      `<path fill="#7a4a26" ${W} d="M34 72h32v28H34z"/>` +
+      head("medium") +
+      face(SKIN.medium) +
+      `<path fill="#3a3550" ${W} d="M31 34q0 -16 19 -17q19 1 19 17q-19 -5 -38 0z"/>` +
+      `<path fill="none" ${THIN} d="M34 28q16 -6 32 0"/>` +
+      // The copper pot on the left, the hammer on the right.
+      `<path fill="#d07a3c" ${W} d="M10 84q0 -10 14 -10t14 10q0 12 -14 12T10 84z"/>` +
+      `<path fill="#f0a86a" opacity="0.8" d="M15 80q4 -3 8 -3v3q-5 0 -8 2z"/>` +
+      `<path fill="#8a5a2b" ${W} d="M72 98l8 -30h4l-6 30z"/>` +
+      `<path fill="#7d8792" ${W} d="M73 62h18v9H73z"/>`,
+  );
+}
+
+/** Yasmin, a master dyer: a teal head cover, a long dress, skeins of dyed yarn on a stick. */
+function yasmin(): string {
+  return svg(
+    backdrop("#e6f2ff", "#b6a07a") +
+      body("#7a3e8f", "#4f2860", "#e8c766") +
+      headCover("#1f8f86", "#e8c766", "light") +
+      face(SKIN.light, 50, 46) +
+      // The dyeing stick with three skeins: saffron, crimson and indigo.
+      `<path fill="none" stroke="#8a5a2b" stroke-width="3.5" stroke-linecap="round" d="M58 76h38"/>` +
+      `<path fill="#e8b020" ${THIN} d="M64 76h7v16q-3.5 3 -7 0z"/>` +
+      `<path fill="#c0392b" ${THIN} d="M74 76h7v18q-3.5 3 -7 0z"/>` +
+      `<path fill="#2f3f8f" ${THIN} d="M84 76h7v14q-3.5 3 -7 0z"/>`,
+  );
+}
+
+/** Rami, a falconer: a brown head wrap, a short beard, a falcon on his gloved arm. */
+function rami(): string {
+  return svg(
+    backdrop("#cfe8ff", "#a8b878") +
+      body("#e9dcc2", "#c4b291", "#7a4a26") +
+      head("tan") +
+      beard("#2b1a10") +
+      face(SKIN.tan) +
+      turban("#8a5a2b", "#e9dcc2") +
+      // The leather glove up on the right, and the falcon standing on it.
+      `<path fill="#a0663a" ${W} d="M66 98l4 -22h12l2 22z"/>` +
+      `<path fill="#8a7a66" ${W} d="M70 76q-4 -14 6 -22q10 -2 12 8q2 8 -6 14z"/>` +
+      `<path fill="#e6dccb" ${THIN} d="M74 64q4 -2 8 2q-2 8 -6 8q-3 -4 -2 -10z"/>` +
+      `<circle fill="#8a7a66" ${W} cx="82" cy="52" r="6"/>` +
+      `<circle fill="${INK}" cx="84" cy="51" r="1.5"/>` +
+      `<path fill="#e0a43a" ${THIN} d="M87 52l5 2 -5 2z"/>` +
+      `<path fill="#6e6152" ${THIN} d="M70 70q-6 6 -6 14l6 -4z"/>`,
+  );
+}
+
+/** Dalia, a lantern maker: a rose head cover, a lantern with a brass ball top glowing in her hands. */
+function dalia(): string {
+  return svg(
+    backdrop("#3b3f7a", "#6a4a7a", `<circle fill="#fff4c2" opacity="0.7" cx="82" cy="18" r="1.6"/>`) +
+      body("#2f6f6a", "#1f4b48", "#e8c766") +
+      headCover("#b04a6a", "#e8c766", "deep") +
+      face(SKIN.deep, 50, 46) +
+      // The lantern: a warm glass body, diamond panes, a brass cap with a ball and a ring.
+      `<circle fill="#ffd66b" opacity="0.35" cx="74" cy="84" r="16"/>` +
+      `<path fill="#ffd66b" ${W} d="M66 76h16l2 16H64z"/>` +
+      `<path fill="none" stroke="#c9962e" stroke-width="1.3" d="M74 76l5 8 -5 8 -5 -8z"/>` +
+      `<path fill="#c9962e" ${THIN} d="M64 76h20l-4 -6H68z"/>` +
+      `<circle fill="#c9962e" ${THIN} cx="74" cy="66" r="2.6"/>` +
+      `<path fill="#c9962e" ${THIN} d="M63 92h22v4H63z"/>`,
+  );
+}
+
+const CLASSIC: Readonly<Record<GatekeeperId, () => string>> = {
+  gk1: hazel,
+  gk2: flint,
+  gk3: cobb,
+  gk4: wren,
+  gk5: juniper,
+  gk6: lumen,
+};
+
+const GOLDEN: Readonly<Record<GatekeeperId, () => string>> = {
+  gk1: sami,
+  gk2: reem,
+  gk3: jad,
+  gk4: yasmin,
+  gk5: rami,
+  gk6: dalia,
+};
+
+/** A Gatekeeper's portrait (SVG markup) in an edition (`golden`: the Golden Age). */
+export function gatekeeperPortrait(id: GatekeeperId, golden: boolean): string {
+  return (golden ? GOLDEN : CLASSIC)[id]();
+}
+
+/** Every portrait, both editions (the tests' guards look at each one). */
+export function allPortraits(): string[] {
+  const ids = Object.keys(CLASSIC) as GatekeeperId[];
+  return [...ids.map((id) => CLASSIC[id]()), ...ids.map((id) => GOLDEN[id]())];
+}
+
+// ---- Banner marks ---------------------------------------------------------------------------
+
+/** The colour of each mark's little banner once earned. */
+const MARK_COLOR: Readonly<Record<MarkId, string>> = {
+  towers: "#3fa34d",
+  crowns: "#f2c14e",
+  cards: "#4aa3df",
+  hard: "#d9534f",
+};
+
+/**
+ * A small banner mark: a pennant with a swallow tail on a short pole, in
+ * the mark's colour once earned, an empty outline until then. Plain shapes.
+ */
+export function markArt(id: MarkId, earned: boolean): string {
+  const fill = earned ? MARK_COLOR[id] : "none";
+  const stroke = earned ? INK : "#8a8399";
+  return (
+    `<svg class="adv-mark-art${earned ? " is-earned" : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">` +
+    `<path fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" d="M6 3v19"/>` +
+    `<path fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round" d="M7 4h13l-4 5 4 5H7z"/>` +
+    `</svg>`
+  );
+}

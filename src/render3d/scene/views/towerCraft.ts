@@ -1336,6 +1336,24 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+    case "kite": {
+      // The last Gatekeeper's look (S38): a cream kite (a diamond, longer
+      // below) with a gold cross-stick, and a ribbon tail of three little
+      // cream plates. On the king's banner it sits small in the band.
+      const kk = king ? 0.55 : 1;
+      const ky = king ? cy + 0.02 : cy + 0.05;
+      const kite = new THREE.OctahedronGeometry(0.1 * kk);
+      kite.scale(0.9, 1.35, 0.22);
+      kite.translate(0, -0.02 * kk, 0);
+      s.add(kite, PATTERN_CREAM, cx, ky, ez, 0, lit, o);
+      plate(0.17 * kk, 0.02, cx, ky + 0.01 * kk, 0, GOLD);
+      if (!king) {
+        for (const [dx, dy, rot] of [[0.02, -0.17, 0.5], [-0.01, -0.22, -0.5], [0.02, -0.27, 0.5]] as const) {
+          plate(0.05, 0.022, cx + dx, ky + dy, rot, PATTERN_CREAM);
+        }
+      }
+      break;
+    }
   }
 }
 

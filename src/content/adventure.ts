@@ -1,0 +1,655 @@
+/**
+ * The Adventure Trail (S38): thirty solo battles in six parts, across the
+ * arena looks, each part ending at a Gatekeeper. Every battle is DATA built
+ * only from settings the game already has:
+ *
+ * - the computer's deck and level (a bot profile between the Warm-up and
+ *   Fair tiers, match/adventureRun.ts levelProfile),
+ * - the game mode (Triple or Mega Sparks, or a Mirror Match where both
+ *   sides play the same deck),
+ * - the computer's tower troop and King's ability,
+ * - enemy troops that march out at set times (the challenges' waves),
+ * - a weaker enemy King (the challenges' enemyKingHp),
+ * - or a puzzle: a fixed deck and a goal from the puzzles' goal model
+ *   (meta/goals.ts), with no computer player.
+ *
+ * Nothing here changes a battle rule (src/game is untouched).
+ *
+ * Words: [English, Arabic]. English shows in the Classic edition, Arabic in
+ * the Golden Age, so the two may tell the same battle in each edition's own
+ * world; the Arabic uses the Golden Age card names (render/cardNames.ts).
+ * Each line is eight words or fewer, and no Arabic line pairs an adjective
+ * with a card's name (an adjective would have to follow that name's
+ * gender): lines say what the battle does, not what a card is like.
+ *
+ * Any win opens the next battle. Extra goals earn small banner marks, never
+ * stars, and nothing waits on a count of them. Each battle has a harder
+ * version once it is won, and a gentler try after two tries that missed.
+ *
+ * The ids are stored in 'cr-clone-adventure' (meta/adventureProgress.ts):
+ * never change one.
+ */
+import type { AbilityId } from "../game/abilities";
+import type { CardId } from "../game/cards";
+import type { ChallengeWave } from "../game/challenges";
+import type { TowerTroopId } from "../game/towers";
+import type { Goal, GoalRules } from "../meta/goals";
+import type { IconName } from "../ui/icons";
+
+export type Words = readonly [en: string, ar: string];
+
+/** What makes a battle different: its picture on the trail. */
+export type Twist = "king" | "deck" | "puzzle" | "waves" | "mode" | "towers" | "mirror" | "ability" | "gate";
+
+export const TWIST_ICON: Readonly<Record<Twist, IconName>> = {
+  king: "crown",
+  deck: "cards",
+  puzzle: "puzzle",
+  waves: "wave",
+  mode: "bolt",
+  towers: "tower",
+  mirror: "shuffle",
+  ability: "burst",
+  gate: "flag",
+};
+
+/**
+ * An extra goal: met at the end of a won battle, it earns a banner mark.
+ * - towers: all three of your towers still stand;
+ * - crowns: three crowns (the King fell);
+ * - cards: won with this many cards or fewer (puzzles).
+ */
+export type ExtraGoal = { kind: "towers" } | { kind: "crowns" } | { kind: "cards"; max: number };
+
+/** A banner mark: an extra goal met, or the harder version won. Stored: never rename. */
+export type MarkId = "towers" | "crowns" | "cards" | "hard";
+
+/** The computer player of a battle. */
+export interface TrailFoe {
+  deck: readonly CardId[];
+  /**
+   * How well it plays: 0 the Warm-up bot, 1 Friendly, 2 Steady, 3 Fair (the
+   * ladder's tiers); a fraction sits between two of them.
+   */
+  level: number;
+  /** Its towers' defender (default the Princess, as every child starts with). */
+  towerTroop?: TowerTroopId;
+  /** Its King's ability (default Royal Rally, as every child starts with). */
+  ability?: AbilityId;
+}
+
+/** A puzzle battle: a fixed deck and a goal, and no computer player. */
+export interface TrailPuzzle {
+  goal: Goal;
+  /** 8 different cards; a card rule's cards are all in the opening hand. */
+  deck: readonly CardId[];
+  /** Shown on the start card of a gentler try (after two tries that missed). */
+  hint: Words;
+}
+
+/** What the harder version changes (shown once the battle is won). */
+export interface HardVersion {
+  /** The computer's level instead. */
+  level?: number;
+  /** The enemy King's health instead (null: a full King). */
+  enemyKingHp?: number | null;
+  /** A puzzle's extra rule (keep your towers, fewer cards). */
+  rules?: GoalRules;
+}
+
+export interface TrailBattle {
+  /** Stored in the save: never change one. */
+  id: string;
+  /** 0 to 5: which part of the trail. */
+  chapter: number;
+  /** The arena look it is played in (meta/arenas.ts ids). */
+  arena: string;
+  twist: Twist;
+  name: Words;
+  /** One short line: the twist, said plainly. */
+  blurb: Words;
+  /** The computer player (every battle but a puzzle). */
+  foe?: TrailFoe;
+  puzzle?: TrailPuzzle;
+  /** Sparks fill this many times as fast (Triple 3, Mega 7). */
+  elixirRate?: number;
+  /** A Mirror Match: you play the computer's deck too. */
+  mirror?: boolean;
+  /** Enemy troops that march out at set times (troops only). */
+  waves?: readonly ChallengeWave[];
+  /** The enemy King starts with this much health. */
+  enemyKingHp?: number;
+  extras: readonly ExtraGoal[];
+  hard: HardVersion;
+  /** Gold the first time it is won. */
+  gold: number;
+  /** A Gatekeeper's battle: the part's last. */
+  gate?: GatekeeperId;
+}
+
+export type GatekeeperId = "gk1" | "gk2" | "gk3" | "gk4" | "gk5" | "gk6";
+
+/** A look for your towers (meta/wardrobe.ts), given the first time the Gatekeeper is beaten. */
+export interface GateLook {
+  slot: "trim" | "banner" | "outfit";
+  id: string;
+}
+
+/**
+ * A Gatekeeper: one person (or creature) per edition. Classic's come from
+ * the Classic world; the Golden Age's are invented people with ordinary
+ * work titles (no real or historical person, no ruler's or religious
+ * title). Each pair is [Classic, Golden Age], shown with tr().
+ */
+export interface Gatekeeper {
+  id: GatekeeperId;
+  chapter: number;
+  name: Words;
+  /** Their work, as a title. */
+  title: Words;
+  /** What they say before the battle. */
+  line: Words;
+  /** The look they give the first time they are beaten. */
+  look: GateLook;
+}
+
+export const GATEKEEPERS: readonly Gatekeeper[] = [
+  {
+    id: "gk1",
+    chapter: 0,
+    // Golden Age: Sami, a date-palm farmer.
+    name: ["Hazel", "سامي"],
+    title: ["the Meadow Warden", "مزارع النخيل"],
+    line: ["My garden troops never give up!", "حرّاس النخيل لا يتعبون أبدًا!"],
+    look: { slot: "outfit", id: "olive" },
+  },
+  {
+    id: "gk2",
+    chapter: 1,
+    // Golden Age: Reem, a caravan leader.
+    name: ["Flint", "ريم"],
+    title: ["the Fossil Finder", "قائدة القافلة"],
+    line: ["Fast riders, strong walls. Ready?", "القافلة سريعة ولا تتوقف. هل أنت مستعد؟"],
+    look: { slot: "trim", id: "bronze" },
+  },
+  {
+    id: "gk3",
+    chapter: 2,
+    // Golden Age: Jad, a coppersmith.
+    name: ["Cobb", "جاد"],
+    title: ["the Forge Master", "النحّاس"],
+    line: ["Hammer and fire! Let us begin.", "المطرقة جاهزة والنار مشتعلة. لنبدأ!"],
+    look: { slot: "trim", id: "silver" },
+  },
+  {
+    id: "gk4",
+    chapter: 3,
+    // Golden Age: Yasmin, a master dyer.
+    name: ["Wren", "ياسمين"],
+    title: ["the Tinker", "الصبّاغة"],
+    line: ["I build, I fly, I fix. Watch!", "ألواني كثيرة، وخططي أكثر!"],
+    look: { slot: "outfit", id: "violet" },
+  },
+  {
+    id: "gk5",
+    chapter: 4,
+    // Golden Age: Rami, a falconer.
+    name: ["Juniper", "رامي"],
+    title: ["the Ranger", "الصقّار"],
+    line: ["My birds see everything from above!", "صقوري ترى كل شيء من فوق!"],
+    look: { slot: "trim", id: "jade" },
+  },
+  {
+    id: "gk6",
+    chapter: 5,
+    // Golden Age: Dalia, a lantern maker.
+    name: ["Lumen", "داليا"],
+    title: ["the Lantern Owl", "صانعة الفوانيس"],
+    line: ["My lanterns light the way. Come!", "فوانيسي تضيء الطريق. تعال!"],
+    look: { slot: "banner", id: "kite" },
+  },
+];
+
+export function gatekeeperById(id: GatekeeperId): Gatekeeper {
+  const g = GATEKEEPERS.find((k) => k.id === id);
+  if (!g) throw new Error(`no gatekeeper ${id}`);
+  return g;
+}
+
+const L = 3.5; // the left bridge's x
+const R = 14.5; // the right bridge's x
+
+const TOWERS: ExtraGoal = { kind: "towers" };
+const CROWNS: ExtraGoal = { kind: "crowns" };
+
+/** The six parts' arena looks: the first two battles in one, the rest in the next (the last part stays in one). */
+const LOOKS: readonly (readonly [string, string])[] = [
+  ["training-camp", "goblin-stadium"],
+  ["bone-pit", "barbarian-bowl"],
+  ["pekka-playhouse", "spell-valley"],
+  ["builders-workshop", "royal-arena"],
+  ["frozen-peak", "jungle-arena"],
+  ["legendary-peak", "legendary-peak"],
+];
+
+/** A battle's gold the first time: a little more in each part; a Gatekeeper pays more. */
+export function battleGold(chapter: number, gate: boolean): number {
+  return gate ? 80 + 10 * chapter : 30 + 5 * chapter;
+}
+
+/** Gold the first time a battle's harder version is won. */
+export const HARD_GOLD = 25;
+
+type Draft = Omit<TrailBattle, "chapter" | "arena" | "gold">;
+
+function part(chapter: number, battles: readonly Draft[]): TrailBattle[] {
+  return battles.map((b, i) => ({
+    ...b,
+    chapter,
+    arena: LOOKS[chapter][i < 2 ? 0 : 1],
+    gold: battleGold(chapter, b.gate !== undefined),
+  }));
+}
+
+export const TRAIL: readonly TrailBattle[] = [
+  // ---- Part 1: the basics. Put troops down, sweep little ones with a spell,
+  // push with a big troop, hold when more come.
+  ...part(0, [
+    {
+      id: "adv-first-steps",
+      twist: "king",
+      name: ["First Steps", "الخطوات الأولى"],
+      blurb: ["Their King tower starts weak.", "برج ملكهم يبدأ ضعيفًا."],
+      foe: { deck: ["knight", "archers", "giant", "musketeer", "arrows", "fireball", "mini-pekka", "skeletons"], level: 0.95 },
+      enemyKingHp: 2000,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.7, enemyKingHp: null },
+    },
+    {
+      id: "adv-little-ones",
+      twist: "deck",
+      name: ["Little Ones", "الصغار"],
+      blurb: ["Lots of little troops. Spells sweep them!", "جنود صغار كثيرون. التعاويذ تكنسهم!"],
+      foe: { deck: ["skeletons", "bats", "minions", "skeleton-army", "archers", "knight", "arrows", "zap"], level: 0.35 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.1 },
+    },
+    {
+      id: "adv-big-push",
+      twist: "puzzle",
+      name: ["The Big Push", "الهجوم الكبير"],
+      blurb: ["Big troop in front, helpers behind!", "جندي كبير في المقدمة، والمساعدون خلفه!"],
+      puzzle: {
+        goal: { aim: { kind: "tower", lane: "any" } },
+        deck: ["giant", "archers", "musketeer", "knight", "fireball", "arrows", "mini-pekka", "valkyrie"],
+        hint: ["Giant at the left bridge. Musketeer right behind.", "فيل الحرب عند الجسر الأيسر. والإنكشاري خلفه."],
+      },
+      waves: [{ at: 14, cardId: "knight", x: L, y: 9 }],
+      extras: [TOWERS, { kind: "cards", max: 5 }],
+      hard: { rules: { maxPlays: 6, keepTowers: true } },
+    },
+    {
+      id: "adv-help-coming",
+      twist: "waves",
+      name: ["Help Is Coming", "المدد قادم"],
+      blurb: ["More of their troops join on the way.", "جنود آخرون ينضمون إليهم في الطريق."],
+      foe: { deck: ["knight", "archers", "giant", "musketeer", "arrows", "fireball", "valkyrie", "skeletons"], level: 0.3 },
+      waves: [
+        { at: 40, cardId: "knight", x: L, y: 11 },
+        { at: 80, cardId: "archers", x: R, y: 12 },
+        { at: 120, cardId: "giant", x: L, y: 10 },
+      ],
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.1 },
+    },
+    {
+      id: "adv-gate-1",
+      twist: "gate",
+      gate: "gk1",
+      name: ["Hazel's Gate", "بوابة سامي"],
+      blurb: ["Beat the Gatekeeper to go on!", "اهزم حارس البوابة لتكمل الطريق!"],
+      foe: { deck: ["knight", "archers", "giant", "musketeer", "arrows", "fireball", "mini-pekka", "baby-dragon"], level: 0.75 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.4 },
+    },
+  ]),
+  // ---- Part 2: the rules can change. Faster Sparks, other towers, a puzzle
+  // that guards first, both sides with one deck.
+  ...part(1, [
+    {
+      id: "adv-triple",
+      twist: "mode",
+      name: ["Triple Sparks", "شرارات ثلاثية"],
+      blurb: ["Sparks fill three times as fast!", "الشرارات تمتلئ أسرع بثلاث مرات!"],
+      foe: { deck: ["giant", "musketeer", "knight", "archers", "valkyrie", "fireball", "zap", "skeletons"], level: 1.2 },
+      elixirRate: 3,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.6 },
+    },
+    {
+      id: "adv-cannon-towers",
+      twist: "towers",
+      name: ["Cannon Towers", "أبراج المدفعي"],
+      blurb: ["Their towers throw heavy shells.", "أبراجهم ترمي قذائف ثقيلة."],
+      foe: {
+        deck: ["knight", "archers", "giant", "musketeer", "valkyrie", "fireball", "zap", "cannon"],
+        level: 0.9,
+        towerTroop: "cannoneer",
+      },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.7 },
+    },
+    {
+      id: "adv-guard-strike",
+      twist: "puzzle",
+      name: ["Guard, Then Strike", "احرس ثم اهجم"],
+      blurb: ["Stop them, then knock down a tower.", "أوقفهم، ثم أسقط برجًا."],
+      puzzle: {
+        goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true } },
+        deck: ["mini-pekka", "knight", "archers", "giant", "musketeer", "fireball", "arrows", "valkyrie"],
+        hint: ["Stop them on the left. Then push right.", "أوقفهم يسارًا. ثم اهجم يمينًا."],
+      },
+      waves: [
+        { at: 2, cardId: "knight", x: L, y: 12 },
+        { at: 4, cardId: "archers", x: L, y: 12.5 },
+        { at: 20, cardId: "knight", x: R, y: 9 },
+      ],
+      extras: [{ kind: "cards", max: 6 }],
+      hard: { rules: { maxPlays: 6 } },
+    },
+    {
+      id: "adv-mirror",
+      twist: "mirror",
+      name: ["Mirror Match", "مباراة المرآة"],
+      blurb: ["You both get the very same cards.", "لكما البطاقات نفسها تمامًا."],
+      foe: { deck: ["hog-rider", "valkyrie", "wizard", "archers", "knight", "zap", "fireball", "cannon"], level: 0.3 },
+      mirror: true,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.05 },
+    },
+    {
+      id: "adv-gate-2",
+      twist: "gate",
+      gate: "gk2",
+      name: ["Flint's Gate", "بوابة ريم"],
+      blurb: ["Beat the Gatekeeper to go on!", "اهزم حارسة البوابة لتكمل الطريق!"],
+      foe: { deck: ["hog-rider", "valkyrie", "knight", "archers", "cannon", "zap", "fireball", "skeletons"], level: 1 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.8 },
+    },
+  ]),
+  // ---- Part 3: read the other side. Flyers, other towers, a race, troops
+  // that call more troops.
+  ...part(2, [
+    {
+      id: "adv-sky-show",
+      twist: "deck",
+      name: ["Sky Show", "عرض السماء"],
+      blurb: ["Everything flies! Bring troops that shoot up.", "كل شيء يطير! أحضر جنودًا يرمون للأعلى."],
+      foe: { deck: ["bats", "minions", "baby-dragon", "gargoyles", "balloon", "musketeer", "arrows", "zap"], level: 0.8 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.7 },
+    },
+    {
+      id: "adv-dagger-towers",
+      twist: "towers",
+      name: ["Dagger Towers", "أبراج الخناجر"],
+      blurb: ["Their towers throw fast daggers.", "أبراجهم ترمي خناجر سريعة."],
+      foe: {
+        deck: ["knight", "musketeer", "giant", "valkyrie", "wizard", "fireball", "arrows", "skeletons"],
+        level: 1.4,
+        towerTroop: "duchess",
+      },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.2 },
+    },
+    {
+      id: "adv-race",
+      twist: "king",
+      name: ["Race to the King", "سباق إلى الملك"],
+      blurb: ["Their King is weak, but they are quick!", "ملكهم ضعيف، لكنهم سريعون!"],
+      foe: { deck: ["hog-rider", "knight", "archers", "musketeer", "valkyrie", "zap", "fireball", "skeletons"], level: 1.25 },
+      enemyKingHp: 1400,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.1, enemyKingHp: 2400 },
+    },
+    {
+      id: "adv-drums",
+      twist: "deck",
+      name: ["Witch Night", "ليلة الطبول"],
+      blurb: ["Witches keep calling little helpers!", "قارعات الطبول يستدعين المشاة دائمًا!"],
+      foe: { deck: ["witch", "tombstone", "skeletons", "skeleton-army", "knight", "archers", "fireball", "arrows"], level: 0.8 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.45 },
+    },
+    {
+      id: "adv-gate-3",
+      twist: "gate",
+      gate: "gk3",
+      name: ["Cobb's Gate", "بوابة جاد"],
+      blurb: ["Beat the Gatekeeper to go on!", "اهزم حارس البوابة لتكمل الطريق!"],
+      foe: { deck: ["mini-pekka", "valkyrie", "knight", "musketeer", "giant", "cannon", "fireball", "zap"], level: 1.2 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.2 },
+    },
+  ]),
+  // ---- Part 4: plans. Buildings, a card rule, riders, the King's volley.
+  ...part(3, [
+    {
+      id: "adv-builders",
+      twist: "deck",
+      name: ["Builders' Yard", "ساحة البنّائين"],
+      blurb: ["They build first, then wait behind.", "يبنون أولًا، ثم ينتظرون خلف المباني."],
+      foe: { deck: ["cannon", "tombstone", "elixir-collector", "archers", "musketeer", "wizard", "arrows", "knight"], level: 2 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.6 },
+    },
+    {
+      id: "adv-four-cards",
+      twist: "puzzle",
+      name: ["Four Cards, One Tower", "أربع بطاقات وبرج"],
+      blurb: ["Each card once. You pick the order!", "كل بطاقة مرة واحدة. أنت تختار الترتيب!"],
+      puzzle: {
+        goal: { aim: { kind: "tower", lane: "left" }, rules: { onlyCards: ["giant", "musketeer", "valkyrie", "fireball"], maxPlays: 4 } },
+        deck: ["giant", "musketeer", "valkyrie", "fireball", "knight", "archers", "arrows", "mini-pekka"],
+        hint: ["Valkyrie and Fireball first. Giant goes last.", "السيّافة وقذيفة النفط أولًا. وفيل الحرب أخيرًا."],
+      },
+      waves: [
+        { at: 10, cardId: "skeletons", x: L, y: 9 },
+        { at: 16, cardId: "archers", x: L, y: 8 },
+      ],
+      extras: [TOWERS],
+      hard: { rules: { keepTowers: true } },
+    },
+    {
+      id: "adv-rider-rush",
+      twist: "waves",
+      name: ["Rider Rush", "اندفاع راكبي الجمال"],
+      blurb: ["Riders charge in now and then!", "راكبو الجمال يهجمون بين حين وآخر!"],
+      foe: { deck: ["knight", "archers", "musketeer", "valkyrie", "giant", "fireball", "zap", "skeletons"], level: 1.1 },
+      waves: [
+        { at: 50, cardId: "hog-rider", x: L, y: 11 },
+        { at: 110, cardId: "hog-rider", x: R, y: 11 },
+      ],
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.7 },
+    },
+    {
+      id: "adv-salvo",
+      twist: "ability",
+      name: ["The King's Volley", "وابل الملك"],
+      blurb: ["Their King's volley hits your troops.", "وابل ملكهم يصيب جنودك."],
+      foe: {
+        deck: ["giant", "musketeer", "knight", "archers", "valkyrie", "baby-dragon", "fireball", "zap"],
+        level: 1.25,
+        ability: "salvo",
+      },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.05 },
+    },
+    {
+      id: "adv-gate-4",
+      twist: "gate",
+      gate: "gk4",
+      name: ["Wren's Gate", "بوابة ياسمين"],
+      blurb: ["Beat the Gatekeeper to go on!", "اهزم حارسة البوابة لتكمل الطريق!"],
+      foe: { deck: ["firecracker", "balloon", "cannon", "musketeer", "knight", "valkyrie", "arrows", "zap"], level: 0.85 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.6 },
+    },
+  ]),
+  // ---- Part 5: the big ones. Slowing troops, one deck for both, heavy
+  // troops, a swarm that keeps coming.
+  ...part(4, [
+    {
+      id: "adv-frost",
+      twist: "deck",
+      name: ["Frosty Ridge", "أرض الحسك"],
+      blurb: ["They slow your troops down.", "يبطئون حركة جنودك."],
+      foe: { deck: ["ice-wizard", "freeze", "giant", "musketeer", "valkyrie", "mini-pekka", "baby-dragon", "fireball"], level: 1.3 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 1.9 },
+    },
+    {
+      id: "adv-twin-armies",
+      twist: "mirror",
+      name: ["Twin Armies", "جيشان توأمان"],
+      blurb: ["You both get the very same cards.", "لكما البطاقات نفسها تمامًا."],
+      foe: { deck: ["giant", "witch", "musketeer", "mini-pekka", "skeletons", "arrows", "fireball", "valkyrie"], level: 1.55 },
+      mirror: true,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.3 },
+    },
+    {
+      id: "adv-heavy",
+      twist: "deck",
+      name: ["Big and Slow", "الكبار البطيئون"],
+      blurb: ["Huge troops walk in slowly. Swarm them!", "جنود ضخام يمشون ببطء. حاصرهم بالكثرة!"],
+      foe: { deck: ["pekka", "mega-knight", "giant", "royal-giant", "musketeer", "archers", "zap", "fireball"], level: 2.3 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 3.3 },
+    },
+    {
+      id: "adv-swarm",
+      twist: "waves",
+      name: ["Bone Storm", "عاصفة المشاة"],
+      blurb: ["Swarms march in again and again!", "الحشود تزحف مرة بعد مرة!"],
+      foe: { deck: ["knight", "archers", "musketeer", "giant", "valkyrie", "fireball", "arrows", "bats"], level: 1.85 },
+      waves: [
+        { at: 35, cardId: "skeleton-army", x: L, y: 11 },
+        { at: 75, cardId: "skeleton-army", x: R, y: 11 },
+        { at: 115, cardId: "skeleton-army", x: L, y: 11 },
+      ],
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.45 },
+    },
+    {
+      id: "adv-gate-5",
+      twist: "gate",
+      gate: "gk5",
+      name: ["Juniper's Gate", "بوابة رامي"],
+      blurb: ["Beat the Gatekeeper to go on!", "اهزم حارس البوابة لتكمل الطريق!"],
+      foe: { deck: ["minions", "gargoyles", "bats", "baby-dragon", "musketeer", "valkyrie", "zap", "fireball"], level: 2.75 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 3.4 },
+    },
+  ]),
+  // ---- Part 6: everything together.
+  ...part(5, [
+    {
+      id: "adv-spark-storm",
+      twist: "mode",
+      name: ["Spark Storm", "عاصفة الشرارات"],
+      blurb: ["Triple Sparks, and their best troops!", "شرارات ثلاثية، وأقوى جنودهم!"],
+      foe: { deck: ["giant", "wizard", "musketeer", "knight", "valkyrie", "baby-dragon", "fireball", "zap"], level: 2.2 },
+      elixirRate: 3,
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.9 },
+    },
+    {
+      id: "adv-to-the-king",
+      twist: "puzzle",
+      name: ["To the King", "نحو الملك"],
+      blurb: ["Their King is tired. Reach him!", "ملكهم متعب. صِل إليه!"],
+      puzzle: {
+        goal: { aim: { kind: "crowns", count: 3 }, rules: { maxPlays: 8 } },
+        deck: ["giant", "musketeer", "archers", "fireball", "knight", "valkyrie", "mini-pekka", "arrows"],
+        hint: ["Take a side tower first. Then go on!", "أسقط برجًا جانبيًا أولًا. ثم تابع!"],
+      },
+      waves: [{ at: 14, cardId: "minions", x: L, y: 9 }],
+      enemyKingHp: 1400,
+      extras: [TOWERS, { kind: "cards", max: 6 }],
+      hard: { rules: { maxPlays: 7 } },
+    },
+    {
+      id: "adv-mending",
+      twist: "ability",
+      name: ["The Mending King", "الملك المرمّم"],
+      blurb: ["Their King mends their towers.", "ملكهم يرمّم أبراجهم."],
+      foe: {
+        deck: ["giant", "musketeer", "knight", "archers", "valkyrie", "wizard", "fireball", "arrows"],
+        level: 2.2,
+        ability: "restore",
+        towerTroop: "cannoneer",
+      },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 3.2 },
+    },
+    {
+      id: "adv-last-march",
+      twist: "waves",
+      name: ["The Last March", "المسيرة الأخيرة"],
+      blurb: ["Every lane gets busy. Keep your head!", "كل المسارات مزدحمة. حافظ على هدوئك!"],
+      foe: { deck: ["prince", "musketeer", "knight", "archers", "valkyrie", "baby-dragon", "fireball", "zap"], level: 1.5 },
+      waves: [
+        { at: 60, cardId: "giant", x: L, y: 10 },
+        { at: 120, cardId: "archers", x: R, y: 12 },
+      ],
+      extras: [TOWERS, CROWNS],
+      hard: { level: 2.1 },
+    },
+    {
+      id: "adv-gate-6",
+      twist: "gate",
+      gate: "gk6",
+      name: ["Lumen's Gate", "بوابة داليا"],
+      blurb: ["The last Gatekeeper. You can do it!", "آخر حارسة للبوابة. تستطيع ذلك!"],
+      foe: { deck: ["wizard", "firecracker", "electro-wizard", "baby-dragon", "giant", "musketeer", "fireball", "zap"], level: 2.6 },
+      extras: [TOWERS, CROWNS],
+      hard: { level: 3.4 },
+    },
+  ]),
+];
+
+export function trailBattle(id: string): TrailBattle | undefined {
+  return TRAIL.find((b) => b.id === id);
+}
+
+/** The battles of one part, in trail order. */
+export function trailPart(chapter: number): TrailBattle[] {
+  return TRAIL.filter((b) => b.chapter === chapter);
+}
+
+export const TRAIL_PARTS = 6;
+
+/**
+ * A typical child's deck in each part (the balance tests' player): the
+ * starter deck, then cards a child has usually found by the arena where
+ * that part's Gatekeeper stands. A battle is played with the child's own
+ * deck; card levels never count on the trail (both sides play level 1).
+ */
+export const TYPICAL_DECKS: readonly (readonly CardId[])[] = [
+  ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"],
+  ["knight", "archers", "giant", "fireball", "musketeer", "valkyrie", "baby-dragon", "zap"],
+  ["knight", "archers", "hog-rider", "fireball", "musketeer", "valkyrie", "wizard", "zap"],
+  ["prince", "archers", "giant", "fireball", "wizard", "valkyrie", "minions", "zap"],
+  ["balloon", "knight", "musketeer", "fireball", "valkyrie", "baby-dragon", "skeleton-army", "zap"],
+  ["giant", "witch", "musketeer", "mini-pekka", "valkyrie", "electro-wizard", "fireball", "zap"],
+];
+
+/**
+ * How well a typical child plays in each part (the balance tests' player,
+ * the bot on the child's side): a little better with every part, from the
+ * Friendly tier to a little past Steady.
+ */
+export const TYPICAL_SKILL: readonly number[] = [1, 1.25, 1.5, 1.75, 2, 2.25];
