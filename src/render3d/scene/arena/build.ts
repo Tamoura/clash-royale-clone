@@ -29,6 +29,7 @@ import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
+import { buildGoldenLandmark } from "./landmarks";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
@@ -569,6 +570,7 @@ export function buildArena(b: Battle3D): void {
   if (tufts) b.arenaGroup.add(tufts);
   const lights: LightSpot[] = [];
   const seats = decorate(b, lights, surround);
+  if (arabic) placeLandmark(b, surround, lights);
 
   // The stadium backdrop behind the enemy king, with its own crowd stand
   // (seated first, so cheering can skip the off-screen side stands).
@@ -714,6 +716,23 @@ export function joinSculpt(into: THREE.Object3D | undefined, part: THREE.Mesh): 
   part.geometry.dispose();
   host.geometry = merged;
   return true;
+}
+
+/**
+ * The look's landmark (S06, landmarks.ts): an island in the middle of the
+ * canal. It lives in the surround, which turns for the online guest; its lit
+ * mesh rides in the galleries' draw (S10), its lamps (if any) are one glow
+ * draw, and their halos turn with it.
+ */
+function placeLandmark(b: Battle3D, surround: THREE.Group, lights: LightSpot[]): void {
+  const mark = buildGoldenLandmark(LOOK, (c) => b.glow(c));
+  if (!mark) return;
+  const galleries = surround.getObjectByName("golden-galleries");
+  if (joinSculpt(galleries, mark.solid)) galleries!.userData.landmark = mark.id;
+  else surround.add(mark.solid);
+  if (mark.glow) surround.add(mark.glow);
+  surround.userData.landmark = mark.id;
+  for (const l of mark.lamps) lights.push({ ...l, radius: 1.2, backdrop: true });
 }
 
 /** The arena art handles for this scene (tests and debugging). */
