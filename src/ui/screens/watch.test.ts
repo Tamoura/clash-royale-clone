@@ -72,6 +72,7 @@ function ctx(hasLegacy = false): AppCtx {
     watchTape: vi.fn(),
     watchClip: vi.fn(),
     startReplay: vi.fn(),
+    closeDeckPicker: vi.fn(),
   } as unknown as AppCtx;
 }
 
@@ -145,6 +146,7 @@ describe("the Watch screen", () => {
     expect(legacy.textContent).toContain(uiTr("Last trophy battle", "آخر معركة كؤوس"));
     (legacy.querySelector("button") as FakeElement).click();
     expect(calls(c.startReplay)).toHaveLength(1);
+    expect(calls(c.closeDeckPicker)).toHaveLength(1);
     w = await load([{ id: 1, tape: tape() }]);
     c = ctx(true);
     w.openWatch(c);

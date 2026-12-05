@@ -56,10 +56,10 @@ export function badgeName(crest: number): readonly [string, string] {
   return (PLAYER_CRESTS[crest] ?? PLAYER_CRESTS[0]).name;
 }
 
-/** "Kite's turn!": the badge's name after دور, so nothing agrees with it. */
+/** "Kite's turn!": in Arabic the badge's name after a colon, so nothing agrees with it. */
 export function turnTitle(crest: number): [string, string] {
   const [en, ar] = badgeName(crest);
-  return [`${en}'s turn!`, `دور ${ar}!`];
+  return [`${en}'s turn!`, `الدور الآن: ${ar}!`];
 }
 
 /** One good moment, kindly: [English, Arabic]. Card names come after a colon. */

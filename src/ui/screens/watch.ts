@@ -137,7 +137,15 @@ function legacyRow(ctx: AppCtx): HTMLElement {
   const info = el("div", "challenge-info");
   info.appendChild(el("div", "challenge-name", tr("Last trophy battle", "آخر معركة كؤوس")));
   row.appendChild(info);
-  const play = button({ variant: "cta", icon: "play", label: tr("Watch", "شاهد"), onClick: () => ctx.startReplay() });
+  const play = button({
+    variant: "cta",
+    icon: "play",
+    label: tr("Watch", "شاهد"),
+    onClick: () => {
+      ctx.closeDeckPicker();
+      ctx.startReplay();
+    },
+  });
   play.classList.add("challenge-play");
   row.appendChild(play);
   return row;

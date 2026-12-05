@@ -124,7 +124,8 @@ describe("Family turns", () => {
     // The guest picks Warm-up.
     tap(members()[2].querySelectorAll(".ui-seg__opt")[0]);
     tap(button(uiTr("Start the turns", "ابدأ الأدوار")));
-    expect(host.querySelector(".fam-turn__title")!.textContent).toBe(uiTr("Kite's turn!", "دور طائرة ورقية!".replace("طائرة ورقية", f.badgeName(0)[1])));
+    expect(host.querySelector(".fam-turn__title")!.textContent).toBe(uiTr(...f.turnTitle(0)));
+    expect(f.turnTitle(0)).toEqual(["Kite's turn!", `الدور الآن: ${f.badgeName(0)[1]}!`]);
     tap(button(uiTr("Play", "العب")));
     const [plan] = calls(c.startFamilyTurn)[0] as [{ tier: string; kind: string; modeId: string; setup: { decks: CardId[][] } }];
     expect(plan.tier).toBe("rookie");
