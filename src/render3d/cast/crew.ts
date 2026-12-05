@@ -13,6 +13,7 @@ import type { Side } from "../../game/arena";
 import { animateKitTroop, leanQuaternion, VIEW_DIR } from "./animate";
 import { disposeKitTroop, hasKitTroop, makeKitCrew, type KitUnit } from "./index";
 import type { CrewOutfit } from "./outfits";
+import { poseCrew, type CrewPose, type PoseState } from "./poses";
 import type { Edition } from "./types";
 
 export type CrewKind = "tower-princess" | "tower-king" | "cannoneer" | "duchess";
@@ -35,6 +36,9 @@ export interface CrewUnit {
   /** The animated cast unit inside (for tests and the integrator). */
   unit: KitUnit;
   lean: THREE.Group;
+  /** The celebration pose it shows (S16, poses.ts), and the one wanted now (null: back to its idle). */
+  pose: PoseState;
+  want: CrewPose | null;
 }
 
 const Q = new THREE.Quaternion();
@@ -58,11 +62,27 @@ export const towerCrewProvider = {
     const group = new THREE.Group();
     group.name = "castCrew";
     group.add(lean);
-    return { group, height: unit.height * CREW_SCALE, unit, lean };
+    return { group, height: unit.height * CREW_SCALE, unit, lean, pose: { pose: null, t: 0, blend: 0 }, want: null };
+  },
+
+  /** The celebration (S16): cheer, shrug or wave from the next frame on; null settles back to the idle. */
+  pose(crew: CrewUnit, pose: CrewPose | null): void {
+    if (pose === crew.want) return;
+    crew.want = pose;
+    if (pose) poseCrew(crew.unit, crew.pose, pose);
   },
 
   animate(crew: CrewUnit, s: CrewState, dt: number): void {
     const u = crew.unit;
+    // A celebration pose drives the bones while it shows (and while it settles back).
+    if (crew.want !== null || crew.pose.blend > 0) {
+      if (poseCrew(u, crew.pose, crew.want, dt)) {
+        crew.group.updateWorldMatrix(true, false);
+        crew.group.getWorldQuaternion(Q);
+        leanQuaternion(VIEW_DIR.x, VIEW_DIR.z, E.setFromQuaternion(Q, "YXZ").y, crew.lean.quaternion);
+        return;
+      }
+    }
     animateKitTroop(
       u,
       { moving: false, attacking: s.attacking && !s.asleep, cooldown: s.cooldown, hitSpeed: s.hitSpeed, rate: s.asleep ? 0.35 : 1, frozen: s.frozen },

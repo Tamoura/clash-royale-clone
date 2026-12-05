@@ -597,26 +597,38 @@
   box-shadow: inset 0 0 0 2px var(--danger), var(--elev-1);
 }
 
-/* ══ Result screen ══ */
+/* ══ Result screen ══
+   S16: the card slides up from the foot of the screen and leaves the top
+   of the arena in view (the fallen King, the confetti, the scoreboard): it
+   stops --res-top-room under the top, and the scrim fades in below that.
+   Short phones keep a little less room, so the card stays roomy. */
 #overlay.v2 {
+  --res-top-room: clamp(140px, 30vh, 300px);
   z-index: calc(var(--z-hud) + 2);
-  padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
+  justify-content: flex-end;
+  padding: var(--res-top-room) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
   box-sizing: border-box;
   gap: 0;
-  background: var(--scrim);
+  --res-scrim: linear-gradient(to bottom, transparent 0, transparent calc(var(--res-top-room) - 56px), var(--scrim) calc(var(--res-top-room) + 48px));
+  background: var(--res-scrim);
   font-family: var(--cr-font);
   color: var(--on-surface);
 }
+@media (max-height: 719.98px) {
+  #overlay.v2 {
+    --res-top-room: clamp(120px, 22vh, 160px);
+  }
+}
 #overlay.v2.show[data-kind="win"] {
   background:
-    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(250, 204, 21, 0.32) 0%, transparent 70%),
-    var(--scrim);
+    radial-gradient(ellipse 80% 40% at 50% 72%, rgba(250, 204, 21, 0.3) 0%, transparent 70%),
+    var(--res-scrim);
 }
 /* After a loss: a warm, soft glow (never an alarm red). */
 #overlay.v2.show[data-kind="loss"] {
   background:
-    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(255, 170, 110, 0.22) 0%, transparent 70%),
-    var(--scrim);
+    radial-gradient(ellipse 80% 40% at 50% 72%, rgba(255, 170, 110, 0.2) 0%, transparent 70%),
+    var(--res-scrim);
 }
 #overlay.v2 .res-panel {
   position: relative;
@@ -634,10 +646,11 @@
   border-radius: var(--r-lg);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 2px var(--surface-3), var(--elev-3);
-  animation: resPanelIn var(--dur-slow) var(--ease-pop) both;
+  animation: resPanelUp 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
-@keyframes resPanelIn {
-  from { opacity: 0; transform: translateY(24px) scale(0.92); }
+/* The card slides up from below the screen's edge (S16). */
+@keyframes resPanelUp {
+  from { opacity: 0.6; transform: translateY(calc(100% + 32px)); }
   to   { opacity: 1; transform: none; }
 }
 

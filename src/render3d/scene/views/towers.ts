@@ -57,7 +57,7 @@ import {
 import { ARABIC } from "../../theme";
 import type { Battle3D } from "../../scene3d";
 import type { Side } from "../../../game/arena";
-import { LOOK, SPAWN_POP_TIME, arabic, targetOf, toWorld, viewSide, type DyingView, type EntityView } from "../common";
+import { LOOK, SPAWN_POP_TIME, arabic, disposeDeep, targetOf, toWorld, viewSide, type DyingView, type EntityView } from "../common";
 import { craftKeep, craftRuin, keepUniformsOf, type KeepBuild, type KeepChunk, type KeepUniforms } from "./towerCraft";
 import {
   PLATE_CLEAR_PX,
@@ -77,6 +77,8 @@ import {
   type TowerTrim,
 } from "./towerStyles";
 import type { CrewOutfit } from "../../cast/outfits";
+import type { CrewPose } from "../../cast/poses";
+import { crewMoment, type MomentCrew } from "../celebrate";
 import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
@@ -195,6 +197,8 @@ export interface TowerCrewProvider {
   make(kind: TowerCrewKind, side: Side, edition: TowerEdition, outfit?: CrewOutfit): TowerCrewUnit | null;
   animate(unit: TowerCrewUnit, s: TowerCrewState, dt: number): void;
   dispose(unit: TowerCrewUnit): void;
+  /** The celebration on the field (S16): a pose from the next animate on, or null to settle back. */
+  pose?(unit: TowerCrewUnit, pose: CrewPose | null): void;
 }
 
 let crewProvider: TowerCrewProvider | null = null;
@@ -229,6 +233,81 @@ export function crewKindOf(e: Pick<Entity, "kind" | "towerTroop">): TowerCrewKin
   if (e.towerTroop === "duchess") return "duchess";
   return "tower-princess";
 }
+
+/**
+ * A hand-built crew's celebration (the cast's poses are in cast/poses.ts):
+ * both arms up for the cheer, both out low for the shrug, the free arm
+ * swinging overhead for the wave. Its arms hang from the shoulders, so a
+ * turn about z swings them out to the side.
+ */
+function poseFallback(rig: TroopRig, pose: CrewPose, time: number): void {
+  const out = (arm: THREE.Group | null | undefined, sign: number, angle: number): void => {
+    if (!arm) return;
+    arm.rotation.x = 0;
+    arm.rotation.z = sign * angle;
+  };
+  if (pose === "cheer") {
+    const pump = 2.5 + 0.25 * Math.sin(time * 13);
+    out(rig.arm, 1, pump);
+    out(rig.offArm, -1, pump);
+  } else if (pose === "shrug") {
+    out(rig.arm, 1, 0.9);
+    out(rig.offArm, -1, 0.9);
+  } else {
+    out(rig.offArm, -1, 2.5 + 0.35 * Math.sin(time * 9));
+  }
+}
+
+/**
+ * A crew figure for the moment on the field (S16): your King climbing onto
+ * his fallen tower's rubble after a loss. The same crew his tower had (the
+ * cast's, in your wardrobe outfit, or the hand-built one), sized for the
+ * open board (no tower scale over it).
+ */
+export function momentCrew(kind: "tower-king", team: Side = "player"): MomentCrew | null {
+  const e = { kind: kind === "tower-king" ? "king-tower" : "princess-tower" } as Entity;
+  const crew = buildCrew(e, team, looksFor(team).outfit);
+  if (crew.kind === "provider") {
+    const { unit, provider } = crew;
+    unit.group.traverse((o) => (o.castShadow = false));
+    let posed: CrewPose | null = null;
+    return {
+      group: unit.group,
+      pose: (p) => {
+        posed = p;
+        provider.pose?.(unit, p);
+      },
+      animate: (dt) => provider.animate(unit, { attacking: false, cooldown: 1, hitSpeed: 1, asleep: false, frozen: false }, dt),
+      dispose: () => {
+        if (posed) provider.pose?.(unit, null);
+        provider.dispose(unit);
+        disposeDeep(unit.group);
+      },
+    };
+  }
+  const rig = crew.rig;
+  rig.group.scale.multiplyScalar(TOWER_SCALE);
+  let posed: CrewPose | null = null;
+  let time = 0;
+  return {
+    group: rig.group,
+    pose: (p) => {
+      posed = p;
+    },
+    animate: (dt) => {
+      time += dt;
+      animateTroop(rig, { moving: false, swing: 0, time, phase: 0 });
+      if (posed) poseFallback(rig, posed, time);
+    },
+    dispose: () => {
+      rig.group.removeFromParent();
+      disposeDeep(rig.group);
+    },
+  };
+}
+
+/** How far the King steps toward you for the moment on the field (local units: out from under his canopy). */
+export const KING_STEP_OUT = 0.5;
 
 /** Hand-built crew scale: about 0.75 of a field archer, inside the parapet. */
 const FALLBACK_CREW_SCALE = { king: 0.85, crew: 0.8 };
@@ -811,13 +890,29 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
       mount.rotation.y = rig.king ? (rig.camSide > 0 ? 0 : Math.PI) : e.side === "player" ? Math.PI : 0;
     }
     mount.rotation.x = kingSlumpTilt(rig.slump, rig.camSide, rig.crew.kind === "provider");
+    // The moment on the field before the results card (S16, celebrate.ts):
+    // the crew turns to you and cheers, shrugs or waves, hopping when it cheers.
+    const moment = crewMoment(b, e);
+    if (moment?.faceCamera) mount.rotation.y = rig.camSide > 0 ? 0 : Math.PI;
+    mount.position.y = rig.keep.crew.y + (moment?.hop ?? 0) / TOWER_SCALE;
+    // The King steps out from under his canopy to the front of his dais, where you see him.
+    mount.position.z = rig.keep.crew.z + (moment && rig.king ? rig.camSide * KING_STEP_OUT : 0);
+    mount.scale.setScalar(moment?.grow ?? 1);
     if (rig.crew.kind === "fallback") {
-      const swing = attackSwing(e, target !== undefined);
+      const swing = moment ? 0 : attackSwing(e, target !== undefined);
       animateTroop(rig.crew.rig, { moving: false, swing, time: b.syncState.time, phase: e.id * 1.7 });
+      if (moment) poseFallback(rig.crew.rig, moment.pose, b.syncState.time);
     } else {
+      rig.crew.provider.pose?.(rig.crew.unit, moment?.pose ?? null);
       rig.crew.provider.animate(
         rig.crew.unit,
-        { attacking: target !== undefined && !asleep, cooldown: e.cooldown, hitSpeed: e.hitSpeed, asleep, frozen: isFrozen(b, e) },
+        {
+          attacking: target !== undefined && !asleep && !moment,
+          cooldown: e.cooldown,
+          hitSpeed: e.hitSpeed,
+          asleep,
+          frozen: isFrozen(b, e) && !moment,
+        },
         dt,
       );
     }

@@ -133,10 +133,28 @@ export class ResultScreen {
     this.root.replaceChildren();
   }
 
-  show(d: ResultData, act: ResultActions): void {
+  show(d: ResultData, act0: ResultActions, opts: { guardMs?: number } = {}): void {
+    let act = act0;
     this.cancel();
     this.open = true;
     const calm = reducedMotion();
+    // The buttons answer from the first frame, unless the card came on a skip
+    // (hud.ts): then the tap or key that skipped can never press one.
+    const readyAt = performance.now() + (opts.guardMs ?? 0);
+    const ready = (fn: () => void) => (): void => {
+      if (performance.now() >= readyAt) fn();
+    };
+    act = {
+      onOk: ready(() => act0.onOk()),
+      onAgain: ready(() => act0.onAgain()),
+      onOpenGift: act0.onOpenGift ? (id) => ready(() => act0.onOpenGift?.(id))() : undefined,
+    };
+    // The results tune (S16): upbeat after a win, warm after a loss or a draw.
+    try {
+      existingSoundEngine()?.playResults(d.outcome === "win" ? "win" : d.outcome === "loss" ? "lose" : "draw");
+    } catch {
+      // the card without its tune
+    }
     const root = this.root;
     root.replaceChildren();
     root.dataset.kind = d.outcome;
@@ -308,7 +326,7 @@ export class ResultScreen {
       if (chestEl) chestEl.classList.add("in");
       return;
     }
-    let t = 280; // after the ribbon lands
+    let t = 440; // after the card has slid up (S16) and the ribbon lands
     if (celebrate === "three-crowns") {
       // Mine slam in one by one (the panel thumps), then the banner and a burst.
       const mine = fills.slice(0, Math.min(3, d.myCrowns));
