@@ -14,11 +14,11 @@
 /** English, then Arabic. */
 export type Words = readonly [en: string, ar: string];
 
-export const FREE: Words = ["Free: no ads and nothing to buy.", "مجانية: بلا إعلانات ولا شيء للشراء."];
+export const FREE: Words = ["The game is free: no ads and nothing to buy.", "اللعبة مجانية: بلا إعلانات ولا شيء للشراء."];
 
 export const OFFLINE: Words = [
-  "Works offline after the first visit. Friend games need the internet.",
-  "تعمل دون إنترنت بعد الزيارة الأولى. مباريات الأصدقاء تحتاج إلى الإنترنت.",
+  "The game works offline after the first visit. Friend games need the internet.",
+  "تعمل اللعبة دون إنترنت بعد الزيارة الأولى. مباريات الأصدقاء تحتاج إلى الإنترنت.",
 ];
 
 export const BACKUP: Words = [
@@ -29,13 +29,15 @@ export const BACKUP: Words = [
 /**
  * Friend games and the game server. The relay keeps a player's internet
  * address in memory for a short while (open connections, and how often a
- * home has tried to join) and the room while it is played; it writes no
- * address, name or game down. Friend games build the battle with no card
+ * home has tried to join) and the room while it is played; at its normal
+ * log level it writes no address, name or game down (its debug lines, off
+ * unless LOG_LEVEL=debug is set, carry addresses: the deploy guide says to
+ * turn that on only with the owner's own devices connected). Friend games build the battle with no card
  * levels (buildOnlineBattle), so every card is the same for both players.
  */
 export const SERVER: Words = [
-  "Friend games pass moves through our game server, which sees your internet address. It keeps that and the game in memory for a short time, never written down, and stores nothing about your child. Online games ignore card levels, so siblings play fair.",
-  "تمرّ حركات مباريات الأصدقاء عبر خادم لعبتنا، الذي يرى عنوان الإنترنت الخاص بكم. يحتفظ به وبالمباراة في الذاكرة لوقت قصير دون أن يدوّنهما، ولا يخزّن أي شيء عن طفلكم. تتجاهل المباريات عبر الإنترنت مستويات البطاقات، فيلعب الإخوة بإنصاف.",
+  "Friend games pass moves through our game server, which sees your internet address. It keeps that and the game in memory for a short time; in normal running it writes neither down, and it stores nothing about your child. Online games ignore card levels, so siblings play fair.",
+  "تمرّ حركات مباريات الأصدقاء عبر خادم لعبتنا، الذي يرى عنوان الإنترنت الخاص بكم. يحتفظ به وبالمباراة في الذاكرة لوقت قصير، ولا يدوّنهما في التشغيل المعتاد، ولا يخزّن أي شيء عن طفلكم. تتجاهل المباريات عبر الإنترنت مستويات البطاقات، فيتنافس الإخوة والأخوات بعدل.",
 ];
 
 export const FRIENDS_ONLY: Words = [
@@ -44,8 +46,8 @@ export const FRIENDS_ONLY: Words = [
 ];
 
 export const ON_TABLET: Words = [
-  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it.",
-  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه.",
+  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it. A save code holds the game and the name typed in it.",
+  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه. يحمل رمز الحفظ اللعبة والاسم المكتوب فيها.",
 ];
 
 /**
@@ -53,8 +55,8 @@ export const ON_TABLET: Words = [
  * shows 123, so only the Golden Age line names the Numbers choice.
  */
 export const ACCESS: Words = [
-  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, card tips on request.",
-  "لكل طفل: نص أكبر، وألوان فريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
+  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request.",
+  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
 ];
 
 /** The card's lines in order (the contact line, when there is one, comes last). */

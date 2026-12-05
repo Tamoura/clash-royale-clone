@@ -39,7 +39,7 @@ export function reportWords(): ReportWords {
         `${n} ${n === 1 ? "problem" : "problems"}, newest first. Kept on this device only.`,
         `عدد المشكلات: ${fmtNum(n)}، الأحدث أولًا. محفوظة على هذا الجهاز فقط.`,
       ),
-    players: (n) => tr(`Players on this tablet: ${n}`, `عدد اللاعبين في هذا الجهاز: ${fmtNum(n)}`),
+    players: (n) => tr(`Players on this tablet: ${n}`, `عدد اللاعبين على هذا الجهاز: ${fmtNum(n)}`),
   };
 }
 

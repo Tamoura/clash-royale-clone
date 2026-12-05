@@ -152,7 +152,7 @@ function breakRow(): HTMLElement {
       "gu-how-break",
     ),
   );
-  const on = tr("On the results screen, never in a battle.", "في شاشة النتيجة، لا أثناء المعركة.");
+  const on = tr("On the results screen, never in a battle.", "في شاشة النتيجة، وليس أثناء المعركة.");
   row.appendChild(
     segmented<BreakMinutes>({
       options: BREAK_CHOICES.map((m) =>
@@ -270,7 +270,7 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
     switchRow(
       "globe",
       tr("Friend games", "مباريات الأصدقاء"),
-      tr("Off hides Play a friend and opens no connection for it.", "عند الإيقاف يختفي «العب مع صديق» ولا يُفتح أي اتصال له."),
+      tr("Off hides Play a friend and opens no connection for it.", "عند الإيقاف يختفي «العب مع صديق» ولا تتصل اللعبة بخادم المباريات."),
       "online",
     ),
     switchRow(
