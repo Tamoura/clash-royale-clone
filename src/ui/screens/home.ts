@@ -13,7 +13,7 @@
  *   trail and 'battle-bottom'.
  *   On a phone it fits one screen with the quests in view.
  * - Trail (id "events"): the 'trail' slot (the Trophy Trail), Challenges,
- *   Party modes, Draft, Daily and the last-battle replay, then the 'events'
+ *   Party modes, Draft, Daily and Watch again (S43), then the 'events'
  *   slot (the Crown Pass, its one place).
  * - Me (id "profile"): identity, record, the Tower wardrobe, achievements
  *   and Settings.
@@ -595,18 +595,14 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
   grid.appendChild(daily);
-  const hasReplay = ctx.hasReplay();
+  // Watch again (S43): your last battles and the show-me clips, always open.
   grid.appendChild(
     eventTile(ctx, {
       key: "replay",
       icon: "tv",
-      title: tr("Last battle", "آخر معركة"),
-      sub: hasReplay ? tr("Watch your last trophy battle", "شاهد آخر معركة كؤوس") : tr("Play a trophy battle to record one", "العب معركة كؤوس لتسجيلها"),
-      disabled: !hasReplay,
-      onTap: () => {
-        ctx.closeDeckPicker();
-        ctx.startReplay();
-      },
+      title: tr("Watch again", "شاهد مجددًا"),
+      sub: tr("Your battles and show-me clips", "معاركك ومقاطع تشرح البطاقات"),
+      onTap: () => ctx.openWatch(),
     }),
   );
   cols.a.appendChild(grid);

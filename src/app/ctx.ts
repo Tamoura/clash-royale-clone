@@ -67,6 +67,14 @@ export interface AppCtx {
    * the gentlest bot (Warm-up), level cards, no trophies and no gift.
    */
   startWarmUp(): void;
+  /**
+   * Watch again (S43): watch kept battle `id` (meta/replays.ts) at normal
+   * or double speed; a battle that is gone or from other rules opens the
+   * Watch screen instead.
+   */
+  watchTape(id: number, speed?: 1 | 2): void;
+  /** Watch show-me clip `id` (src/content/clips.ts). */
+  watchClip(id: string): void;
 
   // ---- Screens
   openHome(): void;
@@ -77,6 +85,8 @@ export interface AppCtx {
   openDraft(): void;
   openStudio(): void;
   openLobby(opts?: LobbyOpts): void;
+  /** The Watch screen: your kept battles and the show-me clips (S43). */
+  openWatch(): void;
 
   // ---- Services
   scene: Battle3D;
@@ -101,7 +111,7 @@ export interface AppCtx {
   battleArenaId(): string;
   /** A random bot deck from the cards unlocked at the player's arena. */
   botDeck(): CardId[];
-  /** A saved ladder recording exists (the Events tab's "Last Battle"). */
+  /** The older single tape of the last trophy battle exists (the Watch screen lists it). */
   hasReplay(): boolean;
 
   // ---- Match wiring for start paths that live outside main.ts

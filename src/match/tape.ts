@@ -95,6 +95,8 @@ export interface Tape {
   kind: TapeKind;
   /** The Battle setup or party mode a ladder battle played ("classic" = normal). */
   mode?: string;
+  /** A party battle (match/party.ts): its party id ("triple", "mixed"…). */
+  party?: string;
   /** The computer opponent's archetype (ladder battles), for its name in today's words. */
   foe?: string;
   /** The arena look it was played in. */
