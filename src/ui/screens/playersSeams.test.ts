@@ -150,3 +150,35 @@ describe("a friend's deck link and Who is playing?", () => {
     expect(body).toContain("handleDeckLink(ctx);");
   });
 });
+
+describe("a battle left mid-way and Who is playing?", () => {
+  it("main.ts settles it for the player who left it before the launch Who is playing? may switch", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const main = readFileSync(decodeURIComponent(new URL("../../main.ts", import.meta.url).pathname), "utf8") as string;
+    const who = main.indexOf("if (EDITION_CHOSEN && whoIsPlayingDue())");
+    expect(who).toBeGreaterThan(0);
+    const branch = main.slice(who, who + 400);
+    // The settle starts at once (a returning player's left battle counts as a loss for them)...
+    expect(branch).toMatch(/const settled = tutorialDone\(\) \? settleLeftMatch\(\) : Promise\.resolve\(\);/);
+    // ...and the switch waits for it.
+    expect(branch).toMatch(/before: \(\) => settled/);
+  });
+
+  it("a switch waits for a settle that ends late: until then the player who left the battle is still playing", async () => {
+    const s = tablet(2);
+    let settle: () => void = () => {};
+    const late = new Promise<void>((res) => (settle = res));
+    const reload = vi.fn();
+    openWhoIsPlaying({ tr }, { store: s, session: testStore(), reload, launch: true, before: () => late });
+    q('.wp-player[data-player="p2"]')!.click();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(readRoster(s)!.active).toBe("p1");
+    expect(s.data["cr-clone-trophies"]).toBe("450");
+    expect(reload).not.toHaveBeenCalled();
+    settle();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readRoster(s)!.active).toBe("p2");
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
