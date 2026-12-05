@@ -206,7 +206,7 @@ describe("Next card on your trail (S32)", () => {
 
   it("a card the arena has not opened yet: the trophies that open it", async () => {
     const { tr, chests, gifts } = await boot("normal");
-    // Practice Meadow with its cards owned and a gift already made: the next card waits for an arena.
+    // Kite Workshop with its cards owned and a gift already made: the next card waits for an arena.
     const ctx = ctxWith(tr, DEFAULT_DECK.slice(), 0);
     localStorage.setItem(gifts.GIFTS_KEY, JSON.stringify({ ...gifts.freshGifts(), made: 1 }));
     const goal = gifts.trailGoal(gifts.loadGifts(), 0, ctx.meta.profile.owned)!;

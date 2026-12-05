@@ -188,7 +188,7 @@ describe("save C (a new player, 1 Dec): the first chest still brings a new card"
     const kv = await paste(SAVE_C.code);
     expect(convertOldSave(kv, DEC_3)).toEqual({ ran: true, gemsToGold: 0, gifts: 2 });
     const shelf = loadGifts(kv).shelf;
-    // Practice Meadow: every card owned, so it is the first card the next arena opens.
+    // Kite Workshop: every card owned, so it is the first card the next arena opens.
     expect(shelf[0].card).toBe("skeletons");
     expect(shelf[0].from).toBe("saved");
     expect(shelf[1].from).toBe("free");

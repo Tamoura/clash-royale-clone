@@ -4,7 +4,7 @@
  *
  * - Per look: the stone (ArenaLook.tower BrickVariant per team), the plinth,
  *   battlement and platform colours, and the look-id extras (snow caps,
- *   ember cracks, vines, neon strips, bone lintels) from a small switch
+ *   ember cracks, vines, neon strips) from a small switch
  *   table. Roofs and domes are never in here: they are always the live
  *   team colour (teamColors.ts), colour-blind palette included.
  * - Flair tiers from the trophy trail (setTowerFlair): gilded, then jeweled.
@@ -18,7 +18,7 @@ import type { ArenaLook, BrickVariant } from "../../arenaLooks";
 export type TowerEdition = "classic" | "golden";
 
 /** Look-specific dressing (art bible section 2, "Per look"). */
-export type TowerExtra = "snowCaps" | "emberCracks" | "vines" | "neonStrips" | "boneLintels";
+export type TowerExtra = "snowCaps" | "emberCracks" | "vines" | "neonStrips";
 
 /** The Classic looks (arenaLooks.ts LOOKS) and the Golden Age ones (ISLAMIC_LOOKS). */
 export const CLASSIC_LOOK_IDS = [
@@ -38,7 +38,6 @@ export const LOOK_EXTRAS: Readonly<Record<string, readonly TowerExtra[]>> = {
   jungle: ["vines"],
   ghouta: ["vines"],
   neon: ["neonStrips"],
-  bone: ["boneLintels"],
 };
 
 /** Gold for trim, finials and crests (both editions). */

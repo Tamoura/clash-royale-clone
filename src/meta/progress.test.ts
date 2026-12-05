@@ -82,7 +82,7 @@ describe("progress", () => {
   describe("trophy floors", () => {
     const lose = (trophies: number) => applyMatchResult(baseProfile({ trophies }), "enemy");
 
-    it("a Practice Meadow loss costs nothing: 50 stays 50", () => {
+    it("a Kite Workshop loss costs nothing: 50 stays 50", () => {
       const { profile, summary } = lose(50);
       expect(profile.trophies).toBe(50);
       expect(summary.trophiesDelta).toBe(0);

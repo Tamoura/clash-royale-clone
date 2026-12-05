@@ -96,7 +96,7 @@ describe("gifts: the card trail (no odds, no hidden counter)", () => {
     expect(nextTrailCard(a.state, 150, DECK)).not.toBe(a.gift.card);
   });
 
-  it("in Practice Meadow the first gift still brings a card: the first one the next arena opens", () => {
+  it("in Kite Workshop the first gift still brings a card: the first one the next arena opens", () => {
     const g = makeGift(freshGifts(), "small", "win", { trophies: 0, owned: DECK, deck: DECK }).gift;
     expect(g.card).toBe(ARENAS[1].unlocks[0]);
     // Later gifts there wait (the step stays full) until a card can be found.

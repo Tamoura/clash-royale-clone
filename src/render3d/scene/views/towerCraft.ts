@@ -1063,7 +1063,7 @@ function buildBase(c: Ctx): void {
 }
 
 /** Upper walls with quoins and slits (chunk "upper"). */
-function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], bone: boolean, litSlits: boolean): void {
+function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], litSlits: boolean): void {
   const { s, R, overhangY, hwAt, stone, stoneLt } = c;
   s.chunk = "upper";
   const TILE = R * 2.02;
@@ -1099,18 +1099,7 @@ function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], bone: boo
       s.box(0.11, 0.36, 0.05, litSlits ? LIT_SLIT : SLIT, sx, slitY, sz, ry, () => 1, litSlits ? { glow: 0.55 } : {});
       const [lx, lz] = at(off, hw + 0.03);
       s.box(0.34, 0.07, 0.1, stoneLt, lx, slitY - 0.27, lz, ry);
-      s.box(0.3, 0.06, 0.08, bone ? 0xece2c6 : stone, lx, slitY + 0.27, lz, ry);
-      if (bone) {
-        // Bone lintel: a long bleached bone with knuckled ends over the slit.
-        const [bx, bz] = at(off, hw + 0.06);
-        const shaft = new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8);
-        shaft.rotateZ(Math.PI / 2);
-        s.add(shaft, 0xf1e8d0, bx, slitY + 0.33, bz, ry, c.lit);
-        for (const e of [-1, 1]) {
-          const [kx, kz] = at(off + e * 0.18, hw + 0.06);
-          s.add(new THREE.SphereGeometry(0.055, 8, 6), 0xf1e8d0, kx, slitY + 0.33, kz, 0, c.lit);
-        }
-      }
+      s.box(0.3, 0.06, 0.08, stone, lx, slitY + 0.27, lz, ry);
     }
   }
 }
@@ -1432,7 +1421,6 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
   buildUpperWall(
     c,
     (face) => (king ? (face === camFace ? [-R * 0.55, R * 0.55] : [-R * 0.42, R * 0.42]) : face === camFace ? [] : [0]),
-    extras.has("boneLintels"),
     style.litWindows,
   );
 
@@ -1455,7 +1443,7 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
   for (const dx of [-dw / 4, 0, dw / 4]) s.box(0.018, dh + dw * 0.3, 0.075, WOOD_DK, dx, y0 + dh / 2 + dw * 0.12, gz + camSide * 0.022, 0, () => 1);
   for (const dy of [0.2, 0.78]) s.box(dw, 0.055, 0.085, IRON, 0, y0 + dh * dy, gz + camSide * 0.024, 0, () => 1);
   s.add(new THREE.SphereGeometry(0.04, 8, 6), GOLD, dw * 0.28, y0 + dh * 0.5, gz + camSide * 0.07, 0, () => 1);
-  s.box(0.14, 0.14, 0.1, extras.has("boneLintels") ? 0xf1e8d0 : stone, 0, y0 + dh + dw / 2 + 0.1, gz);
+  s.box(0.14, 0.14, 0.1, stone, 0, y0 + dh + dw / 2 + 0.1, gz);
   // Steps down to the paving.
   s.box(dw + 0.3, 0.1, 0.22, stoneLt, 0, 0.55, camSide * (hwAt(0.5) + 0.12));
   s.box(dw + 0.42, 0.1, 0.22, stone, 0, 0.45, camSide * (hwAt(0.4) + 0.26));
@@ -1805,7 +1793,6 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
   buildUpperWall(
     c,
     (face) => (king ? (face === camFace ? [-R * 0.55, R * 0.55] : [-R * 0.42, R * 0.42]) : face === camFace ? [] : [0]),
-    false,
     style.litWindows,
   );
 

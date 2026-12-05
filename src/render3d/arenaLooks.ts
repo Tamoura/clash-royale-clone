@@ -2,25 +2,37 @@
  * Trophy Trail arena looks: every arena on the ladder is its own world.
  * scene3d consumes one ArenaLook per battle — floor, sky, mid-band,
  * crossings, towers, props, lights — so climbing visibly changes the
- * stage you fight on. The Islamic edition climbs its own road of
- * Islamic worlds (ISLAMIC_LOOKS), from a sunny training court to a
- * moonlit medina.
+ * stage you fight on. The Classic edition climbs through our own
+ * kites-and-pebbles world (S06: LOOKS, in ARENA_TO_LOOK's order), from the
+ * kite workshop to the kite festival; the Golden Age climbs its own road
+ * (ISLAMIC_LOOKS), from a sunny training court to a moonlit medina.
+ *
+ * The Classic look ids (meadow, swamp, ...) are internal keys: the floor
+ * recipe, tower stone and team-blue tables are tuned and tested per id, so
+ * they kept their ids when S06 re-themed them; the comment over each look
+ * names the place it shows now.
  */
 
 export type BrickVariant =
   | "sand" | "pink" | "blue" | "grey" | "marble" | "dark" | "ice" | "moss" | "bone";
 
 export type ScatterStyle =
-  | "confetti" | "pebbles" | "grass" | "bones" | "embers" | "snow" | "crystals" | "none";
+  | "confetti" | "pebbles" | "grass" | "embers" | "snow" | "none";
 
 export type BridgeStyle = "gate" | "timber" | "stone" | "ice";
 
 export type TreeKind = "pine" | "topiary" | "dead" | "palm";
 
-/** The set piece dressed behind the enemy king (see scene/arena/kits.ts). */
+/**
+ * The set piece dressed behind the enemy king: the Classic places' own
+ * (scene/arena/classicKits.ts), and the Golden Age's and the two Golden
+ * looks borrow ("forge" for the copper citadel, "ice" for the Atlas peaks;
+ * scene/arena/kits.ts).
+ */
 export type BackdropKind =
-  | "castle" | "bone" | "ice" | "forge" | "mystic" | "jungle" | "neon"
-  | "minaret" | "oasis" | "dunes" | "alhambra";
+  | "kiteworks" | "lighthouse" | "windmills" | "lavender" | "marsh" | "treehouses"
+  | "kilns" | "penguins" | "marbles" | "sledging" | "festival"
+  | "ice" | "forge" | "minaret" | "oasis" | "dunes" | "alhambra";
 
 /** Ambient weather drifting over the board (see scene/arena/ambient.ts). */
 export type AmbientKind = "none" | "fireflies" | "snow" | "embers" | "leaves" | "sand" | "petals" | "stars";
@@ -29,7 +41,9 @@ export type AmbientKind = "none" | "fireflies" | "snow" | "embers" | "leaves" | 
 export type BandKind = "water" | "lava" | "ice" | "chasm" | "neon";
 
 export const BACKDROP_KINDS: readonly BackdropKind[] = [
-  "castle", "bone", "ice", "forge", "mystic", "jungle", "neon", "minaret", "oasis", "dunes", "alhambra",
+  "kiteworks", "lighthouse", "windmills", "lavender", "marsh", "treehouses",
+  "kilns", "penguins", "marbles", "sledging", "festival",
+  "ice", "forge", "minaret", "oasis", "dunes", "alhambra",
 ];
 export const AMBIENT_KINDS: readonly AmbientKind[] = [
   "none", "fireflies", "snow", "embers", "leaves", "sand", "petals", "stars",
@@ -73,7 +87,6 @@ export interface ArenaLook {
     grid: string;
     lane: string;
     laneEdge: string;
-    watermark: string | null;
     scatter: ScatterStyle;
   };
   band: {
@@ -165,6 +178,7 @@ export interface IslamicTiles {
 const WHITE_STREAK = "rgba(255,255,255,0.5)";
 
 export const LOOKS: Record<string, ArenaLook> = {
+  // Windmill Gate: farm meadows, timber bridges, a gate between two windmills.
   meadow: {
     id: "meadow",
     grade: { saturation: 1.16, contrast: 1.1, tint: [1.02, 1.0, 0.97], vignette: 0.3 },
@@ -172,14 +186,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 30, fogFar: 70,
     hemiSky: 0xcfe2ff, hemiGround: 0x5f8a4c, hemiIntensity: 0.95, sun: 0xffedc8, fill: 0xffe2b8,
     nightSky: 0x1a2450,
-    skyTop: 0x3d8fe0, skyHorizon: 0xc4e8ff, nightPools: false, backdrop: "castle", ambient: "leaves",
-    floor: { a: "#6ebb40", b: "#62ae39", grid: "rgba(60,110,40,0.3)", lane: "rgba(226,194,128,0.94)", laneEdge: "rgba(128,92,44,0.6)", watermark: null, scatter: "grass" },
+    skyTop: 0x3d8fe0, skyHorizon: 0xc4e8ff, nightPools: false, backdrop: "windmills", ambient: "leaves",
+    floor: { a: "#6ebb40", b: "#62ae39", grid: "rgba(60,110,40,0.3)", lane: "rgba(226,194,128,0.94)", laneEdge: "rgba(128,92,44,0.6)", scatter: "grass" },
     band: { fill: "#2f97d6", streak: WHITE_STREAK, glint: 0xcff7ff, glintOpacity: 0.72, foam: 0xe4fffa, foamOpacity: 0.6, bridge: "timber", kind: "water" },
     tower: { enemy: "sand", player: "sand", platformEnemy: 0xd4cec2, platformPlayer: 0xd4cec2, plinth: 0x9a9388, battlement: 0xa8a092 },
     fencePost: 0x6e4a28, fenceRail: 0x7d5a36, standWall: 0x9c8a6a, standRoofEnemy: 0xc62828, standRoofPlayer: 0x2c55b8, tentWall: 0xe8e3d8, cornerPost: 0xb3a890,
     neon: null, lanterns: null, torch: 0xffa726,
     tree: { kind: "pine", trunk: 0x6e4a28, leafA: 0x3f8f45, leafB: 0x4ba14f }, rock: 0x8e9aa5, flowers: true,
   },
+  // Firefly Marsh: a reedy marsh at dusk, a boardwalk and fishing huts on stilts.
   swamp: {
     id: "swamp",
     grade: { saturation: 1.05, contrast: 1.08, tint: [0.97, 1.03, 0.94], vignette: 0.4 },
@@ -187,29 +202,31 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 24, fogFar: 56,
     hemiSky: 0xb8d9a8, hemiGround: 0x2a3a1c, hemiIntensity: 0.95, sun: 0xe8f0c8, fill: 0xa8c890,
     nightSky: 0x0f1a12,
-    skyTop: 0x16301f, skyHorizon: 0x6f8f5a, nightPools: false, backdrop: "jungle", ambient: "fireflies",
-    floor: { a: "#6c8f3a", b: "#5f8034", grid: "rgba(40,60,20,0.35)", lane: "rgba(96,86,54,0.88)", laneEdge: "rgba(70,60,30,0.5)", watermark: null, scatter: "pebbles" },
+    skyTop: 0x16301f, skyHorizon: 0x6f8f5a, nightPools: false, backdrop: "marsh", ambient: "fireflies",
+    floor: { a: "#6c8f3a", b: "#5f8034", grid: "rgba(40,60,20,0.35)", lane: "rgba(96,86,54,0.88)", laneEdge: "rgba(70,60,30,0.5)", scatter: "pebbles" },
     band: { fill: "#2f5a3a", streak: "rgba(160,220,120,0.35)", glint: 0x9ef08a, glintOpacity: 0.5, foam: 0x8fe07a, foamOpacity: 0.3, bridge: "timber", kind: "water" },
     tower: { enemy: "moss", player: "moss", platformEnemy: 0x9aa27a, platformPlayer: 0x9aa27a, plinth: 0x6f7a55, battlement: 0x6f7a55 },
     fencePost: 0x3f2a16, fenceRail: 0x4a3018, standWall: 0x4a4a2a, standRoofEnemy: 0x7a1e14, standRoofPlayer: 0x1c3a6e, tentWall: 0x8a7a5a, cornerPost: 0x6a5a3a,
     neon: null, lanterns: [0x9dff5a, 0xfff176, 0x9dff5a], torch: 0x9dff5a,
     tree: { kind: "pine", trunk: 0x4a3a20, leafA: 0x2e6b32, leafB: 0x3a8a3c }, rock: 0x5a6a52, flowers: false,
   },
+  // Pebble Lighthouse: a shingle shore at dusk, the sea, a striped lighthouse on the cliffs.
   bone: {
     id: "bone",
-    grade: { saturation: 1.08, contrast: 1.06, tint: [1.02, 0.98, 1.03], vignette: 0.34 },
-    sky: 0x5a2d6e, apron: 0x8a6f4a, far: 0x4a2a5a, fieldSide: 0x9c8a5c, edging: 0x8f7a55, drift: 0xb8a878,
+    grade: { saturation: 1.08, contrast: 1.06, tint: [1.03, 0.99, 1.0], vignette: 0.32 },
+    sky: 0x6a7ab8, apron: 0x8a7a5a, far: 0x4a5a6a, fieldSide: 0x9c8a5c, edging: 0x8f7a55, drift: 0xc8b890,
     fogNear: 26, fogFar: 60,
-    hemiSky: 0xf0d8ff, hemiGround: 0x5a4a3a, hemiIntensity: 1.0, sun: 0xffe0c8, fill: 0xd8b8ff,
-    nightSky: 0x1a0f2a,
-    skyTop: 0x2a0f3c, skyHorizon: 0xb07ab8, nightPools: false, backdrop: "bone", ambient: "fireflies",
-    floor: { a: "#b0a07d", b: "#a79775", grid: "rgba(120,100,60,0.3)", lane: "rgba(150,122,80,0.9)", laneEdge: "rgba(110,85,50,0.5)", watermark: null, scatter: "bones" },
-    band: { fill: "#3c2a4a", streak: "rgba(180,120,220,0.3)", glint: 0xc88aff, glintOpacity: 0.45, foam: 0x9a6fd0, foamOpacity: 0.25, bridge: "stone", kind: "water" },
+    hemiSky: 0xf0e0f0, hemiGround: 0x5a4a3a, hemiIntensity: 1.0, sun: 0xffe0c0, fill: 0xd8c8f0,
+    nightSky: 0x141a3a,
+    skyTop: 0x2a3a7a, skyHorizon: 0xf0b48a, nightPools: false, backdrop: "lighthouse", ambient: "sand",
+    floor: { a: "#b0a07d", b: "#a79775", grid: "rgba(120,100,60,0.3)", lane: "rgba(150,122,80,0.9)", laneEdge: "rgba(110,85,50,0.5)", scatter: "pebbles" },
+    band: { fill: "#24608e", streak: "rgba(200,230,255,0.4)", glint: 0xd8f0ff, glintOpacity: 0.6, foam: 0xe8f6ff, foamOpacity: 0.45, bridge: "stone", kind: "water" },
     tower: { enemy: "bone", player: "bone", platformEnemy: 0xd3c7a6, platformPlayer: 0xd3c7a6, plinth: 0xa89a78, battlement: 0xa89a78 },
-    fencePost: 0x6e5a3a, fenceRail: 0x7a6a4a, standWall: 0x8a7a5a, standRoofEnemy: 0x7a1e5a, standRoofPlayer: 0x2c3a8a, tentWall: 0xcbbc9a, cornerPost: 0xb3a890,
-    neon: null, lanterns: [0xc88aff, 0xff8ad8, 0xc88aff], torch: 0xc88aff,
-    tree: { kind: "dead", trunk: 0x5a4a3a, leafA: 0x4a3a2a, leafB: 0x5a4a3a }, rock: 0xcfc4ab, flowers: false,
+    fencePost: 0x6e5a3a, fenceRail: 0x7a6a4a, standWall: 0x8a7a5a, standRoofEnemy: 0x9a2a2a, standRoofPlayer: 0x2c3a8a, tentWall: 0xcbbc9a, cornerPost: 0xb3a890,
+    neon: null, lanterns: [0xffe08a, 0xffc46b, 0xffe08a], torch: 0xffc46b,
+    tree: { kind: "pine", trunk: 0x5a4a3a, leafA: 0x3a6a4a, leafB: 0x4a7a54 }, rock: 0xb8b0a0, flowers: false,
   },
+  // Sledge Hill: a snowy hillside of cabins and pines, sledges and snowmen.
   snow: {
     id: "snow",
     grade: { saturation: 1.02, contrast: 1.04, tint: [0.97, 1.0, 1.05], vignette: 0.22 },
@@ -217,14 +234,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 30, fogFar: 68,
     hemiSky: 0xe8f4ff, hemiGround: 0x8a9ab0, hemiIntensity: 1.05, sun: 0xfff6e8, fill: 0xd8e8ff,
     nightSky: 0x101a30,
-    skyTop: 0x5f9ad0, skyHorizon: 0xe2eef8, nightPools: false, backdrop: "castle", ambient: "snow",
-    floor: { a: "#93a0af", b: "#8c99a9", grid: "rgba(150,170,190,0.3)", lane: "rgba(120,128,146,0.9)", laneEdge: "rgba(104,116,136,0.5)", watermark: null, scatter: "snow" },
+    skyTop: 0x5f9ad0, skyHorizon: 0xe2eef8, nightPools: false, backdrop: "sledging", ambient: "snow",
+    floor: { a: "#93a0af", b: "#8c99a9", grid: "rgba(150,170,190,0.3)", lane: "rgba(120,128,146,0.9)", laneEdge: "rgba(104,116,136,0.5)", scatter: "snow" },
     band: { fill: "#5fb5e0", streak: WHITE_STREAK, glint: 0xffffff, glintOpacity: 0.7, foam: 0xe8f4ff, foamOpacity: 0.5, bridge: "ice", kind: "water" },
     tower: { enemy: "grey", player: "grey", platformEnemy: 0xd8dde4, platformPlayer: 0xd8dde4, plinth: 0x8d93a4, battlement: 0x8d93a4 },
     fencePost: 0x5a4a3a, fenceRail: 0x6a5a4a, standWall: 0x8a8a8a, standRoofEnemy: 0xc62828, standRoofPlayer: 0x2c55b8, tentWall: 0xe8e3d8, cornerPost: 0xb3b8c0,
     neon: null, lanterns: [0xffe08a, 0xfff6e0, 0xffe08a], torch: 0xffa726,
     tree: { kind: "pine", trunk: 0x4a3a2a, leafA: 0x2f6b4a, leafB: 0x3a7f5a }, rock: 0x9aa5b0, flowers: false,
   },
+  // Glass Kilns: glassmakers' kilns by night, a channel of molten glass.
   forge: {
     id: "forge",
     grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.45 },
@@ -232,29 +250,31 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 22, fogFar: 54,
     hemiSky: 0xffb090, hemiGround: 0x5a2c1e, hemiIntensity: 0.9, sun: 0xffcaa0, fill: 0xff8a5a,
     nightSky: 0x120806,
-    skyTop: 0x14060a, skyHorizon: 0xc8501e, nightPools: false, backdrop: "forge", ambient: "embers",
-    floor: { a: "#5c5660", b: "#534d58", grid: "rgba(255,140,60,0.18)", lane: "rgba(146,104,80,0.86)", laneEdge: "rgba(255,120,40,0.35)", watermark: "rgba(255,150,60,0.15)", scatter: "embers" },
+    skyTop: 0x14060a, skyHorizon: 0xc8501e, nightPools: false, backdrop: "kilns", ambient: "embers",
+    floor: { a: "#5c5660", b: "#534d58", grid: "rgba(255,140,60,0.18)", lane: "rgba(146,104,80,0.86)", laneEdge: "rgba(255,120,40,0.35)", scatter: "embers" },
     band: { fill: "#ff6a1a", streak: "rgba(255,230,120,0.5)", glint: 0xffe08a, glintOpacity: 0.8, foam: 0xff9a3a, foamOpacity: 0.35, bridge: "stone", kind: "lava" },
     tower: { enemy: "dark", player: "dark", platformEnemy: 0x6a6470, platformPlayer: 0x6a6470, plinth: 0x84767e, battlement: 0x968890 },
     fencePost: 0x2a2226, fenceRail: 0x3a3236, standWall: 0x3a2a2a, standRoofEnemy: 0xd84e2a, standRoofPlayer: 0x2c55b8, tentWall: 0x4a3a3a, cornerPost: 0x3a3540,
     neon: { enemy: 0xff7a36, player: 0xffb04a }, lanterns: [0xff7a36, 0xff5340, 0xffb04a], torch: 0xff7a36,
     tree: { kind: "dead", trunk: 0x2a2226, leafA: 0x3a3236, leafB: 0x2a2226 }, rock: 0x4a4650, flowers: false,
   },
+  // Lavender Fields: rows of lavender under a lilac evening, beehives, a stream.
   mystic: {
     id: "mystic",
-    grade: { saturation: 1.12, contrast: 1.06, tint: [1.0, 0.97, 1.06], vignette: 0.36 },
-    sky: 0x2a1a5a, apron: 0x3a2a6a, far: 0x1a0f3a, fieldSide: 0x6a5aa0, edging: 0x5a4a8a, drift: 0x6a4aa8,
+    grade: { saturation: 1.12, contrast: 1.06, tint: [1.01, 0.98, 1.04], vignette: 0.3 },
+    sky: 0x8a7ac8, apron: 0x5a5a7a, far: 0x5a5a8a, fieldSide: 0x6a5aa0, edging: 0x6a5a7a, drift: 0x8a7ab8,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xd8c8ff, hemiGround: 0x3a2a5a, hemiIntensity: 1.0, sun: 0xf0e8ff, fill: 0xb890ff,
-    nightSky: 0x0d0820,
-    skyTop: 0x120a38, skyHorizon: 0x8a5ad0, nightPools: false, backdrop: "mystic", ambient: "stars",
-    floor: { a: "#7a6ab0", b: "#6e5ea4", grid: "rgba(200,180,255,0.2)", lane: "rgba(160,140,200,0.85)", laneEdge: "rgba(100,80,160,0.5)", watermark: "rgba(220,200,255,0.16)", scatter: "crystals" },
-    band: { fill: "#5a3aa8", streak: "rgba(220,200,255,0.5)", glint: 0xe0c8ff, glintOpacity: 0.7, foam: 0xc8b0ff, foamOpacity: 0.35, bridge: "stone", kind: "chasm" },
+    nightSky: 0x1a1440,
+    skyTop: 0x4a5ab8, skyHorizon: 0xf0c4d8, nightPools: false, backdrop: "lavender", ambient: "petals",
+    floor: { a: "#7a6ab0", b: "#6e5ea4", grid: "rgba(200,180,255,0.2)", lane: "rgba(160,140,200,0.85)", laneEdge: "rgba(100,80,160,0.5)", scatter: "grass" },
+    band: { fill: "#3a62b8", streak: "rgba(220,220,255,0.45)", glint: 0xe8e0ff, glintOpacity: 0.65, foam: 0xe0d8ff, foamOpacity: 0.4, bridge: "stone", kind: "water" },
     tower: { enemy: "marble", player: "marble", platformEnemy: 0xcfc4e0, platformPlayer: 0xcfc4e0, plinth: 0x8a7aa8, battlement: 0x8a7aa8 },
-    fencePost: 0x3a2a6a, fenceRail: 0x4a3a7a, standWall: 0x3a2a5a, standRoofEnemy: 0xc02a7a, standRoofPlayer: 0x3a5ad8, tentWall: 0x8a7ab0, cornerPost: 0x5a4a8a,
-    neon: { enemy: 0xff6ad8, player: 0x6ab0ff }, lanterns: [0xb08aff, 0x59d6ff, 0xff8ad8], torch: 0xb08aff,
-    tree: { kind: "topiary", trunk: 0x3a2a5a, leafA: 0x4a3a8c, leafB: 0x5a4aa0 }, rock: 0x8a7ab0, flowers: false,
+    fencePost: 0x6a4a30, fenceRail: 0x7a5a3a, standWall: 0x6a5a7a, standRoofEnemy: 0xc02a7a, standRoofPlayer: 0x3a5ad8, tentWall: 0xe8e0f0, cornerPost: 0x8a7a9a,
+    neon: null, lanterns: [0xfff0b0, 0xd8b0ff, 0xfff0b0], torch: 0xffd27a,
+    tree: { kind: "topiary", trunk: 0x5a4030, leafA: 0x5a7a48, leafB: 0x6a8a52 }, rock: 0xa8a0b0, flowers: false,
   },
+  // Kite Workshop (the first arena): a timber yard where kites are built, a mill stream.
   workshop: {
     id: "workshop",
     grade: { saturation: 1.08, contrast: 1.06, tint: [1.05, 1.0, 0.92], vignette: 0.3 },
@@ -262,14 +282,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 26, fogFar: 60,
     hemiSky: 0xffe8c8, hemiGround: 0x5a3a1a, hemiIntensity: 1.0, sun: 0xfff0d0, fill: 0xffd8a0,
     nightSky: 0x1a1008,
-    skyTop: 0x5a7ab0, skyHorizon: 0xf0c890, nightPools: false, backdrop: "forge", ambient: "sand",
-    floor: { a: "#b8925a", b: "#ad8850", grid: "rgba(80,50,20,0.35)", lane: "rgba(140,100,60,0.9)", laneEdge: "rgba(70,45,20,0.5)", watermark: null, scatter: "pebbles" },
-    band: { fill: "#4a4a52", streak: "rgba(220,200,160,0.3)", glint: 0xffd080, glintOpacity: 0.5, foam: 0xc0a060, foamOpacity: 0.25, bridge: "timber", kind: "water" },
+    skyTop: 0x5a7ab0, skyHorizon: 0xf0c890, nightPools: false, backdrop: "kiteworks", ambient: "sand",
+    floor: { a: "#b8925a", b: "#ad8850", grid: "rgba(80,50,20,0.35)", lane: "rgba(140,100,60,0.9)", laneEdge: "rgba(70,45,20,0.5)", scatter: "pebbles" },
+    band: { fill: "#3a78b0", streak: WHITE_STREAK, glint: 0xd8f0ff, glintOpacity: 0.6, foam: 0xe8f4ff, foamOpacity: 0.4, bridge: "timber", kind: "water" },
     tower: { enemy: "sand", player: "sand", platformEnemy: 0xc0a070, platformPlayer: 0xc0a070, plinth: 0x8a6a3a, battlement: 0x8a6a3a },
     fencePost: 0x6a4a28, fenceRail: 0x7d5a36, standWall: 0x6a4a2a, standRoofEnemy: 0xb03a2a, standRoofPlayer: 0x2a5ab0, tentWall: 0xc8b090, cornerPost: 0x9a7a4a,
     neon: null, lanterns: [0xffc46b, 0xffe08a, 0xffb04a], torch: 0xffa726,
     tree: { kind: "pine", trunk: 0x5a3a1a, leafA: 0x6a8a3a, leafB: 0x7a9a4a }, rock: 0x8e8a80, flowers: false,
   },
+  // Kite Festival (the top arena): a festival meadow of flags, stalls and kites in the sky.
   royal: {
     id: "royal",
     grade: { saturation: 1.1, contrast: 1.05, tint: [1.02, 1.0, 0.97], vignette: 0.22 },
@@ -277,14 +298,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 32, fogFar: 72,
     hemiSky: 0xf0f6ff, hemiGround: 0x8a8070, hemiIntensity: 1.05, sun: 0xfff6e0, fill: 0xffe8c8,
     nightSky: 0x141a38,
-    skyTop: 0x2f6fd0, skyHorizon: 0xdaeeff, nightPools: false, backdrop: "castle", ambient: "petals",
-    floor: { a: "#89ac64", b: "#81a35c", grid: "rgba(160,140,110,0.3)", lane: "rgba(232,214,170,0.95)", laneEdge: "rgba(200,160,70,0.6)", watermark: "rgba(200,170,90,0.2)", scatter: "none" },
+    skyTop: 0x2f6fd0, skyHorizon: 0xdaeeff, nightPools: false, backdrop: "festival", ambient: "petals",
+    floor: { a: "#89ac64", b: "#81a35c", grid: "rgba(160,140,110,0.3)", lane: "rgba(232,214,170,0.95)", laneEdge: "rgba(200,160,70,0.6)", scatter: "none" },
     band: { fill: "#2f7fd0", streak: WHITE_STREAK, glint: 0xcff7ff, glintOpacity: 0.7, foam: 0xd8fff8, foamOpacity: 0.45, bridge: "stone", kind: "water" },
     tower: { enemy: "marble", player: "marble", platformEnemy: 0xe8e0d0, platformPlayer: 0xe8e0d0, plinth: 0xbdb4a2, battlement: 0xbdb4a2 },
     fencePost: 0xb3a890, fenceRail: 0xc8b898, standWall: 0xd0c8b8, standRoofEnemy: 0xc62828, standRoofPlayer: 0x2c55b8, tentWall: 0xf0e8d8, cornerPost: 0xd9a93f,
     neon: null, lanterns: [0xffe08a, 0xfff6e0, 0xffd060], torch: 0xffd060,
     tree: { kind: "topiary", trunk: 0x6a4a2a, leafA: 0x3f8f45, leafB: 0x4ba14f }, rock: 0xcfc4ab, flowers: true,
   },
+  // Penguin Bay: sea ice and igloos, penguins on the floes.
   ice: {
     id: "ice",
     grade: { saturation: 1.02, contrast: 1.05, tint: [0.95, 1.0, 1.07], vignette: 0.24 },
@@ -292,14 +314,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 30, fogFar: 68,
     hemiSky: 0xd8ecff, hemiGround: 0x5a7a9a, hemiIntensity: 1.0, sun: 0xfff6e8, fill: 0xc8e0ff,
     nightSky: 0x0a1428,
-    skyTop: 0x2a5aa8, skyHorizon: 0xcce6fa, nightPools: false, backdrop: "ice", ambient: "snow",
-    floor: { a: "#8ba9c0", b: "#84a2b9", grid: "rgba(120,160,200,0.35)", lane: "rgba(200,218,236,0.9)", laneEdge: "rgba(90,130,170,0.5)", watermark: null, scatter: "snow" },
+    skyTop: 0x2a5aa8, skyHorizon: 0xcce6fa, nightPools: false, backdrop: "penguins", ambient: "snow",
+    floor: { a: "#8ba9c0", b: "#84a2b9", grid: "rgba(120,160,200,0.35)", lane: "rgba(200,218,236,0.9)", laneEdge: "rgba(90,130,170,0.5)", scatter: "snow" },
     band: { fill: "#a8dcf4", streak: "rgba(255,255,255,0.6)", glint: 0xffffff, glintOpacity: 0.8, foam: 0xffffff, foamOpacity: 0.4, bridge: "ice", kind: "ice" },
     tower: { enemy: "ice", player: "ice", platformEnemy: 0xe0f0fa, platformPlayer: 0xe0f0fa, plinth: 0x9ab8d0, battlement: 0x9ab8d0 },
     fencePost: 0x5a6a7a, fenceRail: 0x6a7a8a, standWall: 0x8aa0b8, standRoofEnemy: 0xc62828, standRoofPlayer: 0x2c55b8, tentWall: 0xe8f0f8, cornerPost: 0xb8d0e0,
     neon: null, lanterns: [0x9adcff, 0xffffff, 0x9adcff], torch: 0x9adcff,
     tree: { kind: "pine", trunk: 0x3a3a4a, leafA: 0x9ac8e0, leafB: 0xb0d8f0 }, rock: 0xb8ccd8, flowers: false,
   },
+  // Treehouse Woods: big round trees with treehouses and rope bridges, a woodland stream.
   jungle: {
     id: "jungle",
     grade: { saturation: 1.12, contrast: 1.07, tint: [0.99, 1.03, 0.95], vignette: 0.34 },
@@ -307,14 +330,15 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 24, fogFar: 58,
     hemiSky: 0xc8f0c8, hemiGround: 0x1a3a1a, hemiIntensity: 1.0, sun: 0xfff2d8, fill: 0xa0e0a0,
     nightSky: 0x08140a,
-    skyTop: 0x2a6a8a, skyHorizon: 0xa8e0b0, nightPools: false, backdrop: "jungle", ambient: "leaves",
-    floor: { a: "#5a9a3a", b: "#529032", grid: "rgba(30,70,20,0.35)", lane: "rgba(186,148,94,0.92)", laneEdge: "rgba(90,60,30,0.5)", watermark: null, scatter: "grass" },
+    skyTop: 0x2a6a8a, skyHorizon: 0xa8e0b0, nightPools: false, backdrop: "treehouses", ambient: "leaves",
+    floor: { a: "#5a9a3a", b: "#529032", grid: "rgba(30,70,20,0.35)", lane: "rgba(186,148,94,0.92)", laneEdge: "rgba(90,60,30,0.5)", scatter: "grass" },
     band: { fill: "#1f8a8a", streak: "rgba(200,255,240,0.45)", glint: 0xaaffee, glintOpacity: 0.6, foam: 0xc8fff0, foamOpacity: 0.4, bridge: "timber", kind: "water" },
     tower: { enemy: "moss", player: "moss", platformEnemy: 0xb0a880, platformPlayer: 0xb0a880, plinth: 0x7a7a55, battlement: 0x7a7a55 },
     fencePost: 0x4a3a1a, fenceRail: 0x5a4a2a, standWall: 0x5a4a2a, standRoofEnemy: 0xc62828, standRoofPlayer: 0x2c55b8, tentWall: 0xc8b890, cornerPost: 0x8a7a5a,
     neon: null, lanterns: [0xffe08a, 0x9dff5a, 0xffe08a], torch: 0xffa726,
-    tree: { kind: "palm", trunk: 0x8a6a3e, leafA: 0x3f8f45, leafB: 0x57a83f }, rock: 0x6a7a5a, flowers: true,
+    tree: { kind: "topiary", trunk: 0x6a4a2a, leafA: 0x3f8f45, leafB: 0x57a83f }, rock: 0x6a7a5a, flowers: true,
   },
+  // Marble Run: a toy world by night, tall marble runs, a glowing track for a river.
   neon: {
     id: "neon",
     grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.32 },
@@ -322,8 +346,8 @@ export const LOOKS: Record<string, ArenaLook> = {
     fogNear: 26, fogFar: 58,
     hemiSky: 0xcfe0ff, hemiGround: 0x3a2c58, hemiIntensity: 1.05, sun: 0xeef2ff, fill: 0xd8c2ff,
     nightSky: 0x120830,
-    skyTop: 0x0a0420, skyHorizon: 0x6a2aa0, nightPools: false, backdrop: "neon", ambient: "stars",
-    floor: { a: "#8e95b6", b: "#868dae", grid: "rgba(150,175,205,0.28)", lane: "rgba(178,162,224,0.78)", laneEdge: "rgba(140,120,190,0.5)", watermark: "rgba(110,135,190,0.13)", scatter: "confetti" },
+    skyTop: 0x0a0420, skyHorizon: 0x6a2aa0, nightPools: false, backdrop: "marbles", ambient: "stars",
+    floor: { a: "#8e95b6", b: "#868dae", grid: "rgba(150,175,205,0.28)", lane: "rgba(178,162,224,0.78)", laneEdge: "rgba(140,120,190,0.5)", scatter: "confetti" },
     band: { fill: "#262b42", streak: "rgba(150,160,220,0.28)", glint: 0xe08aff, glintOpacity: 0.5, foam: 0xb98aff, foamOpacity: 0.3, bridge: "gate", kind: "neon" },
     tower: { enemy: "pink", player: "blue", platformEnemy: 0xd2a8d8, platformPlayer: 0xaebeda, plinth: 0x8d93a4, battlement: 0x8d93a4 },
     fencePost: 0x2b2f48, fenceRail: 0x3a4060, standWall: 0x2e3352, standRoofEnemy: 0xa8236e, standRoofPlayer: 0x2c55b8, tentWall: 0x6a5f92, cornerPost: 0x3c3a5c,
@@ -539,22 +563,27 @@ const ISLAMIC_ARENA_TO_LOOK: Record<string, string> = {
   "legendary-peak": "medina",
 };
 
-/** Which world each trophy-road arena is staged in. */
+/**
+ * Which Classic place each trophy-trail arena is staged in (S06): our own
+ * order, up from the kite workshop to the kite festival. The arena ids are
+ * what saves, replays and friend games keep, so they never change; only
+ * the place each one shows did.
+ */
 const ARENA_TO_LOOK: Record<string, string> = {
-  "training-camp": "meadow",
-  "goblin-stadium": "swamp",
-  "bone-pit": "bone",
-  "barbarian-bowl": "snow",
-  "pekka-playhouse": "forge",
-  "spell-valley": "mystic",
-  "builders-workshop": "workshop",
-  "royal-arena": "royal",
-  "frozen-peak": "ice",
-  "jungle-arena": "jungle",
-  "legendary-peak": "neon",
+  "training-camp": "workshop",
+  "goblin-stadium": "bone",
+  "bone-pit": "meadow",
+  "barbarian-bowl": "mystic",
+  "pekka-playhouse": "swamp",
+  "spell-valley": "jungle",
+  "builders-workshop": "forge",
+  "royal-arena": "ice",
+  "frozen-peak": "neon",
+  "jungle-arena": "snow",
+  "legendary-peak": "royal",
 };
 
 export function lookForArena(arenaId: string, islamic = false): ArenaLook {
   if (islamic) return ISLAMIC_LOOKS[ISLAMIC_ARENA_TO_LOOK[arenaId] ?? "souk"] ?? ARABIC_LOOK;
-  return LOOKS[ARENA_TO_LOOK[arenaId] ?? "neon"] ?? LOOKS.neon;
+  return LOOKS[ARENA_TO_LOOK[arenaId] ?? "workshop"] ?? LOOKS.workshop;
 }

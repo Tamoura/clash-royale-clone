@@ -73,7 +73,7 @@ describe("trophy trail claims", () => {
     let road = claimAll(freshRoad(), 1400);
     expect(road.claimed).toHaveLength(28);
     // The monthly soft reset trims 1400 to 1300 (halving says 1200, but
-    // the reset never drops below Tinker Yard, the arena at 1300).
+    // the reset never drops below Glass Kilns, the arena at 1300).
     const season = checkSeason({ key: "2026-09", best: 1400, history: [] }, "2026-10", 1400);
     expect(season.reset).toBe(true);
     expect(season.trophies).toBe(1300);

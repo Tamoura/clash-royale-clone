@@ -33,6 +33,8 @@ import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
 import { icon } from "./icons";
 import { FESTIVE_WORDS } from "./festiveSheet";
 import { setViewSide } from "../render3d/scene/common";
+import { arenaPicture } from "./arenaArt";
+import { ARENAS } from "../meta/arenas";
 
 /**
  * Every ring and every shape with a hole the code makes while `on`; with
@@ -510,6 +512,12 @@ describe("no star in the Golden Age's pictures", () => {
     // Round petals only: the crest has no pointed outline of ten or more corners.
     const crest = golden.slice(golden.indexOf('class="v2-crest"'));
     expect(outlines(crest).filter((p) => p.length >= 10)).toEqual([]);
+  });
+
+  it("the Trophy Trail's arena pictures draw no star, in either edition (S06)", () => {
+    for (const a of ARENAS) {
+      for (const golden of [false, true]) expect(starsIn(arenaPicture(a.id, golden)), `${a.id} ${golden ? "golden" : "classic"}`).toEqual([]);
+    }
   });
 
   it("the Ramadan and Eid pictures draw no star", () => {

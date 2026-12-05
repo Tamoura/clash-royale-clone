@@ -319,7 +319,7 @@ describe("toy tournament stage (all 22 looks)", () => {
     },
   );
 
-  it("models the old night as the audit measured it (Castle Court about 170 to 68 of 255)", () => {
+  it("models the old night as the audit measured it (the royal look, Kite Festival since S06, about 170 to 68 of 255)", () => {
     // The pre-S01 rig at full night, by hand: the hemisphere all the way to
     // moonlight and 40% dimmer, the sun at 0.8 in moonlight, the fill halved.
     const look = LOOKS.royal;
