@@ -46,6 +46,35 @@ export function rulesText(rules: GoalRules | undefined, playsLeft: number | null
   return parts.length ? parts.join(" · ") : null;
 }
 
+/**
+ * The aim in two or three words, for the goal chip under the clock: it must
+ * fit beside the far King without covering a tower's health bar, on a
+ * 320 px phone at the biggest text. The start card and the Challenges list
+ * say it in full (aimText).
+ */
+export function aimShort(aim: GoalAim): string {
+  switch (aim.kind) {
+    case "tower":
+      if (aim.lane === "left") return tr("Left tower", "البرج الأيسر");
+      if (aim.lane === "right") return tr("Right tower", "البرج الأيمن");
+      return tr("A side tower", "برج جانبي");
+    case "crowns":
+      if (aim.count === 3) return tr("The King", "برج الملك");
+      if (aim.count === 2) return tr("Both side towers", "البرجان الجانبيان");
+      return tr("A side tower", "برج جانبي");
+    case "survive":
+      return fmtTime(aim.seconds);
+  }
+}
+
+/** The rules in the fewest words, for the goal chip: "Cards: 3", "Guard your towers". */
+export function rulesShort(rules: GoalRules | undefined, playsLeft: number | null): string | null {
+  const parts: string[] = [];
+  if (rules?.keepTowers) parts.push(tr("Guard your towers", "احمِ أبراجك"));
+  if (playsLeft !== null) parts.push(tr(`Cards: ${fmtNum(playsLeft)}`, `البطاقات: ${fmtNum(playsLeft)}`));
+  return parts.length ? parts.join(" · ") : null;
+}
+
 /** The whole goal for a screen reader: "Knock down the left tower. Cards left: 3." */
 export function goalSpoken(goal: Goal, playsLeft: number | null = goal.rules?.maxPlays ?? null): string {
   const rules = rulesText(goal.rules, playsLeft);

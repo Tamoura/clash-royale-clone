@@ -1410,13 +1410,13 @@ export class Hud {
         this.clock.classList.toggle("goal-only", m.clockIcon !== null);
         this.clock.setAttribute("role", m.clockIcon ? "img" : "timer");
         this.clock.setAttribute("aria-label", m.clockIcon ? tr("Puzzle goal", "هدف اللغز") : tr("Time remaining", "الوقت المتبقي"));
-        this.clock.dataset.label = m.clockIcon ? tr("Puzzle", "اللغز") : tr("Time left", "الوقت المتبقي");
+        this.clock.dataset.label = clockLabel(m);
       }
     }
     if (m.overtime !== p?.overtime) this.clock.classList.toggle("overtime", m.overtime);
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);
-      this.clock.dataset.label = m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+      this.clock.dataset.label = clockLabel(m);
     }
     if (m.chip !== p?.chip) {
       const c = m.chip;
@@ -1665,6 +1665,12 @@ export class Hud {
 }
 
 /** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */
+/** The small word over the clock: a puzzle's (no clock), a survive challenge's, or the time left. */
+function clockLabel(m: Pick<HudModel, "clockIcon" | "survive">): string {
+  if (m.clockIcon) return tr("Puzzle", "اللغز");
+  return m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+}
+
 export function rewardWords(text: string | null): string | null {
   if (!text) return null;
   const words = text

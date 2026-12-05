@@ -2004,6 +2004,18 @@
 #topbar.v2 .phase-chip[data-phase="goal"] .phase-chip-sub {
   color: var(--cr-elixir-text);
 }
+/* Where the goal chip would reach a far tower's health bar (a small phone,
+   big text; render3d/chipFit.ts), its rules line goes first (still read
+   out): the start card showed it, and the resting cards show it in the hand. */
+#topbar.v2 .phase-chip[data-phase="goal"]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .phase-chip-sub {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* A card the puzzle does not use rests in the hand: dimmed and grey. */
 #hud.v2 button.card.rest {
   filter: grayscale(1) brightness(0.62);

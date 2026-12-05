@@ -9,7 +9,7 @@ import { registerResultExtra } from "../app/slots";
 import { hintReady } from "../meta/puzzleProgress";
 import { PUZZLE_END_AT, puzzleFor, type PuzzleRun } from "../match/puzzleRun";
 import type { GoalClock } from "../render3d/hudModel";
-import { aimIcon, aimText, hintLabel, missText, rulesText, solvedText } from "./goalWords";
+import { aimIcon, aimShort, aimText, hintLabel, missText, rulesShort, rulesText, solvedText } from "./goalWords";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 
@@ -28,7 +28,7 @@ export function puzzleClock(run: PuzzleRun): GoalClock {
     clock: p.clock,
     endsAt: PUZZLE_END_AT,
     icon: aimIcon(aim),
-    chip: () => ({ head: aimText(aim), sub: rulesText(rules, run.tracker.playsLeft()) }),
+    chip: () => ({ head: aimShort(aim), sub: rulesShort(rules, run.tracker.playsLeft()) }),
     start: { head: aimText(aim), sub: rulesText(rules, rules?.maxPlays ?? null), hint: puzzleHint(run) },
     reason: () => {
       const v = run.status;
