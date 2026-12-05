@@ -29,7 +29,7 @@ const colours = (m: THREE.Mesh): number[] =>
     .map((c) => c.getHex());
 const names = (s: SpellSubject): Set<string> => new Set(meshes(s).map((m) => m.name));
 
-/** Purple to magenta, saturated enough to read as that colour (the other game's Rage look). */
+/** Purple to magenta, saturated enough to read as that colour (the old potion's colours; Rage's are our own now). */
 function purplish(hex: number): boolean {
   const hsl = { h: 0, s: 0, l: 0 };
   new THREE.Color(hex).getHSL(hsl);

@@ -42,8 +42,8 @@ Status: done. All gates green (see "How it was checked").
     roll) peeks out of the barrel, hands on the rim, spear upright.
   - No Golden picture has a rune circle, magic sign, star, crescent or
     writing (a test checks names, textures, part rings).
-- Rage's card colour is a deep lapis blue (#2f4f9e) instead of magenta
-  (#c2257f, the other game's Rage colour family).
+- Rage's card colour is a deep lapis blue (#2f4f9e) of our own instead
+  of magenta (#c2257f).
 - Tiles clip their picture to the rounded edge (the Comet's tail used to
   poke past the top-right corner).
 - Locked spells in the Cards tab now show as dark silhouettes, like
