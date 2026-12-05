@@ -4,12 +4,13 @@
  * to write any player's keys.
  */
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { addPlayer, readRoster, switchPlayer } from "../meta/players";
 import { fullGame, testStore, type TestStore } from "../meta/players.testkit";
 import { genReader, installWriteGuard, playerKey, type GuardTarget } from "./playersBoot";
 import { PLAYERS_KEY } from "../meta/players";
 import { PREFS_KEY } from "../ui/prefs";
+import { PLAY_CLOCK_KEY, PlayClock } from "./playClock";
 
 const SRC = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const NOW = Date.parse("2026-12-04T10:00:00Z");
@@ -166,5 +167,90 @@ describe("a tab left behind by another tab's switch", () => {
     expect(gen()).toBe(4);
     expect(gen()).toBe(4);
     expect(reads).toBe(3);
+  });
+});
+
+/** A page's own localStorage, as the boot sees it: a Storage class whose prototype the guard wraps. */
+function pageStorage(seed: Record<string, string>): { data: Record<string, string>; Storage: new () => object; ls: object } {
+  const data: Record<string, string> = { ...seed };
+  class FakeStorage {
+    getItem(k: string): string | null {
+      return k in data ? data[k] : null;
+    }
+    setItem(k: string, v: string): void {
+      data[k] = String(v);
+    }
+    removeItem(k: string): void {
+      delete data[k];
+    }
+    get length(): number {
+      return Object.keys(data).length;
+    }
+    key(i: number): string | null {
+      return Object.keys(data)[i] ?? null;
+    }
+  }
+  return { data, Storage: FakeStorage, ls: new FakeStorage() };
+}
+
+describe("a tab whose own switch went through, on its way out", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("writes no player's keys until the reload: the play clock's last tick never lands in the next player's game", async () => {
+    // A plays with 35 minutes counted; B is a brand-new player (no play counted yet).
+    const seed = testStore({ ...fullGame("A"), [PLAY_CLOCK_KEY]: JSON.stringify({ v: 1, ms: 2_100_000, at: NOW }) });
+    const added = addPlayer(seed, 4, 0, NOW);
+    expect(added.ok).toBe(true);
+    const page = pageStorage(seed.data);
+    vi.resetModules();
+    vi.stubGlobal("Storage", page.Storage);
+    vi.stubGlobal("localStorage", page.ls);
+    const boot = await import("./playersBoot");
+    boot.resetLeavingForTests();
+    const reloads: string[] = [];
+    boot.setStaleHandler((k) => reloads.push(k));
+    const ls = page.ls as Storage;
+    // A's clock, as this page holds it in memory.
+    let now = NOW;
+    const clock = new PlayClock({ now: () => now, store: ls });
+    clock.step(true);
+    now += 5_000;
+    clock.step(true);
+    // The page switches to B (what Who is playing? and Me > Switch player do), then marks itself leaving.
+    const res = switchPlayer(ls, added.ok ? added.id : "", { gen: boot.myGen(), now, onGen: boot.setMyGen });
+    expect(res.ok).toBe(true);
+    const bLive = page.data[PLAY_CLOCK_KEY];
+    expect(bLive).toBeUndefined();
+    boot.markLeaving();
+    expect(boot.tabIsLeaving()).toBe(true);
+    // The page is hidden as it reloads, and the 15 s tick fires: A's count must not reach B's key.
+    now += 26;
+    clock.step(false);
+    now += 15_000;
+    clock.step(true);
+    ls.setItem(PREFS_KEY, "{}");
+    expect(page.data[PLAY_CLOCK_KEY]).toBe(bLive);
+    expect(page.data[PREFS_KEY]).toBeUndefined();
+    // The tablet's own keys still go through, and no second reload is asked for.
+    ls.setItem("cr-clone-gfx-memory", "{}");
+    expect(page.data["cr-clone-gfx-memory"]).toBe("{}");
+    expect(reloads).toEqual([]);
+    // A's game kept the count it had when it was put aside.
+    expect(JSON.parse(JSON.parse(page.data["cr-clone-player-saves"]).p1.dev[PLAY_CLOCK_KEY]).ms).toBeGreaterThanOrEqual(2_100_000);
+  });
+
+  it("a tab that has not switched writes as before", async () => {
+    const page = pageStorage({ ...fullGame("A") });
+    vi.resetModules();
+    vi.stubGlobal("Storage", page.Storage);
+    vi.stubGlobal("localStorage", page.ls);
+    const boot = await import("./playersBoot");
+    boot.resetLeavingForTests();
+    (page.ls as Storage).setItem(PLAY_CLOCK_KEY, "x");
+    expect(page.data[PLAY_CLOCK_KEY]).toBe("x");
+    expect(boot.tabIsLeaving()).toBe(false);
   });
 });

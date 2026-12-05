@@ -22,7 +22,7 @@
  */
 import type { AppCtx } from "../../app/ctx";
 import { emit, on } from "../../app/hooks";
-import { bootRecovery, myGen, setMyGen } from "../../app/playersBoot";
+import { bootRecovery, markLeaving, myGen, setMyGen } from "../../app/playersBoot";
 import { problemLog } from "../../app/problemLog";
 import type { Recovery } from "../../meta/players";
 import {
@@ -238,6 +238,10 @@ export async function switchAndReload(id: string, deps: PlayersDeps = {}): Promi
     else toast(failText(res.reason), "danger");
     return false;
   }
+  // The usual keys hold the next player's game now: until the reload, this
+  // page writes none of them (the play clock's last tick, the page being
+  // hidden), so nothing of this player lands in theirs.
+  markLeaving();
   markPicked(r.session);
   try {
     r.session?.removeItem(GIFT_PULSE_KEY); // the shelf pointer was for the player before

@@ -14,6 +14,11 @@
  *   child's game is never written into another's. The check is made on
  *   every such write, not when the other tab's storage event arrives,
  *   because a tab can be in the middle of saving a battle when it happens.
+ * - A tab whose own switch (or add) has put another player's game in
+ *   place is on its way out: it reloads, and until the page goes it
+ *   writes no player's keys either. A last save on the way out (the play
+ *   clock's tick, the page being hidden) would otherwise land in the
+ *   next player's game.
  *
  * Imports only modules that read nothing at load (players.ts, saveKeys.ts,
  * ui/prefs.ts); a test keeps it so.
@@ -104,6 +109,7 @@ let onStale: (key: string) => void = () => {
   }
 };
 let staleSeen = false;
+let leaving = false;
 
 /** The switch count this tab runs under. */
 export function myGen(): number {
@@ -113,6 +119,25 @@ export function myGen(): number {
 /** This tab's own switch moved the count on (meta/players.ts switchPlayer onGen). */
 export function setMyGen(gen: number): void {
   tabGen = gen;
+}
+
+/**
+ * This tab's own switch or add went through and the page is reloading:
+ * from now on it writes no player's keys (they hold the next player's game
+ * now). The reload is already under way, so nothing else is done.
+ */
+export function markLeaving(): void {
+  leaving = true;
+}
+
+/** True once this tab's own switch went through (markLeaving). */
+export function tabIsLeaving(): boolean {
+  return leaving;
+}
+
+/** Tests only: a fresh tab again. */
+export function resetLeavingForTests(): void {
+  leaving = false;
 }
 
 /** True when another tab switched player since this tab started. */
@@ -154,9 +179,9 @@ function pageStore(): (PlayerStore & Storage) | null {
   if (typeof Storage === "undefined") return;
   installWriteGuard(Storage.prototype as unknown as GuardTarget, {
     isGuarded: (s) => s === store,
-    stale: tabIsStale,
+    stale: () => leaving || tabIsStale(),
     refused: (key) => {
-      if (staleSeen) return;
+      if (leaving || staleSeen) return; // on its way out already: no second reload
       staleSeen = true;
       onStale(key);
     },

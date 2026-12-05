@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { on } from "../../app/hooks";
-import { setMyGen } from "../../app/playersBoot";
+import { resetLeavingForTests, setMyGen, tabIsLeaving } from "../../app/playersBoot";
 import { problemReport } from "../../app/problemLog";
 import { addPlayer, readBundles, readRoster, switchPlayer } from "../../meta/players";
 import { fullGame, testStore, type TestStore } from "../../meta/players.testkit";
@@ -83,6 +83,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   setMyGen(0);
+  resetLeavingForTests();
 });
 
 describe("when Who is playing? shows", () => {
@@ -147,6 +148,7 @@ describe("Who is playing? at the start of a visit", () => {
     expect(ses.data[PLAYER_PICKED_KEY]).toBe("1");
     expect(q(doc, ".wp-backdrop")).toBeNull();
     expect(readRoster(s)!.active).toBe("p1");
+    expect(tabIsLeaving()).toBe(false);
   });
 
   it("another player taps theirs: the battle left mid-way is settled first, then the switch, then a reload", async () => {
@@ -163,6 +165,8 @@ describe("Who is playing? at the start of a visit", () => {
     q(doc, '.wp-player[data-player="p2"]')!.click();
     await flush();
     expect(order).toEqual(["settled", "reload"]);
+    // On its way out, the page writes no player's keys (the play clock's last tick would land in p2's game).
+    expect(tabIsLeaving()).toBe(true);
     expect(readRoster(s)!.active).toBe("p2");
     expect(s.data["cr-clone-trophies"]).toBe("100");
     expect(ses.data[PLAYER_PICKED_KEY]).toBe("1");
@@ -179,6 +183,7 @@ describe("Who is playing? at the start of a visit", () => {
     await flush();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(s.data).toEqual(before);
+    expect(tabIsLeaving()).toBe(false); // its own switch did not happen: the stale-tab guard handles it
   });
 });
 
@@ -210,6 +215,7 @@ describe("adding a player", () => {
     expect(s.data["cr-clone-road"]).toBeUndefined();
     expect(s.data["cr-clone-arena-theme"]).toBe("arabic");
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(tabIsLeaving()).toBe(true); // nothing of the player before lands in the new player's game
   });
 
   it("the first time, today's game becomes the first player, kept whole", async () => {
