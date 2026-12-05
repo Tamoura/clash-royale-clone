@@ -60,6 +60,8 @@ import { codeAnimalSvg } from "./codeAnimals";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { arenaPicture } from "./arenaArt";
 import { TABS } from "./tabNames";
+import { gatekeeperPortrait } from "./adventureArt";
+import { NEWS_ADVENTURE } from "./adventureWords";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -80,7 +82,10 @@ export type NewsPic =
   // each arena's picture on the Trophy Trail.
   | "places" | "trailpics"
   // Round 9 (both editions): every spell card's new 3D picture.
-  | "spells";
+  | "spells"
+  // Round 9 (both editions): attack puzzles in Challenges, the Adventure
+  // Trail's Gatekeepers.
+  | "puzzles" | "adventure";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -224,6 +229,19 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "spells",
         title: ["New spell pictures", "صور جديدة للحيل"],
         line: ["Each spell shows what it does.", "كل حيلة تُظهر ما تفعله."],
+      },
+      // Both editions (S39): attack puzzles in Challenges; (S38) the Adventure Trail.
+      {
+        // The picture: a tower with the puzzle piece on it.
+        pic: "puzzles",
+        title: ["Attack puzzles", "ألغاز الهجوم"],
+        line: ["Knock down towers in Challenges.", "أسقط الأبراج في التحديات."],
+      },
+      {
+        // The picture: the first Gatekeeper's portrait (each edition its own) with a flag.
+        pic: "adventure",
+        title: NEWS_ADVENTURE.title,
+        line: NEWS_ADVENTURE.line,
       },
       // Both editions, a small tile: each arena's picture on the Trophy Trail.
       { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
@@ -522,6 +540,12 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "spells") {
     // Two of the new spell pictures, as their cards show them.
     for (const id of (ARABIC ? ["rage", "heal"] : ["fireball", "rage"]) as CardId[]) box.appendChild(portrait(id, 30));
+  } else if (pic === "puzzles") {
+    // A tower with the Challenges' puzzle piece on it.
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "adventure") {
+    // The first Gatekeeper (this edition's own), with the trail's flag.
+    box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

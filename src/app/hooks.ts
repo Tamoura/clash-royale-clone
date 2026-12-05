@@ -10,9 +10,10 @@ import type { BattleEvent, BattleState } from "../game/battle";
  * "ladder" is the normal bot match that moves trophies/chests; the special
  * kinds replay themselves on "Play again" and never touch the ladder.
  * "warmup" is the Welcome back sheet's warm-up match (S37): your deck
- * against the gentlest bot, no trophies and no gift.
+ * against the gentlest bot, no trophies and no gift. "adventure" is an
+ * Adventure Trail battle (S38): Play again goes on along the trail.
  */
-export type BattleKind = "ladder" | "draft" | "challenge" | "daily" | "warmup";
+export type BattleKind = "ladder" | "draft" | "challenge" | "daily" | "warmup" | "adventure";
 
 export interface MatchStartPayload {
   kind: BattleKind;

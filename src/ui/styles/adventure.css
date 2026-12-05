@@ -1,0 +1,142 @@
+/*
+ * The Adventure Trail screen (S38, screens/adventure.ts): six parts, each a
+ * path of battles ending at its Gatekeeper's portrait. Plain shapes: a
+ * dotted path, round nodes, small pennants for the banner marks.
+ */
+.adv-intro { margin: 0 0 var(--sp-2); }
+.adv-part { display: flex; flex-direction: column; gap: var(--sp-2); margin-block-end: var(--sp-4); }
+.adv-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sp-2);
+  padding-inline: var(--sp-1);
+}
+.adv-part-head h3 { margin: 0; font-size: var(--fs-lg); font-weight: 400; line-height: var(--lh-md); }
+.adv-part-head span { font-size: var(--fs-sm); line-height: var(--lh-sm); opacity: 0.9; overflow-wrap: anywhere; }
+.adv-part-head.is-ahead { opacity: 0.75; }
+
+/* The path: the nodes stand on one dotted line. */
+.adv-path {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adv-path::before {
+  content: "";
+  position: absolute;
+  inset-block: 22px;
+  inset-inline-start: calc(var(--sp-3) + 21px);
+  border-inline-start: 3px dotted rgba(255, 255, 255, 0.35);
+}
+.adv-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  align-items: start;
+  padding: var(--sp-3);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+}
+.adv-stop.is-open { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.adv-stop.is-won { border-color: color-mix(in srgb, var(--success) 55%, transparent); }
+.adv-stop.is-locked { opacity: 0.72; }
+.adv-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface-2) 60%, #000);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+.adv-node .ui-icon { width: 26px; height: 26px; }
+.adv-stop.is-open .adv-node { background: var(--accent); color: #1a1030; }
+/* A Gatekeeper's stop: their portrait, bigger, in a rounded frame. */
+.adv-stop.is-gate { grid-template-columns: 64px minmax(0, 1fr); }
+.adv-stop.is-gate .adv-node {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.adv-node svg.adv-portrait-art { display: block; width: 100%; height: 100%; border-radius: 14px; box-shadow: 0 0 0 2px #1a1030; }
+.adv-stop.is-locked.is-gate .adv-portrait-art { filter: saturate(0.55) brightness(0.85); }
+.adv-node-check {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 2px #1a1030;
+}
+.adv-node-check .ui-icon { width: 16px; height: 16px; }
+.adv-stop-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.adv-stop-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--sp-2); }
+.adv-stop-name { font-size: var(--fs-md); font-weight: 400; line-height: var(--lh-md); min-width: 0; overflow-wrap: anywhere; }
+.adv-stop-who { font-size: var(--fs-sm); line-height: var(--lh-sm); opacity: 0.9; overflow-wrap: anywhere; }
+.adv-stop-line { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+.adv-stop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block-start: 2px; }
+.adv-stop-actions .adv-play { flex: 1 1 100%; }
+.adv-stop.is-won .adv-stop-actions .ui-btn { flex: 1 1 8.5em; min-width: 0; padding-inline: var(--sp-2); }
+/* The banner marks: small pennants, earned ones in colour. */
+.adv-marks { flex: none; display: inline-flex; gap: 2px; }
+.adv-mark-art { display: block; width: 20px; height: 20px; }
+
+/* The Trail tab's tile: the next Gatekeeper's portrait, full width over the other tiles. */
+.v2-event--adventure { --ev-a: #e0763a; --ev-b: #7a2e12; grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; }
+:root[data-edition="arabic"] .v2-event--adventure { --ev-a: #c8743a; --ev-b: #5a2a14; }
+.adv-tile-art { flex: none; overflow: hidden; border-radius: 14px; background: none; }
+.adv-tile-art svg { display: block; width: 100%; height: 100%; }
+
+/* The results card (ui/adventureWire.ts). */
+.adv-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  text-align: start;
+}
+.adv-result-gate { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
+.adv-result-gate svg { display: block; width: 64px; height: 64px; border-radius: 14px; box-shadow: 0 0 0 2px #1a1030; }
+.adv-result-gate > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.adv-result b { font-weight: 400; font-size: var(--fs-md); line-height: var(--lh-md); }
+.adv-result span,
+.adv-result p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+.adv-result-marks { display: flex; flex-direction: column; gap: 4px; }
+.adv-result-mark { display: flex; align-items: center; gap: var(--sp-2); }
+.adv-result-mark.is-off { opacity: 0.7; }
+.adv-result .adv-mark-art { width: 22px; height: 22px; flex: none; }
+.adv-result-look {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 55%, transparent);
+}
+
+/* The start card of a Gatekeeper's battle: a small portrait beside the words. */
+.hud-goal svg.adv-portrait-art {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #1a1030;
+}

@@ -83,6 +83,7 @@ describe("What's new", () => {
     // Only the newest update shows (round 9, in both editions), led by pictures.
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("spells");
+    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("puzzles");
     for (const i of shown!.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic")).not.toBeNull();
     (shown!.querySelector(".wn-done") as FakeElement).click();
     expect(sheet()).toBeNull();
@@ -329,6 +330,45 @@ describe("What's new", () => {
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
       (s.querySelector(".wn-done") as FakeElement).click();
       expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
+    }
+  });
+
+  it("round 9 in both editions: attack puzzles in Challenges, with a tower and the puzzle piece", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      visit();
+      const s = sheet()!;
+      expect(s, ed).not.toBeNull();
+      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "puzzles")!;
+      expect(item, ed).toBeTruthy();
+      const pic = item.querySelector(".wn-pic--puzzles")!.innerHTML;
+      expect(pic, ed).toContain('class="wn-big"');
+      expect(pic, ed).toContain('class="wn-lockbadge"');
+      const text = textOf(s);
+      for (const w of golden ? ["ألغاز الهجوم", "أسقط الأبراج في التحديات."] : ["Attack puzzles", "Knock down towers in Challenges."]) expect(text, ed).toContain(w);
+      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-9");
+    }
+  });
+
+  it("round 9 in both editions: the Adventure, with the edition's own first Gatekeeper", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-friends-and-players" });
+      visit();
+      const s = sheet()!;
+      const item = s.querySelectorAll(".wn-item").find((i) => i.dataset.pic === "adventure")!;
+      expect(item, ed).toBeTruthy();
+      const pic = item.querySelector(".wn-pic--adventure")!.innerHTML;
+      expect(pic, ed).toContain("adv-portrait-art");
+      expect(pic, ed).toContain('class="wn-lockbadge"');
+      const { gatekeeperPortrait } = await import("./adventureArt");
+      expect(pic, ed).toContain(gatekeeperPortrait("gk1", golden).slice(0, 300));
+      const text = textOf(s);
+      for (const w of golden ? ["المغامرة", "ثلاثون معركة وستة حراس في «الرحلة»."] : ["Adventure", "Thirty battles and six Gatekeepers in Trail."]) expect(text, ed).toContain(w);
+      if (golden) expect(text).not.toMatch(/[A-Za-z]/);
     }
   });
 

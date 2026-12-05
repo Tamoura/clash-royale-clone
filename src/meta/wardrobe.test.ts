@@ -35,7 +35,8 @@ describe("the wardrobe's looks", () => {
     for (const slot of LOOK_SLOTS) {
       const looks = looksIn(slot);
       expect(looks.length).toBeGreaterThanOrEqual(4);
-      expect(looks.length).toBeLessThanOrEqual(6);
+      // Round 9 (S38): the Adventure Trail's six Gatekeepers each give one look.
+      expect(looks.length).toBeLessThanOrEqual(8);
       expect(looks[0].earn).toEqual([{ from: "start" }]);
     }
     expect(looksIn("trim").map((l) => l.id)).toEqual([...TRIM_IDS]);
@@ -43,11 +44,12 @@ describe("the wardrobe's looks", () => {
     expect(looksIn("outfit").map((l) => l.id)).toEqual([...OUTFIT_IDS]);
   });
 
-  it("are earned on the Trophy Trail, in Challenges and on the Crown Pass, or given as a keepsake, never bought", () => {
+  it("are earned on the Trophy Trail, in Challenges, on the Crown Pass and from the Gatekeepers, or given as a keepsake, never bought", () => {
     // Round 7 (S50) added the keepsake: the Eid crest, given once at Eid and kept.
+    // Round 9 (S38): the Adventure Trail's Gatekeepers each give one look.
     const sources = new Set(LOOKS.flatMap((l) => l.earn.map((e) => e.from)));
-    expect([...sources].sort()).toEqual(["challenges", "keepsake", "pass", "start", "trail"]);
-    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass", "keepsake"]).toContain(e.from);
+    expect([...sources].sort()).toEqual(["challenges", "gate", "keepsake", "pass", "start", "trail"]);
+    for (const l of LOOKS) for (const e of l.earn) expect(["start", "trail", "challenges", "pass", "keepsake", "gate"]).toContain(e.from);
   });
 
   it("carry no grade, no 'limited' and no price: a name and where it is earned, nothing else", () => {
@@ -74,7 +76,12 @@ describe("the wardrobe's looks", () => {
 
   it("every look can be earned: everything but a keepsake is owned at the top of the trail with the challenges won", () => {
     // Since round 7 (S50) one look is a keepsake, given at Eid, not earned on the trail.
-    const most: LookFacts = { reached: 3000, challengesWon: CHALLENGES.length + TRIAL_CHALLENGES.length, passFlair: 0 };
+    const most: LookFacts = {
+      reached: 3000,
+      challengesWon: CHALLENGES.length + TRIAL_CHALLENGES.length,
+      passFlair: 0,
+      gates: ["gk1", "gk2", "gk3", "gk4", "gk5", "gk6"],
+    };
     for (const slot of LOOK_SLOTS) expect(ownedIn(slot, most)).toEqual(looksIn(slot).filter((l) => !isKeepsakeLook(l)));
     const withCrest: LookFacts = { ...most, keepsakes: [EID_CREST] };
     for (const slot of LOOK_SLOTS) expect(ownedIn(slot, withCrest)).toEqual(looksIn(slot));
@@ -211,7 +218,7 @@ describe("the Eid crest, a keepsake banner (S50)", () => {
     expect(shownIn("banner", { ...NEW, keepsakes: [EID_CREST] }).map((l) => l.id)).toEqual([...BANNER_IDS]);
     // Every other look shows as before, earned or not.
     expect(shownIn("trim", NEW)).toEqual(looksIn("trim"));
-    expect(shownIn("banner", NEW).map((l) => l.id)).toEqual(["usual", "stripes", "diamonds", "chevrons", "tree"]);
+    expect(shownIn("banner", NEW).map((l) => l.id)).toEqual(["usual", "stripes", "diamonds", "chevrons", "tree", "kite"]);
   });
 
   it("dresses the towers only while the child has it (Classic passes no keepsakes)", () => {
@@ -246,5 +253,27 @@ describe("the Eid crest, a keepsake banner (S50)", () => {
     expect(keepsakesOwned(b)).toEqual([EID_CREST]);
     expect(loadWardrobe(b)).toEqual({ banner: "crest" });
     expect(resolveLooks(loadWardrobe(b), { ...NEW, keepsakes: keepsakesOwned(b) }).banner).toBe("crest");
+  });
+});
+
+describe("the Gatekeepers' looks (S38)", () => {
+  it("each Gatekeeper gives the look the trail names, owned once beaten and kept", async () => {
+    const { GATEKEEPERS } = await import("../content/adventure");
+    for (const g of GATEKEEPERS) {
+      const def = LOOKS.find((l) => l.slot === g.look.slot && l.id === g.look.id);
+      expect(def, `${g.id} ${g.look.id}`).toBeDefined();
+      expect(def!.earn).toEqual([{ from: "gate", gate: g.id }]);
+      expect(ownedIn(g.look.slot, NEW).map((l) => l.id)).not.toContain(g.look.id);
+      expect(ownedIn(g.look.slot, { ...NEW, gates: [g.id] }).map((l) => l.id)).toContain(g.look.id);
+    }
+    // Six looks, six Gatekeepers, none shared.
+    expect(new Set(GATEKEEPERS.map((g) => `${g.look.slot}:${g.look.id}`)).size).toBe(6);
+  });
+
+  it("a chosen Gatekeeper look dresses the towers only while it is owned", () => {
+    const choice = sanitizeChoice({ trim: "jade", banner: "kite", outfit: "olive" });
+    expect(choice).toEqual({ trim: "jade", banner: "kite", outfit: "olive" });
+    expect(resolveLooks(choice, { ...NEW, gates: ["gk1", "gk5", "gk6"] })).toEqual({ trim: "jade", banner: "kite", outfit: "olive" });
+    expect(resolveLooks(choice, NEW)).toEqual(DEFAULT_LOOKS);
   });
 });

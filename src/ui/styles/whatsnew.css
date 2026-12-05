@@ -391,3 +391,6 @@
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
+/* Round 9 (S38): the first Gatekeeper's portrait, with the trail's flag on its corner. */
+.wn-pic--adventure .wn-big.wn-portrait { width: 46px; height: 46px; }
+.wn-portrait svg { display: block; width: 100%; height: 100%; }

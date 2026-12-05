@@ -70,6 +70,12 @@ export interface HudCallbacks {
   onDeployAt(clientX: number, clientY: number): void;
   /** "Play again" / "Rematch" on the result screen. */
   onRestart(): void;
+  /**
+   * The result screen's Play again in other words, read when it shows (an
+   * Adventure Trail battle's "Next battle" or "Try again", S38); null keeps
+   * Play again.
+   */
+  againLabel?(): string | null;
   /** @deprecated Sound lives in the battle menu now (prefs.muted); see onMuted. */
   onToggleSound?(): boolean;
   /** Fired once when elixir hits the leak threshold (10). */
@@ -128,6 +134,8 @@ const CHARGING_MS = 1500;
 const LANE_PILL_NARROW = 150;
 /** How long the challenge goal card stays up after the match starts. */
 const GOAL_CARD_MS = 5200;
+/** A goal card with a hint on it stays longer, to be read. */
+const GOAL_HINT_MS = 9000;
 /** Replay speeds offered by the pill under the clock. */
 export const REPLAY_SPEEDS = [1, 2, 4] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
@@ -275,6 +283,8 @@ export class Hud {
   private readonly replayPill: HTMLElement;
   /** The clock mode for one battle (a challenge's survive goal); any other battle reads the match clock. */
   private clockGoal: { battle: BattleState; mode: ClockMode } | null = null;
+  /** A goal battle's card rule (S39): cards it says no to rest, dimmed, in the hand. */
+  private cardGate: { battle: BattleState; allows: (id: CardId) => boolean } | null = null;
   private onReplaySpeed: ((speed: ReplaySpeed) => void) | null = null;
   /** The replay battle the speed pill belongs to; any other battle hides it. */
   private replayBattle: BattleState | null = null;
@@ -1138,7 +1148,54 @@ export class Hud {
       this.goalTimer = window.setTimeout(() => {
         this.goalCard.hidden = true;
       }, GOAL_CARD_MS);
+    } else if (mode.kind === "goal") {
+      // The goal at the start: its picture and words, the rules, and after
+      // two missed tries the hint (it stays a little longer to be read).
+      this.showStartCard(icon(mode.icon), mode.start);
     }
+  }
+
+  /**
+   * The card at the start of a battle: a picture (an icon, or a Gatekeeper's
+   * portrait on the Adventure Trail, S38), a line in bold, a line under it
+   * and a hint. It goes by itself; a hint keeps it up a little longer. A
+   * battle that keeps the match clock can show one too (setClockGoal first).
+   */
+  showStartCard(art: string, start: { head: string; sub: string | null; hint: string | null }): void {
+    window.clearTimeout(this.goalTimer);
+    this.goalCard.innerHTML = art;
+    const words = document.createElement("span");
+    words.className = "hud-goal__words";
+    words.dir = "auto";
+    el("b", "hud-goal__head", words).textContent = start.head;
+    if (start.sub) el("span", "hud-goal__sub", words).textContent = start.sub;
+    if (start.hint) {
+      const hint = el("span", "hud-goal__hint", words);
+      hint.innerHTML = icon("info");
+      el("span", "", hint).textContent = start.hint;
+    }
+    this.goalCard.appendChild(words);
+    this.goalCard.classList.add("is-puzzle");
+    this.goalCard.hidden = false;
+    this.restartAnim(this.goalCard, "pop");
+    this.goalTimer = window.setTimeout(() => {
+      this.goalCard.hidden = true;
+      this.goalCard.classList.remove("is-puzzle");
+    }, start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
+  }
+
+  /**
+   * A goal battle's card rule for `battle` (S39): the cards `allows` says
+   * no to rest in the hand, dimmed, and say so to a screen reader. Null:
+   * every card plays (any other battle).
+   */
+  setCardGate(battle: BattleState, allows: ((id: CardId) => boolean) | null): void {
+    this.cardGate = allows ? { battle, allows } : null;
+    this.prev = null; // redraw the hand
+  }
+
+  private cardRests(state: BattleState, id: CardId): boolean {
+    return this.cardGate !== null && this.cardGate.battle === state && !this.cardGate.allows(id);
   }
 
   private clockMode(state: BattleState): ClockMode {
@@ -1343,7 +1400,9 @@ export class Hud {
     if (this.clockGoal && this.clockGoal.battle !== state) {
       this.clockGoal = null;
       this.goalCard.hidden = true;
+      this.goalCard.classList.remove("is-puzzle");
     }
+    if (this.cardGate && this.cardGate.battle !== state) this.cardGate = null;
     if (this.replayBattle !== state) this.setReplayControl(null);
     this.walletAtStart = this.cb.wallet?.() ?? null;
     this.refreshLabels();
@@ -1357,23 +1416,36 @@ export class Hud {
     this.prev = m;
 
     // Clock.
-    if (m.clockText !== p?.clockText) {
+    if (m.clockText !== p?.clockText || m.clockIcon !== p?.clockIcon) {
       const { word, time } = clockParts(m.clockText);
       if (word !== this.clockWord.textContent) this.clockWord.textContent = word;
       this.clockWord.hidden = word === "";
-      this.clockNum.textContent = time;
+      // A goal battle with no clock: the box shows the goal's picture, and nothing counts down.
+      if (m.clockIcon) this.clockNum.innerHTML = icon(m.clockIcon);
+      else this.clockNum.textContent = time;
+      if (this.clock.classList.contains("goal-only") !== (m.clockIcon !== null)) {
+        this.clock.classList.toggle("goal-only", m.clockIcon !== null);
+        this.clock.setAttribute("role", m.clockIcon ? "img" : "timer");
+        this.clock.setAttribute("aria-label", m.clockIcon ? tr("Puzzle goal", "هدف اللغز") : tr("Time remaining", "الوقت المتبقي"));
+        this.clock.dataset.label = clockLabel(m);
+      }
     }
     if (m.overtime !== p?.overtime) this.clock.classList.toggle("overtime", m.overtime);
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);
-      this.clock.dataset.label = m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+      this.clock.dataset.label = clockLabel(m);
     }
     if (m.chip !== p?.chip) {
       const c = m.chip;
       this.phaseChip.hidden = c === null;
       if (c) {
         this.phaseChip.dataset.phase = c.kind;
-        this.chipIcon.innerHTML = c.kind === "double" ? icon("elixir") : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
+        this.chipIcon.innerHTML =
+          c.kind === "goal"
+            ? icon(c.icon)
+            : c.kind === "double"
+              ? icon("elixir")
+              : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
         this.chipHead.textContent = c.head;
         this.chipSub.textContent = c.sub ?? "";
         this.chipSub.hidden = c.sub === null;
@@ -1459,6 +1531,13 @@ export class Hud {
       if (slot.chargePct !== before?.chargePct || slot.need !== before?.need) {
         s.btn.style.cssText = `--charge:${slot.chargePct};--need:${slot.need}`;
       }
+      // A goal battle's card rule: a card it says no to rests, dimmed.
+      const rests = this.cardRests(state, slot.id);
+      if (s.btn.classList.contains("rest") !== rests) {
+        s.btn.classList.toggle("rest", rests);
+        if (rests) s.btn.setAttribute("aria-disabled", "true");
+        else s.btn.removeAttribute("aria-disabled");
+      }
       // A Mirror with nothing to copy shows a dash — it is simply dead.
       if ((slot.cost === null) !== (before?.cost === null)) s.btn.classList.toggle("dead", slot.cost === null);
     });
@@ -1534,6 +1613,12 @@ export class Hud {
         tip,
         mySide: this.mySide,
         online,
+        // A missed puzzle: try again, with no cost (S39). An Adventure Trail
+        // battle names its own (S38): "Next battle" after a win.
+        again: online
+          ? null
+          : (this.cb.againLabel?.() ??
+            (this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null)),
       },
       {
         onOk: () => {
@@ -1601,6 +1686,12 @@ export class Hud {
 }
 
 /** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */
+/** The small word over the clock: a puzzle's (no clock), a survive challenge's, or the time left. */
+function clockLabel(m: Pick<HudModel, "clockIcon" | "survive">): string {
+  if (m.clockIcon) return tr("Puzzle", "اللغز");
+  return m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+}
+
 export function rewardWords(text: string | null): string | null {
   if (!text) return null;
   const words = text
