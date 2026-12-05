@@ -85,6 +85,7 @@ import {
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
 import { clipById } from "./content/clips";
+import { botPlays } from "./match/soloRules";
 import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
@@ -2159,7 +2160,7 @@ function frameBody(now: number): void {
         if (tapePlay) tapePlay.play(battle, soloTick, true);
         // Sandbox: the bot sleeps (towers still defend) — pure practice.
         // Challenges: the scripted waves ARE the opponent.
-        else if (!isSandbox() && battleKind !== "challenge") {
+        else if (botPlays(battleKind, activeMode().id)) {
           // Taped as it plays (S43): its move goes on the battle's tape.
           if (taping) taping.botStep(battle, "enemy", soloTick, () => tickBot(battle, bot, SIM_DT));
           else tickBot(battle, bot, SIM_DT);
