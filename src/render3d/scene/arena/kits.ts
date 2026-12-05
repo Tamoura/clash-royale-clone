@@ -472,6 +472,11 @@ function neon(k: Kit): void {
   }
 }
 
+/**
+ * The Golden Age palace gate (the BackdropKind keeps its old id "minaret"):
+ * an arcade wall with a lantern in every arch, a great gate under a gold
+ * horseshoe, two domes either side of it and two wind towers.
+ */
 function minaret(k: Kit): void {
   const L = k.look;
   const plaster = 0xe8dcc0;
@@ -503,16 +508,28 @@ function minaret(k: Kit): void {
     k.part("great dome", dome(1.05), domeC, { x: sx * 3.2, y: 2.7, z: Z - 0.6, sy: 1.15 });
     k.part("dome finial", cone(0.08, 0.36, 6), GOLD, { x: sx * 3.2, y: 4.05, z: Z - 0.6 });
   }
-  // Two minarets.
+  // Two wind towers (the Gulf's barjeel, which catch the breeze for the
+  // rooms below): a square shaft, a head with tall dark vents on every
+  // face, crossed timber poles and corner posts. They stand where two
+  // minarets stood; the owner's rule is no tower of worship anywhere (S06).
   for (const sx of [-1, 1]) {
     const x = sx * 5.6;
     const z = Z - 0.4;
-    k.part("minaret base", box(1.3, 1.0, 1.3), sand, { x, y: 0.44, z });
-    k.part("minaret", cyl(0.48, 0.56, 6.4), plaster, { x, y: 4.1, z });
-    k.part("balcony", cyl(0.78, 0.78, 0.22), GOLD, { x, y: 6.1, z });
-    k.part("minaret top", cyl(0.36, 0.42, 1.6), plaster, { x, y: 7.1, z });
-    k.part("minaret dome", ball(0.48), domeC, { x, y: 8.05, z, sy: 1.3 });
-    k.part("finial", cone(0.12, 0.5, 6), GOLD, { x, y: 8.85, z });
+    k.part("wind tower base", box(1.4, 1.0, 1.4), sand, { x, y: 0.44, z });
+    k.part("wind tower", box(1.05, 4.2, 1.05), plaster, { x, y: 3.0, z });
+    k.part("wind tower head", box(1.3, 1.4, 1.3), shade(plaster, 1.04), { x, y: 5.75, z });
+    // Four vents on the face the camera sees, two on each side (the back is never seen).
+    for (const [dx, dz, ry, vents] of [[0, 0.66, 0, [-0.38, -0.13, 0.13, 0.38]], [0.66, 0, Math.PI / 2, [-0.25, 0.25]], [-0.66, 0, Math.PI / 2, [-0.25, 0.25]]] as const) {
+      for (const o of vents) {
+        const ox = ry ? 0 : o;
+        const oz = ry ? o : 0;
+        k.part("wind tower vent", box(0.14, 1.05, 0.05), shade(sand, 0.4), { x: x + dx + ox, y: 5.7, z: z + dz + oz, ry });
+      }
+    }
+    k.part("wind tower cap", box(1.42, 0.12, 1.42), sand, { x, y: 6.5, z });
+    for (const cx of [-0.62, 0.62]) for (const cz of [-0.62, 0.62]) k.part("wind tower post", box(0.16, 0.32, 0.16), plaster, { x: x + cx, y: 6.7, z: z + cz });
+    for (const ry of [0, Math.PI / 2]) k.part("wind tower pole", box(1.7, 0.07, 0.07), 0x6e4a28, { x, y: 4.95, z, ry });
+    k.part("wind tower band", box(1.08, 0.12, 1.08), domeC, { x, y: 4.9, z });
   }
 }
 

@@ -69,7 +69,11 @@ const peaks = (amp: number, every: number): Profile => (x, r) => {
   return f < peak ? a * (1 - f / peak) + Math.max(a, b) * 1.15 * (f / peak) : Math.max(a, b) * 1.15 * (1 - (f - peak) / (1 - peak)) + b * ((f - peak) / (1 - peak));
 };
 
-/** Domes and minarets along a skyline. */
+/**
+ * Domes and square wind towers along a town skyline (the towers took the
+ * place of minaret spikes: no tower of worship anywhere, S06). A tower is
+ * wide enough for two samples, so it reads flat-topped, not as a spike.
+ */
 const domesProfile = (amp: number): Profile => (x, r) => {
   const i = Math.floor(x / 3);
   const f = x / 3 - i;
@@ -79,7 +83,7 @@ const domesProfile = (amp: number): Profile => (x, r) => {
     const d = (f - 0.5) / 0.42;
     return Math.abs(d) < 1 ? base + Math.sqrt(1 - d * d) * amp * 0.75 : base;
   }
-  if (kind < 0.7) return Math.abs(f - 0.5) < 0.07 ? base + amp * 1.5 : base;
+  if (kind < 0.7) return Math.abs(f - 0.5) < 0.2 ? base + amp * 1.0 : base;
   return base + (Math.abs(f - 0.5) < 0.3 ? amp * 0.25 : 0);
 };
 
