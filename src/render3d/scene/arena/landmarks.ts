@@ -504,8 +504,8 @@ function lanterns(k: Kit): void {
   for (const sx of [-1, 1]) {
     block(s, 1.0, 0.06, 0.4, wood, sx * 0.95, TOP + 0.16, 0);
     for (const dx of [-0.3, 0.3]) block(s, 0.05, 0.16, 0.05, wood, sx * 0.95 + dx, TOP, 0);
-    [0.62, 0.98, 1.32].forEach((x, i) => lamp(k, sx * x, TOP + 0.34, (i % 2 ? -1 : 1) * 0.08, colors[(i + (sx > 0 ? 1 : 2)) % colors.length], 0.075));
-    [1.85, 2.3].forEach((x, i) => lamp(k, sx * x, TOP + 0.13, (i ? 0.15 : -0.15), colors[(i + (sx > 0 ? 3 : 0)) % colors.length], 0.085));
+    [0.62, 0.98, 1.32].forEach((x, i) => lamp(k, sx * x, TOP + 0.35, (i % 2 ? -1 : 1) * 0.08, colors[(i + (sx > 0 ? 1 : 2)) % colors.length], 0.09));
+    [1.85, 2.3].forEach((x, i) => lamp(k, sx * x, TOP + 0.15, (i ? 0.15 : -0.15), colors[(i + (sx > 0 ? 3 : 0)) % colors.length], 0.1));
   }
 }
 

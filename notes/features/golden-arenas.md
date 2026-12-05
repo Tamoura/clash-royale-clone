@@ -76,8 +76,9 @@ Emulation.setCPUThrottlingRate, 4 times slower) on software GL.
 What the Golden Age cost against Classic, and where (measured piece by
 piece in one frame, see "How it was checked"):
 
-- Empty battle, top level, phone: Golden 102-112 draw calls against
-  Classic 96-104. The extra was all in the arena set: its lantern glow in
+- Empty battle, phone (390x844 at DPR 2): Golden 102-112 draw calls
+  against Classic 98-105 at the top level, 71-81 against 65-75 at the
+  lowest. The extra was all in the arena set: its lantern glow in
   two to four colours (each colour one draw, in each group: the strings,
   each end string), four kinds of Golden prop by shadow setting (casts and
   receives, casts only, receives only, neither: four draws where Classic
@@ -114,6 +115,19 @@ What was merged (nothing looks different):
 - The landmark itself rides in the galleries' mesh too, so it adds no draw;
   only the three landmarks with lamps or coals (souk, copper, medina) add
   one glow draw.
+
+Before and after, every arena on the trail, phone at DPR 2 (full tables in
+"How it was checked"): the Golden Age's empty battle went from 71-81 draw
+calls to 62-71 at the lowest level and from 102-112 to 91-100 at the top,
+now under what Classic drew before (65-75, 98-105). Its 12-card fight went
+from 145-155 to 136-144 at the lowest level and from 195-205 to 183-192 at
+the top. Classic gained too (the slab and the lantern glow): empty 61-67
+and 94-96, fight 122-126 and 171-176. In a fight the Golden Age now draws
+7 to 19 more calls than Classic on the same arena (it was 10 to 22 more);
+that rest is the war elephant and, on the three night looks, the moon,
+stars and light pools. Triangles rose by 1,000 to 3,300 an arena (the
+landmark, and its share of the shadow pass at the top level), far inside
+every gate; textures did not change.
 
 A speed check for each Golden arena look: `tools/perf-budget.mjs --matrix`
 (`npm run perf:budget`) now also measures the Golden Age once per arena on
