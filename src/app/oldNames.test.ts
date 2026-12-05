@@ -26,6 +26,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import indexHtml from "../../index.html?raw";
 import manifestRaw from "../../public/manifest.webmanifest?raw";
+import privacyRaw from "../../public/privacy.html?raw";
 
 const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const rel = (f: string): string => f.replace(ROOT, "").replace(/\\/g, "/");
@@ -127,9 +128,10 @@ describe("the game's own names: no old or coined name in player-facing text", ()
     expect(bad).toEqual([]);
   });
 
-  it("finds none in index.html or the web-app manifest", () => {
+  it("finds none in index.html, the web-app manifest or the privacy page", () => {
     expect(offences(htmlText())).toEqual([]);
     expect(offences(manifestRaw)).toEqual([]);
+    expect(offences(privacyRaw.replace(/<!--[\s\S]*?-->/g, ""))).toEqual([]);
   });
 
   it("would catch each kind of slip (the guard itself works)", () => {

@@ -52,7 +52,8 @@ describe("the privacy page says what the card says", () => {
 
   it("is plain: no emoji, no ornament glyphs, no old names, nothing fetched from elsewhere", () => {
     expect(page).not.toMatch(/[☀-➿\u{1f000}-\u{1faff}]/u);
-    expect(page).not.toMatch(/Crown Rush|Clash Royale|\belixir\b/i);
+    // The old names are checked with every other page file in src/app/oldNames.test.ts.
+    expect(page).not.toMatch(/Crown Rush|\belixir\b/i);
     expect(page).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
     expect(page).not.toMatch(/<script/i);
     // Never the game's offline shell (the service worker keeps only the game's page).
