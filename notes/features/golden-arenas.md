@@ -17,17 +17,17 @@ are in "How it was checked".
 
   | Arena (look) | Landmark |
   | --- | --- |
-  | Training Ground (courtyard) | a tiled fountain between clipped hedges and two potted lemon trees |
-  | Palm Oasis (oasis) | a stone well with its crossbar and bucket, clay water jars, baskets of dates, two young date palms |
-  | Valley of Sands (dunes) | a trader's brass scale (weights on one pan, saffron on the other) among striped cloth bales, grain sacks and jars |
-  | the night souk (souk) | cones of spice on a brass tray (saffron, paprika, turmeric, sumac, a green herb), open spice sacks, two lamps |
-  | Copper Citadel (copper, on the molten channel) | a coppersmith's great pot over glowing coals, stacked trays, jugs, a coffee pot (dallah) and an anvil, on dark basalt |
-  | Gardens of Andalus (andalus) | an orange tree in a blue tiled planter between two myrtle beds, two small orange trees in pots |
-  | House of Artisans (artisans) | a honeycomb of nine dyers' vats, each its own dye colour, and dyed cloth drying on two poles |
-  | the palace (alhambra) | rose beds (red, pink, cream) between two clipped cypress cones |
-  | Atlas Peaks (atlas, on the ice) | a weaver's loom with a red rug half made (cream bands, indigo lozenges), rolled rugs and a folded stack, snow on top |
-  | Ghouta Orchards (ghouta) | a wooden hand cart of fruit baskets (apricots, pomegranates, figs) and crates of fruit |
-  | Moonlit Medina (medina) | a lantern maker's stall: a great lantern among small ones in the look's lantern colours, all glowing |
+  | Training Ground, ساحة التدريب (courtyard) | a tiled fountain between clipped hedges and two potted lemon trees |
+  | Palm Oasis, واحة النخيل (oasis) | a stone well with its crossbar and bucket, clay water jars, baskets of dates, two young date palms |
+  | Valley of Sands, وادي الرمال (dunes) | a trader's brass scale (weights on one pan, saffron on the other) among striped cloth bales, grain sacks and jars |
+  | Spice Souk, سوق التوابل (souk, night) | cones of spice on a brass tray (saffron, paprika, turmeric, sumac, a green herb), open spice sacks, two lamps |
+  | Copper Citadel, قلعة النحاس (copper, night, on the molten channel) | a coppersmith's great pot over glowing coals, stacked trays, jugs, a coffee pot (dallah) and an anvil, on dark basalt |
+  | Gardens of Andalus, حدائق الأندلس (andalus) | an orange tree in a blue tiled planter between two myrtle beds, two small orange trees in pots |
+  | House of Artisans, دار الصنّاع (artisans) | a honeycomb of nine dyers' vats, each its own dye colour, and dyed cloth drying on two poles |
+  | the palace, قصر الحمراء (alhambra) | rose beds (red, pink, cream) between two clipped cypress cones |
+  | Atlas Peaks, قمم الأطلس (atlas, on the ice) | a weaver's loom with a red rug half made (cream bands, indigo lozenges), rolled rugs and a folded stack, snow on top |
+  | Ghouta Orchards, بساتين الغوطة (ghouta) | a wooden hand cart of fruit baskets (apricots, pomegranates, figs) and crates of fruit |
+  | the top arena, مدينة الأهلّة (medina, night) | a lantern maker's stall: a great lantern among small ones in the look's lantern colours, all glowing |
 
 - Where it sits, and why there: on a phone the far end of the board sits
   under the scoreboard and the far King with his health plate, and the
@@ -58,8 +58,8 @@ are in "How it was checked".
 
 ### The far palace gate has wind towers, not minarets
 
-- The Golden far set behind the enemy King (on the souk, Training Ground,
-  House of Artisans and Moonlit Medina looks) had two minarets either side
+- The Golden far set behind the enemy King (on the Spice Souk, Training
+  Ground, House of Artisans and top arena looks) had two minarets either side
   of its gate. They are now two Gulf wind towers (barjeel): a square shaft,
   a head with tall dark vents, crossed timber poles, corner posts and a
   band in the look's dome colour. The far skyline's minaret spikes are
@@ -221,37 +221,51 @@ no real older tablet here).
 
 | Arena (Golden look) | Golden empty | Golden fight | Classic empty | Classic fight | Golden over Classic, fight calls |
 | --- | --- | --- | --- | --- | --- |
-| Training Ground (courtyard) | 74 / 108,133 -> 65 / 109,323 | 146 / 225,910 -> 137 / 227,190 | 65 / 107,053 -> 61 / 107,051 | 125 / 208,888 -> 122 / 208,864 | +21 -> +15 |
-| Palm Oasis (oasis) | 72 / 104,097 -> 63 / 105,767 | 146 / 221,988 -> 138 / 223,672 | 73 / 107,187 -> 67 / 107,185 | 131 / 208,998 -> 126 / 209,010 | +15 -> +12 |
-| Valley of Sands (dunes) | 73 / 104,317 -> 65 / 105,647 | 146 / 222,196 -> 138 / 223,528 | 71 / 112,501 -> 65 / 112,499 | 132 / 214,350 -> 126 / 214,348 | +14 -> +12 |
-| souk (night) (souk) | 79 / 108,295 -> 69 / 109,737 | 154 / 226,200 -> 144 / 227,606 | 74 / 123,773 -> 67 / 123,771 | 133 / 225,598 -> 125 / 225,582 | +21 -> +19 |
+| Training Ground, ساحة التدريب (courtyard) | 74 / 108,133 -> 65 / 109,323 | 146 / 225,910 -> 137 / 227,190 | 65 / 107,053 -> 61 / 107,051 | 125 / 208,888 -> 122 / 208,864 | +21 -> +15 |
+| Palm Oasis, واحة النخيل (oasis) | 72 / 104,097 -> 63 / 105,767 | 146 / 221,988 -> 138 / 223,672 | 73 / 107,187 -> 67 / 107,185 | 131 / 208,998 -> 126 / 209,010 | +15 -> +12 |
+| Valley of Sands, وادي الرمال (dunes) | 73 / 104,317 -> 65 / 105,647 | 146 / 222,196 -> 138 / 223,528 | 71 / 112,501 -> 65 / 112,499 | 132 / 214,350 -> 126 / 214,348 | +14 -> +12 |
+| Spice Souk (night) (souk) | 79 / 108,295 -> 69 / 109,737 | 154 / 226,200 -> 144 / 227,606 | 74 / 123,773 -> 67 / 123,771 | 133 / 225,598 -> 125 / 225,582 | +21 -> +19 |
 | Copper Citadel (night) (copper) | 77 / 105,653 -> 71 / 107,097 | 152 / 223,558 -> 144 / 224,978 | 74 / 108,245 -> 65 / 108,243 | 135 / 210,094 -> 125 / 209,982 | +17 -> +19 |
-| Gardens of Andalus (andalus) | 74 / 107,895 -> 64 / 109,137 | 147 / 225,776 -> 138 / 227,030 | 74 / 106,909 -> 67 / 106,931 | 134 / 208,744 -> 126 / 208,756 | +13 -> +12 |
-| House of Artisans (artisans) | 71 / 108,007 -> 62 / 109,285 | 145 / 225,898 -> 136 / 227,176 | 74 / 106,645 -> 65 / 106,643 | 135 / 208,494 -> 125 / 208,478 | +10 -> +11 |
-| palace (alhambra) | 72 / 107,871 -> 64 / 109,469 | 146 / 225,762 -> 137 / 227,348 | 73 / 114,261 -> 67 / 114,283 | 134 / 216,110 -> 126 / 216,108 | +12 -> +11 |
+| Gardens of Andalus, حدائق الأندلس (andalus) | 74 / 107,895 -> 64 / 109,137 | 147 / 225,776 -> 138 / 227,030 | 74 / 106,909 -> 67 / 106,931 | 134 / 208,744 -> 126 / 208,756 | +13 -> +12 |
+| House of Artisans, دار الصنّاع (artisans) | 71 / 108,007 -> 62 / 109,285 | 145 / 225,898 -> 136 / 227,176 | 74 / 106,645 -> 65 / 106,643 | 135 / 208,494 -> 125 / 208,478 | +10 -> +11 |
+| the palace (alhambra) | 72 / 107,871 -> 64 / 109,469 | 146 / 225,762 -> 137 / 227,348 | 73 / 114,261 -> 67 / 114,283 | 134 / 216,110 -> 126 / 216,108 | +12 -> +11 |
 | Atlas Peaks (atlas) | 72 / 109,719 -> 63 / 110,497 | 147 / 227,624 -> 137 / 228,298 | 71 / 117,253 -> 67 / 117,275 | 132 / 219,102 -> 126 / 219,100 | +15 -> +11 |
-| Ghouta Orchards (ghouta) | 74 / 106,539 -> 65 / 108,129 | 146 / 224,406 -> 137 / 225,996 | 72 / 109,675 -> 67 / 109,697 | 132 / 211,510 -> 126 / 211,522 | +14 -> +11 |
-| Moonlit Medina (night) (medina) | 81 / 108,295 -> 69 / 109,553 | 155 / 226,186 -> 143 / 227,444 | 75 / 104,821 -> 65 / 104,819 | 135 / 206,656 -> 125 / 206,654 | +20 -> +18 |
+| Ghouta Orchards, بساتين الغوطة (ghouta) | 74 / 106,539 -> 65 / 108,129 | 146 / 224,406 -> 137 / 225,996 | 72 / 109,675 -> 67 / 109,697 | 132 / 211,510 -> 126 / 211,522 | +14 -> +11 |
+| top arena (night) (medina) | 81 / 108,295 -> 69 / 109,553 | 155 / 226,186 -> 143 / 227,444 | 75 / 104,821 -> 65 / 104,819 | 135 / 206,656 -> 125 / 206,654 | +20 -> +18 |
 
 #### Top level (L0), 390x844 at DPR 2: draw calls / triangles, live build (094879b) -> this branch
 
 | Arena (Golden look) | Golden empty | Golden fight | Classic empty | Classic fight | Golden over Classic, fight calls |
 | --- | --- | --- | --- | --- | --- |
-| Training Ground (courtyard) | 103 / 250,118 -> 92 / 252,444 | 195 / 660,150 -> 186 / 662,684 | 98 / 251,234 -> 94 / 251,232 | 174 / 634,254 -> 171 / 634,380 | +21 -> +15 |
-| Palm Oasis (oasis) | 103 / 246,106 -> 92 / 249,448 | 197 / 656,338 -> 186 / 659,676 | 102 / 250,600 -> 96 / 250,598 | 180 / 633,644 -> 174 / 633,642 | +17 -> +12 |
-| Valley of Sands (dunes) | 103 / 246,314 -> 92 / 248,952 | 195 / 656,350 -> 186 / 659,180 | 101 / 261,198 -> 95 / 261,196 | 179 / 644,242 -> 173 / 644,240 | +16 -> +13 |
-| souk (night) (souk) | 110 / 250,304 -> 100 / 253,086 | 203 / 660,464 -> 190 / 663,090 | 104 / 276,942 -> 95 / 276,916 | 181 / 660,086 -> 175 / 660,156 | +22 -> +15 |
+| Training Ground, ساحة التدريب (courtyard) | 103 / 250,118 -> 92 / 252,444 | 195 / 660,150 -> 186 / 662,684 | 98 / 251,234 -> 94 / 251,232 | 174 / 634,254 -> 171 / 634,380 | +21 -> +15 |
+| Palm Oasis, واحة النخيل (oasis) | 103 / 246,106 -> 92 / 249,448 | 197 / 656,338 -> 186 / 659,676 | 102 / 250,600 -> 96 / 250,598 | 180 / 633,644 -> 174 / 633,642 | +17 -> +12 |
+| Valley of Sands, وادي الرمال (dunes) | 103 / 246,314 -> 92 / 248,952 | 195 / 656,350 -> 186 / 659,180 | 101 / 261,198 -> 95 / 261,196 | 179 / 644,242 -> 173 / 644,240 | +16 -> +13 |
+| Spice Souk (night) (souk) | 110 / 250,304 -> 100 / 253,086 | 203 / 660,464 -> 190 / 663,090 | 104 / 276,942 -> 95 / 276,916 | 181 / 660,086 -> 175 / 660,156 | +22 -> +15 |
 | Copper Citadel (night) (copper) | 108 / 249,102 -> 100 / 251,916 | 200 / 659,134 -> 192 / 662,120 | 104 / 253,006 -> 95 / 253,004 | 183 / 636,174 -> 174 / 636,180 | +17 -> +18 |
-| Gardens of Andalus (andalus) | 103 / 249,880 -> 92 / 252,390 | 195 / 659,912 -> 183 / 662,288 | 105 / 251,310 -> 96 / 251,308 | 183 / 634,350 -> 176 / 634,552 | +12 -> +7 |
-| House of Artisans (artisans) | 102 / 250,016 -> 91 / 252,518 | 195 / 660,180 -> 184 / 662,682 | 104 / 249,002 -> 95 / 249,000 | 183 / 632,174 -> 173 / 632,044 | +12 -> +11 |
-| palace (alhambra) | 103 / 249,880 -> 92 / 253,054 | 196 / 660,048 -> 184 / 663,090 | 104 / 259,382 -> 96 / 259,380 | 182 / 642,426 -> 175 / 642,548 | +14 -> +9 |
+| Gardens of Andalus, حدائق الأندلس (andalus) | 103 / 249,880 -> 92 / 252,390 | 195 / 659,912 -> 183 / 662,288 | 105 / 251,310 -> 96 / 251,308 | 183 / 634,350 -> 176 / 634,552 | +12 -> +7 |
+| House of Artisans, دار الصنّاع (artisans) | 102 / 250,016 -> 91 / 252,518 | 195 / 660,180 -> 184 / 662,682 | 104 / 249,002 -> 95 / 249,000 | 183 / 632,174 -> 173 / 632,044 | +12 -> +11 |
+| the palace (alhambra) | 103 / 249,880 -> 92 / 253,054 | 196 / 660,048 -> 184 / 663,090 | 104 / 259,382 -> 96 / 259,380 | 182 / 642,426 -> 175 / 642,548 | +14 -> +9 |
 | Atlas Peaks (atlas) | 103 / 257,488 -> 92 / 259,046 | 196 / 667,652 -> 185 / 669,206 | 101 / 270,422 -> 95 / 270,420 | 180 / 653,590 -> 174 / 653,592 | +16 -> +11 |
-| Ghouta Orchards (ghouta) | 103 / 251,044 -> 92 / 254,226 | 196 / 661,200 -> 185 / 664,402 | 103 / 256,352 -> 96 / 256,350 | 183 / 639,588 -> 175 / 639,534 | +13 -> +10 |
-| Moonlit Medina (night) (medina) | 112 / 250,304 -> 98 / 252,370 | 205 / 660,452 -> 190 / 662,402 | 105 / 246,714 -> 95 / 246,712 | 183 / 629,758 -> 173 / 629,760 | +22 -> +17 |
+| Ghouta Orchards, بساتين الغوطة (ghouta) | 103 / 251,044 -> 92 / 254,226 | 196 / 661,200 -> 185 / 664,402 | 103 / 256,352 -> 96 / 256,350 | 183 / 639,588 -> 175 / 639,534 | +13 -> +10 |
+| top arena (night) (medina) | 112 / 250,304 -> 98 / 252,370 | 205 / 660,452 -> 190 / 662,402 | 105 / 246,714 -> 95 / 246,712 | 183 / 629,758 -> 173 / 629,760 | +22 -> +17 |
 
 - Frame time, the older-tablet stand-in: lowest level, 390x844 at DPR 2,
   the 12-card fight held, the page's CPU slowed 4 times (`--frame-time 4`),
-  three rounds alternating the two builds. See "Frame time" below.
+  60 frames, three rounds alternating the two builds. Medians, the CPU's
+  share of one frame (one Battle3D.render) and the gap between frames
+  (mostly software raster), 094879b then this branch:
+
+  | Battle (fight draw calls before -> after) | Render, ms | Frame gap, ms |
+  | --- | --- | --- |
+  | Golden, Training Ground (146 -> 137) | 16.2 -> 16.7 (rounds 21.8, 14.2, 16.2 -> 16.7, 17.7, 16.5) | 175 -> 176 |
+  | Golden, top arena (medina; 156 -> 143) | 18.1 -> 18.6 (16.3, 18.1, 18.1 -> 18.6, 21.4, 15.1) | 187 -> 184 |
+  | Classic, Training Ground (125 -> 121) | 15.0 -> 18.2 (18.7, 14.6, 15.0 -> 19.2, 18.2, 14.2) | 191 -> 195 |
+
+  On this stand-in the Golden Age was not measurably slower than Classic
+  before the change, and the 9 to 13 fewer draws do not show above the
+  noise of a shared machine (runs of the same build differ by up to 7 ms).
+  The draw counts above are the reliable measure; a real older tablet is
+  still the test that matters.
 - `npx vitest run`: all files and tests pass, no unhandled errors (the
   numbers are in the round's report). New tests:
   `src/render3d/scene/arena/landmarks.test.ts` (exactly one landmark per
@@ -285,7 +299,7 @@ Browser checks (screenshots looked at, no page or console error in any):
 - 320x640 at the biggest text: Training Ground and House of Artisans; the
   island is in the middle of the screen, clear of the plates and the hand.
 - 1024x768 tablet (touch) and 1440x900 (mouse): Training Ground, House of
-  Artisans, Moonlit Medina; the island sits between the bridges, the town
+  Artisans, the top arena (medina); the island sits between the bridges, the town
   and galleries unchanged; the far set's wind towers (1440x900) are mostly
   above the top edge in battle, as the minarets were.
 - Real friend games on the production relay (hook builds): this build with
@@ -302,7 +316,7 @@ Browser checks (screenshots looked at, no page or console error in any):
   neon caps): the same picture, the lantern and neon colours kept.
 - The shipped build on the production relay, no test hooks: a Golden bot
   battle started by taps at 390x844 (Gardens of Andalus) and 1024x768
-  (Moonlit Medina) shows the landmark.
+  (the top arena, medina) shows the landmark.
 - What's new at 390x844 and 320x640 at the biggest text: one item, its
   picture and two lines, smallest text 16 px.
 

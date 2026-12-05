@@ -714,6 +714,8 @@ export function joinSculpt(into: THREE.Object3D | undefined, part: THREE.Mesh): 
   merged.computeBoundingSphere();
   host.geometry.dispose();
   part.geometry.dispose();
+  // The part's own material was never drawn; it goes with its geometry.
+  for (const m of Array.isArray(part.material) ? part.material : [part.material]) m.dispose();
   host.geometry = merged;
   return true;
 }
