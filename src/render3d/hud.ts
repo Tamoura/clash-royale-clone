@@ -41,11 +41,11 @@ import {
   resultReason,
   type ClockMode,
   type HudModel,
+  type Outcome,
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
 import { RESULT_TAP_GUARD_MS, SKIP_GUARD_MS, revealPlan, skipsToCard } from "./celebration";
-import type { Outcome } from "./hudModel";
 import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot, sideRoom, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
@@ -713,7 +713,8 @@ export class Hud {
   /**
    * A fallen tower's crown is flying to `side`'s scoreboard (main.ts
    * flyCrown): the count there waits for it, then changes and pops as it
-   * lands (crownLanded). Before S16 it bumped about 0.9 s early.
+   * lands (call the function this returns). Before S16 it bumped about
+   * 0.9 s early.
    */
   crownFlying(side: "player" | "enemy"): () => void {
     const battle = this.battle;
