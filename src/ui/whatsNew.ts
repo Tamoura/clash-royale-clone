@@ -72,7 +72,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (both editions): Watch again on the Trail tab, Family turns.
+  | "watch" | "family";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +188,18 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions. Each round 9 change a child will notice adds
+    // its own item here (S43 Watch again, S42 Family turns: small tiles, so
+    // the sheet stays one phone screen with the round's other items).
+    id: "2026-12-round-9",
+    items: [
+      // The picture: the Trail tile's TV with a play mark.
+      { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
+      // The picture: two players' badges and a crown, the family's.
+      { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -445,6 +459,12 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "watch") {
+    // The Trail tile's TV, with a play mark.
+    box.innerHTML = `<i class="wn-big">${icon("tv")}</i><i class="wn-lockbadge">${icon("play")}</i>`;
+  } else if (pic === "family") {
+    // Two of the players' own badges (the flower and the boat) and the family's crown.
+    box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

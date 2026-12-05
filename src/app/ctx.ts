@@ -17,6 +17,7 @@ import type { Hud } from "../render3d/hud";
 import type { Battle3D } from "../render3d/scene3d";
 import type { GameMode } from "../match/modes";
 import type { PartyPlay } from "../match/party";
+import type { TurnPlan } from "../match/familyTurns";
 
 /** The player's saved progress and loadout; screens mutate it in place. */
 export interface MetaState {
@@ -60,7 +61,11 @@ export interface AppCtx {
   startParty(play: PartyPlay): void;
   startDaily(): void;
   startDraft(mine: CardId[], bot: CardId[]): void;
-  startChallenge(ch: Challenge): void;
+  /**
+   * A challenge. `guest`: a battle that counts for nobody (Teach a
+   * grown-up's guided battle, S42): settled like Sandbox, never taped.
+   */
+  startChallenge(ch: Challenge, opts?: { guest?: boolean }): void;
   startReplay(): void;
   /**
    * A warm-up match (the Welcome back sheet, S37): the saved deck against
@@ -75,6 +80,11 @@ export interface AppCtx {
   watchTape(id: number, speed?: 1 | 2): void;
   /** Watch show-me clip `id` (src/content/clips.ts). */
   watchClip(id: string): void;
+  /**
+   * A Family turn (S42): the round's battle against the normal bot at the
+   * member's level; it counts for nobody (settled like Sandbox).
+   */
+  startFamilyTurn(plan: TurnPlan, foeName: string): void;
 
   // ---- Screens
   openHome(): void;
@@ -87,6 +97,8 @@ export interface AppCtx {
   openLobby(opts?: LobbyOpts): void;
   /** The Watch screen: your kept battles and the show-me clips (S43). */
   openWatch(): void;
+  /** Family turns (S42): the round's next step, or a new round. */
+  openFamily(): void;
 
   // ---- Services
   scene: Battle3D;

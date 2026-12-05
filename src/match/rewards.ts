@@ -262,7 +262,8 @@ export function settleMatch(ctx: AppCtx, m: SettleInput): Settlement {
       streak = { wins: 0, losses: streak.losses + 1 };
     }
     saveStreak();
-  } else if (solo && m.winner === "player" && !m.replaying) {
+  } else if (solo && m.winner === "player" && !m.replaying && !m.sandbox) {
+    // A battle that counts for nobody (Sandbox, a Family turn, Teach a grown-up) pays no bonus.
     applySpecialReward(ctx, m.kind, m.activeChallenge);
   }
   return { recorded, ladder, trophyDelta };

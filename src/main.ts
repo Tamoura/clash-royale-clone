@@ -86,6 +86,8 @@ import {
 import { keepTape, savedTape } from "./meta/replays";
 import { clipById } from "./content/clips";
 import { botPlays } from "./match/soloRules";
+import { turnBot, type TurnPlan } from "./match/familyTurns";
+import { familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
 import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
@@ -364,6 +366,14 @@ let tapeUndo: (() => void) | null = null;
 let lastKept: { battle: BattleState; id: number } | null = null;
 /** A show-me clip reached its end: the battle holds still under its end sheet. */
 let clipEnded = false;
+/**
+ * A battle that counts for nobody (S42: a Family turn, Teach a grown-up's
+ * guided battle): settled like Sandbox (no trophies, gold, gifts, quests,
+ * Crown Pass, achievements or automatic level), never taped, and leaving
+ * it costs nothing. Each start sets it; startChallenge takes it from pendingGuest.
+ */
+let guestBattle = false;
+let pendingGuest = false;
 let closeClipEnd: (() => void) | null = null;
 
 /** Stop watching a tape: its world goes back to the player's own. */
@@ -780,6 +790,7 @@ function restart(): void {
 /** A normal trophy/chest bot match with the saved deck + selected mode. */
 function startLadder(): void {
   endTape();
+  guestBattle = false;
   leaveOnline();
   battleKind = "ladder";
   activeChallenge = null;
@@ -902,6 +913,7 @@ function startReplay(): void {
   const rep = storedReplay();
   if (!rep) return;
   endTape();
+  guestBattle = false;
   battleKind = "ladder";
   activeChallenge = null;
   clearOnline();
@@ -981,6 +993,7 @@ function tapeFoeName(tape: Tape): string {
  */
 function startTape(tape: Tape, from: { id: number | null; clip: string | null }, speed: WatchSpeed = 1): void {
   endTape();
+  guestBattle = false;
   const s = tape.setup;
   clearOnline();
   battleKind = tape.kind === "clip" ? "ladder" : tape.kind;
@@ -1061,6 +1074,8 @@ function startSpecialBattle(
   tier?: Tier,
 ): void {
   endTape();
+  guestBattle = pendingGuest;
+  pendingGuest = false;
   battleKind = kind;
   clearOnline();
   setCardOverrides(null);
@@ -1126,6 +1141,42 @@ function startDaily(): void {
   startSpecialBattle("daily", deckOfDay, deckOfDay, dailyBotName());
 }
 
+/**
+ * A Family turn (S42): the round's own battle (the same deck, opponent
+ * deck and seed for everyone, no card levels) against the normal bot at
+ * this member's gentle level. A normal battle, never Sandbox whatever the
+ * saved Battle setup says (the bot must play: match/familyTurns.ts), and a
+ * guest battle: it changes no one's game.
+ */
+function startFamilyTurn(plan: TurnPlan, foeName: string): void {
+  endTape();
+  leaveOnline();
+  battleKind = "ladder";
+  activeChallenge = null;
+  party = { mode: GAME_MODES[0], deck: [...plan.setup.decks[0]] };
+  setCardOverrides(null);
+  guestBattle = true;
+  championBotMatch = false;
+  battle = battleFromSetup(plan.setup);
+  bot = turnBot(plan);
+  replaying = false;
+  recording = null;
+  soloTick = 0;
+  selectCard(null);
+  hud.setReward(null);
+  hud.setOpponentName(foeName);
+  scene.setArenaLook(battleArenaId());
+  scene.setViewpoint("player");
+  beginCastBattle(); // the whole battle fields the cast or the procedural roster (afterCastGate)
+  scene.reset();
+  audio.setIntensity(0);
+  audio.restartMusic();
+  sandboxResetBtn.style.display = "none";
+  closeDeckPicker();
+  startCountdown();
+  announceMatchStart();
+}
+
 /** Instant sandbox restart — no countdown between experiments. */
 function sandboxReset(): void {
   afterCastGate(() => {
@@ -1146,7 +1197,7 @@ function announceMatchStart(): void {
   // Never the guided battle (the coach holds and weakens it), a friend
   // game, or a battle being watched.
   taping = null;
-  if (!replaying && tapeSetup && tapeHead && !onlineSession() && activeChallenge?.id !== "tutorial") {
+  if (!replaying && !guestBattle && tapeSetup && tapeHead && !onlineSession() && activeChallenge?.id !== "tutorial") {
     const setup: TapeSetup = battleKind === "challenge" && activeChallenge ? { ...tapeSetup, challenge: activeChallenge } : tapeSetup;
     if (sameStart(setup, battle)) taping = new TapeRecorder({ ...tapeHead, arena: battleArenaId(), setup });
   }
@@ -1159,7 +1210,7 @@ function announceMatchStart(): void {
       kind: battleKind,
       online: onlineSession() !== null,
       replay: replaying,
-      sandbox: isSandbox(),
+      sandbox: isSandbox() || guestBattle,
       tutorial: activeChallenge?.id === "tutorial",
     })
   ) {
@@ -1208,11 +1259,19 @@ function closeDeckPicker(): void {
 const hud = new Hud(topbar, hudRoot, overlay, {
   onSelectCard: selectCard,
   onDeployAt: (x, y) => tryDeployAt(x, y),
-  onRestart: () => afterCastGate(restart),
+  // A Family turn's Play again comes back to the round (S42).
+  onRestart: () => {
+    if (guestBattle && familyTakesOver(ctx)) return;
+    afterCastGate(restart);
+  },
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
-  onHome: openHome,
+  // A Family turn's OK and Leave come back to the round (S42).
+  onHome: () => {
+    if (guestBattle && familyTakesOver(ctx)) return;
+    openHome();
+  },
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {
     openHome();
@@ -1238,7 +1297,7 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   leaveCost: () =>
-    replaying || (isSandbox() && !onlineSession())
+    replaying || guestBattle || (isSandbox() && !onlineSession())
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -1272,7 +1331,7 @@ on("matchStart", () => {
 
 /** A real trophy match: solo ladder, not sandbox practice or a replay. */
 function ladderMatch(): boolean {
-  return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox();
+  return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox() && !guestBattle;
 }
 
 /** The match being played was given up from the battle menu (cleared at every start). */
@@ -1330,11 +1389,14 @@ const ctx: AppCtx = {
       draftDecks = { mine, bot };
       startSpecialBattle("draft", mine, bot, draftBotName());
     }),
-  startChallenge: (ch) =>
+  startChallenge: (ch, opts) =>
     afterCastGate(() => {
       party = null;
+      pendingGuest = opts?.guest === true;
       startChallenge(ch);
     }),
+  startFamilyTurn: (plan, foeName) => afterCastGate(() => startFamilyTurn(plan, foeName)),
+  openFamily: () => openFamily(ctx),
   startReplay: () =>
     afterCastGate(() => {
       party = null;
@@ -1421,10 +1483,14 @@ registerWatchAgain((b) => {
   }
   return null;
 });
-// A friend game takes over from a tape being watched.
+// A friend game takes over from a tape being watched (and is nobody's guest battle).
 on("matchStart", (m) => {
-  if (m.online) endTape();
+  if (!m.online) return;
+  endTape();
+  guestBattle = false;
 });
+// Family turns (S42): each turn's result goes to the round.
+registerFamily(ctx);
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);
@@ -1963,7 +2029,7 @@ function finishMatch(winner: Side | "draw"): void {
     winner,
     kind: battleKind,
     online,
-    sandbox: isSandbox(),
+    sandbox: isSandbox() || guestBattle,
     replaying,
     championBotMatch,
     activeChallenge,
@@ -1993,7 +2059,7 @@ function finishMatch(winner: Side | "draw"): void {
     online,
     battle,
     replay: replaying,
-    sandbox: !online && isSandbox(),
+    sandbox: !online && (isSandbox() || guestBattle),
   });
 }
 

@@ -13,7 +13,7 @@
  *   trail and 'battle-bottom'.
  *   On a phone it fits one screen with the quests in view.
  * - Trail (id "events"): the 'trail' slot (the Trophy Trail), Challenges,
- *   Party modes, Draft, Daily and Watch again (S43), then the 'events'
+ *   Party modes, Draft, Daily, Family turns (S42) and Watch again (S43), then the 'events'
  *   slot (the Crown Pass, its one place).
  * - Me (id "profile"): identity, record, the Tower wardrobe, achievements
  *   and Settings.
@@ -595,6 +595,16 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
   grid.appendChild(daily);
+  // Family turns (S42): everyone takes a turn on this tablet, always open.
+  grid.appendChild(
+    eventTile(ctx, {
+      key: "family",
+      icon: "users",
+      title: tr("Family turns", "أدوار العائلة"),
+      sub: tr("Everyone takes a turn on one tablet", "كل واحد يلعب دوره على جهاز واحد"),
+      onTap: () => ctx.openFamily(),
+    }),
+  );
   // Watch again (S43): your last battles and the show-me clips, always open.
   grid.appendChild(
     eventTile(ctx, {
