@@ -12,6 +12,11 @@
 .v2-event--banners .v2-event-art .fb-tile-art { width: 42px; height: 42px; }
 
 /* ── The screen ── */
+/* "Two Banners" and "Four Banners" keep the whole title beside Back on a
+   320 px phone at the biggest text: a little smaller there, never under
+   the large step. */
+.v2-screen[data-screen="banners"] .ui-header__title { font-size: max(var(--fs-lg), min(var(--fs-xl), 8.4vw)); }
+
 .fb-screen {
   display: flex;
   flex-direction: column;

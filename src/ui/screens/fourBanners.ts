@@ -419,7 +419,6 @@ function wonPart(ctx: AppCtx, run: BannerRun, redraw: () => void): HTMLElement {
   actions.className = "fb-actions";
   const wardrobe = button({
     variant: "secondary",
-    size: "lg",
     icon: "sparkle",
     label: tr("Tower wardrobe", "خزانة الأبراج"),
     onClick: () => {
