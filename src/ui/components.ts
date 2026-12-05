@@ -435,9 +435,10 @@ function showToast(t: HTMLElement, ms: number): void {
  * While Home's sheet is up (holdToasts) a toast waits and shows when it
  * closes; the element is returned at once either way.
  */
-export function toast(text: string, tone: Tone = "neutral", ms = TOAST_MS): HTMLElement {
+export function toast(text: string, tone: Tone = "neutral", ms = TOAST_MS, opts: { now?: boolean } = {}): HTMLElement {
   const t = el("div", `ui-toast ui-toast--${tone}`, text);
-  if (toastHolds > 0) heldToasts.push({ t, ms });
+  // `now`: the answer to the child's own tap (Link copied) never waits for a hold.
+  if (toastHolds > 0 && !opts.now) heldToasts.push({ t, ms });
   else showToast(t, ms);
   return t;
 }

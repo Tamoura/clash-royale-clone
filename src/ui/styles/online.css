@@ -853,3 +853,14 @@
     animation: none !important;
   }
 }
+
+/* A 320 px phone at the biggest text: the four modes wrap to a second row
+   instead of spilling past the edge, and the screen's title wraps rather
+   than being cut. */
+.lobby-modes .ui-seg__group { flex-wrap: wrap; }
+.lobby-modes .ui-seg__opt { min-width: max-content; }
+.lobby-v2 .ui-header__title {
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}

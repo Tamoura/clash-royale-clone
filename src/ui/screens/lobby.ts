@@ -56,7 +56,7 @@ import { cardDisplayName } from "../../render/cardNames";
 import { wakeRetry, wakeServer } from "../../match/wakeUp";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { ARABIC } from "../../render3d/theme";
-import { button, screenHeader, segmented, toast } from "../components";
+import { button, holdToasts, screenHeader, segmented, toast } from "../components";
 import { codeAnimalSvg } from "../codeAnimals";
 import { codeDigits, tr } from "../i18n";
 import { icon, type CrestIndex } from "../icons";
@@ -297,6 +297,15 @@ function stepLabels(flow: Flow): [string, string, string, string] {
     tr("Opponent found", "وجدنا خصمًا"),
     tr("Syncing", "المزامنة"),
   ];
+}
+
+/** Scroll `node` into view in the lobby's scroller (no-op where the browser cannot). */
+function scrollToTop(node: HTMLElement, block: ScrollLogicalPosition = "start"): void {
+  try {
+    if (typeof node.scrollIntoView === "function") node.scrollIntoView({ block, inline: "nearest" });
+  } catch {
+    // an old browser without options: leave the page where it is
+  }
 }
 
 /** Tears down the lobby that is on screen (timers, subscriptions). */
@@ -731,9 +740,9 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (!code) return;
     try {
       await navigator.clipboard.writeText(inviteLink(code));
-      toast(tr("Link copied", "نُسخ الرابط"), "success");
+      toast(tr("Link copied", "نُسخ الرابط"), "success", undefined, { now: true });
     } catch {
-      toast(tr(`Copy failed — your code is ${code}`, `تعذّر النسخ — رمزك ${roomCodeText(code)}`), "danger");
+      toast(tr(`Copy failed — your code is ${code}`, `تعذّر النسخ — رمزك ${roomCodeText(code)}`), "danger", undefined, { now: true });
     }
   }
 
@@ -760,25 +769,47 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
   // ---- Rendering -------------------------------------------------------
 
+  /** Start-up messages held while the QR is on screen (released when it goes). */
+  let releaseToasts: (() => void) | null = null;
+  function letToastsOut(): void {
+    const r = releaseToasts;
+    releaseToasts = null;
+    r?.();
+  }
+
   function render(): void {
     if (disposed) return;
     const v = session?.view() ?? null;
     // While the server wakes, the tries are one long attempt: the panel stays hidden between them.
     const active = (v !== null && v.t !== "failed" && v.t !== "ended" && v.t !== "idle") || wake === "waking";
     const asked = v?.t === "asked" ? v : null;
-    friendPanel.hidden = active;
-    modeWrap.hidden = active;
+    // The calm "still waking up" card stands alone too, so it never drops
+    // below Create / Join on a small phone (its OK brings them back).
+    friendPanel.hidden = active || wake === "asleep";
+    modeWrap.hidden = active || wake === "asleep";
     // The nickname is sent with each attempt: no new one mid-attempt.
     reroll.disabled = active;
 
     const waitingCode = v?.t === "waiting" ? v.code : null;
     invite.hidden = !waitingCode;
+    // While the game waits for a friend (or the server wakes), the You card
+    // folds away: the code and its QR, or the waking card, fit the screen.
+    me.hidden = !!waitingCode || !!wake;
+    let newCode = false;
     if (waitingCode && codeBig.dataset.code !== waitingCode) {
       fillRoomCode(codeBig, waitingCode);
       // The QR code holds the invite link itself (the same one Copy link and Share send).
       qrArt.innerHTML = qrSvg(inviteLink(waitingCode), { label: tr("QR code to join this game", "رمز QR للانضمام إلى هذه المباراة"), className: "lobby-qr__svg" }) ?? "";
       qrBox.hidden = !qrArt.innerHTML;
+      newCode = true;
     }
+    // While the QR is up, start-up messages wait (a toast over the code
+    // would stop a friend's camera reading it); the child's own taps still answer.
+    const qrUp = !!waitingCode && !qrBox.hidden;
+    if (qrUp && !releaseToasts) releaseToasts = holdToasts();
+    else if (!qrUp) letToastsOut();
+    // The code has just come: bring it to the top, so the whole QR is on screen.
+    if (newCode) scrollToTop(invite);
 
     // A try that never reached the server while it wakes is not a failure here (S22).
     const failed = v?.t === "failed" && !(wake && v.reason === "unreachable") ? v.reason : null;
@@ -833,7 +864,10 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     // answers while someone is at the door.
     const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}|${wake ?? ""}`;
     if (statusActions.dataset.key !== key) {
+      const changed = statusActions.dataset.key !== undefined && statusActions.dataset.key !== "";
       statusActions.dataset.key = key;
+      // A new state of the card (waking to still asleep, a knock, an error): its buttons in view.
+      if (changed && !waitingCode) scrollToTop(status, "nearest");
       statusActions.classList.toggle("lobby-status__actions--answer", !!asked && !found);
       // While the server wakes: one button a row, the long "Play the bot while you wait" on one line.
       statusActions.classList.toggle("lobby-status__actions--stack", !!wake && !failed && !problem);
@@ -896,8 +930,9 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     disposed = true;
     if (disposeOpen === dispose) disposeOpen = null;
     if (foundTimer) window.clearTimeout(foundTimer);
-    // Leaving the screen stops the tries (S22).
+    // Leaving the screen stops the tries (S22), and lets any waiting message out.
     stopTrying();
+    letToastsOut();
     // A match that started keeps its session; an unfinished attempt is left.
     if (session && !session.inMatch) leaveOnline();
     unChange();

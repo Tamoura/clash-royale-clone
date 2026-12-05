@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppCtx } from "../../app/ctx";
 import { HOST_DECK, MemRelay } from "../../net/memRelay.testkit";
-import { installFakeDom, FakeEvent, type FakeElement } from "../fakeDom.testkit";
+import { installFakeDom, FakeElement as FE, FakeEvent, type FakeElement } from "../fakeDom.testkit";
 
 vi.mock("../onlineOverlay", () => ({
   OnlineOverlay: class {
@@ -461,3 +461,63 @@ describe("the wake-up rules", () => {
   });
 });
 
+
+describe("the screen while the game waits (S21, S22)", () => {
+  it("the code and its QR come to the top of the screen: the You card and the modes fold away", async () => {
+    const s = await setup();
+    const scrolled: string[] = [];
+    (FE.prototype as unknown as { scrollIntoView: (o: ScrollIntoViewOptions) => void }).scrollIntoView = function (this: FakeElement, o) {
+      scrolled.push(`${this.className}|${o.block}`);
+    };
+    s.open();
+    expect(s.root.querySelector(".lobby-me")!.hidden).toBe(false);
+    s.root.querySelector(".lobby-wide")!.click();
+    s.relay.pump();
+    await wait(0);
+    expect(s.line()).toBe("Waiting for your friend to join…");
+    expect(s.root.querySelector(".lobby-invite")!.hidden).toBe(false);
+    expect(s.root.querySelector(".lobby-me")!.hidden).toBe(true);
+    expect(s.root.querySelector(".lobby-modes")!.hidden).toBe(true);
+    expect(scrolled).toContain("lobby-invite|start");
+    // Cancel: back to the start, the You card too.
+    s.press("Cancel");
+    expect(s.root.querySelector(".lobby-me")!.hidden).toBe(false);
+    delete (FE.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("start-up messages wait while the QR is on screen; the child's own Copy link answers at once", async () => {
+    const s = await setup();
+    const components = await import("../components");
+    vi.stubGlobal("navigator", { onLine: true, clipboard: { writeText: () => Promise.resolve() } });
+    s.open();
+    s.root.querySelector(".lobby-wide")!.click();
+    s.relay.pump();
+    await wait(0);
+    components.toast("Ready to play offline!", "success", 4000);
+    expect(components.toastsWaiting()).toBe(1);
+    const copy = (s.root.querySelectorAll(".lobby-invite__row .ui-btn") as FakeElement[])[0];
+    copy.click();
+    await wait(0);
+    expect(components.toastsWaiting()).toBe(1);
+    expect(s.doc.body.textContent).toContain("Link copied");
+    // The QR goes (Cancel): the waiting message shows.
+    s.press("Cancel");
+    expect(components.toastsWaiting()).toBe(0);
+    expect(s.doc.body.textContent).toContain("Ready to play offline!");
+  });
+
+  it("the calm 'still waking up' card stands alone: Create and Join stay folded until OK", async () => {
+    const s = await setup();
+    s.relay.refuse = true;
+    s.open();
+    s.root.querySelector(".lobby-wide")!.click();
+    await wait(80_000);
+    expect(s.tone()).toBe("calm");
+    expect(s.panelHidden()).toBe(true);
+    expect(s.root.querySelector(".lobby-modes")!.hidden).toBe(true);
+    expect(s.root.querySelector(".lobby-me")!.hidden).toBe(true);
+    s.press("OK");
+    expect(s.panelHidden()).toBe(false);
+    expect(s.root.querySelector(".lobby-me")!.hidden).toBe(false);
+  });
+});
