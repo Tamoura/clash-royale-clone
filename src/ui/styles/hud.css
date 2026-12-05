@@ -598,36 +598,37 @@
 }
 
 /* ══ Result screen ══
-   S16: the card slides up from the foot of the screen and leaves the top
-   of the arena in view (the fallen King, the confetti, the scoreboard): it
-   stops --res-top-room under the top, and the scrim fades in below that.
-   Short phones keep a little less room, so the card stays roomy. */
+   S16: the card slides up from the foot of the screen, as tall as its lines
+   need, and the top of the arena stays in view above it (the scoreboard,
+   the fallen King, the confetti): at least --res-top-room, more whenever the
+   card is shorter. The scrim darkens only the lower part of the screen. A
+   card taller than its room scrolls under its pinned buttons, as before. */
 #overlay.v2 {
-  --res-top-room: clamp(140px, 30vh, 300px);
+  --res-top-room: clamp(110px, 18vh, 220px);
   z-index: calc(var(--z-hud) + 2);
   justify-content: flex-end;
   padding: var(--res-top-room) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
   box-sizing: border-box;
   gap: 0;
-  --res-scrim: linear-gradient(to bottom, transparent 0, transparent calc(var(--res-top-room) - 56px), var(--scrim) calc(var(--res-top-room) + 48px));
+  --res-scrim: linear-gradient(to bottom, transparent 0, transparent 34%, var(--scrim) 68%);
   background: var(--res-scrim);
   font-family: var(--cr-font);
   color: var(--on-surface);
 }
 @media (max-height: 719.98px) {
   #overlay.v2 {
-    --res-top-room: clamp(120px, 22vh, 160px);
+    --res-top-room: clamp(96px, 15vh, 120px);
   }
 }
 #overlay.v2.show[data-kind="win"] {
   background:
-    radial-gradient(ellipse 80% 40% at 50% 72%, rgba(250, 204, 21, 0.3) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 40% at 50% 78%, rgba(250, 204, 21, 0.3) 0%, transparent 70%),
     var(--res-scrim);
 }
 /* After a loss: a warm, soft glow (never an alarm red). */
 #overlay.v2.show[data-kind="loss"] {
   background:
-    radial-gradient(ellipse 80% 40% at 50% 72%, rgba(255, 170, 110, 0.2) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 40% at 50% 78%, rgba(255, 170, 110, 0.2) 0%, transparent 70%),
     var(--res-scrim);
 }
 #overlay.v2 .res-panel {
@@ -652,6 +653,13 @@
 @keyframes resPanelUp {
   from { opacity: 0.6; transform: translateY(calc(100% + 32px)); }
   to   { opacity: 1; transform: none; }
+}
+/* A phone's card packs its lines a little closer, so more of the arena shows. */
+@media (max-width: 599.98px) {
+  #overlay.v2 .res-panel {
+    gap: var(--sp-2);
+    padding-block: var(--sp-3);
+  }
 }
 
 /* Ribbon */

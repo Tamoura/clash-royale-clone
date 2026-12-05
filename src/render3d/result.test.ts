@@ -298,9 +298,9 @@ describe("the results card's sounds and slide (S16)", () => {
     const root = css.match(/#overlay\.v2 \{([^}]*)\}/)![1];
     expect(root).toMatch(/justify-content:\s*flex-end/);
     expect(root).toMatch(/padding:\s*var\(--res-top-room\)/);
-    expect(root).toMatch(/--res-top-room:\s*clamp\(140px, 30vh, 300px\)/);
-    // The scrim starts below that room: the arena's top stays clear.
-    expect(root).toMatch(/--res-scrim:\s*linear-gradient\(to bottom, transparent 0/);
+    expect(root).toMatch(/--res-top-room:\s*clamp\(110px, 18vh, 220px\)/);
+    // The scrim darkens only the lower part: the arena's top stays clear.
+    expect(root).toMatch(/--res-scrim:\s*linear-gradient\(to bottom, transparent 0, transparent 34%/);
     const panel = css.match(/#overlay\.v2 \.res-panel \{([^}]*)\}/)![1];
     expect(panel).toMatch(/animation:\s*resPanelUp/);
     expect(css).toMatch(/@keyframes resPanelUp \{\s*from \{[^}]*translateY\(calc\(100% \+ 32px\)\)/);
