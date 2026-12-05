@@ -497,6 +497,15 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   );
   invite.appendChild(inviteRow);
   invite.appendChild(el("p", "lobby-sub", tr("Send the link, or read the code to your friend.", "أرسل الرابط أو اقرأ الرمز لصديقك.")));
+  // The card pops in a little smaller than it ends: scrolled to the top
+  // while it grows, its top (the "Your game code" line) would end above the
+  // screen. So the new code's card is brought to the top again once the pop ends.
+  let popScroll = false;
+  invite.addEventListener("animationend", () => {
+    if (!popScroll) return;
+    popScroll = false;
+    scrollToTop(invite);
+  });
 
   // The status card (every attempt).
   const status = el("div", "lobby-status");
@@ -809,7 +818,10 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (qrUp && !releaseToasts) releaseToasts = holdToasts();
     else if (!qrUp) letToastsOut();
     // The code has just come: bring it to the top, so the whole QR is on screen.
-    if (newCode) scrollToTop(invite);
+    if (newCode) {
+      scrollToTop(invite);
+      popScroll = true;
+    }
 
     // A try that never reached the server while it wakes is not a failure here (S22).
     const failed = v?.t === "failed" && !(wake && v.reason === "unreachable") ? v.reason : null;

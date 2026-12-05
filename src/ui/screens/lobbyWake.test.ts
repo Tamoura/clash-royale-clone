@@ -479,6 +479,13 @@ describe("the screen while the game waits (S21, S22)", () => {
     expect(s.root.querySelector(".lobby-me")!.hidden).toBe(true);
     expect(s.root.querySelector(".lobby-modes")!.hidden).toBe(true);
     expect(scrolled).toContain("lobby-invite|start");
+    // The card pops in smaller than it ends: once the pop is over it comes to the top again (once).
+    const invite = s.root.querySelector(".lobby-invite")!;
+    const before = scrolled.length;
+    invite.dispatchEvent(new FakeEvent("animationend"));
+    expect(scrolled.slice(before)).toEqual(["lobby-invite|start"]);
+    invite.dispatchEvent(new FakeEvent("animationend"));
+    expect(scrolled.length).toBe(before + 1);
     // Cancel: back to the start, the You card too.
     s.press("Cancel");
     expect(s.root.querySelector(".lobby-me")!.hidden).toBe(false);
