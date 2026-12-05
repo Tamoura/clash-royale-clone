@@ -70,7 +70,7 @@ export function marksRow(ctx: Pick<AppCtx, "tr">, b: TrailBattle, earned: readon
     const w = ctx.tr(...markWords(b, id));
     return got ? `${w}: ${ctx.tr("done", "تم")}` : w;
   });
-  row.setAttribute("aria-label", `${ctx.tr("Banner marks", "علامات الراية")}: ${words.join(", ")}`);
+  row.setAttribute("aria-label", `${ctx.tr("Banner marks", "علامات الراية")}: ${words.join(ctx.tr(", ", "، "))}`);
   return row;
 }
 
