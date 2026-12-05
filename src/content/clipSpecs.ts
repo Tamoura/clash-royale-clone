@@ -127,7 +127,7 @@ export const CLIP_SPECS: readonly ClipSpec[] = [
     shows: ["hog-rider"],
     title: ["The Boar Rider runs for towers", "راكب الجمل يقصد الأبراج"],
     line: [
-      "He jumps the river and goes straight for a tower.",
+      "He jumps the river. Then he heads for a tower.",
       "يقفز فوق النهر ويتجه مباشرة إلى البرج.",
     ],
     agrees: [
