@@ -237,4 +237,63 @@ agrees with البطاقة, not with the card's name. Counts are written as
 
 ### How it was checked
 
-See the final section, filled in at the end of the run.
+Gates, in the worktree on `r9/puzzles`:
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 298 files, 4,304 tests, all pass, no "Unhandled"
+  (094879b: 293 files, 4,220). The guards are inside that run: i18n lint,
+  tiny text, words per line, old names, ornaments, no emoji, numbers,
+  links out, the online-switch source guard, the save-keys registry scan,
+  the brand test. New tests: `src/meta/goals.test.ts` (the checker),
+  `src/content/puzzles.test.ts` (every puzzle won by its scripted plan, also
+  2 and 4 s late; the same battle every time; not won by nothing or one
+  card; one-star puzzles forgive naive play, harder ones need a plan; the
+  card rules; the words), `src/meta/puzzleProgress.test.ts` (the key, a
+  save code there and back, a save from before puzzles),
+  `src/match/puzzleSettle.test.ts` (first solve pays once, a miss costs
+  nothing), `src/ui/puzzleHud.test.ts` (chip, clock, hint, reasons, both
+  editions), and a round 9 What's new test.
+- The saved test battles still match exactly: the golden match fixture
+  (`src/game/golden.test.ts`, "replays bit-for-bit against the recorded
+  fixture") and the replay tapes (`src/match/tapes.test.ts`) pass.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3. Nothing under `src/net` or `server` changed, so
+  friend games with the live build are untouched.
+- `npm run build:all`: passes; no `window.__cr` in the shipped bundle.
+  dist 3,422,306 bytes in 30 files (round 8: 3,401,799); JavaScript
+  2,109,695 (gzip -9 667,086), CSS 287,474 (56,011).
+- `npm run perf:budget` (`tools/perf-budget.mjs --matrix`, on the hook build
+  served by the production relay): all 4 runs within every gate, the same
+  counters as round 8 (Classic 390x844@2 empty 96 / 251,210, fight 175 /
+  634,390; Classic 1440x900 102 / 276,302, 180 / 659,522; Golden 390x844@2
+  103 / 250,118, 195 / 660,154; Golden 1440x900 111 / 268,322, 201 /
+  678,334; textures 70-71).
+
+Browser checks (hook build and shipped build, each on the production
+relay; screenshots looked at, none for the owner this round):
+
+- Golden 390x844, touch: the Challenges list (the new section, eight rows,
+  no sideways scroll); First Crown started from its row: no clock, the
+  tower picture and «اللغز» in the clock box, the chip «أسقط البرج
+  الأيسر» beside the far King (his plate clear); Giant and Archers put
+  down by real taps; the tower fell; VICTORY with «حللت اللغز!» and the 30
+  gold; `cr-clone-puzzles` holds the solve.
+- Classic 390x844, touch, with misses seeded: Just Three Cards' start card
+  with the hint; Four Cards: after the Giant, the fifth card rests dimmed
+  and a tap on it says "Not in this puzzle" and picks nothing up; the other
+  three down the wrong lane: "Good try!", "All your cards are played. Try
+  again!", the Hint card, Try again; gold and trophies unchanged; Try again
+  starts a fresh try with the hint on its start card.
+- 320x640 with the biggest text, both editions: the list fits with no
+  sideways scroll; Defend Then Strike (clock on) and Six Cards (no clock):
+  the chip keeps the goal and steps its rule line aside, so the far right
+  tower's health bar stays in view (the first version covered it: fixed).
+- 1024x768 tablet, both editions: the list in two columns; Both Towers with
+  the clock and the chip in the side panel. 1440x900 with a mouse: Just
+  Three Cards (Classic) and The Tired King (Golden), the chip under the
+  clock in the panel, the resting card dimmed.
+- Shipped build, both editions at 390x844: no hooks; What's new shows the
+  "Attack puzzles" line once; The Tired King shows the King's 600 / ٦٠٠ and
+  «برج الملك»; the battle menu offers Leave (no Forfeit), and leaving goes
+  Home with nothing written and no gold or trophies changed.
+- No page error and no console error in any run.
