@@ -35,12 +35,18 @@ their own save code. No names, no accounts, nothing sent anywhere.
 
 ## What changed for parents
 
-- **Remove a player** is for a grown-up. It never offers the player who is
-  playing now. It first offers that player's save code (Copy their save
-  code), so their game can come back later with Load a save. Then it needs
-  a 2-second press on "Hold to remove"; a tap does nothing. When the
-  grown-ups gate of this round is merged it plugs in here instead (see
-  Seams).
+- **Remove a player** is for a grown-up. It opens behind the grown-ups
+  gate asking for two sums in a row (no hold on this door). It never offers
+  the player who is playing now. It offers that player's save code (Copy
+  their save code), so their game can come back later with Load a save.
+  Then it needs a 2-second press on "Hold to remove"; a tap does nothing.
+- **Bring back a player.** The removed player's game is kept aside on the
+  tablet (`cr-clone-player-removed`, device class) until the next removal.
+  While it is there, the Grown-ups corner has a Players row, "Bring back a
+  player", with that player's badge: one tap puts them back on the tablet
+  (a new badge if theirs was taken since; not while four players are
+  there). The remove sheet says so: "A grown-up can bring them back later.
+  Only until another player is removed."
 - **Save codes** carry only the player who makes them. Loading a code
   changes only the player playing now; the confirm screen says so when
   there are two players or more, and Undo / Redo still work (each player
@@ -65,10 +71,13 @@ their own save code. No names, no accounts, nothing sent anywhere.
   code.
 - Today's save becomes the first player the first time a second player is
   added; nothing is copied or moved before that.
-- Every progress key is per player. Five device keys are per player too
+- Every progress key is per player. Device keys that are per player too
   (`perPlayer` in saveKeys.ts), still never in a save code: the Undo copy,
   battle help (new enemy cards, the King tip), Welcome back's last visit,
-  What's new seen, and the Ramadan / Eid greeting seen. So are four fields
+  What's new seen, the Ramadan / Eid greeting seen, the play clock (from
+  the integration), and the last trophy battle's replay (from the fix
+  pass: a sibling is never offered "Watch your last trophy battle" for
+  someone else's battle). So are four fields
   of the settings blob: the typed name, the profile crest, the friend-game
   nickname and Left-handed.
 - Borderline choices: the **edition** is a progress key, so it is per
@@ -86,6 +95,10 @@ their own save code. No names, no accounts, nothing sent anywhere.
   right after the error traps, before anything reads the game); if the
   incoming game does not fit, the outgoing one is put back. Storage full
   at the first step changes nothing.
+- **The page that switches** writes no player's key between the switch and
+  its reload (`markLeaving()` in `app/playersBoot.ts`): the play clock's
+  last tick or the page being hidden would otherwise land the old child's
+  minutes in the new child's clock.
 - **Another tab of the game:** from the moment a switch starts, the other
   tabs of this build refuse to write any player's key and reload; they
   also reload on the roster change. **A tab of the live build** (81b23b6)
@@ -143,6 +156,17 @@ their own save code. No names, no accounts, nothing sent anywhere.
   each): everything 3,289,764 -> 3,328,733 bytes (+38,969, +1.2%); main
   script 1,248,666 -> 1,281,546 (gzip 431,626 -> 441,824, +10,198);
   styles 269,281 -> 275,370 (gzip 52,987 -> 53,835, +848).
+- Fix pass (on `r8/integrate`), new tests: the page that switched writes
+  no player key before its reload, even with a clock tick or the page
+  hidden in between (a brand-new player's clock stays empty); the replay
+  key is put aside and brought back with its player; the launch settle of
+  a battle left mid-way is charged to the child who played it, before any
+  switch; the removed game kept aside, written before the roster (storage
+  full removes nothing), brought back with a new id and the same or a free
+  badge, refused while four players are there; the remove sheet's hold
+  after the gate; the corner's Bring back row. The browser checks of the
+  remove sheet, the two-sum gate and Bring back are in
+  round8-integration.md.
 
 ## Still open
 
@@ -152,9 +176,13 @@ their own save code. No names, no accounts, nothing sent anywhere.
   own tabs refuse that write.
 - A build older than the save backup round does not reload on its own; a
   tab of one left open is not covered (the same as for save loads).
-- The profile crest (Me, Crest) still offers a star and a crescent among
-  its twelve emblems; they were there before this round and are not the
-  player badges.
+- The profile crest (Me, Crest) is called الشعار and the player's picture
+  الشارة: near words for a child. Which to rename (or whether the player
+  badge should become the crest) is for the owner and the native reader.
+  Since the fix pass its emblems hold no star and no crescent (a flower
+  and a fish took their places, kept by index, so a saved choice stays).
+- Bring back keeps only the last removed player; a second removal replaces
+  it (the sheet says so).
 - Who is playing? does not show for a tablet that keeps the game open for
   days without hiding it; Switch player on Me is always there.
 
@@ -185,10 +213,17 @@ their own save code. No names, no accounts, nothing sent anywhere.
 | اضغط مطولًا للإزالة | Hold to remove |
 | إزالة | Remove |
 | أُزيل اللاعب. | Player removed. |
+| يمكن للكبار إعادته لاحقًا. | A grown-up can bring them back later. (replaces ستُحذف لعبته من هذا الجهاز.) |
+| حتى إزالة لاعب آخر فقط. | Only until another player is removed. |
+| أعِد لاعبًا | Bring back a player |
+| آخر لاعب أُزيل من هذا الجهاز. | The last one removed from this tablet. |
+| أعِده | Bring back (button) |
+| عاد اللاعب! | They are back! |
+| اطلب من أحد الكبار أن يحلّ مسألتين. | Ask a grown-up to answer two sums. |
 | احتفظ بهذا الرمز. حمّله لاحقًا لتعود هذه اللعبة. | Keep this code. Load it later to bring this game back. |
 | للكبار | For grown-ups |
 | تتغيّر لعبة هذا اللاعب فقط. | Only this player's game changes. |
-| عدد اللاعبين في هذا الجهاز: ٢ | Players on this tablet: 2 |
+| عدد اللاعبين على هذا الجهاز: ٢ | Players on this tablet: 2 (was في هذا الجهاز; على as in the corner and the toasts) |
 | يلعب الآن: صقر | Playing now: Falcon (spoken label) |
 | صقر، الكؤوس: ٠ | Falcon: 0 trophies (spoken label) |
 | طائرة ورقية، زهرة، راية، أسد، صقر، نخلة، قارب، طبل | kite, flower, banner, lion, falcon, palm, boat, drum |

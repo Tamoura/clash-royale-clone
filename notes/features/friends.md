@@ -153,8 +153,36 @@ Owner pictures at DPR 2, before (23cf772) and after, both editions, 390x844:
 in `owner-friends/` beside this track's worktree (Home, the lobby after
 Create a game, the server asleep, the deck share sheet, a friend's deck).
 
+## Fix pass (after the round 8 review)
+
+On `r8/integrate`:
+
+- **The QR in view as the code comes.** After New friend game the lobby
+  scrolls the code card into view, and while the code waits the friend
+  and mode rows and the "You" card step aside, so the whole QR is on
+  screen: checked at 320x640 at the biggest text (Golden Age) and on a
+  1024x768 tablet, where its bottom edge used to be cut.
+- **The calm "still waking up" card on its own.** When the 75 s waking
+  window ends, Create, Join and the mode row step aside (the card's OK
+  brings them back) and the card's buttons scroll into view, so the screen
+  does not look as if the wait just stopped.
+- **Mode row and title on a 320 px phone.** The mode buttons wrap instead
+  of spilling ("Crazy", «جنون» at 115% and 130%), and the Golden title
+  wraps instead of being cut.
+- **Toasts wait while the QR is up.** A start-up toast ("Ready to play
+  offline") no longer sits on the QR: toasts are held while it shows and
+  let out when it goes. Copy link's own "Copied" still shows at once.
+- **Share and the links-out guard.** The system share menu
+  (`navigator.share`) is now something the links-out test catches; the
+  lobby's Share is listed there on purpose: it sends only the invite link,
+  and the For grown-ups card and privacy page now say so.
+- **The QR's mask choice** is pinned by tests on matrices worked out by
+  hand (each of the four penalty rules), not only by decoding.
+
 ## Open
 
+- Gating the lobby's Share behind the grown-up gate is the owner's call
+  (it stays with the child: it sends only the invite link).
 - Home at 320x640: with the new full-width button the third quest is
   partly below the panel's edge (by 9 px in Classic, 22 px in the Golden
   Age, and wholly at the biggest text in the Golden Age); the panel
@@ -174,7 +202,11 @@ Create a game, the server asleep, the deck share sheet, a friend's deck).
 - رمز QR للانضمام إلى هذه المباراة: QR code to join this game (spoken label)
 - رمز QR لهذه التشكيلة: QR code of this deck (spoken label)
 - تشكيلة من صديق: A friend's deck
-- تشكيلة حقيقية! لديك كل بطاقاتها.: A real deck! You have every card in it.
+- تشكيلة كاملة! لديك كل بطاقاتها.: A real deck! You have every card in it.
+  (was تشكيلة حقيقية, "a genuine deck"; changed in the fix pass, also in
+  the deck builder's own line)
+- هذا الرمز لا يصنع تشكيلة صحيحة.: That code doesn't make a real deck. (was
+  حقيقية too)
 - هل تستخدمها في تشكيلة ١؟ ستتغيّر بطاقاتها إلى هذه.: Use it in Deck 1? Its cards change to these.
 - استخدمها في تشكيلة ١: Use in Deck 1
 - ليس الآن: Not now

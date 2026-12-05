@@ -138,6 +138,29 @@ So Rhythm only plays within 1.4 LU of Full in the menus and 0.4 LU in
 battle (`RHYTHM_LIFT`: menu 5, battle 1.2). True peak on the music bus stays
 at -8.7 dBTP or below (Full: -10.1 or below), well under the limiter.
 
+**Changed in the fix pass (menus only).** The review found Rhythm only in
+the menus was about a third silence (one drum stroke about every 1.15 s)
+and peaked louder than Full. Now, under Rhythm only and only there, a soft
+shaker (riq) pulse plays on the off-beats between the drum's strokes
+(`keep` in the menu tracks, `KEEP_LEVEL`, `KEEP_OFFBEAT`; a gentle bandpassed
+noise voice, slow attack), and the menu lift is 3.5 instead of 5 (battle
+stays 1.2). Measured the same way (the first 38 s of the menu, music bus;
+"quiet" is the share of 400 ms windows below -45 LUFS):
+
+| Menu | Full | Rhythm only before | Rhythm only now |
+|---|---|---|---|
+| Classic | -27.3 LUFS, TP -14.4, 0% quiet | -28.2, TP -11.2, 30% quiet | -32.3, TP -12.7, 0% quiet |
+| Golden Age | -26.0, TP -12.8, 0% quiet | -27.4, TP -10.2, 37% quiet | -31.4, TP -13.5, 1% quiet |
+
+Rhythm only is now a steady pulse, a few LU under Full (it is the lighter
+choice). Its loudest 400 ms moments are 3 LU (Classic) and 4 LU (Golden
+Age) under Full's. Its sample peaks are under Full's in the Golden Age
+(2.6 dB over before) and 1.7 dB over in Classic (3.2 before), far below
+the limiter; lowering the shared lift further would make the Golden Age
+pulse quieter still, so it was left there. Calm sound with
+Rhythm only: Classic -36.8, Golden Age -35.6. Nothing else changed: Full,
+Off and every battle track book the same notes as before.
+
 - The Classic menu's new drum line adds 0.1 LU to its Full mix (-27.4
   before, -27.3 now); the Golden Age menu and both battle tracks at Full
   are unchanged (-26.0, -30.9).
@@ -259,6 +282,22 @@ build's relay, so both meet in one room):
   round 1 with "This match expired" on both sides, the same for both
   builds; it has nothing to do with emotes.
 
+## Fix pass (after the round 8 review)
+
+- **Hand emotes in the bubble.** On a phone the wave, thumbs up, clapping
+  and good game hands turned into pale blobs on the off-white bubble. The
+  bubble (and only the bubble: the tray is unchanged) now draws the hands
+  in a deeper skin tone (`BUBBLE_SKIN`) with a heavier outline
+  (`BUBBLE_INK` times the line width). Checked at 390 x 844 in both
+  editions; perf:budget below, in round8-integration.md.
+- **Rhythm only in the menus**: above.
+- **The Music rows' Arabic words**: above.
+- Not heard by ear: headless Chromium plays no sound, so the new menu pulse
+  was judged by renders, waveforms and numbers; the family should listen
+  once. The first 38 s of each menu, before and after (Full, Rhythm only,
+  Calm with Rhythm only), are MP3s in the round's scratch folder
+  (`r8/fix-scratch/audio/`), not in the repo.
+
 ## Open, and for later
 
 - Round 9 (S16): the new results music needs a Rhythm only version and a
@@ -289,11 +328,12 @@ build's relay, so both meet in one room):
   - wow is a burst of four-pointed sparkles (glints, not stars);
   - the crying face (id 1) is retired with laughing and angry;
   - the Classic menu's new light drum line also plays under the full tune;
-  - Rhythm only lifts the drums (menus 5 times, battle 1.2 times) so it
-    plays about as loud as Full; Calm sound: effects about 4.5 dB softer
+  - Rhythm only lifts the drums (menus 3.5 times with a soft shaker pulse
+    between strokes, battle 1.2 times); Calm sound: effects about 4.5 dB softer
     and duller, drums at 0.6, no crowd;
   - the Music volume slider is now named "Music volume", since the new row
-    is called "Music";
+    is called "Music" (in Arabic the slider stays «الموسيقى» and the new
+    row is «نوع الموسيقى», so neither wraps at 390 px);
   - with six or more emotes the tray wraps into rows (above).
 
 ## Arabic words to check
@@ -310,12 +350,14 @@ New or changed words, with what they mean in English:
 - مباراة جميلة! : "Good game!" (the handshake)
 - تعبير جديد: طائرة ورقية : "New emote: Kite" (the Crown Pass claim line,
   now with the emote's name instead of an emoji)
-- الموسيقى : "Music" (the new row: Full, Rhythm only, Off)
 - كاملة : "Full"; اللحن مع الطبول : "The tune and its drums"
 - الإيقاع فقط : "Rhythm only"; الطبول وحدها بلا لحن : "Just the drums,
   no tune"
 - إيقاف : "Off"; بلا موسيقى. تبقى المؤثرات. : "No music. Sound effects
   stay on."
-- صوت الموسيقى : "Music volume" (the old Music slider, renamed)
+- الموسيقى : "Music volume" (the old Music slider; was renamed صوت الموسيقى
+  in the track, which wrapped onto two lines at 390 px; back to its old
+  word in the fix pass)
+- نوع الموسيقى : "Music" (the new row's title; was الموسيقى)
 - صوت هادئ : "Calm sound"; أصوات أنعم وطبول هادئة بلا هتاف. : "Softer
   sounds, gentle drums, no crowd cheers."

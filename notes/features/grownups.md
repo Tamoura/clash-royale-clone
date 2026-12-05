@@ -16,10 +16,19 @@ gate without passing it brings Settings back.
 **The grown-up gate** (one piece, `askGrownUp()` in `src/ui/grownUpGate.ts`).
 Two ways through, either is enough:
 
-- hold a big button for 3 seconds (letting go early starts it again; a plain
-  tap does nothing; Space or Enter held on a keyboard works too);
 - answer a sum written in words, "What is twenty-three plus seven?" (in the
-  Golden Age "كم يساوي ثلاثة وعشرون زائد سبعة؟"), typed in 123 or ١٢٣.
+  Golden Age "كم يساوي ثلاثة وعشرون زائد سبعة؟"), typed in 123 or ١٢٣;
+- or, under it, hold a plain outlined button for 3 seconds (letting go
+  early starts it again; a plain tap does nothing; Space or Enter held on a
+  keyboard works too).
+
+Since the round's fix pass the sum comes first and the hold is the quiet
+one under "or": a child who cannot read should not meet a big bright button
+to press. Two doors ask more (`askGrownUp({ sumOnly: true })`): removing a
+player and the privacy page (the game's one link out). They have no hold
+and want two right sums in a row ("Right! One more."); a wrong one starts
+the pair again. The corner itself keeps the hold, so a parent with a child
+on their lap can still get in with one hand.
 
 It is a slow-down, never a lock: no counting of tries, no waiting, and a
 wrong answer just brings a new sum ("Not quite. Here is a new one."). The
@@ -63,30 +72,35 @@ Round 7's Numbers and Seasonal decorations rows stay where they were.
 
 **The "For grown-ups" card** (one screen, English or Arabic by edition):
 
-1. Free, with no ads and nothing to buy.
-2. Works without the internet after the first visit. Friend games need the
-   internet.
+1. The game is free, with no ads and nothing to buy.
+2. The game works without the internet after the first visit. Friend games
+   need the internet.
 3. How to back up a save, and where to load it back.
 4. Friend games and the game server (below).
 5. Friends only by game code; the player who made the game says who comes
-   in; friends see a made-up nickname, never the name the child typed.
-6. Progress, settings and play time stay on this tablet and are never sent
-   anywhere; a save code or problem report leaves only when you copy it.
+   in; friends see a made-up nickname, never the name the child typed;
+   Share sends only the game's invite link.
+6. Progress, settings and play time stay on this tablet; a save code or
+   problem report leaves only when you copy it; a save code holds the game
+   and the name typed in it.
 7. The settings that help: bigger text, colour-blind team colours, less
    motion, a left-handed layout, easy-reading fonts, separate music and
-   effects volumes, card tips on request (and, in the Golden Age, the
-   choice of number style).
+   effects volumes, Calm sound, music as rhythm only or off, card tips on
+   request (and, in the Golden Age, the choice of number style).
 
 The friend-games line, checked against the code: the relay keeps a player's
 internet address in memory for a short while (to count open connections
-and join attempts) and the room while the game is played, and writes no
-address, name or game down (only its debug log level, never on by default,
-prints addresses). Friend games build the battle with no card levels on
+and join attempts) and the room while the game is played, and at its normal log
+level writes no address, name or game down. Its debug level, off unless
+the person running it turns it on, does print addresses; the fix pass made
+the card say "in normal running", and the deploy guide's debug check now
+says to run it with only your own devices connected and to turn it off
+straight away. Friend games build the battle with no card levels on
 either side (`buildOnlineBattle`). So the card says: "Friend games pass
 moves through our game server, which sees your internet address. It keeps
-that and the game in memory for a short time, never written down, and
-stores nothing about your child. Online games ignore card levels, so
-siblings play fair." A test checks the card's facts against the relay's
+that and the game in memory for a short time; in normal running it writes
+neither down, and it stores nothing about your child. Online games ignore
+card levels, so siblings play fair." A test checks the card's facts against the relay's
 log lines and an online battle's levels.
 
 **The privacy page**, `public/privacy.html`, shipped beside the game
@@ -94,7 +108,10 @@ log lines and an online battle's levels.
 English, then Arabic (right to left), with the card's privacy lines word for
 word, plus what a problem report holds and that the website that sends the
 game sees an internet address like any website. It opens from the corner
-in a new tab: the game's only link out, and it sits behind the gate. Offline
+in a new tab: the game's only link out, and it sits behind the gate (since
+the fix pass, behind two sums: the page opens from the second right answer,
+inside the tap). The Golden Age opens it at its Arabic half
+(`privacy.html#ar`), and the tab title reads in both languages. Offline
 the corner says the page needs the internet and the card has the same words
 (the service worker does not keep the page). A test fails on any new link
 out anywhere else.
@@ -122,8 +139,9 @@ glass of water, a green hill and the sun, "Good time for a break?" and
 results screen's lines, so OK and Play again stay where they were; no
 clock, no countdown, no number; never in a battle; not after a watched
 replay. Once shown, the next waits for another full stretch. It is the
-last of the results screen's lines: on a phone whose results screen is
-long (a gift and a coach tip, or the biggest text) it is one scroll down.
+first of the results screen's lines (`registerResultExtra(..., { first:
+true })`), so on a phone it shows above OK and Play again, which stay
+pinned at the bottom.
 
 Play time is counted on this tablet only (`cr-clone-play-clock`): time the
 game is on screen and being played. Hidden time never counts, menus left
@@ -199,28 +217,53 @@ Browser checks, production build (DPR 1), both editions:
   biggest text and reduced motion; OK and Play again still answer taps;
   its X answers taps and removes it; the play clock starts again.
 
+## Fix pass (after the round 8 review)
+
+On `r8/integrate`. What changed, in short (details above):
+
+- The gate: the sum first, a plain outlined hold under "or"; two sums in a
+  row and no hold for Remove a player and the privacy page.
+- The privacy page: behind two sums; opens at `#ar` in the Golden Age; a
+  title in both languages; its words in step with the card again.
+- The card and the page: each line names its subject ("The game is
+  free...", "The game works offline..."), the server line says "in normal
+  running", a save code holds the name typed in it, Share sends only the
+  invite link, and the helpful settings list Calm sound and the Music
+  choice. The problem report sentence lists the players line.
+- The break card is the first of the results lines (above the pinned
+  buttons on a phone).
+- The minutes buttons keep their short words («٢٠ د», "20 min") and now
+  carry a spoken label ("20 minutes", «٢٠ دقيقةً»).
+- Tests: the gate's order, sum-only doors, two in a row and a wrong answer
+  starting again; the privacy link opening only from the second sum; the
+  page's Arabic half and title; the break card first with another line
+  registered before it; the spoken minutes.
+
 ## Open
 
 - The privacy page is not kept for offline use (the corner says so).
-- The break card is the last line of the results screen, so on a long one
-  it is one scroll down (above).
+- The corner keeps the 3 s hold beside its sum (a parent with a child on
+  their lap). The owner may want the corner sum-only too.
 - The "For grown-ups" card scrolls on a 320-wide phone at the biggest text.
 - A What's new line for children ("loading a save is now in the Grown-ups
   corner") was left for the round's integration, which writes What's new.
 
 ## Arabic words to check
 
-للكبار · ركن الكبار · اطلب من أحد الكبار فتحه. · اطلب من أحد الكبار فتح هذا. ·
-اضغط مطولًا لمدة ٣ ثوانٍ · واصل الضغط… · أو أجب عن هذا السؤال ·
+للكبار · ركن الكبار · اطلب من أحد الكبار فتحه. · اطلب من أحد الكبار أن يفتح هذا. ·
+اطلب من أحد الكبار أن يحلّ مسألتين. · صحيح! وبقي سؤال آخر. · أو (between the sum
+and the hold) · اضغط مطولًا لمدة ٣ ثوانٍ · واصل الضغط… ·
 كم يساوي ... زائد ...؟ with the counting words واحد، اثنان، ثلاثة ... تسعة،
 أحد عشر ... تسعة عشر، عشرون، ثلاثون، "ثلاثة وعشرون" · الجواب · تأكيد ·
-ليس تمامًا. إليك سؤالًا جديدًا. · معلومات للكبار · عن هذه اللعبة ·
+الإجابة غير صحيحة. إليك سؤالًا جديدًا. · معلومات للكبار · عن هذه اللعبة ·
 مجانية، دون إنترنت، النسخ الاحتياطي، مباريات الأصدقاء · صفحة الخصوصية ·
 تُفتح خارج اللعبة · صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه. ·
-مباريات الأصدقاء · عند الإيقاف يختفي «العب مع صديق» ولا يُفتح أي اتصال له. ·
+مباريات الأصدقاء · the switch's line (now «...ولا تتصل اللعبة بخادم المباريات.») ·
 إخفاء تعابير الأصدقاء · في كل مباراة مع صديق. · وقت اللعب · تذكير بالاستراحة ·
-يُحسب وقت اللعب على هذا الجهاز فقط. · في شاشة النتيجة، لا أثناء المعركة. ·
-بلا تذكير. · ٢٠ د / ٤٠ د / ٦٠ د · الحفظ · لأي سؤال أو ملاحظة، راسلونا على: ·
+يُحسب وقت اللعب على هذا الجهاز فقط. · في شاشة النتيجة، وليس أثناء المعركة. ·
+بلا تذكير. · ٢٠ د / ٤٠ د / ٦٠ د (a screen reader now says «٢٠ دقيقةً», «٤٠
+دقيقةً»; whether the button itself should show the whole word is the reader's
+call) · الحفظ · لأي سؤال أو ملاحظة، راسلونا على: ·
 مباريات الأصدقاء متوقفة على هذا الجهاز. · ما رأيك في استراحة قصيرة؟ ·
 قم وتحرّك، واشرب ماءً، وأرِح عينيك. · the save code line "في الجهاز الآخر يفتح
 أحد الكبار الإعدادات، ثم «ركن الكبار»، ثم حمّل حفظًا." · the seven card lines in

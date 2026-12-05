@@ -132,15 +132,23 @@ changed words in either edition.
   302,554 triangles on 23cf772 and 305,866 here (gate 300,000). It was
   over before this round; see Still open.
 
+## Fix pass (after the round 8 review)
+
+**Home on a short phone with the Season over card.** The review found
+that at 320 x 640 and 130% the Season over card left 0 of 3 quests in view
+(Golden Age) or 1 of 3 (Classic). On phones under 720 px tall, while the
+card waits, Battle, Play a friend, the setup chips and the quest board now
+come first and the card follows them, one short scroll down (a CSS order
+on Home's short-phone block; 390 x 844 and tablets keep the card first).
+Checked at DPR 1, both editions, 320 x 640 at 100%, 115% and 130%: all
+three quests above the tab bar every time (the Golden Age at 130%: the
+board's lower edge 1 px from the tab bar, its rows inside it), the card
+right under the board. A test pins the order on short phones only.
+
 ## Still open
 
-- At 320 x 640 with the Season over card waiting, the third quest still
-  needs a short scroll: with ten rewards waiting, Classic at 100% shows two
-  quests and the Golden Age one; with only the season's gold, Classic shows
-  all three and the Golden Age shows the third all but its last 3 px. At
-  bigger text the quest board starts lower. The card is the thing to tap
-  first and goes with one tap; fitting it and all three quests on that
-  screen would mean hiding words or the setup chips.
+- On a short phone the Season over card is one scroll down while it waits
+  (above); its Collect is the same one tap once there.
 - The New cards sheet and a new thing's moment do not hold messages; they
   open on a later visit to Home, not at start-up.
 - The empty battle on the 2100-trophy arena in Classic at 1440x900, top
