@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { on } from "../../app/hooks";
 import { resetLeavingForTests, setMyGen, tabIsLeaving } from "../../app/playersBoot";
 import { problemReport } from "../../app/problemLog";
-import { addPlayer, readBundles, readRoster, switchPlayer } from "../../meta/players";
+import { addPlayer, readBundles, readRoster, removePlayer, switchPlayer } from "../../meta/players";
 import { fullGame, testStore, type TestStore } from "../../meta/players.testkit";
 import { gatherSave } from "../../meta/saveCode";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
@@ -21,6 +21,7 @@ import {
   PLAYER_WORDS,
   WHO_AGAIN_AFTER_MS,
   WHO_SCREEN,
+  bringBackRow,
   bundleSaveStore,
   noteRecovery,
   onVisibility,
@@ -313,7 +314,7 @@ describe("removing a player (for grown-ups)", () => {
     expect(q(doc, ".wp-backdrop")).toBeNull();
   });
 
-  it("goes through the grown-ups gate once it is wired, and not past a no", () => {
+  it("goes through the grown-ups gate once it is wired, and not past a no; the last step is still a hold", async () => {
     const s = tablet(3);
     let answer = false;
     const gate = vi.fn((done: (ok: boolean) => void) => done(answer));
@@ -324,9 +325,46 @@ describe("removing a player (for grown-ups)", () => {
     answer = true;
     openRemovePlayer({ tr }, { store: s });
     q(doc, '.wp-player[data-player="p3"]')!.click();
-    expect(q(doc, ".wp-hold")).toBeNull();
+    // One stray tap after the gate removes nobody.
     q(doc, ".wp-remove-yes")!.click();
+    expect(readRoster(s)!.players).toHaveLength(3);
+    q(doc, ".wp-remove-yes")!.dispatchEvent(new FakeEvent("pointerdown"));
+    await vi.advanceTimersByTimeAsync(HOLD_TO_REMOVE_MS + 100);
     expect(readRoster(s)!.players.map((p) => p.id)).toEqual(["p1", "p2"]);
+  });
+
+  it("says a grown-up can bring them back, and the Grown-ups corner's row does", async () => {
+    const s = tablet(3);
+    openRemovePlayer({ tr }, { store: s, now: () => NOW });
+    q(doc, '.wp-player[data-player="p3"]')!.click();
+    const lines = qa(doc, ".wp-remove .wp-lead").map((p) => p.textContent);
+    expect(lines).toContain(L(PLAYER_WORDS.removeBack));
+    expect(lines).toContain(L(PLAYER_WORDS.removeOnce));
+    expect(bringBackRow({ store: s })).toBeNull(); // nothing removed yet
+    q(doc, ".wp-hold")!.dispatchEvent(new FakeEvent("pointerdown"));
+    await vi.advanceTimersByTimeAsync(HOLD_TO_REMOVE_MS + 100);
+    expect(readRoster(s)!.players).toHaveLength(2);
+    const after = vi.fn();
+    const row = bringBackRow({ store: s, after }) as unknown as FakeElement;
+    expect(row).not.toBeNull();
+    const go = row.querySelector(".wp-bring__go") as FakeElement;
+    expect(go.getAttribute("aria-label")).toBe(`${L(PLAYER_WORDS.bringBackBtn)}: ${trBoth("Falcon", "صقر")}`);
+    go.click();
+    expect(after).toHaveBeenCalledTimes(1);
+    const r = readRoster(s)!;
+    expect(r.players).toHaveLength(3);
+    expect(readBundles(s)[r.players[2].id].keys["cr-clone-trophies"]).toBe("200");
+    expect(bringBackRow({ store: s })).toBeNull(); // brought back once
+  });
+
+  it("the Bring back row waits while the tablet has four players", () => {
+    const s = tablet(4);
+    const gen = readRoster(s)!.gen;
+    expect(removePlayer(s, "p4", gen, NOW).ok).toBe(true);
+    expect(addPlayer(s, 7, gen, NOW).ok).toBe(true);
+    const row = bringBackRow({ store: s }) as unknown as FakeElement;
+    expect((row.querySelector(".wp-bring__go") as FakeElement).disabled).toBe(true);
+    expect(row.textContent).toContain(L(PLAYER_WORDS.fourMost));
   });
 
   it("their save code holds their game and name", () => {

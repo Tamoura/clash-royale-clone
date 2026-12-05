@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setMyGen } from "../../app/playersBoot";
-import { addPlayer, readRoster, switchPlayer } from "../../meta/players";
+import { addPlayer, readRoster, removedPlayer, switchPlayer } from "../../meta/players";
 import { fullGame, testStore, type TestStore } from "../../meta/players.testkit";
 import { holdToasts, toast, toastsWaiting } from "../components";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
@@ -55,39 +55,39 @@ describe("removing a player goes through the grown-ups gate", () => {
     const { readFileSync } = await import("node:fs");
     const main = readFileSync(decodeURIComponent(new URL("../../main.ts", import.meta.url).pathname), "utf8") as string;
     expect(main).toMatch(/import \{ askGrownUp \} from "\.\/ui\/grownUpGate";/);
-    expect(main).toMatch(/setGrownUpGate\(\(done\) => void askGrownUp\(\)\.then\(done\)\);/);
+    expect(main).toMatch(/setGrownUpGate\(\(done\) => void askGrownUp\(\{ sumOnly: true \}\)\.then\(done\)\);/);
   });
 
-  it("asks first; a short tap opens nothing; after the 3 s hold the sheet removes with one tap, never the player playing now", async () => {
+  it("asks two sums and offers no hold; then the sheet's own hold removes, never a tap, and the game is kept to bring back", async () => {
     const s = tablet(3);
-    setGrownUpGate((done) => void askGrownUp().then(done));
+    vi.spyOn(Math, "random").mockReturnValue(0); // every sum is 21 + 3
+    setGrownUpGate((done) => void askGrownUp({ sumOnly: true }).then(done));
     openRemovePlayer({ tr }, { store: s });
     expect(q(".gu-gate")).not.toBeNull();
+    expect(q(".gu-hold")).toBeNull(); // no "Hold for 3 seconds" a child could follow
     expect(q(".wp-backdrop")).toBeNull();
-    const hold = q(".gu-hold")!;
-    // A short press: nothing opens.
-    hold.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 1, button: 0 }));
-    await vi.advanceTimersByTimeAsync(800);
-    hold.dispatchEvent(new FakeEvent("pointerup", { pointerId: 1, button: 0 }));
-    await vi.advanceTimersByTimeAsync(100);
-    expect(q(".wp-backdrop")).toBeNull();
-    // The full hold: the remove sheet, with the grown-up's plain Remove button.
-    hold.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 2, button: 0 }));
-    await vi.advanceTimersByTimeAsync(3100);
+    const submit = (v: string): void => {
+      (q(".gu-sum__input") as FakeElement & { value: string }).value = v;
+      q(".gu-sum")!.dispatchEvent(new FakeEvent("submit"));
+    };
+    submit("24");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(q(".wp-backdrop")).toBeNull(); // one right answer is not enough
+    submit("24");
+    await vi.advanceTimersByTimeAsync(500);
     expect(q(".wp-backdrop")).not.toBeNull();
     const offered = Array.from(doc.body.querySelectorAll(".wp-player")).map((b) => (b as unknown as FakeElement).dataset.player);
     expect(offered).toEqual(["p2", "p3"]);
-    // The finger lifting after the hold presses nothing under it...
-    q('.wp-player[data-player="p2"]')!.click();
-    expect(q(".wp-remove-yes")).toBeNull();
-    // ...and once it is up, the sheet answers taps again.
-    hold.dispatchEvent(new FakeEvent("pointerup", { pointerId: 2, button: 0 }));
-    doc.dispatchEvent(new FakeEvent("pointerup", { pointerId: 2, button: 0 }));
-    await vi.advanceTimersByTimeAsync(700);
     q('.wp-player[data-player="p3"]')!.click();
-    expect(q(".wp-hold")).toBeNull();
-    q(".wp-remove-yes")!.click();
+    // The last step is a hold: a tap removes nobody.
+    const yes = q(".wp-remove-yes")!;
+    expect(yes.classList.contains("wp-hold")).toBe(true);
+    yes.click();
+    expect(readRoster(s)!.players).toHaveLength(3);
+    yes.dispatchEvent(new FakeEvent("pointerdown"));
+    await vi.advanceTimersByTimeAsync(2100);
     expect(readRoster(s)!.players.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(removedPlayer(s)).not.toBeNull();
   });
 
   it("a gate closed without a grown-up removes nothing", async () => {

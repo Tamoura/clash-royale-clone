@@ -6,13 +6,17 @@
  * - About this game: the one-screen "For grown-ups" card (free, no ads,
  *   nothing to buy, offline, backups, friend games, what stays on the
  *   tablet, the settings that help), and the privacy page, which opens
- *   outside the game. It is the game's only link out, and it lives here.
+ *   outside the game. It is the game's only link out, and it lives here,
+ *   behind a second gate of two sums (the corner itself also opens with
+ *   the hold, a label a child can follow). The Golden Age opens the page at
+ *   its Arabic half (#ar).
  * - Friend games: on or off for this tablet (off hides every way in and the
  *   game makes no connection to the game server), and the friend's emotes
  *   hidden in every friend game.
  * - Play time: the break reminder on the results screen after about 20, 40
  *   (the default) or 60 minutes of play, or off.
  * - Saves: Load a save, and Undo (or Redo) the last load.
+ * - Players: Bring back the last player removed, while one is kept.
  * - Help: the Problem report.
  * - Rows other features add (registerGrownUpRows): read-aloud and the
  *   Helper in later rounds.
@@ -24,17 +28,21 @@
 import { contactLine } from "../../app/contact";
 import { BREAK_CHOICES, grownUps, onGrownUps, setGrownUps, type BreakMinutes } from "../../app/grownUps";
 import { segmented, toast } from "../components";
+import { ARABIC } from "../../render3d/theme";
 import { askGrownUp } from "../grownUpGate";
 import { ACCESS, CARD_LINES, CONTACT_LEAD, type Words } from "../grownUpsWords";
 import { fmtNum, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { openSheet } from "./frame";
+import { bringBackRow, PLAYER_WORDS, type PlayersDeps } from "./players";
 import { problemReportRow } from "./problemReport";
 import { loadRows, type SaveSheetDeps } from "./saveSheet";
 import "../styles/grownups.css";
 
 /** The privacy page, beside the game's own page (public/privacy.html). */
 export const PRIVACY_PAGE = "privacy.html";
+/** Its Arabic half (the section's id): the Golden Age opens the page there. */
+export const PRIVACY_AR = "#ar";
 
 /**
  * More rows for the corner, from other features (a read-aloud switch, the
@@ -175,11 +183,12 @@ export function contactParagraph(value?: string): HTMLElement | null {
   return p;
 }
 
-/** Open the privacy page outside the game (a new tab or the browser). */
-export function openPrivacyPage(open: (url: string) => void = defaultOpen): void {
-  let url = PRIVACY_PAGE;
+/** Open the privacy page outside the game (a new tab or the browser); the Golden Age at its Arabic half. */
+export function openPrivacyPage(open: (url: string) => void = defaultOpen, arabic: boolean = ARABIC): void {
+  const page = arabic ? `${PRIVACY_PAGE}${PRIVACY_AR}` : PRIVACY_PAGE;
+  let url = page;
   try {
-    url = new URL(PRIVACY_PAGE, document.baseURI).href;
+    url = new URL(page, document.baseURI).href;
   } catch {
     // no base address (tests): the plain path
   }
@@ -203,6 +212,8 @@ export interface CornerDeps {
   contact?: string;
   /** Whether the tablet is online now (navigator.onLine by default). */
   online?: () => boolean;
+  /** Players: the store the Bring back row reads (tests pass their own). */
+  players?: PlayersDeps;
 }
 
 function browserOnline(): boolean {
@@ -237,8 +248,12 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
       "privacy",
       () => {
         // Offline the page cannot load (the game itself would open in its place): say where the same words are.
-        if ((deps.online ?? browserOnline)()) openPrivacyPage(deps.open);
-        else
+        if ((deps.online ?? browserOnline)()) {
+          // The way out of the game: two sums first, whichever way the corner was opened.
+          close();
+          // Opened inside the tap that passes the gate, so no browser counts it as a pop-up.
+          void askGrownUp({ sumOnly: true, onPass: () => openPrivacyPage(deps.open) }).then(() => openGrownUps(deps));
+        } else
           toast(
             tr("The privacy page needs the internet. For grown-ups says the same.", "صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه."),
             "neutral",
@@ -274,6 +289,13 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
   const saves = group(tr("Saves", "الحفظ"));
   saves.append(...loadRows(close, deps.saves));
   root.appendChild(saves);
+
+  const back = bringBackRow({ ...deps.players, after: () => openGrownUps(deps) });
+  if (back) {
+    const players = group(tr(...PLAYER_WORDS.bringBackTitle));
+    players.appendChild(back);
+    root.appendChild(players);
+  }
 
   const help = group(tr("Help", "المساعدة"));
   help.appendChild(problemReportRow(close));

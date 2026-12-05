@@ -140,6 +140,12 @@ export interface GateOpts {
   holdMs?: number;
   /** A door that matters: no hold, and SUMS_IN_A_ROW sums right in a row. */
   sumOnly?: boolean;
+  /**
+   * Runs the moment the gate is passed, inside the tap or key press that
+   * passed it (opening a page outside the game needs that: a browser may
+   * refuse it a moment later).
+   */
+  onPass?: () => void;
 }
 
 /** Sums a sum-only gate asks right in a row. */
@@ -430,6 +436,11 @@ export function askGrownUp(opts: GateOpts = {}): Promise<boolean> {
       paint(1);
       s.close();
       if (stillDown) guardRelease(stillDown, document, liftedNow);
+      try {
+        opts.onPass?.();
+      } catch (err) {
+        console.error("[grown-ups] after the gate", err);
+      }
       settle(true);
     }
   });

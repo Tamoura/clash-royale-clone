@@ -1205,9 +1205,10 @@ registerFestive(ctx);
 registerLifecycle(scene); // idle rendering behind opaque screens, hidden-tab sim hold
 // Players on one tablet (S61): "Who is playing?" again after a long time away.
 registerPlayers(ctx);
-// Removing a player is for grown-ups: it goes through the same gate as the
-// Grown-ups corner (S51; hold 3 s or answer the sum), never the child's own tap.
-setGrownUpGate((done) => void askGrownUp().then(done));
+// Removing a player is for grown-ups: the gate asks two sums in a row
+// (S51, sumOnly: no hold a child could follow from its label), never the
+// child's own tap. The player's game is kept until the next removal.
+setGrownUpGate((done) => void askGrownUp({ sumOnly: true }).then(done));
 
 // The battle menu (Resume, Sound, Forfeit) is the HUD's own top-bar button.
 

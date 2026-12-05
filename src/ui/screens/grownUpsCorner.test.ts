@@ -147,18 +147,53 @@ describe("inside the corner", () => {
     expect(changed).toEqual(["cr-clone-grown-ups"]);
   });
 
-  it("opens the privacy page outside the game, and offline says where the same words are", async () => {
+  it("opens the privacy page outside the game after two sums, and offline says where the same words are", async () => {
     const { buildGrownUps } = await import("./grownUps");
+    vi.spyOn(Math, "random").mockReturnValue(0); // every sum is 21 + 3
     const open = vi.fn();
+    const close = vi.fn();
     let online = true;
-    const root = buildGrownUps(() => {}, { open, online: () => online }) as unknown as FakeElement;
+    const root = buildGrownUps(close, { open, online: () => online }) as unknown as FakeElement;
     (root.querySelector('[data-act="privacy"]') as FakeElement).click();
+    // The way out of the game: the corner closes and a sum-only gate asks first (no hold to follow).
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(doc.querySelector(".gu-gate")).not.toBeNull();
+    expect(doc.querySelector(".gu-hold")).toBeNull();
+    const submit = (v: string): void => {
+      (doc.querySelector(".gu-sum__input") as FakeElement & { value: string }).value = v;
+      doc.querySelector(".gu-sum")!.dispatchEvent(new FakeEvent("submit"));
+    };
+    submit("24");
+    expect(open).not.toHaveBeenCalled();
+    // Opened inside the answer's own submit (a browser may refuse a page opened later).
+    submit("24");
     expect(open).toHaveBeenCalledTimes(1);
     expect(open.mock.calls[0][0]).toMatch(/privacy\.html$/);
+    await vi.advanceTimersByTimeAsync(500);
+    // The corner is back.
+    expect(doc.querySelector(".gu-corner")).not.toBeNull();
     online = false;
     (root.querySelector('[data-act="privacy"]') as FakeElement).click();
     expect(open).toHaveBeenCalledTimes(1);
     expect(doc.querySelector(".ui-toast")!.textContent).toContain("needs the internet");
+  });
+
+  it("offers to bring back the last player removed, and nothing while none is kept", async () => {
+    const { buildGrownUps } = await import("./grownUps");
+    const players = await import("../../meta/players");
+    const { fullGame } = await import("../../meta/players.testkit");
+    for (const [k, v] of Object.entries(fullGame("A"))) store.setItem(k, v);
+    expect((buildGrownUps(() => {}) as unknown as FakeElement).querySelector(".wp-bring")).toBeNull();
+    const added = players.addPlayer(store, 5, 0, 1);
+    expect(added.ok).toBe(true);
+    expect(players.removePlayer(store, added.ok ? added.id : "", 0, 2).ok).toBe(true);
+    const root = buildGrownUps(() => {}) as unknown as FakeElement;
+    const row = root.querySelector(".wp-bring") as FakeElement;
+    expect(row).not.toBeNull();
+    (row.querySelector(".wp-bring__go") as FakeElement).click();
+    expect(players.readRoster(store)!.players).toHaveLength(2);
+    expect(doc.querySelector(".ui-toast")!.textContent).toContain("They are back!");
   });
 
   it("shows the contact line once one is set", async () => {
@@ -240,6 +275,11 @@ describe("the corner in the Golden Age", () => {
     const root = buildGrownUps(() => {}) as unknown as FakeElement;
     const opts = () => root.querySelectorAll('[data-grown-up="breakMinutes"] .ui-seg__opt').map((o) => o.textContent);
     expect(opts()).toEqual(["إيقاف", "٢٠ د", "٤٠ د", "٦٠ د"]);
+    // The Golden Age opens the privacy page at its Arabic half.
+    const { openPrivacyPage } = await import("./grownUps");
+    const open = vi.fn();
+    openPrivacyPage(open);
+    expect(open.mock.calls[0][0]).toMatch(/privacy\.html#ar$/);
     expect(root.querySelector('.v2-switch[data-grown-up="online"]')!.getAttribute("aria-label")).toBe("مباريات الأصدقاء");
     const card = buildGrownUpsCard() as unknown as FakeElement;
     expect(card.querySelector('[data-line="access"]')!.textContent).toContain("اختيار شكل الأرقام");

@@ -11,10 +11,11 @@
  * - The Me tab's Players card: Switch player, Add a player (a child can do
  *   it: the new player picks a badge and starts from the beginning in the
  *   tablet's edition), Change badge, and Remove a player.
- * - Removing a player is for a grown-up. The grown-ups gate is built in
- *   parallel (`setGrownUpGate` is the seam it plugs into); until it is
- *   wired, removal asks for a long press instead, and it first offers that
- *   player's save code, so their game can come back later.
+ * - Removing a player is for a grown-up: main.ts plugs the grown-ups gate
+ *   in (`setGrownUpGate`) with sums only, the sheet first offers that
+ *   player's save code, and the last step is a hold. Their game is kept
+ *   aside until the next removal, and the Grown-ups corner can bring them
+ *   back (bringBackRow).
  *
  * No names, no accounts, nothing sent anywhere. Switching and adding write
  * through meta/players.ts and then reload the page, so every loader reads
@@ -34,6 +35,8 @@ import {
   freeCrests,
   readRoster,
   removePlayer,
+  removedPlayer,
+  restoreRemoved,
   setPlayerCrest,
   switchPlayer,
   type PlayerBundle,
@@ -139,12 +142,18 @@ export const PLAYER_WORDS = {
   nothingChanged: ["Nothing changed.", "لم يتغيّر شيء."],
   removeTitle: ["Remove a player", "إزالة لاعب"],
   removePick: ["Which player should be removed?", "أي لاعب تريد إزالته؟"],
-  removeGone: ["Their game will be gone from this tablet.", "ستُحذف لعبته من هذا الجهاز."],
+  removeBack: ["A grown-up can bring them back later.", "يمكن للكبار إعادته لاحقًا."],
+  removeOnce: ["Only until another player is removed.", "حتى إزالة لاعب آخر فقط."],
   removeKeep: ["Copy their save code first to keep it.", "انسخ رمز حفظه أولًا للاحتفاظ بها."],
   copyCode: ["Copy their save code", "انسخ رمز حفظه"],
   holdRemove: ["Hold to remove", "اضغط مطولًا للإزالة"],
   remove: ["Remove", "إزالة"],
   removed: ["Player removed.", "أُزيل اللاعب."],
+  bringBackTitle: ["Players", "اللاعبون"],
+  bringBack: ["Bring back a player", "أعِد لاعبًا"],
+  bringBackHow: ["The last one removed from this tablet.", "آخر لاعب أُزيل من هذا الجهاز."],
+  bringBackBtn: ["Bring back", "أعِده"],
+  broughtBack: ["They are back!", "عاد اللاعب!"],
   codeIntro: ["Keep this code. Load it later to bring this game back.", "احتفظ بهذا الرمز. حمّله لاحقًا لتعود هذه اللعبة."],
   grownUp: ["For grown-ups", "للكبار"],
 } as const satisfies Record<string, readonly [string, string]>;
@@ -701,14 +710,11 @@ export function holdButton(
 
 /** Remove a player: pick one (never the one playing), offer their save code, then confirm. */
 export function openRemovePlayer(ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: () => void } = {}): void {
-  const go = (grownUp: boolean): void => {
-    removeSheet(ctx, { ...deps, grownUp });
-  };
-  if (grownUpGate) grownUpGate((ok) => ok && go(true));
-  else go(false);
+  if (grownUpGate) grownUpGate((ok) => ok && removeSheet(ctx, deps));
+  else removeSheet(ctx, deps);
 }
 
-function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: () => void; grownUp: boolean }): void {
+function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: () => void }): void {
   const r = resolve(deps);
   const roster = r.store ? readRoster(r.store) : null;
   if (!r.store || !roster) return;
@@ -800,7 +806,7 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
   const confirmOne = (id: string, crest: number, b: PlayerBundle | null): void => {
     head(pick);
     sheet.appendChild(art(playerCrestArt(crest, "wp-crest wp-crest--big"), "wp-who"));
-    for (const k of ["removeGone", "removeKeep"] as const) {
+    for (const k of ["removeBack", "removeOnce", "removeKeep"] as const) {
       const p = document.createElement("p");
       p.className = "wp-lead";
       p.textContent = w(k);
@@ -818,7 +824,7 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
       sheet.appendChild(copy);
     }
     const doRemove = (released: Promise<void>): void => {
-      const res = removePlayer(store, id, myGen());
+      const res = removePlayer(store, id, myGen(), r.now());
       if (!res.ok) {
         if (res.reason === "stale" || res.reason === "busy") r.reload();
         else toast(failText(res.reason), "danger");
@@ -828,14 +834,55 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
       sheet.classList.add("is-busy");
       void released.then(close);
     };
-    const yes = deps.grownUp
-      ? button({ variant: "primary", size: "lg", icon: "trash", label: w("remove"), onClick: () => doRemove(Promise.resolve()) })
-      : holdButton(w("holdRemove"), HOLD_TO_REMOVE_MS, doRemove);
+    // A hold even after the grown-ups gate: one stray tap never removes anyone.
+    const yes = holdButton(w("holdRemove"), HOLD_TO_REMOVE_MS, doRemove);
     yes.classList.add("wp-remove-yes");
     sheet.appendChild(yes);
   };
   pick();
   document.body.appendChild(root);
+}
+
+// ---- Bringing a player back (the Grown-ups corner) --------------------------------------------
+
+/**
+ * The Grown-ups corner's row for the last player removed (kept until the
+ * next removal): their badge, and Bring back. Null when none is kept.
+ * `after` runs once they are back.
+ */
+export function bringBackRow(deps: PlayersDeps & { after?: () => void } = {}): HTMLElement | null {
+  const r = resolve(deps);
+  const store = r.store;
+  if (!store) return null;
+  const kept = removedPlayer(store);
+  if (!kept) return null;
+  const full = (readRoster(store)?.players.length ?? 1) >= MAX_PLAYERS;
+  const row = el("div", "v2-set-row wp-bring");
+  const label = el("span", "v2-set-label");
+  label.appendChild(art(playerCrestArt(kept.crest), "wp-art wp-bring__crest"));
+  const words = el("span", "v2-set-words", w("bringBack"));
+  words.appendChild(el("small", "v2-set-how", full ? w("fourMost") : w("bringBackHow")));
+  label.appendChild(words);
+  row.appendChild(label);
+  const go = button({
+    variant: "secondary",
+    label: w("bringBackBtn"),
+    onClick: () => {
+      const res = restoreRemoved(store, myGen());
+      if (!res.ok) {
+        if (res.reason === "stale" || res.reason === "busy") r.reload();
+        else toast(failText(res.reason), "danger");
+        return;
+      }
+      toast(w("broughtBack"), "success");
+      deps.after?.();
+    },
+  });
+  go.classList.add("wp-bring__go");
+  go.setAttribute("aria-label", `${w("bringBackBtn")}: ${badgeName(kept.crest)}`);
+  if (full) go.disabled = true;
+  row.appendChild(go);
+  return row;
 }
 
 // ---- The Me tab's card -----------------------------------------------------------------------
