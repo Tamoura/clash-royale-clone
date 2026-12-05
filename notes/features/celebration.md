@@ -282,7 +282,7 @@ and tablets, a mouse at 1440 x 900. Timings are read in the page
   Golden Age at 320 x 640, biggest text: fits, no sideways scroll.
 - **Gates** on this branch: `npx tsc --noEmit` clean; `npx vitest run` 296
   files, 4,277 tests, all pass, no unhandled errors; `npm run build:all`
-  passes (dist 3,416,739 bytes in 9 entries, round 8: 3,401,799); `npm
+  passes (dist 3,416,796 bytes in 9 entries, round 8: 3,401,799); `npm
   audit` 0 vulnerabilities; `git diff 81b23b6 -- src/game` and `-- server`
   empty; SIM_VERSION 3, PROTOCOL_VERSION 3.
 
