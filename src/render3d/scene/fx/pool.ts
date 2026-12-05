@@ -387,7 +387,8 @@ export function paintBubble(ctx: CanvasRenderingContext2D, art: EmoteArt, golden
   outline();
   ctx.fill();
   const { cx, cy, size } = EMOTE_ART;
-  drawEmote(ctx, art, golden, cx - size / 2, cy - size / 2, size);
+  // Bold: the hands deeper and the outline heavier, so they read at bubble size on a phone.
+  drawEmote(ctx, art, golden, cx - size / 2, cy - size / 2, size, true);
 }
 
 export class VfxPool implements FxApi, Spawner {

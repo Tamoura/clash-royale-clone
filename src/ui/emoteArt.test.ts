@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import artSource from "./emoteArt.ts?raw";
 import { PASS_EMOTES } from "../meta/pass";
 import { EMOTES } from "./emotes";
+import { EMOTE_BUBBLE, paintBubble } from "../render3d/scene/fx/pool";
 import {
+  BUBBLE_SKIN,
   EMOTE_ARTS,
   EMOTE_BOX,
   INK,
@@ -198,6 +200,54 @@ describe("the bubble's canvas paints the same shapes as the SVG", () => {
         expect(log.filter((s) => s === "rotate").length).toBe(emoteLayers(art, golden).filter((l) => l.rot).length);
       }
     }
+  });
+
+  it("in the battle bubble the hands are deeper and the outline heavier, so they read on the pale card", () => {
+    vi.stubGlobal("Path2D", FakePath2D);
+    /** WCAG relative luminance of "#rrggbb". */
+    const lum = (hex: string): number => {
+      const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const contrast = (a: string, b: string): number => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    expect(contrast(BUBBLE_SKIN, EMOTE_BUBBLE.fill)).toBeGreaterThanOrEqual(3);
+    expect(contrast(BUBBLE_SKIN, INK)).toBeGreaterThanOrEqual(3);
+    for (const golden of both) {
+      for (const art of ["wave", "thumbs", "clap", "handshake"] as const) {
+        const tray = recorder();
+        drawEmote(tray.ctx, art, golden, 0, 0, 64);
+        const bubble = recorder();
+        drawEmote(bubble.ctx, art, golden, 0, 0, 64, true);
+        // The same shapes, in the same order...
+        expect(bubble.log.length, art).toBe(tray.log.length);
+        // ...the hands deeper...
+        expect(tray.log.some((l) => l.includes("#f2bd8d")), art).toBe(true);
+        expect(bubble.log.some((l) => l.includes("#f2bd8d")), art).toBe(false);
+        expect(bubble.log.some((l) => l.includes(BUBBLE_SKIN)), art).toBe(true);
+        // ...and the ink outlines heavier (the fine ink details, creases and wave marks, keep their width).
+        const inkW = (log: string[]) => log.filter((l) => l.startsWith(`stroke ${INK} `)).map((l) => Number(l.split(" ")[2]));
+        const t = inkW(tray.log);
+        const b = inkW(bubble.log);
+        expect(b.length, art).toBe(t.length);
+        b.forEach((w, i) => expect(w, art).toBeGreaterThanOrEqual(t[i]));
+        expect(b.filter((w, i) => w > t[i]).length, art).toBeGreaterThanOrEqual(3);
+      }
+    }
+    // The bubble itself paints bold.
+    const fills: string[] = [];
+    const canvasCtx = {
+      ...recorder().ctx,
+      clearRect: () => undefined,
+      lineTo: () => undefined,
+      closePath: () => undefined,
+      fill(this: { fillStyle: unknown }) {
+        fills.push(String(this.fillStyle));
+      },
+      stroke: () => undefined,
+    };
+    paintBubble(canvasCtx as unknown as CanvasRenderingContext2D, "wave", false);
+    expect(fills[0]).toBe(EMOTE_BUBBLE.fill);
+    expect(fills).toContain(BUBBLE_SKIN);
   });
 
   it("paints nothing, and does not throw, where the browser has no Path2D", () => {

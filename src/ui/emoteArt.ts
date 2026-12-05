@@ -65,6 +65,15 @@ export const INK = "#1a1030";
 /** The default outline width, on the 48 box. */
 const OUTLINE = 2.3;
 const SKIN = "#f2bd8d";
+/**
+ * The battle bubble draws the pictures about 12 px tall on a phone, on a
+ * pale card (#f2ebdd): there the hands take a deeper warm tone (3.3:1
+ * against the card, 4.6:1 against the ink) and a heavier outline, so a
+ * wave or a thumbs up never melts into the card. The tray keeps SKIN.
+ */
+export const BUBBLE_SKIN = "#b86f3c";
+/** How much heavier the outline is in the bubble. */
+export const BUBBLE_INK = 1.7;
 const WHITE = "#fffaf0";
 
 /** A circle (cx, cy, r) or an ellipse (cx, cy, rx, ry); everything else is SVG path data. */
@@ -416,9 +425,11 @@ function shapePath(s: Piece): Path2D | null {
 
 /**
  * Paint a picture on a canvas, its box's top-left at (x, y), `size` pixels
- * square: the same shapes, in the same order, as emoteSvg() writes.
+ * square: the same shapes, in the same order, as emoteSvg() writes. `bold`
+ * (the battle bubble): deeper hands and a heavier outline.
  */
-export function drawEmote(ctx: EmoteCanvas, art: EmoteArt, golden: boolean, x: number, y: number, size: number): void {
+export function drawEmote(ctx: EmoteCanvas, art: EmoteArt, golden: boolean, x: number, y: number, size: number, bold = false): void {
+  const skin = (c: string | undefined): string | undefined => (bold && c === SKIN ? BUBBLE_SKIN : c);
   const k = size / EMOTE_BOX;
   ctx.save();
   ctx.translate(x, y);
@@ -433,7 +444,7 @@ export function drawEmote(ctx: EmoteCanvas, art: EmoteArt, golden: boolean, x: n
       ctx.translate(-l.rot[1], -l.rot[2]);
     }
     const paths = l.p.map(shapePath);
-    const ink = l.ink ?? OUTLINE;
+    const ink = (l.ink ?? OUTLINE) * (bold ? BUBBLE_INK : 1);
     if (ink > 0) {
       ctx.strokeStyle = INK;
       l.p.forEach((s, i) => {
@@ -447,11 +458,11 @@ export function drawEmote(ctx: EmoteCanvas, art: EmoteArt, golden: boolean, x: n
       const p = paths[i];
       if (!p) return;
       if (s.line) {
-        ctx.strokeStyle = s.line;
+        ctx.strokeStyle = skin(s.line)!;
         ctx.lineWidth = s.w ?? 1;
         ctx.stroke(p);
       } else if (s.fill) {
-        ctx.fillStyle = s.fill;
+        ctx.fillStyle = skin(s.fill)!;
         ctx.fill(p);
       }
     });
