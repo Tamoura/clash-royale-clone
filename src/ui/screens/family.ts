@@ -252,21 +252,8 @@ function memberRow(m: FamilyMember, inRound: boolean, toggle: (on: boolean) => v
   row.dataset.guest = m.guest ? "1" : "0";
   row.appendChild(badge(m.crest));
   const info = el("div", "fam-member__info");
-  const name = el("b", "fam-member__name", tr(...badgeName(m.crest)));
-  info.appendChild(name);
+  info.appendChild(el("b", "fam-member__name", tr(...badgeName(m.crest))));
   info.appendChild(el("small", "fam-member__who", m.guest ? tr("Guest", "ضيف") : tr("Player on this tablet", "لاعب على هذا الجهاز")));
-  if (inRound) {
-    const level = segmented<Tier>({
-      options: FAMILY_LEVELS.map((t) => ({ value: t, label: tr(...levelName(t)) })),
-      value: m.tier,
-      ariaLabel: tr(`Opponent for ${badgeName(m.crest)[0]}`, `خصم ${badgeName(m.crest)[1]}`),
-      onChange: (t) => {
-        m.tier = t;
-      },
-    });
-    level.classList.add("fam-level");
-    info.appendChild(level);
-  }
   row.appendChild(info);
   const x = m.guest
     ? button({ variant: "icon", icon: "close", ariaLabel: tr("Remove this guest", "أزل هذا الضيف"), onClick: () => toggle(false) })
@@ -277,6 +264,19 @@ function memberRow(m: FamilyMember, inRound: boolean, toggle: (on: boolean) => v
       });
   x.classList.add("fam-member__toggle");
   row.appendChild(x);
+  // Badge, name and the button on the first row; the level choice under them, full width.
+  if (inRound) {
+    const level = segmented<Tier>({
+      options: FAMILY_LEVELS.map((t) => ({ value: t, label: tr(...levelName(t)) })),
+      value: m.tier,
+      ariaLabel: tr(`Opponent for ${badgeName(m.crest)[0]}`, `خصم ${badgeName(m.crest)[1]}`),
+      onChange: (t) => {
+        m.tier = t;
+      },
+    });
+    level.classList.add("fam-level");
+    row.appendChild(level);
+  }
   return row;
 }
 
