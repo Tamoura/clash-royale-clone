@@ -4,8 +4,9 @@
  * card, "Good time for a break?", with a picture and one X to close it.
  *
  * Only ever on the results screen, a good place to stop: never in a battle,
- * never over Play again (it sits among the screen's other lines), never a
- * countdown or a lock. Once shown, the next one waits for another full
+ * never over Play again (it is the first of the screen's other lines, so a
+ * phone's panel, which scrolls under its pinned buttons, shows it as it
+ * opens), never a countdown or a lock. Once shown, the next one waits for another full
  * stretch of play. Play time is counted on this tablet only (app/playClock.ts)
  * and never sent anywhere.
  */
@@ -149,7 +150,7 @@ export function installBreakReminder(deps: BreakReminderDeps = {}): { clock: Pla
       if (!breakDue(clock.played(), minutes())) return null;
       clock.restart();
       return breakCard();
-    }),
+    }, { first: true }),
   );
   return {
     clock,

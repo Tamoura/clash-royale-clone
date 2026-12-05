@@ -30,7 +30,9 @@ const end = (o: Partial<MatchEndPayload> = {}): MatchEndPayload => ({
   ...o,
 });
 
-async function setup(opts: { minutes?: number; visible?: () => boolean; edition?: "normal" | "arabic" } = {}) {
+async function setup(
+  opts: { minutes?: number; visible?: () => boolean; edition?: "normal" | "arabic"; before?: (slots: typeof import("../app/slots")) => void } = {},
+) {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   vi.setSystemTime(DAY);
@@ -41,6 +43,7 @@ async function setup(opts: { minutes?: number; visible?: () => boolean; edition?
   vi.stubGlobal("localStorage", local);
   const hooks = await import("../app/hooks");
   const slots = await import("../app/slots");
+  opts.before?.(slots);
   const reminder = await import("./breakReminder");
   const installed = reminder.installBreakReminder({
     store: local,
@@ -86,6 +89,24 @@ describe("the break reminder", () => {
     doc.body.appendChild(c);
     x.click();
     expect(doc.querySelector(".gu-break")).toBeNull();
+  });
+
+  it("comes first among the results screen's lines, so a phone's panel shows it above the pinned buttons", async () => {
+    let tip: HTMLElement | null = null;
+    let off = (): void => {};
+    // A line registered before the reminder (a coach tip, say).
+    const { battle, card } = await setup({
+      before: (slots) => {
+        tip = document.createElement("div");
+        off = slots.registerResultExtra(() => tip);
+      },
+    });
+    for (let i = 0; i < 9; i++) battle(4); // 36 minutes
+    const extras = battle(5); // 41
+    expect(card(extras)).not.toBeNull();
+    expect(extras[0]).toBe(card(extras));
+    expect(extras).toContain(tip);
+    off();
   });
 
   it("is never shown in a battle: only the results screen carries it", async () => {
