@@ -13,6 +13,7 @@ import {
   MAX_LOOKAHEAD_SEC,
   MUSIC_FADE_SEC,
   MUSIC_START_SEC,
+  ONCE_TAIL_STEPS,
   SCHEDULER_TICK_MS,
   STEPS_PER_BAR,
   TRACKS,
@@ -22,6 +23,7 @@ import {
   hushedLayers,
   layersAt,
   lookaheadFor,
+  resultsTrack,
   stepSeconds,
   styleParts,
   type CompiledTrack,
@@ -238,6 +240,27 @@ export function crownCue(winner: Side, localSide: Side): "cheer" | "groan" {
   return winner === localSide ? "cheer" : "groan";
 }
 
+/**
+ * The kind loss jingle (S16), per edition: three soft steps down to the
+ * home note, then the home chord ringing for `ring` seconds. Classic: G E D
+ * onto a C major chord; Golden Age: A G F onto D with its open fifth and
+ * octave (no third, so it never sounds sad).
+ */
+export const LOSS_JINGLE = {
+  classic: { steps: [392, 330, 294], chord: [262, 330, 392] },
+  arabic: { steps: [440, 392, 349], chord: [294, 440, 587] },
+  ring: 0.9,
+} as const;
+
+/** The crown chimes on the results card, rising (S16): a chord's notes, one per crown. */
+export const CROWN_CHIMES = {
+  classic: [1047, 1319, 1568],
+  arabic: [1175, 1480, 1760],
+} as const;
+
+/** The coin ticks while rewards count up play at most this often (ms). */
+export const COIN_TICK_MS = 70;
+
 /** The end-of-match jingle from the local player's point of view. */
 export function jingleFor(winner: Side | "draw", localSide: Side): "win" | "lose" | "draw" {
   if (winner === "draw") return "draw";
@@ -292,10 +315,11 @@ const LAYER = { lead: 1, bass: 0.9, arp: 0.85, pad: 1, hat: 0.05, drum: 0.55 } a
 
 /**
  * Drum levels per track, relative to LAYER.drum: the menu's soft darbuka,
- * and War Drums' groove (by intensity: it plays harder in overtime), its
- * answering drums and its overtime rolls and ghost strokes.
+ * the results tunes' light kits (S16), and War Drums' groove (by intensity:
+ * it plays harder in overtime), its answering drums and its overtime rolls
+ * and ghost strokes.
  */
-const KIT = { menu: 0.45, groove: [1, 1, 1.12], answers: 0.8, rolls: 0.9 } as const;
+const KIT = { menu: 0.45, victory: 0.5, warm: 0.4, groove: [1, 1, 1.12], answers: 0.8, rolls: 0.9 } as const;
 
 /**
  * War Drums' strokes are not all alike, as a drummer's are not. Beats sit
@@ -389,6 +413,10 @@ export class SoundEngine {
   private finalOn = false;
   /** Seconds the next result jingle waits (the time-up stroke sounds first). */
   private jingleDelay = 0;
+  /** Audio-clock time the last result jingle has rung out by (the results tune waits for it). */
+  private jingleEnd = 0;
+  /** Audio-clock time the next track that starts from silence begins at, at the earliest. */
+  private startAt = 0;
   /** The last deploy event heard (castCue tells a landing move from a real spell by it). */
   private lastDeploy: { cardId: CardId; side: Side; x: number; y: number; at: number } | null = null;
   /** When the landing sounds of the last LAND_WINDOW_SEC started (audio-clock seconds): the voice cap. */
@@ -648,11 +676,16 @@ export class SoundEngine {
       // the battle track starting from silence (after the countdown) skips
       // the fade, so its first beat lands at full strength: every note has
       // its own envelope, so nothing clicks.
-      const quick = !replacing && this.wanted === "battle";
+      // A results tune starts from silence the same way (S16), after the jingle.
+      const def = TRACKS[this.wanted];
+      const quick = !replacing && (this.wanted === "battle" || def.once === true);
+      const at = Math.max(t, quick ? this.startAt : t);
+      this.startAt = 0;
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(1, t + (quick ? MUSIC_START_SEC : MUSIC_FADE_SEC));
+      if (at > t) gain.gain.setValueAtTime(0, at); // silent until the jingle has rung out
+      gain.gain.linearRampToValueAtTime(1, at + (quick ? MUSIC_START_SEC : MUSIC_FADE_SEC));
       gain.connect(this.musicBus);
-      this.deck = { id: this.wanted, track: this.track(this.wanted), gain, cursor: { step: 0, time: t + 0.05 } };
+      this.deck = { id: this.wanted, track: this.track(this.wanted), gain, cursor: { step: 0, time: at + 0.05 } };
     }
     if (this.deck && running) this.startTimer();
     else this.stopTimer();
@@ -681,7 +714,16 @@ export class SoundEngine {
     const horizon = lookaheadFor(this.lastPump < 0 ? 0 : now - this.lastPump);
     this.lastPump = now;
     const due = dueSteps(deck.cursor, now, horizon, () => stepSeconds(def, this.intensity));
-    for (const { step, time } of due) this.playStep(deck, step % deck.track.length, time);
+    const len = deck.track.length;
+    for (const { step, time } of due) {
+      // A results tune plays once: past its end it rings out a bar, then the music rests.
+      if (def.once && step >= len) continue;
+      this.playStep(deck, step % len, time);
+    }
+    if (def.once && deck.cursor.step >= len + ONCE_TAIL_STEPS && this.deck === deck) {
+      this.wanted = "none";
+      this.syncMusic();
+    }
   }
 
   private playStep(deck: Deck, step: number, t: number): void {
@@ -726,8 +768,9 @@ export class SoundEngine {
     const kit = (tok: string | undefined, on: boolean, level: number, a = NO_ACCENT): void => {
       if (tok && on) for (const k of tok) this.drum(k, t, out, level * a.level, sec, a);
     };
-    if (def.id === "menu") {
-      kit(ev.drum, layers.drums, KIT.menu * drumLevel);
+    if (def.id !== "battle") {
+      // The menu's and the results tunes' light kits: no accents, no rolls.
+      kit(ev.drum, layers.drums, KIT[def.id] * drumLevel);
     } else {
       const accent = strokeAccent(step);
       const a = calm ? { ...accent, slap: 1 } : accent;
@@ -1816,28 +1859,87 @@ export class SoundEngine {
     this.panned(panFor(l.x, mySide), () => this.tone(f, LAND_SEC, { type: "triangle", slideTo: f * 0.55, vol: tower ? 0.06 : 0.08 }));
   }
 
+  /**
+   * The end-of-match jingle at the finish. A loss is kind (S16): soft
+   * triangle and sine notes stepping down to the home note, which rings as a
+   * gentle chord. No buzzy sawtooth and no falling slide at its end.
+   */
   private jingle(kind: "win" | "lose" | "draw"): void {
     this.playMusic("none");
     const arabic = this.edition === "arabic";
     // After the clock ran out, the time-up stroke sounds first (timeUp).
     const wait = this.jingleDelay;
     this.jingleDelay = 0;
-    const seqs = {
-      // Classic: a major fanfare. Islamic: the same shape in Hijaz.
-      win: arabic ? [294, 311, 370, 440, 587, 440, 587] : [523, 659, 784, 1047, 784, 1047],
-      lose: [392, 370, 330, 262],
-      draw: [440, 440],
-    } as const;
-    const seq = seqs[kind];
-    seq.forEach((f, i) =>
-      this.tone(f, i === seq.length - 1 ? 0.5 : 0.22, {
-        type: i % 2 ? "triangle" : "square",
-        vol: 0.15,
-        delay: wait + i * 0.16,
-      }),
-    );
-    if (kind === "lose") this.tone(131, 0.9, { type: "sawtooth", slideTo: 98, vol: 0.12, delay: wait + 0.5 });
+    if (kind === "lose") {
+      this.softLoss(wait);
+    } else {
+      const seq = kind === "win" ? (arabic ? [294, 311, 370, 440, 587, 440, 587] : [523, 659, 784, 1047, 784, 1047]) : [440, 440];
+      seq.forEach((f, i) =>
+        this.tone(f, i === seq.length - 1 ? 0.5 : 0.22, {
+          type: i % 2 ? "triangle" : "square",
+          vol: 0.15,
+          delay: wait + i * 0.16,
+        }),
+      );
+      this.noteJingleEnd(wait + (seq.length - 1) * 0.16 + 0.5);
+    }
     if (kind !== "draw") this.crowd(kind === "win");
+  }
+
+  /**
+   * The loss jingle (LOSS_JINGLE): three soft steps down, then the home note
+   * as a warm chord (root, third, fifth) that swells in and fades: it sounds
+   * like "that's OK", never a buzzer.
+   */
+  private softLoss(wait: number): void {
+    const j = LOSS_JINGLE[this.edition];
+    j.steps.forEach((f, i) => this.tone(f, 0.26, { type: i % 2 ? "sine" : "triangle", vol: 0.12, delay: wait + i * 0.18, attack: 0.012 }));
+    const at = wait + j.steps.length * 0.18;
+    j.chord.forEach((f, i) => this.tone(f, LOSS_JINGLE.ring, { type: i === 0 ? "triangle" : "sine", vol: i === 0 ? 0.1 : 0.05, delay: at, attack: 0.06 }));
+    this.noteJingleEnd(at + LOSS_JINGLE.ring);
+  }
+
+  private noteJingleEnd(after: number): void {
+    const ctx = this.ctx;
+    if (ctx) this.jingleEnd = Math.max(this.jingleEnd, ctx.currentTime + after);
+  }
+
+  /**
+   * The results tune (S16), as the results card comes up: upbeat after a
+   * win, warm after a loss or a draw. Music like the menu's: it follows the
+   * Music choice (Full, Rhythm only, Off) and Calm sound, and the music
+   * volume. It waits for the finish jingle to ring out, plays once, and the
+   * music rests until the next screen's track.
+   */
+  playResults(outcome: "win" | "lose" | "draw"): void {
+    const ctx = this.ctx;
+    this.duck(false);
+    if (ctx) this.startAt = Math.max(ctx.currentTime, this.jingleEnd - 0.1);
+    this.playMusic(resultsTrack(outcome));
+  }
+
+  /**
+   * One crown filling on the results card (S16): a small bell, each one a
+   * step higher than the last (`index` 0, 1, 2), in the edition's notes.
+   */
+  crownChime(index: number): void {
+    const notes = CROWN_CHIMES[this.edition];
+    const f = notes[Math.max(0, Math.min(notes.length - 1, Math.floor(index)))];
+    this.tone(f, 0.5, { type: "triangle", vol: 0.075, attack: 0.006 });
+    this.tone(f * 2, 0.3, { type: "sine", vol: 0.025, delay: 0.004, attack: 0.006 });
+  }
+
+  /**
+   * A soft coin tick while gold and trophies count up on the results card
+   * (S16): a tiny high blip, a little brighter as `progress` (0..1) nears
+   * the end. At most one every COIN_TICK_MS.
+   */
+  coinTick(progress: number): void {
+    if (this.throttled("coin-tick", COIN_TICK_MS)) return;
+    const k = Math.max(0, Math.min(1, progress));
+    const f = (this.edition === "arabic" ? 2349 : 2093) * (1 + 0.12 * k);
+    this.tone(f, 0.045, { type: "triangle", vol: 0.035 });
+    this.noise(0.02, { vol: 0.012, type: "highpass", filterFreq: 7000 });
   }
 
   // ---- Battle events --------------------------------------------------------

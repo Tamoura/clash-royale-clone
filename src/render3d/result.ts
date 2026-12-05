@@ -287,9 +287,23 @@ export class ResultScreen {
     root.classList.add("show");
     ok.focus({ preventScroll: true });
 
+    // One rising chime per crown of yours as it fills (S16); theirs fill quietly.
+    const mineCount = Math.min(3, d.myCrowns);
+    const chime = (c: HTMLElement): void => {
+      const i = fills.indexOf(c);
+      if (i < 0 || i >= mineCount) return;
+      try {
+        existingSoundEngine()?.crownChime(i);
+      } catch {
+        // a crown without its chime is still a crown
+      }
+    };
+
     // ---- Timeline
     if (calm) {
       for (const c of fills) this.fill(c, false);
+      // Less motion, the same sounds: the chimes still rise one after another.
+      fills.slice(0, mineCount).forEach((c, i) => this.later(280 + i * CROWN_STEP_MS, () => chime(c)));
       three?.classList.add("in");
       if (chestEl) chestEl.classList.add("in");
       return;
@@ -303,6 +317,7 @@ export class ResultScreen {
       mine.forEach((c, i) => {
         this.later(t, () => {
           this.fill(c, true, "slam");
+          chime(c);
           panel.classList.remove("is-thump");
           void panel.offsetWidth;
           panel.classList.add("is-thump");
@@ -328,7 +343,10 @@ export class ResultScreen {
       }
     } else {
       for (const c of fills) {
-        this.later(t, () => this.fill(c, true));
+        this.later(t, () => {
+          this.fill(c, true);
+          chime(c);
+        });
         t += CROWN_STEP_MS;
       }
     }
@@ -412,11 +430,26 @@ export class ResultScreen {
 
   private countUp(items: { node: HTMLElement; to: number }[]): void {
     const start = performance.now();
+    const shown = items.map(() => 0);
     const step = (): void => {
       // Wall-clock progress (rAF timestamps can trail performance.now()).
       const k = Math.min(1, Math.max(0, (performance.now() - start) / COUNT_MS));
       const e = 1 - (1 - k) * (1 - k) * (1 - k); // ease-out cubic
-      for (const it of items) it.node.textContent = signed(it.to * e);
+      let rose = false;
+      items.forEach((it, i) => {
+        const v = Math.round(it.to * e);
+        if (it.to > 0 && v !== shown[i]) rose = true;
+        shown[i] = v;
+        it.node.textContent = signed(it.to * e);
+      });
+      // Soft coin ticks while gold and trophies count up (S16; never for trophies going down).
+      if (rose) {
+        try {
+          existingSoundEngine()?.coinTick(k);
+        } catch {
+          // counting on without a sound
+        }
+      }
       if (k < 1) this.raf = requestAnimationFrame(step);
     };
     this.raf = requestAnimationFrame(step);
