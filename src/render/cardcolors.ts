@@ -37,7 +37,7 @@ export const CARD_COLOR: Record<CardId, string> = {
   fireball: "#d96716",
   arrows: "#9c7d52",
   zap: "#c9a40e",
-  rage: "#c2257f",
+  rage: "#2f4f9e",
   freeze: "#2398c9",
   heal: "#3fae6a",
   tornado: "#7a8494",
