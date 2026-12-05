@@ -31,7 +31,22 @@ import {
   type BannerRun,
 } from "./fourBanners";
 import { memoryKV } from "./kv";
+import { applySave, decodeSave, encodeSave, gatherSave, type SaveStore } from "./saveCode";
 import { isProgressKey, saveKeyDef } from "./saveKeys";
+
+function device(seed: Record<string, string> = {}): SaveStore & { data: Record<string, string> } {
+  const kv = memoryKV(seed);
+  return {
+    data: kv.data,
+    getItem: kv.getItem,
+    setItem: kv.setItem,
+    removeItem: (k) => void delete kv.data[k],
+    get length() {
+      return Object.keys(kv.data).length;
+    },
+    key: (i) => Object.keys(kv.data)[i] ?? null,
+  };
+}
 
 const cardsUpTo = (arena: number): CardId[] => ARENAS.slice(0, arena + 1).flatMap((a) => a.unlocks);
 const ALL = cardsUpTo(10);
@@ -217,6 +232,25 @@ describe("storage", () => {
   it("is progress: each player's own, and in save codes", () => {
     expect(saveKeyDef(BANNERS_KEY)?.cls).toBe("progress");
     expect(isProgressKey(BANNERS_KEY)).toBe(true);
+  });
+
+  it("a save code carries the run (and the runs finished) to another tablet; a code from before leaves no run", async () => {
+    const run = recordBattle(startRun(freshBanners(), 4, OWNED)!, 1, 0, "win");
+    const a = device({ "cr-clone-trophies": "1700", "cr-clone-owned": JSON.stringify(OWNED) });
+    saveBanners({ ...run, done: { two: 2, four: 0 } }, a);
+    const back = await decodeSave(await encodeSave(gatherSave(a, 1_800_000_000_000)));
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    expect(back.dropped).toEqual([]);
+    const b = device({ "cr-clone-trophies": "5" });
+    expect(applySave(b, back.data).ok).toBe(true);
+    expect(loadBanners(b)).toEqual({ ...run, done: { two: 2, four: 0 } });
+    // A tablet with a run loads a code that has none: its run goes with the rest of its progress.
+    const c = device({ [BANNERS_KEY]: b.data[BANNERS_KEY] });
+    const old = await decodeSave(await encodeSave(gatherSave(device({ "cr-clone-trophies": "40" }), 1_800_000_000_000)));
+    if (!old.ok) throw new Error("bad code");
+    expect(applySave(c, old.data).ok).toBe(true);
+    expect(loadBanners(c).run).toBeNull();
   });
 
   it("saves and loads a run whole", () => {
