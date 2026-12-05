@@ -222,12 +222,68 @@ building-hunting giants with support instead.
   and Play again's words, End this run, the Unlocked toast, Arabic counts,
   eight words a line). Wardrobe and tower-look tests cover the three new
   looks (budgets, no crescent, ownership).
-- Browser (hook build on the production relay, real taps): see the
-  round's final report in this file's "Gates and browser checks" section.
+- Browser: see "Gates and browser checks" below.
 
 ## Gates and browser checks
 
-(Filled in at the end of the round.)
+On the branch (code as of 708d364), in this worktree after `npm ci`:
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 296 files, 4,269 tests, all passing, exit 0, no
+  "Unhandled" errors (094879b: 293 files, 4,220 tests). The guard tests
+  (i18n lint, numbers choice, text size, words per line, ornaments, links
+  out, online-switch source guard, save keys, brand, old names) are in
+  that run. What's new and the Ramadan greeting tests now start from
+  round 9's update, the same way the puzzles track did.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3.
+- `npm run build:all`: passes; no `window.__cr` in the shipped bundle.
+  Shipped size 3,442,092 bytes in 30 files (round 8's notes: 3,401,799);
+  JavaScript 2,109,670 (gzip -9 668,544), CSS 290,373 (gzip -9 57,081).
+- `tools/perf-budget.mjs --matrix` against this branch's hook build on the
+  production relay, both editions, 390x844@2 and 1440x900@1, every run
+  within every gate. Empty / 12-card fight, draw calls and triangles:
+  top level Classic 96 / 251,210 and 176 / 634,454 (phone), 102 / 276,302
+  and 179 / 659,446 (wide); Golden Age 103 / 250,118 and 197 / 660,346,
+  111 / 268,322 and 203 / 678,522. Lowest level Classic 67 / 107,077 and
+  125 / 208,888, 69 / 127,597 and 127 / 229,318; Golden Age 72 / 108,109
+  and 146 / 226,000, 76 / 111,201 and 149 / 229,082. With the new looks
+  worn (Emerald trim, Four squares banner): the same draw calls, at most
+  2,600 more triangles (the gilded trim parts), all within the gates.
+
+Browser, hook build on the production relay (real taps on phones and the
+tablet, the mouse at 1440x900), no page error and no console error in any
+run; every screen checked for sideways overflow and text under 12 px:
+
+- Both editions at 390x844 (touch), 320x640 at the biggest text (touch),
+  1024x768 (touch) and Classic at 1440x900 (mouse): the Trail tile, How it
+  works, Start, the run screen, the swap sheet (a card from Banner 1 taken
+  into Banner 2 by taps: the two changed places in the saved run), Battle!,
+  a lost battle (the card says 2 tries left, Play again reads Try again
+  and plays the same bot), a won battle (Banner 1 drops onto the lane,
+  "Next: Wall Bot", Play again reads Next battle), OK back to the run
+  screen with one banner and 2 tries. Two Banners at 20 cards in Classic
+  at 320x640 biggest text.
+- Two Banners' last battle won (Classic 320x640 biggest text, with and
+  without reduced motion: the banner drops in only with motion on): "Both
+  banners planted!", "New looks in your Tower wardrobe!", My banners opens
+  the run screen, the wardrobe shows Pennants owned. The last try lost
+  (Golden 390x844): "The run is over.", «غرست راية واحدة. أحسنت!», New run.
+- The wardrobe with the new looks in both editions (Emerald, Pennants,
+  Four squares), and a battle with them worn at 1440x900.
+- Shipped build (`npm run build:all`, production relay), both editions
+  (Classic 390x844, Golden 320x640 biggest text): What's new shows the
+  Four Banners item; the tile, Start, Battle!, then a real Forfeit from
+  the battle menu ("Leave battle? Counts as a loss."): the loss used a
+  try, the results card said 2 tries left, Play again read Try again, OK
+  went back to the run screen.
+
+Owner pictures at DPR 2, with one caption each, are in the round's scratch
+folder `r9/owner-shots/four-banners` (`captions.txt`).
+
+Seen but not this track's: at 320 px with the biggest text the battle's
+opponent chip wraps a long Arabic bot name (the ladder's «روبوت البنّاء»
+is as long); the HUD's own fitting would need a look.
 
 ## For the family's Arabic reader
 
