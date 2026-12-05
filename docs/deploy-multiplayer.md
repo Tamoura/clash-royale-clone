@@ -451,17 +451,12 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
 * **Logs:** Render's **Logs** tab, `fly logs`, or your host's log view. Each
   line is one JSON event (`connect`, `create`, `match-start`, `refused`, …).
   IPs are not logged at the default level.
-* **Check the per-player limits once (Render), before you share the game
-  with other families.** They read `True-Client-IP`, which Render's edge sets
-  (observed; Render does not document it). The debug lines this check needs
-  write each player's internet address into the host's logs, and the
-  parents' card and privacy page promise that normal running writes none: so
-  while `LOG_LEVEL` is `debug`, connect only your own devices. Add
-  `LOG_LEVEL` = `debug` under **Environment**, open the game on two of your
-  own networks (Wi-Fi and mobile data), and compare the `ip` of the two
-  `connect-ip` lines in **Logs**. If it is the same, every player shares one
-  limit: set `MAX_CONN_PER_IP` to `50`. Then delete `LOG_LEVEL` straight
-  away.
+* **Check the per-player limits once (Render), before other families play.**
+  They read `True-Client-IP` (set by Render's edge; observed, not documented).
+  Debug lines log addresses, so use only your own devices: add `LOG_LEVEL` =
+  `debug` under **Environment**, open the game on two networks (Wi-Fi, mobile
+  data), compare the `ip` of the two `connect-ip` lines in **Logs** (the same?
+  set `MAX_CONN_PER_IP` to `50`), then delete `LOG_LEVEL` straight away.
 * **Restarts and deploys** end matches in progress. Players see "server
   restart" and can start a new game. Deploy when nobody is playing.
 * **Memory:** a room keeps its match's frames so a dropped player can catch
