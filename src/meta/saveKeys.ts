@@ -136,6 +136,12 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-reward-inbox", cls: P, shape: "json", note: "payouts waiting on Home: the Season over card and the pass tiers it pays (inbox.ts, rewardsWire.ts)" },
   { key: "cr-clone-draft-run", cls: P, shape: "json", note: "the draft run in progress (rewardsWire.ts)" },
   { key: "cr-clone-challenges-done", cls: P, shape: "json", note: "challenges already cleared (match/rewards.ts)" },
+  {
+    key: "cr-clone-replays",
+    cls: P,
+    shape: "json",
+    note: "the last few solo battles to watch again, both sides' moves, at most 5 and about 48 KB (meta/replays.ts, S43): each player's own, and it moves with their save",
+  },
   { key: "cr-clone-daily-done", cls: P, shape: "text", note: "the day the daily was cleared (match/rewards.ts)" },
   { key: "cr-clone-streak", cls: P, shape: "json", note: "win/loss streak (match/rewards.ts)" },
   { key: "cr-clone-friendly-wins", cls: P, shape: "number", note: "friendly match wins (online.ts)" },
