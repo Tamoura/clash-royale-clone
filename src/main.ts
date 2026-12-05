@@ -629,7 +629,7 @@ if (import.meta.env.DEV) {
 function selectCard(id: CardId | null): void {
   if (replaying) id = null; // replays are watch-only
   // An attack puzzle's card rule (S39): a resting card is not picked up.
-  const puzzle = id === null ? null : livePuzzle();
+  const puzzle = id === null || battle.result ? null : livePuzzle();
   if (id !== null && puzzle && !puzzle.allows(id)) {
     restingCardHint(id);
     id = null;
