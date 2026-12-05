@@ -115,7 +115,7 @@ describe("the trail screen", () => {
     const won = stop("adv-first-steps");
     expect(won.className).toContain("is-won");
     expect(labels(won)).toEqual(["Play again", "Harder"]);
-    expect(won.textContent).toContain("Won");
+    expect(won.querySelector(".adv-node")!.getAttribute("aria-label")).toBe("A weaker King: Won");
     expect(count(won, "adv-mark-art is-earned")).toBe(1);
     expect(count(won, 'class="adv-mark-art')).toBe(3);
     expect(won.querySelector(".adv-marks")!.getAttribute("aria-label")).toContain("Keep all 3 towers: done");

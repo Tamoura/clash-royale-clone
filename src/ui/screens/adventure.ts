@@ -153,13 +153,8 @@ function stopRow(ctx: AppCtx, b: TrailBattle, p: AdventureProgress, start: (b: T
       actions.appendChild(gentle);
     }
   } else if (state === "won") {
-    const chip = document.createElement("span");
-    chip.className = "v2-challenge-chip is-cleared";
-    chip.innerHTML = icon("check");
-    const t = document.createElement("span");
-    t.textContent = tr(...WON_WORD);
-    chip.appendChild(t);
-    actions.appendChild(chip);
+    // The check on its picture says it is won (and the picture's label says so).
+    node.setAttribute("aria-label", `${node.getAttribute("aria-label") ?? ""}: ${tr(...WON_WORD)}`);
     actions.appendChild(
       button({
         variant: "secondary",

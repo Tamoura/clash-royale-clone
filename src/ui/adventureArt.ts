@@ -114,10 +114,13 @@ function hood(cloth: string, hair: string): string {
   );
 }
 
-/** A short beard round the chin. */
+/** A short beard round the chin, with a light smile showing through it. */
 function beard(color: string): string {
   return `<path fill="${color}" ${W} d="M32 48q2 20 18 22q16 -2 18 -22q-4 8 -10 9q-8 -4 -16 0q-6 -1 -10 -9z"/>`;
 }
+
+/** The smile drawn again in a light tone, for a face with a dark beard. */
+const BEARD_SMILE = `<path fill="#f6e3d0" stroke="#1a1030" stroke-width="1" d="M45 54q5 4 10 0q-5 1.5 -10 0z"/>`;
 
 /** The finished portrait in an SVG, labelled for screen readers by its caller. */
 function svg(parts: string): string {
@@ -192,12 +195,12 @@ function wren(): string {
   );
 }
 
-/** Juniper, the Ranger: a leaf-green hooded cloak with a clasp, a long staff with leaves. */
+/** Juniper, the Ranger: a russet hooded cloak with a clasp, a long staff with leaves, snowy hills behind. */
 function juniper(): string {
   return svg(
-    backdrop("#cfeedd", "#4f8a5a") +
-      body("#2f6b4f", "#1e4634", "#c9a36b") +
-      hood("#3a7d5c", "#2b1a10") +
+    backdrop("#d6ecff", "#5f8f5a", `<path fill="#a9c3d8" d="M1 66l20 -26 16 18 18 -28 22 30 22 -22v32H1z"/><path fill="#f4f8fb" d="M49 34l6 -4 6 8 -6 -2zM14 46l7 -6 4 5 -5 -1z"/>`) +
+      body("#8a4f2a", "#5a3218", "#c9a36b") +
+      hood("#9a5a30", "#2b1a10") +
       head("medium", 50, 46).replace(/<rect[^>]*\/>/, "") +
       face(SKIN.medium, 50, 48) +
       `<circle fill="#e8c766" ${THIN} cx="50" cy="72" r="3"/>` +
@@ -252,6 +255,7 @@ function sami(): string {
       head("tan") +
       beard("#3a2414") +
       face(SKIN.tan) +
+      BEARD_SMILE +
       turban("#f6f1e4", "#c9962e") +
       // The basket of dates in his hands.
       `<path fill="#c49a5a" ${W} d="M58 82h28l-4 16H62z"/>` +
@@ -266,9 +270,12 @@ function reem(): string {
     backdrop(
       "#ffd9a0",
       "#e0b070",
-      // The camel's head and neck peeking in on the right.
-      `<path fill="#c08a52" ${W} d="M99 70q-12 -2 -14 -18q-1 -8 -8 -10q-6 0 -6 5q4 4 9 3q2 14 19 22z"/>` +
-        `<circle fill="${INK}" cx="77" cy="44" r="1.3"/>`,
+      // The camel peeking in on the right: a long neck, its head turned to her.
+      `<path fill="#c08a52" ${W} d="M99 99V66q-2 -14 -10 -20l-6 8q8 6 8 16V99z"/>` +
+        `<path fill="#c08a52" ${W} d="M92 46q-2 -8 -12 -8q-10 0 -14 6q-1 5 4 6q8 1 14 2q8 0 8 -6z"/>` +
+        `<path fill="#a8744a" ${THIN} d="M86 39l3 -6 3 7z"/>` +
+        `<circle fill="${INK}" cx="82" cy="43" r="1.4"/>` +
+        `<path fill="none" ${THIN} d="M68 48q2 1 4 0"/>`,
     ) +
       body("#2f3f8f", "#1e2a61", "#c9962e") +
       headCover("#2f3f8f", "#c9962e", "medium") +
@@ -291,8 +298,10 @@ function jad(): string {
       `<path fill="#3a3550" ${W} d="M31 34q0 -16 19 -17q19 1 19 17q-19 -5 -38 0z"/>` +
       `<path fill="none" ${THIN} d="M34 28q16 -6 32 0"/>` +
       // The copper pot on the left, the hammer on the right.
-      `<path fill="#d07a3c" ${W} d="M10 84q0 -10 14 -10t14 10q0 12 -14 12T10 84z"/>` +
-      `<path fill="#f0a86a" opacity="0.8" d="M15 80q4 -3 8 -3v3q-5 0 -8 2z"/>` +
+      `<path fill="#d07a3c" ${W} d="M10 78h28v10q0 9 -14 9T10 88z"/>` +
+      `<rect fill="#e89058" ${W} x="8" y="74" width="32" height="5" rx="2"/>` +
+      `<path fill="none" ${W} d="M8 82h-3M40 82h3"/>` +
+      `<path fill="#f0a86a" opacity="0.8" d="M14 81h4v10h-4z"/>` +
       `<path fill="#8a5a2b" ${W} d="M72 98l8 -30h4l-6 30z"/>` +
       `<path fill="#7d8792" ${W} d="M73 62h18v9H73z"/>`,
   );
@@ -321,6 +330,7 @@ function rami(): string {
       head("tan") +
       beard("#2b1a10") +
       face(SKIN.tan) +
+      BEARD_SMILE +
       turban("#8a5a2b", "#e9dcc2") +
       // The leather glove up on the right, and the falcon standing on it.
       `<path fill="#a0663a" ${W} d="M66 98l4 -22h12l2 22z"/>` +
@@ -386,7 +396,7 @@ const MARK_COLOR: Readonly<Record<MarkId, string>> = {
   towers: "#3fa34d",
   crowns: "#f2c14e",
   cards: "#4aa3df",
-  hard: "#d9534f",
+  hard: "#9b59d0",
 };
 
 /**
