@@ -58,7 +58,7 @@ export const SIM_DT = 1 / 30;
  * included), forfeits (ended from the menu), and any battle whose start the
  * setup does not rebuild exactly (sameStart, checked at the start).
  */
-export type TapeKind = "ladder" | "challenge" | "daily" | "draft" | "warmup" | "clip";
+export type TapeKind = "ladder" | "challenge" | "daily" | "draft" | "warmup" | "clip" | "banners" | "adventure";
 
 export interface TapeSetup {
   /** [bottom side, top side]: the child is the bottom side ("player"). */
@@ -99,6 +99,13 @@ export interface Tape {
   party?: string;
   /** The computer opponent's archetype (ladder battles), for its name in today's words. */
   foe?: string;
+  /**
+   * Round 9's own battles (a Four Banners run's, an Adventure Trail
+   * battle's): what it was and who the opponent was, [English, Arabic],
+   * as the battle showed them.
+   */
+  title?: [string, string];
+  foeName?: [string, string];
   /** The arena look it was played in. */
   arena: string;
   setup: TapeSetup;

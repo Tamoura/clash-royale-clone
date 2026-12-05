@@ -41,8 +41,13 @@ import "./styles/adventure.css";
  * no computer player), or the trail's bot (it says it is a bot).
  */
 export function trailOpponentName(b: TrailBattle): string {
-  if (b.gate) return tr(...gatekeeperById(b.gate).name);
-  return b.puzzle ? tr(...b.name) : tr(...TRAIL_BOT);
+  return tr(...trailOpponentNames(b));
+}
+
+/** The opponent's name in both languages, [English, Arabic] (a kept battle stores it, S43). */
+export function trailOpponentNames(b: TrailBattle): readonly [string, string] {
+  if (b.gate) return gatekeeperById(b.gate).name;
+  return b.puzzle ? b.name : TRAIL_BOT;
 }
 
 /** The start card of a battle that keeps the match clock: its picture, words and version. */

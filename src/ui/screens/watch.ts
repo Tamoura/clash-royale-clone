@@ -37,8 +37,13 @@ import "../styles/watch.css";
 export type WatchSpeed = 1 | 2;
 
 /** What a kept battle was: its icon and its name, [English, Arabic]. */
-export function tapeKindWords(t: Pick<Tape, "kind" | "mode" | "party" | "setup">): { icon: IconName; name: [string, string] } {
+export function tapeKindWords(t: Pick<Tape, "kind" | "mode" | "party" | "setup" | "title">): { icon: IconName; name: [string, string] } {
   switch (t.kind) {
+    // Round 9's own battles name themselves (the trail battle, the run).
+    case "adventure":
+      return { icon: "flag", name: t.title ?? ["Adventure", "المغامرة"] };
+    case "banners":
+      return { icon: "flag", name: t.title ?? ["Four Banners", "أربع رايات"] };
     case "challenge": {
       const ch = t.setup.challenge;
       return { icon: "puzzle", name: ch ? [challengeNameIn(ch, false), challengeNameIn(ch, true)] : ["Challenge", "تحدٍّ"] };

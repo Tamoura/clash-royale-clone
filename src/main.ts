@@ -105,8 +105,9 @@ import { notePuzzleMiss } from "./meta/puzzleProgress";
 import { puzzleClock, registerPuzzleResults } from "./ui/puzzleHud";
 import type { TrailBattle } from "./content/adventure";
 import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
+import { trailTapeSetup } from "./match/kindTapes";
 import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
-import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
+import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailOpponentNames, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
 import { openAdventure } from "./ui/screens/adventure";
 import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
@@ -123,7 +124,8 @@ import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
 import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
-import { openFourBanners } from "./ui/screens/fourBanners";
+import { openFourBanners, RUN_NAME } from "./ui/screens/fourBanners";
+import { loadBanners } from "./meta/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
@@ -803,6 +805,11 @@ function restart(): void {
     restartOnline(ctx);
     return;
   }
+  if (battleKind === "adventure" && replaying) {
+    // Watched a kept trail battle (S43): the trail, to pick what to play.
+    ctx.openAdventure();
+    return;
+  }
   if (battleKind === "adventure" && activeTrail) {
     // The trail (S38): the next battle after a win, else the same battle again.
     const r = trailResult(activeTrail.battle);
@@ -1025,8 +1032,15 @@ function tapeParty(tape: Tape): PartyPlay | null {
   return mode ? { mode, deck: null } : null;
 }
 
+/** A Four Banners battle's name on the Watch screen (S43): its run's name, both languages. */
+function bannersTapeTitle(): [string, string] {
+  const size = loadBanners().run?.size ?? 4;
+  return [RUN_NAME[size][0], RUN_NAME[size][1]];
+}
+
 /** The opponent's name as a tape's battle showed it, in today's words. */
 function tapeFoeName(tape: Tape): string {
+  if (tape.foeName) return tr(...tape.foeName);
   const ch = tape.setup.challenge;
   if (tape.kind === "challenge" && ch) return challengeName(ch);
   if (tape.kind === "daily") return dailyBotName();
@@ -1127,6 +1141,13 @@ function startSpecialBattle(
   tier?: Tier,
   /** A battle already set up (an attack puzzle's, S39); else a fresh one from the decks. */
   made?: BattleState,
+  /**
+   * Watch again (S43) for round 9's own battles: what the battle was and who
+   * the opponent was (both languages), and for a battle already set up the
+   * tape setup that rebuilds it. A made battle without one is never taped
+   * (an attack puzzle: its goal ends it outside the battle rules).
+   */
+  tapeInfo?: { setup?: TapeSetup; title: [string, string]; foe: [string, string] },
 ): void {
   endTape();
   guestBattle = pendingGuest;
@@ -1137,15 +1158,20 @@ function startSpecialBattle(
   setCardOverrides(null);
   // Level playing field: no card levels in special modes.
   const foeLoadout = botLoadout();
-  tapeSetup = {
-    decks: [[...mine], [...theirs]],
-    levels: [{}, {}],
-    elixirRate: 1,
-    towers: [meta.towerTroop, foeLoadout.towerTroop],
-    abilities: [meta.abilityChoice, foeLoadout.ability],
-    champion: championIn(mine, theirs),
+  tapeSetup = made
+    ? (tapeInfo?.setup ?? null)
+    : {
+        decks: [[...mine], [...theirs]],
+        levels: [{}, {}],
+        elixirRate: 1,
+        towers: [meta.towerTroop, foeLoadout.towerTroop],
+        abilities: [meta.abilityChoice, foeLoadout.ability],
+        champion: championIn(mine, theirs),
+      };
+  tapeHead = {
+    kind: kind === "challenge" || kind === "daily" || kind === "draft" || kind === "warmup" || kind === "banners" || kind === "adventure" ? kind : "ladder",
+    ...(tapeInfo ? { title: tapeInfo.title, foeName: tapeInfo.foe } : {}),
   };
-  tapeHead = { kind: kind === "challenge" || kind === "daily" || kind === "draft" || kind === "warmup" ? kind : "ladder" };
   battle =
     made ??
     createBattle(
@@ -1208,7 +1234,13 @@ function startAdventure(b: TrailBattle, variant: TrailVariant): void {
   setCurrentPuzzle(null);
   activeChallenge = null;
   trailArena = b.arena;
-  startSpecialBattle("adventure", setup.myDeck, setup.foeDeck, trailOpponentName(b), undefined, run.battle);
+  // Watch again (S43): kept only when its tape rebuilds it exactly (match/kindTapes.ts).
+  const tapeInfo = {
+    title: [b.name[0], b.name[1]] as [string, string],
+    foe: [...trailOpponentNames(b)] as [string, string],
+    setup: trailTapeSetup(setup, championIn(setup.myDeck, setup.foeDeck)) ?? undefined,
+  };
+  startSpecialBattle("adventure", setup.myDeck, setup.foeDeck, trailOpponentName(b), undefined, run.battle, tapeInfo);
   // The battle's computer plays at its own level (no computer in a puzzle).
   if (setup.profile) bot = createBot(Date.now() & 0xffff, setup.profile);
   const goal = trailPuzzleClock(run);
@@ -1550,7 +1582,10 @@ const ctx: AppCtx = {
       party = null;
       activeChallenge = null;
       noteBannerBattle(b);
-      startSpecialBattle("banners", b.deck, [...b.foe.deck], tr(...b.foe.name), b.foe.tier);
+      startSpecialBattle("banners", b.deck, [...b.foe.deck], tr(...b.foe.name), b.foe.tier, undefined, {
+        title: bannersTapeTitle(),
+        foe: [b.foe.name[0], b.foe.name[1]],
+      });
     }),
   watchTape: (id, speed = 1) =>
     afterCastGate(() => {
