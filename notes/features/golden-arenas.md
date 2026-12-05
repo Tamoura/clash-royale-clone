@@ -199,6 +199,162 @@ median frame gap with the page's CPU slowed N times.
 - `tools/perf-budget.mjs` gained `--looks` and `--frame-time`; the matrix
   now also runs the 11 Golden looks (about 15 runs, 12 to 15 minutes here).
 
+## How it was checked
+
+All on this machine (4 CPUs shared with other work, software GL; there is
+no real older tablet here).
+
+- Where the Golden Age's extra cost sits: one battle frame counted piece by
+  piece (every object's draws in the main and the shadow pass, wrapped
+  around Battle3D.render), empty and in the standard 12-card fight, both
+  editions, top and lowest level, on a hook build of 094879b served by the
+  production relay. That is how the slab's six faces, the per-colour glow,
+  the four shadow buckets, the separate decks and the war elephant's 16
+  draws were found.
+- Before and after, every arena on the Trophy Trail in both editions, top
+  and lowest level, 390x844 at DPR 2: `tools/perf-budget.mjs --looks all
+  --quality low|high` against hook builds of 094879b and of this branch
+  (88 runs, every one within every gate; the after build is 590b7db, the
+  leap and the bigger medina lanterns came after and add no draw):
+
+#### Lowest level (L4), 390x844 at DPR 2: draw calls / triangles, live build (094879b) -> this branch
+
+| Arena (Golden look) | Golden empty | Golden fight | Classic empty | Classic fight | Golden over Classic, fight calls |
+| --- | --- | --- | --- | --- | --- |
+| Training Ground (courtyard) | 74 / 108,133 -> 65 / 109,323 | 146 / 225,910 -> 137 / 227,190 | 65 / 107,053 -> 61 / 107,051 | 125 / 208,888 -> 122 / 208,864 | +21 -> +15 |
+| Palm Oasis (oasis) | 72 / 104,097 -> 63 / 105,767 | 146 / 221,988 -> 138 / 223,672 | 73 / 107,187 -> 67 / 107,185 | 131 / 208,998 -> 126 / 209,010 | +15 -> +12 |
+| Valley of Sands (dunes) | 73 / 104,317 -> 65 / 105,647 | 146 / 222,196 -> 138 / 223,528 | 71 / 112,501 -> 65 / 112,499 | 132 / 214,350 -> 126 / 214,348 | +14 -> +12 |
+| souk (night) (souk) | 79 / 108,295 -> 69 / 109,737 | 154 / 226,200 -> 144 / 227,606 | 74 / 123,773 -> 67 / 123,771 | 133 / 225,598 -> 125 / 225,582 | +21 -> +19 |
+| Copper Citadel (night) (copper) | 77 / 105,653 -> 71 / 107,097 | 152 / 223,558 -> 144 / 224,978 | 74 / 108,245 -> 65 / 108,243 | 135 / 210,094 -> 125 / 209,982 | +17 -> +19 |
+| Gardens of Andalus (andalus) | 74 / 107,895 -> 64 / 109,137 | 147 / 225,776 -> 138 / 227,030 | 74 / 106,909 -> 67 / 106,931 | 134 / 208,744 -> 126 / 208,756 | +13 -> +12 |
+| House of Artisans (artisans) | 71 / 108,007 -> 62 / 109,285 | 145 / 225,898 -> 136 / 227,176 | 74 / 106,645 -> 65 / 106,643 | 135 / 208,494 -> 125 / 208,478 | +10 -> +11 |
+| palace (alhambra) | 72 / 107,871 -> 64 / 109,469 | 146 / 225,762 -> 137 / 227,348 | 73 / 114,261 -> 67 / 114,283 | 134 / 216,110 -> 126 / 216,108 | +12 -> +11 |
+| Atlas Peaks (atlas) | 72 / 109,719 -> 63 / 110,497 | 147 / 227,624 -> 137 / 228,298 | 71 / 117,253 -> 67 / 117,275 | 132 / 219,102 -> 126 / 219,100 | +15 -> +11 |
+| Ghouta Orchards (ghouta) | 74 / 106,539 -> 65 / 108,129 | 146 / 224,406 -> 137 / 225,996 | 72 / 109,675 -> 67 / 109,697 | 132 / 211,510 -> 126 / 211,522 | +14 -> +11 |
+| Moonlit Medina (night) (medina) | 81 / 108,295 -> 69 / 109,553 | 155 / 226,186 -> 143 / 227,444 | 75 / 104,821 -> 65 / 104,819 | 135 / 206,656 -> 125 / 206,654 | +20 -> +18 |
+
+#### Top level (L0), 390x844 at DPR 2: draw calls / triangles, live build (094879b) -> this branch
+
+| Arena (Golden look) | Golden empty | Golden fight | Classic empty | Classic fight | Golden over Classic, fight calls |
+| --- | --- | --- | --- | --- | --- |
+| Training Ground (courtyard) | 103 / 250,118 -> 92 / 252,444 | 195 / 660,150 -> 186 / 662,684 | 98 / 251,234 -> 94 / 251,232 | 174 / 634,254 -> 171 / 634,380 | +21 -> +15 |
+| Palm Oasis (oasis) | 103 / 246,106 -> 92 / 249,448 | 197 / 656,338 -> 186 / 659,676 | 102 / 250,600 -> 96 / 250,598 | 180 / 633,644 -> 174 / 633,642 | +17 -> +12 |
+| Valley of Sands (dunes) | 103 / 246,314 -> 92 / 248,952 | 195 / 656,350 -> 186 / 659,180 | 101 / 261,198 -> 95 / 261,196 | 179 / 644,242 -> 173 / 644,240 | +16 -> +13 |
+| souk (night) (souk) | 110 / 250,304 -> 100 / 253,086 | 203 / 660,464 -> 190 / 663,090 | 104 / 276,942 -> 95 / 276,916 | 181 / 660,086 -> 175 / 660,156 | +22 -> +15 |
+| Copper Citadel (night) (copper) | 108 / 249,102 -> 100 / 251,916 | 200 / 659,134 -> 192 / 662,120 | 104 / 253,006 -> 95 / 253,004 | 183 / 636,174 -> 174 / 636,180 | +17 -> +18 |
+| Gardens of Andalus (andalus) | 103 / 249,880 -> 92 / 252,390 | 195 / 659,912 -> 183 / 662,288 | 105 / 251,310 -> 96 / 251,308 | 183 / 634,350 -> 176 / 634,552 | +12 -> +7 |
+| House of Artisans (artisans) | 102 / 250,016 -> 91 / 252,518 | 195 / 660,180 -> 184 / 662,682 | 104 / 249,002 -> 95 / 249,000 | 183 / 632,174 -> 173 / 632,044 | +12 -> +11 |
+| palace (alhambra) | 103 / 249,880 -> 92 / 253,054 | 196 / 660,048 -> 184 / 663,090 | 104 / 259,382 -> 96 / 259,380 | 182 / 642,426 -> 175 / 642,548 | +14 -> +9 |
+| Atlas Peaks (atlas) | 103 / 257,488 -> 92 / 259,046 | 196 / 667,652 -> 185 / 669,206 | 101 / 270,422 -> 95 / 270,420 | 180 / 653,590 -> 174 / 653,592 | +16 -> +11 |
+| Ghouta Orchards (ghouta) | 103 / 251,044 -> 92 / 254,226 | 196 / 661,200 -> 185 / 664,402 | 103 / 256,352 -> 96 / 256,350 | 183 / 639,588 -> 175 / 639,534 | +13 -> +10 |
+| Moonlit Medina (night) (medina) | 112 / 250,304 -> 98 / 252,370 | 205 / 660,452 -> 190 / 662,402 | 105 / 246,714 -> 95 / 246,712 | 183 / 629,758 -> 173 / 629,760 | +22 -> +17 |
+
+- Frame time, the older-tablet stand-in: lowest level, 390x844 at DPR 2,
+  the 12-card fight held, the page's CPU slowed 4 times (`--frame-time 4`),
+  three rounds alternating the two builds. See "Frame time" below.
+- `npx vitest run`: all files and tests pass, no unhandled errors (the
+  numbers are in the round's report). New tests:
+  `src/render3d/scene/arena/landmarks.test.ts` (exactly one landmark per
+  Golden look and none in Classic, every arena on the trail has one; every
+  vertex in the canal, in no drop zone for either side even with both
+  lanes open, clear of both bridges and lanes and of every tower; under the
+  camera's sight line to a troop on either bank and under the lowest flyer;
+  the river jumper's leap clears every part of every island and stays 0 on
+  the bridges, the banks and in Classic; at most two draws and 1,800
+  triangles each; nothing animates; no part ring, cut circle or shape that
+  could become a crescent, and no word of worship, tower or sign in their
+  names) and `arenaDraws.test.ts` (the slab's two groups and its paint
+  orientation, the Golden shadow setting, the glow merge keeping each
+  colour and handing the sky the merged material, the decks the same from
+  either end and joined into one mesh). What's new and the festive sheet
+  tests follow round 9's update.
+- `npx tsc --noEmit` clean; `npm run build:all` passes, no `window.__cr` in
+  the shipped bundle, the relay bundle byte for byte the one 094879b
+  builds; `npm audit` 0 vulnerabilities; `git diff 81b23b6 -- src/game` and
+  `-- server` empty.
+- Shipped size (`npm run build:all`): 3,401,795 bytes on 094879b, 3,417,029
+  here (+15,234); JavaScript 2,073,939 to 2,089,067 (gzip -9 655,703 to
+  661,096, +5,393); stylesheet 285,809 to 285,913.
+
+Browser checks (screenshots looked at, no page or console error in any):
+
+- Every Golden arena in battle at 390x844 (touch), before and after, and
+  close-ups at 3x of every landmark: each reads at a glance (fountain, well,
+  scale, spice cones, copper pot, orange tree, dye vats, roses, loom, fruit
+  cart, lanterns) and none touches a bridge, a lane, a tower or a plate.
+- 320x640 at the biggest text: Training Ground and House of Artisans; the
+  island is in the middle of the screen, clear of the plates and the hand.
+- 1024x768 tablet (touch) and 1440x900 (mouse): Training Ground, House of
+  Artisans, Moonlit Medina; the island sits between the bridges, the town
+  and galleries unchanged; the far set's wind towers (1440x900) are mostly
+  above the top edge in battle, as the minarets were.
+- Real friend games on the production relay (hook builds): this build with
+  itself, host 390x844 and guest 390x844 on Atlas Peaks (the guest sees
+  the loom's front, nothing over it); this build hosting at 390x844 with the
+  live 094879b build joining, and the live build hosting at 1024x768 with
+  this build joining at 320x640 at the biggest text, on House of Artisans:
+  both pairs reached the battle and played, no error; this build's guest
+  shows the dye vats in the middle of its screen.
+- A river jumper pinned over the island on two arenas: it is drawn above
+  the island, team circle and all, nothing of it hidden.
+- Classic at 320x640 at the biggest text (Training Ground, legendary arena)
+  and at 1024x768 before and after (the swamp's lanterns, the neon arena's
+  neon caps): the same picture, the lantern and neon colours kept.
+- The shipped build on the production relay, no test hooks: a Golden bot
+  battle started by taps at 390x844 (Gardens of Andalus) and 1024x768
+  (Moonlit Medina) shows the landmark.
+- What's new at 390x844 and 320x640 at the biggest text: one item, its
+  picture and two lines, smallest text 16 px.
+
+Owner pictures at DPR 2, each Golden arena before (094879b) and after at
+390x844 and 1024x768, with a caption each, are in the round's scratch
+folder `r9/owner-shots/golden-arenas/`.
+
+## Still open
+
+- The floor's ten-point rosettes and the zellige bands' eight-point stars
+  (round 7's owner list) are not touched; the far gate keeps its two domes.
+- The war elephant's 16 draws (moving parts) and the night looks' moon,
+  stars and light pools are the rest of the Golden Age's extra in a fight;
+  merging them would stop them moving.
+- A real older tablet has not been tried: the numbers are from software GL
+  with a slowed CPU.
+- Trophy Trail pictures of each arena (the card's "later") are not made.
+
+## For the family's Arabic reader
+
+Words (the only new words; nothing else in this track is shown as text):
+
+1. «لكل ساحة معلَمها» (What's new title: each arena has its own
+   landmark). Chosen to match round 7's «لكل ساحة لونها الخاص.»; معلَم
+   carries its fatha so it is never read as مُعلِّم (a teacher).
+   Alternatives: «معلَم جديد في كل ساحة» (a new landmark in every arena),
+   «لكل ساحة تحفتها» (each arena has its treasure), «في كل ساحة شيء
+   مميّز» (something special in every arena).
+2. «في القناة بين الجسرين.» (What's new line: in the canal, between the two
+   bridges). القناة rather than الماء or النهر because two arenas have a
+   channel of molten copper and of ice. No verb, so no masculine or
+   feminine form to choose. Alternatives: «وسط القناة بين الجسرين.», «انظر
+   بين الجسرين.» (an order, in the masculine the game uses).
+
+Looks (for the family to judge; pictures in the owner folder):
+
+3. The eleven landmarks: a tiled fountain with hedges and lemon trees; a
+   well with jars, dates and young date palms; a trader's brass scale with
+   cloth bales and grain sacks; spice cones and spice sacks with two lamps;
+   a coppersmith's pot over coals with trays, jugs, a dallah and an anvil;
+   an orange tree in a blue tiled planter with myrtle beds; dyers' vats and
+   drying cloth; rose beds and cypress cones; a loom with a red rug
+   (cream bands, indigo lozenges) and rolled rugs; a fruit cart; a lantern
+   maker's stall. Does any read as a sign of faith, or as unwelcome? Is
+   the lantern stall too close to Ramadan's own lanterns?
+4. The far palace gate's two wind towers (barjeel) where minarets stood,
+   and square wind towers in the far skyline. The gate keeps two domes
+   either side of it: with the minarets gone, does it read as a palace
+   gate and not a place of worship?
+5. The What's new picture: a canal between two bridges, a fountain between
+   two hedges on its island.
+
 ## Needs the rules release (round 10, S44)
 
 Nothing: every landmark is drawn only and the river jumper's leap is drawn
