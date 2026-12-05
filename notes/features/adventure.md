@@ -356,3 +356,71 @@ exception: please check it).
   المغامرة.
 - **What's new**: المغامرة · ثلاثون معركة وستة حراس في «الرحلة». (or
   ثلاثون معركة وستة حرّاس بوابات).
+
+### How it was checked
+
+Gates, in the worktree on `r9/adventure`:
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 305 files, 4,393 tests, all pass, no "Unhandled"
+  (`r9/puzzles`: 298 files, 4,304). The guards are inside that run: i18n
+  lint, tiny text, words per line, old names (it caught «الطريق» and
+  «التعاويذ»: now «رحلتك», «الدرب» and «الحيل»), ornaments (the twelve
+  portraits, the banner marks and the Kite banner on both tower kinds and
+  camera sides are checked for stars, crescents and writing), no emoji,
+  numbers, links out, the online-switch source guard, the save-keys
+  registry scan, the brand test. New tests: `src/content/adventureTrail.test.ts`,
+  `adventureBalance1-3.test.ts`, `adventureGates.test.ts`,
+  `src/meta/adventureProgress.test.ts`, `src/ui/screens/adventure.test.ts`,
+  the Gatekeepers' looks in `src/meta/wardrobe.test.ts`, round 9's
+  Adventure line in `src/ui/whatsNew.test.ts`.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3, nothing under `src/net`: replays and friend games
+  with the live build are untouched (the golden fixture and the replay
+  tapes pass in the run above).
+- `npm run build:all`: passes; no `window.__cr` in the shipped bundle.
+  dist 3,471,363 bytes in 30 files (`r9/puzzles`: 3,422,306); JavaScript
+  2,154,110 (gzip -9 683,279), CSS 292,116 (57,295).
+- Perf (`tools/perf-budget.mjs --matrix` on the hook build served by the
+  production relay): all 4 runs within every gate. Classic 390x844@2 empty
+  96 / 251,210, fight 176 / 634,454; Classic 1440x900 100 / 276,278, 180 /
+  659,534; Golden 390x844@2 103 / 250,118, 197 / 660,334; Golden 1440x900
+  111 / 268,322, 203 / 678,522; textures 70-71. Again with the Gatekeepers'
+  looks worn (Jade trim, Kite banner, Olive outfit): all within every gate
+  (fight at most 201 calls / 682,814 triangles / 73 textures).
+
+Browser checks (hook build and shipped build, each on the production
+relay; every screenshot looked at; no page error and no console error in
+any run):
+
+- Both editions at 390x844 with touch, 320x640 at the biggest text, a
+  1024x768 tablet and 1440x900 with a mouse: the Trail tab's tile (full
+  width, the portrait, "Next: …"), the Adventure screen opened at the next
+  battle, parts 1 and 6, a Gatekeeper's stop; no sideways scroll and no
+  text under 12 px anywhere. At 320 the won battles' two buttons wrap onto
+  their own lines.
+- A battle (Classic 390, Golden 1024): its start card in its own arena
+  look, the computer "Adventure Bot"; a win (the enemy King set to fall
+  through the hook) shows VICTORY, "First win! +30 gold", the banner marks
+  card, "Next battle open: Little Ones"; Play again reads Next battle and
+  starts Little Ones; `cr-clone-adventure` holds the win and its marks.
+- A Gatekeeper (Golden 390 and 320 at the biggest text, Classic 1440): the
+  start card with the portrait, name and line; the win shows the portrait,
+  «هزمت سامي!» / "You beat Hazel!", the look (Crew outfit: Olive), +80 gold;
+  OK goes back to the trail with part 2 open.
+- Two misses (Classic 390): "Good try!", Try again, no gold or trophies
+  lost; after the second the card asks "Want a gentler try?"; its button
+  starts the gentler try ("A gentler try." on the start card).
+- A puzzle battle (Golden 390, Classic 320 big): the attack puzzles' goal
+  chip and the puzzle picture in the clock box, the puzzle's name as the
+  opponent.
+- What's new in both editions: the attack puzzles and the Adventure line
+  with the edition's own first Gatekeeper.
+- Shipped build, both editions at 390: no hooks; What's new shows both
+  round 9 lines once; the trail's first battle starts from a real tap with
+  its start card (the weaker King's ٢٠٠٠ in Arabic digits); the battle
+  menu offers Leave (no Forfeit), and leaving goes back to the trail with
+  nothing written and no trophies changed.
+
+Owner pictures at DPR 2 are in the round's scratch folder `r9/adv-owner`
+(`captions.txt` lists them).
