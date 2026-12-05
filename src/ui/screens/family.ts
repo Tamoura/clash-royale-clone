@@ -408,7 +408,8 @@ function openTotal(ctx: AppCtx): void {
   playing = null;
   mountSubscreen(ctx, {
     id: "family-total",
-    title: tr("Family total", "مجموع العائلة"),
+    // The screen keeps its name (a longer title is cut on a small phone); the big line says the total.
+    title: tr("Family turns", "أدوار العائلة"),
     onBack: () => endRound(ctx),
     build: (body) => {
       const n = familyTotal(r);
