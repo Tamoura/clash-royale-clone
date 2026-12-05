@@ -159,7 +159,7 @@ export class ResultScreen {
     // After a loss, one thing that went well, right under the ribbon.
     if (d.outcome === "loss" && d.cheer) {
       const cheer = el("div", "res-cheer");
-      cheer.insertAdjacentHTML("beforeend", icon("star"));
+      cheer.insertAdjacentHTML("beforeend", icon("heart")); // never a star (the owner's rule)
       const text = el("span", "", d.cheer);
       text.dir = "auto";
       cheer.appendChild(text);
@@ -180,7 +180,7 @@ export class ResultScreen {
     // The why, right under the verdict: kids should never wonder why they lost.
     if (d.reason) {
       const why = el("div", "res-reason");
-      why.insertAdjacentHTML("beforeend", icon(d.outcome === "win" ? "star" : "info"));
+      why.insertAdjacentHTML("beforeend", icon(d.outcome === "win" ? "crown" : "info"));
       const text = el("span", "", d.reason);
       text.dir = "auto";
       why.appendChild(text);

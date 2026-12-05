@@ -58,7 +58,10 @@ const line = (d: string, color = "#fff"): string =>
   `<path fill="none" stroke="#1a1030" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>` +
   `<path fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
 
-// Profile crests: four outlines x twelve colours x twelve emblems.
+// Profile crests: four outlines x twelve colours x twelve emblems. A crest
+// is kept by its number (prefs.crest, save codes), so an emblem is redrawn
+// in place, never moved: the flower and the fish took the place of a star
+// and a crescent.
 const CREST_SHAPES = [
   "M12 2 20.5 5v6.5c0 5-3.6 8.9-8.5 10.5-4.9-1.6-8.5-5.5-8.5-10.5V5z", // shield
   "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z", // roundel
@@ -71,10 +74,12 @@ const CREST_COLORS = [
 ];
 const E = 'stroke="#1a1030" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"';
 const CREST_EMBLEMS = [
-  `<path ${E} fill="#ffd23f" d="M12 6.5 13.2 9.8 16.8 10 14 12.1 14.9 15.5 12 13.6 9.1 15.5 10 12.1 7.2 10 10.8 9.8z"/>`, // star
+  // A flower: five round petals and a round middle (it was a five-point star: no star is drawn anywhere).
+  `<circle ${E} fill="#fff6c9" cx="12.00" cy="8.50" r="2.3"/><circle ${E} fill="#fff6c9" cx="14.95" cy="10.64" r="2.3"/><circle ${E} fill="#fff6c9" cx="13.82" cy="14.11" r="2.3"/><circle ${E} fill="#fff6c9" cx="10.18" cy="14.11" r="2.3"/><circle ${E} fill="#fff6c9" cx="9.05" cy="10.64" r="2.3"/><circle ${E} fill="#ffd23f" cx="12" cy="11.6" r="1.9"/>`, // flower
   `<path ${E} fill="#ffd23f" d="M7 15 7.8 8.5l2.6 2.4L12 7.5l1.6 3.4 2.6-2.4L17 15z"/>`, // crown
   `<path ${E} fill="#dfe7f2" d="M11 5h2v8h2.5v1.8H13V18h-2v-3.2H8.5V13H11z"/>`, // sword
-  `<path ${E} fill="#ffd23f" d="M14.5 6.5a5.5 5.5 0 1 0 0 10 4.5 4.5 0 1 1 0-10z"/>`, // crescent
+  // A fish swimming (it was a crescent: no crescent is drawn anywhere).
+  `<path ${E} fill="#ffb03a" d="M14.4 11.6 18 8.6v6z"/><ellipse ${E} fill="#ffb03a" cx="11" cy="11.6" rx="4.4" ry="2.9"/><circle fill="#1a1030" cx="9.1" cy="10.9" r="0.7"/>`, // fish
   `<path ${E} fill="#ffb03a" d="M12 5c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1.5.6 2.3 1.4 2.6C11 10 11 7.5 12 5z"/>`, // flame
   `<path ${E} fill="#b8ffd2" d="M7 16C7 10 11 6.5 17 6.5c0 6-3.5 9.5-10 9.5z"/>`, // leaf
   `<path ${E} fill="#ffd23f" d="M13 5 8.5 12.5h3L10.5 18l5-7.5h-3z"/>`, // bolt

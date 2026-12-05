@@ -88,6 +88,10 @@ describe("the result ribbon and the line after a loss", () => {
       expect(panel.children[0].textContent).toBe("محاولة جميلة!");
       expect(panel.children[1].className).toBe("res-cheer");
       expect(panel.children[1].textContent).toBe("أخذت تاجًا واحدًا!");
+      // Its picture is a heart, never a star (no star is drawn anywhere).
+      const { icon } = await import("../ui/icons");
+      expect(panel.children[1].innerHTML).toContain(icon("heart"));
+      expect(panel.children[1].innerHTML).not.toContain(icon("star"));
       expect(root.querySelector(".res-tip")?.textContent).toContain("نصيحة لطيفة");
       expect(root.querySelector(".res-reward.up")).not.toBeNull(); // the gold a loss still pays
       // A win never shows the loss line, even if one is passed.
