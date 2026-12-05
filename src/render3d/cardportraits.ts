@@ -141,6 +141,11 @@ function renderPortrait(id: CardId): HTMLCanvasElement | null {
   }
 }
 
+/** Whether a card's portrait is already made (the background warm-up skips it). */
+export function portraitCached(id: CardId): boolean {
+  return cache.has(id);
+}
+
 /** Drop a cached portrait (e.g. after the Studio redesigns the champion). */
 export function invalidatePortrait(id: CardId): void {
   cache.delete(id);

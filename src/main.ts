@@ -210,6 +210,7 @@ import { problemLog } from "./app/problemLog";
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
 import "./audio/wire";
 import "./ui/keepSafeWire";
+import "./ui/spellPictureWarm";
 // The tablet menus (S28): the last stylesheet, so its rules win over the
 // phone rules they adjust. Keep it the last import.
 import "./ui/styles/tablet.css";
