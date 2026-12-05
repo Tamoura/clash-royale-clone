@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { ARENA_HEIGHT, ARENA_WIDTH, towerSpots, type Side } from "../../game/arena";
 import type { Entity } from "../../game/battle";
 import { CHEER_HOP_SEC, type CrewPose } from "../cast/poses";
+import { FIELD_MOMENT_SEC } from "../celebration";
 import { teamColor, teamPalette } from "../teamColors";
 import type { Battle3D } from "../scene3d";
 import { toWorld, viewSide } from "./common";
@@ -26,8 +27,7 @@ import type { VfxPool } from "./fx/pool";
 
 export type FieldMoment = "win" | "loss" | "draw";
 
-/** How long the moment lasts on the field (seconds of presentation time): the card waits for it. */
-export const FIELD_MOMENT_SEC = 2.4;
+export { FIELD_MOMENT_SEC };
 /** How high a cheering crew hops (world units). */
 export const HOP_HEIGHT = 0.34;
 /** When the confetti pops over your towers (seconds into the moment): each tower in turn, twice. */

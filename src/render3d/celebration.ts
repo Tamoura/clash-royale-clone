@@ -7,7 +7,9 @@
  *
  * Pure timing: the HUD keeps the timers.
  */
-import { FIELD_MOMENT_SEC } from "./scene/celebrate";
+
+/** How long the moment lasts on the field (seconds of presentation time): the card waits for it. */
+export const FIELD_MOMENT_SEC = 2.4;
 
 /** The winning blow in slow motion before the moment (it was 1600 ms before the card). */
 export const BLOW_MS = 1100;

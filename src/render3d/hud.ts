@@ -11,7 +11,7 @@ import type { Gift } from "../meta/gifts";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait, kingPortrait } from "./cardportraits";
-import { on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
+import { emit, on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
 import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { foeHelpPausing } from "../ui/foeCard";
@@ -1666,6 +1666,7 @@ export class Hud {
       // After a skip the card came under the child's finger: its buttons wait a moment.
       { guardMs: this.skipped ? RESULT_TAP_GUARD_MS : 0 },
     );
+    emit("resultShown", { battle: state });
   }
 
   /** Put a card into hand slot i (art, cost, chips), animating a fresh draw. */

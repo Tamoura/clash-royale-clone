@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // Vitest blanks stylesheet imports, so hud.css is read from disk (no Node typings here).
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readFileSync } from "node:fs";
@@ -193,5 +193,118 @@ describe("the result buttons on a short phone (styles/hud.css)", () => {
     expect(btn).toMatch(/white-space:\s*nowrap/);
     const narrow = css.match(/@media \(max-width: 359\.98px\) \{\s*#overlay\.v2 \.res-actions \.ui-btn \{([^}]*)\}/)![1];
     expect(narrow).toMatch(/font-size:\s*var\(--fs-md\)/);
+  });
+});
+
+describe("the results card's sounds and slide (S16)", () => {
+  async function showWith(outcome: "win" | "loss" | "draw", myCrowns: number, opts: { calm?: boolean; trophyDelta?: number } = {}) {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => (k === "cr-clone-settings" ? JSON.stringify({ reduceMotion: opts.calm ? "on" : "off" }) : null),
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    const calls: string[] = [];
+    vi.doMock("../audio/sound", () => ({
+      existingSoundEngine: () => ({
+        crownChime: (i: number) => calls.push(`chime${i}`),
+        coinTick: () => calls.push("tick"),
+        playResults: (o: string) => calls.push(`tune:${o}`),
+        sting: () => calls.push("sting"),
+      }),
+    }));
+    const { ResultScreen } = await import("./result");
+    const { buildResultStats } = await import("./hudModel");
+    const { createBattle } = await import("../game/battle");
+    const root = doc.createElement("div");
+    doc.body.appendChild(root);
+    const screen = new ResultScreen(root as never);
+    screen.show(
+      {
+        outcome,
+        myCrowns,
+        theirCrowns: outcome === "win" ? 0 : 1,
+        myName: "You",
+        theirName: "Bot",
+        trophyDelta: opts.trophyDelta ?? 30,
+        goldDelta: 40,
+        gift: null,
+        note: null,
+        reason: null,
+        extras: [],
+        stats: buildResultStats(createBattle(), "player"),
+        timeline: [],
+        tip: null,
+        mySide: "player",
+        online: false,
+      },
+      { onOk: () => {}, onAgain: () => {} },
+    );
+    return { calls, done: () => vi.advanceTimersByTime(5000) };
+  }
+
+  afterEach(() => {
+    vi.doUnmock("../audio/sound");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("plays the results tune as the card comes: upbeat after a win, warm after a loss or a draw", async () => {
+    for (const [o, want] of [["win", "tune:win"], ["loss", "tune:lose"], ["draw", "tune:draw"]] as const) {
+      const { calls } = await showWith(o, o === "win" ? 1 : 0);
+      expect(calls[0]).toBe(want);
+    }
+  });
+
+  it("one chime per crown of yours, rising, in order; theirs fill quietly", async () => {
+    const { calls, done } = await showWith("win", 2);
+    done();
+    expect(calls.filter((c) => c.startsWith("chime"))).toEqual(["chime0", "chime1"]);
+    const loss = await showWith("loss", 0);
+    loss.done();
+    expect(loss.calls.filter((c) => c.startsWith("chime"))).toEqual([]);
+  });
+
+  it("a 3-crown win chimes each slam, then its big sting", async () => {
+    const { calls, done } = await showWith("win", 3);
+    done();
+    expect(calls.filter((c) => c.startsWith("chime"))).toEqual(["chime0", "chime1", "chime2"]);
+    expect(calls.indexOf("sting")).toBeGreaterThan(calls.indexOf("chime2"));
+  });
+
+  it("with less motion the chimes still rise one after another", async () => {
+    const { calls, done } = await showWith("win", 2, { calm: true });
+    expect(calls.filter((c) => c.startsWith("chime"))).toEqual([]);
+    done();
+    expect(calls.filter((c) => c.startsWith("chime"))).toEqual(["chime0", "chime1"]);
+  });
+
+  it("soft coin ticks while rewards count up, never while trophies count down alone", async () => {
+    const { calls, done } = await showWith("win", 1);
+    done();
+    expect(calls.filter((c) => c === "tick").length).toBeGreaterThan(3);
+    const down = await showWith("loss", 0, { trophyDelta: -20 });
+    down.done();
+    // The gold still counts up (a loss pays a little), so ticks come from it, not the trophies.
+    expect(down.calls.filter((c) => c === "tick").length).toBeGreaterThan(0);
+  });
+
+  it("the card slides up from the foot and leaves the top of the arena in view", () => {
+    const css: string = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const root = css.match(/#overlay\.v2 \{([^}]*)\}/)![1];
+    expect(root).toMatch(/justify-content:\s*flex-end/);
+    expect(root).toMatch(/padding:\s*var\(--res-top-room\)/);
+    expect(root).toMatch(/--res-top-room:\s*clamp\(140px, 30vh, 300px\)/);
+    // The scrim starts below that room: the arena's top stays clear.
+    expect(root).toMatch(/--res-scrim:\s*linear-gradient\(to bottom, transparent 0/);
+    const panel = css.match(/#overlay\.v2 \.res-panel \{([^}]*)\}/)![1];
+    expect(panel).toMatch(/animation:\s*resPanelUp/);
+    expect(css).toMatch(/@keyframes resPanelUp \{\s*from \{[^}]*translateY\(calc\(100% \+ 32px\)\)/);
+    // Less motion: no slide (every animation on the card is off).
+    expect(css).toMatch(/#overlay\.v2\.calm \*,\s*#overlay\.v2\.calm \{\s*animation: none !important;/);
   });
 });

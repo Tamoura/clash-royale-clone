@@ -52,6 +52,11 @@ export type Hooks = {
   screen: { id: string; sceneMode: "battle" | "diorama" | "none" };
   /** The battle entered a phase (ui/phaseCalls.ts): the last minute ("double") or overtime. */
   phase: { kind: "double" | "overtime"; battle: BattleState };
+  /**
+   * The results card came up (render3d/hud.ts), after the moment on the
+   * field or as soon as a tap skipped it (S16).
+   */
+  resultShown: { battle: BattleState };
 };
 
 type Listener<K extends keyof Hooks> = (payload: Hooks[K]) => void;
