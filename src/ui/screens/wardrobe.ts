@@ -14,6 +14,7 @@
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { challengesDone } from "../../match/rewards";
+import { loadBanners } from "../../meta/fourBanners";
 import { keepsakesOwned } from "../../meta/keepsakes";
 import { towerFlairUnlocked } from "../../meta/pass";
 import {
@@ -56,6 +57,7 @@ export function wardrobeFacts(ctx: AppCtx): LookFacts {
     challengesWon: countChallengesWon(challengesDone()),
     passFlair: towerFlairUnlocked(),
     keepsakes: ARABIC ? keepsakesOwned() : [],
+    bannerRuns: loadBanners().done,
   };
 }
 
@@ -104,6 +106,8 @@ export function earnWords(e: Earn): [string, string] {
     case "keepsake":
       // Never shown before it is given (shownIn); this names it once it is.
       return ["An Eid keepsake", "تذكار العيد"];
+    case "banners":
+      return e.size === 4 ? ["Finish Four Banners", "أكمل جولة الرايات الأربع"] : ["Finish Two Banners", "أكمل جولة الرايتين"];
   }
 }
 
@@ -127,6 +131,7 @@ const TRIM_ART: Readonly<Record<string, { color: string; spire: boolean; ruby: b
   ruby: { color: GOLD, spire: true, ruby: true },
   copper: { color: "#c87a46", spire: true, ruby: false },
   marble: { color: "#f1ede4", spire: true, ruby: false },
+  emerald: { color: "#2fa36b", spire: true, ruby: false },
 };
 
 /** Each outfit's cloth (the usual is the crew's own cream). */
@@ -181,6 +186,27 @@ function patternArt(id: string, cx: number, cy: number, s: number): string {
       );
     case "crest":
       return crestPatternArt(cx, cy, s);
+    case "pennants":
+      // Two small cream pennants on gold staffs (Four Banners, S41).
+      return [-1, 1]
+        .map((d) => {
+          const x = cx + d * 3.4 * s - 1.6 * s;
+          return (
+            `<rect fill="${GOLD}" x="${r(x - 0.5 * s)}" y="${r(cy - 4.5 * s)}" width="${r(1 * s)}" height="${r(9 * s)}"/>` +
+            `<path fill="${CREAM}" d="M${r(x + 0.5 * s)} ${r(cy - 4.5 * s)}l${r(4.2 * s)} ${r(2.2 * s)}-${r(4.2 * s)} ${r(2.2 * s)}z"/>`
+          );
+        })
+        .join("");
+    case "quarters":
+      // Four squares, two cream and two gold (Four Banners, S41).
+      return [
+        [-1, -1, CREAM],
+        [1, -1, GOLD],
+        [-1, 1, GOLD],
+        [1, 1, CREAM],
+      ]
+        .map(([dx, dy, fill]) => `<rect fill="${fill}" x="${r(cx + (Number(dx) < 0 ? -4 : 0.3) * s)}" y="${r(cy + (Number(dy) < 0 ? -4 : 0.3) * s)}" width="${r(3.7 * s)}" height="${r(3.7 * s)}"/>`)
+        .join("");
     default:
       // The usual banner: a gold lozenge on a Classic side tower, plain cloth in the Golden Age.
       return ARABIC

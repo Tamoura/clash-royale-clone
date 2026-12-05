@@ -6,8 +6,9 @@
  *
  * Looks are EARNED, never sold: on the Trophy Trail (the best trophies
  * ever reached, so a season reset never takes one away), by winning
- * Challenges, and on the Crown Pass (its tower decoration: the trims the
- * pass already paid, read from 'cr-clone-tower-flair'). There is no
+ * Challenges, on the Crown Pass (its tower decoration: the trims the
+ * pass already paid, read from 'cr-clone-tower-flair') and by finishing a
+ * Four Banners run (S41, 'cr-clone-banners'). There is no
  * currency, no rarity grade and no "limited" look: what is earned stays.
  *
  * Owning is worked out from progress the save code already carries
@@ -28,8 +29,8 @@ export const WARDROBE_KEY = "cr-clone-wardrobe";
 export type LookSlot = "trim" | "banner" | "outfit";
 export const LOOK_SLOTS: readonly LookSlot[] = ["trim", "banner", "outfit"];
 
-export const TRIM_IDS = ["stone", "gold", "ruby", "copper", "marble"] as const;
-export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const;
+export const TRIM_IDS = ["stone", "gold", "ruby", "copper", "marble", "emerald"] as const;
+export const BANNER_IDS = ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "pennants", "quarters"] as const;
 export const OUTFIT_IDS = ["usual", "forest", "sea", "plum"] as const;
 export type TrimId = (typeof TRIM_IDS)[number];
 export type BannerId = (typeof BANNER_IDS)[number];
@@ -42,7 +43,13 @@ export type Earn =
   | { from: "challenges"; wins: number }
   | { from: "pass"; flair: 1 | 2 }
   /** A keepsake (meta/keepsakes.ts): given once, kept forever, and shown only once the child has it. */
-  | { from: "keepsake"; id: KeepsakeId };
+  | { from: "keepsake"; id: KeepsakeId }
+  /**
+   * A Four Banners run finished (meta/fourBanners.ts, S41): size 2 is any
+   * finished run (a Four Banners run plants two banners and more), size 4
+   * only a finished Four Banners run.
+   */
+  | { from: "banners"; size: 2 | 4 };
 
 export interface LookDef {
   slot: LookSlot;
@@ -66,6 +73,8 @@ export const LOOKS: readonly LookDef[] = [
   { slot: "trim", id: "ruby", name: ["Gold and ruby", "ذهب وياقوت"], earn: [{ from: "trail", trophies: 1200 }, { from: "pass", flair: 2 }] },
   { slot: "trim", id: "copper", name: ["Copper", "نحاس"], earn: [{ from: "challenges", wins: 8 }] },
   { slot: "trim", id: "marble", name: ["Marble", "رخام"], earn: [{ from: "trail", trophies: 2000 }] },
+  // Four Banners (S41): a green stone for finishing the full run.
+  { slot: "trim", id: "emerald", name: ["Emerald", "زمرّد"], earn: [{ from: "banners", size: 4 }] },
   { slot: "banner", id: "usual", name: ["Usual", "المعتاد"], earn: START },
   { slot: "banner", id: "stripes", name: ["Stripes", "خطوط"], earn: [{ from: "trail", trophies: 200 }] },
   { slot: "banner", id: "diamonds", name: ["Diamonds", "معيّنات"], earn: [{ from: "challenges", wins: 2 }] },
@@ -73,6 +82,9 @@ export const LOOKS: readonly LookDef[] = [
   { slot: "banner", id: "tree", name: ["Tree", "شجرة"], earn: [{ from: "challenges", wins: 5 }] },
   // The Eid keepsake (S50): a rosette over a band of diamonds. Golden Age only.
   { slot: "banner", id: "crest", name: ["Eid crest", "شعار العيد"], earn: [{ from: "keepsake", id: EID_CREST }] },
+  // Four Banners (S41): two small pennants for any finished run, four squares for the full one.
+  { slot: "banner", id: "pennants", name: ["Pennants", "رايات صغيرة"], earn: [{ from: "banners", size: 2 }] },
+  { slot: "banner", id: "quarters", name: ["Four squares", "أربعة مربعات"], earn: [{ from: "banners", size: 4 }] },
   { slot: "outfit", id: "usual", name: ["Usual", "المعتاد"], earn: START },
   { slot: "outfit", id: "forest", name: ["Forest", "غابة"], earn: [{ from: "trail", trophies: 400 }] },
   { slot: "outfit", id: "sea", name: ["Sea", "بحر"], earn: [{ from: "challenges", wins: 3 }] },
@@ -113,6 +125,8 @@ export interface LookFacts {
    * tower there.
    */
   keepsakes?: readonly KeepsakeId[];
+  /** Four Banners runs finished, by size (meta/fourBanners.ts); none when absent. */
+  bannerRuns?: { two: number; four: number };
 }
 
 const CHALLENGE_IDS = new Set([...CHALLENGES, ...TRIAL_CHALLENGES].map((c) => c.id));
@@ -136,6 +150,10 @@ export function earned(e: Earn, f: LookFacts): boolean {
       return f.passFlair >= e.flair;
     case "keepsake":
       return (f.keepsakes ?? []).includes(e.id);
+    case "banners": {
+      const runs = f.bannerRuns ?? { two: 0, four: 0 };
+      return e.size === 4 ? runs.four > 0 : runs.two + runs.four > 0;
+    }
   }
 }
 
