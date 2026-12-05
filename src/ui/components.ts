@@ -106,6 +106,8 @@ export interface SegmentOption<T> {
   icon?: IconName;
   /** One line shown under the group while this option is selected. */
   blurb?: string;
+  /** What a screen reader says, when the label is a short form ("20 min" read as "20 minutes"). */
+  ariaLabel?: string;
 }
 
 export interface SegmentedOpts<T> {
@@ -131,6 +133,7 @@ export function segmented<T>(o: SegmentedOpts<T>): HTMLDivElement & { setValue(v
     b.setAttribute("role", "radio");
     if (opt.icon) b.insertAdjacentHTML("beforeend", icon(opt.icon));
     b.appendChild(el("span", "", opt.label));
+    if (opt.ariaLabel) b.setAttribute("aria-label", opt.ariaLabel);
     b.addEventListener("click", () => select(opt.value, true));
     group.appendChild(b);
     return b;

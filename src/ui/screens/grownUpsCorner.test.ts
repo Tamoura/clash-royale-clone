@@ -123,6 +123,7 @@ describe("inside the corner", () => {
     expect(root.querySelector('.v2-switch[data-grown-up="emoteMute"]')!.getAttribute("aria-checked")).toBe("false");
     const opts = root.querySelectorAll('[data-grown-up="breakMinutes"] .ui-seg__opt');
     expect(opts.map((o) => o.textContent)).toEqual(["Off", "20 min", "40 min", "60 min"]);
+    expect(opts.map((o) => o.getAttribute("aria-label"))).toEqual([null, "20 minutes", "40 minutes", "60 minutes"]);
     expect(opts.map((o) => o.getAttribute("aria-checked"))).toEqual(["false", "false", "true", "false"]);
     // No contact line while none is set.
     expect(root.querySelector(".gu-contact")).toBeNull();
@@ -275,6 +276,9 @@ describe("the corner in the Golden Age", () => {
     const root = buildGrownUps(() => {}) as unknown as FakeElement;
     const opts = () => root.querySelectorAll('[data-grown-up="breakMinutes"] .ui-seg__opt').map((o) => o.textContent);
     expect(opts()).toEqual(["إيقاف", "٢٠ د", "٤٠ د", "٦٠ د"]);
+    // A screen reader says the minutes, never the letter د on its own.
+    const spoken = root.querySelectorAll('[data-grown-up="breakMinutes"] .ui-seg__opt').map((o) => o.getAttribute("aria-label"));
+    expect(spoken).toEqual([null, "٢٠ دقيقةً", "٤٠ دقيقةً", "٦٠ دقيقةً"]);
     // The Golden Age opens the privacy page at its Arabic half.
     const { openPrivacyPage } = await import("./grownUps");
     const open = vi.fn();

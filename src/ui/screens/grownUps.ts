@@ -31,7 +31,7 @@ import { segmented, toast } from "../components";
 import { ARABIC } from "../../render3d/theme";
 import { askGrownUp } from "../grownUpGate";
 import { ACCESS, CARD_LINES, CONTACT_LEAD, type Words } from "../grownUpsWords";
-import { fmtNum, tr } from "../i18n";
+import { fmtNum, measureAr, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { openSheet } from "./frame";
 import { bringBackRow, PLAYER_WORDS, type PlayersDeps } from "./players";
@@ -139,6 +139,11 @@ export function minutesLabel(n: number): string {
   return tr(`${fmtNum(n)} min`, `${fmtNum(n)} د`);
 }
 
+/** What a screen reader says for it: "20 minutes" / "٢٠ دقيقةً" (never the letter د on its own). */
+export function minutesSpoken(n: number): string {
+  return tr(`${fmtNum(n)} minutes`, measureAr(n, "minute"));
+}
+
 /** The break reminder's choices: Off, 20, 40, 60 minutes. */
 function breakRow(): HTMLElement {
   const row = document.createElement("div");
@@ -158,7 +163,7 @@ function breakRow(): HTMLElement {
       options: BREAK_CHOICES.map((m) =>
         m === 0
           ? { value: m, label: tr("Off", "إيقاف"), blurb: tr("No reminder.", "بلا تذكير.") }
-          : { value: m, label: minutesLabel(m), blurb: on },
+          : { value: m, label: minutesLabel(m), ariaLabel: minutesSpoken(m), blurb: on },
       ),
       value: grownUps().breakMinutes,
       ariaLabel: tr("Break reminder", "تذكير بالاستراحة"),
