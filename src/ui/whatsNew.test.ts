@@ -229,7 +229,7 @@ describe("What's new", () => {
       const text = textOf(s);
       const words = golden
         ? ["العب مع صديق من الرئيسية", "صديقك يصوّر الرمز وينضمّ.", "لاعبون على جهاز واحد", "أضف لاعبًا من قسم «أنا».", "تحميل الحفظ: في ركن الكبار"]
-        : ["Play a friend from Home", "Your friend can scan the code.", "Players on one tablet", "Add one in Me.", "Load a save: in the Grown-ups corner"];
+        : ["Play a friend from Home", "Your friend can scan the code.", "Players on one tablet", "Add one in\u00a0Me.", "Load a save: in the Grown-ups corner"];
       for (const w of words) expect(text, ed).toContain(w);
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
       (s.querySelector(".wn-done") as FakeElement).click();
