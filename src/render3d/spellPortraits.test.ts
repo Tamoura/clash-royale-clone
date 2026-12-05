@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CARDS, type CardId } from "../game/cards";
 import { CARD_COLOR } from "../render/cardcolors";
-import { SPELL_PICTURES, fitSpellCamera, spellSubject, type SpellSubject } from "./spellPortraits";
+import { FIT_HALF_HEIGHT, FIT_HALF_WIDTH, SPELL_PICTURES, fitSpellCamera, spellSubject, type SpellSubject } from "./spellPortraits";
 import { TEAM } from "./teamColors";
 import { CVDS, deltaE2000, simulateCvd } from "./colorCheck.testkit";
 
@@ -164,15 +164,17 @@ describe("spell pictures (S07)", () => {
           }
         }
         const where = `${id} ${edition(arabic)}`;
-        // The hand and the Next card show the middle ~72% of the square's width.
-        expect(minX, where).toBeGreaterThan(-0.74);
-        expect(maxX, where).toBeLessThan(0.74);
-        expect(minY, where).toBeGreaterThan(-0.9);
-        expect(maxY, where).toBeLessThan(0.9);
+        // The hand and the Next card show the middle ~72% of the square's
+        // width, and a little less inside their gold border.
+        expect(FIT_HALF_WIDTH).toBeLessThanOrEqual(0.68);
+        expect(minX, where).toBeGreaterThan(-FIT_HALF_WIDTH - 0.02);
+        expect(maxX, where).toBeLessThan(FIT_HALF_WIDTH + 0.02);
+        expect(minY, where).toBeGreaterThan(-FIT_HALF_HEIGHT - 0.02);
+        expect(maxY, where).toBeLessThan(FIT_HALF_HEIGHT + 0.02);
         // Centred, and as big as the crop allows in one direction at least.
         expect(Math.abs(minX + maxX), where).toBeLessThan(0.04);
         expect(Math.abs(minY + maxY), where).toBeLessThan(0.04);
-        expect(Math.max((maxX - minX) / 2 / 0.72, (maxY - minY) / 2 / 0.86), where).toBeGreaterThan(0.95);
+        expect(Math.max((maxX - minX) / 2 / FIT_HALF_WIDTH, (maxY - minY) / 2 / FIT_HALF_HEIGHT), where).toBeGreaterThan(0.95);
       }
     }
   });

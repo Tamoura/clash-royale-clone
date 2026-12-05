@@ -445,25 +445,27 @@ function rageNaqqara(team: number): SpellSubject {
   const g = new THREE.Group();
   g.name = "rage-naqqara";
   const solid = new THREE.Group();
+  // The big drum in front, the small one behind it and a little higher (on
+  // its stand), so the pair makes a compact picture.
   const big = kettleDrum(0.5, team);
-  big.position.set(-0.26, 0, 0.08);
+  big.position.set(-0.12, 0, 0.15);
   solid.add(big);
   const small = kettleDrum(0.38, team);
-  small.position.set(0.5, -0.04, -0.2);
+  small.position.set(0.38, 0.12, -0.42);
   solid.add(small);
-  // One stick striking the big drum, one raised for the next beat.
+  // One stick striking the big drum, one raised over the small one for the next beat.
   const strike = drumstick(); // its beater end on the big drum's skin
-  strike.rotation.set(0.25, 0, 2.5);
-  strike.position.set(-0.08, 0.32, 0.22);
+  strike.rotation.set(0.25, 0, 2.53);
+  strike.position.set(-0.06, 0.31, 0.3);
   solid.add(strike);
   const raised = drumstick();
-  raised.rotation.set(-0.15, 0, 0.7);
-  raised.position.set(0.52, 0.42, 0.0);
+  raised.rotation.set(-0.2, 0, 0.3);
+  raised.position.set(0.45, 0.62, -0.25);
   solid.add(raised);
   outlineRig(solid);
   g.add(solid);
-  sparkBurst(g, new THREE.Vector3(-0.4, 0.12, 0.3), new THREE.Vector3(-0.5, 1, 0.3), 0.8, 0.85);
-  return { group: g, frame: "fit", height: 0, tilt: 22 };
+  sparkBurst(g, new THREE.Vector3(-0.3, 0.12, 0.4), new THREE.Vector3(-0.55, 1, 0.3), 0.8, 0.85);
+  return { group: g, frame: "fit", height: 0, tilt: 26 };
 }
 
 /** One ice crystal along +y: a hexagonal prism with a pointed tip and a shine. */
@@ -951,9 +953,14 @@ export function spellSubject(id: CardId, arabic: boolean, palette: TeamPalette =
   }
 }
 
-/** How much of the square picture a "fit" subject may fill: the hand's and Next card's 4:5 crop keeps the middle ~72% of its width. */
-export const FIT_HALF_WIDTH = 0.72;
-export const FIT_HALF_HEIGHT = 0.86;
+/**
+ * How much of the square picture a "fit" subject may fill (half its width
+ * and height, as a share). The hand and the Next card show the middle ~72%
+ * of the square's width (a 4:5 crop, zoomed in) inside a gold border, so a
+ * spell keeps a little inside that.
+ */
+export const FIT_HALF_WIDTH = 0.6;
+export const FIT_HALF_HEIGHT = 0.8;
 
 /**
  * Point `camera` at a "fit" subject, looking down `tilt` degrees: its drawn
