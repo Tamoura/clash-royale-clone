@@ -85,7 +85,7 @@ import {
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
 import { clipById } from "./content/clips";
-import { botPlays } from "./match/soloRules";
+import { botPlays, sandboxApplies } from "./match/soloRules";
 import { turnBot, type TurnPlan } from "./match/familyTurns";
 import { familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
 import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
@@ -568,6 +568,11 @@ function activeMode(): GameMode {
 
 function isSandbox(): boolean {
   return activeMode().id === "sandbox";
+}
+
+/** The saved Sandbox applies to the battle being played (not to round 9's own battles: match/soloRules.ts). */
+function sandboxNow(): boolean {
+  return sandboxApplies(battleKind, activeMode().id);
 }
 
 // ---- Special solo battles (draft / challenge / daily) --------------------
@@ -1359,7 +1364,7 @@ function announceMatchStart(): void {
       kind: battleKind,
       online: onlineSession() !== null,
       replay: replaying,
-      sandbox: isSandbox() || guestBattle,
+      sandbox: sandboxNow() || guestBattle,
       tutorial: activeChallenge?.id === "tutorial",
     })
   ) {
@@ -1451,13 +1456,13 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   // replay (nothing to play), the sandbox (the bar is always full) or the
   // tutorial (the coach is talking).
   sparksHintAllowed: () =>
-    earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
+    earlyBattles && !replaying && !(sandboxNow() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   // A puzzle (S39) or a trail battle (S38) is left freely: no "counts as a
   // loss" question, nothing counted.
   leaveCost: () =>
-    replaying || guestBattle || (isSandbox() && !onlineSession()) || livePuzzle() || liveTrail()
+    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -2242,7 +2247,7 @@ function finishMatch(winner: Side | "draw"): void {
     winner,
     kind: battleKind,
     online,
-    sandbox: isSandbox() || guestBattle,
+    sandbox: sandboxNow() || guestBattle,
     replaying,
     championBotMatch,
     activeChallenge,
@@ -2272,7 +2277,7 @@ function finishMatch(winner: Side | "draw"): void {
     online,
     battle,
     replay: replaying,
-    sandbox: !online && (isSandbox() || guestBattle),
+    sandbox: !online && (sandboxNow() || guestBattle),
   });
 }
 
