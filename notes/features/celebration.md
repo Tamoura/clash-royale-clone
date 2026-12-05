@@ -132,6 +132,72 @@ theme over 12 s, music alone.
 The renders (WAV and MP3) are in the round's scratch folder
 `r9/cel/renders` (not in the repo).
 
+### Choices made for the owner (easy to change)
+
+- **Timing** (`src/render3d/celebration.ts`): the winning blow in slow
+  motion for 1.1 s (it was 1.6 s before the card), then the moment for
+  2.4 s, then the card: about 3.5 s from the finish to the card (1.6 s
+  before). A tap (or Enter, Space, Escape) brings the card at once; a tap in
+  the first 0.4 s after the finish does not count (the finger that played the
+  last card), and after a skip the card's buttons wait 0.35 s. With less
+  motion: no moment, the card after 0.4 s as before.
+- **A win:** every crew of yours cheers (both arms up, pumping, hopping
+  0.34 units, turned to you); the King steps out from under his canopy to
+  the front of his dais and stands 22% bigger, the side-tower crews 12%
+  (`KING_GROW`, `CREW_GROW`, `KING_STEP_OUT`), so a small figure on a phone
+  reads. Confetti pops three times over each of your standing towers, King
+  first: mostly your team colour and a light tint of it, a little gold and
+  cream (`confettiPalette`, the `team-confetti` preset). The stands cheer.
+- **A loss:** only your King moves, a kind shrug (forearms out, palms open,
+  head on one side). After a fallen King he climbs onto his tower's rubble
+  first (0.55 s in, the same crew in your wardrobe outfit), so the child
+  sees he is fine. Nothing on the other side cheers.
+- **A draw:** both Kings step forward and wave to each other with their free
+  hand (the right holds the sword).
+- **The card** slides up from the foot of the screen, as tall as its lines,
+  and never higher than 18% under the top (110 to 220 px; 15% and 96 to
+  120 px on phones under 720 px tall). Lines further down scroll under the
+  pinned buttons, as before. On phones the card's lines sit 4 px closer.
+- **The scoreboard crown** waits for its flying crown (a 1.5 s safety
+  landing if the flight never reports).
+- **Sounds:** chimes for your crowns only (theirs fill quietly); coin ticks
+  only while a number counts up, at most one every 70 ms; the results tune
+  waits for the finish jingle to ring out and plays once (`once`), then the
+  music rests until the next screen. A draw gets the warm tune.
+- **The tunes:** Classic victory a brass fanfare in D major over plucked bass,
+  harp, hand drum, snare and hat; Golden Age victory the mizmar in maqam Rast
+  (its half-flat third and seventh: Rast is the festive maqam; Ajam, the major
+  scale, is the plainer choice) over oud, qanun, darbuka in Maqsum and riq.
+  Warm: the flute over harp and pad (Classic), the ney in Bayati, the menu's
+  maqam (Golden Age).
+- **The loss jingle:** three soft steps down onto a warm held chord (Classic
+  G E D onto C major; Golden Age A G F onto D with its fifth and octave, no
+  third, so it never sounds sad), all sine and triangle. Beyond the card:
+  after a loss or a draw the crowd's falling "ohhh" groan (sawtooth voices
+  sliding down) is replaced by a soft round of applause, since the card asks
+  that nothing at the end mocks the child. The crowd still groans when a
+  tower of yours falls during a battle (not part of S16).
+- **The guided battle** (the tutorial): its ending card waits for the moment,
+  coming with the results card (`resultShown`, a new hook) or 3.75 s after
+  the finish at the latest; 0.3 s with less motion, as before.
+
+### For the family's Arabic reader
+
+Only two new lines, both in What's new (`src/ui/whatsNew.ts`):
+
+1. «ملكك يحتفل معك» ("Your King celebrates with you"): ملك is masculine and
+   so is يحتفل. Alternatives: «الملك يحتفل معك»، «ملكك يفرح معك»،
+   «احتفال بعد الفوز».
+2. «اضغط في أي مكان لترى مكافآتك.» ("Tap anywhere to see your rewards."):
+   the game speaks to every child in the masculine, as always (اضغط، لترى،
+   مكافآتك); مكافآت is the game's word for rewards (مكافآت سلّم الكؤوس).
+   Alternatives: «المس الشاشة لترى مكافآتك.»، or without addressing the child
+   «لمسة واحدة تُظهر المكافآت.».
+
+Sounds, not words, but for the reader's ear too: the Golden Age victory tune
+is in maqam Rast with its quarter tones (is it festive to a Gulf child's ear,
+or would plain Ajam be better?), and the warm tune in Bayati like the menu.
+
 ### Still to do in this round
 
 - Tests for the HUD timeline, the skip and the crown landing; the tutorial
