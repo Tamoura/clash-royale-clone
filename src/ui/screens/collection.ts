@@ -30,7 +30,7 @@ export function openCollection(ctx: AppCtx): void {
   draw();
 }
 
-/** A dark silhouette of the card's character (spells: its dimmed art). Style it inside a `.is-locked` tile. */
+/** A dark silhouette of the card's picture (its dimmed art when no 3D picture can be made). Style it inside a `.is-locked` tile. */
 export function cardSilhouette(id: CardId): HTMLCanvasElement {
   const portrait = cardPortrait(id);
   if (!portrait) {

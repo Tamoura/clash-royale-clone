@@ -951,22 +951,63 @@ export function spellSubject(id: CardId, arabic: boolean, palette: TeamPalette =
   }
 }
 
+/** How much of the square picture a "fit" subject may fill: the hand's and Next card's 4:5 crop keeps the middle ~72% of its width. */
+export const FIT_HALF_WIDTH = 0.72;
+export const FIT_HALF_HEIGHT = 0.86;
+
 /**
- * Point `camera` at a "fit" subject: the subject's bounds fill the square
- * picture, kept inside the middle 74% of its width (the hand's and the Next
- * card's 4:5 crop of the square) and 90% of its height.
+ * Point `camera` at a "fit" subject, looking down `tilt` degrees: its drawn
+ * shape (every vertex, as the camera sees it) is centred and fills the
+ * square picture up to FIT_HALF_WIDTH across and FIT_HALF_HEIGHT up and
+ * down, so it reads as big as it can on a tile and is never cut by the
+ * hand's or the Next card's narrower crop.
  */
 export function fitSpellCamera(camera: THREE.PerspectiveCamera, group: THREE.Group, tilt: number): void {
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
   const size = box.getSize(new THREE.Vector3());
-  const centre = box.getCenter(new THREE.Vector3());
-  const extent = Math.max(size.x / 0.74, size.y / 0.9, 0.5);
-  const dist = extent / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) + size.z / 2;
+  const target = box.getCenter(new THREE.Vector3());
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const t = THREE.MathUtils.degToRad(tilt);
-  camera.position.set(centre.x, centre.y + Math.sin(t) * dist, centre.z + Math.cos(t) * dist);
-  camera.near = Math.max(0.01, dist - size.z * 2 - 2);
-  camera.far = dist + size.z * 2 + 4;
-  camera.lookAt(centre);
-  camera.updateProjectionMatrix();
+  const back = new THREE.Vector3(0, Math.sin(t), Math.cos(t));
+  // Every drawn point (ink hulls follow their mesh's shape).
+  const pts: THREE.Vector3[] = [];
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.name === "outline") return;
+    const pos = m.geometry.getAttribute("position");
+    const step = Math.max(1, Math.floor(pos.count / 400));
+    for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+  });
+  let dist = Math.max(size.x / FIT_HALF_WIDTH, size.y / FIT_HALF_HEIGHT, 0.5) / 2 / tanHalf + size.z / 2;
+  const place = (): void => {
+    camera.position.copy(target).addScaledVector(back, dist);
+    camera.near = Math.max(0.01, dist - size.length() - 1);
+    camera.far = dist + size.length() + 2;
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  };
+  const p = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  for (let pass = 0; pass < 4; pass++) {
+    place();
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const q of pts) {
+      p.copy(q).project(camera);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    if (!Number.isFinite(minX)) break;
+    // Centre the shape, then move in or out until it meets the limits.
+    const half = dist * tanHalf;
+    right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    target.addScaledVector(right, ((minX + maxX) / 2) * half).addScaledVector(up, ((minY + maxY) / 2) * half);
+    dist *= Math.max((maxX - minX) / 2 / FIT_HALF_WIDTH, (maxY - minY) / 2 / FIT_HALF_HEIGHT);
+  }
+  place();
 }

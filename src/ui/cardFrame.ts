@@ -132,7 +132,8 @@ export interface CardFrameOptions {
  * Renders a card-portrait canvas:
  *   1. Coloured/gradient backdrop clipped to a rounded rectangle.
  *   2. Subtle inner highlight rim.
- *   3. Pre-rendered 3-D portrait for troops/buildings; 2-D icon art for spells.
+ *   3. Pre-rendered 3-D portrait (troops, buildings and spells); 2-D art
+ *      only when no 3-D picture can be made (no WebGL).
  *
  * The returned canvas is a fresh element every call — callers own its lifetime.
  */
@@ -176,6 +177,12 @@ export function makeCardCanvas(id: CardId, opts: CardFrameOptions = {}): HTMLCan
 
   const portrait = cardPortrait(id);
   if (portrait) {
+    // Inside the tile's rounded edge: a picture that reaches its corners
+    // (the Comet's tail, a spell's sparks) never pokes past the frame.
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(1, 1, S - 2, S - 2, S * 0.12);
+    ctx.clip();
     if (style === "hud") {
       // Bleed portrait slightly outside the tile for a dynamic crop.
       ctx.drawImage(portrait, -6, -2, S + 12, S + 12);
@@ -183,6 +190,7 @@ export function makeCardCanvas(id: CardId, opts: CardFrameOptions = {}): HTMLCan
       const m = S * 0.04;
       ctx.drawImage(portrait, m, 0, S - m * 2, S - m * 2);
     }
+    ctx.restore();
   } else {
     drawCardArt(ctx, id, S / 2, S * 0.54, S * 0.5);
   }

@@ -162,7 +162,7 @@ const HAND_ART_ZOOM = 1.16;
 /**
  * A full-bleed card portrait, `aspect` tall for its width (3:4 in the info
  * bubble, 4:5 in the hand): the card's colour as a lit backdrop, the
- * pre-rendered 3D character cropped to fill it (spells keep painted art).
+ * pre-rendered 3D character or spell picture cropped to fill it.
  * `zoom` over 1 crops in on the character's head and body.
  */
 function handCardCanvas(id: CardId, w = 72, aspect = 4 / 3, zoom = 1): HTMLCanvasElement {
