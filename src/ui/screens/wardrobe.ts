@@ -200,11 +200,12 @@ function patternArt(id: string, cx: number, cy: number, s: number): string {
     case "crest":
       return crestPatternArt(cx, cy, s);
     case "kite":
-      // A kite (the last Gatekeeper's look, S38): a cream diamond with its
-      // two sticks, and a ribbon tail with two little bows.
+      // A kite (the last Gatekeeper's look, S38): a cream diamond with one
+      // gold cross-stick (as the towers draw it: never two crossed sticks,
+      // which would read as a cross), and a ribbon tail with two little bows.
       return (
         `<path fill="${CREAM}" ${INK} stroke-width="${r(0.7 * s)}" d="M${r(cx)} ${r(cy - 6 * s)}l${r(3.6 * s)} ${r(4.4 * s)}-${r(3.6 * s)} ${r(5.6 * s)}-${r(3.6 * s)}-${r(5.6 * s)}z"/>` +
-        `<path fill="none" stroke="${GOLD}" stroke-width="${r(0.7 * s)}" d="M${r(cx)} ${r(cy - 6 * s)}v${r(10 * s)}M${r(cx - 3.6 * s)} ${r(cy - 1.6 * s)}h${r(7.2 * s)}"/>` +
+        `<path fill="none" stroke="${GOLD}" stroke-width="${r(0.7 * s)}" d="M${r(cx - 3.6 * s)} ${r(cy - 1.6 * s)}h${r(7.2 * s)}"/>` +
         `<path fill="none" stroke="${CREAM}" stroke-width="${r(0.9 * s)}" stroke-linecap="round" d="M${r(cx)} ${r(cy + 4 * s)}q${r(2 * s)} ${r(1.5 * s)} 0 ${r(3 * s)}t0 ${r(3 * s)}"/>` +
         `<path fill="${GOLD}" d="M${r(cx - 1.2 * s)} ${r(cy + 5.2 * s)}h${r(2.4 * s)}l-${r(1.2 * s)} ${r(1.2 * s)}z"/>`
       );

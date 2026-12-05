@@ -168,6 +168,17 @@ describe("the Tower wardrobe sheet", () => {
     }
   });
 
+  it("the Kite banner's picture has one cross-stick, never two crossed sticks (which would read as a cross)", async () => {
+    const { w } = await load();
+    const art = w.lookArt("banner", "kite");
+    // Every straight gold stick in the picture: a path of M..h or M..v moves.
+    const sticks = [...art.matchAll(/<path fill="none" stroke="[^"]+" stroke-width="[^"]+" d="([^"]+)"/g)].map((m) => m[1]);
+    const vertical = sticks.filter((d) => /^M[\d. -]+v/.test(d) || /[\d.]v[\d.]/.test(d)).length;
+    const horizontal = sticks.filter((d) => /h[\d.]/.test(d)).length;
+    expect(horizontal).toBe(1);
+    expect(vertical).toBe(0);
+  });
+
   it("an outfit's picture shows its mantle wider than the head, as the battle does; the usual clothes have none", async () => {
     const { w } = await load();
     expect(w.lookArt("outfit", "usual")).not.toContain("v2-wardrobe-mantle");
