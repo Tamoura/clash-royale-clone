@@ -1019,8 +1019,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
-  // The moment on the field before the results card (S16): a cheer, a kind shrug or a wave.
-  onFieldMoment: (outcome) => scene.fieldMoment(outcome),
+  // The moment on the field before the results card (S16): a cheer, a kind
+  // shrug or a wave. Not after Leave: the child asked to go.
+  onFieldMoment: (outcome) => !forfeited && scene.fieldMoment(outcome),
   onHome: openHome,
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {

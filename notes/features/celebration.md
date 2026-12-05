@@ -154,6 +154,8 @@ The renders (WAV and MP3) are in the round's scratch folder
   sees he is fine. Nothing on the other side cheers.
 - **A draw:** both Kings step forward and wave to each other with their free
   hand (the right holds the sword).
+- **After Leave** (giving up a bot battle from the battle menu) there is no
+  moment: the child asked to go, so the card comes after the 1.1 s blow.
 - **The card** slides up from the foot of the screen, as tall as its lines,
   and never higher than 18% under the top (110 to 220 px; 15% and 96 to
   120 px on phones under 720 px tall). Lines further down scroll under the
