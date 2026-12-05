@@ -1,0 +1,223 @@
+/* ============================================================
+   Four Banners (S41): the Trail tile, the run screen, the swap
+   sheet and the results card (ui/screens/fourBanners.ts,
+   ui/fourBannersWire.ts, ui/bannersArt.ts). Tokens only; 12 px is
+   the smallest text; logical properties (the Golden Age reads
+   right to left). Nothing moves with less motion.
+   ============================================================ */
+
+/* ── The Trail tile ── */
+.v2-event--banners { --ev-a: #1fb5a8; --ev-b: #0b5a63; }
+:root[data-edition="arabic"] .v2-event--banners { --ev-a: #d06a3c; --ev-b: #6b2a14; }
+.v2-event--banners .v2-event-art .fb-tile-art { width: 42px; height: 42px; }
+
+/* ── The screen ── */
+.fb-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+}
+.fb-path {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fb-lane {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  border-radius: var(--r-md);
+  box-shadow: var(--elev-1);
+}
+.fb-tries {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  color: var(--on-surface);
+}
+.fb-tries-art { width: 66px; height: 20px; flex: none; }
+
+/* The waiting spot breathes; still with less motion. */
+.fb-next-ring { transform-box: fill-box; transform-origin: center; animation: fb-breathe 1.6s ease-in-out infinite; }
+@keyframes fb-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.v2-calm .fb-next-ring,
+:root[data-reduce-motion] .fb-next-ring { animation: none; }
+
+.fb-intro-lines {
+  margin: 0 0 var(--sp-3);
+  padding-inline-start: var(--sp-5);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  color: var(--on-surface);
+}
+.fb-intro-lines li + li { margin-top: var(--sp-1); }
+.fb-later { margin-bottom: var(--sp-3); }
+.fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.fb-actions .ui-btn { flex: 1 1 200px; }
+
+/* The next battle. */
+.fb-foe {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.fb-foe-pic { flex: none; width: 68px; height: 68px; }
+.fb-foe-art { display: block; width: 100%; height: 100%; }
+.fb-foe-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--on-surface-dim);
+}
+.fb-foe-text b {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-weight: 400;
+  color: var(--on-surface);
+  text-shadow: var(--cr-outline);
+}
+.fb-foe-deck {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+  color: var(--on-surface);
+}
+.fb-swatch { width: 22px; height: 22px; flex: none; }
+.fb-go { width: 100%; }
+
+/* The decks. */
+.fb-decks .v2-section-head h3 { margin: 0; }
+.fb-refill { flex: none; }
+.fb-deck {
+  padding: var(--sp-2);
+  border: 2px solid var(--surface-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.fb-deck + .fb-deck { margin-top: var(--sp-3); }
+.fb-deck.is-next { border-color: var(--accent); }
+.fb-deck.is-planted { opacity: 0.82; }
+.fb-deck-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  color: var(--on-surface);
+}
+.fb-deck-head b { font-weight: 400; }
+.fb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+}
+.fb-chip .ui-icon { width: 16px; height: 16px; }
+.fb-chip.is-planted { background: color-mix(in srgb, var(--success) 30%, transparent); color: var(--on-surface); }
+.fb-chip.is-next { background: var(--accent); color: var(--accent-ink); }
+button.fb-card { cursor: pointer; font: inherit; }
+.fb-leave { align-self: center; }
+
+/* A card that is in another banner's deck: that banner's flag and number. */
+.fb-tag {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 6px 1px 2px;
+  border: 1.5px solid #1a1030;
+  border-radius: var(--r-pill);
+  background: var(--on-surface);
+  color: #1a1030;
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+}
+.fb-tag .fb-swatch { width: 18px; height: 18px; }
+
+/* The swap sheet. */
+.fb-swap-group + .fb-swap-group { margin-top: var(--sp-4); }
+.fb-swap-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 400;
+  color: var(--on-surface);
+}
+.fb-swap-note {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--on-surface-dim);
+}
+.fb-swap-group.is-planted .fb-card { filter: grayscale(0.7) brightness(0.8); cursor: default; }
+
+/* ── The results card ── */
+.fb-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: 2px solid var(--accent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface-2) 85%, transparent);
+}
+.fb-result .fb-lane { max-width: 260px; }
+.fb-result-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--on-surface-dim);
+}
+.fb-result-text b {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 400;
+  color: var(--on-surface);
+}
+/* The banner just planted drops onto its spot; still with less motion. */
+.fb-fresh { transform-box: fill-box; transform-origin: bottom center; animation: fb-plant 700ms var(--ease-pop) 400ms both; }
+@keyframes fb-plant {
+  from { transform: translateY(-18px) scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.fb-result.is-still .fb-fresh,
+:root[data-reduce-motion] .fb-fresh { animation: none; }
+
+/* The Golden Age reads right to left: the lane runs from the tower on
+   the right to the river on the left (a picture with no writing). */
+:root[data-edition="arabic"] .fb-lane { transform: scaleX(-1); }

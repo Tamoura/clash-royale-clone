@@ -70,6 +70,11 @@ export interface HudCallbacks {
   onDeployAt(clientX: number, clientY: number): void;
   /** "Play again" / "Rematch" on the result screen. */
   onRestart(): void;
+  /**
+   * The result screen's Play again in other words, read when it shows (a
+   * Four Banners run's "Next battle" or "Try again"); null keeps Play again.
+   */
+  againLabel?(): string | null;
   /** @deprecated Sound lives in the battle menu now (prefs.muted); see onMuted. */
   onToggleSound?(): boolean;
   /** Fired once when elixir hits the leak threshold (10). */
@@ -1534,6 +1539,7 @@ export class Hud {
         tip,
         mySide: this.mySide,
         online,
+        againLabel: online ? null : (this.cb.againLabel?.() ?? null),
       },
       {
         onOk: () => {
