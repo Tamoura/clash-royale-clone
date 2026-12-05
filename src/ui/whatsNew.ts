@@ -59,6 +59,7 @@ import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 import { TABS } from "./tabNames";
+import { bannersTileArt } from "./bannersArt";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -72,7 +73,9 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (both editions): Four Banners on the Trail.
+  | "banners";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +189,19 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions. Each round 9 change a child will notice adds
+    // its own item here (S41: Four Banners on the Trail).
+    id: "2026-12-round-9",
+    items: [
+      {
+        // The picture: four little banners planted on a hill (ui/bannersArt.ts).
+        pic: "banners",
+        title: ["Four Banners in Trail", "أربع رايات في الرحلة"],
+        line: ["Four decks, no card twice. Plant banners!", "أربع تشكيلات بلا بطاقة مكررة. اغرس الرايات!"],
+      },
     ],
   },
 ] as NewsUpdate[]);
@@ -445,6 +461,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "banners") {
+    // Four little banners planted on a hill, as on the Trail's tile.
+    box.innerHTML = `<i class="wn-big">${bannersTileArt(4)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

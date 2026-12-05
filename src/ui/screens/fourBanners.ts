@@ -105,18 +105,21 @@ export function bannersWords(): [string, string][] {
 /** What a run is, line by line (about eight words each). */
 const INTRO: Readonly<Record<RunSize, readonly (readonly [string, string])[]>> = {
   2: [
-    ["Two decks, and no card in both.", "تشكيلتان، ولا بطاقة في كلتيهما."],
+    ["Two decks, with no card in both.", "تشكيلتان، ولا بطاقة في كلتيهما."],
     ["Beat two bots in a row.", "اهزم روبوتين على التوالي."],
     ["Each win plants a banner on your lane.", "كل فوز يغرس راية في دربك."],
-    ["You have 3 tries. Play any time.", "لديك ٣ محاولات. العب متى شئت."],
   ],
   4: [
-    ["Four decks, and no card in two of them.", "أربع تشكيلات، ولا بطاقة في اثنتين منها."],
+    ["Four decks, with no card in two.", "أربع تشكيلات، ولا بطاقة في اثنتين منها."],
     ["Beat four bots in a row.", "اهزم أربعة روبوتات على التوالي."],
     ["Each win plants a banner on your lane.", "كل فوز يغرس راية في دربك."],
-    ["You have 3 tries. Play any time.", "لديك ٣ محاولات. العب متى شئت."],
   ],
 };
+
+/** The last line of every run's "How it works": its tries, and no clock. */
+export function triesIntro(tr: Tr): string {
+  return tr(`You have ${fmtNum(RUN_TRIES)} tries. Play any time.`, `لديك ${fmtNum(RUN_TRIES)} محاولات. العب متى شئت.`);
+}
 
 // ---- Opening ---------------------------------------------------------------------------
 
@@ -157,9 +160,16 @@ export function bannersTile(ctx: AppCtx): HTMLButtonElement | null {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "v2-event v2-event--banners";
-  b.innerHTML = `<span class="v2-event-art">${bannersTileArt(size)}</span><span class="v2-event-text"><b></b><small></small></span>`;
-  b.querySelector("b")!.textContent = tr(...RUN_NAME[size]);
-  const sub = b.querySelector("small")!;
+  const art = document.createElement("span");
+  art.className = "v2-event-art";
+  art.innerHTML = bannersTileArt(size);
+  const text = document.createElement("span");
+  text.className = "v2-event-text";
+  const title = document.createElement("b");
+  title.textContent = tr(...RUN_NAME[size]);
+  const sub = document.createElement("small");
+  text.append(title, sub);
+  b.append(art, text);
   const run = s.run;
   if (run && runStatus(run) === "battle") {
     const foe = foesFor(run.size)[run.planted];
@@ -289,9 +299,9 @@ function introPart(ctx: AppCtx, size: RunSize, redraw: () => void): HTMLElement 
   s.el.classList.add("fb-intro");
   const list = document.createElement("ul");
   list.className = "fb-intro-lines";
-  for (const line of INTRO[size]) {
+  for (const text of [...INTRO[size].map((line) => tr(...line)), triesIntro(tr)]) {
     const li = document.createElement("li");
-    li.textContent = tr(...line);
+    li.textContent = text;
     list.appendChild(li);
   }
   s.el.appendChild(list);
