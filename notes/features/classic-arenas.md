@@ -220,8 +220,41 @@ All on this machine (4 CPUs shared with other work, software GL).
   absent) on the production relay: a bot battle started by a tap, Classic
   at 390x844 (700 trophies: Firefly Marsh) and the Golden Age at 1024x768
   (2400: Ghouta Orchards).
-- Gates and the speed check: see the round's report (and the table below
-  once filled).
+- Gates: `npx tsc --noEmit` clean; `npx vitest run` 298 files, 4,397
+  tests, all passing, no unhandled errors; `npm run build:all` passes (no
+  `window.__cr` in the shipped bundle); `npm audit` 0 vulnerabilities;
+  `git diff 81b23b6 -- src/game` and `-- server` empty.
+- Shipped size (`npm run build:all`): JavaScript 2,129,750 bytes (gzip -9
+  677,680), against 2,089,067 (661,096) on `r9/golden-arenas`: +40,683
+  (+16,584 gzipped), the eleven far sets, the landmarks and emblems and the
+  22 pictures; stylesheets 286,403 (+490).
+- The speed check: `tools/perf-budget.mjs --matrix` pointed with `--url` at
+  a hook build of this branch on the production relay on this track's own
+  port (the npm script opens its own server on a port outside it): 26 runs,
+  all within every gate. Top level (L0), draw calls / triangles:
+
+  | Arena (Classic look) | Empty | 12-card fight |
+  | --- | --- | --- |
+  | Kite Workshop (workshop) | 95 / 254,568 | 175 / 637,804 |
+  | Pebble Lighthouse (bone) | 96 / 254,912 | 174 / 637,956 |
+  | Windmill Gate (meadow) | 92 / 251,004 | 171 / 634,180 |
+  | Lavender Fields (mystic) | 96 / 259,744 | 175 / 642,908 |
+  | Firefly Marsh (swamp) | 97 / 253,962 | 175 / 637,006 |
+  | Treehouse Woods (jungle) | 97 / 259,364 | 177 / 642,616 |
+  | Glass Kilns (forge) | 96 / 256,032 | 176 / 639,272 |
+  | Penguin Bay (ice) | 94 / 274,518 | 174 / 657,758 |
+  | Marble Run (neon) | 96 / 250,736 | 176 / 633,972 |
+  | Sledge Hill (snow) | 95 / 274,196 | 175 / 657,444 |
+  | Kite Festival (royal) | 95 / 258,896 | 175 / 642,128 |
+
+  On `r9/golden-arenas` Classic's arenas drew 94-96 calls and 249,000 to
+  276,942 triangles empty, 171-176 calls and 629,758 to 660,156 in the
+  fight: the new places cost about the same (the landmarks add no draw).
+  Penguin Bay and Sledge Hill are over the 260,000-triangle empty target
+  (not a gate), as the old snowy arenas were. 1440x900: Classic 99 /
+  279,636 empty, 178 / 662,796 fight (over the empty target, as before);
+  the Golden Age's eleven looks unchanged (91-98 calls empty, 183-192 in the
+  fight).
 
 Owner pictures at DPR 2 are in the round's scratch folder
 `r9/owner-shots/classic-arenas/`: each Classic arena before and after at
