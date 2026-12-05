@@ -58,6 +58,7 @@ import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
+import { arenaPicture } from "./arenaArt";
 import { TABS } from "./tabNames";
 import "./styles/whatsnew.css";
 
@@ -74,7 +75,10 @@ export type NewsPic =
   // players on one tablet, and Load a save in the Grown-ups corner.
   | "friend" | "players" | "corner"
   // Round 9 (the Golden Age): a landmark on an island in every arena's canal.
-  | "landmark";
+  | "landmark"
+  // Round 9 (Classic): every arena a new place of its own; (both editions)
+  // each arena's picture on the Trophy Trail.
+  | "places" | "trailpics";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -202,6 +206,17 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         line: ["In the canal, between the bridges.", "في القناة بين الجسرين."],
         edition: "golden",
       },
+      // Classic: the arenas are new places of our own (the Kite Workshop up to
+      // the Kite Festival), each with its landmark in the river. The Arabic is
+      // never shown (Classic only) but kept, as every line has both.
+      {
+        pic: "places",
+        title: ["Every arena is a new place", "كل ساحة مكان جديد"],
+        line: ["Look for its landmark in the river.", "ابحث عن معلَمها في النهر."],
+        edition: "classic",
+      },
+      // Both editions, a small tile: each arena's picture on the Trophy Trail.
+      { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -374,7 +389,7 @@ const LANDMARK_SVG =
   "</svg>";
 
 /** A picture drawn wide, across the row under its title (the tab bar, with its names; Home's two big buttons). */
-export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend"]);
+export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend", "places"]);
 
 /**
  * A square code as a picture: the three corner squares and a sprinkle of
@@ -487,6 +502,13 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "landmark") {
     // The canal between two bridges, the Training Ground's fountain on its island.
     box.innerHTML = `<i class="wn-landmark">${LANDMARK_SVG}</i>`;
+  } else if (pic === "places") {
+    // Three of Classic's new places as the Trophy Trail draws them: the first, the coast, the last.
+    box.innerHTML = ["training-camp", "goblin-stadium", "legendary-peak"].map((id) => arenaPicture(id, false, "wn-arena")).join("");
+  } else if (pic === "trailpics") {
+    // One arena's picture, as the Trail's gate banner shows it: the Golden Age's
+    // fountain court, Classic's kite festival.
+    box.innerHTML = arenaPicture(ARABIC ? "training-camp" : "legendary-peak", ARABIC, "wn-arena");
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

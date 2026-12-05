@@ -10,6 +10,7 @@ import { ARENAS } from "../../meta/arenas";
 import { claim, claimable, loadRoad, nextRoadNode, saveRoad } from "../../meta/road";
 import { nodeGold, roadSections, type RoadNode } from "../../meta/roadRewards";
 import { ARABIC } from "../../render3d/theme";
+import { arenaPicture } from "../arenaArt";
 import { button, rewardBursts, screenHeader, toast, walletChips } from "../components";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { countAr, fmtNum } from "../i18n";
@@ -224,7 +225,9 @@ function buildRoad(ctx: AppCtx, scrollToMarker: boolean): void {
     const gate = document.createElement("li");
     gate.className = "rw-gate" + (reached >= sec.arena.trophies ? " is-open" : "");
     const num = arenaNumber(sec.arena.id);
+    // Each arena's picture (S06): its own place, drawn (the name is the text under it).
     gate.innerHTML =
+      arenaPicture(sec.arena.id, ARABIC) +
       `<span class="rw-gate__num">${num === 0 ? tr("Start", "البداية") : `${tr("Arena", "الساحة")} ${fmtNum(num)}`}</span>` +
       `<b class="rw-gate__name"></b>` +
       `<span class="rw-gate__at">${icon("trophy")} ${fmtNum(sec.arena.trophies)}</span>`;

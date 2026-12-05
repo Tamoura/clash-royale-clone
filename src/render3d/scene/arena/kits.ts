@@ -555,18 +555,19 @@ function treehouses(k: Kit): void {
 
 /** Glass Kilns: two round brick kilns glowing at the mouth, chimneys, shelves of coloured glass. */
 function kilns(k: Kit): void {
-  const brick = 0x9a4a32;
+  const brick = 0x8a5a44;
   const glowC = 0xff8a3a;
   const Z = KIT_BACK_Z - 0.4;
   k.part("yard wall", box(26, 1.4, 0.8), 0x6a4a40, { y: 0.64, z: Z - 0.4 });
   for (const sx of [-1, 1]) {
     const x = sx * 3.6;
     // A round kiln: a drum under a dome, a glowing round mouth, a chimney behind.
-    k.part("kiln drum", cyl(1.4, 1.5, 1.4, 10), brick, { x, y: 0.66, z: Z + 0.4 });
-    k.part("kiln dome", dome(1.4, 10, 4), shade(brick, 0.9), { x, y: 1.36, z: Z + 0.4 });
-    k.part("kiln mouth", cyl(0.45, 0.45, 0.06, 10), glowC, { x, y: 0.75, z: Z + 1.88, rx: Math.PI / 2 }, { glow: true });
-    k.part("kiln arch", new THREE.TorusGeometry(0.5, 0.08, 3, 10), 0x5a2a1a, { x, y: 0.75, z: Z + 1.9 });
-    k.light(x, 0.8, Z + 2.4, glowC, 2.6);
+    k.part("kiln drum", cyl(1.4, 1.5, 0.9, 10), brick, { x, y: 0.41, z: Z + 0.4 });
+    k.part("kiln band", cyl(1.46, 1.46, 0.12, 10), 0x4a3a34, { x, y: 0.86, z: Z + 0.4 });
+    k.part("kiln dome", dome(1.4, 10, 4), shade(brick, 0.9), { x, y: 0.86, z: Z + 0.4, sy: 0.7 });
+    k.part("kiln mouth", cyl(0.4, 0.4, 0.06, 10), glowC, { x, y: 0.5, z: Z + 1.86, rx: Math.PI / 2 }, { glow: true });
+    k.part("kiln arch", new THREE.TorusGeometry(0.46, 0.08, 3, 10), 0x4a2a1a, { x, y: 0.5, z: Z + 1.88 });
+    k.light(x, 0.6, Z + 2.4, glowC, 2.6);
     k.part("chimney", cyl(0.35, 0.45, 3.6, 8), shade(brick, 0.75), { x: x + sx * 1.6, y: 1.8, z: Z - 0.2 });
     k.part("chimney glow", cyl(0.3, 0.3, 0.06, 8), glowC, { x: x + sx * 1.6, y: 3.63, z: Z - 0.2 }, { glow: true });
   }

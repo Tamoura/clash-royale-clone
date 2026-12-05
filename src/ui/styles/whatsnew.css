@@ -195,6 +195,10 @@
 /* Round 9 (Golden Age): a canal between two bridges, a landmark on its island. */
 .wn-pic--landmark { overflow: hidden; }
 .wn-landmark { width: 56px; height: 47px; border-radius: 6px; overflow: hidden; }
+/* Round 9 (Classic): three new places side by side; (both) one arena's Trail picture. */
+.wn-pic--places { gap: 4px; }
+.wn-pic--places .wn-arena { flex: 1; min-width: 0; height: 40px; border-radius: 6px; }
+.wn-pic--trailpics .wn-arena { width: 56px; height: 47px; border-radius: 6px; }
 /* The Numbers choice: the abacus over the two choices side by side, each in
    its own digits (a row, so both fit the 56 px picture). */
 .wn-pic--digits { flex-direction: column; gap: 3px; }
