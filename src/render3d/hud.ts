@@ -233,6 +233,23 @@ function labelReplaySpeed(b: HTMLButtonElement, speed: number): void {
 }
 
 /** DOM HUD layered over the 3D stage: clock, crowns, cards, elixir. */
+/**
+ * The replay pill's top: from `top`, pushed down past every box in `parts`
+ * it would cover (8 px under each), for a pill `w` x `h` at `left`.
+ */
+export function pillTop(top: number, left: number, w: number, h: number, parts: readonly FitBox[]): number {
+  for (let moved = true, guard = 0; moved && guard < 12; guard++) {
+    moved = false;
+    for (const r of parts) {
+      if (left < r.x1 && left + w > r.x0 && top < r.y1 && top + h > r.y0) {
+        top = r.y1 + 8;
+        moved = true;
+      }
+    }
+  }
+  return top;
+}
+
 export class Hud {
   private readonly clock: HTMLElement;
   private readonly playerCrowns: HTMLElement;
@@ -1300,23 +1317,18 @@ export class Hud {
     const left = Math.max(8, Math.min(window.innerWidth - 8 - w, c.left + c.width / 2 - w / 2));
     // Under the clock, then below anything of the top bar it would cover
     // (the menu button, the overtime tie hint; in the wide side panel, the
-    // two scoreboards).
+    // two scoreboards), and below any tower's bar or number (round 10: on a
+    // phone it sat on the far King's number).
     let top = c.bottom + 8;
-    const parts: HTMLElement[] = [];
-    this.clock.parentElement
-      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .phase-chip")
-      .forEach((n) => parts.push(n));
-    for (let moved = true, guard = 0; moved && guard < 4; guard++) {
-      moved = false;
-      for (const part of parts) {
-        const r = part.getBoundingClientRect();
-        if (r.width === 0) continue;
-        if (left < r.right && left + w > r.left && top < r.bottom && top + h > r.top) {
-          top = r.bottom + 8;
-          moved = true;
-        }
-      }
-    }
+    const parts: FitBox[] = [];
+    const add = (n: Element): void => {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) parts.push({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom });
+    };
+    this.clock.parentElement?.querySelectorAll(".crowns, .menu-toggle, .phase-chip").forEach(add);
+    document.querySelectorAll("#tower-hp .tower-hp").forEach(add);
+    parts.push(...(this.barBoxes?.() ?? []));
+    top = pillTop(top, left, w, h, parts);
     this.replayPill.style.left = `${Math.round(left)}px`;
     this.replayPill.style.top = `${Math.round(top)}px`;
   }
