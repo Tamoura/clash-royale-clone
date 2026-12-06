@@ -86,7 +86,7 @@ function showWait(): { el: HTMLElement; done: () => void } {
   return w;
 }
 
-/** A wait or a "did not load" message is up (tests, and the battle keys stay out of it). */
+/** A short wait is on screen (taps are held while it is). */
 export function pieceWaiting(): boolean {
   return waiting !== null;
 }

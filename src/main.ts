@@ -224,7 +224,8 @@ import "./meta/deckLink";
 import { handleDeckLink } from "./ui/deckLinkWire";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
-// The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
+// The screens a child opens from Home load on first use (src/app/pieces.ts):
+// opened through openPiece() / lazyCall() (src/ui/pieceWait.ts).
 import {
   adventurePiece,
   bannersPiece,
@@ -238,7 +239,7 @@ import {
   watchPiece,
 } from "./app/pieces";
 import { lazyCall, openPiece, warmUpPieces } from "./ui/pieceWait";
-// More screens that load on first use (src/app/pieces.ts): called as before.
+// Stand-ins, so these are called as before.
 const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
 const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
 const openDeckPicker = lazyCall(deckPickerPiece, (m) => m.openDeckPicker);
@@ -1935,8 +1936,15 @@ function firstScreen(settle: boolean): void {
   if (EDITION_CHOSEN && !tutorialDone()) {
     // The guided battle comes first, even for a ?join= link. It may still be
     // loading: the boot splash stays up until it is in (bootHold).
+    // If it cannot load and the child taps Back on the kind message, Home.
     bootHold ??= tutorialPiece.load().catch(() => undefined);
-    openPiece(tutorialPiece, (t) => t.startTutorial(ctx));
+    openPiece(
+      tutorialPiece,
+      (t) => t.startTutorial(ctx),
+      () => {
+        if (!screenNow) openHome();
+      },
+    );
   } else {
     openHome();
     // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
