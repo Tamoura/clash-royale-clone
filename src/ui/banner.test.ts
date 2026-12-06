@@ -16,6 +16,7 @@ import {
   PHASE_TOP_FRAC,
   bannerMinMs,
   bannerShowMs,
+  BANNER_DETAIL_SIZE,
   phaseBannerTop,
   phasePicture,
 } from "./banner";
@@ -276,5 +277,24 @@ describe("banner text is translated", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("a banner's smaller lines read comfortably (round 10)", () => {
+  const tokens: string = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+  const banner: string = readFileSync(new URL("./banner.ts", import.meta.url), "utf8");
+
+  it("are never under the body text's size: a show-me clip's tip was 12.9 to 13.9 px on a phone", () => {
+    expect(BANNER_DETAIL_SIZE).toBe("max(0.55em, var(--fs-md))");
+    // The body text: 16 px, 18 px in the Golden Age, before the text setting grows it.
+    const md = [...tokens.matchAll(/--fs-md: calc\((\d+)px \* var\(--text-scale-menu\)\)/g)].map((m) => Number(m[1]));
+    expect(md).toEqual([16, 18]);
+    // A tip or info banner's head on a 390 px phone (6vw), and its line before and after.
+    const head = Math.min(28, Math.max(22, 0.06 * 390));
+    expect(head * 0.55).toBeLessThan(13);
+    expect(Math.max(head * 0.55, md[0])).toBeGreaterThanOrEqual(16);
+    // The drawing uses it for every line under a head (a phase call sizes its own in CSS).
+    expect(banner).toContain("if (!item.pic) sub.style.fontSize = BANNER_DETAIL_SIZE;");
+    expect(banner).not.toContain('"0.55em"');
   });
 });

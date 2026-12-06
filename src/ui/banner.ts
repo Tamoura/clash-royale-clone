@@ -203,6 +203,15 @@ export const PHASE_TOP_FRAC = 0.03;
  * them, so a long call stays inside the field in landscape, where the hand
  * panel covers the right of the screen.
  */
+/**
+ * A banner's smaller lines under its head (a show-me clip's "watch for"
+ * line, a tip's second sentence): a little over half the head's size, but
+ * never under the body text's size (16 px, 18 px in the Golden Age, growing
+ * with the text setting). Half a 6vw head alone came to 12.9 to 13.9 px on
+ * a phone: readable, but small for a child.
+ */
+export const BANNER_DETAIL_SIZE = "max(0.55em, var(--fs-md))";
+
 export function bannerLines(text: string): { head: string; details: string[] } {
   const [head, ...details] = text.split("\n");
   return { head, details: details.filter((d) => d.length > 0) };
@@ -234,7 +243,7 @@ function draw(item: BannerItem): void {
     sub.textContent = line;
     sub.style.display = "block";
     // A phase call sizes its lines in CSS (the first, the rule that wins, reads biggest).
-    if (!item.pic) sub.style.fontSize = "0.55em";
+    if (!item.pic) sub.style.fontSize = BANNER_DETAIL_SIZE;
     bannerEl!.appendChild(sub);
   });
   bannerEl.dataset.priority = item.priority;
