@@ -68,11 +68,17 @@ describe("the music under the voice", () => {
 
   it("Calm sound fades it more gently", async () => {
     const { sound, engine, duck } = await engineFor({ calmSound: true });
-    const spy = vi.spyOn(duck, "setTargetAtTime");
+    // The fake param keeps no time constant: listen for the third argument the engine passes.
+    const consts: number[] = [];
+    const real = duck.setTargetAtTime.bind(duck);
+    (duck as unknown as { setTargetAtTime: (v: number, t: number, c: number) => FakeParam }).setTargetAtTime = (v, t, c) => {
+      consts.push(c);
+      return real(v, t);
+    };
     engine.speechDuck(true, true);
-    expect(spy.mock.calls.at(-1)?.[2]).toBeCloseTo(sound.SPEECH_DUCK_CALM_SEC / 3, 5);
+    expect(consts.at(-1)).toBeCloseTo(sound.SPEECH_DUCK_CALM_SEC / 3, 5);
     engine.speechDuck(false, false);
-    expect(spy.mock.calls.at(-1)?.[2]).toBeCloseTo(sound.SPEECH_DUCK_SEC / 3, 5);
+    expect(consts.at(-1)).toBeCloseTo(sound.SPEECH_DUCK_SEC / 3, 5);
   });
 
   it("never starts, stops or turns up the music itself", async () => {

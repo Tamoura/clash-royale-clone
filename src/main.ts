@@ -133,6 +133,7 @@ import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import { onGrownUps, onlineAllowed } from "./app/grownUps";
 import { installBreakReminder } from "./ui/breakReminder";
+import { installReadAloud } from "./ui/readAloudWire";
 import {
   emit,
   on,
@@ -1852,6 +1853,8 @@ ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
 // The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
 installBreakReminder();
+// Read-aloud (S53): off until a grown-up turns it on in the Grown-ups corner; only the tablet's own voices.
+installReadAloud();
 // A missed attack puzzle's hint on the results screen, after two tries (S39).
 registerPuzzleResults();
 // The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.
