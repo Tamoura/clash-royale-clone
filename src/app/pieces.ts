@@ -24,3 +24,7 @@ export const settingsPiece = piece("settings", () => import("../ui/screens/setti
  * stays up until it is in (main.ts), so the first battle starts as before.
  */
 export const tutorialPiece = piece("tutorial", () => import("../ui/tutorialOverlay"));
+/** Family turns (src/ui/screens/family.ts); its hooks and results card are wired from ../ui/familyWire.ts. */
+export const familyPiece = piece("family", () => import("../ui/screens/family"));
+/** Watch: kept battles and the show-me clips (src/ui/screens/watch.ts); the results card is ../ui/watchAgain.ts. */
+export const watchPiece = piece("watch", () => import("../ui/screens/watch"));

@@ -84,11 +84,29 @@ import {
   type TapeSetup,
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
-import { clipById } from "./content/clips";
+import type { Clip } from "./content/clips";
 import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
 import { turnStart, type TurnPlan } from "./match/familyTurns";
-import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
-import { clipBannerText, clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
+// Family turns and Watch load on first use (src/app/pieces.ts); their results
+// cards and battle hooks are wired from these light files. What the two
+// screens (and the guided battle, which Family turns' Teach a grown-up
+// opens) used to bring into the start first still comes in here, in the
+// same order, so the game starts up exactly as before (src/app/pieces.test.ts).
+import "./ui/playerCrests";
+import "./ui/styles/tutorial.css";
+import "./game/tutorial";
+import "./match/online";
+import "./app/grownUps";
+import "./match/rewards";
+import "./ui/roomCode";
+import "./ui/screens/frame";
+import "./ui/styles/family.css";
+import { familyAgainLabel, familyTakesOver, registerFamilyWire } from "./ui/familyWire";
+import "./match/botNames";
+import "./render/challengeText";
+import "./ui/screens/partyModes";
+import "./ui/styles/watch.css";
+import { clipBannerText, registerWatchAgain, type WatchSpeed } from "./ui/watchAgain";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
 import { loadTowerTroop, type TowerTroopId } from "./game/towers";
@@ -202,7 +220,7 @@ import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 // The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
-import { lobbyPiece, studioPiece, tutorialPiece } from "./app/pieces";
+import { familyPiece, lobbyPiece, studioPiece, tutorialPiece, watchPiece } from "./app/pieces";
 import { openPiece } from "./ui/pieceWait";
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
@@ -396,6 +414,16 @@ let pendingGuest = false;
 /** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
 let familyPlan: TurnPlan | null = null;
 let closeClipEnd: (() => void) | null = null;
+
+/** The Watch screen (it loads on first use, src/app/pieces.ts). */
+function openWatch(c: AppCtx): void {
+  openPiece(watchPiece, (w) => w.openWatch(c));
+}
+
+/** A show-me clip by its id: clips play only from the Watch screen, so its piece is in whenever one plays. */
+function clipById(id: string): Clip | null {
+  return watchPiece.now()?.clipById(id) ?? null;
+}
 
 /** Stop watching a tape: its world goes back to the player's own. */
 function endTape(): void {
@@ -1131,13 +1159,14 @@ function endClip(): void {
     problemLog.record("error", new Error(`clip ${id} ended away from its tape`), "replay");
   }
   if (!clip) return;
-  closeClipEnd = clipEndSheet(clip, {
-    again: () => ctx.watchClip(id),
-    more: () => {
-      endTape();
-      openWatch(ctx);
-    },
-  });
+  closeClipEnd =
+    watchPiece.now()?.clipEndSheet(clip, {
+      again: () => ctx.watchClip(id),
+      more: () => {
+        endTape();
+        openWatch(ctx);
+      },
+    }) ?? null;
 }
 registerSimHold(() => clipEnded);
 
@@ -1594,7 +1623,7 @@ const ctx: AppCtx = {
   // champion and cards go back to the player's own) before that screen opens.
   openFamily: () => {
     endTape();
-    openFamily(ctx);
+    openPiece(familyPiece, (f) => f.openFamily(ctx));
   },
   startReplay: () =>
     afterCastGate(() => {
@@ -1627,10 +1656,12 @@ const ctx: AppCtx = {
       startTape(kept.tape, { id, clip: null }, speed);
     }),
   watchClip: (id) =>
-    afterCastGate(() => {
-      const clip = clipById(id);
-      if (clip) startTape(clip.tape, { id: null, clip: id });
-    }),
+    openPiece(watchPiece, (w) =>
+      afterCastGate(() => {
+        const clip = w.clipById(id);
+        if (clip) startTape(clip.tape, { id: null, clip: id });
+      }),
+    ),
   openWatch: () => {
     endTape();
     openWatch(ctx);
@@ -1718,7 +1749,7 @@ on("matchStart", (m) => {
   familyPlan = null;
 });
 // Family turns (S42): each turn's result goes to the round.
-registerFamily();
+registerFamilyWire();
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);
