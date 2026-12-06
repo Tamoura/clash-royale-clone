@@ -516,9 +516,24 @@ let bandTex: THREE.CanvasTexture | null = null;
  */
 export function zelligeTexture(): THREE.CanvasTexture {
   if (bandTex) return bandTex;
-  const W = 128;
-  const H = 32;
-  const { c, ctx } = canvas(W, H);
+  const { c, ctx } = canvas(ZELLIGE_W, ZELLIGE_H);
+  paintZelligeBand(ctx);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  bandTex = tex;
+  return tex;
+}
+
+const ZELLIGE_W = 128;
+const ZELLIGE_H = 32;
+
+/** Paint the tile band (128 x 32) into `ctx`; exported for the ornament guard. */
+export function paintZelligeBand(ctx: CanvasRenderingContext2D): void {
+  const W = ZELLIGE_W;
+  const H = ZELLIGE_H;
   const hex = (n: number): string => "#" + n.toString(16).padStart(6, "0");
   ctx.fillStyle = hex(0x168f8c);
   ctx.fillRect(0, 0, W, H);
@@ -548,13 +563,6 @@ export function zelligeTexture(): THREE.CanvasTexture {
     ctx.fillRect(-3, -3, 6, 6);
     ctx.restore();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  tex.userData.shared = true;
-  bandTex = tex;
-  return tex;
 }
 
 const crackCache = new Map<number, THREE.CanvasTexture>();
@@ -1372,7 +1380,8 @@ function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: numb
     }
     return;
   }
-  // Four squares in a two-by-two block.
+  // Four squares in a two-by-two block, edge to edge: a gap between them
+  // would show the banner's own colour as a thin cross (no cross is drawn).
   const q = 0.1 * k;
   for (const [dx, dy, color] of [
     [-1, 1, PATTERN_CREAM],
@@ -1380,7 +1389,7 @@ function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: numb
     [-1, -1, GOLD],
     [1, -1, PATTERN_CREAM],
   ] as const) {
-    const g = new THREE.BoxGeometry(q * 0.92, q * 0.92, 0.02);
+    const g = new THREE.BoxGeometry(q, q, 0.02);
     s.add(g, color, cx + (dx * q) / 2, cy + (dy * q) / 2, ez, 0, lit, o);
   }
 }

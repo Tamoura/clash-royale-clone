@@ -221,14 +221,15 @@ function patternArt(id: string, cx: number, cy: number, s: number): string {
         })
         .join("");
     case "quarters":
-      // Four squares, two cream and two gold (Four Banners, S41).
+      // Four squares, two cream and two gold (Four Banners, S41), edge to
+      // edge: a gap between them would show the cloth as a thin cross.
       return [
         [-1, -1, CREAM],
         [1, -1, GOLD],
         [-1, 1, GOLD],
         [1, 1, CREAM],
       ]
-        .map(([dx, dy, fill]) => `<rect fill="${fill}" x="${r(cx + (Number(dx) < 0 ? -4 : 0.3) * s)}" y="${r(cy + (Number(dy) < 0 ? -4 : 0.3) * s)}" width="${r(3.7 * s)}" height="${r(3.7 * s)}"/>`)
+        .map(([dx, dy, fill]) => `<rect fill="${fill}" x="${r(cx + (Number(dx) < 0 ? -4 : 0) * s)}" y="${r(cy + (Number(dy) < 0 ? -4 : 0) * s)}" width="${r(4 * s)}" height="${r(4 * s)}"/>`)
         .join("");
     default:
       // The usual banner: a gold lozenge on a Classic side tower, plain cloth in the Golden Age.

@@ -403,28 +403,32 @@ export function swirlPath(ctx: Pick<CanvasRenderingContext2D, "beginPath" | "mov
 /** Shared "dizzy" texture for stunned units: three yellow swirls with an ink edge. */
 let stunTexture: THREE.CanvasTexture | null = null;
 
+/** Paint the stun sprite's three swirls on a 128 x 48 canvas; exported for the ornament guard. */
+export function paintStunSwirls(ctx: CanvasRenderingContext2D): void {
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const [x, y] of [
+    [24, 28],
+    [64, 22],
+    [104, 28],
+  ] as const) {
+    swirlPath(ctx, x, y, 13);
+    ctx.strokeStyle = "rgba(10,14,22,0.9)";
+    ctx.lineWidth = 7.5;
+    ctx.stroke();
+    swirlPath(ctx, x, y, 13);
+    ctx.strokeStyle = "#ffe14d";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  }
+}
+
 export function makeStunSprite(): THREE.Sprite {
   if (!stunTexture) {
     const c = document.createElement("canvas");
     c.width = 128;
     c.height = 48;
-    const ctx = c.getContext("2d")!;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    for (const [x, y] of [
-      [24, 28],
-      [64, 22],
-      [104, 28],
-    ] as const) {
-      swirlPath(ctx, x, y, 13);
-      ctx.strokeStyle = "rgba(10,14,22,0.9)";
-      ctx.lineWidth = 7.5;
-      ctx.stroke();
-      swirlPath(ctx, x, y, 13);
-      ctx.strokeStyle = "#ffe14d";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-    }
+    paintStunSwirls(c.getContext("2d")!);
     stunTexture = new THREE.CanvasTexture(c);
     stunTexture.userData.shared = true;
   }

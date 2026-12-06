@@ -356,6 +356,24 @@ describe("islamic reskins (ARABIC mode)", () => {
     expect(rig.arm).not.toBeNull(); // fire-pot dropping arm
   });
 
+  it("the fire-kite's sail carries no crossed spars (an upright and a level spar drew a cross)", () => {
+    const rig = buildTroop("balloon");
+    let sail: THREE.Object3D | undefined;
+    rig.group.traverse((o) => {
+      if (o.name === "kite-sail") sail = o;
+    });
+    expect(sail).toBeDefined();
+    // No long thin box (a spar) anywhere on the sail.
+    const spars: string[] = [];
+    sail!.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (!(g instanceof THREE.BoxGeometry)) return;
+      const { width, height } = g.parameters;
+      if (Math.max(width, height) / Math.max(1e-6, Math.min(width, height)) > 6) spars.push(`${o.name} ${width}x${height}`);
+    });
+    expect(spars).toEqual([]);
+  });
+
   it("the fire-kite's sail shows its face to the camera whichever way the kite flies, baked or not", async () => {
     const { CAM_HOME, setViewSide } = await import("./scene/common");
     const { bakeRig } = await import("./rigBake");

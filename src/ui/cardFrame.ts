@@ -91,8 +91,8 @@ function legendaryHalo(ctx: CanvasRenderingContext2D, S: number): void {
   ctx.fill();
 }
 
-/** Legendary finish over the portrait: gold inner rim and gold beads. */
-function legendaryFinish(ctx: CanvasRenderingContext2D, id: CardId, S: number): void {
+/** Legendary finish over the portrait: gold inner rim and gold beads (exported for the ornament guard). */
+export function legendaryFinish(ctx: CanvasRenderingContext2D, id: CardId, S: number): void {
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(1.5, 1.5, S - 3, S - 3, S * 0.12);

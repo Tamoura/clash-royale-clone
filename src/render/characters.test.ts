@@ -103,7 +103,7 @@ describe("Rage and Heal, drawn (the fallback when no 3D picture can be made, S07
       expect(f.colors.has("#e3aa3e")).toBe(true); // the brass horn
       expect(f.colors.has("#4a2e10")).toBe(true); // its bell's throat
       for (const c of POTION) expect(f.colors.has(c), c).toBe(false);
-      // Classic Heal keeps its green plus.
+      // Classic Heal keeps its green ring, with a heart in it (no plus: a plus is a cross).
       const h = fakeCtx();
       m.drawCardArt(h.ctx, "heal", 12, 12, 24);
       expect(h.colors.has("#1d5e38")).toBe(true);
@@ -124,6 +124,6 @@ describe("Rage and Heal, drawn (the fallback when no 3D picture can be made, S07
     expect(h.colors.has("#d4eee6")).toBe(true); // the glass
     expect(h.colors.has("#a77544")).toBe(true); // the cork
     expect(h.colors.has("#3f8a3a")).toBe(true); // herb leaves
-    expect(h.colors.has("#1d5e38")).toBe(false); // no plus in a ring
+    expect(h.colors.has("#1d5e38")).toBe(false); // not the Classic heart in a ring
   });
 });

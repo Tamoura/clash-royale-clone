@@ -2632,9 +2632,12 @@ button.card.locked {
   border-top-color: #caa23f;
 }
 :root[data-edition="arabic"] #hud::before {
-  /* Plain ornaments. Not U+06DE (the Rub el Hizb, a Quran section mark):
-     sacred marks are never decoration (src/ui/ornaments.test.ts). */
-  content: "\2726 \2756 \2726";
+  /* Plain ornaments: a lozenge, a round bead, a lozenge. Not U+06DE (the
+     Rub el Hizb, a Quran section mark): sacred marks are never decoration,
+     and never a star either, four-point sparkles included (it was a
+     four-point star, a diamond with an X and a four-point star;
+     src/ui/ornaments.test.ts). */
+  content: "\25C6 \25CF \25C6";
   color: #f0c85a;
   font-size: 13px; /* art: not text */
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);

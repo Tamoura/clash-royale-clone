@@ -2280,13 +2280,14 @@ export function yawTowardCamera(rig: THREE.Object3D): number {
 
 function buildFireKite(): TroopRig {
   const g = new THREE.Group();
-  // Turquoise silk on gold spars (the edition's colours, never a team hue);
+  // Turquoise silk with a gold boss (the edition's colours, never a team hue;
+  // no crossed spars: an upright spar and a cross spar drew a cross);
   // the team slots are the pair of cloth tails and a plain diamond panel
   // inset on the sail, which faces the camera (TOP-THIRD RULE, cast/rules.ts).
   const PAPER = THEME.turquoise;
   const GOLD = THEME.goldLight, CLOTH = 0xffffff;
 
-  // Diamond canopy: a flattened octahedron with gold spars.
+  // Diamond canopy: a flattened octahedron.
   const canopy = new THREE.Mesh(
     cachedGeo("kite-canopy", () => new THREE.OctahedronGeometry(0.72)),
     toon(PAPER),
@@ -2308,8 +2309,6 @@ function buildFireKite(): TroopRig {
   sail.name = "kite-sail";
   sail.rotation.x = -KITE_TILT;
   sail.add(canopy);
-  sail.add(box(0.06, 1.5, 0.05, GOLD, 0, 0, 0.1)); // vertical spar
-  sail.add(box(1.1, 0.06, 0.05, GOLD, 0, 0, 0.1)); // cross spar
   // The team panel: a smaller plain diamond raised on the sail's face.
   const panel = new THREE.Mesh(cachedGeo("kite-canopy", () => new THREE.OctahedronGeometry(0.72)), toon(0xffffff));
   panel.name = "kite-panel";
@@ -3562,7 +3561,8 @@ function buildCollectorRig(): BuildingRig {
   rim.name = "rim-band";
   g.add(teamPart(rim));
   // The well's glow (the Sparks mint, under the bloom threshold) and the
-  // spark it makes: a four-pointed crystal (the Sparks resource), not a drop.
+  // spark it makes: a lozenge-shaped crystal (the Sparks resource), convex
+  // all round (never a pointed star).
   const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(SPARKS.main, 2));
   brew.name = "sparks-brew";
   brew.position.y = 0.96;

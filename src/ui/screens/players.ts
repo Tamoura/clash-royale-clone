@@ -306,7 +306,7 @@ export const WHO_SCREEN = "who";
  * figure in it (it was a big plus sign, which draws a cross: the owner's
  * rule is that no cross is drawn anywhere).
  */
-function svgNewPlayer(): string {
+export function svgNewPlayer(): string {
   return (
     `<svg class="wp-plus" viewBox="0 0 64 64" aria-hidden="true" focusable="false">` +
     `<circle fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" cx="32" cy="32" r="28"/>` +
