@@ -293,7 +293,9 @@ older replays and engineering; show-me clips.
   reviewer's lines. Test: `teachWords.test.ts` scans every line for a
   pronoun on the verb.
 - GA-5: the child is «أنت المعلّم!» (not «المدرّب», the guided battle's
-  opponent). GA-8: Sit out is «استرح هذا الدور»; End family turns says
+  opponent). GA-8: Sit out is «استرح» (the pair of «انضم», Join; «استرح هذا الدور»
+  squeezed the badge name into single letters at 320 px with the biggest
+  text); End family turns says
   «سيُمحى مجموع العائلة حتى الآن.»
 
 ### No stars, crosses or shrines (GA-1, GA-2, GA-3, GA-4, GA-9)
@@ -448,7 +450,8 @@ older replays and engineering; show-me clips.
   ساعد مَن معك ليضغط البقعة المضيئة!», «ليست بطاقة هذه المرة. أرِ مَن معك
   قوة الملك!», «ويمكن لمن معك أيضًا سحب البطاقة إلى هناك.» Alternative for
   «أرِ مَن معك»: «اعرض على مَن معك».
-- Family turns: «استرح هذا الدور» (Sit out; alternatives «لن ألعب هذا
+- Family turns: «استرح» (Sit out, beside «انضم»; alternatives «استرح هذا
+  الدور» where there is room, «لن ألعب هذا
   الدور», «استراحة هذا الدور»), «سيُمحى مجموع العائلة حتى الآن.»
   (alternative «ستضيع تيجان العائلة حتى الآن.»), «استراحة هذه المرة» (a
   skipped turn's line).

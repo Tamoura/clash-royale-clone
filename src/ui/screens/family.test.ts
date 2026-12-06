@@ -227,7 +227,7 @@ describe("Family turns", () => {
     const { f } = await load({ [PLAYERS_KEY]: JSON.stringify(roster) });
     f.openFamily(ctx());
     const toggle = host.querySelector(".fam-member__toggle")!;
-    expect(toggle.textContent).toBe(uiTr("Sit out", "استرح هذا الدور"));
+    expect(toggle.textContent).toBe(uiTr("Sit out", "استرح"));
     const src = readFileSync(decodeURIComponent(new URL("./family.ts", import.meta.url).pathname), "utf8") as string;
     expect(src).not.toContain("خارج الدور");
     expect(src).not.toContain("سيذهب");

@@ -257,7 +257,7 @@ function memberRow(m: FamilyMember, inRound: boolean, toggle: (on: boolean) => v
     ? button({ variant: "icon", icon: "close", ariaLabel: tr("Remove this guest", "أزل هذا الضيف"), onClick: () => toggle(false) })
     : button({
         variant: inRound ? "secondary" : "cta",
-        label: inRound ? tr("Sit out", "استرح هذا الدور") : tr("Join", "انضم"),
+        label: inRound ? tr("Sit out", "استرح") : tr("Join", "انضم"),
         onClick: () => toggle(!inRound),
       });
   x.classList.add("fam-member__toggle");
