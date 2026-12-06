@@ -293,16 +293,38 @@ export function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): 
   fillSlot("battle-bottom", b);
   // The first-gift pointer: on a short phone the shelf sits under the
   // quests, so bring it into view while the hand points at it.
-  if (shelf && giftGuideShowing()) requestAnimationFrame(() => bringIntoView(shelf));
+  if (shelf && giftGuideShowing()) requestAnimationFrame(() => bringIntoView(shelf, go));
 }
 
-/** Scroll `el`'s own scroller just enough to show all of it. */
-function bringIntoView(el: HTMLElement): void {
+/** A box in page px (a DOMRect's edges). */
+interface Edges {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * How far to scroll a panel (`p`, its box) so all of `r` shows, 8 px to
+ * spare. When `keep` (Battle) stands beside `r` in another column (a
+ * tablet), the panel never scrolls Battle out of full view for it (round
+ * 10: right after the guided battle the first gift's shelf scrolled the
+ * whole panel, and Battle sat half under the arena's name card); the gift
+ * then shows its top under the hand. One column (a phone): as before.
+ */
+export function shelfScrollBy(r: Edges, p: Edges, keep: Edges | null): number {
+  if (r.bottom <= p.bottom) return 0;
+  let by = r.bottom - p.bottom + 8;
+  if (keep && (keep.right <= r.left || keep.left >= r.right)) by = Math.min(by, Math.max(0, keep.top - p.top - 8));
+  return Math.max(0, by);
+}
+
+/** Scroll `el`'s own scroller just enough to show all of it (keeping `keep` in view beside it). */
+function bringIntoView(el: HTMLElement, keep: HTMLElement | null = null): void {
   const box = el.isConnected ? scrollerOf(el) : null;
   if (!box) return;
-  const r = el.getBoundingClientRect();
-  const p = box.getBoundingClientRect();
-  if (r.bottom > p.bottom) box.scrollTop += r.bottom - p.bottom + 8;
+  const by = shelfScrollBy(el.getBoundingClientRect(), box.getBoundingClientRect(), keep?.isConnected ? keep.getBoundingClientRect() : null);
+  if (by > 0) box.scrollTop += by;
 }
 
 /**
