@@ -1,4 +1,46 @@
-# Round 6 rough spots, smoothed (round 8)
+# Rough spots
+
+Round 10 smoothed the rough spots rounds 7 to 9 left (first section); round
+8 smoothed round 6's (further down, unchanged).
+
+## Round 10: rough spots from rounds 7 to 9 (work in progress)
+
+Branch `r10/rough-spots`, from ddbfdfe. Nothing about how a battle plays
+changes: `src/game` and `server` untouched since 81b23b6, SIM_VERSION and
+PROTOCOL_VERSION stay 3.
+
+Done so far (each with a test; browser numbers in "How it was checked"):
+
+- Bring back keeps the last three removed players (newest first) instead of
+  one (`src/meta/players.ts` KEPT_REMOVED; the Grown-ups corner lists each
+  with badge, name and trophies). The key keeps its round 8 shape at the top
+  (the newest), the older two in `older`, so an older tab still finds the
+  newest.
+- The privacy page is kept by the offline worker (`public/sw.js` PAGES) and
+  opens offline from the Grown-ups corner's link; still script-free.
+- A quiet NEW (standing still) on the Adventure, Family turns and Watch
+  again tiles until each screen is first opened (`src/meta/tilesSeen.ts`,
+  device key `cr-clone-tiles-seen`, each player's own, never in a save
+  code). A player who already played the Adventure sees none there.
+- A show-me clip's tip line is body-text size (16 px, 18 px in the Golden
+  Age; it was 12.9 to 13.9 px): `BANNER_DETAIL_SIZE` in `src/ui/banner.ts`.
+- The opponent's name in the battle's top band breaks only between words
+  (at 320 px with the biggest text it was 27 px wide, "Cycl/er…").
+- A Gatekeeper's or puzzle's start card moves to the nearest spot clear of
+  every tower's bar and number and the top band's chips, keeping off the
+  countdown where it can (`src/render3d/startCardSpot.ts`).
+- The replay speed pill goes below the far King's number and bar.
+- The chat bubble is 44 x 44 to the eye; with Crown Pass emotes the faces
+  fill the tray in two rows on phones and wrap into rows of four on a
+  tablet, never over your King's number.
+
+Still to do in this round: the results screen (break card and a
+Gatekeeper's new look in view; the break card with a gift at 320), the
+Golden guided battle's coach card over a glowing spot, the room's step
+labels, the Trophy Trail title at 320, Home's Battle button on a tablet
+after the guided battle, the look-over, pictures and gates.
+
+## Round 6 rough spots, smoothed (round 8)
 
 Five small things children ran into after round 6, plus a look over Home,
 Settings and the battle at the smallest phone and a tablet with round 7 in.
