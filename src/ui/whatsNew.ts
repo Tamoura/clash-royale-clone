@@ -29,6 +29,7 @@
 import type { AppCtx } from "../app/ctx";
 import { onlineAllowed } from "../app/grownUps";
 import { on } from "../app/hooks";
+import { castLoaded } from "../render3d/cast/index";
 import { registerHomeSlot } from "../app/slots";
 import { DECK, type CardId } from "../game/cards";
 import { dateKey } from "../game/daily";
@@ -506,6 +507,41 @@ export const DIZZY_SWIRL_SVG =
   `<path fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
   `</svg>`;
 
+/** How long a picture of the modelled characters waits for them before it shows the simpler figures (ms). */
+export const CAST_PICTURE_WAIT_MS = 2500;
+
+/**
+ * Card pictures that show a modelled character's look (the bow lady's new
+ * look, the renamed cards). Round 10 review: the sheet was drawn before the
+ * modelled characters (the pack) were in, so it showed the simpler backup
+ * figures, the bow lady in her old colours, and kept them. Now, while the
+ * pack is still coming, the picture waits for it (up to
+ * CAST_PICTURE_WAIT_MS, then the simpler figure shows), and is drawn again
+ * the moment it lands (castArrived) while the sheet is still up. A sheet
+ * closed meanwhile is left alone.
+ */
+function castPictures(box: HTMLElement, draw: () => HTMLElement[]): void {
+  const show = (): void => box.replaceChildren(...draw());
+  if (castLoaded()) {
+    show();
+    return;
+  }
+  let shown = false;
+  const timer = setTimeout(() => {
+    if (shown || !box.isConnected) return;
+    shown = true;
+    show();
+  }, CAST_PICTURE_WAIT_MS);
+  const off = on("castArrived", () => {
+    off();
+    clearTimeout(timer);
+    // Only while the sheet is up (it is on the page from right after it is built).
+    if (!box.isConnected) return;
+    shown = true;
+    show();
+  });
+}
+
 function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement, tr: (en: string, ar: string) => string): HTMLElement {
   const box = document.createElement("span");
   box.className = `wn-pic wn-pic--${pic}`;
@@ -534,7 +570,7 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     box.appendChild(portrait("tombstone", 80));
   } else if (pic === "names") {
     // The two renamed cards, side by side, as their cards show them.
-    for (const id of ["musketeer", "mega-knight"] as CardId[]) box.appendChild(portrait(id, 30));
+    castPictures(box, () => (["musketeer", "mega-knight"] as CardId[]).map((id) => portrait(id, 30)));
   } else if (pic === "effects") {
     // A heal's heart beside a stunned troop's swirl, as a battle shows them.
     box.innerHTML = `<i class="wn-big">${icon("heart")}</i><i class="wn-big">${DIZZY_SWIRL_SVG}</i>`;
@@ -543,7 +579,7 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i>`;
   } else if (pic === "bowlook") {
     // The bow lady's own card picture, in her new look.
-    box.appendChild(portrait("princess", 30));
+    castPictures(box, () => [portrait("princess", 30)]);
   } else if (pic === "courts") {
     // The first three Golden Age courts in their new colours, each with your team's circle.
     for (const id of COURT_PICS) {

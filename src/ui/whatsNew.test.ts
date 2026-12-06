@@ -9,6 +9,9 @@ import { WORDS_PER_LINE, longestSentence } from "./wordCount";
 
 vi.mock("./cardFrame", () => ({ makeCardCanvas: () => document.createElement("canvas") }));
 vi.mock("../render3d/cardportraits", () => ({ cardPortrait: () => null }));
+// Whether the modelled characters (the pack) are in: yes, unless a test says not yet.
+const cast = vi.hoisted(() => ({ loaded: true }));
+vi.mock("../render3d/cast/index", async (orig) => ({ ...(await orig<typeof import("../render3d/cast/index")>()), castLoaded: () => cast.loaded }));
 
 function memStorage(init: Record<string, string> = {}): Storage & { data: Record<string, string> } {
   const data: Record<string, string> = { ...init };
@@ -346,6 +349,66 @@ describe("What's new", () => {
       expect(fx).not.toMatch(/<img|<text|href=/);
       (s.querySelector(".wn-done") as FakeElement).click();
       expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-10");
+    }
+  });
+
+  // Round 10 review: the sheet was drawn before the modelled characters were
+  // in, so the bow lady's "new look" tile showed her old look (and the new
+  // names their simpler figures), and kept it.
+  it("round 10's character pictures wait for the modelled characters, and are drawn again the moment they land", async () => {
+    cast.loaded = false;
+    try {
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic", "cr-clone-news-seen": "2026-12-round-9" });
+      const hooks = await import("../app/hooks");
+      visit();
+      const s = sheet()!;
+      const bow = s.querySelector(".wn-pic--bowlook") as FakeElement;
+      const names = s.querySelector(".wn-pic--names") as FakeElement;
+      // Still coming: the box keeps its place, empty, for a moment.
+      expect(bow.children.length).toBe(0);
+      expect(names.children.length).toBe(0);
+      hooks.emit("castArrived", {});
+      expect(bow.children.length).toBe(1);
+      expect(names.children.length).toBe(2);
+      // Not drawn twice for the same arrival.
+      const first = bow.children[0];
+      vi.advanceTimersByTime(wn.CAST_PICTURE_WAIT_MS + 10);
+      expect(bow.children[0]).toBe(first);
+    } finally {
+      cast.loaded = true;
+    }
+  });
+
+  it("round 10's character pictures: the pack slow, the simpler figure shows after a moment, then the modelled one when it lands; a closed sheet is left alone", async () => {
+    cast.loaded = false;
+    try {
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic", "cr-clone-news-seen": "2026-12-round-9" });
+      const hooks = await import("../app/hooks");
+      visit();
+      const bow = sheet()!.querySelector(".wn-pic--bowlook") as FakeElement;
+      vi.advanceTimersByTime(wn.CAST_PICTURE_WAIT_MS - 100);
+      expect(bow.children.length).toBe(0);
+      vi.advanceTimersByTime(200);
+      expect(bow.children.length).toBe(1);
+      const simpler = bow.children[0];
+      hooks.emit("castArrived", {});
+      expect(bow.children.length).toBe(1);
+      expect(bow.children[0]).not.toBe(simpler);
+
+      // Closed before the pack lands: nothing is drawn into it after.
+      const again = await boot({ ...PLAYED, "cr-clone-arena-theme": "arabic", "cr-clone-news-seen": "2026-12-round-9" });
+      const hooks2 = await import("../app/hooks");
+      again.visit();
+      const s2 = sheet()!;
+      const bow2 = s2.querySelector(".wn-pic--bowlook") as FakeElement;
+      (s2.querySelector(".wn-done") as FakeElement).click();
+      expect(sheet()).toBeNull();
+      vi.advanceTimersByTime(again.wn.CAST_PICTURE_WAIT_MS + 10);
+      expect(bow2.children.length).toBe(0);
+      hooks2.emit("castArrived", {});
+      expect(bow2.children.length).toBe(0);
+    } finally {
+      cast.loaded = true;
     }
   });
 

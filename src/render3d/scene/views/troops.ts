@@ -23,6 +23,7 @@ import { ARABIC } from "../../theme";
 import { registerTroopCaster } from "../post";
 import { castActiveForBattle, hasKitTroop, kitTroopCards, loadKitTroops, makeKitGhost, makeKitTroop, setCastPalette } from "../../cast/index";
 import { invalidatePortrait } from "../../cardportraits";
+import { emit } from "../../../app/hooks";
 import {
   ARABIC_DIGIT_FACE,
   BAR_TILT,
@@ -35,11 +36,15 @@ import {
 /**
  * Start loading the modelled cast (both editions; the loader code and the
  * pack stay out of the main bundle). Card art drawn before it arrived is
- * redrawn on next use. Kept under its old name: the scene calls it at boot.
+ * redrawn on next use, and the hook castArrived tells a picture still on
+ * screen. Kept under its old name: the scene calls it at boot.
  */
 export function loadGlbModels(): void {
   void loadKitTroops().then((ok) => {
-    if (ok) for (const id of kitTroopCards()) invalidatePortrait(id as CardId);
+    if (!ok) return;
+    for (const id of kitTroopCards()) invalidatePortrait(id as CardId);
+    // A picture still on screen (What's new's new names and new look) is drawn again.
+    emit("castArrived", {});
   });
 }
 
