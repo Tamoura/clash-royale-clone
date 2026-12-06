@@ -27,12 +27,25 @@ import { PuzzleRun } from "./puzzleRun";
 /**
  * Which version of a battle: the battle as it is, the harder version (once
  * it is won), or a gentler try (after two tries that missed: the computer
- * plays a step softer and sends no extra troops; a puzzle shows its hint).
+ * plays a step softer and sends no extra troops; a puzzle shows its hint
+ * and relaxes, PUZZLE_GENTLE). Two more misses make it gentler again (a
+ * second step, down to the Warm-up computer at the lowest).
  */
 export type TrailVariant = "normal" | "hard" | "gentle";
 
-/** How much softer a gentler try's computer plays (one tier is 1). */
+/** How much softer a gentler try's computer plays, per step (one tier is 1). */
 export const GENTLE_STEP = 0.6;
+/** The most steps a gentler try takes (after two misses, then two more). */
+export const GENTLE_STEPS_MAX = 2;
+
+/**
+ * A puzzle's gentler try is gentler too, not only hinted: any card of its
+ * deck may be played, two more cards in all, your towers need not all
+ * stand, and a King tower that starts weak starts weaker still (at most
+ * this many hit points). Its own marching troops still come: they are the
+ * puzzle.
+ */
+export const PUZZLE_GENTLE = { extraPlays: 2, kingHp: 1000 } as const;
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -91,21 +104,39 @@ export interface TrailSetup {
   rules: GoalRules | undefined;
 }
 
-/** The computer's level for a version (null for a puzzle). */
-export function foeLevel(b: TrailBattle, variant: TrailVariant): number | null {
+/**
+ * The computer's level for a version (null for a puzzle). A gentler try
+ * takes `steps` steps off (1, or 2 after two more misses), never below
+ * the Warm-up computer.
+ */
+export function foeLevel(b: TrailBattle, variant: TrailVariant, steps = 1): number | null {
   if (!b.foe) return null;
   if (variant === "hard") return b.hard.level ?? b.foe.level;
-  if (variant === "gentle") return Math.max(0, b.foe.level - GENTLE_STEP);
+  if (variant === "gentle") return Math.max(0, b.foe.level - GENTLE_STEP * Math.max(1, Math.min(GENTLE_STEPS_MAX, steps)));
   return b.foe.level;
 }
 
-export function trailSetup(b: TrailBattle, variant: TrailVariant, me: TrailPlayer): TrailSetup {
-  const level = foeLevel(b, variant);
-  const kingHp = variant === "hard" && b.hard.enemyKingHp !== undefined ? b.hard.enemyKingHp : (b.enemyKingHp ?? null);
+/** A puzzle's rules on its gentler try: any of its cards, two more of them, and no tower that must stand. */
+export function gentlerRules(rules: GoalRules | undefined): GoalRules | undefined {
+  if (!rules) return rules;
+  const out: GoalRules = { ...rules };
+  if (out.maxPlays !== undefined) out.maxPlays += PUZZLE_GENTLE.extraPlays;
+  delete out.onlyCards;
+  delete out.keepTowers;
+  return out;
+}
+
+export function trailSetup(b: TrailBattle, variant: TrailVariant, me: TrailPlayer, gentleSteps = 1): TrailSetup {
+  const level = foeLevel(b, variant, gentleSteps);
+  let kingHp = variant === "hard" && b.hard.enemyKingHp !== undefined ? b.hard.enemyKingHp : (b.enemyKingHp ?? null);
   if (b.puzzle) {
     const p = b.puzzle;
     const base = p.goal.rules;
-    const rules = variant === "hard" && b.hard.rules ? { ...(base ?? {}), ...b.hard.rules } : base;
+    let rules = variant === "hard" && b.hard.rules ? { ...(base ?? {}), ...b.hard.rules } : base;
+    if (variant === "gentle") {
+      rules = gentlerRules(rules);
+      if (kingHp !== null) kingHp = Math.min(kingHp, PUZZLE_GENTLE.kingHp);
+    }
     return {
       battle: b,
       variant,

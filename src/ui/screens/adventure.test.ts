@@ -6,6 +6,8 @@
  * what the end of a battle says and pays (any win opens the next battle;
  * gold the first time; a Gatekeeper's look; a miss costs nothing).
  */
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppCtx } from "../../app/ctx";
 import type { MatchEndPayload } from "../../app/hooks";
@@ -78,7 +80,7 @@ describe("the trail screen", () => {
       expect(doc.querySelectorAll(".adv-stop.is-won")).toHaveLength(0);
       const first = stop("adv-first-steps");
       const gold = t.i18n.fmtNum(30);
-      expect(labels(first)).toEqual([ed === "arabic" ? `العب (+${gold} ذهب)` : `Play · +${gold} gold`]);
+      expect(labels(first)).toEqual([ed === "arabic" ? `العب · +${gold}\u00a0ذهب` : `Play · +${gold}\u00a0gold`]);
       // A locked battle shows its name, but no line and no button.
       expect(stop("adv-little-ones").querySelector(".adv-stop-line")).toBeNull();
       expect(stop("adv-little-ones").querySelectorAll("button")).toHaveLength(0);
@@ -325,5 +327,93 @@ describe("the start card", () => {
     expect(normal.start.hint).toBeNull();
     expect(t.wire.trailPuzzleClock(mk("gentle"))!.start.hint).toBe(b.puzzle!.hint[0]);
     expect(t.wire.trailPuzzleClock(new t.run.TrailRun(t.run.trailSetup(t.content.TRAIL[0], "normal", { deck: t.content.TYPICAL_DECKS[0], ...t.run.STARTER_LOADOUT })))).toBeNull();
+  });
+});
+
+describe("a flyer battle and a deck that cannot reach flyers (review: a ground deck made it a wall)", () => {
+  const GROUND = ["knight", "giant", "mini-pekka", "valkyrie", "hog-rider", "prince", "fireball", "skeletons"] as const;
+
+  it("the trail knows its flyer battles, and the typical decks never get the tip", async () => {
+    const t = await load("normal");
+    const flyers = t.content.TRAIL.filter((b) => t.content.flyerBattle(b)).map((b) => b.id);
+    expect(flyers).toEqual(expect.arrayContaining(["adv-sky-show", "adv-gate-5"]));
+    expect(t.content.airHitters([...GROUND])).toBe(0);
+    for (const b of t.content.TRAIL) {
+      expect(t.content.needsAirHitters(b, t.content.TYPICAL_DECKS[b.chapter]), b.id).toBe(false);
+      expect(t.content.needsAirHitters(b, [...GROUND]), b.id).toBe(flyers.includes(b.id));
+    }
+  });
+
+  it("before the battle: the open row says so, with Change deck, which comes back to the trail", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      const t = await load(edition, { "cr-clone-adventure": JSON.stringify({ won: t0Won(), hard: [], marks: {}, misses: {} }) });
+      const openDeckPicker = vi.fn();
+      const openAdventure = vi.fn();
+      const ctx = { ...t.ctx, meta: { playerDeck: [...GROUND] }, openDeckPicker, openAdventure } as unknown as AppCtx;
+      t.screen.openAdventure(ctx, vi.fn());
+      const row = stop("adv-sky-show");
+      expect(row.classList.contains("is-open")).toBe(true);
+      const tip = row.querySelector(".adv-flyer-tip") as FakeElement;
+      expect(tip.textContent).toContain(t.i18n.tr(...t.words.FLYER_WORDS.tip));
+      (tip.querySelector("button") as FakeElement).click();
+      const [opts] = openDeckPicker.mock.calls[0] as [{ mode: string; back: () => void }];
+      expect(opts.mode).toBe("deck");
+      opts.back();
+      expect(openAdventure).toHaveBeenCalledTimes(1);
+      // With cards that hit flyers, no tip.
+      const ok = { ...ctx, meta: { playerDeck: [...t.content.TYPICAL_DECKS[2]] } } as unknown as AppCtx;
+      t.screen.openAdventure(ok, vi.fn());
+      expect(stop("adv-sky-show").querySelector(".adv-flyer-tip")).toBeNull();
+    }
+  });
+
+  it("after a miss: the card says why and offers Change deck, even before the gentler try", async () => {
+    const t = await load("arabic");
+    const b = t.content.trailBattle("adv-sky-show")!;
+    const run = new t.run.TrailRun(t.run.trailSetup(b, "normal", { deck: [...GROUND], ...t.run.STARTER_LOADOUT }));
+    t.play.setCurrentTrail(run);
+    run.battle.result = { winner: "enemy", playerCrowns: 0, enemyCrowns: 1 };
+    const r = t.play.settleTrail(run.battle, vi.fn())!;
+    expect(r.gentle).toBe(false);
+    const changeDeck = vi.fn();
+    const card = t.wire.trailResultCard(r, vi.fn(), { deck: () => [...GROUND], changeDeck }) as unknown as FakeElement;
+    expect(card.textContent).toContain("جنودهم يطيرون! أضِف بطاقات تصيب الطائرين.");
+    (card.querySelector(".adv-flyer-change") as FakeElement).click();
+    expect(changeDeck).toHaveBeenCalledTimes(1);
+    // A deck with flyer hitters: nothing to say yet.
+    expect(t.wire.trailResultCard(r, vi.fn(), { deck: () => t.content.TYPICAL_DECKS[2], changeDeck })).toBeNull();
+  });
+});
+
+/** Every battle before the Sky Show, won. */
+function t0Won(): string[] {
+  return ["adv-first-steps", "adv-little-ones", "adv-help-coming", "adv-gate-1", "adv-triple", "adv-cannon-towers", "adv-mirror", "adv-gate-2"];
+}
+
+describe("the trail's small fixes", () => {
+  it("the Play button keeps its number with its word (a no-break space), the same layout in both languages", async () => {
+    const t = await load("arabic");
+    const [en, ar] = t.words.playWithGold(35);
+    expect(en).toBe(`Play · +${t.i18n.fmtNum(35)}\u00a0gold`);
+    expect(ar).toBe(`العب · +${t.i18n.fmtNum(35)}\u00a0ذهب`);
+    expect(ar).not.toMatch(/[()]/);
+    const challenges = readFileSync(decodeURIComponent(new URL("./challenges.ts", import.meta.url).pathname), "utf8") as string;
+    expect(challenges).not.toContain("ذهب)");
+  });
+
+  it("a locked stop never goes see-through: the path's line must not cross a Gatekeeper's face", () => {
+    const css = (readFileSync(decodeURIComponent(new URL("../styles/adventure.css", import.meta.url).pathname), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    const locked = css.match(/\.adv-stop\.is-locked \{([^}]*)\}/)?.[1] ?? "";
+    expect(locked).not.toMatch(/opacity/);
+    expect(css).toMatch(/\.adv-stop\.is-locked > \.adv-stop-body \{[^}]*opacity/);
+    // The path runs behind the stops, and the node is solid.
+    expect(css).toMatch(/\.adv-node \{[^}]*z-index: 1;[^}]*background:/);
+  });
+
+  it("the trail's words are plain for young readers (no idioms)", async () => {
+    const t = await load("normal");
+    const all = t.content.TRAIL.flatMap((b) => [b.blurb[0], b.name[0]]).join(" ");
+    expect(all).not.toMatch(/Keep your head/);
+    expect(t.content.trailBattle("adv-last-march")!.blurb[0]).toBe("Every lane gets busy. Stay calm!");
   });
 });

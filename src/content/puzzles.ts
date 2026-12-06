@@ -68,7 +68,8 @@ export const PUZZLES: readonly Puzzle[] = [
   },
   {
     id: "atk-four-cards",
-    stars: 1,
+    // Two: a near-random child wins it about one try in three (puzzles.test.ts).
+    stars: 2,
     name: ["Four Cards", "أربع بطاقات"],
     blurb: ["Each card once. You choose the order!", "كل بطاقة مرة واحدة. أنت تختار الترتيب!"],
     goal: { aim: { kind: "tower", lane: "right" }, rules: { onlyCards: ["giant", "musketeer", "archers", "knight"], maxPlays: 4 } },
@@ -76,7 +77,7 @@ export const PUZZLES: readonly Puzzle[] = [
     waves: [{ at: 12, cardId: "knight", x: R, y: 9 }],
     clock: false,
     hint: ["Giant first, at the right bridge. Then the rest behind.", "فيل الحرب أولًا عند الجسر الأيمن. ثم البقية خلفه."],
-    goldReward: 30,
+    goldReward: 40,
   },
   {
     id: "atk-tired-king",
@@ -127,7 +128,8 @@ export const PUZZLES: readonly Puzzle[] = [
   },
   {
     id: "atk-both-towers",
-    stars: 2,
+    // One: a child who just plays cards wins it nearly every time.
+    stars: 1,
     name: ["Both Towers", "البرجان"],
     blurb: ["Two lanes, two towers. Go for both!", "مساران وبرجان. اهجم على الاثنين!"],
     goal: { aim: { kind: "crowns", count: 2 } },
@@ -136,9 +138,9 @@ export const PUZZLES: readonly Puzzle[] = [
       { at: 10, cardId: "knight", x: L, y: 9 },
       { at: 10, cardId: "knight", x: R, y: 9 },
     ],
-    clock: true,
+    clock: false,
     hint: ["Giant on the left, Boar Rider on the right.", "فيل الحرب يسارًا، وراكب الجمل يمينًا."],
-    goldReward: 40,
+    goldReward: 30,
   },
   {
     id: "atk-six-cards",
@@ -158,14 +160,16 @@ export const PUZZLES: readonly Puzzle[] = [
     stars: 3,
     name: ["Defend, Then Strike", "دافع ثم اهجم"],
     blurb: ["Stop their push, then take the right.", "أوقف هجومهم، ثم أسقط البرج الأيمن."],
-    goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true } },
+    // Six cards: enough to stop them and take the right tower, too few to
+    // push the left all the way to the King (a King counts as every tower).
+    goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true, maxPlays: 6 } },
     deck: ["mini-pekka", "musketeer", "knight", "giant", "archers", "fireball", "hog-rider", "valkyrie"],
     waves: [
       { at: 1, cardId: "giant", x: L, y: 14 },
       { at: 2, cardId: "musketeer", x: L, y: 14 },
       { at: 12, cardId: "knight", x: R, y: 9 },
     ],
-    clock: true,
+    clock: false,
     hint: ["Little Steel Guard stops their Giant. Then attack right.", "المبارز يوقف فيل الحرب. ثم اهجم يمينًا."],
     goldReward: 50,
   },

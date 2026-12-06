@@ -10,6 +10,7 @@
  */
 import { registerResultExtra } from "../app/slots";
 import { TWIST_ICON, gatekeeperById, type TrailBattle } from "../content/adventure";
+import type { CardId } from "../game/cards";
 import { trailFor, trailResult, type TrailResult } from "../match/adventurePlay";
 import type { TrailRun, TrailVariant } from "../match/adventureRun";
 import { PUZZLE_END_AT } from "../match/puzzleRun";
@@ -33,7 +34,7 @@ import { button } from "./components";
 import { aimIcon, aimShort, aimText, missText, rulesShort, rulesText, solvedText } from "./goalWords";
 import { tr } from "./i18n";
 import { icon } from "./icons";
-import { markWords } from "./screens/adventure";
+import { flyerTip, markWords } from "./screens/adventure";
 import "./styles/adventure.css";
 
 /**
@@ -99,13 +100,26 @@ function line(tag: "b" | "span" | "p", text: string): HTMLElement {
   return e;
 }
 
+/** The child's deck and a way to change it, for a flyer battle's tip (content/adventure.ts needsAirHitters). */
+export interface TrailDeckOpts {
+  deck: () => readonly CardId[];
+  changeDeck: () => void;
+}
+
 /** The results card for a settled trail battle (null when there is nothing to say). */
-export function trailResultCard(r: TrailResult, startGentle: (b: TrailBattle, v: TrailVariant) => void): HTMLElement | null {
+export function trailResultCard(
+  r: TrailResult,
+  startGentle: (b: TrailBattle, v: TrailVariant) => void,
+  deckOpts?: TrailDeckOpts,
+): HTMLElement | null {
   const card = document.createElement("div");
   card.className = "adv-result";
   card.setAttribute("role", "note");
   if (!r.won) {
-    if (!r.gentle) return null;
+    // A flyer battle missed with a deck that cannot reach them: say why, and how to change it.
+    const tip = deckOpts ? flyerTip(r.battle, deckOpts.deck(), deckOpts.changeDeck) : null;
+    if (tip) card.appendChild(tip);
+    if (!r.gentle) return tip ? card : null;
     card.append(line("b", tr(...RESULT_WORDS.gentleAsk)), line("span", tr(...RESULT_WORDS.gentleWhy)));
     const b = button({
       variant: "secondary",
@@ -155,10 +169,10 @@ export function trailResultCard(r: TrailResult, startGentle: (b: TrailBattle, v:
 }
 
 /** Put the trail's card on the results screen. Call once (main.ts). */
-export function registerAdventureResults(startGentle: (b: TrailBattle, v: TrailVariant) => void): () => void {
+export function registerAdventureResults(startGentle: (b: TrailBattle, v: TrailVariant) => void, deckOpts?: TrailDeckOpts): () => void {
   return registerResultExtra((end) => {
     if (end.replay || end.online || end.kind !== "adventure") return null;
     const r = trailResult(end.battle);
-    return r ? trailResultCard(r, startGentle) : null;
+    return r ? trailResultCard(r, startGentle, deckOpts) : null;
   }, { battle: true });
 }

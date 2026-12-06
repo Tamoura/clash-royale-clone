@@ -11,6 +11,7 @@ import type { AppCtx } from "../../app/ctx";
 import { CHALLENGES, TRIAL_CHALLENGES, challengeStars, sortedByStars, type Challenge } from "../../game/challenges";
 import { puzzlesByStars, type Puzzle } from "../../content/puzzles";
 import { puzzlesSolved } from "../../meta/puzzleProgress";
+import { playWithGold } from "../adventureWords";
 import { aimIcon, aimText } from "../goalWords";
 import { challengesDone } from "../../match/rewards";
 import { challengeBlurbIn, challengeNameIn } from "../../render/challengeText";
@@ -127,7 +128,7 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   const play = button({
     variant: cleared ? "secondary" : "cta",
     icon: "play",
-    label: cleared ? tr("Replay", "أعد اللعب") : tr(`Play · +${fmtNum(ch.goldReward)} gold`, `العب (+${fmtNum(ch.goldReward)} ذهب)`),
+    label: cleared ? tr("Replay", "أعد اللعب") : tr(...playWithGold(ch.goldReward)),
     ariaLabel: cleared
       ? tr(`Replay challenge ${nameEn}`, `أعد تحدي ${nameAr}`)
       : tr(`Play challenge ${nameEn} for ${fmtNum(ch.goldReward)} gold`, `العب تحدي ${nameAr} مقابل ${fmtNum(ch.goldReward)} ذهب`),
@@ -183,7 +184,7 @@ function puzzleRow(ctx: AppCtx, p: Puzzle, solved: boolean): HTMLElement {
   const play = button({
     variant: solved ? "secondary" : "cta",
     icon: "play",
-    label: solved ? tr("Replay", "أعد اللعب") : tr(`Play · +${fmtNum(p.goldReward)} gold`, `العب (+${fmtNum(p.goldReward)} ذهب)`),
+    label: solved ? tr("Replay", "أعد اللعب") : tr(...playWithGold(p.goldReward)),
     ariaLabel: solved
       ? tr(`Replay puzzle ${p.name[0]}`, `أعد لغز ${p.name[1]}`)
       : tr(`Play puzzle ${p.name[0]} for ${fmtNum(p.goldReward)} gold`, `العب لغز ${p.name[1]} مقابل ${fmtNum(p.goldReward)} ذهب`),

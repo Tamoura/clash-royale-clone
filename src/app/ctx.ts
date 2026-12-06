@@ -46,6 +46,8 @@ export interface DeckPickerOpts {
    * ghosts in their spots.
    */
   load?: CardId[];
+  /** Where Back and Save go (Home when not given): the Adventure Trail's Change deck comes back to the trail. */
+  back?: () => void;
 }
 
 /** The online lobby is Play a friend only: no Quick match, no strangers. */

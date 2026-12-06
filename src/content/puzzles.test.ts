@@ -14,7 +14,7 @@ import { CARDS, getCard, type CardId } from "../game/cards";
 import { HAND_SIZE } from "../game/hand";
 import { cardNameIn } from "../render/cardNames";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
-import { naive, playPuzzle, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
+import { naive, playPuzzle, randomChild, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
 import { PUZZLES, puzzleById, puzzlesByStars, type Puzzle } from "./puzzles";
 
 const L = 3.5;
@@ -240,10 +240,42 @@ describe("playing the puzzles", () => {
         }
         const wins = results.filter(Boolean).length;
         if (p.stars === 1) expect(wins, `${p.id}: ${wins}/${results.length}`).toBeGreaterThanOrEqual(Math.ceil((results.length * 2) / 3));
-        else expect(wins, `${p.id}: ${wins}/${results.length}`).toBeLessThan(results.length);
+        else {
+          // Some naive play misses, or a near-random child mostly does (Four Cards: the right order matters).
+          let random = 0;
+          for (let s = 0; s < 10; s++) if (runPuzzle(p, randomChild(s)).status.state === "won") random++;
+          expect(wins < results.length || random < 5, `${p.id}: naive ${wins}/${results.length}, random ${random}/10`).toBe(true);
+        }
       });
     });
   }
+
+  it("a lane puzzle that needs a plan is solved in its own lane: pushing the other lane to the King never counts", () => {
+    for (const p of PUZZLES) {
+      const aim = p.goal.aim;
+      if (p.stars === 1 || aim.kind !== "tower" || aim.lane === "any") continue;
+      const other = aim.lane === "left" ? "right" : "left";
+      for (const style of ["hand", "cheap", "big"] as const) {
+        expect(runPuzzle(p, naive(style, other)).status.state, `${p.id}: ${style} down the ${other}`).toBe("lost");
+      }
+    }
+  });
+
+  it("the stars are honest for a near-random child who keeps to the card rule (20 seeds)", () => {
+    const rates = PUZZLES.map((p) => {
+      let wins = 0;
+      for (let s = 0; s < 20; s++) if (runPuzzle(p, randomChild(s)).status.state === "won") wins++;
+      return { p, rate: wins / 20 };
+    });
+    for (const { p, rate } of rates) {
+      const line = `${p.id} (${p.stars}): ${Math.round(rate * 100)}%`;
+      // One star: a child who just plays cards wins most tries.
+      if (p.stars === 1) expect(rate, line).toBeGreaterThanOrEqual(0.6);
+      // Two or three: playing anything rarely does it.
+      else expect(rate, line).toBeLessThan(0.5);
+      if (p.stars === 3) expect(rate, line).toBeLessThanOrEqual(0.25);
+    }
+  }, 120_000);
 
   it("the scripted player is the game's own run: a won puzzle ended the battle for the player", () => {
     const p = PUZZLES[0];

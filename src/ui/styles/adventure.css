@@ -46,7 +46,11 @@
 }
 .adv-stop.is-open { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 .adv-stop.is-won { border-color: color-mix(in srgb, var(--success) 55%, transparent); }
-.adv-stop.is-locked { opacity: 0.72; }
+/* A locked stop dims its words and its picture, never the whole stop: the
+   path's dotted line runs behind the stops, and a see-through stop let it
+   show across a locked Gatekeeper's face. The picture stays solid. */
+.adv-stop.is-locked > .adv-stop-body { opacity: 0.72; }
+.adv-stop.is-locked > .adv-node .ui-icon { opacity: 0.72; }
 .adv-node {
   position: relative;
   z-index: 1;
@@ -140,3 +144,19 @@
   border-radius: 10px;
   box-shadow: 0 0 0 2px #1a1030;
 }
+
+/* A flyer battle and a deck that cannot reach them (content/adventure.ts
+   needsAirHitters): the tip and Change deck, on the trail and after a miss. */
+.adv-flyer-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.adv-flyer-tip > .ui-icon { flex: none; width: 22px; height: 22px; }
+.adv-flyer-tip > span { flex: 1 1 10em; min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; }
+.adv-flyer-tip .adv-flyer-change { flex: 1 1 100%; }

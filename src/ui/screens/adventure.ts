@@ -17,6 +17,7 @@ import {
   TRAIL_PARTS,
   TWIST_ICON,
   gatekeeperById,
+  needsAirHitters,
   trailPart,
   type Gatekeeper,
   type MarkId,
@@ -24,12 +25,14 @@ import {
 } from "../../content/adventure";
 import { possibleMarks } from "../../match/adventurePlay";
 import type { TrailVariant } from "../../match/adventureRun";
+import type { CardId } from "../../game/cards";
 import { gentleOffered, isOpen, loadAdventure, nextBattle, type AdventureProgress } from "../../meta/adventureProgress";
 import { ARABIC } from "../../render3d/theme";
 import { gatekeeperPortrait, markArt } from "../adventureArt";
 import {
   ADVENTURE_INTRO,
   ADVENTURE_TITLE,
+  FLYER_WORDS,
   GENTLER,
   HARDER,
   LOCKED,
@@ -45,7 +48,7 @@ import {
   type Pair,
 } from "../adventureWords";
 import { button } from "../components";
-import { fmtNum } from "../i18n";
+import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
 import { mountSubscreen, sfx } from "./frame";
 import "../styles/adventure.css";
@@ -57,6 +60,26 @@ export function markWords(b: TrailBattle, id: MarkId): Pair {
     if (g && g.kind === "cards") return cardsMarkWords(g.max);
   }
   return MARK_WORDS[id];
+}
+
+/**
+ * "They fly! Bring cards that hit flyers." with a Change deck button, when
+ * this battle's computer brings flyers and the deck has too few cards that
+ * hit them (null otherwise).
+ */
+export function flyerTip(b: TrailBattle, deck: readonly CardId[], changeDeck: () => void): HTMLElement | null {
+  if (!needsAirHitters(b, deck)) return null;
+  const tip = document.createElement("div");
+  tip.className = "adv-flyer-tip";
+  tip.insertAdjacentHTML("beforeend", icon("wing"));
+  const words = document.createElement("span");
+  words.dir = "auto";
+  words.textContent = tr(...FLYER_WORDS.tip);
+  tip.appendChild(words);
+  const change = button({ variant: "secondary", icon: "cards", label: tr(...FLYER_WORDS.change), onClick: changeDeck });
+  change.classList.add("adv-flyer-change");
+  tip.appendChild(change);
+  return tip;
 }
 
 /** The row of a battle's banner marks: earned ones in colour, the rest as outlines. */
@@ -125,6 +148,12 @@ function stopRow(ctx: AppCtx, b: TrailBattle, p: AdventureProgress, start: (b: T
     line.className = "adv-stop-line";
     line.textContent = tr(...b.blurb);
     body.appendChild(line);
+  }
+  // A flyer battle and a deck that cannot reach them: say so before the battle, with Change deck.
+  const deck = ctx.meta?.playerDeck;
+  if (state === "open" && deck) {
+    const tip = flyerTip(b, deck, () => ctx.openDeckPicker({ mode: "deck", back: () => ctx.openAdventure() }));
+    if (tip) body.appendChild(tip);
   }
   const actions = document.createElement("div");
   actions.className = "adv-stop-actions";

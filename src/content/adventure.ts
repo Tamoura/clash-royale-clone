@@ -30,7 +30,7 @@
  * never change one.
  */
 import type { AbilityId } from "../game/abilities";
-import type { CardId } from "../game/cards";
+import { CARDS, type CardId } from "../game/cards";
 import type { ChallengeWave } from "../game/challenges";
 import type { TowerTroopId } from "../game/towers";
 import type { Goal, GoalRules } from "../meta/goals";
@@ -353,7 +353,8 @@ export const TRAIL: readonly TrailBattle[] = [
       name: ["Guard, Then Strike", "احرس ثم اهجم"],
       blurb: ["Stop them, then knock down a tower.", "أوقفهم، ثم أسقط برجًا."],
       puzzle: {
-        goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true } },
+        // Six cards: a full left push to their King does not fit (a King counts as every tower).
+        goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true, maxPlays: 6 } },
         deck: ["mini-pekka", "knight", "archers", "giant", "musketeer", "fireball", "arrows", "valkyrie"],
         hint: ["Stop them on the left. Then push right.", "أوقفهم يسارًا. ثم اهجم يمينًا."],
       },
@@ -362,8 +363,8 @@ export const TRAIL: readonly TrailBattle[] = [
         { at: 4, cardId: "archers", x: L, y: 12.5 },
         { at: 20, cardId: "knight", x: R, y: 9 },
       ],
-      extras: [{ kind: "cards", max: 6 }],
-      hard: { rules: { maxPlays: 6 } },
+      extras: [{ kind: "cards", max: 5 }],
+      hard: { rules: { maxPlays: 5 } },
     },
     {
       id: "adv-mirror",
@@ -607,7 +608,7 @@ export const TRAIL: readonly TrailBattle[] = [
       id: "adv-last-march",
       twist: "waves",
       name: ["The Last March", "المسيرة الأخيرة"],
-      blurb: ["Every lane gets busy. Keep your head!", "كل المسارات مزدحمة. حافظ على هدوئك!"],
+      blurb: ["Every lane gets busy. Stay calm!", "كل المسارات مزدحمة. حافظ على هدوئك!"],
       foe: { deck: ["prince", "musketeer", "knight", "archers", "valkyrie", "baby-dragon", "fireball", "zap"], level: 1.2 },
       waves: [
         { at: 60, cardId: "giant", x: L, y: 10 },
@@ -661,3 +662,35 @@ export const TYPICAL_DECKS: readonly (readonly CardId[])[] = [
  * Friendly tier to a little past Steady.
  */
 export const TYPICAL_SKILL: readonly number[] = [1, 1.25, 1.5, 1.75, 2, 2.25];
+
+/** Flying cards a computer brings that make its battle a flyer battle. */
+export const FLYER_BATTLE_MIN = 3;
+/** Cards that hit flyers a deck should hold for a flyer battle (troops and buildings: a spell hits once). */
+export const AIR_HITTERS_NEEDED = 2;
+
+/** Does this battle's computer bring flyers (three or more flying cards)? */
+export function flyerBattle(b: TrailBattle): boolean {
+  if (!b.foe) return false;
+  return b.foe.deck.filter((id) => {
+    const c = CARDS[id];
+    return c !== undefined && c.kind !== "spell" && c.unit.flying;
+  }).length >= FLYER_BATTLE_MIN;
+}
+
+/** How many cards in a deck hit flyers (troops and buildings that can; spells left out). */
+export function airHitters(deck: readonly CardId[]): number {
+  return deck.filter((id) => {
+    const c = CARDS[id];
+    return c !== undefined && c.kind !== "spell" && c.unit.targetsAir;
+  }).length;
+}
+
+/**
+ * The trail says "Bring cards that hit flyers" (with your deck and a
+ * Change deck button) before and after a flyer battle when the deck holds
+ * too few of them: a ground-only deck makes a flyer battle a wall, even on
+ * its gentlest try.
+ */
+export function needsAirHitters(b: TrailBattle, deck: readonly CardId[]): boolean {
+  return flyerBattle(b) && airHitters(deck) < AIR_HITTERS_NEEDED;
+}

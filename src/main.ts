@@ -102,6 +102,7 @@ import { applyWaves, challengeStatus, type Challenge } from "./game/challenges";
 import type { Puzzle } from "./content/puzzles";
 import { PuzzleRun, setCurrentPuzzle } from "./match/puzzleRun";
 import { notePuzzleMiss } from "./meta/puzzleProgress";
+import { gentleSteps, loadAdventure } from "./meta/adventureProgress";
 import { puzzleClock, registerPuzzleResults } from "./ui/puzzleHud";
 import type { TrailBattle } from "./content/adventure";
 import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
@@ -1249,7 +1250,9 @@ function startPuzzle(p: Puzzle): void {
  * is free.
  */
 function startAdventure(b: TrailBattle, variant: TrailVariant): void {
-  const setup = trailSetup(b, variant, { deck: meta.playerDeck, towerTroop: meta.towerTroop, ability: meta.abilityChoice });
+  // A gentler try is one step softer after two misses, two after two more (S38).
+  const steps = variant === "gentle" ? Math.max(1, gentleSteps(b.id, loadAdventure())) : 1;
+  const setup = trailSetup(b, variant, { deck: meta.playerDeck, towerTroop: meta.towerTroop, ability: meta.abilityChoice }, steps);
   const run = new TrailRun(setup);
   activeTrail = run;
   setCurrentTrail(run);
@@ -1857,7 +1860,15 @@ installBreakReminder();
 // A missed attack puzzle's hint on the results screen, after two tries (S39).
 registerPuzzleResults();
 // The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.
-registerAdventureResults((b, v) => ctx.startAdventure(b, v));
+// A flyer battle missed with a ground deck: its card offers Change deck, back to the trail after.
+registerAdventureResults((b, v) => ctx.startAdventure(b, v), {
+  deck: () => meta.playerDeck,
+  changeDeck: () => {
+    hud.dismiss();
+    endTape();
+    ctx.openDeckPicker({ mode: "deck", back: () => ctx.openAdventure() });
+  },
+});
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());

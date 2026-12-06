@@ -16,6 +16,8 @@ export const ADVENTURE_KEY = "cr-clone-adventure";
 
 /** Tries that missed before a gentler try is offered. */
 export const GENTLE_AFTER_MISSES = 2;
+/** Tries that missed before the gentler try takes its second step. */
+export const GENTLER_AFTER_MISSES = 4;
 
 const MISS_CAP = 99;
 const ID_CAP = 96;
@@ -119,6 +121,15 @@ export function noteTrailMiss(id: string, kv: KV | null = defaultKV()): number {
   const n = Math.min(MISS_CAP, (now.misses[id] ?? 0) + 1);
   writeJson(ADVENTURE_KEY, { ...now, misses: { ...now.misses, [id]: n } }, kv);
   return loadAdventure(kv).misses[id] ?? 0;
+}
+
+/**
+ * How many steps gentler the gentler try plays (match/adventureRun.ts
+ * foeLevel): one after two misses, two after two more. 0: not offered.
+ */
+export function gentleSteps(id: string, p: AdventureProgress): number {
+  if (!gentleOffered(id, p)) return 0;
+  return (p.misses[id] ?? 0) >= GENTLER_AFTER_MISSES ? 2 : 1;
 }
 
 /** Two tries have missed and it is not won yet: a gentler try is offered. */

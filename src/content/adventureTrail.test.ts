@@ -13,7 +13,19 @@ import { CARDS, getCard, type CardId } from "../game/cards";
 import { HAND_SIZE } from "../game/hand";
 import { ARENAS } from "../meta/arenas";
 import { TIERS, tierProfile } from "../match/difficulty";
-import { GENTLE_STEP, STARTER_LOADOUT, TrailRun, extraMet, foeLevel, levelProfile, trailSetup } from "../match/adventureRun";
+import {
+  GENTLE_STEP,
+  GENTLE_STEPS_MAX,
+  PUZZLE_GENTLE,
+  STARTER_LOADOUT,
+  TrailRun,
+  extraMet,
+  foeLevel,
+  gentlerRules,
+  levelProfile,
+  trailSetup,
+} from "../match/adventureRun";
+import { gentleSteps } from "../meta/adventureProgress";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
 import {
   GATEKEEPERS,
@@ -229,6 +241,19 @@ describe("the computer's level", () => {
     expect(foeLevel(trailBattle("adv-big-push")!, "hard")).toBeNull();
   });
 
+  it("a gentler try takes a second step after two more misses, never below the Warm-up computer", () => {
+    const b = trailBattle("adv-gate-6")!;
+    expect(foeLevel(b, "gentle", 1)).toBeCloseTo(b.foe!.level - GENTLE_STEP);
+    expect(foeLevel(b, "gentle", 2)).toBeCloseTo(b.foe!.level - 2 * GENTLE_STEP);
+    expect(foeLevel(b, "gentle", 9)).toBeCloseTo(b.foe!.level - GENTLE_STEPS_MAX * GENTLE_STEP);
+    expect(foeLevel(trailBattle("adv-little-ones")!, "gentle", 2)).toBe(0);
+    expect(trailSetup(b, "gentle", { deck: TYPICAL_DECKS[5], ...STARTER_LOADOUT }, 2).level).toBeCloseTo(b.foe!.level - 2 * GENTLE_STEP);
+    // The steps follow the misses: none, one after two, two after four.
+    const p = (n: number) => ({ won: [], hard: [], marks: {}, misses: n ? { [b.id]: n } : {} });
+    expect([0, 1, 2, 3, 4, 7].map((n) => gentleSteps(b.id, p(n)))).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(gentleSteps(b.id, { ...p(5), won: [b.id] })).toBe(0);
+  });
+
   it("the typical child for the tests gets a little better each part, and has a deck at each", () => {
     expect(TYPICAL_SKILL).toHaveLength(TRAIL_PARTS);
     expect(TYPICAL_DECKS).toHaveLength(TRAIL_PARTS);
@@ -290,12 +315,32 @@ describe("a battle's setup", () => {
     expect(hard.rules?.onlyCards).toEqual(b.puzzle!.goal.rules?.onlyCards);
   });
 
+  it("a puzzle's gentler try is gentler: any of its cards, two more of them, no tower that must stand, a weaker King", () => {
+    const king = trailSetup(trailBattle("adv-to-the-king")!, "gentle", me);
+    expect(king.rules).toEqual({ maxPlays: 8 + PUZZLE_GENTLE.extraPlays });
+    expect(king.enemyKingHp).toBe(PUZZLE_GENTLE.kingHp);
+    expect(trailSetup(trailBattle("adv-to-the-king")!, "normal", me).enemyKingHp).toBe(1400);
+    const four = trailSetup(trailBattle("adv-four-cards")!, "gentle", me);
+    expect(four.rules?.onlyCards).toBeUndefined();
+    expect(four.rules?.maxPlays).toBe(6);
+    expect(trailSetup(trailBattle("adv-guard-strike")!, "gentle", me).rules?.keepTowers).toBeUndefined();
+    expect(gentlerRules(undefined)).toBeUndefined();
+  });
+
   it("the same seed gives the same battle", () => {
     const b = trailBattle("adv-gate-1")!;
     const a = playBotBattle(b, "normal", TYPICAL_DECKS[0], TYPICAL_SKILL[0], 3);
     const c = playBotBattle(b, "normal", TYPICAL_DECKS[0], TYPICAL_SKILL[0], 3);
     expect(c).toEqual(a);
   }, 30_000);
+});
+
+describe("Guard, Then Strike asks for the right tower (review PZ-1)", () => {
+  it("pushing only the left lane to their King never counts: six cards are too few", () => {
+    const b = trailBattle("adv-guard-strike")!;
+    expect(b.puzzle!.goal.rules?.maxPlays).toBe(6);
+    for (const s of ["hand", "cheap", "big"] as const) expect(playPuzzleBattle(b, "normal", naiveTrail(s, "left")).won, s).toBe(false);
+  });
 });
 
 describe("banner marks", () => {
@@ -343,6 +388,14 @@ describe("the puzzle battles", () => {
       const a = playPuzzleBattle(b, "normal", scriptedTrail(PLANS[b.id]));
       expect(playPuzzleBattle(b, "normal", scriptedTrail(PLANS[b.id]))).toEqual(a);
     }, 60_000);
+
+    it(`${b.id}: its gentler try is really gentler for a child playing down a lane`, () => {
+      const wins = (v: "normal" | "gentle"): number =>
+        (["hand", "cheap", "big"] as const).flatMap((s) => (["left", "right"] as const).map((l) => playPuzzleBattle(b, v, naiveTrail(s, l)).won)).filter(Boolean).length;
+      const [normal, gentle] = [wins("normal"), wins("gentle")];
+      expect(gentle, `${b.id}: normal ${normal}/6, gentle ${gentle}/6`).toBeGreaterThanOrEqual(normal);
+      if (normal < 6) expect(gentle, `${b.id}: normal ${normal}/6, gentle ${gentle}/6`).toBeGreaterThan(normal);
+    }, 120_000);
 
     it(`${b.id}: not a wall (a child playing down a lane can win it), not a walkover (nothing or one card never wins)`, () => {
       const lanes = ["left", "right"] as const;

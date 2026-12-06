@@ -37,8 +37,9 @@ export function playBotBattle(
   deck: readonly CardId[],
   skill: number,
   seed: number,
+  gentleSteps = 1,
 ): TrailOutcome {
-  const setup = trailSetup(b, variant, { deck, ...STARTER_LOADOUT });
+  const setup = trailSetup(b, variant, { deck, ...STARTER_LOADOUT }, gentleSteps);
   const run = new TrailRun(setup);
   const battle = run.battle;
   const kid = createBot(1000 + seed * 7, { ...levelProfile(skill), side: "player" });
@@ -68,11 +69,28 @@ export function winRate(
   skill: number,
   seeds: number,
   first = 0,
+  gentleSteps = 1,
 ): number {
   let wins = 0;
-  for (let i = 0; i < seeds; i++) if (playBotBattle(b, variant, deck, skill, first + i).won) wins++;
+  for (let i = 0; i < seeds; i++) if (playBotBattle(b, variant, deck, skill, first + i, gentleSteps).won) wins++;
   return wins / seeds;
 }
+
+/**
+ * Seeds never used to tune the trail's levels (those were 0 to 339): the
+ * checks of the gentlest try and of a ground-only deck play on these, so
+ * their bands are not fitted to the battles they measure.
+ */
+export const FRESH_SEEDS = 700;
+
+/** A child playing about like the Friendly computer (the ladder's level 1), who has not got better along the trail. */
+export const FRIENDLY_CHILD = 1;
+
+/** A deck with no card that hits flyers (the review's ground-only deck). */
+export const GROUND_DECK: readonly CardId[] = ["knight", "giant", "mini-pekka", "valkyrie", "hog-rider", "prince", "fireball", "skeletons"];
+
+/** The gentlest try the trail offers wins at least this often, for a Friendly-level child and for a ground-only deck. */
+export const GENTLEST_MIN = 0.35;
 
 /** A puzzle player: called before every step, it may play cards through the run. */
 export type TrailPlayer = (run: TrailRun) => void;

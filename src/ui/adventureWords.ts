@@ -62,9 +62,13 @@ export const GENTLER: Pair = ["Gentler try", "محاولة ألطف"];
 export const LOCKED: Pair = ["Win the battle before it", "اربح المعركة التي قبلها"];
 export const WON_WORD: Pair = ["Won", "فزت"];
 
-/** The Play button with its first-win gold: "Play · +30 gold". */
+/**
+ * The Play button with its first-win gold: "Play · +30 gold", the same
+ * layout in Arabic, with a no-break space so the number never parts from
+ * its word on a narrow phone.
+ */
 export function playWithGold(gold: number): Pair {
-  return [`Play · +${fmtNum(gold)} gold`, `العب (+${fmtNum(gold)} ذهب)`];
+  return [`Play · +${fmtNum(gold)}\u00a0gold`, `العب · +${fmtNum(gold)}\u00a0ذهب`];
 }
 
 /** The tile's line: the battle to play next, or that the trail is done. */
@@ -78,6 +82,12 @@ export function variantLine(v: TrailVariant): Pair | null {
   if (v === "gentle") return ["A gentler try.", "محاولة ألطف."];
   return null;
 }
+
+/** A flyer battle and a deck with too few cards that hit flyers (content/adventure.ts needsAirHitters). */
+export const FLYER_WORDS = {
+  tip: ["They fly! Bring cards that hit flyers.", "جنودهم يطيرون! أضِف بطاقات تصيب الطائرين."] as Pair,
+  change: ["Change deck", "غيّر التشكيلة"] as Pair,
+} as const;
 
 /** The computer's name in a battle that is not a Gatekeeper's: it is a bot, and says so. */
 export const TRAIL_BOT: Pair = ["Adventure Bot", "روبوت المغامرة"];

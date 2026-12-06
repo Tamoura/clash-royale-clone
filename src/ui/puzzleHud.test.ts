@@ -61,7 +61,8 @@ describe("the goal chip and the clock", () => {
 
   it("a puzzle with the clock shows the battle's time to its end, no SURVIVE word", async () => {
     const { runMod, hudModel, ui, byId } = await setup("normal");
-    const run = new runMod.PuzzleRun(byId("atk-both-towers"));
+    // No puzzle on the list shows a clock now (no countdowns); the HUD still can.
+    const run = new runMod.PuzzleRun({ ...byId("atk-both-towers"), clock: true });
     const m = hudModel.hudModel(run.battle, "player", 0, ui.puzzleClock(run));
     expect(m.clockText).toBe("2:59");
     expect(m.clockIcon).toBeNull();
@@ -87,8 +88,9 @@ describe("the goal chip and the clock", () => {
     expect(m.chip?.sub).toBe("البطاقات: ٦");
     expect(ui.puzzleClock(six).start.head).toBe("أسقط برج الملك: ٣ تيجان");
     const keep = new runMod.PuzzleRun(byId("atk-defend-strike"));
-    expect(ui.puzzleClock(keep).chip().sub).toBe("احمِ أبراجك");
-    expect(hudModel.hudModel(keep.battle, "player", 0, ui.puzzleClock(keep)).clockText).toBe("٢:٥٩");
+    expect(ui.puzzleClock(keep).chip().sub).toBe("احمِ أبراجك · البطاقات: ٦");
+    const timed = new runMod.PuzzleRun({ ...byId("atk-defend-strike"), clock: true });
+    expect(hudModel.hudModel(timed.battle, "player", 0, ui.puzzleClock(timed)).clockText).toBe("٢:٥٩");
   });
 });
 

@@ -92,3 +92,31 @@ export function naive(style: NaiveStyle, lane: "left" | "right"): Player {
     }
   };
 }
+
+/**
+ * A near-random child who keeps to the card rule (the review's "gated
+ * random child"): now and then (every 0.6 to 2 seconds, seeded) the first
+ * allowed card in hand it can pay for, at a random bridge, troops just
+ * behind it, spells on that lane's enemy tower. Deterministic per seed.
+ */
+export function randomChild(seed: number): Player {
+  let a = (seed * 2654435761 + 12345) >>> 0;
+  const rnd = (): number => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  let wait = 0.5 + rnd() * 1.5;
+  return (run) => {
+    const b = run.battle;
+    if (b.time < wait) return;
+    wait = b.time + 0.6 + rnd() * 1.4;
+    const hand = b.player.hand.cards.filter((c) => run.allows(c) && getCard(c).cost <= b.player.elixir.amount);
+    if (hand.length === 0) return;
+    const c = hand[Math.floor(rnd() * hand.length)];
+    const x = rnd() < 0.5 ? 3.5 : 14.5;
+    const spell = getCard(c).kind === "spell";
+    run.play(c, x + (rnd() - 0.5), spell ? 6.5 : 18 + rnd() * 4);
+  };
+}
