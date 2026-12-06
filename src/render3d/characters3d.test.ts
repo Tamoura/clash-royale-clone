@@ -420,11 +420,14 @@ describe("islamic reskins (ARABIC mode)", () => {
     }
   });
 
-  it("the musketeer is a musket bearer with a tall felt hat", () => {
+  // Round 10 review: the tall white felt hat was the best-known mark of the
+  // historical corps whose name the card no longer carries; he wears a turban.
+  it("the musketeer is a musket bearer in a turban (no tall felt hat)", () => {
     const names = new Set<string>();
     buildTroop("musketeer").group.traverse((o) => names.add(o.name));
-    expect(names.has("bork")).toBe(true);
+    expect(names.has("turban")).toBe(true);
     expect(names.has("musket")).toBe(true);
+    expect([...names].some((n) => /bork|hat/i.test(n))).toBe(false);
   });
 
   it("the mini-pekka is a duelist with a buckler and scimitar", () => {
@@ -511,14 +514,26 @@ describe("clash design cues (named signature props)", () => {
   // These cues are authored on Clash builders; Islamic overrides replace some
   // cards entirely, so we only assert cues that survive on shared Clash paths
   // or on cards without an Islamic silhouette swap.
-  it("firecracker carries a launcher tube and a team headband", () => {
-    // Firecracker has no Islamic override — cues always present. The
-    // headband is a team part, so its name lives on in userData.part.
-    const names = new Set<string>();
-    buildTroop("firecracker").group.traverse((o) => names.add(o.userData.part ?? o.name));
-    expect(names.has("launcher")).toBe(true);
-    expect(names.has("headband")).toBe(true);
-    expect(names.has("ponytail")).toBe(true);
+  it("firecracker carries a launcher tube and a team headband; her ponytail is Classic's only", async () => {
+    // Firecracker has no Islamic override — the launcher and headband are in
+    // both editions. The headband is a team part, so its name lives on in
+    // userData.part. Round 10 review: in the Golden Age she wears a full head
+    // cover (no ponytail); in Classic she keeps it.
+    const names = (build: BuildTroop): Set<string> => {
+      const out = new Set<string>();
+      build("firecracker").group.traverse((o) => out.add(o.userData.part ?? o.name));
+      return out;
+    };
+    const golden = names(buildTroop);
+    expect(golden.has("launcher")).toBe(true);
+    expect(golden.has("headband")).toBe(true);
+    expect(golden.has("ponytail")).toBe(false);
+    expect(golden.has("head-cover")).toBe(true);
+    const classic = names(await editionBuilder("classic"));
+    expect(classic.has("launcher")).toBe(true);
+    expect(classic.has("headband")).toBe(true);
+    expect(classic.has("ponytail")).toBe(true);
+    expect(classic.has("head-cover")).toBe(false);
   });
 
   it("magic archer has cyan eye glow", () => {

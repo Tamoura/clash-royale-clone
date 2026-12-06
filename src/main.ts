@@ -326,7 +326,21 @@ if (gallerySubject) {
 // start it now, while the rest of the game starts. The first frame (and so
 // the splash) waits for it (bootHold, at the end of this file), so the first
 // battle starts as before.
-let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? tutorialPiece.load().catch(() => undefined) : null;
+//
+// It also waits for the modelled characters (the pack), up to
+// FIRST_CAST_WAIT_MS, so a new player's first battle has the real cast and
+// not the simpler backup figures (round 10 review: after the edition pick's
+// reload the pack took about 6 s, longer than a battle start's usual 3 s
+// wait, so the guided battle began with the backups). The splash stays up
+// meanwhile; its "still loading" line comes at 12 s, after this cap.
+const FIRST_CAST_WAIT_MS = 10000;
+/** The pack in, or failed, or `ms` gone by, whichever comes first. */
+function castWithin(ms: number): Promise<unknown> {
+  return Promise.race([castReady(), new Promise<void>((resolve) => window.setTimeout(resolve, ms))]);
+}
+/** What the first frame waits for when the guided battle comes first: its file, and the pack (capped). */
+const firstBattleHold = (): Promise<unknown> => Promise.all([tutorialPiece.load().catch(() => undefined), castWithin(FIRST_CAST_WAIT_MS)]);
+let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? firstBattleHold() : null;
 const topbar = document.getElementById("topbar")!;
 const hudRoot = document.getElementById("hud")!;
 const overlay = document.getElementById("overlay")!;
@@ -834,6 +848,12 @@ function selectCard(id: CardId | null): void {
 // the solo sim held, then goes ahead with whatever is in (the procedural
 // roster if the pack is still loading or failed).
 const CAST_WAIT_MS = 3000;
+/**
+ * The next start's wait: a first-time player's guided battle (the first
+ * start of the session) waits as long as the boot splash does for the pack
+ * (FIRST_CAST_WAIT_MS, see bootHold); every later start CAST_WAIT_MS.
+ */
+let castWaitMs = EDITION_CHOSEN && !tutorialDone() ? FIRST_CAST_WAIT_MS : CAST_WAIT_MS;
 let castSettled = false;
 void castReady().then(() => {
   castSettled = true;
@@ -844,6 +864,8 @@ registerSimHold(() => castWaiting !== null);
 
 /** Run a battle start now if the pack has settled, else after it settles or CAST_WAIT_MS. */
 function afterCastGate(start: () => void): void {
+  const waitMs = castWaitMs;
+  castWaitMs = CAST_WAIT_MS;
   if (castSettled) {
     start();
     return;
@@ -851,8 +873,7 @@ function afterCastGate(start: () => void): void {
   const first = castWaiting === null;
   castWaiting = start;
   if (!first) return;
-  const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, CAST_WAIT_MS));
-  void Promise.race([castReady(), timeout]).then(() => {
+  void castWithin(waitMs).then(() => {
     const go = castWaiting;
     castWaiting = null;
     go?.();
@@ -2033,7 +2054,7 @@ function firstScreen(settle: boolean): void {
     // The guided battle comes first, even for a ?join= link. It may still be
     // loading: the first frame and the boot splash wait for it (bootHold).
     // If it cannot load and the child taps Back on the kind message, Home.
-    bootHold ??= tutorialPiece.load().catch(() => undefined);
+    bootHold ??= firstBattleHold();
     openPiece(
       tutorialPiece,
       (t) => t.startTutorial(ctx),
