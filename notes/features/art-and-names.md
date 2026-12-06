@@ -170,5 +170,25 @@ floors and towers, cards and sparkles, a staged battle in each edition,
 the Golden look-alikes with the squint numbers, the names screens, the
 Classic Gatekeepers.
 
-Browser checks and gates: see the report for this round (filled in below
-when run).
+Browser checks (hook build of this branch, both editions): 390x844 touch,
+320x640 touch with the biggest text, 1024x768 touch, 1440x900 mouse. At
+each size: What's new (round 10 sheet), the Cards tab (new names on the
+tiles), Home at 2450 trophies (بساتين الرمّان in the Golden Age), the
+Adventure trail (Gatekeeper titles), and a staged battle (archers, bow
+princess, bats, musket bearer and thunder horseman on both sides, a rage
+and a heal mark, a stunned archer). No page errors, no text under 12 px, no
+sideways scroll; looked at every picture. The shipped build (`npm run
+build:all`, production relay): a real battle started from Home in each
+edition (no test hooks in the page), and the same four screens at 390x844.
+
+Gates on the last commit: `npx tsc --noEmit` clean; `npx vitest run` 335
+files, 4963 tests, exit 0, no "Unhandled"; `npm run build:all` ok; `npm
+audit` 0 vulnerabilities; `git diff 81b23b6 -- src/game` and `-- server`
+empty; SIM_VERSION 3, PROTOCOL_VERSION 3. Perf budget (`--matrix`, every
+look in both editions, on this branch's hook build): 26 runs within every
+gate; the busiest fight is 192 calls and 691,812 triangles (Golden Age at
+1440x900), the gates 450 and 850,000.
+
+The full suite first failed once: the Ramadan and Eid greeting test pinned
+"2026-12-round-9" as the newest What's new, so round 10's sheet covered the
+greeting. The test now reads the newest update's id itself.
