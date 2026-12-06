@@ -38,3 +38,5 @@ export const challengesPiece = piece("challenges", () => import("../ui/screens/c
 export const deckPickerPiece = piece("deck editor", () => import("../ui/screens/deckPicker"));
 /** A card's info sheet with Upgrade (src/ui/screens/cardInfo.ts); the tiles' numbers are ../ui/screens/cardProgress.ts. */
 export const cardInfoPiece = piece("card info", () => import("../ui/screens/cardInfo"));
+/** The gift reveal (src/ui/screens/chestReveal.ts): loaded before a gift is opened, so none is opened unseen. */
+export const revealPiece = piece("gift reveal", () => import("../ui/screens/chestReveal"));

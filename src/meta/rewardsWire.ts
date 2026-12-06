@@ -28,7 +28,7 @@ import { fmtNum, nounAfterAr } from "../ui/i18n";
 import { icon } from "../ui/icons";
 import { passFraction } from "../ui/passText";
 import { reducedMotion } from "../ui/prefs";
-import { buzz, rewardSound } from "../ui/screens/chestReveal";
+import { buzz, rewardSound } from "../ui/screens/rewardFeel";
 import { earnGiftNow, grantGold } from "../ui/screens/chests";
 import { flairLabel, flairTier, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
 import { roadButton, roadReached } from "../ui/screens/road";

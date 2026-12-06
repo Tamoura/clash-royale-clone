@@ -93,9 +93,10 @@ export function pieceWaiting(): boolean {
  * (the short wait above). It does not run if another screen took over in
  * the meantime, or if a newer open was asked for. A load that fails, or
  * takes longer than WAIT_GIVE_UP_MS, shows the kind message; Try again
- * loads it again, Back leaves everything as it was.
+ * loads it again, Back leaves everything as it was. `dropped` runs when it
+ * will not open after all (Back, or another screen took over).
  */
-export function openPiece<M>(p: Piece<M>, use: (m: M) => void): void {
+export function openPiece<M>(p: Piece<M>, use: (m: M) => void, dropped?: () => void): void {
   const ready = p.now();
   if (ready) {
     asks++;
@@ -112,11 +113,12 @@ export function openPiece<M>(p: Piece<M>, use: (m: M) => void): void {
     settled = true;
     clearTimeout(giveUp);
     wait.done();
-    if (stale()) return;
+    if (stale()) return dropped?.();
     problemLog.record("error", err, `piece ${p.name}`);
     const w = pieceWords();
     void confirm({ title: w.title, body: w.body, okLabel: w.again, cancelLabel: w.back, emphasis: "ok" }).then((again) => {
-      if (again && !stale()) openPiece(p, use);
+      if (again && !stale()) openPiece(p, use, dropped);
+      else dropped?.();
     });
   };
   const giveUp = setTimeout(() => fail(new Error(`piece ${p.name} still loading after ${WAIT_GIVE_UP_MS} ms`)), WAIT_GIVE_UP_MS);
@@ -127,9 +129,19 @@ export function openPiece<M>(p: Piece<M>, use: (m: M) => void): void {
       clearTimeout(giveUp);
       wait.done();
       if (!stale()) use(m);
+      else dropped?.();
     },
     (err: unknown) => fail(err),
   );
+}
+
+/**
+ * The piece once it is in, for a flow that must have it before it does
+ * anything (a gift is never opened unseen): the same wait and kind message
+ * as openPiece, resolving null when it will not open after all.
+ */
+export function pieceReady<M>(p: Piece<M>): Promise<M | null> {
+  return new Promise((resolve) => openPiece(p, resolve, () => resolve(null)));
 }
 
 /**

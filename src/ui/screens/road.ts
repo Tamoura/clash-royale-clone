@@ -16,7 +16,7 @@ import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
-import { buzz, rewardSound } from "./chestReveal";
+import { buzz, rewardSound } from "./rewardFeel";
 import { earnAndOpen, grantGold } from "./chests";
 
 /** Highest trophies ever reached: road nodes stay reached through season resets. */
