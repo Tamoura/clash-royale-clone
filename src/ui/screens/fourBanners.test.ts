@@ -265,9 +265,16 @@ describe("a run battle, start to result", () => {
     const { wire, extras, c } = await playOne("enemy");
     expect(state().run).toMatchObject({ planted: 0, tries: 2 });
     expect(extras.find((e) => e.classList.contains("fb-result"))!.textContent).toContain("2 tries left");
+    // The next try is gentler, and the card says so.
+    expect(extras.find((e) => e.classList.contains("fb-result"))!.textContent).toContain("Next try is gentler. Or swap some cards.");
     expect(wire.bannersAgainLabel()).toBe("Try again");
+    const before = c.starts[c.starts.length - 1];
     wire.bannersAgain(c);
     expect(c.starts[c.starts.length - 1]).toMatchObject({ index: 0 });
+    // The same bot, one step gentler (meta/fourBanners.ts nextFoe).
+    expect(c.starts[c.starts.length - 1].foe.id).toBe(before.foe.id);
+    expect(before.foe.tier).toBe("easy");
+    expect(c.starts[c.starts.length - 1].foe.tier).toBe("rookie");
   });
 
   it("a draw uses no try", async () => {
@@ -366,6 +373,9 @@ describe("in the Golden Age", () => {
     expect(screen.triesWords(t, 0)).toBe("لم تبقَ محاولات");
     expect(screen.plantedWords(t, 2)).toBe("غرست رايتين. أحسنت!");
     expect(screen.plantedWords(t, 3)).toBe("غرست ٣ رايات. أحسنت!");
+    // The lane picture's name: the label first, then the numbers (never «٢ رايات»).
+    expect(screen.laneWords(t, 1, 2)).toBe("دربك: الرايات المغروسة ١ من ٢");
+    expect(screen.laneWords(t, 3, 4)).toBe("دربك: الرايات المغروسة ٣ من ٤");
     const c = ctxWith(UP_TO_CASTLE);
     screen.openFourBanners(c);
     expect(doc.querySelector(".v2-screen-body")!.parentElement!.dataset.title).toBe("أربع رايات");

@@ -29,6 +29,7 @@ import {
   isRunNew,
   loadBanners,
   markOpened,
+  nextFoe,
   openSizes,
   placeCard,
   refillRun,
@@ -80,6 +81,16 @@ export function plantedWords(tr: Tr, n: number): string {
   if (n === 1) return tr("You planted 1 banner. Well done!", "غرست راية واحدة. أحسنت!");
   if (n === 2) return tr("You planted 2 banners. Well done!", "غرست رايتين. أحسنت!");
   return tr(`You planted ${fmtNum(n)} banners. Well done!`, `غرست ${fmtNum(n)} رايات. أحسنت!`);
+}
+
+/**
+ * The lane picture's name for a screen reader: "Your lane: 1 of 2 banners
+ * planted". The Arabic puts the label first and the numbers after it
+ * («الرايات المغروسة ١ من ٢»), so no noun has to agree with the count (a
+ * plural after ٢ would need the dual).
+ */
+export function laneWords(tr: Tr, planted: number, size: number): string {
+  return tr(`Your lane: ${fmtNum(planted)} of ${fmtNum(size)} banners planted`, `دربك: الرايات المغروسة ${fmtNum(planted)} من ${fmtNum(size)}`);
 }
 
 /** The heading when every banner of a run is planted. */
@@ -238,10 +249,7 @@ function buildRun(ctx: AppCtx, state: BannersState, size: RunSize, cols: { a: HT
     planted,
     next: status === "battle",
     golden: ARABIC,
-    label: tr(
-      `Your lane: ${fmtNum(planted)} of ${fmtNum(size)} banners planted`,
-      `دربك: ${fmtNum(planted)} من ${fmtNum(size)} رايات مغروسة`,
-    ),
+    label: laneWords(tr, planted, size),
   });
   if (run && status !== "won") {
     const tries = document.createElement("p");
@@ -395,7 +403,8 @@ export function startBannerBattle(ctx: AppCtx): boolean {
   const s = currentBanners(ctx);
   const run = s.run;
   if (!run || runStatus(run) !== "battle") return false;
-  const foe: BannerFoe = foesFor(run.size)[run.planted];
+  // One step gentler after a loss against this bot (meta/fourBanners.ts nextFoe).
+  const foe: BannerFoe = nextFoe(run);
   sfx(ctx, "uiTap");
   ctx.closeDeckPicker();
   ctx.startBanners({ runId: run.id, index: run.planted, deck: [...run.decks[run.planted]], foe });

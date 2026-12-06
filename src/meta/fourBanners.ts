@@ -5,7 +5,8 @@
  * opponents in a row (content/bannerFoes.ts), Banner 1's deck against the
  * first, and so on. Each win plants a banner along our own lane path.
  *
- * The run has three soft tries: a loss uses one, a draw uses none, and the
+ * The run has three soft tries: a loss uses one (and the same bot then
+ * plays one step gentler until it is beaten), a draw uses none, and the
  * run waits, saved, for as long as the child likes (no timer, no energy,
  * nothing to miss). With no tries left the run is over and a new one can
  * start at once. Rewards are looks only (meta/wardrobe.ts, "banners").
@@ -23,7 +24,8 @@
  */
 import { DECK, getCard, isDeckable, type CardId } from "../game/cards";
 import { defaultKV, readJson, writeJson, type KV } from "./kv";
-import { foesFor, orderForFoes } from "../content/bannerFoes";
+import { foesFor, orderForFoes, type BannerFoe } from "../content/bannerFoes";
+import { TIERS } from "../match/difficulty";
 
 export const BANNERS_KEY = "cr-clone-banners";
 
@@ -47,6 +49,8 @@ export interface BannerRun {
   planted: number;
   /** Tries left (a loss uses one). */
   tries: number;
+  /** The last battle against this banner's bot was lost: it plays one step gentler now. */
+  softer: boolean;
 }
 
 export interface BannersState {
@@ -121,7 +125,8 @@ function sanitizeRun(raw: unknown): BannerRun | null {
   if (!decksValid(decks, size)) return null;
   const planted = Math.min(size, count(r.planted));
   const tries = Math.min(RUN_TRIES, count(r.tries));
-  return { id: count(r.id), size, decks, planted, tries };
+  // An older save has no "softer": a run there plays its bots as they are.
+  return { id: count(r.id), size, decks, planted, tries, softer: r.softer === true && planted < size };
 }
 
 /** A stored value as a state: anything odd is dropped, never trusted. */
@@ -353,7 +358,7 @@ export function startRun(state: BannersState, size: RunSize, owned: readonly Car
   if (!made) return null;
   const decks = orderForFoes(made, foesFor(size));
   const id = state.started + 1;
-  return { ...state, started: id, run: { id, size, decks, planted: 0, tries: RUN_TRIES } };
+  return { ...state, started: id, run: { id, size, decks, planted: 0, tries: RUN_TRIES, softer: false } };
 }
 
 /**
@@ -425,14 +430,25 @@ export function recordBattle(state: BannersState, runId: number, index: number, 
   if (!run || run.id !== runId || run.planted !== index || runStatus(run) !== "battle") return state;
   if (outcome === "win") {
     const planted = run.planted + 1;
-    const next = { ...state, run: { ...run, planted } };
+    const next = { ...state, run: { ...run, planted, softer: false } };
     if (planted >= run.size) {
       next.done = run.size === 4 ? { ...state.done, four: state.done.four + 1 } : { ...state.done, two: state.done.two + 1 };
     }
     return next;
   }
-  if (outcome === "loss") return { ...state, run: { ...run, tries: Math.max(0, run.tries - 1) } };
+  if (outcome === "loss") return { ...state, run: { ...run, tries: Math.max(0, run.tries - 1), softer: true } };
   return state;
+}
+
+/**
+ * The bot the next battle meets: banner `planted`'s bot, one step gentler
+ * after a loss against it (the Adventure Trail's gentler try, for a run:
+ * three losses end it, so the second and third tries are kinder).
+ */
+export function nextFoe(run: Pick<BannerRun, "size" | "planted" | "softer">): BannerFoe {
+  const f = foesFor(run.size)[run.planted];
+  if (!run.softer) return f;
+  return { ...f, tier: TIERS[Math.max(0, TIERS.indexOf(f.tier) - 1)] };
 }
 
 /** Leave the run for good (Start over, or a finished or ended run put away). */

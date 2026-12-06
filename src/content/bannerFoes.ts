@@ -15,7 +15,12 @@
  * arena, where a child who owns 32 cards stands at the earliest.
  *
  * src/content/bannerFoes.test.ts proves every battle is winnable and is
- * neither a wall nor a walkover for a typical deck at that point.
+ * neither a wall nor a walkover for a typical deck at that point, and
+ * bannerBalance2/4.test.ts check it for children (a Steady-level and a
+ * Friendly-level child) with several collections a child could own. The
+ * levels are gentle: Two Banners meets Friendly then Steady, Four Banners
+ * Steady, Steady, Friendly, Steady; after a loss the same bot plays one
+ * step gentler (meta/fourBanners.ts nextFoe).
  */
 import { getCard, type CardId } from "../game/cards";
 import type { Tier } from "../match/difficulty";
@@ -56,8 +61,8 @@ function foe(id: string, theme: FoeTheme, tier: Tier, deck: CardId[]): BannerFoe
 
 /** Two Banners: the first cards a child finds (arenas 1 to 4). */
 export const TWO_BANNER_FOES: readonly BannerFoe[] = [
-  foe("walls-2", "walls", "easy", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "skeletons", "giant"]),
-  foe("sky-2", "sky", "normal", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "hog-rider", "knight"]),
+  foe("walls-2", "walls", "rookie", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "skeletons", "giant"]),
+  foe("sky-2", "sky", "easy", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "hog-rider", "knight"]),
 ];
 
 /** Four Banners: the cards up to the eighth arena (Castle Court). */
@@ -65,7 +70,7 @@ export const FOUR_BANNER_FOES: readonly BannerFoe[] = [
   foe("swift-4", "swift", "easy", ["skeletons", "bats", "zap", "knight", "archers", "hog-rider", "firecracker", "ice-wizard"]),
   foe("walls-4", "walls", "easy", ["cannon", "tombstone", "fireball", "archers", "musketeer", "knight", "arrows", "royal-giant"]),
   foe("sky-4", "sky", "rookie", ["balloon", "minions", "baby-dragon", "gargoyles", "musketeer", "zap", "valkyrie", "arrows"]),
-  foe("giants-4", "giants", "normal", ["giant", "royal-giant", "knight", "valkyrie", "musketeer", "mini-pekka", "arrows", "skeletons"]),
+  foe("giants-4", "giants", "easy", ["giant", "royal-giant", "knight", "valkyrie", "musketeer", "mini-pekka", "arrows", "skeletons"]),
 ];
 
 export function foesFor(size: RunSize): readonly BannerFoe[] {

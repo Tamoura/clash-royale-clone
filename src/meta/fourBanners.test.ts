@@ -17,6 +17,7 @@ import {
   isRunNew,
   loadBanners,
   markOpened,
+  nextFoe,
   openSizes,
   pendingOpenToasts,
   placeCard,
@@ -136,6 +137,29 @@ describe("a run", () => {
     expect(s.run).toMatchObject({ planted: 1, tries: 2 });
     s = recordBattle(s, 1, 1, "draw");
     expect(s.run).toMatchObject({ planted: 1, tries: 2 });
+  });
+
+  it("after a loss the same bot plays one step gentler, until it is beaten (and an old save reads as not gentler)", () => {
+    let s = startRun(freshBanners(), 4, OWNED)!;
+    const first = nextFoe(s.run!);
+    expect(first.tier).toBe("easy");
+    expect(s.run!.softer).toBe(false);
+    s = recordBattle(s, 1, 0, "loss");
+    expect(s.run!.softer).toBe(true);
+    expect(nextFoe(s.run!)).toMatchObject({ id: first.id, tier: "rookie", deck: first.deck });
+    s = recordBattle(s, 1, 0, "draw");
+    expect(s.run!.softer).toBe(true);
+    s = recordBattle(s, 1, 0, "win");
+    expect(s.run!.softer).toBe(false);
+    expect(nextFoe(s.run!).tier).toBe("easy");
+    // Kept in the save; a save from before has none.
+    s = recordBattle(s, 1, 1, "loss");
+    expect(sanitizeBanners(JSON.parse(JSON.stringify(s))).run!.softer).toBe(true);
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.run.softer;
+    expect(sanitizeBanners(old).run!.softer).toBe(false);
+    // The gentlest bot stays the gentlest.
+    expect(nextFoe({ size: 2, planted: 0, softer: true }).tier).toBe("practice");
   });
 
   it("ignores a result for another run or a banner already planted", () => {

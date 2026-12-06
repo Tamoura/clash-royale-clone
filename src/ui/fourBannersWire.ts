@@ -36,8 +36,8 @@ import { ARABIC } from "../render3d/theme";
 import { lanePicture } from "./bannersArt";
 import { toast } from "./components";
 import { reducedMotion } from "./prefs";
-import { RUN_NAME, allPlantedWords, bannerName, plantedWords, startBannerBattle, triesWords } from "./screens/fourBanners";
-import { fmtNum, tr } from "./i18n";
+import { RUN_NAME, allPlantedWords, bannerName, laneWords, plantedWords, startBannerBattle, triesWords } from "./screens/fourBanners";
+import { tr } from "./i18n";
 
 /** The run battle being started, until its matchStart. */
 let pending: BannerBattle | null = null;
@@ -111,10 +111,7 @@ export function bannerResultCard(r: BannerResult): HTMLElement | null {
     next: status === "battle",
     fresh,
     golden: ARABIC,
-    label: tr(
-      `Your lane: ${fmtNum(run.planted)} of ${fmtNum(run.size)} banners planted`,
-      `دربك: ${fmtNum(run.planted)} من ${fmtNum(run.size)} رايات مغروسة`,
-    ),
+    label: laneWords(tr, run.planted, run.size),
   });
   const text = document.createElement("div");
   text.className = "fb-result-text";
@@ -138,7 +135,8 @@ export function bannerResultCard(r: BannerResult): HTMLElement | null {
     small.textContent = triesWords(tr, run.tries);
   } else {
     big.textContent = triesWords(tr, run.tries);
-    small.textContent = tr("Try again, or swap some cards.", "حاول مجددًا، أو بدّل بعض البطاقات.");
+    // After a loss its bot plays a step gentler (meta/fourBanners.ts nextFoe): say so.
+    small.textContent = tr("Next try is gentler. Or swap some cards.", "المحاولة التالية ألطف. أو بدّل بعض البطاقات.");
   }
   big.dir = "auto";
   small.dir = "auto";
