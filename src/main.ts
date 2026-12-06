@@ -316,8 +316,9 @@ if (gallerySubject) {
   throw new Error("gallery mode"); // stop the battle bootstrap
 }
 // A first-time player's guided battle loads on first use (src/app/pieces.ts):
-// start it now, while the rest of the game starts. The splash waits for it
-// (bootHold, at the end of this file), so the first battle starts as before.
+// start it now, while the rest of the game starts. The first frame (and so
+// the splash) waits for it (bootHold, at the end of this file), so the first
+// battle starts as before.
 let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? tutorialPiece.load().catch(() => undefined) : null;
 const topbar = document.getElementById("topbar")!;
 const hudRoot = document.getElementById("hud")!;
@@ -1935,7 +1936,7 @@ function firstScreen(settle: boolean): void {
   // A first-time player (edition picked) learns in the guided battle first.
   if (EDITION_CHOSEN && !tutorialDone()) {
     // The guided battle comes first, even for a ?join= link. It may still be
-    // loading: the boot splash stays up until it is in (bootHold).
+    // loading: the first frame and the boot splash wait for it (bootHold).
     // If it cannot load and the child taps Back on the kind message, Home.
     bootHold ??= tutorialPiece.load().catch(() => undefined);
     openPiece(
@@ -2609,15 +2610,17 @@ function frameBody(now: number): void {
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 
-requestAnimationFrame(frame);
-// The boot splash goes after the first frame (and once a first-time
-// player's guided battle is in, or failed to load: then its kind message shows).
-requestAnimationFrame(() => {
-  const off = (): void => document.body.classList.add("booted");
-  if (bootHold) void bootHold.then(() => requestAnimationFrame(off));
-  else off();
-  bootHold = null;
-});
+/** The first frame, then the boot splash goes. */
+function firstFrame(): void {
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+}
+// A first-time player's guided battle may still be loading (bootHold): the
+// first frame waits for it, so the battle is set up before it is drawn, as
+// before (if it cannot load, the frame comes all the same and its kind
+// message shows over it).
+if (bootHold) void bootHold.then(firstFrame);
+else firstFrame();
 
 // Dev-only hook for the lockstep determinism test (stripped from prod builds).
 if (import.meta.env.DEV) {
