@@ -303,9 +303,11 @@ export class ResultScreen {
     const pair = el("div", "res-pair");
     pair.append(again, ok);
     actions.appendChild(pair);
-    panel.appendChild(actions);
-
+    // The folded Battle report goes above the buttons: the pinned buttons are
+    // always the card's last row, so nothing can peek out, half cut, below
+    // them (a card that scrolled a little showed half the report there).
     panel.appendChild(this.report(d));
+    panel.appendChild(actions);
 
     root.classList.add("show");
     ok.focus({ preventScroll: true });

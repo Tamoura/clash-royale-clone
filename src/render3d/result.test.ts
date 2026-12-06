@@ -94,6 +94,9 @@ describe("the result ribbon and the line after a loss", () => {
       expect(panel.children[1].innerHTML).not.toContain(icon("star"));
       expect(root.querySelector(".res-tip")?.textContent).toContain("نصيحة لطيفة");
       expect(root.querySelector(".res-reward.up")).not.toBeNull(); // the gold a loss still pays
+      // The pinned buttons are the card's last row: nothing comes after them (KE-2).
+      expect(panel.children[panel.children.length - 1].className).toBe("res-actions");
+      expect(panel.children[panel.children.length - 2].className).toContain("res-report");
       // A win never shows the loss line, even if one is passed.
       screen.show({ ...base, outcome: "win", myCrowns: 2, theirCrowns: 0, cheer: "x" }, acts);
       expect(root.querySelector(".res-cheer")).toBeNull();
