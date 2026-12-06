@@ -30,3 +30,11 @@ export const familyPiece = piece("family", () => import("../ui/screens/family"))
 export const watchPiece = piece("watch", () => import("../ui/screens/watch"));
 /** The Four Banners screen (src/ui/screens/fourBanners.ts); its tile and words are ../ui/screens/fourBannersTile.ts. */
 export const bannersPiece = piece("banners", () => import("../ui/screens/fourBanners"));
+/** The Adventure Trail screen (src/ui/screens/adventure.ts); its tile and results card stay in the start. */
+export const adventurePiece = piece("adventure", () => import("../ui/screens/adventure"));
+/** The attack puzzles and challenges screen (src/ui/screens/challenges.ts). */
+export const challengesPiece = piece("challenges", () => import("../ui/screens/challenges"));
+/** The deck editor, deck codes and a friend's deck link (src/ui/screens/deckPicker.ts); the slot switcher is ../ui/screens/deckSlots.ts. */
+export const deckPickerPiece = piece("deck editor", () => import("../ui/screens/deckPicker"));
+/** A card's info sheet with Upgrade (src/ui/screens/cardInfo.ts); the tiles' numbers are ../ui/screens/cardProgress.ts. */
+export const cardInfoPiece = piece("card info", () => import("../ui/screens/cardInfo"));

@@ -127,7 +127,6 @@ import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
 import { trailTapeSetup } from "./match/kindTapes";
 import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
 import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailOpponentNames, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
-import { openAdventure } from "./ui/screens/adventure";
 import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
@@ -211,17 +210,33 @@ import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
 import { profileSync } from "./meta/profileSync";
 import { trophyLossAt } from "./meta/economy";
-import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
-import { openDeckPicker } from "./ui/screens/deckPicker";
+// The deck editor loads on first use (openDeckPicker, above); what it used to
+// bring into the start first still comes in here, in the same order.
+import "./meta/deckCode";
+import "./meta/deckLink";
 import { handleDeckLink } from "./ui/deckLinkWire";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 // The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
-import { bannersPiece, familyPiece, lobbyPiece, studioPiece, tutorialPiece, watchPiece } from "./app/pieces";
-import { openPiece } from "./ui/pieceWait";
+import {
+  adventurePiece,
+  bannersPiece,
+  challengesPiece,
+  deckPickerPiece,
+  familyPiece,
+  lobbyPiece,
+  studioPiece,
+  tutorialPiece,
+  watchPiece,
+} from "./app/pieces";
+import { lazyCall, openPiece } from "./ui/pieceWait";
+// More screens that load on first use (src/app/pieces.ts): called as before.
+const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
+const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
+const openDeckPicker = lazyCall(deckPickerPiece, (m) => m.openDeckPicker);
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
 import { tutorialDone } from "./game/tutorial";

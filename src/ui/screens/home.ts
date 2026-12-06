@@ -38,12 +38,15 @@ import { icon, type IconName } from "../icons";
 import { reducedMotion } from "../prefs";
 import { homeWindowPx } from "../tabletMenus";
 import { enforceUnlocks, openBattleSetup, roadStrip, setupChipRow, startSetupBattle } from "./battleSetup";
-import { openCardInfo } from "./cardInfo";
+// The card info sheet loads on first use (src/app/pieces.ts).
+import { cardInfoPiece } from "../../app/pieces";
+import { lazyCall } from "../pieceWait";
+const openCardInfo = lazyCall(cardInfoPiece, (m) => m.openCardInfo);
 import { buildCollectionGroups, cardTile } from "./collection";
 import { PACE_ICON, averageCost, deckPace, type DeckPace } from "./cardStats";
 import { giftGuideShowing, giftShelf, nextCardGoal } from "./chests";
 import { dailyTileSub } from "./dailyTile";
-import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckPicker";
+import { activateSlot, readSlots, slotName, slotSwitcher } from "./deckSlots";
 import { buildEditionGate } from "./editionGate";
 import {
   applyDir,

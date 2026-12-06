@@ -34,10 +34,15 @@ export function pieceWords(): { loading: string; title: string; body: string; ag
   };
 }
 
-/** Bumped whenever another screen takes over: a piece that lands after that does not open over it. */
+/**
+ * Bumped whenever another screen takes over (Home drawn again is still
+ * Home): a piece that lands after that does not open over it.
+ */
 let screens = 0;
-on("screen", () => {
-  screens++;
+let screenId = "";
+on("screen", ({ id }) => {
+  if (id !== screenId) screens++;
+  screenId = id;
 });
 /** Bumped by every open: only the latest one a child asked for opens. */
 let asks = 0;
@@ -125,4 +130,13 @@ export function openPiece<M>(p: Piece<M>, use: (m: M) => void): void {
     },
     (err: unknown) => fail(err),
   );
+}
+
+/**
+ * A stand-in for a function of a piece: calling it opens the piece
+ * (openPiece above) and then calls the function with the same arguments.
+ * `const openCardInfo = lazyCall(cardInfoPiece, (m) => m.openCardInfo);`
+ */
+export function lazyCall<M, A extends unknown[]>(p: Piece<M>, pick: (m: M) => (...args: A) => unknown): (...args: A) => void {
+  return (...args: A) => openPiece(p, (m) => void pick(m)(...args));
 }

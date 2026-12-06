@@ -60,6 +60,8 @@ async function boot(opts: { search: string; edition?: "normal" | "arabic"; tutor
   const i18n = await import("./i18n");
   const wire = await import("./deckLinkWire");
   const picker = await import("./screens/deckPicker");
+  // The deck editor loads on first use (src/app/pieces.ts): in, as after the quiet warm-up.
+  await (await import("../app/pieces")).deckPickerPiece.load();
   const deck = MINE.slice();
   const ctx = {
     tr: i18n.tr,

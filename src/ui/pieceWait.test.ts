@@ -136,6 +136,15 @@ describe("opening a screen that loads on first use", () => {
     expect(wait()).toBeNull();
   });
 
+  it("Home drawn again under the wait is still Home: the piece opens", async () => {
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    const h = handPiece("redraw");
+    openPiece(h.p, (m) => m.open("x"));
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    await h.settle(true);
+    expect(opened).toEqual(["redraw:x"]);
+  });
+
   it("only the newest open runs", async () => {
     const a = handPiece("first");
     const b = handPiece("second");
