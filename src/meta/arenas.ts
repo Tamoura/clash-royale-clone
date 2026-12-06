@@ -4,7 +4,7 @@
  */
 import { DEFAULT_DECK, type CardId } from "../game/cards";
 
-/** Index of the arena a trophy count stands in (0 = Practice Meadow). */
+/** Index of the arena a trophy count stands in (0 = the first arena). */
 export function arenaIndexAt(trophies: number): number {
   let idx = 0;
   for (let i = 0; i < ARENAS.length; i++) {
@@ -17,8 +17,9 @@ export interface ArenaDef {
   /** Stored and matched by id (arena looks, saves): never renamed. */
   id: string;
   /**
-   * The Classic edition's name, matched to the arena's look (meadow, marsh,
-   * fossils, snow, forge, starlight, workshop, castle, ice, vines, lanterns).
+   * The Classic edition's name, matched to the arena's look: the Classic
+   * trail climbs through our own kites-and-pebbles world (S06), from the
+   * kite workshop where your first kite is built to the kite festival.
    */
   name: string;
   /** Name in the Islamic edition, where each arena is its own Islamic world. */
@@ -33,78 +34,80 @@ export interface ArenaDef {
 export const ARENAS: ArenaDef[] = [
   {
     id: "training-camp",
-    name: "Practice Meadow",
+    name: "Kite Workshop",
     ar: "ساحة التدريب",
     trophies: 0,
     unlocks: [...DEFAULT_DECK],
   },
   {
     id: "goblin-stadium",
-    name: "Firefly Marsh",
+    name: "Pebble Lighthouse",
     ar: "واحة النخيل",
     trophies: 100,
     unlocks: ["skeletons", "zap", "cannon"],
   },
   {
     id: "bone-pit",
-    name: "Fossil Hollow",
+    name: "Windmill Gate",
     ar: "وادي الرمال",
     trophies: 200,
     unlocks: ["tombstone", "valkyrie", "bats", "stone-golem"],
   },
   {
     id: "barbarian-bowl",
-    name: "Snowdrift Fort",
+    name: "Lavender Fields",
     ar: "سوق التوابل",
     trophies: 400,
     unlocks: ["hog-rider", "wizard", "gargoyles", "digger"],
   },
   {
     id: "pekka-playhouse",
-    name: "Ember Forge",
+    name: "Firefly Marsh",
     ar: "قلعة النحاس",
     trophies: 700,
     unlocks: ["prince", "minions", "elixir-collector"],
   },
   {
     id: "spell-valley",
-    name: "Starlight Glade",
+    name: "Treehouse Woods",
     ar: "حدائق الأندلس",
     trophies: 1000,
     unlocks: ["witch", "freeze", "rage"],
   },
   {
     id: "builders-workshop",
-    name: "Tinker Yard",
+    name: "Glass Kilns",
     ar: "دار الصنّاع",
     trophies: 1300,
     unlocks: ["balloon", "royal-giant", "firecracker", "heal"],
   },
   {
     id: "royal-arena",
-    name: "Castle Court",
+    name: "Penguin Bay",
     ar: "قصر الحمراء",
     trophies: 1600,
     unlocks: ["skeleton-army", "ice-wizard", "pekka", "tornado"],
   },
   {
     id: "frozen-peak",
-    name: "Icicle Ridge",
+    name: "Marble Run",
     ar: "قمم الأطلس",
     trophies: 2000,
     unlocks: ["electro-wizard", "magic-archer", "princess"],
   },
   {
     id: "jungle-arena",
-    name: "Vine Valley",
+    name: "Sledge Hill",
     ar: "بساتين الغوطة",
     trophies: 2400,
     unlocks: ["executioner", "mega-knight", "skeleton-barrel", "mirror"],
   },
   {
     id: "legendary-peak",
-    name: "Lantern Summit",
-    ar: "مدينة الأهلّة",
+    name: "Kite Festival",
+    // The city of lanterns, as its lantern-makers' stalls show (it was named
+    // for crescents: the game draws and names none).
+    ar: "مدينة الفوانيس",
     trophies: 3000,
     unlocks: ["comet"],
   },

@@ -1063,7 +1063,7 @@ function buildBase(c: Ctx): void {
 }
 
 /** Upper walls with quoins and slits (chunk "upper"). */
-function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], bone: boolean, litSlits: boolean): void {
+function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], litSlits: boolean): void {
   const { s, R, overhangY, hwAt, stone, stoneLt } = c;
   s.chunk = "upper";
   const TILE = R * 2.02;
@@ -1099,18 +1099,7 @@ function buildUpperWall(c: Ctx, slitFaces: (face: number) => number[], bone: boo
       s.box(0.11, 0.36, 0.05, litSlits ? LIT_SLIT : SLIT, sx, slitY, sz, ry, () => 1, litSlits ? { glow: 0.55 } : {});
       const [lx, lz] = at(off, hw + 0.03);
       s.box(0.34, 0.07, 0.1, stoneLt, lx, slitY - 0.27, lz, ry);
-      s.box(0.3, 0.06, 0.08, bone ? 0xece2c6 : stone, lx, slitY + 0.27, lz, ry);
-      if (bone) {
-        // Bone lintel: a long bleached bone with knuckled ends over the slit.
-        const [bx, bz] = at(off, hw + 0.06);
-        const shaft = new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8);
-        shaft.rotateZ(Math.PI / 2);
-        s.add(shaft, 0xf1e8d0, bx, slitY + 0.33, bz, ry, c.lit);
-        for (const e of [-1, 1]) {
-          const [kx, kz] = at(off + e * 0.18, hw + 0.06);
-          s.add(new THREE.SphereGeometry(0.055, 8, 6), 0xf1e8d0, kx, slitY + 0.33, kz, 0, c.lit);
-        }
-      }
+      s.box(0.3, 0.06, 0.08, stone, lx, slitY + 0.27, lz, ry);
     }
   }
 }
@@ -1307,6 +1296,10 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+    case "pennants":
+    case "quarters":
+      runPattern(c, banner, cx, king ? cy : cy + 0.02, king ? 0.75 : 1.25, ez);
+      break;
     case "crest": {
       // The Eid keepsake (S50): a rosette of ten round cream petals round a
       // gold heart, over a band of three gold diamonds. A flower, not a star:
@@ -1336,6 +1329,59 @@ function bannerPattern(c: Ctx, bw: number, bh: number, top: number, ez: number):
       }
       break;
     }
+    case "kite": {
+      // The last Gatekeeper's look (S38): a cream kite (a diamond, longer
+      // below) with a gold cross-stick, and a ribbon tail of three little
+      // cream plates. On the king's banner it sits small in the band.
+      const kk = king ? 0.55 : 1;
+      const ky = king ? cy + 0.02 : cy + 0.05;
+      const kite = new THREE.OctahedronGeometry(0.1 * kk);
+      kite.scale(0.9, 1.35, 0.22);
+      kite.translate(0, -0.02 * kk, 0);
+      s.add(kite, PATTERN_CREAM, cx, ky, ez, 0, lit, o);
+      plate(0.17 * kk, 0.02, cx, ky + 0.01 * kk, 0, GOLD);
+      if (!king) {
+        for (const [dx, dy, rot] of [[0.02, -0.17, 0.5], [-0.01, -0.22, -0.5], [0.02, -0.27, 0.5]] as const) {
+          plate(0.05, 0.022, cx + dx, ky + dy, rot, PATTERN_CREAM);
+        }
+      }
+      break;
+    }
+  }
+}
+
+/**
+ * Four Banners' patterns (S41): two small cream pennants (any finished run)
+ * and four squares, two cream and two gold, like a quartered field (the
+ * full run). Plain shapes, a few plates each, inside the patterns' budget.
+ */
+function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: number, k: number, ez: number): void {
+  const { s, lit } = c;
+  const o: PartOpts = { to: 2 };
+  if (which === "pennants") {
+    // Each a small triangle on a gold staff, side by side (a row on the king's band).
+    for (const sx of [-1, 1]) {
+      const x = cx + sx * 0.12 * k;
+      const staff = new THREE.BoxGeometry(0.03 * k, 0.26 * k, 0.02);
+      s.add(staff, GOLD, x - 0.04 * k, cy, ez, 0, lit, o);
+      // A flat three-sided cone lying on its side: a triangle that points away from the staff.
+      const flag = new THREE.ConeGeometry(0.075 * k, 0.17 * k, 3);
+      flag.rotateZ(-Math.PI / 2);
+      flag.scale(1, 1, 0.15);
+      s.add(flag, PATTERN_CREAM, x + 0.045 * k, cy + 0.06 * k, ez, 0, lit, o);
+    }
+    return;
+  }
+  // Four squares in a two-by-two block.
+  const q = 0.1 * k;
+  for (const [dx, dy, color] of [
+    [-1, 1, PATTERN_CREAM],
+    [1, 1, GOLD],
+    [-1, -1, GOLD],
+    [1, -1, PATTERN_CREAM],
+  ] as const) {
+    const g = new THREE.BoxGeometry(q * 0.92, q * 0.92, 0.02);
+    s.add(g, color, cx + (dx * q) / 2, cy + (dy * q) / 2, ez, 0, lit, o);
   }
 }
 
@@ -1432,7 +1478,6 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
   buildUpperWall(
     c,
     (face) => (king ? (face === camFace ? [-R * 0.55, R * 0.55] : [-R * 0.42, R * 0.42]) : face === camFace ? [] : [0]),
-    extras.has("boneLintels"),
     style.litWindows,
   );
 
@@ -1455,7 +1500,7 @@ function craftClassic(spec: KeepSpec2): KeepBuild {
   for (const dx of [-dw / 4, 0, dw / 4]) s.box(0.018, dh + dw * 0.3, 0.075, WOOD_DK, dx, y0 + dh / 2 + dw * 0.12, gz + camSide * 0.022, 0, () => 1);
   for (const dy of [0.2, 0.78]) s.box(dw, 0.055, 0.085, IRON, 0, y0 + dh * dy, gz + camSide * 0.024, 0, () => 1);
   s.add(new THREE.SphereGeometry(0.04, 8, 6), GOLD, dw * 0.28, y0 + dh * 0.5, gz + camSide * 0.07, 0, () => 1);
-  s.box(0.14, 0.14, 0.1, extras.has("boneLintels") ? 0xf1e8d0 : stone, 0, y0 + dh + dw / 2 + 0.1, gz);
+  s.box(0.14, 0.14, 0.1, stone, 0, y0 + dh + dw / 2 + 0.1, gz);
   // Steps down to the paving.
   s.box(dw + 0.3, 0.1, 0.22, stoneLt, 0, 0.55, camSide * (hwAt(0.5) + 0.12));
   s.box(dw + 0.42, 0.1, 0.22, stone, 0, 0.45, camSide * (hwAt(0.4) + 0.26));
@@ -1805,7 +1850,6 @@ function craftGolden(spec: KeepSpec2): KeepBuild {
   buildUpperWall(
     c,
     (face) => (king ? (face === camFace ? [-R * 0.55, R * 0.55] : [-R * 0.42, R * 0.42]) : face === camFace ? [] : [0]),
-    false,
     style.litWindows,
   );
 

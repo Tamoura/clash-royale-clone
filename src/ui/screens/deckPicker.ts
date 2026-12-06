@@ -773,7 +773,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
           if (!commitDeck()) return;
           sfx(ctx, "uiTap");
           stopKeys();
-          ctx.openHome();
+          (opts.back ?? ctx.openHome)();
         },
       });
   footer.appendChild(main);
@@ -1045,6 +1045,7 @@ function buildDeckPicker(ctx: AppCtx, opts: DeckPickerOpts): void {
     id: "deckPicker",
     title: battle ? tr("Battle deck", "تشكيلة المعركة") : tr("Edit deck", "تعديل التشكيلة"),
     footer,
+    onBack: opts.back,
     onLeave: () => {
       stopKeys();
       commitOrWarn();

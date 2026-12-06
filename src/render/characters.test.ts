@@ -88,3 +88,42 @@ describe("the Tombstone card's picture is a camp in both editions, never a grave
     for (const c of GRAVE) expect(f.colors.has(c), c).toBe(false);
   });
 });
+
+describe("Rage and Heal, drawn (the fallback when no 3D picture can be made, S07)", () => {
+  /** The old Rage: a purple potion cloud with an angry face. */
+  const POTION = ["#f06292", "#8e24aa"];
+
+  it("Classic Rage is a brass war horn with sparks, never the purple potion", async () => {
+    vi.resetModules();
+    vi.doMock("../render3d/theme", async (orig) => ({ ...(await orig<typeof import("../render3d/theme")>()), ARABIC: false }));
+    try {
+      const m = await import("./characters");
+      const f = fakeCtx();
+      m.drawCardArt(f.ctx, "rage", 12, 12, 24);
+      expect(f.colors.has("#e3aa3e")).toBe(true); // the brass horn
+      expect(f.colors.has("#4a2e10")).toBe(true); // its bell's throat
+      for (const c of POTION) expect(f.colors.has(c), c).toBe(false);
+      // Classic Heal keeps its green plus.
+      const h = fakeCtx();
+      m.drawCardArt(h.ctx, "heal", 12, 12, 24);
+      expect(h.colors.has("#1d5e38")).toBe(true);
+    } finally {
+      vi.doUnmock("../render3d/theme");
+      vi.resetModules();
+    }
+  });
+
+  it("Golden Age Rage (حماسة) is a naqqara, and Heal (شفاء) a physician's flask with herbs", () => {
+    const r = fakeCtx();
+    drawCardArt(r.ctx, "rage", 12, 12, 24);
+    expect(r.colors.has("#c4733c")).toBe(true); // copper drum bowls
+    expect(r.colors.has("#f2e2c0")).toBe(true); // their skins
+    for (const c of POTION) expect(r.colors.has(c), c).toBe(false);
+    const h = fakeCtx();
+    drawCardArt(h.ctx, "heal", 12, 12, 24);
+    expect(h.colors.has("#d4eee6")).toBe(true); // the glass
+    expect(h.colors.has("#a77544")).toBe(true); // the cork
+    expect(h.colors.has("#3f8a3a")).toBe(true); // herb leaves
+    expect(h.colors.has("#1d5e38")).toBe(false); // no plus in a ring
+  });
+});

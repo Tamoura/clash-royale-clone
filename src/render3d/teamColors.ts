@@ -39,7 +39,7 @@ function hsl(h: number, s: number, l: number): number {
  * Your team's blue, tuned per arena look where the floor is blue or violet
  * and the standard blue would sit blue on blue (S01): a deeper blue on the
  * pale blue-grey floors (snow, ice, the neon court, the Atlas snows), a
- * lighter, slightly more cyan blue on the violet ones (Starlight Glade, the
+ * lighter, slightly more cyan blue on the violet ones (Lavender Fields, the
  * moonlit medina), chosen so it also reads better there for colour-blind
  * eyes. Both stay within 8 degrees of the standard blue's hue,
  * inside the blue team's hue family (rigBake's signature-colour rule), and

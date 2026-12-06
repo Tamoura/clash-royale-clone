@@ -11,6 +11,7 @@ import type { BattleEvent } from "../../../game/battle";
 import { reducedMotion } from "../../../ui/prefs";
 import { toon } from "../../characters3d";
 import { batchStatic } from "../../staticBatch";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { THEME } from "../../theme";
 import type { QualityLevel } from "../../quality";
 import { stagePalette } from "../../arenaLooks";
@@ -28,6 +29,7 @@ import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
+import { buildLandmark } from "./landmarks";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
@@ -504,19 +506,7 @@ export function buildArena(b: Battle3D): void {
   const maxAniso = (b as unknown as { maxAniso?: number }).maxAniso ?? 4;
   const aniso = Math.min(maxAniso, b.renderer.capabilities.getMaxAnisotropy?.() ?? maxAniso);
   const fieldMat = new THREE.MeshToonMaterial({ map: groundTexture(LOOK, arabic, aniso) });
-  const fieldGeo = new THREE.BoxGeometry(ARENA_WIDTH + 0.6, 0.4, ARENA_HEIGHT);
-  // The paint's row 0 is the enemy back line; the box's top face runs
-  // v = 1 there, so flip that face's v (vertices 8-11).
-  const uv = fieldGeo.getAttribute("uv");
-  for (let i = 8; i < 12; i++) uv.setY(i, 1 - uv.getY(i));
-  const field = new THREE.Mesh(fieldGeo, [
-    toon(LOOK.fieldSide).clone(), // stone sides
-    toon(LOOK.fieldSide).clone(),
-    fieldMat, // top
-    toon(LOOK.fieldSide).clone(),
-    toon(LOOK.fieldSide).clone(),
-    toon(LOOK.fieldSide).clone(),
-  ]);
+  const field = fieldSlab(fieldMat, toon(LOOK.fieldSide));
   field.position.set(0, -0.2, 0);
   field.receiveShadow = true;
   b.arenaGroup.add(field);
@@ -580,6 +570,7 @@ export function buildArena(b: Battle3D): void {
   if (tufts) b.arenaGroup.add(tufts);
   const lights: LightSpot[] = [];
   const seats = decorate(b, lights, surround);
+  placeLandmark(b, surround, lights);
 
   // The stadium backdrop behind the enemy king, with its own crowd stand
   // (seated first, so cheering can skip the off-screen side stands).
@@ -622,7 +613,9 @@ export function buildArena(b: Battle3D): void {
   const notToon = (o: THREE.Object3D): boolean =>
     o.userData.noBatch === true ||
     ((o as THREE.Mesh).isMesh === true && !((o as THREE.Mesh).material as THREE.Material & { isMeshToonMaterial?: boolean }).isMeshToonMaterial);
+  if (arabic) shareGoldenShadows(b.arenaGroup);
   batchStatic(b.arenaGroup, notToon, { tint: true });
+  batchGlow(b.arenaGroup, b.glowMats);
   batchStatic(b.arenaGroup, (o) => o.userData.noBatch === true);
   // Warm every shader now (during the versus splash), not on the first frame.
   try {
@@ -630,6 +623,123 @@ export function buildArena(b: Battle3D): void {
   } catch {
     // A failed warm-up only costs a hitch later.
   }
+}
+
+/**
+ * The painted playfield slab: the floor paint on its top face and one stone
+ * material on its sides, two draws (a material per face drew six; S10). The
+ * bottom face, never seen, is left out.
+ */
+export function fieldSlab(paint: THREE.Material, stone: THREE.Material): THREE.Mesh {
+  const geo = new THREE.BoxGeometry(ARENA_WIDTH + 0.6, 0.4, ARENA_HEIGHT);
+  // The paint's row 0 is the enemy back line; the box's top face runs
+  // v = 1 there, so flip that face's v (vertices 8-11).
+  const uv = geo.getAttribute("uv");
+  for (let i = 8; i < 12; i++) uv.setY(i, 1 - uv.getY(i));
+  // A box's faces run +x, -x, +y (top), -y, +z, -z, six indices each:
+  // the top first, then the four sides as one group.
+  const src = Array.from(geo.getIndex()!.array);
+  geo.setIndex([...src.slice(12, 18), ...src.slice(0, 12), ...src.slice(24, 36)]);
+  geo.clearGroups();
+  geo.addGroup(0, 6, 0);
+  geo.addGroup(6, 24, 1);
+  return new THREE.Mesh(geo, [paint, stone]);
+}
+
+/**
+ * Golden Age set (S10): every static lit prop outside the surround, the
+ * backdrop and the end strings receives shadows, so the props that cast
+ * merge into one draw (and one shadow-pass draw) and those that do not into
+ * one more, instead of a draw per shadow setting.
+ */
+export function shareGoldenShadows(root: THREE.Object3D): void {
+  const visit = (o: THREE.Object3D): void => {
+    for (const c of o.children) {
+      if (c.userData.noBatch || c.userData.batchRoot) continue;
+      const m = c as THREE.Mesh;
+      if (m.isMesh && !Array.isArray(m.material) && (m.material as THREE.MeshToonMaterial).isMeshToonMaterial) m.receiveShadow = true;
+      visit(c);
+    }
+  };
+  visit(root);
+}
+
+/** A glow material the living sky dims and brightens (Battle3D.glow). */
+export interface DimGlow {
+  mat: THREE.MeshBasicMaterial;
+  base: THREE.Color;
+}
+
+/**
+ * Merge the dimmable glow (lanterns, torches, neon caps) under `root` across
+ * colours (S10): each colour moves into the vertices, so a set's lanterns
+ * draw once per batch root, not once per colour. The merged material is
+ * registered in `glowMats` with a white base, so the sky still dims it
+ * exactly as it dimmed each colour; the materials merged away leave the list.
+ */
+export function batchGlow(root: THREE.Object3D, glowMats: DimGlow[]): number {
+  const dim = new Map(glowMats.map((g) => [g.mat as THREE.Material, g]));
+  // Bake the base colours, whatever the sky did to them since.
+  for (const g of glowMats) g.mat.color.copy(g.base);
+  const removed = batchStatic(
+    root,
+    (o) => o.userData.noBatch === true || ((o as THREE.Mesh).isMesh === true && !dim.has((o as THREE.Mesh).material as THREE.Material)),
+    { tint: true, onTint: (mat) => glowMats.push({ mat: mat as THREE.MeshBasicMaterial, base: new THREE.Color(1, 1, 1) }) },
+  );
+  if (removed > 0) {
+    const used = new Set<THREE.Material>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (m) for (const x of Array.isArray(m) ? m : [m]) used.add(x);
+    });
+    for (let i = glowMats.length - 1; i >= 0; i--) {
+      if (dim.has(glowMats[i].mat) && !used.has(glowMats[i].mat)) glowMats.splice(i, 1);
+    }
+  }
+  return removed;
+}
+
+/**
+ * Join a sculpted mesh's geometry into another sculpted mesh (both
+ * vertex-painted, same material settings), for one draw instead of two;
+ * false when there is nothing to join into. The Golden bridge decks ride in
+ * the galleries' mesh this way (S10): they look the same from either end,
+ * so turning with the surround for the guest changes nothing.
+ */
+export function joinSculpt(into: THREE.Object3D | undefined, part: THREE.Mesh): boolean {
+  const host = into as THREE.Mesh | undefined;
+  if (!host?.isMesh) return false;
+  const merged = mergeGeometries([host.geometry, part.geometry], false);
+  if (!merged) return false;
+  merged.computeBoundingSphere();
+  host.geometry.dispose();
+  part.geometry.dispose();
+  // The part's own material was never drawn; it goes with its geometry.
+  for (const m of Array.isArray(part.material) ? part.material : [part.material]) m.dispose();
+  host.geometry = merged;
+  return true;
+}
+
+/**
+ * The look's landmark (S06, landmarks.ts and classicLandmarks.ts): an island
+ * in the middle of the river, and in Classic its floor emblem in the middle
+ * of each half. It lives in the surround, which turns for the online guest;
+ * its lit meshes ride in the galleries' (Golden) or the scenery's (Classic)
+ * draw (S10), its lamps (if any) are one glow draw, and their halos turn
+ * with it.
+ */
+function placeLandmark(b: Battle3D, surround: THREE.Group, lights: LightSpot[]): void {
+  const mark = buildLandmark(LOOK, (c) => b.glow(c));
+  if (!mark) return;
+  const host = surround.getObjectByName(arabic ? "golden-galleries" : "classic-scenery");
+  for (const part of [mark.solid, mark.emblem ?? null]) {
+    if (!part) continue;
+    if (joinSculpt(host, part)) host!.userData.landmark = mark.id;
+    else surround.add(part);
+  }
+  if (mark.glow) surround.add(mark.glow);
+  surround.userData.landmark = mark.id;
+  for (const l of mark.lamps) lights.push({ ...l, radius: 1.2, backdrop: true });
 }
 
 /** The arena art handles for this scene (tests and debugging). */
@@ -662,8 +772,8 @@ export function finishArena(b: Battle3D): RiverHandle {
     b.arenaGroup.add(b.waterSparkles);
   }
 
-  // A gold rosette emblem on each half (Golden Age). The normal edition
-  // bakes its faint crown watermark into the floor texture instead.
+  // A gold rosette emblem on each half (Golden Age). Classic's floor
+  // emblems belong to each place's landmark (classicLandmarks.ts).
   if (arabic) {
     for (const sz of [-1, 1]) {
       const z = sz * (ARENA_HEIGHT / 4 + 0.5);
@@ -674,15 +784,8 @@ export function finishArena(b: Battle3D): RiverHandle {
   if (arabic) {
     // Ornate sandstone bridges with a horseshoe-arch gateway, parapets,
     // gold rim, and teal cupola finials at each end.
-    // The deck is laid sandstone (pale, desaturated, with grout joints and
-    // a shaded skirt) under a brass lip: a flat saturated yellow slab read as
-    // a UI block, not a bridge. One sculpted mesh for both decks.
-    const deckSc = new Sculpt((_x, _y, _z, ny) => (ny > 0.7 ? 1.04 : ny < -0.4 ? 0.7 : 0.8));
     for (const bx of BRIDGE_XS) {
       const w = toWorld(bx, RIVER_Y);
-      deckSc.box(2.0, 0.2, 2.6, BRIDGE_SANDSTONE, w.x, 0.1, 0);
-      for (let i = 1; i < 6; i++) deckSc.box(1.78, 0.012, 0.035, tone(BRIDGE_SANDSTONE, 0.78, 0.9), w.x, 0.206, -1.3 + i * (2.6 / 6), 0, () => 1);
-      for (const jx of [-0.45, 0.45]) deckSc.box(0.035, 0.012, 2.5, tone(BRIDGE_SANDSTONE, 0.8, 0.9), w.x + jx, 0.205, 0, 0, () => 1);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.06, 2.66), toon(BRIDGE_BRASS));
       rim.position.set(w.x, 0.17, 0);
       b.arenaGroup.add(rim);
@@ -704,8 +807,8 @@ export function finishArena(b: Battle3D): RiverHandle {
         }
       }
     }
-    const decks = deckSc.mesh(sculptMaterial(), "golden-bridge-decks");
-    if (decks) {
+    const decks = goldenBridgeDecks();
+    if (decks && !joinSculpt(b.arenaGroup.getObjectByName("golden-galleries"), decks)) {
       decks.castShadow = decks.receiveShadow = true;
       b.arenaGroup.add(decks);
     }
@@ -754,6 +857,24 @@ export function finishArena(b: Battle3D): RiverHandle {
   }
 
   return river;
+}
+
+/**
+ * The Golden Age bridge decks, one sculpted mesh for both: laid sandstone
+ * (pale, desaturated, with grout joints and a shaded skirt) under a brass
+ * lip; a flat saturated yellow slab read as a UI block, not a bridge. They
+ * look the same from either end of the board (arena.test.ts checks), so
+ * they can ride in the surround that turns for the guest (joinSculpt).
+ */
+export function goldenBridgeDecks(): THREE.Mesh | null {
+  const deckSc = new Sculpt((_x, _y, _z, ny) => (ny > 0.7 ? 1.04 : ny < -0.4 ? 0.7 : 0.8));
+  for (const bx of BRIDGE_XS) {
+    const w = toWorld(bx, RIVER_Y);
+    deckSc.box(2.0, 0.2, 2.6, BRIDGE_SANDSTONE, w.x, 0.1, 0);
+    for (let i = 1; i < 6; i++) deckSc.box(1.78, 0.012, 0.035, tone(BRIDGE_SANDSTONE, 0.78, 0.9), w.x, 0.206, -1.3 + i * (2.6 / 6), 0, () => 1);
+    for (const jx of [-0.45, 0.45]) deckSc.box(0.035, 0.012, 2.5, tone(BRIDGE_SANDSTONE, 0.8, 0.9), w.x + jx, 0.205, 0, 0, () => 1);
+  }
+  return deckSc.mesh(sculptMaterial(), "golden-bridge-decks");
 }
 
 /**

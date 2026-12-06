@@ -30,9 +30,14 @@ import { toon } from "../render3d/characters3d";
 import { THEME } from "../render3d/theme";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
 import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
-import { icon } from "./icons";
+import { ICON_NAMES, icon } from "./icons";
 import { FESTIVE_WORDS } from "./festiveSheet";
+import { allPortraits, markArt } from "./adventureArt";
+import { lookArt } from "./screens/wardrobe";
 import { setViewSide } from "../render3d/scene/common";
+import { arenaPicture } from "./arenaArt";
+import { lanePicture } from "./bannersArt";
+import { ARENAS } from "../meta/arenas";
 
 /**
  * Every ring and every shape with a hole the code makes while `on`; with
@@ -234,8 +239,8 @@ describe("no crescent on a tower that is smashed in battle", () => {
   });
 
   it("with every wardrobe trim and banner pattern: plain shapes, no crescent, no sign (S36)", () => {
-    for (const trim of ["stone", "gold", "ruby", "copper", "marble"] as const) {
-      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest"] as const) {
+    for (const trim of ["stone", "gold", "ruby", "copper", "marble", "emerald"] as const) {
+      for (const banner of ["usual", "stripes", "diamonds", "chevrons", "tree", "crest", "pennants", "quarters"] as const) {
         for (const king of [false, true]) {
           const build = () =>
             craftKeep({
@@ -512,9 +517,90 @@ describe("no star in the Golden Age's pictures", () => {
     expect(outlines(crest).filter((p) => p.length >= 10)).toEqual([]);
   });
 
+  it("the Trophy Trail's arena pictures draw no star, in either edition (S06)", () => {
+    for (const a of ARENAS) {
+      for (const golden of [false, true]) expect(starsIn(arenaPicture(a.id, golden)), `${a.id} ${golden ? "golden" : "classic"}`).toEqual([]);
+    }
+  });
+
+  it("no icon of the game's icon set is a star (puzzle difficulty, the Trail's ready rewards, the Trail tab, Profile, gift lines)", () => {
+    expect(ICON_NAMES.length).toBeGreaterThan(60);
+    for (const name of ICON_NAMES) expect(starsIn(icon(name)), name).toEqual([]);
+    // The guard reads the icons' own paths (the old five-point "star" would show).
+    expect(starsIn('<path d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>')).toEqual(["a 5-point star outline"]);
+    // Nor is one named: a puzzle's difficulty is "1 of 3", not "1 of 3 stars".
+    const challenges = readFileSync(decodeURIComponent(new URL("./screens/challenges.ts", import.meta.url).pathname), "utf8") as string;
+    expect(challenges).toContain("`Difficulty: ${n} of 3`");
+    expect(challenges).not.toMatch(/of 3 stars|نجوم|نجمة/);
+  });
+
+  it("Four Banners' lane picture draws no star, and its Golden tower is a fort, not a domed shrine", () => {
+    for (const golden of [false, true]) {
+      for (const planted of [0, 2, 4]) {
+        const svg = lanePicture({ size: 4, planted, next: planted < 4, golden, label: "x" });
+        expect(starsIn(svg), `${golden} ${planted}`).toEqual([]);
+        expect(svg).not.toMatch(/<text|[\u0600-\u06ff]/);
+      }
+    }
+    const golden = lanePicture({ size: 4, planted: 1, next: true, golden: true, label: "x" });
+    expect(golden).toContain('class="fb-battlements"');
+    // No dome: no rounded roof (a quadratic arc) and no ball on top of the tower.
+    const tower = golden.slice(golden.indexOf("x=\"28\" y=\"82\""));
+    expect(tower.slice(0, tower.indexOf("fb-battlements") + 200)).not.toMatch(/q0 -18|<circle/);
+  });
+
   it("the Ramadan and Eid pictures draw no star", () => {
     for (const markup of [eidCrestArt(), crestPatternArt(24, 24, 1.25), rosetteArt(20, 20, 8), lanternStringArt(), icon("lantern")]) {
       expect(starsIn(markup)).toEqual([]);
+    }
+  });
+});
+
+/**
+ * The Adventure Trail (S38): the Gatekeepers' portraits (both editions'),
+ * the banner marks and the kite banner the last Gatekeeper gives. No star,
+ * no crescent (no part ring, no arc-only path), no writing; the backdrop
+ * behind a head is sky and land, never a halo.
+ */
+describe("the Adventure Trail's pictures carry no star, crescent or writing", () => {
+  const pictures = (): string[] => [
+    ...allPortraits(),
+    ...(["towers", "crowns", "cards", "hard"] as const).flatMap((m) => [markArt(m, true), markArt(m, false)]),
+    lookArt("banner", "kite"),
+  ];
+
+  it("no star and no crescent", () => {
+    for (const markup of pictures()) {
+      expect(starsIn(markup), markup.slice(0, 80)).toEqual([]);
+      expect(arcOnlySubpaths(markup), markup.slice(0, 80)).toEqual([]);
+    }
+  });
+
+  it("drawn, not written", () => {
+    for (const markup of pictures()) expect(markup).not.toMatch(/<text|[\u0600-\u06ff]/);
+  });
+
+  it("no pale dot in a portrait's sky (a dot in a night sky reads as a star)", () => {
+    for (const markup of allPortraits()) {
+      for (const m of markup.matchAll(/<circle([^>]*)\/>/g)) {
+        const attr = (k: string): number => Number(new RegExp(`\\b${k}="([\\d.]+)"`).exec(m[1])?.[1] ?? NaN);
+        const fill = /fill="([^"]+)"/.exec(m[1])?.[1] ?? "";
+        const pale = /^#(?:f[0-9a-f]){3}$|^#fff$|^#fff[0-9a-f]{3}$/i.test(fill);
+        expect(pale && attr("r") <= 3 && attr("cy") < 36, m[0]).toBe(false);
+      }
+    }
+  });
+
+  it("the kite banner on both tower kinds and from either camera side makes no part ring", () => {
+    for (const king of [false, true]) {
+      for (const camSide of [1, -1]) {
+        const build = () =>
+          craftKeep({
+            king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0x3b82f6, enemyTeam: false, camSide,
+            facing: -camSide, gun: king, flair: trimFlair("jade"), banner: "kite", style: towerStyle(ARABIC_LOOK, "golden"), dome: towerDome,
+          }).mesh.geometry.dispose();
+        expect(crescentsIn(build), `${king ? "king" : "side tower"}, camera side ${camSide}`).toEqual({ partRings: 0, lunes: 0, keeps: 1 });
+      }
     }
   });
 });
@@ -560,6 +646,14 @@ describe("Ramadan's lanterns and the Eid crest carry no crescent", () => {
     }
     // The rosette has ten round petals (a flower, not a 5, 6, 8 or 9 pointed star).
     expect((rosetteArt(20, 20, 8).match(/<circle/g) ?? []).length).toBe(10 + 2);
+  });
+
+  it("no arena's name, in either edition, names a crescent, a moon or a star", () => {
+    expect(ARENAS.find((a) => a.id === "legendary-peak")!.ar).toBe("مدينة الفوانيس");
+    for (const a of ARENAS) {
+      expect(a.name, a.id).not.toMatch(/crescent|moon|star/i);
+      expect(a.ar, a.id).not.toMatch(/هلال|أهل[ةّ]|قمر|نجم|نجوم/);
+    }
   });
 
   it("the greetings name no crescent or star", () => {

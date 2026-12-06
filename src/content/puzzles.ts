@@ -1,0 +1,188 @@
+/**
+ * Attack puzzles (S39): short battles that teach breaking in and taking
+ * towers. Each one is DATA built only from what a challenge can already set
+ * up (src/game/challenges.ts): a fixed deck, enemy troop waves, the enemy
+ * King's starting health. Nothing here changes a battle rule. The goal is
+ * checked outside the battle by the goal checker (src/meta/goals.ts), and
+ * main.ts runs a puzzle through src/match/puzzleRun.ts, the same code the
+ * tests' scripted player runs.
+ *
+ * Words: [English, Arabic]. English shows in the Classic edition, Arabic in
+ * the Golden Age, so the Arabic uses the Golden Age card names
+ * (src/render/cardNames.ts) and the English the Classic ones. Each line is
+ * eight words or fewer. Lines that name a card keep clear of adjectives that
+ * would have to agree with it in Arabic.
+ *
+ * The ids are stored in 'cr-clone-puzzles' (meta/puzzleProgress.ts): never
+ * change one.
+ *
+ * What a puzzle cannot have yet (the rules release, S44): enemy buildings
+ * standing at the start, a weakened side tower, enemy troops that hold a
+ * spot instead of marching. The nearest versions are here: troops that
+ * march out to meet the push, a weakened King.
+ */
+import type { CardId } from "../game/cards";
+import type { ChallengeWave } from "../game/challenges";
+import type { Goal } from "../meta/goals";
+
+export type Words = readonly [en: string, ar: string];
+
+export interface Puzzle {
+  /** Stored in the save: never change one. */
+  id: string;
+  /** How hard, 1 (a gentle starter) to 3. */
+  stars: 1 | 2 | 3;
+  name: Words;
+  /** One short line about the puzzle (the goal is its own chip). */
+  blurb: Words;
+  goal: Goal;
+  /** The fixed deck: 8 different cards. Puzzles with card rules open with every allowed card in hand. */
+  deck: readonly CardId[];
+  /** Enemy troops that march out at set times (troops only). */
+  waves?: readonly ChallengeWave[];
+  /** The enemy King's starting health (a weakened King). */
+  enemyKingHp?: number;
+  /** Show the battle clock. Off on every one-star puzzle; no puzzle counts down. */
+  clock: boolean;
+  /** Shown after two tries that missed. */
+  hint: Words;
+  /** Gold the first time it is solved. */
+  goldReward: number;
+}
+
+const L = 3.5; // the left bridge's x
+const R = 14.5; // the right bridge's x
+
+export const PUZZLES: readonly Puzzle[] = [
+  {
+    id: "atk-first-crown",
+    stars: 1,
+    name: ["First Crown", "التاج الأول"],
+    blurb: ["Big troop in front, shooters behind.", "جندي كبير في المقدمة، والرماة خلفه."],
+    goal: { aim: { kind: "tower", lane: "left" } },
+    deck: ["giant", "archers", "musketeer", "knight", "fireball", "arrows", "mini-pekka", "valkyrie"],
+    waves: [{ at: 14, cardId: "archers", x: L, y: 8 }],
+    clock: false,
+    hint: ["Giant at the left bridge. Archers right behind him.", "فيل الحرب عند الجسر الأيسر. والرماة خلفه مباشرة."],
+    goldReward: 30,
+  },
+  {
+    id: "atk-four-cards",
+    // Two: a near-random child wins it about one try in three (puzzles.test.ts).
+    stars: 2,
+    name: ["Four Cards", "أربع بطاقات"],
+    blurb: ["Each card once. You choose the order!", "كل بطاقة مرة واحدة. أنت تختار الترتيب!"],
+    goal: { aim: { kind: "tower", lane: "right" }, rules: { onlyCards: ["giant", "musketeer", "archers", "knight"], maxPlays: 4 } },
+    deck: ["giant", "musketeer", "archers", "knight", "fireball", "arrows", "mini-pekka", "valkyrie"],
+    waves: [{ at: 12, cardId: "knight", x: R, y: 9 }],
+    clock: false,
+    hint: ["Giant first, at the right bridge. Then the rest behind.", "فيل الحرب أولًا عند الجسر الأيمن. ثم البقية خلفه."],
+    goldReward: 40,
+  },
+  {
+    id: "atk-tired-king",
+    stars: 1,
+    name: ["The Tired King", "الملك المتعب"],
+    blurb: ["The King has little health left.", "صحة الملك قليلة."],
+    goal: { aim: { kind: "crowns", count: 3 } },
+    deck: ["giant", "archers", "fireball", "arrows", "knight", "musketeer", "zap", "valkyrie"],
+    waves: [
+      { at: 14, cardId: "archers", x: L, y: 8 },
+      { at: 14, cardId: "archers", x: R, y: 8 },
+    ],
+    enemyKingHp: 600,
+    clock: false,
+    hint: ["Take a side tower. Then keep going to the King!", "أسقط برجًا جانبيًا. ثم تابع نحو الملك!"],
+    goldReward: 30,
+  },
+  {
+    id: "atk-three-cards",
+    stars: 2,
+    name: ["Just Three Cards", "ثلاث بطاقات فقط"],
+    blurb: ["Win with exactly these three cards.", "اربح بهذه البطاقات الثلاث فقط."],
+    goal: { aim: { kind: "tower", lane: "left" }, rules: { onlyCards: ["giant", "musketeer", "fireball"], maxPlays: 3 } },
+    deck: ["giant", "musketeer", "fireball", "knight", "archers", "arrows", "mini-pekka", "valkyrie"],
+    waves: [
+      { at: 20, cardId: "archers", x: L, y: 8 },
+      { at: 20.5, cardId: "musketeer", x: L, y: 8.5 },
+    ],
+    clock: false,
+    hint: ["Giant, then Musketeer behind. Fireball the shooters by the tower.", "فيل الحرب، ثم الإنكشاري خلفه. قذيفة النفط على الرماة قرب البرج."],
+    goldReward: 40,
+  },
+  {
+    id: "atk-break-through",
+    stars: 2,
+    name: ["Break Through", "اخترق الصفوف"],
+    blurb: ["Bone Swarms guard the left. Get past them!", "حشود المشاة تحرس اليسار. تجاوزها!"],
+    goal: { aim: { kind: "tower", lane: "left" }, rules: { maxPlays: 5 } },
+    deck: ["giant", "valkyrie", "arrows", "musketeer", "knight", "archers", "zap", "baby-dragon"],
+    waves: [
+      { at: 8, cardId: "skeletons", x: L, y: 8 },
+      { at: 16, cardId: "skeleton-army", x: L, y: 8 },
+      { at: 26, cardId: "skeletons", x: L, y: 8 },
+    ],
+    clock: false,
+    hint: ["Valkyrie first: her spin clears them. Then the Giant.", "السيّافة أولًا: دورانها يزيح المشاة. ثم فيل الحرب."],
+    goldReward: 40,
+  },
+  {
+    id: "atk-both-towers",
+    // One: a child who just plays cards wins it nearly every time.
+    stars: 1,
+    name: ["Both Towers", "البرجان"],
+    blurb: ["Two lanes, two towers. Go for both!", "مساران وبرجان. اهجم على الاثنين!"],
+    goal: { aim: { kind: "crowns", count: 2 } },
+    deck: ["giant", "hog-rider", "musketeer", "archers", "knight", "fireball", "valkyrie", "arrows"],
+    waves: [
+      { at: 10, cardId: "knight", x: L, y: 9 },
+      { at: 10, cardId: "knight", x: R, y: 9 },
+    ],
+    clock: false,
+    hint: ["Giant on the left, Boar Rider on the right.", "فيل الحرب يسارًا، وراكب الجمل يمينًا."],
+    goldReward: 30,
+  },
+  {
+    id: "atk-six-cards",
+    stars: 3,
+    name: ["Six Cards, Three Crowns", "ست بطاقات وثلاثة تيجان"],
+    blurb: ["Reach the King with just six cards.", "صِل إلى الملك بست بطاقات فقط."],
+    goal: { aim: { kind: "crowns", count: 3 }, rules: { maxPlays: 6 } },
+    deck: ["giant", "musketeer", "fireball", "archers", "hog-rider", "zap", "balloon", "valkyrie"],
+    waves: [{ at: 14, cardId: "minions", x: L, y: 8 }],
+    enemyKingHp: 1400,
+    clock: false,
+    hint: ["Giant and Musketeer on the left. Zap the Imps.", "فيل الحرب والإنكشاري يسارًا. مسحوق الوميض على سرب الصقور."],
+    goldReward: 50,
+  },
+  {
+    id: "atk-defend-strike",
+    stars: 3,
+    name: ["Defend, Then Strike", "دافع ثم اهجم"],
+    blurb: ["Stop their push, then take the right.", "أوقف هجومهم، ثم أسقط البرج الأيمن."],
+    // Six cards: enough to stop them and take the right tower, too few to
+    // push the left all the way to the King (a King counts as every tower).
+    goal: { aim: { kind: "tower", lane: "right" }, rules: { keepTowers: true, maxPlays: 6 } },
+    deck: ["mini-pekka", "musketeer", "knight", "giant", "archers", "fireball", "hog-rider", "valkyrie"],
+    waves: [
+      { at: 1, cardId: "giant", x: L, y: 14 },
+      { at: 2, cardId: "musketeer", x: L, y: 14 },
+      { at: 12, cardId: "knight", x: R, y: 9 },
+    ],
+    clock: false,
+    hint: ["Little Steel Guard stops their Giant. Then attack right.", "المبارز يوقف فيل الحرب. ثم اهجم يمينًا."],
+    goldReward: 50,
+  },
+];
+
+export function puzzleById(id: string): Puzzle | null {
+  return PUZZLES.find((p) => p.id === id) ?? null;
+}
+
+/** The puzzles easiest first; ties keep their list order. */
+export function puzzlesByStars(list: readonly Puzzle[] = PUZZLES): Puzzle[] {
+  return list
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => a.p.stars - b.p.stars || a.i - b.i)
+    .map((x) => x.p);
+}

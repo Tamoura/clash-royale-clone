@@ -87,6 +87,22 @@ describe("result extras", () => {
     expect(slots.resultExtras(summary)).toEqual([]);
   });
 
+  it("puts each battle's own card before the reward lines and Watch again last, whatever the registration order", () => {
+    const asked: string[] = [];
+    const reg = (name: string, opts?: Parameters<typeof slots.registerResultExtra>[1]): (() => void) =>
+      slots.registerResultExtra(() => (asked.push(name), fakeEl(name)), opts);
+    // main.ts's order: rewards, Watch again, then the kinds' own cards.
+    reg("pass");
+    reg("watch", { last: true });
+    reg("family", { battle: true });
+    reg("tip");
+    reg("trail", { battle: true });
+    reg("break", { first: true });
+    const out = slots.resultExtras(summary);
+    expect(out.map((e) => (e as unknown as { name: string }).name)).toEqual(["break", "family", "trail", "pass", "tip", "watch"]);
+    expect(asked).toEqual(["pass", "watch", "family", "tip", "trail", "break"]);
+  });
+
   it("is empty by default and after unregistering", () => {
     expect(slots.resultExtras(summary)).toEqual([]);
     const off = slots.registerResultExtra(() => fakeEl("x"));

@@ -57,8 +57,13 @@ import { giftGuideShowing } from "./screens/chests";
 import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
 import { codeAnimalSvg } from "./codeAnimals";
+import { emoteSvg } from "./emoteArt";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
+import { arenaPicture } from "./arenaArt";
 import { TABS } from "./tabNames";
+import { gatekeeperPortrait } from "./adventureArt";
+import { NEWS_ADVENTURE } from "./adventureWords";
+import { bannersTileArt } from "./bannersArt";
 import "./styles/whatsnew.css";
 
 /** The newest update this tablet has shown (device class: a one-time notice about this tablet). */
@@ -72,7 +77,23 @@ export type NewsPic =
   | "courts" | "digits" | "heads" | "animals"
   // Round 8 (both editions): Play a friend on Home with its square code,
   // players on one tablet, and Load a save in the Grown-ups corner.
-  | "friend" | "players" | "corner";
+  | "friend" | "players" | "corner"
+  // Round 9 (the Golden Age): a landmark on an island in every arena's canal.
+  | "landmark"
+  // Round 9 (Classic): every arena a new place of its own; (both editions)
+  // each arena's picture on the Trophy Trail.
+  | "places" | "trailpics"
+  // Round 9 (both editions): every spell card's new 3D picture.
+  | "spells"
+  // Round 9 (both editions): attack puzzles in Challenges, the Adventure
+  // Trail's Gatekeepers.
+  | "puzzles" | "adventure"
+  // Round 9 (both editions): Four Banners on the Trail.
+  | "banners"
+  // Round 9 (both editions): the celebration on the field after a match.
+  | "cheer"
+  // Round 9 (both editions): Watch again on the Trail tab, Family turns.
+  | "watch" | "family";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -186,6 +207,51 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // A small tile, so the sheet stays one screen on a 320 px phone at the biggest text.
       { pic: "corner", title: ["Load a save: in the Grown-ups corner", "تحميل الحفظ: في ركن الكبار"] },
+    ],
+  },
+  {
+    // Round 9, both editions: one sheet for everything a child will notice
+    // this round. The three new things to play or watch for get a row with a
+    // line; the rest are small tiles, two to a row, so the sheet stays one
+    // phone screen (and its Got it stays in view where text is biggest).
+    id: "2026-12-round-9",
+    items: [
+      {
+        // S38. The picture: the first Gatekeeper's portrait (each edition its own) with a flag.
+        pic: "adventure",
+        title: NEWS_ADVENTURE.title,
+        line: NEWS_ADVENTURE.line,
+      },
+      {
+        // S41. The picture: four little banners planted on a hill (ui/bannersArt.ts).
+        pic: "banners",
+        title: ["Four Banners in Trail", "أربع رايات في الرحلة"],
+        line: ["Four decks, no card twice. Plant banners!", "أربع تشكيلات بلا بطاقة مكررة. اغرس الرايات!"],
+      },
+      {
+        // S16. The picture: a gold crown with the cheer emote's banner held high.
+        pic: "cheer",
+        title: ["Your King celebrates with you", "ملكك يحتفل معك"],
+        line: ["Tap anywhere to see your rewards.", "اضغط في أي مكان لترى مكافآتك."],
+      },
+      // S06, the Golden Age: every arena has its own landmark on an island in
+      // the canal, between the bridges (a fountain, a well, dyers' vats...).
+      // معلَم carries its fatha so it never reads as مُعلِّم (a teacher).
+      { pic: "landmark", title: ["Each arena has its own landmark", "لكل ساحة معلَمها"], edition: "golden" },
+      // S06, Classic: the arenas are new places of our own (the Kite Workshop
+      // up to the Kite Festival). The Arabic is never shown (Classic only) but
+      // kept, as every line has both.
+      { pic: "places", title: ["Every arena is a new place", "كل ساحة مكان جديد"], edition: "classic" },
+      // S07: every spell card's new 3D picture (Classic: the Fireball and the
+      // war horn; Golden Age: the war drums and the flask).
+      { pic: "spells", title: ["New spell pictures", "صور جديدة للحيل"] },
+      // S39: attack puzzles, a tower with the puzzle piece on it.
+      { pic: "puzzles", title: ["Attack puzzles in Challenges", "ألغاز الهجوم في التحديات"] },
+      // S06 (both editions): each arena's picture on the Trophy Trail.
+      { pic: "trailpics", title: ["Arena pictures on the Trophy Trail", "صور الساحات في سلّم الكؤوس"] },
+      // S43 Watch again, S42 Family turns.
+      { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
+      { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -334,6 +400,29 @@ const TEAM_HEAD_SVG =
   '<circle fill="#1a1030" cx="9.8" cy="16" r=".9"/><circle fill="#1a1030" cx="14.2" cy="16" r=".9"/>' +
   "</svg>";
 
+/**
+ * A canal between two bridges' gold arches, and on its island the Training
+ * Ground's landmark: a round fountain between two clipped hedges (drawn,
+ * no image file).
+ */
+const LANDMARK_SVG =
+  '<svg class="ui-icon" viewBox="0 0 48 40" aria-hidden="true" focusable="false">' +
+  // The court on both banks, the canal across, its tiled edges.
+  '<rect x="0" y="0" width="48" height="40" fill="#9e8a5d"/>' +
+  '<rect x="0" y="11" width="48" height="18" fill="#2a8ee0"/>' +
+  '<rect x="0" y="10" width="48" height="2" fill="#1aa3a0"/><rect x="0" y="28" width="48" height="2" fill="#1aa3a0"/>' +
+  // The two bridges crossing it: pale decks with brass rails.
+  '<rect stroke="#1a1030" stroke-width="1.2" fill="#d8c29a" x="2" y="7" width="7" height="26"/>' +
+  '<rect stroke="#1a1030" stroke-width="1.2" fill="#d8c29a" x="39" y="7" width="7" height="26"/>' +
+  '<path stroke="#a8843e" stroke-width="1.4" d="M3.4 8v24M7.6 8v24M40.4 8v24M44.6 8v24"/>' +
+  // The island between them: a fountain between two clipped hedges.
+  '<rect stroke="#1a1030" stroke-width="1.4" fill="#cbb38a" x="12" y="15" width="24" height="10" rx="5"/>' +
+  '<rect stroke="#1a1030" stroke-width="1" fill="#3f7f3a" x="14.5" y="17" width="5" height="6" rx="1"/>' +
+  '<rect stroke="#1a1030" stroke-width="1" fill="#3f7f3a" x="28.5" y="17" width="5" height="6" rx="1"/>' +
+  '<circle stroke="#1a1030" stroke-width="1.2" fill="#1a8a84" cx="24" cy="20" r="4.4"/>' +
+  '<circle fill="#7fd8e0" cx="24" cy="20" r="2.6"/><circle fill="#e8dcc0" cx="24" cy="20" r="1"/>' +
+  "</svg>";
+
 /** A picture drawn wide, across the row under its title (the tab bar, with its names; Home's two big buttons). */
 export const WIDE_PICS: ReadonlySet<NewsPic> = new Set<NewsPic>(["tabs", "friend"]);
 
@@ -445,6 +534,37 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "players") {
     // Two of the players' own badges, side by side (the kite and the lion).
     box.innerHTML = playerCrestArt(0, "wn-crest") + playerCrestArt(3, "wn-crest");
+  } else if (pic === "landmark") {
+    // The canal between two bridges, the Training Ground's fountain on its island.
+    box.innerHTML = `<i class="wn-landmark">${LANDMARK_SVG}</i>`;
+  } else if (pic === "places") {
+    // Classic's first new place as the Trophy Trail draws it: the Kite Workshop.
+    box.innerHTML = arenaPicture("training-camp", false, "wn-arena");
+  } else if (pic === "trailpics") {
+    // One arena's picture, as the Trail's gate banner shows it: the Golden Age's
+    // fountain court, Classic's kite festival.
+    box.innerHTML = arenaPicture(ARABIC ? "training-camp" : "legendary-peak", ARABIC, "wn-arena");
+  } else if (pic === "spells") {
+    // Two of the new spell pictures, as their cards show them.
+    for (const id of (ARABIC ? ["rage", "heal"] : ["fireball", "rage"]) as CardId[]) box.appendChild(portrait(id, 30));
+  } else if (pic === "puzzles") {
+    // A tower with the Challenges' puzzle piece on it.
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "adventure") {
+    // The first Gatekeeper (this edition's own), with the trail's flag.
+    box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;
+  } else if (pic === "banners") {
+    // Four little banners planted on a hill, as on the Trail's tile.
+    box.innerHTML = `<i class="wn-big">${bannersTileArt(4)}</i>`;
+  } else if (pic === "cheer") {
+    // A gold crown, with the cheer emote's banner held high on its badge.
+    box.innerHTML = `<i class="wn-big">${icon("crown-filled")}</i><i class="wn-lockbadge">${emoteSvg("cheer", ARABIC)}</i>`;
+  } else if (pic === "watch") {
+    // The Trail tile's TV, with a play mark.
+    box.innerHTML = `<i class="wn-big">${icon("tv")}</i><i class="wn-lockbadge">${icon("play")}</i>`;
+  } else if (pic === "family") {
+    // Two of the players' own badges (the flower and the boat) and the family's crown.
+    box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

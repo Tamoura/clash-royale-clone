@@ -31,7 +31,11 @@
  * in maqam Bayati (with its true quarter-tone second) and Hijaz.
  */
 
-export type TrackId = "menu" | "battle";
+/**
+ * The menu theme, the battle track, and the two short results tunes (S16):
+ * "victory", upbeat, after a win, and "warm", gentle, after a loss or a draw.
+ */
+export type TrackId = "menu" | "battle" | "victory" | "warm";
 export type MusicId = TrackId | "none";
 export type Edition = "classic" | "arabic";
 /** 0 = normal time, 1 = double elixir, 2 = overtime. */
@@ -43,6 +47,8 @@ export const SCALES = {
   dorian: [0, 2, 3, 5, 7, 9, 10],
   bayati: [0, 1.5, 3, 5, 7, 8, 10],
   hijaz: [0, 1, 4, 5, 7, 8, 10],
+  // Maqam Rast: the bright, festive maqam, with its true half-flat third and seventh.
+  rast: [0, 2, 3.5, 5, 7, 9, 10.5],
 } as const;
 export type ScaleId = keyof typeof SCALES;
 
@@ -100,6 +106,16 @@ export interface TrackDef {
    * steady pulse instead of a lone stroke with gaps. Never with the full tune.
    */
   keep?: string;
+  /**
+   * Plays once to its end and then the music rests (the results tunes),
+   * instead of looping. Its last bar rings out for one more bar of silence.
+   */
+  once?: boolean;
+  /**
+   * How loud the whole track plays (its deck's gain, 1 when left out), per
+   * edition: measured offline so a tune sits as loud as the menu theme.
+   */
+  gain?: Readonly<Record<Edition, number>>;
   voices: Readonly<Record<Edition, { lead: InstrumentId; bass: InstrumentId; arp: InstrumentId }>>;
 }
 
@@ -379,7 +395,102 @@ const BATTLE: TrackDef = {
   },
 };
 
-export const TRACKS: Readonly<Record<TrackId, TrackDef>> = { menu: MENU, battle: BATTLE };
+// ---- The results tunes (S16): short, played once under the results card ----
+//
+// Each is four bars written in scale degrees, like the menu theme, so each
+// edition plays the same tune in its own mode and voices. The melody (lead,
+// bass, arp, pad) and the drums are separate layers, so Music: Rhythm only
+// plays the drums alone and Calm sound plays them softer, as in the menu.
+
+/** Four copies of `bar` but the last, which is `end` (the held final bar). */
+const ending = (bar: string, end: string): string => [bar, bar, bar, end].join(" | ");
+
+/**
+ * After a win: upbeat, a bright call that climbs to the octave and lands on
+ * the home note. Classic: a brass fanfare in D major over a bouncing plucked
+ * bass and harp, a hand drum, snare backbeats and a closed hat. Golden Age:
+ * the mizmar in maqam Rast (the festive maqam) over oud and qanun, a darbuka
+ * in Maqsum and riq jingles.
+ */
+const VICTORY: TrackDef = {
+  id: "victory",
+  stepSec: [0.2, 0.2, 0.2],
+  rootHz: 293.66, // D4
+  scale: { classic: "major", arabic: "rast" },
+  //       I  V  IV  I
+  chords: [1, 5, 4, 1],
+  sections: [{ name: "fanfare", bar: 0 }],
+  lead: "5 . 5 ^1 - 5 ^1 ^3 | ^2 - 7 5 ^2 - ^1 7 | 6 . ^1 6 ^1 ^3 ^2 ^1 | ^1 - - - - - - .",
+  bass: ending("R . O . R . O .", "R - - - - - - ."),
+  arp: ending("1 3 5 3 ^1 5 3 5", "1 3 5 ^1 . . . ."),
+  arpFrom: 0,
+  leadOct: 0,
+  arpOct: -1,
+  pad: false,
+  hats: ending("x . x . x . x .", "x . . . . . . ."),
+  hatsFrom: 0,
+  drums: {
+    classic: ending("K p S p K K S p", "KS . . . . . . ."),
+    arabic: ending("D T t T D t T t", "D . . . . . . ."),
+  },
+  drumsFrom: 0,
+  once: true,
+  // Its brass and mizmar are the battle's quieter second-horn patches: lifted
+  // to sit with the menu theme (+2 dB Classic, +4.5 dB Golden Age, measured).
+  gain: { classic: 1.26, arabic: 1.68 },
+  voices: {
+    classic: { lead: "brass", bass: "pluck", arp: "harp" },
+    arabic: { lead: "mizmar", bass: "oud", arp: "qanun" },
+  },
+};
+
+/**
+ * After a loss or a draw: warm and slow, a lullaby's rise and fall that
+ * settles gently on the home note (never a falling "sad trombone"). Classic:
+ * the flute over harp, plucked bass and a soft pad, with the menu's hand
+ * drum. Golden Age: the ney in maqam Bayati (the menu's maqam) over oud and
+ * qanun, with the darbuka.
+ */
+const WARM: TrackDef = {
+  id: "warm",
+  stepSec: [0.27, 0.27, 0.27],
+  rootHz: 293.66, // D4
+  scale: { classic: "major", arabic: "bayati" },
+  //       I  IV  V  I
+  chords: [1, 4, 5, 1],
+  sections: [{ name: "lullaby", bar: 0 }],
+  lead: "3 - 2 1 3 - 5 - | 6 - 5 4 4 - - . | 5 - 4 3 2 - 3 - | 1 - - - - - - .",
+  bass: ending("R - - - F - - -", "R - - - - - - ."),
+  arp: ending("1 5 ^1 5 3 5 ^1 5", "1 5 ^1 . . . . ."),
+  arpFrom: 0,
+  leadOct: 0,
+  arpOct: -1,
+  pad: true,
+  hats: "",
+  hatsFrom: 0,
+  drums: {
+    classic: ending("K . . p K . p .", "K . . . . . . ."),
+    arabic: ending("D . . t D . t .", "D . . . . . . ."),
+  },
+  drumsFrom: 0,
+  // Rhythm only: the soft shaker (riq) pulse between the drum's strokes, as in the menu.
+  keep: ending(". o x o . o x o", ". o x . . . . ."),
+  once: true,
+  voices: {
+    classic: { lead: "flute", bass: "pluck", arp: "harp" },
+    arabic: { lead: "ney", bass: "oud", arp: "qanun" },
+  },
+};
+
+export const TRACKS: Readonly<Record<TrackId, TrackDef>> = { menu: MENU, battle: BATTLE, victory: VICTORY, warm: WARM };
+
+/** The results tune for a match's end, from the local player's point of view. */
+export function resultsTrack(outcome: "win" | "lose" | "draw"): TrackId {
+  return outcome === "win" ? "victory" : "warm";
+}
+
+/** Steps of silence a tune that plays once rings out for before the music rests (one bar). */
+export const ONCE_TAIL_STEPS = STEPS_PER_BAR;
 
 // ---- Compilation ----------------------------------------------------------
 
@@ -518,9 +629,9 @@ export interface Layers {
   rolls: boolean;
 }
 
-/** Which layers sound at an intensity (the menu ignores intensity). */
+/** Which layers sound at an intensity (only the battle track follows it). */
 export function layersAt(def: TrackDef, level: Intensity): Layers {
-  const lv = def.id === "menu" ? 0 : level;
+  const lv = def.id === "battle" ? level : 0;
   return {
     arp: lv >= def.arpFrom,
     hats: lv >= def.hatsFrom,
@@ -616,9 +727,12 @@ export function styleParts(style: MusicStyle): { tune: boolean; drums: boolean }
  * melody the drums alone are quieter, most of all in the menu, whose drums
  * are light. The menu's lift keeps its peaks at about the full music's
  * (5 put them 3 dB over it); its time-keeper fills the gaps, so it plays a
- * little softer than Full, never louder.
+ * little softer than Full, never louder. The results tunes (S16, measured
+ * the same way, notes/features/celebration.md): the victory tune's drums are
+ * busy, so a small lift keeps it 3 to 4 LU under Full; the warm tune's are
+ * light like the menu's, and its lift keeps it about 5 LU under Full.
  */
-export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2 };
+export const RHYTHM_LIFT: Readonly<Record<TrackId, number>> = { menu: 3.5, battle: 1.2, victory: 2, warm: 4.2 };
 
 /**
  * Rhythm only's time-keeper level, relative to the lifted drums, and the
@@ -639,7 +753,7 @@ export const CALM = { drums: 0.6, sfx: 0.6, sfxCutoff: 3200 } as const;
 
 /** Seconds per step for a track at an intensity. */
 export function stepSeconds(def: TrackDef, level: Intensity): number {
-  return def.stepSec[def.id === "menu" ? 0 : level];
+  return def.stepSec[def.id === "battle" ? level : 0];
 }
 
 // ---- Look-ahead scheduling -------------------------------------------------

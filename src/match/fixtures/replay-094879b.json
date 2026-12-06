@@ -1,0 +1,254 @@
+{
+ "about": "A trophy battle played by taps to its natural end on a build of 094879b (golden edition), as that build saved it (cr-clone-replay), and how it ended there.",
+ "build": "094879b",
+ "tape": {
+  "v": 3,
+  "playerDeck": [
+   "knight",
+   "archers",
+   "giant",
+   "fireball",
+   "musketeer",
+   "mini-pekka",
+   "baby-dragon",
+   "arrows"
+  ],
+  "enemyDeck": [
+   "tombstone",
+   "archers",
+   "musketeer",
+   "wizard",
+   "zap",
+   "bats",
+   "fireball",
+   "giant"
+  ],
+  "playerLevels": {},
+  "enemyLevels": {
+   "knight": 1,
+   "archers": 1,
+   "firecracker": 1,
+   "magic-archer": 1,
+   "giant": 1,
+   "fireball": 1,
+   "musketeer": 1,
+   "mini-pekka": 1,
+   "baby-dragon": 1,
+   "valkyrie": 1,
+   "skeletons": 1,
+   "wizard": 1,
+   "witch": 1,
+   "hog-rider": 1,
+   "balloon": 1,
+   "prince": 1,
+   "pekka": 1,
+   "cannon": 1,
+   "tombstone": 1,
+   "elixir-collector": 1,
+   "gargoyles": 1,
+   "bats": 1,
+   "minions": 1,
+   "skeleton-army": 1,
+   "executioner": 1,
+   "electro-wizard": 1,
+   "ice-wizard": 1,
+   "princess": 1,
+   "mega-knight": 1,
+   "royal-giant": 1,
+   "stone-golem": 1,
+   "digger": 1,
+   "arrows": 1,
+   "zap": 1,
+   "rage": 1,
+   "freeze": 1,
+   "heal": 1,
+   "tornado": 1,
+   "skeleton-barrel": 1,
+   "comet": 1,
+   "mirror": 1,
+   "champion": 1
+  },
+  "elixirRate": 1,
+  "botSeed": 14570,
+  "botProfile": {
+   "thinkInterval": 4,
+   "pushAt": 10,
+   "mistakeRate": 0.25,
+   "allowFinisher": true,
+   "spellIQ": 1.5,
+   "reactionDelay": 1
+  },
+  "opponent": "روبوت البنّاء",
+  "opponentId": "siege",
+  "towers": {
+   "player": "princess",
+   "enemy": "princess"
+  },
+  "abilities": {
+   "player": "rally",
+   "enemy": "rally"
+  },
+  "abilityUses": [],
+  "deploys": [
+   {
+    "t": 49,
+    "c": "knight",
+    "x": 4.499999843499599,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 129,
+    "c": "archers",
+    "x": 13.5000001565004,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 428,
+    "c": "musketeer",
+    "x": 4.499999843499599,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 794,
+    "c": "baby-dragon",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 1109,
+    "c": "fireball",
+    "x": 13.5000001565004,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 1512,
+    "c": "knight",
+    "x": 13.5000001565004,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 1612,
+    "c": "arrows",
+    "x": 4.499999843499599,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 1924,
+    "c": "archers",
+    "x": 13.5000001565004,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 2305,
+    "c": "baby-dragon",
+    "x": 13.5000001565004,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 2618,
+    "c": "giant",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 2994,
+    "c": "knight",
+    "x": 4.499999843499599,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 3212,
+    "c": "musketeer",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 3627,
+    "c": "archers",
+    "x": 4.499999843499599,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 3732,
+    "c": "mini-pekka",
+    "x": 13.5000001565004,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 3840,
+    "c": "arrows",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 4061,
+    "c": "baby-dragon",
+    "x": 4.499999843499599,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 4279,
+    "c": "knight",
+    "x": 4.499999843499599,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 4380,
+    "c": "fireball",
+    "x": 13.5000001565004,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 4491,
+    "c": "musketeer",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 4728,
+    "c": "archers",
+    "x": 4.499999843499599,
+    "y": 22.399999958038247
+   },
+   {
+    "t": 4830,
+    "c": "mini-pekka",
+    "x": 13.5000001565004,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 4935,
+    "c": "arrows",
+    "x": 4.499999843499599,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 5136,
+    "c": "baby-dragon",
+    "x": 4.499999843499599,
+    "y": 23.680001134816596
+   },
+   {
+    "t": 5243,
+    "c": "knight",
+    "x": 13.5000001565004,
+    "y": 21.11999878125989
+   },
+   {
+    "t": 5340,
+    "c": "fireball",
+    "x": 4.499999843499599,
+    "y": 22.399999958038247
+   }
+  ]
+ },
+ "end": {
+  "winner": "enemy",
+  "crowns": [
+   0,
+   1
+  ],
+  "sum": 464856391,
+  "time": 180.033
+ }
+}

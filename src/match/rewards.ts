@@ -12,6 +12,9 @@ import { ARENAS, arenaIndexAt } from "../meta/arenas";
 import { DAILY_BATTLE_GOLD } from "../meta/economy";
 import { loadGifts, matchGift, saveGifts } from "../meta/gifts";
 import { applyMatchResult as applyMetaMatchResult } from "../meta/progress";
+import { markPuzzleSolved } from "../meta/puzzleProgress";
+import { puzzleById } from "../content/puzzles";
+import { settleTrail } from "./adventurePlay";
 import { loadQuests, recordMatch as recordQuestMatch, saveQuests } from "../meta/quests";
 import { cardDisplayName } from "../render/cardNames";
 import type { AppCtx } from "../app/ctx";
@@ -67,15 +70,33 @@ export const currentStreak = (): { wins: number; losses: number } => streak;
 
 // ---- Rewards ---------------------------------------------------------------
 
+/** A challenge's or a puzzle's first win: its gold, and the line that says so. */
+function payFirstWin(ctx: AppCtx, gold: number): void {
+  const { meta, hud, tr } = ctx;
+  meta.profile = { ...meta.profile, gold: meta.profile.gold + gold };
+  ctx.persistProfile();
+  hud.setReward(tr(`First win bonus! +${fmtNum(gold)} 🪙`, `مكافأة أول فوز! +${fmtNum(gold)} 🪙`));
+}
+
+/** An Adventure Trail battle's first-win gold (S38), and the line that says so. */
+function payTrailGold(ctx: AppCtx, gold: number): void {
+  const { meta, hud, tr } = ctx;
+  meta.profile = { ...meta.profile, gold: meta.profile.gold + gold };
+  ctx.persistProfile();
+  hud.setReward(tr(`First win! +${fmtNum(gold)} gold`, `أول فوز! +${fmtNum(gold)} ذهب`));
+}
+
 /** First-time gold for beating a challenge / the daily (never trophies). */
 export function applySpecialReward(ctx: AppCtx, battleKind: BattleKind, activeChallenge: Challenge | null): void {
   const { meta, hud, tr } = ctx;
-  if (battleKind === "challenge" && activeChallenge) {
+  if (battleKind === "challenge" && activeChallenge && puzzleById(activeChallenge.id)) {
+    // An attack puzzle (S39): its own progress key; the first solve pays its gold.
+    if (!markPuzzleSolved(activeChallenge.id)) return;
+    payFirstWin(ctx, activeChallenge.goldReward);
+  } else if (battleKind === "challenge" && activeChallenge) {
     if (challengesDone().has(activeChallenge.id)) return;
     markChallengeDone(activeChallenge.id);
-    meta.profile = { ...meta.profile, gold: meta.profile.gold + activeChallenge.goldReward };
-    ctx.persistProfile();
-    hud.setReward(tr(`First win bonus! +${fmtNum(activeChallenge.goldReward)} 🪙`, `مكافأة أول فوز! +${fmtNum(activeChallenge.goldReward)} 🪙`));
+    payFirstWin(ctx, activeChallenge.goldReward);
   } else if (battleKind === "daily") {
     if (isDailyDone()) return;
     localStorage.setItem(DAILY_DONE_KEY, dateKey(new Date()));
@@ -262,7 +283,12 @@ export function settleMatch(ctx: AppCtx, m: SettleInput): Settlement {
       streak = { wins: 0, losses: streak.losses + 1 };
     }
     saveStreak();
-  } else if (solo && m.winner === "player" && !m.replaying) {
+  } else if (solo && m.kind === "adventure" && !m.replaying && !m.sandbox) {
+    // The Adventure Trail (S38): a win opens the next battle and pays its
+    // first-win gold; a miss is counted (two offer a gentler try).
+    settleTrail(m.battle, (gold) => payTrailGold(ctx, gold));
+  } else if (solo && m.winner === "player" && !m.replaying && !m.sandbox) {
+    // A battle that counts for nobody (Sandbox, a Family turn, Teach a grown-up) pays no bonus.
     applySpecialReward(ctx, m.kind, m.activeChallenge);
   }
   return { recorded, ladder, trophyDelta };

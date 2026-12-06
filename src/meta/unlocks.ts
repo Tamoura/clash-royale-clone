@@ -3,7 +3,7 @@
  * ladder; extra modes and loadout choices open up arena by arena, so the
  * menus grow with the player instead of all landing on day one.
  *
- * Arena numbers are trophy-road indices (0 = Practice Meadow). A feature
+ * Arena numbers are trophy-road indices (0 = Kite Workshop). A feature
  * stays unlocked once the player has reached its arena, even if trophies
  * later drop (losses, the season soft reset).
  *

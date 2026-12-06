@@ -71,7 +71,24 @@ import {
 } from "./render3d/theme";
 import { stateChecksum } from "./net/checksum";
 import { loadMode as loadVariant, type GameMode as GameVariant } from "./launcher/mode";
-import { hasSavedChampion, initChampion } from "./game/customcard";
+import { hasSavedChampion, initChampion, loadChampion } from "./game/customcard";
+import {
+  battleFromSetup,
+  enterTapeWorld,
+  sameStart,
+  tapeAge,
+  tapeRng,
+  TapePlayer,
+  TapeRecorder,
+  type Tape,
+  type TapeSetup,
+} from "./match/tape";
+import { keepTape, savedTape } from "./meta/replays";
+import { clipById } from "./content/clips";
+import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
+import { turnStart, type TurnPlan } from "./match/familyTurns";
+import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
+import { clipBannerText, clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
 import { loadTowerTroop, type TowerTroopId } from "./game/towers";
@@ -82,6 +99,18 @@ import {
   type AbilityId,
 } from "./game/abilities";
 import { applyWaves, challengeStatus, type Challenge } from "./game/challenges";
+import type { Puzzle } from "./content/puzzles";
+import { PuzzleRun, setCurrentPuzzle } from "./match/puzzleRun";
+import { notePuzzleMiss } from "./meta/puzzleProgress";
+import { gentleSteps, loadAdventure } from "./meta/adventureProgress";
+import { puzzleClock, registerPuzzleResults } from "./ui/puzzleHud";
+import type { TrailBattle } from "./content/adventure";
+import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
+import { trailTapeSetup } from "./match/kindTapes";
+import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
+import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailOpponentNames, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
+import { openAdventure } from "./ui/screens/adventure";
+import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
 import { checkSeason, loadAchievements, loadSeason, saveSeason, seasonKey } from "./meta/achievements";
@@ -95,6 +124,9 @@ import { registerRewards } from "./meta/rewardsWire";
 import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
+import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
+import { openFourBanners, RUN_NAME } from "./ui/screens/fourBanners";
+import { loadBanners } from "./meta/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
 import type { AppCtx, MetaState } from "./app/ctx";
@@ -124,9 +156,9 @@ import {
   tierProfile,
   type Tier,
 } from "./match/difficulty";
-import { loadMode, type GameMode } from "./match/modes";
+import { GAME_MODES, loadMode, type GameMode } from "./match/modes";
 import type { PartyPlay } from "./match/party";
-import { archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
+import { ARCHETYPE_NAMES, archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
   clearOnline,
   forfeitOnline,
@@ -210,6 +242,7 @@ import { problemLog } from "./app/problemLog";
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
 import "./audio/wire";
 import "./ui/keepSafeWire";
+import "./ui/spellPictureWarm";
 // The tablet menus (S28): the last stylesheet, so its rules win over the
 // phone rules they adjust. Keep it the last import.
 import "./ui/styles/tablet.css";
@@ -313,7 +346,7 @@ function triggerAbility(): void {
     audio.kingNotReady();
     return;
   }
-  if (recording && mode() === "solo") recording.abilityUses.push(soloTick);
+  if (mode() === "solo") taping?.ability(soloTick, "player");
   showBanner(tr(ABILITIES[meta.abilityChoice].name, ABILITIES[meta.abilityChoice].ar));
   emit("input", { kind: "ability" });
 }
@@ -323,11 +356,59 @@ const liveMatch = browserLiveMatchGuard();
 let replaying = false;
 let replaySpeed = 1;
 let soloTick = 0;
-let recording: ReplayData | null = null;
 let replayDeploys: ReplayData["deploys"] = [];
 let playbackCursor = 0;
 let replayAbilityUses: number[] = [];
 let abilityCursor = 0;
+
+// ---- Watch again (S43, match/tape.ts) -------------------------------------
+// Every solo battle that can be played back exactly is taped with both
+// sides' moves; the last few are kept per player (meta/replays.ts). The
+// older single tape above stays for the trophy battle it already holds.
+/** What the battle being started is made from (set by each solo start, read by announceMatchStart). */
+let tapeSetup: TapeSetup | null = null;
+let tapeHead: Pick<Tape, "kind" | "mode" | "party" | "foe"> | null = null;
+/** The battle being played is being taped; null when it cannot be played back exactly. */
+let taping: TapeRecorder | null = null;
+/** The tape being watched (format 4): its moves, not the bot, play both sides. */
+let tapePlay: TapePlayer | null = null;
+/** What is being watched: a kept battle's number, or a show-me clip's id. */
+let watching: { id: number | null; clip: string | null } | null = null;
+/** Puts the champion and the cards back after a tape's own (enterTapeWorld). */
+let tapeUndo: (() => void) | null = null;
+/** The battle just kept, for its results screen's Watch again. */
+let lastKept: { battle: BattleState; id: number } | null = null;
+/** A show-me clip reached its end: the battle holds still under its end sheet. */
+let clipEnded = false;
+/**
+ * A battle that counts for nobody (S42: a Family turn, Teach a grown-up's
+ * guided battle): settled like Sandbox (no trophies, gold, gifts, quests,
+ * Crown Pass, achievements or automatic level), never taped, and leaving
+ * it costs nothing. Each start sets it; startChallenge takes it from pendingGuest.
+ */
+let guestBattle = false;
+let pendingGuest = false;
+/** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
+let familyPlan: TurnPlan | null = null;
+let closeClipEnd: (() => void) | null = null;
+
+/** Stop watching a tape: its world goes back to the player's own. */
+function endTape(): void {
+  tapePlay = null;
+  watching = null;
+  clipEnded = false;
+  const close = closeClipEnd;
+  closeClipEnd = null;
+  close?.();
+  const undo = tapeUndo;
+  tapeUndo = null;
+  undo?.();
+}
+
+/** The Studio champion as it is now, when either deck holds it (a tape keeps it). */
+function championIn(...decks: readonly CardId[][]): TapeSetup["champion"] {
+  return decks.some((d) => d.includes("champion")) ? loadChampion() : undefined;
+}
 
 const sandboxResetBtn = document.createElement("button");
 sandboxResetBtn.className = "sandbox-reset";
@@ -408,6 +489,8 @@ function persistProfile(): void {
 function battleArenaId(): string {
   const forced = new URLSearchParams(location.search).get("arena");
   if (forced && ARENAS.some((a) => a.id === forced)) return forced;
+  // An Adventure Trail battle (S38) is played in its own arena look.
+  if (trailArena) return trailArena;
   return ARENAS[arenaIndexAt(meta.profile.trophies)].id;
 }
 
@@ -488,6 +571,24 @@ function isSandbox(): boolean {
   return activeMode().id === "sandbox";
 }
 
+/** The saved Sandbox applies to the battle being played (not to round 9's own battles: match/soloRules.ts). */
+function sandboxNow(): boolean {
+  return sandboxApplies(battleKind, activeMode().id);
+}
+
+/** The solo battle being played, for its two questions (match/soloRules.ts): who moves, and does it count. */
+function soloNow(): SoloNow {
+  const trail = battleKind === "adventure" ? liveTrail() : null;
+  return {
+    kind: battleKind,
+    modeId: activeMode().id,
+    guest: guestBattle,
+    family: guestBattle ? familyPlan : null,
+    trailPuzzle: trail ? trail.puzzle !== null : null,
+    legacyReplay: replaying && !tapePlay,
+  };
+}
+
 // ---- Special solo battles (draft / challenge / daily) --------------------
 // "ladder" is the normal bot match that moves trophies/chests; the special
 // kinds replay themselves on "Play again" and never touch the ladder.
@@ -495,7 +596,21 @@ function isSandbox(): boolean {
 let battleKind: BattleKind = "ladder";
 let activeChallenge: Challenge | null = null;
 let waveCursor = { next: 0 };
+/**
+ * The attack puzzle being played (S39), or null. It belongs to one battle:
+ * any other battle that starts leaves it behind (livePuzzle reads null).
+ */
+let activePuzzle: PuzzleRun | null = null;
+const livePuzzle = (): PuzzleRun | null => (activePuzzle && activePuzzle.battle === battle ? activePuzzle : null);
 let draftDecks: { mine: CardId[]; bot: CardId[] } | null = null;
+/**
+ * The Adventure Trail battle being played (S38), or null. It belongs to one
+ * battle (liveTrail reads null once another starts); `trailArena` is its
+ * arena look while it is on screen, cleared by any other start and Home.
+ */
+let activeTrail: TrailRun | null = null;
+const liveTrail = (): TrailRun | null => (activeTrail && activeTrail.battle === battle ? activeTrail : null);
+let trailArena: string | null = null;
 
 // ---- Game variant (Classic edition vs Golden Age edition) ---------------
 // The variant is the arena theme under the hood; switching reloads the page.
@@ -617,6 +732,12 @@ if (import.meta.env.DEV) {
 
 function selectCard(id: CardId | null): void {
   if (replaying) id = null; // replays are watch-only
+  // An attack puzzle's card rule (S39): a resting card is not picked up.
+  const puzzle = id === null || battle.result ? null : livePuzzle();
+  if (id !== null && puzzle && !puzzle.allows(id)) {
+    restingCardHint(id);
+    id = null;
+  }
   selectedCard = id;
   if (id !== null) emit("input", { kind: "select", cardId: id });
   hud.setSelected(id);
@@ -703,6 +824,22 @@ function restart(): void {
     restartOnline(ctx);
     return;
   }
+  if (battleKind === "adventure" && replaying) {
+    // Watched a kept trail battle (S43): the trail, to pick what to play.
+    ctx.openAdventure();
+    return;
+  }
+  if (battleKind === "adventure" && activeTrail) {
+    // The trail (S38): the next battle after a win, else the same battle again.
+    const r = trailResult(activeTrail.battle);
+    const t = r ? againTarget(r) : { battle: activeTrail.trail, variant: activeTrail.setup.variant };
+    startAdventure(t.battle, t.variant);
+    return;
+  }
+  if (battleKind === "challenge" && activePuzzle && activeChallenge === activePuzzle.challenge) {
+    startPuzzle(activePuzzle.puzzle); // a fresh try, with no cost
+    return;
+  }
   if (battleKind === "challenge" && activeChallenge) {
     startChallenge(activeChallenge);
     return;
@@ -719,17 +856,28 @@ function restart(): void {
     startWarmUp();
     return;
   }
+  if (battleKind === "banners") {
+    // A Four Banners run (S41): the next battle, the same bot again, or the run's screen.
+    bannersAgain(ctx);
+    return;
+  }
   startLadder();
 }
 
 /** A normal trophy/chest bot match with the saved deck + selected mode. */
 function startLadder(): void {
+  endTape();
+  guestBattle = false;
+  familyPlan = null;
   leaveOnline();
+  trailArena = null;
   battleKind = "ladder";
   activeChallenge = null;
   const gameMode = activeMode();
-  // Crazy mode rerolls a scrambled card set each match; other modes use stock.
-  setCardOverrides(gameMode.id === "crazy" ? crazyCards() : null);
+  // Crazy mode rerolls a scrambled card set each match; other modes use
+  // stock. The scramble's seed goes on the battle's tape (Watch again).
+  const crazySeed = gameMode.id === "crazy" ? Math.floor(Math.random() * 0x7fffffff) : undefined;
+  setCardOverrides(crazySeed !== undefined ? crazyCards(tapeRng(crazySeed)) : null);
   const archetype = pickArchetype();
   // Mirror mode: player and bot share one random deck for a pure-skill match.
   const shared = gameMode.mirror ? botDeck() : null;
@@ -747,6 +895,16 @@ function startLadder(): void {
   const foeLoadout = botLoadout();
   const towers = { player: meta.towerTroop, enemy: foeLoadout.towerTroop };
   const abilities = { player: meta.abilityChoice, enemy: foeLoadout.ability };
+  tapeSetup = {
+    decks: [[...myDeck], [...foeDeck]],
+    levels: [{ ...meta.cardLevels }, { ...foeLevels }],
+    elixirRate: gameMode.elixirRate,
+    towers: [towers.player, towers.enemy],
+    abilities: [abilities.player, abilities.enemy],
+    crazySeed,
+    champion: championIn(myDeck, foeDeck),
+  };
+  tapeHead = { kind: "ladder", mode: gameMode.id, party: party ? (party.deck ? "mixed" : party.mode.id) : undefined, foe: archetype };
   battle = createBattle(
     myDeck,
     foeDeck,
@@ -798,26 +956,6 @@ function startLadder(): void {
   audio.setIntensity(0);
   audio.restartMusic();
   sandboxResetBtn.style.display = isSandbox() ? "" : "none";
-  // Crazy mode scrambles card stats each match, so it can't replay.
-  recording =
-    isSandbox() || gameMode.id === "crazy"
-      ? null
-      : {
-          v: 3,
-          playerDeck: [...myDeck],
-          enemyDeck: [...foeDeck],
-          playerLevels: { ...meta.cardLevels },
-          enemyLevels: { ...foeLevels },
-          elixirRate: gameMode.elixirRate ?? 1,
-          botSeed,
-          botProfile: banded,
-          opponent: baseName,
-          opponentId: archetype,
-          towers,
-          abilities,
-          abilityUses: [],
-          deploys: [],
-        };
   if (!isSandbox()) {
     showVersus(championBotMatch ? `👑 ${baseName}` : baseName, {
       trophies: meta.profile.trophies,
@@ -833,6 +971,16 @@ function startLadder(): void {
 function startReplay(): void {
   const rep = storedReplay();
   if (!rep) return;
+  // Made under other battle rules or another computer (S43, S44): it would
+  // play a different battle. The Watch screen labels it Older version instead.
+  if (tapeAge(rep) !== "current") {
+    openWatch(ctx);
+    return;
+  }
+  endTape();
+  guestBattle = false;
+  familyPlan = null;
+  trailArena = null;
   battleKind = "ladder";
   activeChallenge = null;
   clearOnline();
@@ -850,7 +998,6 @@ function startReplay(): void {
   // Tapes from before the optional bot knobs carry only the first two.
   bot = createBot(rep.botSeed, { ...BOT_PROFILE_DEFAULTS, ...rep.botProfile });
   replaying = true;
-  recording = null;
   soloTick = 0;
   playbackCursor = 0;
   replayDeploys = rep.deploys;
@@ -877,6 +1024,118 @@ function startReplay(): void {
   announceMatchStart();
 }
 
+/** Start a replay at double speed: the speed pill's own 2x, so the pill shows it too. */
+function replayAtSpeed(speed: WatchSpeed): void {
+  if (speed !== 2) return;
+  document.querySelector<HTMLButtonElement>('.replay-pill .replay-speed[data-speed="2"]')?.click();
+}
+
+/** The party a tape was played in, for its Play again (null: the saved Battle setup). */
+function tapeParty(tape: Tape): PartyPlay | null {
+  if (!tape.party) return null;
+  if (tape.party === "mixed") return { mode: GAME_MODES[0], deck: [...tape.setup.decks[0]] };
+  const mode = GAME_MODES.find((m) => m.id === tape.party);
+  return mode ? { mode, deck: null } : null;
+}
+
+/** A Four Banners battle's name on the Watch screen (S43): its run's name, both languages. */
+function bannersTapeTitle(): [string, string] {
+  const size = loadBanners().run?.size ?? 4;
+  return [RUN_NAME[size][0], RUN_NAME[size][1]];
+}
+
+/** The opponent's name as a tape's battle showed it, in today's words. */
+function tapeFoeName(tape: Tape): string {
+  if (tape.foeName) return tr(...tape.foeName);
+  const ch = tape.setup.challenge;
+  if (tape.kind === "challenge" && ch) return challengeName(ch);
+  if (tape.kind === "daily") return dailyBotName();
+  if (tape.kind === "draft") return draftBotName();
+  if (tape.kind === "warmup") return tr("Warm-up Bot", "روبوت الإحماء");
+  if (tape.mode === "sandbox") return tr("Training dummy", "دمية تدريب");
+  if (tape.foe && tape.foe in ARCHETYPE_NAMES) return archetypeName(tape.foe as ArchetypeId);
+  return tr("Bot", "الروبوت");
+}
+
+/**
+ * Watch a tape (S43): a kept battle or a show-me clip. Both sides' moves
+ * come from the tape (the bot does not play), in the arena it was played
+ * in, at normal or double speed. What it was (its kind, challenge, draft
+ * decks, party) is set as the battle's own, so Play again on its results
+ * screen plays that kind again, as it would have after the battle itself.
+ */
+function startTape(tape: Tape, from: { id: number | null; clip: string | null }, speed: WatchSpeed = 1): void {
+  endTape();
+  guestBattle = false;
+  familyPlan = null;
+  const s = tape.setup;
+  clearOnline();
+  battleKind = tape.kind === "clip" ? "ladder" : tape.kind;
+  activeChallenge = tape.kind === "challenge" ? (s.challenge ?? null) : null;
+  waveCursor = { next: 0 };
+  if (tape.kind === "draft") draftDecks = { mine: [...s.decks[0]], bot: [...s.decks[1]] };
+  party = tapeParty(tape);
+  tapeUndo = enterTapeWorld(s);
+  battle = battleFromSetup(s);
+  tapePlay = new TapePlayer(tape);
+  watching = from;
+  replaying = true;
+  taping = null;
+  tapeSetup = null;
+  tapeHead = null;
+  soloTick = 0;
+  replayDeploys = [];
+  playbackCursor = 0;
+  replayAbilityUses = [];
+  abilityCursor = 0;
+  replaySpeed = 1;
+  championBotMatch = false;
+  sandboxResetBtn.style.display = "none";
+  closeDeckPicker();
+  selectCard(null);
+  hud.setReward(null);
+  hud.setOpponentName(tapeFoeName(tape));
+  hud.setReplayControl((v) => {
+    replaySpeed = v;
+  }, battle);
+  scene.setArenaLook(ARENAS.some((a) => a.id === tape.arena) ? tape.arena : battleArenaId());
+  scene.setViewpoint("player");
+  beginCastBattle(); // the whole battle fields the cast or the procedural roster (afterCastGate)
+  scene.reset();
+  audio.setIntensity(0);
+  audio.restartMusic();
+  startCountdown();
+  const clip = from.clip ? clipById(from.clip) : null;
+  // A clip's banner: its title and the one thing to watch for (KE-7).
+  const words = clip ? clipBannerText(clip) : tr("REPLAY: tap 2x or 4x", `إعادة: اضغط ${fmtNum(2)}x أو ${fmtNum(4)}x`);
+  window.setTimeout(() => {
+    if (tapePlay?.tape === tape) showBanner(words);
+  }, 2600);
+  announceMatchStart();
+  if (activeChallenge) hud.setClockGoal(battle, challengeClock(activeChallenge.surviveFor));
+  replayAtSpeed(speed);
+}
+
+/** A show-me clip reached its last step: it holds still, and its end sheet asks what next. */
+function endClip(): void {
+  if (clipEnded || !watching?.clip) return;
+  clipEnded = true;
+  const id = watching.clip;
+  const clip = clipById(id);
+  if (tapePlay && !tapePlay.matches(battle)) {
+    problemLog.record("error", new Error(`clip ${id} ended away from its tape`), "replay");
+  }
+  if (!clip) return;
+  closeClipEnd = clipEndSheet(clip, {
+    again: () => ctx.watchClip(id),
+    more: () => {
+      endTape();
+      openWatch(ctx);
+    },
+  });
+}
+registerSimHold(() => clipEnded);
+
 /**
  * Solo battle with explicit decks; never moves trophies/chests. `tier`: the
  * bot's level (the warm-up's gentlest one), else the player's own.
@@ -887,21 +1146,50 @@ function startSpecialBattle(
   theirs: CardId[],
   opponentName: string,
   tier?: Tier,
+  /** A battle already set up (an attack puzzle's, S39); else a fresh one from the decks. */
+  made?: BattleState,
+  /**
+   * Watch again (S43) for round 9's own battles: what the battle was and who
+   * the opponent was (both languages), and for a battle already set up the
+   * tape setup that rebuilds it. A made battle without one is never taped
+   * (an attack puzzle: its goal ends it outside the battle rules).
+   */
+  tapeInfo?: { setup?: TapeSetup; title: [string, string]; foe: [string, string] },
 ): void {
+  endTape();
+  guestBattle = pendingGuest;
+  familyPlan = null;
+  pendingGuest = false;
+  if (kind !== "adventure") trailArena = null;
   battleKind = kind;
   clearOnline();
   setCardOverrides(null);
   // Level playing field: no card levels in special modes.
   const foeLoadout = botLoadout();
-  battle = createBattle(
-    mine,
-    theirs,
-    {},
-    1,
-    { player: meta.towerTroop, enemy: foeLoadout.towerTroop },
-    { player: meta.abilityChoice, enemy: foeLoadout.ability },
-  );
-  recording = null;
+  tapeSetup = made
+    ? (tapeInfo?.setup ?? null)
+    : {
+        decks: [[...mine], [...theirs]],
+        levels: [{}, {}],
+        elixirRate: 1,
+        towers: [meta.towerTroop, foeLoadout.towerTroop],
+        abilities: [meta.abilityChoice, foeLoadout.ability],
+        champion: championIn(mine, theirs),
+      };
+  tapeHead = {
+    kind: kind === "challenge" || kind === "daily" || kind === "draft" || kind === "warmup" || kind === "banners" || kind === "adventure" ? kind : "ladder",
+    ...(tapeInfo ? { title: tapeInfo.title, foeName: tapeInfo.foe } : {}),
+  };
+  battle =
+    made ??
+    createBattle(
+      mine,
+      theirs,
+      {},
+      1,
+      { player: meta.towerTroop, enemy: foeLoadout.towerTroop },
+      { player: meta.abilityChoice, enemy: foeLoadout.ability },
+    );
   replaying = false;
   bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
@@ -919,7 +1207,74 @@ function startSpecialBattle(
   announceMatchStart();
 }
 
+/**
+ * An attack puzzle (S39): its own battle (match/puzzleRun.ts: the fixed
+ * deck, plain tower defenders, no King's ability, the weakened King), the
+ * goal chip in the clock's place, and its card rule in the hand. Every try
+ * is free; Play again is a fresh try.
+ */
+function startPuzzle(p: Puzzle): void {
+  const run = new PuzzleRun(p);
+  activePuzzle = run;
+  setCurrentPuzzle(run);
+  activeChallenge = run.challenge;
+  waveCursor = { next: 0 };
+  startSpecialBattle("challenge", [...p.deck], [...p.deck], challengeName(run.challenge), undefined, run.battle);
+  hud.setClockGoal(battle, puzzleClock(run));
+  const rules = p.goal.rules;
+  hud.setCardGate(battle, rules?.onlyCards || rules?.maxPlays !== undefined ? (id) => run.allows(id) : null);
+}
+
+/**
+ * An Adventure Trail battle (S38): the battle's own setup (match/adventureRun.ts:
+ * your deck and loadout against its computer, or a puzzle's fixed deck), in
+ * its arena look, with its card at the start. A puzzle battle runs through
+ * the attack puzzles' own run, card rule and goal chip included. Every try
+ * is free.
+ */
+function startAdventure(b: TrailBattle, variant: TrailVariant): void {
+  // A gentler try is one step softer after two misses, two after two more (S38).
+  const steps = variant === "gentle" ? Math.max(1, gentleSteps(b.id, loadAdventure())) : 1;
+  const setup = trailSetup(b, variant, { deck: meta.playerDeck, towerTroop: meta.towerTroop, ability: meta.abilityChoice }, steps);
+  const run = new TrailRun(setup);
+  activeTrail = run;
+  setCurrentTrail(run);
+  activePuzzle = run.puzzle;
+  setCurrentPuzzle(null);
+  activeChallenge = null;
+  trailArena = b.arena;
+  // Watch again (S43): kept only when its tape rebuilds it exactly (match/kindTapes.ts).
+  const tapeInfo = {
+    title: [b.name[0], b.name[1]] as [string, string],
+    foe: [...trailOpponentNames(b)] as [string, string],
+    setup: trailTapeSetup(setup, championIn(setup.myDeck, setup.foeDeck)) ?? undefined,
+  };
+  startSpecialBattle("adventure", setup.myDeck, setup.foeDeck, trailOpponentName(b), undefined, run.battle, tapeInfo);
+  // The battle's computer plays at its own level (no computer in a puzzle).
+  if (setup.profile) bot = createBot(Date.now() & 0xffff, setup.profile);
+  const goal = trailPuzzleClock(run);
+  if (goal && run.puzzle) {
+    hud.setClockGoal(battle, goal);
+    const rules = run.puzzle.puzzle.goal.rules;
+    hud.setCardGate(battle, rules?.onlyCards || rules?.maxPlays !== undefined ? (id) => run.allows(id) : null);
+  } else {
+    const card = trailStartCard(run);
+    hud.showStartCard(card.art, card);
+  }
+}
+
+/** A card the puzzle does not use was picked: say so at the card, softly. */
+function restingCardHint(id: CardId): void {
+  const slot = Array.from(document.querySelectorAll<HTMLElement>("#hud button.card")).find((b) => b.dataset.card === id);
+  const r = slot?.getBoundingClientRect();
+  if (!r) return;
+  hud.dropHint(restingCardText(), r.left + r.width / 2, r.top);
+  audio.cantPlaceHere();
+}
+
 function startChallenge(ch: Challenge): void {
+  activePuzzle = null;
+  setCurrentPuzzle(null);
   activeChallenge = ch;
   waveCursor = { next: 0 };
   startSpecialBattle("challenge", ch.deck, ch.deck, challengeName(ch));
@@ -944,6 +1299,43 @@ function startDaily(): void {
   startSpecialBattle("daily", deckOfDay, deckOfDay, dailyBotName());
 }
 
+/**
+ * A Family turn (S42): the round's own battle (the same deck, opponent
+ * deck and seed for everyone, no card levels) against the normal bot at
+ * this member's gentle level. A normal battle, never Sandbox whatever the
+ * saved Battle setup says (the bot must play: match/familyTurns.ts), and a
+ * guest battle: it changes no one's game.
+ */
+function startFamilyTurn(plan: TurnPlan, foeName: string): void {
+  endTape();
+  leaveOnline();
+  const start = turnStart(plan);
+  battleKind = start.kind;
+  activeChallenge = null;
+  party = { mode: start.mode, deck: start.deck };
+  setCardOverrides(null);
+  guestBattle = true;
+  familyPlan = plan;
+  championBotMatch = false;
+  battle = battleFromSetup(plan.setup);
+  bot = start.bot;
+  replaying = false;
+  soloTick = 0;
+  selectCard(null);
+  hud.setReward(null);
+  hud.setOpponentName(foeName);
+  scene.setArenaLook(battleArenaId());
+  scene.setViewpoint("player");
+  beginCastBattle(); // the whole battle fields the cast or the procedural roster (afterCastGate)
+  scene.reset();
+  audio.setIntensity(0);
+  audio.restartMusic();
+  sandboxResetBtn.style.display = "none";
+  closeDeckPicker();
+  startCountdown();
+  announceMatchStart();
+}
+
 /** Instant sandbox restart — no countdown between experiments. */
 function sandboxReset(): void {
   afterCastGate(() => {
@@ -960,6 +1352,16 @@ sandboxResetBtn.addEventListener("click", () => {
 /** Tell the hooks a solo match (ladder, special or replay) just started. */
 function announceMatchStart(): void {
   if (!replaying) hud.setReplayControl(null, battle);
+  // Watch again (S43): tape this battle when its setup rebuilds it exactly.
+  // Never the guided battle (the coach holds and weakens it), a friend
+  // game, or a battle being watched.
+  taping = null;
+  if (!replaying && !guestBattle && tapeSetup && tapeHead && !onlineSession() && activeChallenge?.id !== "tutorial") {
+    const setup: TapeSetup = battleKind === "challenge" && activeChallenge ? { ...tapeSetup, challenge: activeChallenge } : tapeSetup;
+    if (sameStart(setup, battle)) taping = new TapeRecorder({ ...tapeHead, arena: battleArenaId(), setup });
+  }
+  tapeSetup = null;
+  tapeHead = null;
   if (battleKind !== "challenge") hud.setClockGoal(battle, MATCH_CLOCK);
   // A trophy match leaves a marker until it ends: a reload mid-battle is a loss.
   if (
@@ -967,7 +1369,7 @@ function announceMatchStart(): void {
       kind: battleKind,
       online: onlineSession() !== null,
       replay: replaying,
-      sandbox: isSandbox(),
+      sandbox: countsForNobody(soloNow()),
       tutorial: activeChallenge?.id === "tutorial",
     })
   ) {
@@ -999,7 +1401,9 @@ function showPicker(id: string): void {
 }
 
 function openHome(): void {
+  endTape();
   leaveOnline();
+  trailArena = null;
   buildHome(ctx);
   showPicker("home");
 }
@@ -1015,11 +1419,37 @@ function closeDeckPicker(): void {
 const hud = new Hud(topbar, hudRoot, overlay, {
   onSelectCard: selectCard,
   onDeployAt: (x, y) => tryDeployAt(x, y),
-  onRestart: () => afterCastGate(restart),
+  // A Family turn's Play again comes back to the round (S42).
+  onRestart: () => {
+    if (guestBattle && familyTakesOver(ctx)) return;
+    afterCastGate(restart);
+  },
   onMuted: (muted) => audio.setMuted(muted),
   onElixirLeak: () => audio.elixirLeak(),
   onAbility: triggerAbility,
-  onHome: openHome,
+  // The moment on the field before the results card (S16): a cheer, a kind
+  // shrug or a wave. Not after Leave: the child asked to go.
+  onFieldMoment: (outcome) => !forfeited && scene.fieldMoment(outcome),
+  // After an Adventure Trail battle (S38), OK and Leave go back to the trail;
+  // after a Four Banners battle (S41), to the run's screen; a Family turn's
+  // come back to the round (S42).
+  onHome: () => {
+    if (guestBattle && familyTakesOver(ctx)) return;
+    if (battleKind === "adventure" && !onlineSession()) ctx.openAdventure();
+    else if (battleKind === "banners" && !onlineSession()) ctx.openBanners();
+    else openHome();
+  },
+  // A Family turn's Play again moves the round on, and says so (S42).
+  againLabel: () =>
+    onlineSession()
+      ? null
+      : guestBattle
+        ? familyAgainLabel(battle)
+        : battleKind === "adventure"
+          ? trailAgainLabel(battle)
+          : battleKind === "banners"
+            ? bannersAgainLabel()
+            : null,
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {
     openHome();
@@ -1041,11 +1471,13 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   // replay (nothing to play), the sandbox (the bar is always full) or the
   // tutorial (the coach is talking).
   sparksHintAllowed: () =>
-    earlyBattles && !replaying && !(isSandbox() && !onlineSession()) && activeChallenge?.id !== "tutorial",
+    earlyBattles && !replaying && !(sandboxNow() && !onlineSession()) && activeChallenge?.id !== "tutorial",
   playerTrophies: () => (ladderMatch() ? meta.profile.trophies : null),
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
+  // A puzzle (S39) or a trail battle (S38) is left freely: no "counts as a
+  // loss" question, nothing counted.
   leaveCost: () =>
-    replaying || (isSandbox() && !onlineSession())
+    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -1079,7 +1511,7 @@ on("matchStart", () => {
 
 /** A real trophy match: solo ladder, not sandbox practice or a replay. */
 function ladderMatch(): boolean {
-  return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox();
+  return battleKind === "ladder" && !onlineSession() && !replaying && !isSandbox() && !guestBattle;
 }
 
 /** The match being played was given up from the battle menu (cleared at every start). */
@@ -1101,7 +1533,7 @@ function forfeitMatch(): void {
   }
   const winner: Side = localSide() === "player" ? "enemy" : "player";
   const result = { winner, playerCrowns: battle.player.crowns, enemyCrowns: battle.enemy.crowns };
-  recording = null; // a forfeited match is not worth a replay
+  taping = null;
   forfeited = true; // the loss pays no Good try bonus (meta/gifts.ts matchGift)
   setPhase("playing");
   battle.result = result;
@@ -1136,11 +1568,29 @@ const ctx: AppCtx = {
       draftDecks = { mine, bot };
       startSpecialBattle("draft", mine, bot, draftBotName());
     }),
-  startChallenge: (ch) =>
+  startChallenge: (ch, opts) =>
     afterCastGate(() => {
       party = null;
+      pendingGuest = opts?.guest === true;
       startChallenge(ch);
     }),
+  startPuzzle: (p) =>
+    afterCastGate(() => {
+      party = null;
+      startPuzzle(p);
+    }),
+  startAdventure: (b, v) =>
+    afterCastGate(() => {
+      party = null;
+      startAdventure(b, v);
+    }),
+  startFamilyTurn: (plan, foeName) => afterCastGate(() => startFamilyTurn(plan, foeName)),
+  // Leaving a watched battle for another screen ends the watching (its
+  // champion and cards go back to the player's own) before that screen opens.
+  openFamily: () => {
+    endTape();
+    openFamily(ctx);
+  },
   startReplay: () =>
     afterCastGate(() => {
       party = null;
@@ -1151,13 +1601,53 @@ const ctx: AppCtx = {
       party = null;
       startWarmUp();
     }),
+  startBanners: (b) =>
+    afterCastGate(() => {
+      party = null;
+      activeChallenge = null;
+      noteBannerBattle(b);
+      startSpecialBattle("banners", b.deck, [...b.foe.deck], tr(...b.foe.name), b.foe.tier, undefined, {
+        title: bannersTapeTitle(),
+        foe: [b.foe.name[0], b.foe.name[1]],
+      });
+    }),
+  watchTape: (id, speed = 1) =>
+    afterCastGate(() => {
+      const kept = savedTape(id);
+      // Gone, or from other battle rules: the Watch screen shows why.
+      if (!kept || tapeAge(kept.tape) !== "current") {
+        openWatch(ctx);
+        return;
+      }
+      startTape(kept.tape, { id, clip: null }, speed);
+    }),
+  watchClip: (id) =>
+    afterCastGate(() => {
+      const clip = clipById(id);
+      if (clip) startTape(clip.tape, { id: null, clip: id });
+    }),
+  openWatch: () => {
+    endTape();
+    openWatch(ctx);
+  },
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
   openChests: () => openChests(ctx),
   openChallenges: () => openChallenges(ctx),
+  openAdventure: () => {
+    endTape();
+    leaveOnline();
+    trailArena = null;
+    openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
+  },
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
+  openBanners: () => {
+    endTape();
+    leaveOnline();
+    openFourBanners(ctx);
+  },
   openLobby: (opts) => {
     // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
     if (!onlineAllowed()) {
@@ -1181,6 +1671,10 @@ const ctx: AppCtx = {
   battleArenaId,
   botDeck: () => botDeck(),
   hasReplay: () => !!storedReplay(),
+  legacyReplayAge: () => {
+    const rep = storedReplay();
+    return rep ? tapeAge(rep) : null;
+  },
   setBattle: (b) => {
     battle = b;
   },
@@ -1191,11 +1685,42 @@ const ctx: AppCtx = {
 };
 // Reward loop (gifts, Trophy Trail, Crown Pass): hooks and Home slots.
 registerRewards(ctx);
+// Watch again (S43): the results screen's card, for a battle just kept or
+// one being watched (the older tape's replay too).
+registerWatchAgain((b) => {
+  if (lastKept && lastKept.battle === b) {
+    const id = lastKept.id;
+    return (speed) => ctx.watchTape(id, speed);
+  }
+  if (b !== battle || !replaying) return null;
+  const id = watching?.id ?? null;
+  if (id !== null) return (speed) => ctx.watchTape(id, speed);
+  if (!tapePlay && !watching) {
+    return (speed) =>
+      afterCastGate(() => {
+        party = null;
+        startReplay();
+        replayAtSpeed(speed);
+      });
+  }
+  return null;
+});
+// A friend game takes over from a tape being watched (and is nobody's guest battle).
+on("matchStart", (m) => {
+  if (!m.online) return;
+  endTape();
+  guestBattle = false;
+  familyPlan = null;
+});
+// Family turns (S42): each turn's result goes to the round.
+registerFamily();
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);
 // Your tower looks (S36): handed to the towers before every battle and on Home.
 registerWardrobe(ctx);
+// Four Banners (S41): its battles' results, its results card and its Unlocked toast.
+registerFourBanners(ctx);
 // Ramadan and Eid (S50, Golden Age): the tablet's own calendar, the lanterns,
 // the dusk sky and the Eid keepsake. A hook build can stage a day with
 // ?festive=ramadan|eid|none (the shipped game always follows the calendar).
@@ -1254,6 +1779,8 @@ onPrefs((p) => {
     collection: ctx.openCollection,
     challenges: ctx.openChallenges,
     chests: ctx.openChests,
+    adventure: ctx.openAdventure,
+    banners: ctx.openBanners,
   };
   const draw = again[screenNow];
   if (draw) drawAgainInPlace(draw);
@@ -1325,6 +1852,18 @@ ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
 // The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
 installBreakReminder();
+// A missed attack puzzle's hint on the results screen, after two tries (S39).
+registerPuzzleResults();
+// The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.
+// A flyer battle missed with a ground deck: its card offers Change deck, back to the trail after.
+registerAdventureResults((b, v) => ctx.startAdventure(b, v), {
+  deck: () => meta.playerDeck,
+  changeDeck: () => {
+    hud.dismiss();
+    endTape();
+    ctx.openDeckPicker({ mode: "deck", back: () => ctx.openAdventure() });
+  },
+});
 // What's new is for children who knew the game before this update: a
 // player whose guided battle is still ahead counts it as seen (S37).
 settleNewsAtBoot(localStorage, tutorialDone());
@@ -1533,7 +2072,10 @@ function flyCardToField(cardId: CardId, clientX: number, clientY: number): void 
     .finished.finally(() => fly.remove());
 }
 
-/** A fallen tower's crown arcs up to the scoreboard of whoever earned it. */
+/**
+ * A fallen tower's crown arcs up to the scoreboard of whoever earned it; the
+ * scoreboard's count changes and pops as it lands (S16), not before.
+ */
 function flyCrown(ax: number, ay: number, towerSide: Side): void {
   if (reduceMotion()) return;
   const earner = towerSide === localSide() ? "enemy" : "player";
@@ -1549,6 +2091,7 @@ function flyCrown(ax: number, ay: number, towerSide: Side): void {
   document.body.appendChild(crown);
   const dx = t.left + t.width / 2 - from.x;
   const dy = t.top + t.height / 2 - from.y;
+  const land = hud.crownFlying(earner);
   crown
     .animate(
       [
@@ -1559,7 +2102,10 @@ function flyCrown(ax: number, ay: number, towerSide: Side): void {
       ],
       { duration: 900, easing: "cubic-bezier(.3,.1,.4,1)" },
     )
-    .finished.finally(() => crown.remove());
+    .finished.finally(() => {
+      crown.remove();
+      land();
+    });
 }
 
 function tryDeployAt(clientX: number, clientY: number): void {
@@ -1590,12 +2136,18 @@ function tryDeployAt(clientX: number, clientY: number): void {
       clearPreview();
       return;
     }
+    const puzzle = livePuzzle();
+    if (puzzle && !puzzle.allows(selectedCard)) {
+      restingCardHint(selectedCard);
+      selectCard(null);
+      return;
+    }
     if (deployCard(battle, side, selectedCard, pos.x, pos.y)) {
+      puzzle?.notePlay(selectedCard); // the goal checker counts it (S39)
+      const trailRun = liveTrail();
+      if (trailRun && !trailRun.puzzle) trailRun.notePlay(selectedCard); // a trail battle's few-cards mark (S38)
       scene.dismissLaneCallout();
-      // Replay tape: remember the card and the exact tick it went down.
-      if (recording && mode() === "solo") {
-        recording.deploys.push({ t: soloTick, c: selectedCard, x: pos.x, y: pos.y });
-      }
+      if (mode() === "solo") taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
       emit("input", { kind: "deploy", cardId: selectedCard });
       flyCardToField(selectedCard, clientX, clientY);
       scene.deployFlash(pos.x, pos.y);
@@ -1728,7 +2280,7 @@ function finishMatch(winner: Side | "draw"): void {
     winner,
     kind: battleKind,
     online,
-    sandbox: isSandbox(),
+    sandbox: countsForNobody(soloNow()),
     replaying,
     championBotMatch,
     activeChallenge,
@@ -1758,7 +2310,7 @@ function finishMatch(winner: Side | "draw"): void {
     online,
     battle,
     replay: replaying,
-    sandbox: !online && isSandbox(),
+    sandbox: !online && countsForNobody(soloNow()),
   });
 }
 
@@ -1782,13 +2334,17 @@ const battleEventSteps: readonly EventStep[] = [
     }
   },
   (ev) => {
-    if (ev.type === "finish" && recording && mode() === "solo" && battleKind === "ladder" && !isSandbox()) {
-      try {
-        localStorage.setItem(REPLAY_KEY, JSON.stringify(recording));
-      } catch {
-        // tape too big / storage unavailable — skip silently
-      }
-      recording = null;
+    // Watch again (S43): keep the battle just taped; a watched one that
+    // ended away from its tape goes in the problem log (never on screen).
+    if (ev.type !== "finish" || onlineSession()) return;
+    const tape = taping;
+    taping = null;
+    if (tape) {
+      const id = keepTape(tape.finish(battle, soloTick));
+      if (id !== null) lastKept = { battle, id };
+    }
+    if (tapePlay && !tapePlay.matches(battle)) {
+      problemLog.record("error", new Error(`a replay ended away from its tape (${tapePlay.refused} moves refused)`), "replay");
     }
   },
   (ev) => {
@@ -1885,8 +2441,15 @@ function frameBody(now: number): void {
     } else {
       acc += dt * (replaying ? replaySpeed : 1);
       while (acc >= SIM_DT) {
+        // A show-me clip at its last step holds still (endClip).
+        if (clipEnded) {
+          acc = 0;
+          break;
+        }
+        // Watching a tape (S43): its moves before the step.
+        if (tapePlay) tapePlay.play(battle, soloTick, false);
         // Replay: re-issue the recorded player deploys at their exact ticks.
-        if (replaying) {
+        else if (replaying) {
           while (
             playbackCursor < replayDeploys.length &&
             replayDeploys[playbackCursor].t === soloTick
@@ -1900,13 +2463,26 @@ function frameBody(now: number): void {
           }
         }
         tick(battle, SIM_DT);
+        const trail = battleKind === "adventure" ? liveTrail() : null;
+        // A tape's other moves (the computer's) after the step: the bot does not play.
+        if (tapePlay) tapePlay.play(battle, soloTick, true);
         // Sandbox: the bot sleeps (towers still defend) — pure practice.
-        // Challenges: the scripted waves ARE the opponent.
-        if (!isSandbox() && battleKind !== "challenge") {
-          tickBot(battle, bot, SIM_DT);
+        // Challenges: the scripted waves ARE the opponent. A trail battle
+        // (S38) always has its computer, except a puzzle.
+        else if (computerMoves(soloNow())) {
+          // Taped as it plays (S43): its move goes on the battle's tape.
+          if (taping) taping.botStep(battle, "enemy", soloTick, () => tickBot(battle, bot, SIM_DT));
+          else tickBot(battle, bot, SIM_DT);
         }
         soloTick++;
-        if (battleKind === "challenge" && activeChallenge && !battle.result) {
+        if (trail && !trail.puzzle) trail.afterStep(); // its enemy waves
+        const puzzle = battleKind === "challenge" || trail ? livePuzzle() : null;
+        if (puzzle) {
+          // An attack puzzle: its waves, then its goal (src/meta/goals.ts); a
+          // verdict ends the battle. A try that missed counts toward the hint
+          // (a trail puzzle's misses are the trail's own, counted at its end).
+          if (puzzle.status.state === "playing" && puzzle.afterStep().state === "lost" && !trail) notePuzzleMiss(puzzle.puzzle.id);
+        } else if (battleKind === "challenge" && activeChallenge && !battle.result) {
           applyWaves(battle, activeChallenge, waveCursor);
           const status = challengeStatus(battle, activeChallenge);
           if (status !== "playing") {
@@ -1918,6 +2494,7 @@ function frameBody(now: number): void {
             battle.events.push({ type: "finish", winner: battle.result.winner });
           }
         }
+        if (tapePlay && watching?.clip && soloTick >= tapePlay.tape.end.steps) endClip();
         acc -= SIM_DT;
       }
     }
@@ -1986,6 +2563,13 @@ if (import.meta.env.DEV) {
     fieldRect: () => fieldRect(),
     /** The sim's verdict for the local player dropping `cardId` at (x, y). */
     check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y),
+    /** Watch again (S43): taping now, the tape being watched (and whether it still matches), the last kept number. */
+    tape: () => ({
+      taping: taping !== null,
+      watching: watching && { ...watching, matched: tapePlay ? tapePlay.matches(battle) : null, refused: tapePlay?.refused ?? 0, ended: clipEnded },
+      kept: lastKept?.id ?? null,
+      sum: stateChecksum(battle),
+    }),
     /** Stage Ramadan or Eid ("ramadan", "eid", "none", "auto"; S50) and apply it now. */
     festive: (day: string) => {
       stageFestive(parseStaged(day));

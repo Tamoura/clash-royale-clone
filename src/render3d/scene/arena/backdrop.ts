@@ -5,7 +5,7 @@
  *  - the far ground, which stops at the kit's back wall so the sky dome
  *    shows above it;
  *  - the kit (kits.ts) behind the enemy king, as two vertex-coloured
- *    meshes (lit + glow), plus the jungle's animated waterfall;
+ *    meshes (lit + glow), plus Treehouse Woods' animated waterfall;
  *  - two flat far silhouette layers (hills, peaks, domes, skyline) at
  *    z -27 and -36, placed by where they land on screen, hazed toward the
  *    horizon colour;
@@ -69,7 +69,11 @@ const peaks = (amp: number, every: number): Profile => (x, r) => {
   return f < peak ? a * (1 - f / peak) + Math.max(a, b) * 1.15 * (f / peak) : Math.max(a, b) * 1.15 * (1 - (f - peak) / (1 - peak)) + b * ((f - peak) / (1 - peak));
 };
 
-/** Domes and minarets along a skyline. */
+/**
+ * Domes and square wind towers along a town skyline (the towers took the
+ * place of minaret spikes: no tower of worship anywhere, S06). A tower is
+ * wide enough for two samples, so it reads flat-topped, not as a spike.
+ */
 const domesProfile = (amp: number): Profile => (x, r) => {
   const i = Math.floor(x / 3);
   const f = x / 3 - i;
@@ -79,24 +83,16 @@ const domesProfile = (amp: number): Profile => (x, r) => {
     const d = (f - 0.5) / 0.42;
     return Math.abs(d) < 1 ? base + Math.sqrt(1 - d * d) * amp * 0.75 : base;
   }
-  if (kind < 0.7) return Math.abs(f - 0.5) < 0.07 ? base + amp * 1.5 : base;
+  if (kind < 0.7) return Math.abs(f - 0.5) < 0.2 ? base + amp * 1.0 : base;
   return base + (Math.abs(f - 0.5) < 0.3 ? amp * 0.25 : 0);
 };
 
-/** Blocky city towers with antenna spikes. */
+/** Blocky towers with a thin spike here and there (the kilns' workshop town, the Marble Run's toy town). */
 const city = (amp: number): Profile => (x, r) => {
   const i = Math.floor(x / 1.6);
   const f = x / 1.6 - i;
   const h = (0.3 + r(i) * 0.9) * amp;
   return r(i + 30) > 0.7 && Math.abs(f - 0.5) < 0.05 ? h + amp * 0.5 : h;
-};
-
-/** Narrow crystal spires. */
-const spires = (amp: number): Profile => (x, r) => {
-  const i = Math.floor(x / 1.4);
-  const f = x / 1.4 - i;
-  const h = (0.4 + r(i) * 1.1) * amp;
-  return h * Math.max(0, 1 - Math.abs(f - 0.5) * 2.4) + amp * 0.25;
 };
 
 /** Round canopy bumps. */
@@ -105,15 +101,6 @@ const canopy = (amp: number): Profile => (x, r) => {
   const f = x / 1.9 - i;
   const d = (f - 0.5) * 2;
   return amp * (0.45 + r(i) * 0.4) * Math.sqrt(Math.max(0, 1 - d * d * 0.8)) + amp * 0.2;
-};
-
-/** Hills studded with crenellated towers (castle country). */
-const towers = (amp: number): Profile => (x, r) => {
-  const base = hills(amp * 0.6, 1.3)(x, r) + amp * 0.3;
-  const i = Math.floor(x / 5);
-  const f = x / 5 - i;
-  if (r(i) > 0.55 && f > 0.4 && f < 0.6) return base + amp * (0.9 + ((f * 20) % 2 < 1 ? 0.15 : 0));
-  return base;
 };
 
 /** Cypress spikes over rolling hills (Andalusian gardens). */
@@ -126,13 +113,19 @@ const cypress = (amp: number): Profile => (x, r) => {
 
 /** Near and far silhouette profiles per backdrop (screen units above the base). */
 const SILHOUETTES: Record<BackdropKind, [Profile, Profile]> = {
-  castle: [towers(1.2), hills(1.0, 0.4)],
-  bone: [peaks(1.3, 2.2), peaks(1.6, 3.4)],
+  kiteworks: [hills(1.0, 0.6), hills(0.9, 2.2)],
+  lighthouse: [peaks(1.0, 3.0), hills(0.25, 1.1)],
+  windmills: [hills(0.9, 1.1), hills(1.0, 0.3)],
+  lavender: [hills(0.8, 0.5), hills(0.9, 1.9)],
+  marsh: [canopy(0.9), hills(0.6, 2.4)],
+  treehouses: [canopy(1.4), hills(1.1, 2.0)],
+  kilns: [city(1.0), hills(1.2, 0.8)],
+  penguins: [peaks(1.4, 2.6), peaks(2.0, 4.0)],
+  marbles: [city(1.3), city(1.0)],
+  sledging: [peaks(1.6, 2.6), peaks(2.2, 4.0)],
+  festival: [hills(0.8, 0.9), hills(0.7, 2.6)],
   ice: [peaks(1.6, 2.6), peaks(2.2, 4.0)],
   forge: [peaks(1.2, 2.0), peaks(2.4, 6.5)],
-  mystic: [spires(1.5), peaks(1.4, 3.0)],
-  jungle: [canopy(1.3), hills(1.1, 2.0)],
-  neon: [city(1.5), city(1.1)],
   minaret: [domesProfile(1.2), domesProfile(0.9)],
   oasis: [hills(0.8, 0.9), hills(0.7, 2.6)],
   dunes: [hills(0.9, 0.2), hills(0.8, 1.7)],
@@ -187,11 +180,12 @@ function addLip(k: Kit): void {
   const L = k.look;
   const z = 17.7;
   const kind = L.backdrop;
-  if (kind === "castle" || kind === "alhambra" || kind === "minaret") {
+  const classicTerrace = kind === "festival" || kind === "windmills" || kind === "lavender" || kind === "kiteworks";
+  if (classicTerrace || kind === "alhambra" || kind === "minaret") {
     // The near band: a dressed-stone terrace wall with a capstone run, piers
     // and flower boxes (low: it must never cover your king).
-    const wall = kind === "castle" ? L.cornerPost : L.edging;
-    const capC = kind === "castle" ? new THREE.Color(wall).multiplyScalar(1.12).getHex() : 0xcaa23f;
+    const wall = classicTerrace ? L.cornerPost : L.edging;
+    const capC = classicTerrace ? new THREE.Color(wall).multiplyScalar(1.12).getHex() : 0xcaa23f;
     k.part("lip wall", new THREE.BoxGeometry(24, 0.42, 0.7), wall, { y: 0.15, z });
     k.part("lip cap", new THREE.BoxGeometry(24.2, 0.09, 0.82), capC, { y: 0.4, z });
     for (let i = -5; i <= 5; i++) {
@@ -208,19 +202,18 @@ function addLip(k: Kit): void {
     }
     return;
   }
-  if (kind === "neon") {
+  if (kind === "marbles") {
     k.part("lip rail", new THREE.BoxGeometry(24, 0.35, 0.5), 0x2e3352, { y: 0.12, z });
     k.part("lip neon", new THREE.BoxGeometry(24, 0.06, 0.06), L.neon?.player ?? 0x4f8aff, { y: 0.32, z: z - 0.26 }, { glow: true });
     return;
   }
-  const mound = kind === "ice" ? 0xf4f8fc : kind === "dunes" ? L.drift : kind === "jungle" || kind === "oasis" ? L.tree.leafA : L.rock;
-  const alt = kind === "jungle" || kind === "oasis" ? L.tree.leafB : new THREE.Color(mound).multiplyScalar(0.88).getHex();
+  const snowy = kind === "ice" || kind === "penguins" || kind === "sledging";
+  const leafy = kind === "treehouses" || kind === "marsh" || kind === "oasis";
+  const mound = snowy ? 0xf4f8fc : kind === "dunes" ? L.drift : leafy ? L.tree.leafA : L.rock;
+  const alt = leafy ? L.tree.leafB : new THREE.Color(mound).multiplyScalar(0.88).getHex();
   for (let i = 0; i < 12; i++) {
     const x = -11 + i * 2 + ((i * 7) % 3) * 0.3;
     k.part("lip mound", new THREE.IcosahedronGeometry(0.75, 0), i % 2 ? mound : alt, { x, y: 0.05, z: z + (i % 2) * 0.4, sx: 1.4, sy: 0.55 + (i % 3) * 0.12, sz: 0.9, ry: i });
-  }
-  if (kind === "mystic") {
-    for (const x of [-7, -2.5, 3, 8]) k.part("lip crystal", new THREE.OctahedronGeometry(0.3, 0), 0xc8a8ff, { x, y: 0.45, z: z - 0.2, sy: 1.8 });
   }
 }
 

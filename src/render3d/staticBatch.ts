@@ -30,6 +30,12 @@ export interface BatchOptions {
    * they are.
    */
   local?: boolean;
+  /**
+   * Called with every material a tinted merge makes (a vertexColors copy of
+   * its bucket's first material), so a caller can keep driving it: the arena
+   * registers its merged lantern glow with the living sky (arena/build.ts).
+   */
+  onTint?: (material: THREE.Material) => void;
 }
 
 /** Everything that changes how a material renders; equal keys ⇒ mergeable. */
@@ -155,12 +161,13 @@ function bucketKey(m: THREE.Mesh, tint: boolean): string {
 }
 
 /** Merge `list` (baked into the space `toRoot` maps to) into one mesh. */
-function mergeList(list: THREE.Mesh[], toRoot: THREE.Matrix4, tint: boolean, name: string): THREE.Mesh | null {
+function mergeList(list: THREE.Mesh[], toRoot: THREE.Matrix4, tint: boolean, name: string, onTint?: (m: THREE.Material) => void): THREE.Mesh | null {
   const merged = mergeGeometries(list.map((m) => bake(m, toRoot, tint)), false);
   if (!merged) return null;
   merged.computeBoundingSphere();
   const first = list[0];
   const material = tint ? tintMaterial(first.material as THREE.Material) : first.material;
+  if (tint) onTint?.(material as THREE.Material);
   const mesh = new THREE.Mesh(merged, material);
   mesh.castShadow = first.castShadow;
   mesh.receiveShadow = first.receiveShadow;
@@ -207,7 +214,7 @@ export function batchStatic(
 
   for (const list of buckets.values()) {
     if (list.length < 2) continue;
-    const mesh = mergeList(list, toRoot, tint, "batched");
+    const mesh = mergeList(list, toRoot, tint, "batched", opts.onTint);
     if (!mesh) continue;
     root.add(mesh);
     for (const m of list) {

@@ -37,6 +37,13 @@ describe("settleExtras", () => {
     expect(settleExtras({ ...base, sandbox: true }, state()).passCrownsAdded).toBe(0);
   });
 
+  it("a battle that counts for nobody (a Family turn, a replay) shows no Trail reward line", () => {
+    const ready = state({ reached: 120, roadClaimed: [50] });
+    expect(settleExtras(base, ready).roadNowClaimable.map((n) => n.at)).toEqual([100]);
+    expect(settleExtras({ ...base, sandbox: true }, ready).roadNowClaimable).toEqual([]);
+    expect(settleExtras({ ...base, replay: true }, ready).roadNowClaimable).toEqual([]);
+  });
+
   it("reports a tier up and claimable road nodes", () => {
     const r = settleExtras(base, state({ pass: { ...freshPass("2026-10"), crowns: 8 }, reached: 120, roadClaimed: [50] }));
     expect(r.passTierUp).toBe(true);

@@ -63,7 +63,7 @@ describe("tower styles cover every look", () => {
       snow: ["snowCaps"], ice: ["snowCaps"], atlas: ["snowCaps"],
       forge: ["emberCracks"], copper: ["emberCracks"],
       jungle: ["vines"], ghouta: ["vines"],
-      neon: ["neonStrips"], bone: ["boneLintels"],
+      neon: ["neonStrips"],
     };
     expect(LOOK_EXTRAS).toEqual(want);
     for (const { look, edition } of ALL) {

@@ -23,7 +23,8 @@
     "visual-sheet": "node tools/visual-sheet.mjs",
     "arabic-marks": "node tools/arabic-marks.mjs",
     "tile-names": "node tools/tile-names.mjs",
-    "perf:budget": "node tools/perf-budget.mjs --matrix"
+    "perf:budget": "node tools/perf-budget.mjs --matrix",
+    "clips": "vite-node tools/build-clips.ts"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

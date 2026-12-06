@@ -597,26 +597,39 @@
   box-shadow: inset 0 0 0 2px var(--danger), var(--elev-1);
 }
 
-/* ══ Result screen ══ */
+/* ══ Result screen ══
+   S16: the card slides up from the foot of the screen, as tall as its lines
+   need, and the top of the arena stays in view above it (the scoreboard,
+   the fallen King, the confetti): at least --res-top-room, more whenever the
+   card is shorter. The scrim darkens only the lower part of the screen. A
+   card taller than its room scrolls under its pinned buttons, as before. */
 #overlay.v2 {
+  --res-top-room: clamp(110px, 18vh, 220px);
   z-index: calc(var(--z-hud) + 2);
-  padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
+  justify-content: flex-end;
+  padding: var(--res-top-room) var(--sp-4) max(var(--sp-4), env(safe-area-inset-bottom));
   box-sizing: border-box;
   gap: 0;
-  background: var(--scrim);
+  --res-scrim: linear-gradient(to bottom, transparent 0, transparent 34%, var(--scrim) 68%);
+  background: var(--res-scrim);
   font-family: var(--cr-font);
   color: var(--on-surface);
 }
+@media (max-height: 719.98px) {
+  #overlay.v2 {
+    --res-top-room: clamp(96px, 15vh, 120px);
+  }
+}
 #overlay.v2.show[data-kind="win"] {
   background:
-    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(250, 204, 21, 0.32) 0%, transparent 70%),
-    var(--scrim);
+    radial-gradient(ellipse 80% 40% at 50% 78%, rgba(250, 204, 21, 0.3) 0%, transparent 70%),
+    var(--res-scrim);
 }
 /* After a loss: a warm, soft glow (never an alarm red). */
 #overlay.v2.show[data-kind="loss"] {
   background:
-    radial-gradient(ellipse 80% 45% at 50% 22%, rgba(255, 170, 110, 0.22) 0%, transparent 70%),
-    var(--scrim);
+    radial-gradient(ellipse 80% 40% at 50% 78%, rgba(255, 170, 110, 0.2) 0%, transparent 70%),
+    var(--res-scrim);
 }
 #overlay.v2 .res-panel {
   position: relative;
@@ -630,15 +643,29 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--sp-3);
-  padding: var(--sp-4);
+  /* The foot's padding, which the pinned buttons cover (.res-actions). */
+  --res-pad-b: var(--sp-4);
+  padding: var(--sp-4) var(--sp-4) var(--res-pad-b);
+  /* A real border, outside the scrolling area: the pinned buttons' backing
+     covers the whole foot without hiding the outline. */
+  border: 2px solid var(--surface-3);
   border-radius: var(--r-lg);
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 2px var(--surface-3), var(--elev-3);
-  animation: resPanelIn var(--dur-slow) var(--ease-pop) both;
+  box-shadow: var(--elev-3);
+  animation: resPanelUp 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
-@keyframes resPanelIn {
-  from { opacity: 0; transform: translateY(24px) scale(0.92); }
+/* The card slides up from below the screen's edge (S16). */
+@keyframes resPanelUp {
+  from { opacity: 0.6; transform: translateY(calc(100% + 32px)); }
   to   { opacity: 1; transform: none; }
+}
+/* A phone's card packs its lines a little closer, so more of the arena shows. */
+@media (max-width: 599.98px) {
+  #overlay.v2 .res-panel {
+    gap: var(--sp-2);
+    --res-pad-b: var(--sp-3);
+    padding-block: var(--sp-3) var(--res-pad-b);
+  }
 }
 
 /* Ribbon */
@@ -825,6 +852,36 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+/* A missed puzzle's hint (S39), after two tries: a calm note, never red. */
+#overlay.v2 .puzzle-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, #3ee07a 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #3ee07a 45%, transparent);
+  text-align: start;
+}
+#overlay.v2 .puzzle-hint > .ui-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+#overlay.v2 .puzzle-hint__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#overlay.v2 .puzzle-hint__text b {
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+}
+#overlay.v2 .puzzle-hint__text span {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
 
 /* Buttons. On a short phone the panel scrolls (a gift row, the Good try
    bonus and a coach tip can fill it): OK and Play again stay pinned at its
@@ -834,10 +891,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  /* Pinned to the very foot of the card, over the panel's own bottom
+     padding: no line can scroll into view, half cut, below the buttons. */
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--res-pad-b));
   z-index: 2;
-  padding-block: var(--sp-3);
+  padding-block: var(--sp-3) calc(var(--sp-3) + var(--res-pad-b));
   margin-block: calc(-1 * var(--sp-3));
   background: linear-gradient(to bottom, transparent, var(--surface-2) var(--sp-3));
 }
@@ -1924,6 +1983,72 @@
 @keyframes hudGoalIn {
   from { opacity: 0; transform: translate(-50%, -12px) scale(0.8); }
   to   { opacity: 1; transform: translateX(-50%); }
+}
+
+/* ── Attack puzzles (S39) ── */
+/* The goal card at a puzzle's start: the goal, its rules and, after two
+   missed tries, the hint, each on its own line. */
+.hud-goal.is-puzzle {
+  align-items: flex-start;
+  max-width: min(calc(100% - 32px), 30em);
+}
+.hud-goal__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hud-goal__sub {
+  font-size: var(--fs-sm);
+  color: var(--cr-elixir-text);
+}
+.hud-goal__hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: #fff6c9;
+}
+.hud-goal .hud-goal__hint .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+/* A puzzle with no clock: the clock box shows the goal's picture, nothing counts down. */
+#topbar.v2 .clock.goal-only .clock-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#topbar.v2 .clock.goal-only .clock-num .ui-icon {
+  width: 26px;
+  height: 26px;
+}
+/* The goal chip has the phase chip's place and look, in the challenge green. */
+#topbar.v2 .phase-chip[data-phase="goal"] {
+  box-shadow: 0 0 0 2px #3ee07a, 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+#topbar.v2 .phase-chip[data-phase="goal"] .phase-chip-head {
+  color: #fff;
+}
+#topbar.v2 .phase-chip[data-phase="goal"] .phase-chip-sub {
+  color: var(--cr-elixir-text);
+}
+/* Where the goal chip would reach a far tower's health bar (a small phone,
+   big text; render3d/chipFit.ts), its rules line goes first (still read
+   out): the start card showed it, and the resting cards show it in the hand. */
+#topbar.v2 .phase-chip[data-phase="goal"]:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .phase-chip-sub {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A card the puzzle does not use rests in the hand: dimmed and grey. */
+#hud.v2 button.card.rest {
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.6;
 }
 
 /* ── Replay speed: one big pill under the clock (placed by hud.ts) ── */

@@ -298,7 +298,7 @@ export function makeGift(
   let card: CardId | null = null;
   if (wantsCard) {
     card = nextTrailCard(state, p.trophies, p.owned);
-    // The very first gift always brings a card: in Practice Meadow (where
+    // The very first gift always brings a card: in Kite Workshop (where
     // every card is owned) it is the first card the next arena opens.
     if (!card && first) card = nextAnyCard(state, p.owned);
   }

@@ -10,9 +10,12 @@ import type { BattleEvent, BattleState } from "../game/battle";
  * "ladder" is the normal bot match that moves trophies/chests; the special
  * kinds replay themselves on "Play again" and never touch the ladder.
  * "warmup" is the Welcome back sheet's warm-up match (S37): your deck
- * against the gentlest bot, no trophies and no gift.
+ * against the gentlest bot, no trophies and no gift. "adventure" is an
+ * Adventure Trail battle (S38): Play again goes on along the trail.
+ * "banners" is a battle of a Four Banners run (S41): Play again goes on
+ * with the run.
  */
-export type BattleKind = "ladder" | "draft" | "challenge" | "daily" | "warmup";
+export type BattleKind = "ladder" | "draft" | "challenge" | "daily" | "warmup" | "adventure" | "banners";
 
 export interface MatchStartPayload {
   kind: BattleKind;
@@ -52,6 +55,11 @@ export type Hooks = {
   screen: { id: string; sceneMode: "battle" | "diorama" | "none" };
   /** The battle entered a phase (ui/phaseCalls.ts): the last minute ("double") or overtime. */
   phase: { kind: "double" | "overtime"; battle: BattleState };
+  /**
+   * The results card came up (render3d/hud.ts), after the moment on the
+   * field or as soon as a tap skipped it (S16).
+   */
+  resultShown: { battle: BattleState };
 };
 
 type Listener<K extends keyof Hooks> = (payload: Hooks[K]) => void;

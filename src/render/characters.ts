@@ -1101,37 +1101,105 @@ function drawZapArt(ctx: Ctx): void {
   });
 }
 
+/**
+ * Rage, drawn (the fallback when no 3D picture can be made). Classic: a
+ * brass war horn sounding the charge, sparks bursting from its bell. The
+ * Golden Age (حماسة): a naqqara, two small war drums, with two sticks.
+ * Our own pictures: no bottle, no potion, no angry face.
+ */
 function drawRageArt(ctx: Ctx): void {
-  // bubbling purple potion cloud
-  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 9);
-  g.addColorStop(0, "#f06292");
-  g.addColorStop(1, "#8e24aa");
-  ctx.fillStyle = g;
-  for (const [dx, dy, r] of [
-    [0, 1, 6.5],
-    [-5, -3, 4],
-    [5, -3, 4],
-    [0, -6, 3.5],
-  ] as const) {
+  if (ARABIC) return drawNaqqaraArt(ctx);
+  // Sparks out of the bell (behind the horn's outline).
+  ctx.lineCap = "round";
+  for (const [a, len, c] of [[-1.25, 6, "#ffe46b"], [-0.75, 7, "#ffb43a"], [-0.25, 6.5, "#ffe46b"], [0.2, 5, "#ffb43a"]] as const) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(dx, dy, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(5.5 + Math.cos(a) * 3, -4.5 + Math.sin(a) * 3);
+    ctx.lineTo(5.5 + Math.cos(a) * (3 + len), -4.5 + Math.sin(a) * (3 + len));
+    ctx.stroke();
   }
-  // angry brows
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 1.6;
+  // The horn: a curved brass tube widening into a bell at the upper right.
+  outlined(ctx, "#e3aa3e", () => {
+    ctx.beginPath();
+    ctx.moveTo(-9.5, 4.5);
+    ctx.quadraticCurveTo(-2, 10, 3, -1.5);
+    ctx.lineTo(1.5, -7.5);
+    ctx.lineTo(10, -2.5);
+    ctx.lineTo(5.5, 0.5);
+    ctx.quadraticCurveTo(-1.5, 12.5, -10, 6.5);
+    ctx.closePath();
+  });
+  // The bell's dark throat and two bands.
+  outlined(ctx, "#4a2e10", () => {
+    ctx.beginPath();
+    ctx.ellipse(5.8, -5, 4.4, 1.6, -2.6, 0, Math.PI * 2);
+  });
+  ctx.strokeStyle = "#a8731f";
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(-4, -2.5);
-  ctx.lineTo(-1, -0.5);
-  ctx.moveTo(4, -2.5);
-  ctx.lineTo(1, -0.5);
+  ctx.moveTo(-4.6, 6.2);
+  ctx.lineTo(-4.4, 8.8);
+  ctx.moveTo(0.8, 3.2);
+  ctx.lineTo(2.6, 5.4);
   ctx.stroke();
-  // gritted mouth
-  ctx.strokeStyle = "#fff";
+  // A team-blue tassel hanging from the horn.
+  ctx.strokeStyle = "#3b82f6";
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(-2.5, 3.5);
-  ctx.lineTo(2.5, 3.5);
+  ctx.moveTo(-2, 7.6);
+  ctx.lineTo(-2, 10);
   ctx.stroke();
+  outlined(ctx, "#3b82f6", () => {
+    ctx.beginPath();
+    ctx.moveTo(-2, 9.5);
+    ctx.lineTo(-3.2, 12);
+    ctx.lineTo(-0.8, 12);
+    ctx.closePath();
+  });
+}
+
+/** Golden Age Rage (حماسة): a naqqara, two copper kettle drums, a stick striking. */
+function drawNaqqaraArt(ctx: Ctx): void {
+  const drum = (x: number, y: number, r: number): void => {
+    outlined(ctx, "#c4733c", () => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.95, 0, 0, Math.PI);
+      ctx.closePath();
+    });
+    ctx.strokeStyle = "#3b82f6";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.8, y + r * 0.5);
+    ctx.quadraticCurveTo(x, y + r * 0.75, x + r * 0.8, y + r * 0.5);
+    ctx.stroke();
+    outlined(ctx, "#f2e2c0", () => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2);
+    });
+  };
+  drum(5.5, 2, 5);
+  drum(-3.5, 1, 6.5);
+  // Two sticks: one on the big drum's skin, one raised.
+  ctx.lineCap = "round";
+  for (const [x0, y0, x1, y1] of [[4.5, -9, -3, 0], [11, -6, 7.5, -10.5]] as const) {
+    ctx.strokeStyle = "#8a5a30";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    circle(ctx, x1, y1, 1.3, "#8a5a30");
+  }
+  // Sparks off the skin.
+  for (const [a, c] of [[-2.4, "#ffe46b"], [-1.9, "#ffb43a"], [-2.9, "#ffe46b"]] as const) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-3 + Math.cos(a) * 2, -0.5 + Math.sin(a) * 2);
+    ctx.lineTo(-3 + Math.cos(a) * 6, -0.5 + Math.sin(a) * 6);
+    ctx.stroke();
+  }
 }
 
 function drawFreezeArt(ctx: Ctx): void {
@@ -1164,8 +1232,13 @@ function drawFreezeArt(ctx: Ctx): void {
 }
 
 
-/** Heal: a soft green cross in a glowing ring. */
+/**
+ * Heal: a soft green plus in a glowing ring. In the Golden Age (شفاء) a
+ * physician's flask with herbs instead: a round glass flask of an amber
+ * draught, a cork and a tied cord, with a sprig of leaves at its side.
+ */
 function drawHealArt(ctx: Ctx): void {
+  if (ARABIC) return drawFlaskArt(ctx);
   ctx.fillStyle = "#1d5e38";
   ctx.beginPath();
   ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
@@ -1179,6 +1252,61 @@ function drawHealArt(ctx: Ctx): void {
   ctx.fillStyle = "#d9ffe6";
   ctx.fillRect(-1.2, -6.3, 2.4, 12.6);
   ctx.fillRect(-6.3, -1.2, 12.6, 2.4);
+}
+
+/** Golden Age Heal (شفاء): the physician's flask with herbs. */
+function drawFlaskArt(ctx: Ctx): void {
+  // Herbs behind the flask: two sprigs of leaves.
+  for (const [x, tilt, c] of [[-6.5, -0.35, "#3f8a3a"], [6.5, 0.35, "#74b04e"]] as const) {
+    ctx.strokeStyle = "#4f6e2a";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x * 0.6, 9);
+    ctx.lineTo(x + Math.sin(tilt) * 4, -6);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const y = 6 - i * 3.6;
+      const lx = x * 0.6 + ((x + Math.sin(tilt) * 4 - x * 0.6) * (9 - y)) / 15;
+      outlined(ctx, c, () => {
+        ctx.beginPath();
+        ctx.ellipse(lx + (i % 2 ? 1.6 : -1.6), y, 1.1, 2.2, i % 2 ? 0.7 : -0.7, 0, Math.PI * 2);
+      });
+    }
+  }
+  // The glass belly, its lower part the amber draught.
+  outlined(ctx, "#d4eee6", () => {
+    ctx.beginPath();
+    ctx.arc(0, 3.5, 7, 0, Math.PI * 2);
+  });
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 3.5, 6.4, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "#d9a03e";
+  ctx.fillRect(-7, 2.5, 14, 9);
+  ctx.restore();
+  // The neck, the cork and the tied cord.
+  outlined(ctx, "#d4eee6", () => {
+    ctx.beginPath();
+    ctx.rect(-1.8, -9, 3.6, 6.4);
+  });
+  outlined(ctx, "#a77544", () => {
+    ctx.beginPath();
+    ctx.rect(-2, -11.5, 4, 2.8);
+  });
+  ctx.strokeStyle = "#8a3a24";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-2, -6);
+  ctx.lineTo(2, -6);
+  ctx.stroke();
+  // The glass's shine.
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-4, 0);
+  ctx.quadraticCurveTo(-4.6, 2.5, -3.6, 4.5);
+  ctx.stroke();
 }
 
 /** Tornado: a grey spiral funnel. */

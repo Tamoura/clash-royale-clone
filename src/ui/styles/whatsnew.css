@@ -192,6 +192,14 @@
   border: 2px solid #1a1030;
   background: var(--wn-team, var(--team-player));
 }
+/* Round 9 (Golden Age): a canal between two bridges, a landmark on its island. */
+.wn-pic--landmark { overflow: hidden; }
+.wn-landmark { width: 56px; height: 47px; border-radius: 6px; overflow: hidden; }
+/* Round 9: Classic's first new place, and (both editions) one arena's Trail picture, each filling its tile's picture. */
+.wn-pic--places,
+.wn-pic--trailpics { overflow: hidden; }
+.wn-pic--places .wn-arena,
+.wn-pic--trailpics .wn-arena { width: 100%; height: 100%; border-radius: 6px; }
 /* The Numbers choice: the abacus over the two choices side by side, each in
    its own digits (a row, so both fit the 56 px picture). */
 .wn-pic--digits { flex-direction: column; gap: 3px; }
@@ -270,6 +278,11 @@
   box-shadow: 0 0 0 1.5px #1a1030;
 }
 
+/* Round 9 (S16): a gold crown with the cheer emote's banner on a bigger badge. */
+.wn-pic--cheer .wn-big { width: 46px; height: 46px; margin-inline-end: 10px; margin-block-end: 6px; }
+.wn-pic--cheer .wn-lockbadge { width: 24px; height: 24px; padding: 1px; inset-block-end: 2px; inset-inline-end: 2px; }
+.wn-pic--cheer .emote-art { display: block; width: 100%; height: 100%; }
+
 /* The smaller news: small tiles, two to a row (an odd last one takes the row). */
 .wn-more {
   display: grid;
@@ -292,6 +305,10 @@
 /* The camp card's own picture. */
 .wn-pic--camp { overflow: hidden; }
 .wn-pic--camp canvas { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-sm, 8px); }
+/* Two of the new spell pictures, side by side. */
+.wn-pic--spells { gap: 3px; }
+.wn-pic--spells canvas { width: 28px; height: 28px; border-radius: 6px; }
+.wn-item--small .wn-pic--spells canvas { width: 20px; height: 20px; }
 
 /* Welcome back: the new cards' pictures, and new names. */
 .wn-cards {
@@ -323,6 +340,14 @@
   flex-direction: column;
   gap: var(--sp-2);
   margin-top: var(--sp-3);
+  /* Where the sheet must scroll (a small phone at the biggest text), its
+     button stays in view at the foot, over the sheet's own colour. */
+  position: sticky;
+  bottom: calc(-1 * var(--sp-4));
+  z-index: 1;
+  padding: var(--sp-2) 0 var(--sp-4);
+  margin-bottom: calc(-1 * var(--sp-4));
+  background: var(--surface-1, #14203a);
 }
 .wn-foot .ui-btn { width: 100%; margin: 0; min-height: 48px; }
 .wn-warm-line {
@@ -373,3 +398,6 @@
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
+/* Round 9 (S38): the first Gatekeeper's portrait, with the trail's flag on its corner. */
+.wn-pic--adventure .wn-big.wn-portrait { width: 46px; height: 46px; }
+.wn-portrait svg { display: block; width: 100%; height: 100%; }

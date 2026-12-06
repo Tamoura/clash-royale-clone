@@ -82,7 +82,7 @@ describe("crew outfits (the Tower wardrobe)", () => {
     const keys = new Set<string>();
     for (const [ed] of EDITIONS) for (const kind of CREWS) for (const o of DRESSED) keys.add(outfitBakeKey(kind, ed, o));
     expect(keys.size).toBe(2 * CREWS.length * DRESSED.length);
-    for (const k of keys) expect(k).toMatch(/#(forest|sea|plum)$/);
+    for (const k of keys) expect(k).toMatch(/#(forest|sea|plum|olive|violet)$/);
   });
 });
 

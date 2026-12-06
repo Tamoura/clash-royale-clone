@@ -20,6 +20,11 @@
 // ?festive= (dev or hook builds only; the shipped game ignores it): ramadan
 // puts up the Golden Age's extra lantern strings and dusk sky.
 //
+// --moment win|loss (S16) also reads one frame of the moment on the field
+// after the fight ends: a win's crews cheering under their team confetti, or
+// a loss's King on his tower's rubble. It is gated like the 12-card fight
+// (calls, triangles, textures), whose troops are still on the field.
+//
 // --zone (report only, never a gate) also reads the empty battle with the
 // placement map up (setZoneVisible(true) for a troop, as holding a Knight
 // does) and reports emptyZone and its delta against the empty frame.
@@ -29,6 +34,23 @@
 // --matrix measures both editions (Classic and Golden Age) at 390x844@2 and
 // 1440x900@1 in one browser and prints one table (Markdown) after the JSON
 // lines. The page runs at ?quality=high (L0, the most expensive level).
+//
+// Every arena look, both editions (S10, S06): --matrix also measures each
+// edition once per arena on the Trophy Trail (each stages its own look: the
+// Golden Age's courtyard, oasis, dunes, souk, copper, Andalus, artisans,
+// palace, Atlas, Ghouta and medina; Classic's Kite Workshop up to the Kite
+// Festival, each with its own far set and landmark) at 390x844@2, against
+// the same gates, and lists them in the table by arena. --looks off leaves
+// them out; --looks golden measures only the Golden Age's (at --view,
+// 390x844@2 unless given); --looks classic and --looks all do the same for
+// Classic's and for both editions'.
+//
+// --frame-time N (report only, never a gate) then holds the 12-card fight
+// with the page's CPU slowed N times (Chromium's CPU throttling, a stand-in
+// for an older tablet's processor) and reports the median time one
+// Battle3D.render() call takes and the median gap between frames, over 60
+// frames. Software GL makes the gap mostly raster time; the render() time is
+// the processor's share, which is what draw calls cost an older tablet.
 //
 // Enforced gates (exit code 2 when any run exceeds one; art bible 11 and the
 // art-direction shared rules 6). Pass "off" to a flag to switch that check off:
@@ -55,7 +77,15 @@ const MATRIX = args.includes("--matrix");
 const QUALITY = ["high", "medium", "low"].includes(opt("quality", "high")) ? opt("quality", "high") : "high";
 const SEED = JSON.parse(opt("seed", "{}"));
 const ZONE = args.includes("--zone");
+const MOMENT = ["win", "loss"].includes(opt("moment", "")) ? opt("moment", "") : null;
 const ARENA = opt("arena", null);
+const LOOKS = ["golden", "classic", "all", "off"].includes(opt("looks", "")) ? opt("looks", "") : null;
+const FRAME_TIME = Number(opt("frame-time", "0")) || 0;
+/** The Trophy Trail's arenas in order; the Golden Age stages each in its own look (render3d/arenaLooks.ts). */
+const TRAIL = [
+  "training-camp", "goblin-stadium", "bone-pit", "barbarian-bowl", "pekka-playhouse", "spell-valley",
+  "builders-workshop", "royal-arena", "frozen-peak", "jungle-arena", "legendary-peak",
+];
 const FESTIVE = ["ramadan", "eid", "none"].includes(opt("festive", "")) ? opt("festive", "") : null;
 const limit = (name, fallback) => {
   const v = opt(name, String(fallback));
@@ -87,9 +117,19 @@ const ENEMY = [
   ["baby-dragon", 12, 7], ["hog-rider", 3, 12], ["witch", 15, 8],
 ];
 
-const runs = MATRIX
-  ? ["normal", "arabic"].flatMap((edition) => ["390x844@2", "1440x900@1"].map((v) => ({ edition, view: parseView(v) })))
-  : [{ edition: opt("edition", "clash") === "arabic" ? "arabic" : "normal", view: parseView(opt("view", "")) }];
+const trailLooks = (edition, view) => TRAIL.map((arena) => ({ edition, view, arena }));
+const goldenLooks = (view) => trailLooks("arabic", view);
+const runs = LOOKS === "golden" || LOOKS === "classic" || LOOKS === "all"
+  ? [
+      ...(LOOKS === "classic" ? [] : goldenLooks(parseView(opt("view", "")))),
+      ...(LOOKS === "golden" ? [] : trailLooks("normal", parseView(opt("view", "")))),
+    ]
+  : MATRIX
+    ? [
+        ...["normal", "arabic"].flatMap((edition) => ["390x844@2", "1440x900@1"].map((v) => ({ edition, view: parseView(v), arena: ARENA }))),
+        ...(LOOKS === "off" || ARENA ? [] : [...goldenLooks(parseView("390x844@2")), ...trailLooks("normal", parseView("390x844@2"))]),
+      ]
+    : [{ edition: opt("edition", "clash") === "arabic" ? "arabic" : "normal", view: parseView(opt("view", "")), arena: ARENA }];
 
 let server = null;
 let base = opt("url", null);
@@ -106,7 +146,7 @@ if (!base) {
 base = base.replace(/\/$/, "");
 
 /** One measured battle in a fresh browser context (no shared storage). */
-async function measure(browser, { edition, view }, errors) {
+async function measure(browser, { edition, view, arena }, errors) {
   const ctx = await browser.createBrowserContext();
   try {
     const page = await ctx.newPage();
@@ -117,7 +157,7 @@ async function measure(browser, { edition, view }, errors) {
       localStorage.setItem("cr-clone-newcards-seen", "1");
       for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }, edition, SEED);
-    page.on("pageerror", (e) => errors.push(`${edition} ${viewName(view)}: ${e.message}`));
+    page.on("pageerror", (e) => errors.push(`${edition} ${viewName(view)}${arena ? ` ${arena}` : ""}: ${e.message}`));
     // The battle-start gate (main.ts) latches the cast for the whole battle,
     // so start only once the pack is in (DEV logs "cast: pack ready") or has
     // failed; a slow software-GL boot would otherwise measure the procedural
@@ -130,7 +170,7 @@ async function measure(browser, { edition, view }, errors) {
         else if (text.startsWith("cast: pack failed")) done((castState = "procedural"));
       });
     });
-    await page.goto(`${base}/?quality=${QUALITY}${ARENA ? `&arena=${ARENA}` : ""}${FESTIVE ? `&festive=${FESTIVE}` : ""}`, { waitUntil: "load", timeout: 120000 });
+    await page.goto(`${base}/?quality=${QUALITY}${arena ? `&arena=${arena}` : ""}${FESTIVE ? `&festive=${FESTIVE}` : ""}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForFunction(() => window.__cr, { timeout: 120000 });
     await Promise.race([castSettled, wait(45000)]);
     await wait(1500);
@@ -196,9 +236,54 @@ async function measure(browser, { edition, view }, errors) {
       polling: 50,
     });
     const fight = await frame();
+    let moment = null;
+    if (MOMENT) {
+      // End the fight: a King falls (the enemy's for a win, yours for a loss), then the moment plays.
+      await page.evaluate((m) => {
+        const loser = m === "win" ? "enemy" : "player";
+        const b = window.__cr.battle();
+        const k = b.entities.find((e) => e.kind === "king-tower" && e.side === loser);
+        k.hp = 1;
+        k.active = true;
+        for (let i = 0; i < 4; i++) window.__cr.spawn(loser === "enemy" ? "player" : "enemy", "knight", 8 + i * 0.6, loser === "enemy" ? 6.2 : 25.8);
+      }, MOMENT);
+      await page.waitForFunction(() => window.__cr.scene().fieldMomentPlaying, { timeout: 60000, polling: 50 });
+      // Into the moment: the first confetti in the air, the King up on his rubble.
+      await wait(MOMENT === "win" ? 450 : 1100);
+      moment = await frame();
+    }
     // Whether Ramadan's decorations were up in the measured battle (S50).
     const festive = await page.evaluate(() => !!window.__cr.scene().festive);
-    return { edition, view: viewName(view), quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight };
+    // The look the battle was staged in (render3d/arenaLooks.ts id).
+    const look = await page.evaluate(() => window.__cr.scene().arenaLookId ?? null);
+    let frameTime = null;
+    if (FRAME_TIME > 0) {
+      await page.emulateCPUThrottling(FRAME_TIME);
+      frameTime = await page.evaluate(async (n) => {
+        const scene = window.__cr.scene();
+        const render = scene.render;
+        const costs = [];
+        const gaps = [];
+        let last = 0;
+        scene.render = (dt) => {
+          const t = performance.now();
+          render(dt);
+          costs.push(performance.now() - t);
+          if (last) gaps.push(t - last);
+          last = t;
+        };
+        await new Promise((done) => {
+          const tick = () => (costs.length >= n ? done() : requestAnimationFrame(tick));
+          requestAnimationFrame(tick);
+        });
+        scene.render = render;
+        const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0;
+        return { renderMs: +median(costs).toFixed(2), frameMs: +median(gaps).toFixed(1), frames: costs.length };
+      }, 60);
+      frameTime.cpu = FRAME_TIME;
+      await page.emulateCPUThrottling(1);
+    }
+    return { edition, view: viewName(view), ...(arena ? { arena } : {}), look, quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight, ...(moment ? { moment } : {}), ...(frameTime ? { frameTime } : {}) };
   } finally {
     await ctx.close();
   }
@@ -208,11 +293,16 @@ async function measure(browser, { edition, view }, errors) {
 function overBudget(r) {
   const out = [];
   const check = (gate, value, what) => {
-    if (gate !== null && value > gate) out.push(`${r.edition} ${r.view}: ${what} ${value.toLocaleString("en")} is over its gate of ${gate.toLocaleString("en")}`);
+    if (gate !== null && value > gate) out.push(`${r.edition} ${r.view}${r.arena ? ` ${r.arena} (${r.look})` : ""}: ${what} ${value.toLocaleString("en")} is over its gate of ${gate.toLocaleString("en")}`);
   };
   check(GATES.emptyCalls, r.empty.calls, "empty battle draw calls");
   check(GATES.emptyTriangles, r.empty.triangles, "empty battle triangles");
   check(GATES.fightCalls, r.fight.calls, "12-card fight draw calls");
+  if (r.moment) {
+    check(GATES.fightCalls, r.moment.calls, "moment on the field draw calls");
+    check(GATES.fightTriangles, r.moment.triangles, "moment on the field triangles");
+    check(GATES.fightTextures, r.moment.textures, "moment on the field textures");
+  }
   check(GATES.fightTriangles, r.fight.triangles, "12-card fight triangles");
   check(GATES.fightTextures, r.fight.textures, "12-card fight textures");
   return out;
@@ -236,18 +326,25 @@ try {
   await server?.close();
 }
 
-if (MATRIX) {
+if (MATRIX || (LOOKS && LOOKS !== "off")) {
   const fmt = (n) => n.toLocaleString("en");
   const mark = (v, target) => (v > target ? `${fmt(v)} (over target)` : fmt(v));
   const lines = [
     "",
-    `| View | Edition | Roster | Empty calls | Empty tris | Fight calls | Fight tris | Fight textures |`,
-    `|---|---|---|---|---|---|---|---|`,
+    `| View | Edition | Arena (look) | Roster | Empty calls | Empty tris | Fight calls | Fight tris | Fight textures |${FRAME_TIME ? " Render ms (CPU /" + FRAME_TIME + ") |" : ""}`,
+    `|---|---|---|---|---|---|---|---|---|${FRAME_TIME ? "---|" : ""}`,
     ...results.map(
       (r) =>
-        `| ${r.view} | ${r.edition === "arabic" ? "Golden Age" : "Classic"} | ${r.cast} | ${mark(r.empty.calls, TARGETS.emptyCalls)} | ${mark(r.empty.triangles, TARGETS.emptyTriangles)} | ${mark(r.fight.calls, TARGETS.fightCalls)} | ${mark(r.fight.triangles, TARGETS.fightTriangles)} | ${r.fight.textures} |`,
+        `| ${r.view} | ${r.edition === "arabic" ? "Golden Age" : "Classic"} | ${r.arena ? `${r.arena} (${r.look})` : "trophies' own"} | ${r.cast} | ${mark(r.empty.calls, TARGETS.emptyCalls)} | ${mark(r.empty.triangles, TARGETS.emptyTriangles)} | ${mark(r.fight.calls, TARGETS.fightCalls)} | ${mark(r.fight.triangles, TARGETS.fightTriangles)} | ${r.fight.textures} |${r.frameTime ? ` ${r.frameTime.renderMs} |` : ""}`,
     ),
     "",
+    ...(MOMENT
+      ? [
+          `The moment on the field after a ${MOMENT} (gated like the fight): ` +
+            results.map((r) => `${r.view} ${r.edition === "arabic" ? "Golden Age" : "Classic"} ${fmt(r.moment.calls)} calls, ${fmt(r.moment.triangles)} tris, ${r.moment.textures} textures`).join("; "),
+          "",
+        ]
+      : []),
     ...(ZONE
       ? [
           "Placement map held (report only): " +

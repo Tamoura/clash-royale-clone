@@ -1,0 +1,305 @@
+/* Family turns (S42): who takes a turn, whose turn it is, the family total. */
+
+.fam-badge {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.fam-badge__art {
+  width: 100%;
+  height: 100%;
+}
+.fam-badge--small {
+  width: 40px;
+  height: 40px;
+  opacity: 0.6;
+}
+.fam-badge--small.is-next {
+  opacity: 1;
+  transform: scale(1.12);
+}
+.fam-badge--small.is-done {
+  opacity: 1;
+}
+.fam-badge__tick {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  color: var(--success);
+}
+.fam-badge--big {
+  width: 112px;
+  height: 112px;
+}
+
+/* 1. Who takes a turn. */
+.fam-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.fam-member {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+}
+.fam-member.is-out {
+  opacity: 0.75;
+  align-items: center;
+}
+.fam-member__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fam-member__name {
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+  overflow-wrap: anywhere;
+}
+.fam-member__who {
+  color: var(--on-surface-dim);
+  font-size: var(--fs-xs);
+}
+.fam-member__toggle {
+  min-height: 44px;
+}
+/* Four level choices wrap to two rows on the narrowest phones. */
+.fam-level {
+  grid-column: 1 / -1;
+}
+.fam-level .ui-seg__group {
+  flex-wrap: wrap;
+}
+.fam-level .ui-seg__opt {
+  flex: 1 1 5.2em;
+  min-width: 0;
+  padding-inline: var(--sp-2);
+  overflow: visible;
+  white-space: nowrap;
+}
+.fam-level .ui-seg__blurb {
+  display: none;
+}
+.fam-add {
+  width: 100%;
+  margin-top: var(--sp-2);
+  min-height: 48px;
+}
+.fam-deck {
+  margin-top: var(--sp-3);
+}
+.fam-deck__cards {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 72px));
+  gap: 4px;
+}
+.fam-deck__card {
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-sm);
+}
+@media (max-width: 420px) {
+  .fam-deck__cards {
+    grid-template-columns: repeat(4, minmax(0, 72px));
+  }
+}
+.fam-note {
+  margin-top: var(--sp-2);
+}
+.fam-teach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.fam-teach > .ui-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.fam-teach__text {
+  display: flex;
+  flex: 1 1 12em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fam-teach__text b {
+  font-size: var(--fs-md);
+}
+.fam-teach__text span {
+  color: var(--on-surface-dim);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.fam-teach__go {
+  flex: 1 1 8em;
+  min-height: 44px;
+}
+.fam-footer {
+  display: flex;
+  gap: var(--sp-2);
+}
+.fam-footer > button {
+  flex: 1;
+}
+.fam-guest__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--sp-2);
+}
+.fam-guest__pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 96px;
+  padding: var(--sp-2);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.fam-guest__pick .fam-badge__art {
+  width: 56px;
+  height: 56px;
+}
+
+/* 2. Whose turn it is. */
+.fam-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.fam-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.fam-turn__title {
+  margin: 0;
+  font-size: var(--fs-xl, 24px);
+  line-height: 1.2;
+}
+.fam-turn__pass,
+.fam-turn__level {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+}
+.fam-turn__level {
+  color: var(--on-surface-dim);
+}
+.fam-sofar,
+.fam-total__number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  font-size: var(--fs-lg, 20px);
+}
+.fam-sofar .ui-icon,
+.fam-total__number .ui-icon {
+  width: 32px;
+  height: 32px;
+}
+.fam-skip {
+  display: block;
+  margin: var(--sp-3) auto 0;
+  min-height: 44px;
+}
+
+/* 3. After a turn (the results screen's card). */
+.fam-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--cr-gold, #f6c14e) 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cr-gold, #f6c14e) 40%, transparent);
+}
+.fam-result__text {
+  display: flex;
+  flex: 1 1 10em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: start;
+}
+.fam-result__text b {
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+}
+.fam-result__text span {
+  font-size: var(--fs-sm);
+}
+
+/* 4. The family total. */
+.fam-total {
+  text-align: center;
+}
+.fam-total__number {
+  font-size: var(--fs-xl, 24px);
+}
+.fam-total__crowns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: var(--sp-2) 0;
+}
+.fam-total__crowns .ui-icon {
+  width: 28px;
+  height: 28px;
+}
+.fam-total__line {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-md);
+}
+.fam-moments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.fam-moment {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+}
+.fam-moment__text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-sm);
+  text-align: start;
+}

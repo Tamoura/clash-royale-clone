@@ -9,6 +9,7 @@ import {
   stagePalette,
   type ArenaLook,
 } from "./arenaLooks";
+import { ARENAS } from "../meta/arenas";
 
 const ALL: ArenaLook[] = [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)];
 
@@ -42,7 +43,7 @@ describe("arena looks", () => {
   });
 
   it("every edition stages its own backdrops", () => {
-    expect(lookForArena("training-camp").backdrop).toBe("castle");
+    expect(lookForArena("training-camp").backdrop).toBe("kiteworks");
     expect(lookForArena("barbarian-bowl", true).backdrop).toBe("minaret");
     expect(lookForArena("royal-arena", true).backdrop).toBe("alhambra");
   });
@@ -62,7 +63,48 @@ describe("arena looks", () => {
   });
 
   it("keeps the exports the rest of the game imports", () => {
-    expect(lookForArena("training-camp").id).toBe("meadow");
+    expect(lookForArena("training-camp").id).toBe("workshop");
     expect(lookForArena("training-camp", true).id).toBe("courtyard");
+  });
+});
+
+describe("the Classic trail is our own (S06)", () => {
+  /** The Classic looks up the trail before S06, which followed another game's arena themes in its order. */
+  const BEFORE = ["meadow", "swamp", "bone", "snow", "forge", "mystic", "workshop", "royal", "ice", "jungle", "neon"];
+  const now = ARENAS.map((a) => lookForArena(a.id).id);
+
+  it("keeps every arena id, so saves, replays and friend games find their arena", () => {
+    expect(ARENAS.map((a) => a.id)).toEqual([
+      "training-camp", "goblin-stadium", "bone-pit", "barbarian-bowl", "pekka-playhouse", "spell-valley",
+      "builders-workshop", "royal-arena", "frozen-peak", "jungle-arena", "legendary-peak",
+    ]);
+    expect(ARENAS.map((a) => a.trophies)).toEqual([0, 100, 200, 400, 700, 1000, 1300, 1600, 2000, 2400, 3000]);
+  });
+
+  it("climbs from the kite workshop to the kite festival, every arena its own place with its own far set", () => {
+    expect(ARENAS.map((a) => a.name)).toEqual([
+      "Kite Workshop", "Pebble Lighthouse", "Windmill Gate", "Lavender Fields", "Firefly Marsh", "Treehouse Woods",
+      "Glass Kilns", "Penguin Bay", "Marble Run", "Sledge Hill", "Kite Festival",
+    ]);
+    expect(new Set(now).size).toBe(ARENAS.length);
+    const kits = ARENAS.map((a) => lookForArena(a.id).backdrop);
+    expect(new Set(kits).size).toBe(ARENAS.length);
+    // None of them is a Golden Age set.
+    const golden = new Set(ARENAS.map((a) => lookForArena(a.id, true).backdrop));
+    for (const k of kits) expect(golden.has(k), k).toBe(false);
+  });
+
+  it("moved every place and broke every old run: no look where it stood, no two neighbours that were neighbours", () => {
+    for (let i = 0; i < now.length; i++) expect(now[i], `arena ${i}`).not.toBe(BEFORE[i]);
+    const pair = (a: string, b: string): string => [a, b].sort().join("+");
+    const oldPairs = new Set(BEFORE.slice(1).map((l, i) => pair(BEFORE[i], l)));
+    for (let i = 1; i < now.length; i++) expect(oldPairs.has(pair(now[i - 1], now[i])), `${now[i - 1]} then ${now[i]}`).toBe(false);
+  });
+
+  it("names are short and friendly: two words, our own", () => {
+    for (const a of ARENAS) {
+      expect(a.name.split(" ")).toHaveLength(2);
+      expect(a.name.length).toBeLessThanOrEqual(17);
+    }
   });
 });

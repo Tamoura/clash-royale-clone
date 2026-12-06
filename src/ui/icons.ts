@@ -43,6 +43,9 @@ export type CrestIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 const O = 'stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
 
+/** The little sun's eight short rays (the "star" icon), each its own stroke. */
+const SUN_RAYS = "M12 1.9v2.4M12 19.7v2.4M1.9 12h2.4M19.7 12h2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7";
+
 /** One little figure: its head at (x, y), `s` its size (1: a "users" figure), `body` its shirt. */
 const fig = (x: number, y: number, s: number, body: string): string => {
   const n = (v: number): number => Math.round(v * 100) / 100;
@@ -106,7 +109,8 @@ const PATHS: Record<IconName, string> = {
   gift: `<path ${O} fill="#4f8cff" d="M4.5 11h15v10h-15z"/><path ${O} fill="#7fb0ff" d="M3 8h18v3.5H3z"/><path ${O} fill="#ffd23f" d="M10.6 8h2.8v13h-2.8z"/><path ${O} fill="#ffd23f" d="M12 8C10 4.2 6 3.8 6 6.1S9.6 8 12 8zM12 8c2-3.8 6-4.2 6-1.9S14.4 8 12 8z"/>`,
   calendar: `<rect ${O} fill="#f6f1e6" x="3" y="5" width="18" height="16" rx="2"/><path ${O} fill="#e8413b" d="M3 5h18v4.5H3z"/><path ${O} fill="none" d="M8 3v4M16 3v4"/><path fill="#1a1030" d="M7 12h3v3H7zM11 12h3v3h-3zM15 12h3v3h-3zM7 16h3v3H7z"/>`,
   profile: `<circle ${O} fill="#ffd9a8" cx="12" cy="8.5" r="4.5"/><path ${O} fill="#4f8cff" d="M3.5 21a8.5 7 0 0 1 17 0z"/>`,
-  events: `<path ${O} fill="#b58aff" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
+  // A festival pennant on its pole (it was a five-point star: the game draws no stars).
+  events: `${line("M5.5 3v18", "#dfe7f2")}<path ${O} fill="#b58aff" d="M6.5 4h13l-3.5 4.5 3.5 4.5h-13z"/>`,
   // Mixed-up cards (Crazy mode) and a new nickname: two crossing arrows.
   // There is no dice picture anywhere: dice look like gambling.
   shuffle: line("M3.5 7h3.5c4.5 0 6.5 10 11 10h2.5M3.5 17h3.5c4.5 0 6.5-10 11-10h2.5M18 4l3 3-3 3M18 14l3 3-3 3", "#7fd8ff"),
@@ -114,7 +118,10 @@ const PATHS: Record<IconName, string> = {
   hammer: `<path ${O} fill="#b87a2e" d="m11 10 2.2 2.2L5 20.4 2.8 18.2z"/><path ${O} fill="#9aa7b8" d="m10 4 5-1.5 6.5 6.5L20 14l-3-1-2 2-5-5 2-2z"/>`,
   book: `<path ${O} fill="#4f8cff" d="M4 4h9a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path ${O} fill="#e8413b" d="M20 4h-4v17a3 3 0 0 1 3-3h1z"/>`,
   tv: `<rect ${O} fill="#2d3b66" x="2.5" y="6" width="19" height="13" rx="2.5"/><path ${O} fill="none" d="m8 2 4 4 4-4"/><path fill="#ffd23f" d="m10 9.5 5 3-5 3z"/>`,
-  star: `<path ${O} fill="#ffd23f" d="m12 2 2.8 6 6.7.7-5 4.5 1.4 6.6L12 16.4l-5.9 3.4 1.4-6.6-5-4.5L9.2 8z"/>`,
+  // The id stays "star" (puzzle difficulty, the Trail's ready rewards,
+  // Profile, a new card in a gift): it is drawn as a little sun, a round
+  // disc with short separate rays. The game draws no stars (the owner's rule).
+  star: `<path fill="none" stroke="#1a1030" stroke-width="3.8" stroke-linecap="round" d="${SUN_RAYS}"/><path fill="none" stroke="#ffb03a" stroke-width="1.9" stroke-linecap="round" d="${SUN_RAYS}"/><circle ${O} fill="#ffd23f" cx="12" cy="12" r="5.3"/><path fill="#fff6c9" d="M9.3 10.4a3.3 3.3 0 0 1 2.5-1.8l-.1 1.3a2.1 2.1 0 0 0-1.4 1z"/>`,
   shield: `<path ${O} fill="#4f8cff" d="M12 2 20 5v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path fill="#ffd23f" d="M12 6v12c-3-1.7-5-4.4-5-7.5V8z"/>`,
   heart: `<path ${O} fill="#ff5a8a" d="M12 20.5 3.8 12.6A5 5 0 0 1 12 6.4a5 5 0 0 1 8.2 6.2z"/><path fill="#ffc2d6" d="M7 8.5a2.5 2.5 0 0 1 3 .2l-1 1.4a1 1 0 0 0-1.4 0z"/>`,
   bomb: `<circle ${O} fill="#2d3348" cx="11" cy="14" r="7"/><path ${O} fill="#9aa7b8" d="m14.5 6.5 3 3 1.8-1.8-3-3z"/><path ${O} fill="none" stroke="#b87a2e" d="M18.4 5.6c1-1.6 2.6-1.8 3.3-.6"/><circle fill="#ffd23f" cx="21.6" cy="4.6" r="1.3"/><circle fill="#6a7390" cx="8.5" cy="11.5" r="1.6"/>`,
@@ -164,7 +171,9 @@ const PATHS: Record<IconName, string> = {
   "crest-11": crest(11),
   // ---- Home and meta screens (home-meta-ux) ----
   target: `<circle ${O} fill="#e8413b" cx="12" cy="12" r="9.5"/><circle ${O} fill="#fff" cx="12" cy="12" r="6"/><circle ${O} fill="#e8413b" cx="12" cy="12" r="2.4"/>`,
-  burst: `<path ${O} fill="#ffb03a" d="M12 2l2.1 5.4 5.4-2.3-2.3 5.4L22 12l-4.8 1.5 2.3 5.4-5.4-2.3L12 22l-2.1-5.4-5.4 2.3 2.3-5.4L2 12l4.8-1.5-2.3-5.4 5.4 2.3z"/><circle fill="#ffe07a" cx="12" cy="12" r="3.4"/>`,
+  // A puff of a blast: round clouds and a bright middle (it was an
+  // eight-point burst, which reads as a star).
+  burst: `<circle ${O} fill="#ffb03a" cx="8" cy="10.5" r="4.6"/><circle ${O} fill="#ffb03a" cx="15.8" cy="9.6" r="4.4"/><circle ${O} fill="#ffb03a" cx="12.2" cy="15.6" r="5"/><circle fill="#ffb03a" cx="12" cy="12" r="4.4"/><circle fill="#ffe07a" cx="12" cy="12.4" r="3"/><circle ${O} fill="#ffe07a" cx="4" cy="4.5" r="1.3"/><circle ${O} fill="#ffe07a" cx="20" cy="19.5" r="1.2"/>`,
   arrow: `${line("M4.5 19.5 17 7", "#d99a42")}<path ${O} fill="#dfe7f2" d="M21 3l-8.2 1.8 6.4 6.4z"/>${line("M4.5 19.5 3.6 15.8M4.5 19.5l3.7.9", "#e8413b")}`,
   wave: line("M2.5 9c2.4-2.4 4.4-2.4 6.6 0s4.2 2.4 6.4 0 4.2-2.4 6 0M2.5 15.5c2.4-2.4 4.4-2.4 6.6 0s4.2 2.4 6.4 0 4.2-2.4 6 0", "#4fc3ff"),
   tower: `<path ${O} fill="#f6e7c8" d="M5 21.5V6.5h3v2.2h2.4V6.5h3.2v2.2H16V6.5h3v15z"/><path ${O} fill="#8a5a30" d="M10 21.5v-4.2a2 2 0 0 1 4 0v4.2z"/><path fill="#1a1030" d="M11 11.5h2v2.6h-2z"/>`,

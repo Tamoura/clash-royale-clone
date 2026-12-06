@@ -30,6 +30,7 @@ import {
 } from "../game/sim";
 import { cardDisplayName } from "../render/cardNames";
 import { fmtNum, fmtTime, tr } from "../ui/i18n";
+import type { IconName } from "../ui/icons";
 import { matchPhaseOf, phaseChip, type PhaseChip } from "../ui/phaseCalls";
 import { KING_KEEP_CLEAR, enemyKingSpot } from "./deployZone";
 
@@ -56,7 +57,40 @@ export interface ResultModel {
  * What the clock counts: the match clock, or a challenge's survive goal
  * ("SURVIVE 0:45", counting down to the win).
  */
-export type ClockMode = { kind: "match" } | { kind: "survive"; seconds: number };
+export type ClockMode = { kind: "match" } | { kind: "survive"; seconds: number } | GoalClock;
+
+/**
+ * A goal battle (an attack puzzle, S39): the goal chip sits where the phase
+ * chip does, under the clock. The clock shows the time left only when the
+ * goal asks for it (never on a one-star puzzle); otherwise the clock box
+ * shows the goal's picture and nothing counts down.
+ */
+export interface GoalClock {
+  kind: "goal";
+  /** Show the time left, counting to `endsAt`. Off: the goal's picture instead. */
+  clock: boolean;
+  /** Battle time the goal battle ends at. */
+  endsAt: number;
+  /** The goal's picture. */
+  icon: IconName;
+  /** The chip's words now: the aim, and the rules (cards left), or null. */
+  chip(): { head: string; sub: string | null };
+  /** The card at the start: the aim, the rules and, after two missed tries, the hint. */
+  start: { head: string; sub: string | null; hint: string | null };
+  /** Why it ended, for the results screen (null while it runs). */
+  reason(state: BattleState): string | null;
+}
+
+/** The goal chip: the phase chip's place and look, with the goal's own picture. */
+export interface GoalChip {
+  kind: "goal";
+  head: string;
+  sub: string | null;
+  icon: IconName;
+}
+
+/** What the chip under the clock shows: a match phase, or a goal. */
+export type HudChip = PhaseChip | GoalChip;
 
 export const MATCH_CLOCK: ClockMode = Object.freeze({ kind: "match" }) as ClockMode;
 
@@ -72,7 +106,9 @@ export interface HudModel {
    * Sparks" in the last minute, "x3 Sparks: Next tower wins!" in
    * overtime), or null (before the last minute, a survive goal, the end).
    */
-  chip: PhaseChip | null;
+  chip: HudChip | null;
+  /** The clock box shows this picture instead of a time (a goal battle with no clock). */
+  clockIcon: IconName | null;
   crowns: { me: number; them: number };
   elixirInt: number;
   /** Bar fill, 0..100, in 0.5% steps. */
@@ -119,7 +155,10 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
   const me = side === "player" ? state.player : state.enemy;
   const foe = side === "player" ? state.enemy : state.player;
   const survive = clock.kind === "survive";
-  const time = fmtTime(survive ? surviveSecondsLeft(state, clock.seconds) : clockSeconds(state));
+  const goal = clock.kind === "goal" ? clock : null;
+  const time = fmtTime(
+    survive ? surviveSecondsLeft(state, clock.seconds) : goal ? Math.max(0, Math.ceil(goal.endsAt - state.time)) : clockSeconds(state),
+  );
   const amount = me.elixir.amount;
   const available = Math.max(0, amount - Math.max(0, pendingSpend));
   const multValue = effectiveElixirMultiplier(state);
@@ -138,13 +177,18 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
   return {
     clockText: survive
       ? `${tr("SURVIVE", "اصمد")} ${time}`
-      : state.overtime
-        ? `${tr("OVERTIME", "وقت إضافي")} ${time}`
-        : time,
-    overtime: state.overtime && !survive,
+      : goal
+        ? goal.clock
+          ? time
+          : ""
+        : state.overtime
+          ? `${tr("OVERTIME", "وقت إضافي")} ${time}`
+          : time,
+    overtime: state.overtime && !survive && !goal,
     survive,
-    hint: !survive && state.overtime && !state.result ? overtimeHint() : null,
-    chip: chipFor(state, survive),
+    hint: !survive && !goal && state.overtime && !state.result ? overtimeHint() : null,
+    chip: goal ? goalChipFor(goal) : chipFor(state, survive),
+    clockIcon: goal && !goal.clock ? goal.icon : null,
     crowns: { me: me.crowns, them: foe.crowns },
     elixirInt: Math.floor(amount),
     elixirPct: quantiseElixirPct(amount),
@@ -203,6 +247,15 @@ export function towerFell(state: BattleState, side: Side): boolean {
     if (e.side === side && (e.kind === "princess-tower" || e.kind === "king-tower") && e.hp > 0) standing++;
   }
   return standing < 3;
+}
+
+/** The goal chip, cached by its words so the HUD's diff sees the same object until they change. */
+let lastGoalChip: { key: string; chip: GoalChip } | null = null;
+function goalChipFor(goal: GoalClock): GoalChip {
+  const { head, sub } = goal.chip();
+  const key = `${goal.icon}|${head}|${sub ?? ""}`;
+  if (lastGoalChip?.key !== key) lastGoalChip = { key, chip: { kind: "goal", head, sub, icon: goal.icon } };
+  return lastGoalChip.chip;
 }
 
 /** The phase chip, cached per phase and mode so the HUD's diff sees the same object until it changes. */
@@ -269,6 +322,7 @@ export function tiebreakText(t: { mine: number; theirs: number }): string {
 export function resultReason(state: BattleState, side: Side, clock: ClockMode = MATCH_CLOCK): string | null {
   const r = resultModel(state, side);
   if (!r) return null;
+  if (clock.kind === "goal") return clock.reason(state);
   if (clock.kind === "survive") {
     if (r.outcome === "win") return tr("You held on!", "صمدت حتى النهاية!");
     if (r.outcome === "loss" && towerFell(state, side)) {

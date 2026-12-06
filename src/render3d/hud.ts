@@ -11,7 +11,7 @@ import type { Gift } from "../meta/gifts";
 import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait, kingPortrait } from "./cardportraits";
-import { on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
+import { emit, on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
 import { resultExtras } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { foeHelpPausing } from "../ui/foeCard";
@@ -41,9 +41,11 @@ import {
   resultReason,
   type ClockMode,
   type HudModel,
+  type Outcome,
   type TimelineEntry,
 } from "./hudModel";
 import { ResultScreen } from "./result";
+import { RESULT_TAP_GUARD_MS, SKIP_GUARD_MS, revealPlan, skipsToCard } from "./celebration";
 import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot, sideRoom, sparksHintParts, type HintBox } from "./sparksHint";
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
@@ -70,12 +72,23 @@ export interface HudCallbacks {
   onDeployAt(clientX: number, clientY: number): void;
   /** "Play again" / "Rematch" on the result screen. */
   onRestart(): void;
+  /**
+   * The result screen's Play again in other words, read when it shows (an
+   * Adventure Trail battle's "Next battle" or "Try again", S38; a Four
+   * Banners run's "Next battle" or "Try again", S41); null keeps Play again.
+   */
+  againLabel?(): string | null;
   /** @deprecated Sound lives in the battle menu now (prefs.muted); see onMuted. */
   onToggleSound?(): boolean;
   /** Fired once when elixir hits the leak threshold (10). */
   onElixirLeak?(): void;
   /** The King's Ability button was pressed. */
   onAbility?(): void;
+  /**
+   * The moment on the field before the results card (S16): start it for
+   * this outcome and say whether it plays (false: no field to play it on).
+   */
+  onFieldMoment?(outcome: Outcome): boolean;
   /** "OK" on the result screen (and Leave from a free-exit menu). */
   onHome?(): void;
   /** "Open" on the result screen's gift (its id). */
@@ -101,6 +114,9 @@ export interface HudCallbacks {
    */
   sparksHintAllowed?(): boolean;
 }
+
+/** The longest a flying crown takes to reach the scoreboard (main.ts flyCrown: 900 ms), with room to spare. */
+export const CROWN_FLIGHT_MAX_MS = 1500;
 
 /** Presentation speed between the last blow and the result screen. */
 const SLOW_MO = 0.35;
@@ -128,11 +144,11 @@ const CHARGING_MS = 1500;
 const LANE_PILL_NARROW = 150;
 /** How long the challenge goal card stays up after the match starts. */
 const GOAL_CARD_MS = 5200;
+/** A goal card with a hint on it stays longer, to be read. */
+const GOAL_HINT_MS = 9000;
 /** Replay speeds offered by the pill under the clock. */
 export const REPLAY_SPEEDS = [1, 2, 4] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
-const REVEAL_MS = 1600;
-const REVEAL_MS_CALM = 400;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -162,7 +178,7 @@ const HAND_ART_ZOOM = 1.16;
 /**
  * A full-bleed card portrait, `aspect` tall for its width (3:4 in the info
  * bubble, 4:5 in the hand): the card's colour as a lit backdrop, the
- * pre-rendered 3D character cropped to fill it (spells keep painted art).
+ * pre-rendered 3D character or spell picture cropped to fill it.
  * `zoom` over 1 crops in on the character's head and body.
  */
 function handCardCanvas(id: CardId, w = 72, aspect = 4 / 3, zoom = 1): HTMLCanvasElement {
@@ -275,6 +291,8 @@ export class Hud {
   private readonly replayPill: HTMLElement;
   /** The clock mode for one battle (a challenge's survive goal); any other battle reads the match clock. */
   private clockGoal: { battle: BattleState; mode: ClockMode } | null = null;
+  /** A goal battle's card rule (S39): cards it says no to rest, dimmed, in the hand. */
+  private cardGate: { battle: BattleState; allows: (id: CardId) => boolean } | null = null;
   private onReplaySpeed: ((speed: ReplaySpeed) => void) | null = null;
   /** The replay battle the speed pill belongs to; any other battle hides it. */
   private replayBattle: BattleState | null = null;
@@ -309,7 +327,15 @@ export class Hud {
   private walletAtStart: { gold: number; trophies: number } | null = null;
   private resultEntered = false;
   private revealAt = 0;
+  /** Crowns flying to each scoreboard now, and the count each shows (S16: it changes as they land). */
+  private crownFlights = { player: 0, enemy: 0 };
+  private crownsShown = { player: -1, enemy: -1 };
   private revealTimer = 0;
+  /** When the match finished (performance.now()), and the listeners a tap or key skips to the card with. */
+  private finishedAt = 0;
+  private skipOff: (() => void) | null = null;
+  /** The card came early on a skip: its buttons wait a moment (RESULT_TAP_GUARD_MS). */
+  private skipped = false;
 
   constructor(
     topbar: HTMLElement,
@@ -692,6 +718,42 @@ export class Hud {
       s.btn.classList.toggle("selected", id !== null && s.btn.dataset.card === id);
       if (!id) s.btn.classList.remove("dragging");
     }
+  }
+
+  /**
+   * A fallen tower's crown is flying to `side`'s scoreboard (main.ts
+   * flyCrown): the count there waits for it, then changes and pops as it
+   * lands (call the function this returns). Before S16 it bumped about
+   * 0.9 s early.
+   */
+  crownFlying(side: "player" | "enemy"): () => void {
+    const battle = this.battle;
+    this.crownFlights[side]++;
+    let landed = false;
+    const land = (): void => {
+      if (landed) return;
+      landed = true;
+      window.clearTimeout(safety);
+      if (battle !== this.battle) return; // a new match began meanwhile: beginBattle reset the count
+      this.crownFlights[side] = Math.max(0, this.crownFlights[side] - 1);
+      this.showCrowns(side, true);
+    };
+    // Never a count left behind: a flight that does not report lands anyway.
+    const safety = window.setTimeout(land, CROWN_FLIGHT_MAX_MS);
+    return land;
+  }
+
+  /** Write a scoreboard's crowns as the match has them (popping when they grew), unless one is still flying in. */
+  private showCrowns(side: "player" | "enemy", landing = false): void {
+    const m = this.prev;
+    if (!m) return;
+    const n = side === "player" ? m.crowns.me : m.crowns.them;
+    const shown = this.crownsShown[side];
+    if (n === shown) return;
+    if (n > shown && this.crownFlights[side] > 0 && !landing) return;
+    (side === "player" ? this.playerCrowns : this.enemyCrowns).textContent = fmtNum(n);
+    this.crownsShown[side] = n;
+    if (n > shown && shown >= 0) this.popCrowns(side);
   }
 
   /** Pop the crown counter for a side (tower just fell). */
@@ -1138,7 +1200,54 @@ export class Hud {
       this.goalTimer = window.setTimeout(() => {
         this.goalCard.hidden = true;
       }, GOAL_CARD_MS);
+    } else if (mode.kind === "goal") {
+      // The goal at the start: its picture and words, the rules, and after
+      // two missed tries the hint (it stays a little longer to be read).
+      this.showStartCard(icon(mode.icon), mode.start);
     }
+  }
+
+  /**
+   * The card at the start of a battle: a picture (an icon, or a Gatekeeper's
+   * portrait on the Adventure Trail, S38), a line in bold, a line under it
+   * and a hint. It goes by itself; a hint keeps it up a little longer. A
+   * battle that keeps the match clock can show one too (setClockGoal first).
+   */
+  showStartCard(art: string, start: { head: string; sub: string | null; hint: string | null }): void {
+    window.clearTimeout(this.goalTimer);
+    this.goalCard.innerHTML = art;
+    const words = document.createElement("span");
+    words.className = "hud-goal__words";
+    words.dir = "auto";
+    el("b", "hud-goal__head", words).textContent = start.head;
+    if (start.sub) el("span", "hud-goal__sub", words).textContent = start.sub;
+    if (start.hint) {
+      const hint = el("span", "hud-goal__hint", words);
+      hint.innerHTML = icon("info");
+      el("span", "", hint).textContent = start.hint;
+    }
+    this.goalCard.appendChild(words);
+    this.goalCard.classList.add("is-puzzle");
+    this.goalCard.hidden = false;
+    this.restartAnim(this.goalCard, "pop");
+    this.goalTimer = window.setTimeout(() => {
+      this.goalCard.hidden = true;
+      this.goalCard.classList.remove("is-puzzle");
+    }, start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
+  }
+
+  /**
+   * A goal battle's card rule for `battle` (S39): the cards `allows` says
+   * no to rest in the hand, dimmed, and say so to a screen reader. Null:
+   * every card plays (any other battle).
+   */
+  setCardGate(battle: BattleState, allows: ((id: CardId) => boolean) | null): void {
+    this.cardGate = allows ? { battle, allows } : null;
+    this.prev = null; // redraw the hand
+  }
+
+  private cardRests(state: BattleState, id: CardId): boolean {
+    return this.cardGate !== null && this.cardGate.battle === state && !this.cardGate.allows(id);
   }
 
   private clockMode(state: BattleState): ClockMode {
@@ -1327,6 +1436,8 @@ export class Hud {
     this.battle = state;
     this.mySide = mySide;
     this.prev = null; // write every field on the next update
+    this.crownFlights = { player: 0, enemy: 0 };
+    this.crownsShown = { player: -1, enemy: -1 };
     this.tracker.reset();
     this.timeline = [];
     this.lastEnd = null;
@@ -1334,6 +1445,7 @@ export class Hud {
     this.reason = null;
     this.revealAt = 0;
     window.clearTimeout(this.revealTimer);
+    this.disarmSkip();
     this.result.hide();
     closeBattleMenu();
     this.endHover(null);
@@ -1343,7 +1455,9 @@ export class Hud {
     if (this.clockGoal && this.clockGoal.battle !== state) {
       this.clockGoal = null;
       this.goalCard.hidden = true;
+      this.goalCard.classList.remove("is-puzzle");
     }
+    if (this.cardGate && this.cardGate.battle !== state) this.cardGate = null;
     if (this.replayBattle !== state) this.setReplayControl(null);
     this.walletAtStart = this.cb.wallet?.() ?? null;
     this.refreshLabels();
@@ -1357,23 +1471,36 @@ export class Hud {
     this.prev = m;
 
     // Clock.
-    if (m.clockText !== p?.clockText) {
+    if (m.clockText !== p?.clockText || m.clockIcon !== p?.clockIcon) {
       const { word, time } = clockParts(m.clockText);
       if (word !== this.clockWord.textContent) this.clockWord.textContent = word;
       this.clockWord.hidden = word === "";
-      this.clockNum.textContent = time;
+      // A goal battle with no clock: the box shows the goal's picture, and nothing counts down.
+      if (m.clockIcon) this.clockNum.innerHTML = icon(m.clockIcon);
+      else this.clockNum.textContent = time;
+      if (this.clock.classList.contains("goal-only") !== (m.clockIcon !== null)) {
+        this.clock.classList.toggle("goal-only", m.clockIcon !== null);
+        this.clock.setAttribute("role", m.clockIcon ? "img" : "timer");
+        this.clock.setAttribute("aria-label", m.clockIcon ? tr("Puzzle goal", "هدف اللغز") : tr("Time remaining", "الوقت المتبقي"));
+        this.clock.dataset.label = clockLabel(m);
+      }
     }
     if (m.overtime !== p?.overtime) this.clock.classList.toggle("overtime", m.overtime);
     if (m.survive !== p?.survive) {
       this.clock.classList.toggle("survive", m.survive);
-      this.clock.dataset.label = m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
+      this.clock.dataset.label = clockLabel(m);
     }
     if (m.chip !== p?.chip) {
       const c = m.chip;
       this.phaseChip.hidden = c === null;
       if (c) {
         this.phaseChip.dataset.phase = c.kind;
-        this.chipIcon.innerHTML = c.kind === "double" ? icon("elixir") : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
+        this.chipIcon.innerHTML =
+          c.kind === "goal"
+            ? icon(c.icon)
+            : c.kind === "double"
+              ? icon("elixir")
+              : `${icon("crown-filled")}<span class="phase-chip-clock">${icon("clock")}</span>`;
         this.chipHead.textContent = c.head;
         this.chipSub.textContent = c.sub ?? "";
         this.chipSub.hidden = c.sub === null;
@@ -1389,14 +1516,15 @@ export class Hud {
     this.fitChip();
     this.placeReplayPill();
 
-    // Crown counters — pop when a tower falls.
-    if (m.crowns.me !== p?.crowns.me) {
+    // Crown counters: a new crown shows, and pops, when its flying crown
+    // lands on the scoreboard (crownFlying); with none flying (less motion), at once.
+    if (!p) {
       this.playerCrowns.textContent = fmtNum(m.crowns.me);
-      if (p && m.crowns.me > p.crowns.me) this.popCrowns("player");
-    }
-    if (m.crowns.them !== p?.crowns.them) {
       this.enemyCrowns.textContent = fmtNum(m.crowns.them);
-      if (p && m.crowns.them > p.crowns.them) this.popCrowns("enemy");
+      this.crownsShown = { player: m.crowns.me, enemy: m.crowns.them };
+    } else {
+      this.showCrowns("player");
+      this.showCrowns("enemy");
     }
 
     // Elixir.
@@ -1459,6 +1587,13 @@ export class Hud {
       if (slot.chargePct !== before?.chargePct || slot.need !== before?.need) {
         s.btn.style.cssText = `--charge:${slot.chargePct};--need:${slot.need}`;
       }
+      // A goal battle's card rule: a card it says no to rests, dimmed.
+      const rests = this.cardRests(state, slot.id);
+      if (s.btn.classList.contains("rest") !== rests) {
+        s.btn.classList.toggle("rest", rests);
+        if (rests) s.btn.setAttribute("aria-disabled", "true");
+        else s.btn.removeAttribute("aria-disabled");
+      }
       // A Mirror with nothing to copy shows a dash — it is simply dead.
       if ((slot.cost === null) !== (before?.cost === null)) s.btn.classList.toggle("dead", slot.cost === null);
     });
@@ -1483,17 +1618,67 @@ export class Hud {
       this.reason = resultReason(state, mySide, this.clockMode(state));
       this.goalCard.hidden = true;
       this.replayPill.hidden = true;
-      const delay = reducedMotion() ? REVEAL_MS_CALM : REVEAL_MS;
-      this.revealAt = performance.now() + delay;
+      // The finish (S16): the blow in slow motion, a moment on the field, then the card.
+      const plan = revealPlan(reducedMotion(), this.cb.onFieldMoment !== undefined);
+      this.finishedAt = performance.now();
+      this.revealAt = this.finishedAt + plan.blowMs;
       const stats = buildResultStats(state, mySide, this.tracker.bySide);
       const lines = mergeTimeline(this.timeline);
       const loss = m.result.outcome === "loss";
       const tip = loss ? lossTip(stats, mySide) : null;
       const held = this.clockMode(state).kind === "survive" ? state.time : undefined;
       const cheer = loss ? lossCheer(stats, mySide, m.result.myCrowns, m.result.theirCrowns, held) : null;
+      const show = (): void => this.reveal(state, m, stats, lines, tip, cheer);
       window.clearTimeout(this.revealTimer);
-      this.revealTimer = window.setTimeout(() => this.reveal(state, m, stats, lines, tip, cheer), delay);
+      this.skipped = false;
+      this.revealTimer = window.setTimeout(() => {
+        if (state !== this.battle) return;
+        const outcome = m.result?.outcome;
+        let moment = false;
+        if (plan.momentMs > 0 && outcome) {
+          try {
+            moment = this.cb.onFieldMoment?.(outcome) ?? false;
+          } catch {
+            moment = false; // no moment: the card comes at once
+          }
+        }
+        if (moment) this.revealTimer = window.setTimeout(show, plan.momentMs);
+        else show();
+      }, plan.blowMs);
+      this.armSkip(state, show);
     }
+  }
+
+  /**
+   * A tap anywhere (or Enter, Space or Escape) skips to the results card,
+   * once the finishing tap is past (SKIP_GUARD_MS). Only while the card
+   * waits; the listeners go as it comes.
+   */
+  private armSkip(state: BattleState, show: () => void): void {
+    this.disarmSkip();
+    const skip = (): void => {
+      if (state !== this.battle || performance.now() - this.finishedAt < SKIP_GUARD_MS) return;
+      window.clearTimeout(this.revealTimer);
+      this.skipped = true;
+      show();
+    };
+    const onDown = (): void => skip();
+    const onKey = (ev: KeyboardEvent): void => {
+      if (!skipsToCard(ev.key) || performance.now() - this.finishedAt < SKIP_GUARD_MS) return;
+      ev.preventDefault();
+      skip();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    this.skipOff = () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }
+
+  private disarmSkip(): void {
+    this.skipOff?.();
+    this.skipOff = null;
   }
 
   private reveal(
@@ -1506,6 +1691,8 @@ export class Hud {
   ): void {
     if (state !== this.battle || !m.result) return;
     this.revealAt = 0;
+    this.disarmSkip();
+    window.clearTimeout(this.revealTimer);
     closeBattleMenu();
     const end = this.lastEnd && this.lastEnd.battle === state ? this.lastEnd : null;
     const ladder = !!end && end.kind === "ladder" && !end.online && !end.sandbox && !end.replay;
@@ -1534,6 +1721,13 @@ export class Hud {
         tip,
         mySide: this.mySide,
         online,
+        // A missed puzzle: try again, with no cost (S39). An Adventure Trail
+        // battle (S38) or a Four Banners run (S41) names its own: "Next
+        // battle" after a win.
+        again: online
+          ? null
+          : (this.cb.againLabel?.() ??
+            (this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null)),
       },
       {
         onOk: () => {
@@ -1556,7 +1750,10 @@ export class Hud {
             }
           : undefined,
       },
+      // After a skip the card came under the child's finger: its buttons wait a moment.
+      { guardMs: this.skipped ? RESULT_TAP_GUARD_MS : 0 },
     );
+    emit("resultShown", { battle: state });
   }
 
   /** Put a card into hand slot i (art, cost, chips), animating a fresh draw. */
@@ -1598,6 +1795,12 @@ export class Hud {
     void node.offsetWidth;
     node.classList.add(cls);
   }
+}
+
+/** The small word over the clock: a puzzle's (no clock), a survive challenge's, or the time left. */
+function clockLabel(m: Pick<HudModel, "clockIcon" | "survive">): string {
+  if (m.clockIcon) return tr("Puzzle", "اللغز");
+  return m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
 }
 
 /** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */

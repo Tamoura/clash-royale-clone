@@ -14,7 +14,10 @@
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { challengesDone } from "../../match/rewards";
+import { loadBanners } from "../../meta/fourBanners";
 import { keepsakesOwned } from "../../meta/keepsakes";
+import { loadGatesBeaten } from "../../meta/adventureProgress";
+import { gatekeeperById } from "../../content/adventure";
 import { towerFlairUnlocked } from "../../meta/pass";
 import {
   LOOK_SLOTS,
@@ -56,6 +59,8 @@ export function wardrobeFacts(ctx: AppCtx): LookFacts {
     challengesWon: countChallengesWon(challengesDone()),
     passFlair: towerFlairUnlocked(),
     keepsakes: ARABIC ? keepsakesOwned() : [],
+    gates: loadGatesBeaten(),
+    bannerRuns: loadBanners().done,
   };
 }
 
@@ -104,6 +109,13 @@ export function earnWords(e: Earn): [string, string] {
     case "keepsake":
       // Never shown before it is given (shownIn); this names it once it is.
       return ["An Eid keepsake", "تذكار العيد"];
+    case "gate": {
+      // The Gatekeeper who gives it, by name (each edition has its own).
+      const g = gatekeeperById(e.gate);
+      return [`Beat ${g.name[0]} on the Adventure`, `اهزم ${g.name[1]} في المغامرة`];
+    }
+    case "banners":
+      return e.size === 4 ? ["Finish Four Banners", "أكمل جولة الرايات الأربع"] : ["Finish Two Banners", "أكمل جولة الرايتين"];
   }
 }
 
@@ -127,6 +139,10 @@ const TRIM_ART: Readonly<Record<string, { color: string; spire: boolean; ruby: b
   ruby: { color: GOLD, spire: true, ruby: true },
   copper: { color: "#c87a46", spire: true, ruby: false },
   marble: { color: "#f1ede4", spire: true, ruby: false },
+  bronze: { color: "#b08d57", spire: true, ruby: false },
+  silver: { color: "#c9ced6", spire: true, ruby: false },
+  jade: { color: "#5fae86", spire: true, ruby: false },
+  emerald: { color: "#2fa36b", spire: true, ruby: false },
 };
 
 /** Each outfit's cloth (the usual is the crew's own cream). */
@@ -135,6 +151,8 @@ const OUTFIT_ART: Readonly<Record<string, string>> = {
   forest: "#3f8a3c",
   sea: "#1f8f86",
   plum: "#8a4a9c",
+  olive: "#7a8a2e",
+  violet: "#7b52c4",
 };
 
 /** A banner's pattern over the team cloth, centred at (cx, cy), `s` its scale. */
@@ -181,6 +199,37 @@ function patternArt(id: string, cx: number, cy: number, s: number): string {
       );
     case "crest":
       return crestPatternArt(cx, cy, s);
+    case "kite":
+      // A kite (the last Gatekeeper's look, S38): a cream diamond with one
+      // gold cross-stick (as the towers draw it: never two crossed sticks,
+      // which would read as a cross), and a ribbon tail with two little bows.
+      return (
+        `<path fill="${CREAM}" ${INK} stroke-width="${r(0.7 * s)}" d="M${r(cx)} ${r(cy - 6 * s)}l${r(3.6 * s)} ${r(4.4 * s)}-${r(3.6 * s)} ${r(5.6 * s)}-${r(3.6 * s)}-${r(5.6 * s)}z"/>` +
+        `<path fill="none" stroke="${GOLD}" stroke-width="${r(0.7 * s)}" d="M${r(cx - 3.6 * s)} ${r(cy - 1.6 * s)}h${r(7.2 * s)}"/>` +
+        `<path fill="none" stroke="${CREAM}" stroke-width="${r(0.9 * s)}" stroke-linecap="round" d="M${r(cx)} ${r(cy + 4 * s)}q${r(2 * s)} ${r(1.5 * s)} 0 ${r(3 * s)}t0 ${r(3 * s)}"/>` +
+        `<path fill="${GOLD}" d="M${r(cx - 1.2 * s)} ${r(cy + 5.2 * s)}h${r(2.4 * s)}l-${r(1.2 * s)} ${r(1.2 * s)}z"/>`
+      );
+    case "pennants":
+      // Two small cream pennants on gold staffs (Four Banners, S41).
+      return [-1, 1]
+        .map((d) => {
+          const x = cx + d * 3.4 * s - 1.6 * s;
+          return (
+            `<rect fill="${GOLD}" x="${r(x - 0.5 * s)}" y="${r(cy - 4.5 * s)}" width="${r(1 * s)}" height="${r(9 * s)}"/>` +
+            `<path fill="${CREAM}" d="M${r(x + 0.5 * s)} ${r(cy - 4.5 * s)}l${r(4.2 * s)} ${r(2.2 * s)}-${r(4.2 * s)} ${r(2.2 * s)}z"/>`
+          );
+        })
+        .join("");
+    case "quarters":
+      // Four squares, two cream and two gold (Four Banners, S41).
+      return [
+        [-1, -1, CREAM],
+        [1, -1, GOLD],
+        [-1, 1, GOLD],
+        [1, 1, CREAM],
+      ]
+        .map(([dx, dy, fill]) => `<rect fill="${fill}" x="${r(cx + (Number(dx) < 0 ? -4 : 0.3) * s)}" y="${r(cy + (Number(dy) < 0 ? -4 : 0.3) * s)}" width="${r(3.7 * s)}" height="${r(3.7 * s)}"/>`)
+        .join("");
     default:
       // The usual banner: a gold lozenge on a Classic side tower, plain cloth in the Golden Age.
       return ARABIC

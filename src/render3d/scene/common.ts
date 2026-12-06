@@ -170,10 +170,16 @@ export function easeOutBack(t: number): number {
  * Free GPU resources of a dynamic object (three-best-practices:
  * memory-dispose-recursive). Resources flagged `userData.shared`
  * (cached geometries, label materials, shared textures) and the
- * sprite class's global plane geometry are spared.
+ * sprite class's global plane geometry are spared. A light frees its
+ * shadow map: an arena look change rebuilds the sun, and the old sun's
+ * map stayed on the graphics card (two textures more per change).
  */
 export function disposeDeep(root: THREE.Object3D): void {
   root.traverse((o) => {
+    if ((o as THREE.Light).isLight) {
+      (o as THREE.Light).dispose();
+      return;
+    }
     // A cast unit leaves its swarm and frees its skeleton (and so its bone texture).
     const unit = o.userData.kitUnit as KitUnit | undefined;
     if (unit) disposeKitTroop(unit);

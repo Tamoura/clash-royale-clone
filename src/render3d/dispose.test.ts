@@ -18,6 +18,29 @@ describe("disposeDeep (three-best-practices: memory-dispose)", () => {
     expect(texSpy).toHaveBeenCalled();
   });
 
+  it("frees a removed light's shadow map (an arena look change rebuilds the sun every time)", () => {
+    const root = new THREE.Group();
+    const sun = new THREE.DirectionalLight(0xffffff, 1);
+    sun.castShadow = true;
+    sun.shadow.map = new THREE.WebGLRenderTarget(16, 16);
+    const mapSpy = vi.spyOn(sun.shadow.map, "dispose");
+    root.add(sun, sun.target);
+    const fill = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
+    const fillSpy = vi.spyOn(fill, "dispose");
+    root.add(fill);
+    disposeDeep(root);
+    expect(mapSpy).toHaveBeenCalledTimes(1);
+    expect(fillSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("an arena look change disposes everything it takes down, lights included (scene3d.ts setArenaLook)", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(decodeURIComponent(new URL("./scene3d.ts", import.meta.url).pathname), "utf8") as string;
+    const body = src.slice(src.indexOf("setArenaLook(arenaId: string"), src.indexOf("setFestive(on: boolean)"));
+    expect(body).toMatch(/for \(const g of \[this\.arenaGroup, this\.lightGroup\]\)[\s\S]*disposeDeep\(child\)/);
+  });
+
   it("spares resources marked shared", () => {
     const root = new THREE.Group();
     const geo = new THREE.BoxGeometry(1, 1, 1);

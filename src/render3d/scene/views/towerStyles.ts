@@ -4,7 +4,7 @@
  *
  * - Per look: the stone (ArenaLook.tower BrickVariant per team), the plinth,
  *   battlement and platform colours, and the look-id extras (snow caps,
- *   ember cracks, vines, neon strips, bone lintels) from a small switch
+ *   ember cracks, vines, neon strips) from a small switch
  *   table. Roofs and domes are never in here: they are always the live
  *   team colour (teamColors.ts), colour-blind palette included.
  * - Flair tiers from the trophy trail (setTowerFlair): gilded, then jeweled.
@@ -18,7 +18,7 @@ import type { ArenaLook, BrickVariant } from "../../arenaLooks";
 export type TowerEdition = "classic" | "golden";
 
 /** Look-specific dressing (art bible section 2, "Per look"). */
-export type TowerExtra = "snowCaps" | "emberCracks" | "vines" | "neonStrips" | "boneLintels";
+export type TowerExtra = "snowCaps" | "emberCracks" | "vines" | "neonStrips";
 
 /** The Classic looks (arenaLooks.ts LOOKS) and the Golden Age ones (ISLAMIC_LOOKS). */
 export const CLASSIC_LOOK_IDS = [
@@ -38,7 +38,6 @@ export const LOOK_EXTRAS: Readonly<Record<string, readonly TowerExtra[]>> = {
   jungle: ["vines"],
   ghouta: ["vines"],
   neon: ["neonStrips"],
-  bone: ["boneLintels"],
 };
 
 /** Gold for trim, finials and crests (both editions). */
@@ -117,15 +116,21 @@ export function towerFlair(tier: number): TowerFlair {
 }
 
 /** The wardrobe's banner patterns (meta/wardrobe.ts BannerId); "usual" is the banner as it always was. */
-export type TowerBanner = "usual" | "stripes" | "diamonds" | "chevrons" | "tree" | "crest";
+export type TowerBanner = "usual" | "stripes" | "diamonds" | "chevrons" | "tree" | "crest" | "kite" | "pennants" | "quarters";
 
 /** The wardrobe's trims (meta/wardrobe.ts TrimId). */
-export type TowerTrim = "stone" | "gold" | "ruby" | "copper" | "marble";
+export type TowerTrim = "stone" | "gold" | "ruby" | "copper" | "marble" | "bronze" | "silver" | "jade" | "emerald";
 
-/** Copper and marble: the tier-1 parts, in their own colours. No writing, no sign: plain metal and stone. */
-const TRIM_METAL: Readonly<Record<"copper" | "marble", { trim: number; trimDark: number; trimLight: number }>> = {
+/** Copper, marble and the earned stones and metals: the tier-1 parts, in their own colours. No writing, no sign: plain metal and stone. */
+const TRIM_METAL: Readonly<Record<"copper" | "marble" | "bronze" | "silver" | "jade" | "emerald", { trim: number; trimDark: number; trimLight: number }>> = {
   copper: { trim: 0xc87a46, trimDark: 0x8e4f2a, trimLight: 0xe9a070 },
   marble: { trim: 0xf1ede4, trimDark: 0xc9c2b4, trimLight: 0xffffff },
+  // The Adventure Trail's Gatekeepers (S38).
+  bronze: { trim: 0xb08d57, trimDark: 0x7a5f34, trimLight: 0xd8b67e },
+  silver: { trim: 0xc9ced6, trimDark: 0x8e949e, trimLight: 0xf0f3f7 },
+  jade: { trim: 0x5fae86, trimDark: 0x3b7a5a, trimLight: 0x8fd6b0 },
+  // Four Banners (S41): a green stone, well away from both teams' colours.
+  emerald: { trim: 0x2fa36b, trimDark: 0x1b6b45, trimLight: 0x7fe0ad },
 };
 
 /** The flair a wardrobe trim draws: Stone is plain, Gold is tier 1, Gold and ruby tier 2. */
@@ -137,6 +142,10 @@ export function trimFlair(trim: TowerTrim): TowerFlair {
       return towerFlair(2);
     case "copper":
     case "marble":
+    case "bronze":
+    case "silver":
+    case "jade":
+    case "emerald":
       return { ...towerFlair(1), ...TRIM_METAL[trim] };
     default:
       return towerFlair(0);

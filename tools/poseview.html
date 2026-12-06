@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- Dev-only sheet of the tower crews' celebration poses (src/render3d/cast/poses.ts), through the battle camera's
+     angle WITH the lean: open /tools/poseview.html on the dev server. Rows: the cheer, the shrug and the wave, each at
+     several moments; columns: the King and a side-tower crew, yours from the front. ?edition=golden for the Golden
+     Age, ?zoom=1.5 to enlarge, ?axes=upperarml to see one bone turned about its own x, y and z (for authoring). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Crew poses</title>
+    <style>
+      html, body { margin: 0; background: #86b85a; overflow: hidden; }
+      .tag { position: absolute; font: 11px/1 monospace; color: #fff; background: rgba(0, 0, 0, 0.62); padding: 2px 3px; transform: translate(-50%, 0); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from "three";
+      import { loadKitTroops, makeKitCrew, animateKitTroop, leanQuaternion } from "/src/render3d/cast/index.ts";
+      import { BONES } from "/src/render3d/cast/loader.ts";
+      import { CREW_POSES, poseCrew } from "/src/render3d/cast/poses.ts";
+      const q = new URLSearchParams(location.search);
+      const edition = q.get("edition") === "golden" ? "golden" : "classic";
+      await loadKitTroops();
+      const zoom = Number(q.get("zoom") || 1);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x86b85a);
+      scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x7d9a5c, 0.8));
+      const sun = new THREE.DirectionalLight(0xffedc8, 1.7);
+      sun.position.set(-10, 18, 8);
+      scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xa9c8ff, 0.4);
+      fill.position.set(9, 9, 12);
+      scene.add(fill);
+      const DIR = new THREE.Vector3(0, -30, -26).normalize();
+      const cell = 2.4;
+      const tags = [];
+      const cells = [];
+      const axes = q.get("axes");
+      if (axes) {
+        // One bone turned 70 degrees about each of its own axes, both signs.
+        const turns = [["rest", null, 0], ["+x", "x", 1], ["-x", "x", -1], ["+y", "y", 1], ["-y", "y", -1], ["+z", "z", 1], ["-z", "z", -1]];
+        turns.forEach(([name, axis, sign], i) => cells.push({ x: i, z: 0, label: `${axes} ${name}`, kind: "tower-king", bend: axis ? { bone: axes, axis, angle: sign * 1.2 } : null }));
+      } else {
+        const poses = ["cheer", "shrug", "wave"];
+        const moments = [0.15, 0.4, 0.8, 1.2, 1.8];
+        poses.forEach((pose, r) => moments.forEach((t, c) => {
+          for (const [k, kind] of ["tower-king", "tower-princess"].entries()) cells.push({ x: c * 2 + k, z: r, label: `${pose} ${t}s`, kind, pose, t });
+        }));
+      }
+      const cols = Math.max(...cells.map((c) => c.x)) + 1;
+      const rowsN = Math.max(...cells.map((c) => c.z)) + 1;
+      const W = cols * cell;
+      const aspect = innerWidth / innerHeight;
+      const pitch = Math.asin(-DIR.y);
+      const needH = ((rowsN - 1) * cell * 2.1 * Math.sin(pitch) + 3 * Math.cos(pitch) + 1.6) / 2;
+      const halfH = Math.max(needH, (W / 2 + 0.4) / aspect) / zoom;
+      const halfW = halfH * aspect;
+      const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, -100, 200);
+      const midZ = ((rowsN - 1) * cell * 2.1) / 2 - 0.6;
+      cam.position.set(0, 1.2, midZ).addScaledVector(DIR, -60);
+      cam.lookAt(0, 1.2, midZ);
+      for (const c of cells) {
+        const u = makeKitCrew(c.kind, "player", edition, "usual");
+        if (!u) continue;
+        const x = (c.x - (cols - 1) / 2) * cell;
+        const z = c.z * cell * 2.1;
+        const root = new THREE.Group();
+        root.position.set(x, 0, z);
+        const lean = new THREE.Group();
+        leanQuaternion(DIR.x, DIR.z, 0, lean.quaternion);
+        lean.add(u.group);
+        root.add(lean);
+        scene.add(root);
+        for (let k = 0; k < 10; k++) animateKitTroop(u, { moving: false, attacking: false, cooldown: 1, hitSpeed: 1, rate: 1, frozen: false }, 0.033);
+        if (c.bend) {
+          const b = u.bones[BONES.indexOf(c.bend.bone)];
+          const ax = new THREE.Vector3(c.bend.axis === "x" ? 1 : 0, c.bend.axis === "y" ? 1 : 0, c.bend.axis === "z" ? 1 : 0);
+          b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, c.bend.angle));
+        } else if (c.pose) {
+          const state = { pose: null, t: 0, blend: 0 };
+          poseCrew(u, state, c.pose);
+          // Run the pose up to its moment.
+          const steps = Math.round(c.t / 0.02);
+          for (let k = 0; k < steps; k++) poseCrew(u, state, c.pose, 0.02);
+        }
+        tags.push({ name: c.label, p: new THREE.Vector3(x, 0, z + 0.9) });
+      }
+      renderer.render(scene, cam);
+      for (const t of tags) {
+        const v = t.p.clone().project(cam);
+        const el = document.createElement("div");
+        el.className = "tag";
+        el.textContent = t.name;
+        el.style.left = `${((v.x + 1) / 2) * innerWidth}px`;
+        el.style.top = `${((1 - v.y) / 2) * innerHeight}px`;
+        document.body.appendChild(el);
+      }
+      window.__ready = true;
+      window.__poses = CREW_POSES;
+    </script>
+  </body>
+</html>

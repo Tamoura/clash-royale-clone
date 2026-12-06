@@ -5,8 +5,8 @@
  *
  *  - Classic: a recipe per look (FLOOR_RECIPES): no checker, 2-tile mow
  *    stripes at +-3% on grass, an 8-tile value noise at +-4%, and the look's
- *    texture and scatter (clover and flowers, puddles, bones, drifts, basalt
- *    with ember seams, planks, cracks, glow-seamed tiles...) kept off the
+ *    texture and scatter (clover and flowers, puddles, pebbles, drifts, basalt
+ *    with ember seams, planks, lavender sprigs, glow-seamed tiles...) kept off the
  *    lanes; packed-dirt lanes with ruts and a pebble kerb; banks per band
  *    kind; flagstone aprons under the towers;
  *  - Golden Age: flagstones in a running bond, zellige border bands round
@@ -529,30 +529,7 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
     }
   }
 
-  // 3) Optional crown watermark, halved: a hint, never a target.
-  if (F.watermark) {
-    const wm = parseColor(F.watermark);
-    const wa = wm[3] * 0.5;
-    for (const cy of [h * 0.25, h * 0.75]) {
-      const cx = w / 2;
-      const R = 3.2 * P;
-      const lw = 3.5 * (P / 32);
-      p.shape(cx - R - lw - 1, cy - R - lw - 1, cx + R + lw + 1, cy + R + lw + 1, (x, y) => {
-        return Math.abs(Math.sqrt((x - cx) ** 2 + (y - cy) ** 2) - R) - lw;
-      }, wm, wa);
-      const cw = R * 0.95;
-      const ch = R * 0.7;
-      const pts: Array<[number, number]> = [
-        [cx - cw / 2, cy + ch * 0.4], [cx - cw / 2, cy - ch * 0.25], [cx - cw / 6, cy + ch * 0.05],
-        [cx, cy - ch * 0.55], [cx + cw / 6, cy + ch * 0.05], [cx + cw / 2, cy - ch * 0.25],
-        [cx + cw / 2, cy + ch * 0.4], [cx - cw / 2, cy + ch * 0.4],
-      ];
-      const sw = 3 * (P / 32);
-      for (let i = 0; i + 1 < pts.length; i++) p.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], sw, wm, wa);
-    }
-  }
-
-  // 4) Look scatter on the open turf (never on lanes, aprons or banks).
+  // 3) Look scatter on the open turf (never on lanes, aprons or banks).
   const spots = (n: number, margin: number, each: (x: number, y: number) => void): void => {
     let placed = 0;
     for (let tries = 0; placed < n && tries < n * 8; tries++) {
@@ -619,30 +596,29 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       break;
     }
     case "violet":
-      spots(70, 0.4, (cx, cy) => {
-        const rot = rand() * Math.PI;
-        const c = parseColor(rand() < 0.5 ? "#e2d4ff" : "#b89aff");
-        const r = (2.4 + rand() * 2.2) * s;
-        const cs = Math.cos(rot);
-        const sn = Math.sin(rot);
-        p.shape(cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, (x, y) => {
-          const u = Math.abs((x - cx) * cs + (y - cy) * sn);
-          const v = Math.abs(-(x - cx) * sn + (y - cy) * cs);
-          return (u / (r * 0.45) + v / r - 1) * r * 0.45;
-        }, c, 0.75);
+      // Lavender sprigs: a short stem and a few florets up its tip.
+      spots(80, 0.4, (cx, cy) => {
+        const rot = (rand() - 0.5) * 0.8;
+        const len = (6 + rand() * 4) * s;
+        const dx = Math.sin(rot) * len;
+        const dy = -Math.cos(rot) * len;
+        p.line(cx, cy, cx + dx, cy + dy, 0.9 * s, [0.36, 0.5, 0.3], 0.7);
+        const c: RGB = rand() < 0.5 ? [0.72, 0.6, 0.95] : [0.6, 0.46, 0.86];
+        for (let k = 0; k < 4; k++) {
+          const t = 0.45 + k * 0.17;
+          p.disc(cx + dx * t, cy + dy * t, (1.6 - k * 0.2) * s, c, 0.85);
+        }
       });
       break;
     case "sand":
-      // Bleached bones, sparse and small.
-      spots(34, 0.4, (x, y) => {
+      // A shingle shore: smooth round pebbles in greys and buffs, a few in pairs.
+      spots(70, 0.4, (x, y) => {
+        const r = (2.4 + rand() * 2.2) * s;
         const rot = rand() * Math.PI;
-        const len = (5 + rand() * 4) * s;
-        const dx = Math.cos(rot) * len;
-        const dy = Math.sin(rot) * len;
-        const c: RGB = [0.95, 0.91, 0.82];
-        p.line(x - dx, y - dy, x + dx, y + dy, 1.3 * s, mul3(c, 0.7), 0.25);
-        p.line(x - dx, y - dy, x + dx, y + dy, 1.1 * s, c, 0.85);
-        for (const e of [-1, 1]) p.disc(x + e * dx, y + e * dy, 1.9 * s, c, 0.9);
+        const c: RGB = ([[0.72, 0.7, 0.66], [0.6, 0.6, 0.6], [0.8, 0.74, 0.62], [0.55, 0.58, 0.62]] as RGB[])[Math.floor(rand() * 4)];
+        p.disc(x + 0.8 * s, y + 1.1 * s, r, mul3(c, 0.6), 0.3, 0.7, rot);
+        p.disc(x, y, r, c, 0.9, 0.7, rot);
+        p.disc(x - r * 0.3, y - r * 0.25, r * 0.35, [0.95, 0.94, 0.9], 0.35, 0.7, rot);
       });
       spots(90, 0.3, (x, y) => p.disc(x, y, (1 + rand() * 1.6) * s, rand() < 0.5 ? [0.62, 0.55, 0.42] : [0.78, 0.72, 0.6], 0.5, 0.75, rand() * 3));
       break;
