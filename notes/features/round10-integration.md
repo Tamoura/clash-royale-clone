@@ -42,7 +42,8 @@ one ddbfdfe builds.
 - The For grown-ups card names both: "Here in the corner, for each player:
   read-aloud, and a Helper and slower pace in games against the computer."
 - Bring back keeps the last three removed players; the privacy page opens
-  offline (rough-spots).
+  offline, from the corner too (rough-spots; the fix pass made the corner's
+  row open the kept page).
 - New tablet keys, each player's own, never in a save code:
   `cr-clone-read-aloud`, `cr-clone-helper`, `cr-clone-tiles-seen`.
 
@@ -292,6 +293,176 @@ rows in each edition, a Gatekeeper's start card with its speaker beside the
 Helper's sign in each edition, and the Helper's hand over a card in each
 edition.
 
+## Review fixes (after the round 10 review)
+
+Four reviews looked at the integrated build: a child's eye, engineering,
+the Golden Age, and safety and fairness. Every major finding and every
+cheap, safe minor one is fixed below, each with a test that fails without
+the fix (checked by undoing each fix once). Nothing here changes a battle:
+`git diff 81b23b6 -- src/game` and `-- server` stay empty.
+
+**Read-aloud** (both editions)
+
+- KE10-1: the battle help card that stops a solo battle ("New! Skeletons /
+  Beat it with: Arrows / OK!", a held enemy's card, the King tip) has a
+  speaker beside the name (or at the King tip's end) that reads "New!", the
+  name and "Beat it with:" and its card; with Auto it is read as the card
+  opens (the battle waits, so nothing is missed) and the reading stops when
+  the card goes. The King tip on a won battle's results has its speaker
+  beside "Coach tip", like the lost battle's tip; with Auto it is read too,
+  unless that battle's own coach tip is being read (it is about that
+  battle). Tests: `readAloudScreens.test.ts` ("the battle help card and the
+  King tip").
+- KE10-3: Battle setup's "Help in battle" group has one speaker in its
+  heading that reads the title, then each switch's name and line. Tests:
+  `readAloudScreens.test.ts`.
+- KE10-4 (owner's choice, built as the card suggested): each Watch again
+  show-me clip row has a speaker at its title's end that reads the title and
+  its line. Family turns, the break reminder and the kind "did not load"
+  message stay without one (the idea card's list; they are not lessons).
+- ENG-2: tests that a hidden tab or a closing page stops a reading at once
+  (a reading started by itself with no line tied to it) and the music comes
+  back up (`readAloudWire.test.ts`).
+- ENG-6: in a friend game's battle a tap sends nothing to the voice, not
+  even the silent first-tap line; the first tap after it does.
+
+**The Helper** (both editions)
+
+- KE10-2: when the child picks up the very card the Helper is showing, the
+  Helper puts it away and rests its 2 seconds before it shows another, so
+  the child plays first (`helper.test.ts`). Its sign on a card is no longer
+  a loose white pointing glove and a glow (the guided battle's "tap this
+  card"): it is the Helper's own teal crest as a small badge on the card's
+  top corner, growing to full size over its second, and a thin teal frame
+  (`helperSetup.test.ts`, `ornaments.test.ts`). Watch again is untouched: the
+  Helper's plays are on the tape like taps.
+- SF-1: turning "Allowed for this player" on asks the door-that-matters
+  check (two sums right in a row, no hold), as removing a player does; the
+  corner closes for it and opens again after. Turning it off asks nothing
+  (`helperSetup.test.ts`).
+- SF-5: the corner line is neutral: "For a child who wants a hand, in games
+  against the computer." (it said "For the youngest").
+- ENG-1: source checks in `assistWiring.test.ts` keep the Helper's links into
+  the battle loop: its move played like a tap and taped at the same step,
+  the loop telling it what the child touches, its place in the else-chain
+  before the sim step, the clock through `clockRate`, the child's own plays
+  telling it to step back, and every solo start counting steps from 0. Each
+  of the review's five breaks now fails a test. A second helped tape, kept on
+  the integrated build by the engineering review (12 taps, 15 Helper plays,
+  Slower pace), plays back exactly (`fixtures/tape-helped-r10-integrated.json`,
+  `helperTape.test.ts`).
+
+**The Golden Age's look**
+
+- GA-1: every Golden woman wears a full head cover in the backup figures too
+  (the bow princess, the archers, the swordswoman, the firecracker, the war
+  drummer, the tower princess and the duchess): a shell round the sides and
+  back of the head open only at the face, a collar onto the shoulders, a cap
+  unless a turban sits on top, each in her modelled cover's colour, and no
+  hair under any of them. The bow princess also wears her modelled violet
+  robe and gold crown. Test: `goldenWomenCover.test.ts` (no hair part by name
+  or colour, cloth over the top, sides and back down to the jaw, each her
+  own colour). Classic is unchanged (the firecracker keeps her ponytail
+  there, `characters3d.test.ts`).
+- GA-1 (second half): a new player's first guided battle waits for the
+  modelled characters: the boot splash and that first battle start wait up
+  to 10 s for the character pack (FIRST_CAST_WAIT_MS; it took about 6 s
+  after the edition pick's reload), every later start keeps the 3 s wait.
+  Both editions (the first battle should look like every later one). Test:
+  `app/firstBattleCast.test.ts`.
+- GA-2: What's new's "A new look for the Bow Lady" and "New names" pictures
+  wait a moment for the modelled characters (up to 2.5 s, then the simpler
+  figure) and are drawn again the moment the pack lands while the sheet is
+  up (a new `castArrived` hook, after the old portraits are dropped). Tests:
+  `whatsNew.test.ts`.
+- GA-3: the Musket Bearer wears a cream turban with a gold jewel on a team
+  middle roll, in both the modelled and the backup figure (the tall white
+  felt hat is gone). Tests: `goldenOutfits.test.ts`, `characters3d.test.ts`.
+- KE10-8: electric bursts (Zap, a broken war machine) and the older spark
+  spray at a bolt's end or a tower's fall throw round beads and round hot
+  dots, never thin streaks out of one point (`fx.test.ts`).
+
+**Words**
+
+- GA-4: «انضمت بطاقة … إلى تشكيلتك» (the verb agrees with بطاقة for every
+  name), «لم تجدها بعد» for "Not found yet" (card info and the collection);
+  guards in `arabicWording.test.ts`.
+- KE10-6: the guided battle's nudges name the card after the glowing card,
+  as Teach a grown-up does: «ليست هذه. استخدم البطاقة المضيئة: فارس!»,
+  «اضغط على البطاقة المضيئة: فارس، ثم على البقعة!».
+- KE10-9: Classic's What's new tile says "Gatekeepers have new jobs" (each
+  title now fits its place).
+- SF-3: the corner's read-aloud line says exactly what the game can know:
+  "The game uses only a voice the tablet says works without the internet.
+  To check, tap the speaker in flight mode."
+- KE10-5: the For grown-ups card ends "To hear the first lessons read aloud,
+  turn read-aloud on, then use Settings, Replay the tutorial." (the guided
+  battle comes before the corner can be opened).
+
+**Grown-ups corner and loading**
+
+- SF-2: offline, the corner's Privacy page row asks the same two sums and
+  opens the kept page from the offline store; the "needs the internet"
+  toast shows only when the page is not kept (`grownUpsCorner.test.ts`).
+- ENG-3: tests for a load that fails after the child moved to another
+  screen (no message, `dropped` runs) and for the warm-up stopping when the
+  page goes away mid-way (`pieceWait.test.ts`, `lazy.test.ts`).
+- ENG-4: a solo battle under the kind "did not load" message waits (a
+  sim hold), so a new player's guided battle whose file failed no longer
+  runs its clock, empty, under it.
+- GA-7 tidy-ups: the never-shown tower-fall list (with its crossed-swords
+  emoji) is gone from main.ts (the emoji baseline lowered); the read-aloud
+  notes use the Lighthouse Keeper title.
+
+**Left, and why**
+
+- ENG-4's other half (fetch the guided battle's file earlier with a
+  modulepreload link): the boot already starts it as soon as the main
+  script runs, and the file name is only known after the build; the gain
+  is one round trip on a first visit.
+- ENG-5 ("Reload the game" after a second failure): the window is small (a
+  deploy between opening the page and first opening a screen, on a first
+  visit or without the offline store), a reload fixes it, and a new reload
+  path needs its own words and checks; left for the owner.
+- ENG-7: nothing to do (smaller start download).
+- GA-5, GA-6: on the Arabic reader's checklist below; nothing to change in
+  code until the family's reader and tablet say so.
+- GA-7: the internal look id `ghouta` stays (children never see it; renaming
+  an id the arena code, tests and saved choices share is not worth the
+  risk this round). Round 11: the old names in `src/game/tutorial.ts`,
+  `src/game/challenges.ts` and `challenges.test.ts`, and the unused crossed-swords
+  and heart emoji fields in `src/game/abilities.ts` (src/game is locked).
+- SF-4 (the Helper's cards count toward the trail's few-cards mark): kept as
+  the helper track chose (honest, and the mark stays as hard for everyone);
+  owner's choice whether the trail row should say "Helper cards count too".
+
+**For the family's Arabic reader (new in the fix pass)**
+
+- «ليست هذه. استخدم البطاقة المضيئة: فارس!» and «اضغط على البطاقة المضيئة:
+  فارس، ثم على البقعة!» (the guided battle). Alternative: «ليست هذه. استخدم
+  بطاقة الفارس المضيئة!» (needs the article added to each name).
+- «انضمت بطاقة حامل البندقية إلى تشكيلتك» (card info's toast). Alternative:
+  «أُضيفت بطاقة … إلى تشكيلتك».
+- «لم تجدها بعد» ("Not found yet", card info and the collection).
+  Alternatives: «لم يُعثَر عليها بعد»، «لم تحصل عليها بعد».
+- «لحرّاس البوابات أعمال جديدة» (Classic only, never shown). Alternative:
+  «حرّاس البوابات بأعمال جديدة».
+- «لا تستخدم اللعبة إلا صوتًا يقول الجهاز إنه يعمل دون إنترنت. وللتأكد،
+  اضغطوا زر السماعة في وضع الطيران.» (the corner). Alternative for the
+  second sentence: «وللتحقق، جرّبوا زر السماعة والجهاز في وضع الطيران.»
+- «ولسماع الدروس الأولى مقروءة، شغّلوا القراءة بصوت عالٍ، ثم اختاروا من
+  الإعدادات «أعد الدرس التعليمي».» (For grown-ups).
+- «لمن يحتاج إلى عون، في المعارك ضد الكمبيوتر.» (the Helper's corner line).
+  Alternatives: «لمن يريد بعض العون»، «لمن يحب أن يُعان».
+- From the Golden Age review (GA-5), to decide with the alternatives there:
+  «حامل البندقية» beside «حامل الفأس» (a child reading only the first word
+  may mix them; «صاحب البندقية»)؛ «البندقية» is also Venice's Arabic name؛
+  «يتصدّيان معًا لفيل الحرب» for «يتعاونان على فيل الحرب»؛ «عند الضغط» or
+  «اضغط لتسمع» for «بالضغط»؛ the dual «مسموحان» for «مسموح لهذا اللاعب».
+- GA-6: listen on the family's tablet to how the voice says counted lines
+  (it may say «ثلاثة شرارات»); if it sounds wrong, give those few lines a
+  spoken form or recorded lines. The screen stays as it is.
+
 ## Still open
 
 - Read-aloud has not been heard on a real tablet: whether the family's
@@ -301,14 +472,14 @@ edition.
 - A brand-new player's very first guided battle cannot be read aloud: the
   guided battle is the first screen and the corner opens only from Home. A
   grown-up turns read-aloud on afterwards and uses Settings, Replay the
-  tutorial (checked above). The owner may want a way to reach the corner
-  before that first battle.
+  tutorial (checked above; the For grown-ups card now says so). The owner
+  may still want a way to reach the corner before that first battle.
 - The Helper's timings and the 0.75 pace are from the idea card, not tried
   with a young child (helper's notes).
-- Owner choices left by the tracks: the musket bearer's tall white hat; the
-  tower princess's broad team band; the break reminder now above the
-  crowns; the guided battle loading separately (art-and-names, rough-spots,
-  lighter-start notes).
+- Owner choices left by the tracks: the tower princess's broad team band;
+  the break reminder now above the crowns; the guided battle loading
+  separately (art-and-names, rough-spots, lighter-start notes). (The musket
+  bearer's tall hat was replaced in the fix pass.)
 - Older than this round: in the Golden Age at 390 px with the biggest text
   the longest computer names end in "…" (the name pill's cap); the 1440x900
   battle's "Q" key hint; on a slow tablet a battle's start card can be up
