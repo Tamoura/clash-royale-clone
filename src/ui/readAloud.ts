@@ -473,6 +473,8 @@ export function ownerGone(owner: Element | null): boolean {
   if (!owner) return false;
   if (!owner.isConnected) return true;
   try {
+    // Hidden (a battle's start card goes, the coach is put away), or its sheet sliding away.
+    if (owner.closest?.("[hidden]")) return true;
     const sheet = owner.closest?.(".ui-sheet");
     return !!sheet && !sheet.classList.contains("is-open");
   } catch {

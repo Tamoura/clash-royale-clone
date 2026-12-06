@@ -35,9 +35,15 @@
 .ra-say[hidden] {
   display: none;
 }
-.ra-say .ui-icon {
+/* The speaker picture: the same size wherever the button sits (a card's own
+   picture rules, such as a 64 px portrait, never reach it). */
+button.ra-say > svg.ui-icon {
+  display: block;
   inline-size: 20px;
   block-size: 20px;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
   pointer-events: none;
 }
 .ra-say:focus-visible {
@@ -100,4 +106,44 @@
 }
 .ra-none[hidden] {
   display: none;
+}
+
+/* ── Where the speakers sit ── */
+/* The coach's bubble: beside the step dots, in a row no taller than before. */
+.tut-coach-head .tut-say {
+  margin-block: -7px;
+}
+/* The coach tip on the results card: at the end of its line. */
+.ui-coach-tip .ui-coach-tip__text {
+  flex: 1 1 auto;
+}
+.ui-coach-tip > .ra-say {
+  align-self: center;
+}
+/* A battle's start card (a puzzle's goal, a Gatekeeper's line): the card lets
+   taps through to the field; its speaker takes its own. */
+.hud-goal > .hud-goal__say {
+  pointer-events: auto;
+  align-self: center;
+  margin-inline-start: var(--sp-1, 4px);
+}
+/* A Gatekeeper beaten, on the results card: portrait, words, speaker. */
+.adv-result-gate:has(> .ra-say) {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+/* What's new, Welcome back and the greetings: the speaker by the title, before the close button. */
+.wn-head:has(> .wn-say) {
+  grid-template-columns: auto 1fr auto auto;
+}
+/* The gift's new-card line, centred under Collect. */
+.ra-line.rw-offer-line {
+  align-items: center;
+  justify-content: center;
+}
+.ra-line.rw-offer-line > :first-child {
+  flex: 0 1 auto;
+}
+/* An unlock moment's line: the speaker at its end, in the flow of the words. */
+.um-line > .ra-say {
+  margin-inline-start: var(--sp-1, 4px);
 }

@@ -50,6 +50,7 @@ import {
 import { button } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
+import { speakerButton } from "../readAloud";
 import { mountSubscreen, sfx } from "./frame";
 import "../styles/adventure.css";
 
@@ -137,8 +138,9 @@ function stopRow(ctx: AppCtx, b: TrailBattle, p: AdventureProgress, start: (b: T
   head.appendChild(name);
   head.appendChild(marksRow(ctx, b, p.marks[b.id] ?? []));
   body.appendChild(head);
+  let who: HTMLElement | null = null;
   if (gk) {
-    const who = document.createElement("span");
+    who = document.createElement("span");
     who.className = "adv-stop-who";
     who.textContent = `${tr(...gk.role)}: ${tr(...gatekeeperFull(gk))}`;
     body.appendChild(who);
@@ -147,7 +149,14 @@ function stopRow(ctx: AppCtx, b: TrailBattle, p: AdventureProgress, start: (b: T
     const line = document.createElement("p");
     line.className = "adv-stop-line";
     line.textContent = tr(...b.blurb);
-    body.appendChild(line);
+    // Read-aloud (S53): the battle's name, its Gatekeeper and its line, from a speaker at the line's end.
+    const say = speakerButton({ id: `trail.${b.id}`, read: () => [name, who, line] });
+    if (say) {
+      const row = document.createElement("div");
+      row.className = "ra-line";
+      row.append(line, say);
+      body.appendChild(row);
+    } else body.appendChild(line);
   }
   // A flyer battle and a deck that cannot reach them: say so before the battle, with Change deck.
   const deck = ctx.meta?.playerDeck;

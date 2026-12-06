@@ -13,6 +13,7 @@ import { ARABIC } from "../render3d/theme";
 import { button, trapOrder } from "./components";
 import { icon, type IconName } from "./icons";
 import { reducedMotion } from "./prefs";
+import { speakerButton } from "./readAloud";
 import "./styles/newcards.css";
 
 /** The features that get a moment of their own, in the order they arrive. */
@@ -118,6 +119,9 @@ export function buildMoment(o: MomentOpts): HTMLElement {
   const line = document.createElement("p");
   line.className = "um-line";
   line.textContent = tr(...words.line);
+  // Read-aloud (S53): a speaker at the end of the line reads the title and the line.
+  const say = speakerButton({ id: `moment.${o.feature}`, read: () => [title, line] });
+  if (say) line.append(" ", say);
   const actions = document.createElement("div");
   actions.className = "um-actions";
   const show = button({

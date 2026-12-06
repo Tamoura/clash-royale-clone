@@ -27,6 +27,7 @@ import { fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
 import { mountSparkles } from "../sparkles";
+import { speakerButton } from "../readAloud";
 import { tileName } from "./common";
 import { STRIP_ARM_MS, addWithoutSwap, pickSwapOut, swapIntoDeck } from "./deckSwap";
 
@@ -392,10 +393,14 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
       },
     });
     btn.classList.add("rw-card__add");
-    box.append(
-      el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في تشكيلتك؟`)),
-      btn,
-    );
+    const offer = el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في تشكيلتك؟`));
+    // Read-aloud (S53): the new card's line, from a speaker beside it (below Collect, away from the tap-through).
+    const say = speakerButton({ id: `gift.new.${id}`, read: () => [offer] });
+    if (say) {
+      const row = el("div", "ra-line rw-offer-line");
+      row.append(offer, say);
+      box.append(row, btn);
+    } else box.append(offer, btn);
     return box;
   };
 

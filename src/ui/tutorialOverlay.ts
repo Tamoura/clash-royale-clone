@@ -31,6 +31,7 @@ import { button, confirm, sheet } from "./components";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { reducedMotion } from "./prefs";
+import { LineVoice, speakerButton, stopReading } from "./readAloud";
 import { roomCodeText } from "./roomCode";
 import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
@@ -99,6 +100,8 @@ interface Session {
   dots: HTMLElement;
   /** The bubble's top row: the step dots and the Skip link. */
   skipSlot: HTMLElement;
+  /** Read-aloud (S53): the coach's words read as they change, with Auto. */
+  voice: LineVoice;
   actions: HTMLElement;
   /** Clicks on the overlay are ignored until this time (performance.now ms). */
   swallowUntil: number;
@@ -429,6 +432,9 @@ function buildOverlay(): Pick<
   const dots = el("div", "tut-dots", head);
   dots.setAttribute("aria-hidden", "true");
   for (let i = 0; i < TUTORIAL_STEP_COUNT; i++) el("i", "", dots);
+  // Read-aloud (S53): the coach's speaker, beside the dots (only when a grown-up turned it on).
+  const say = speakerButton({ id: "tutorial.coach", read: () => [coachText, coachHint], className: "tut-say" });
+  if (say) head.appendChild(say);
   const skipSlot = el("div", "tut-skip-slot", head);
   const coachText = el("p", "tut-coach-text", body);
   const coachHint = el("div", "tut-coach-hint", body);
@@ -923,6 +929,17 @@ export function coachDock(step: TutorialStep, b: BattleState, holding: boolean, 
   return coachPlace(holding, tap, !!step.target?.(b), shortPhone, enemyOnYourSide(b));
 }
 
+/**
+ * Which line the coach shows, for read-aloud: its words without the "Wait
+ * for the sparks" that joins a lesson while the bar fills (the same line,
+ * not a new one), its hint, and whether it is a nudge.
+ */
+export function spokenKey(en: string, hint: readonly [string, string] | null, nudging: boolean): string {
+  const wait = ` ${TUTORIAL_LINES.waitSparks[0]}`;
+  const base = en.endsWith(wait) ? en.slice(0, -wait.length) : en;
+  return `${nudging ? "nudge" : "step"}|${base}|${hint ? hint[0] : ""}`;
+}
+
 function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: boolean): void {
   const line = nudgeLine(s.nudge, holding, performance.now());
   const nudging = line !== null;
@@ -942,6 +959,9 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   s.coachHint.textContent = hint ? tr(...hint) : "";
   s.coachHint.hidden = hint === null;
   s.coach.dataset.place = placement;
+  // Read-aloud: new words (a new step, a nudge) stop the last reading and, with Auto, are read.
+  // "Wait for the sparks" joining the same line is not a new line.
+  s.voice.shown(spokenKey(en, hint, nudging), () => [s.coachText, s.coachHint], s.coach);
   s.dots.querySelectorAll("i").forEach((d, i) => {
     d.className = i < index ? "done" : i === index ? "now" : "";
   });
@@ -1140,6 +1160,7 @@ function showEnding(s: Session, won: boolean): void {
   s.coachText.textContent = won ? tr(wonEn, wonAr) : tr(lostEn, lostAr);
   s.coachHint.hidden = true;
   s.skipSlot.replaceChildren();
+  s.voice.shown(`ending|${won}`, () => [s.coachText], s.coach);
   const actions: HTMLElement[] = [];
   if (won) {
     actions.push(button({ variant: "cta", size: "lg", label: tr("Continue", "متابعة"), onClick: () => finish(s) }));
@@ -1176,6 +1197,9 @@ export function stopTutorial(): void {
   stopAnims(s);
   for (const off of s.offs) off();
   s.root.remove();
+  // Its words are gone: so is any reading of them.
+  s.voice.reset();
+  stopReading();
 }
 
 /** Advance the machine with one input; note an advance made under a finger. */
@@ -1269,6 +1293,7 @@ function runTutorial(ctx: AppCtx, guide: { done: () => void } | null = null): vo
     nudges: 0,
     offs: [],
     guide,
+    voice: new LineVoice(guide ? "teach.coach" : "tutorial.coach"),
   };
   session = s;
 
@@ -1289,7 +1314,8 @@ function runTutorial(ctx: AppCtx, guide: { done: () => void } | null = null): vo
     const b = s.battle;
     const act = overlayPress({
       live: !s.ended && b !== null,
-      onSkip: (ev.target as Element).closest(".tut-skip") !== null,
+      // The Skip link and the read-aloud speaker are their own buttons, never a tap to go on.
+      onSkip: (ev.target as Element).closest(".tut-skip, .ra-say") !== null,
       tapStep: s.root.dataset.tap === "1",
       onDim: ev.target === s.maskPath && s.mask.classList.contains("on"),
     });

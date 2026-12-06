@@ -31,6 +31,7 @@ import { formatNum } from "./i18n";
 import { icon } from "./icons";
 import { giftGuideShowing } from "./screens/chests";
 import { reducedMotion } from "./prefs";
+import { speakerButton } from "./readAloud";
 import { newCardsDue } from "../meta/firstSteps";
 import { firstSteps } from "./firstStepsWire";
 import { momentOpen } from "./unlockMoments";
@@ -287,13 +288,22 @@ export function buildNewCardsSheet(deps: NewCardsDeps, onClosed: () => void = ()
     const blurb = document.createElement("p");
     blurb.className = "nc-blurb";
     blurb.textContent = r.blurb;
-    text.append(name, blurb);
+    // Read-aloud (S53): a speaker beside the card's name reads its name, its line and where it is found.
+    let lock: HTMLElement | null = null;
+    const say = speakerButton({ id: `newcards.${r.id}`, read: () => [name, blurb, lock] });
+    if (say) {
+      const top = document.createElement("div");
+      top.className = "ra-line nc-name-row";
+      top.append(name, say);
+      text.append(top, blurb);
+    } else text.append(name, blurb);
     if (r.lock) {
       const l = document.createElement("small");
       l.className = "nc-lock" + (r.lock.findable ? " is-findable" : "");
       l.innerHTML = icon(r.lock.findable ? "gift" : "lock");
       l.appendChild(document.createTextNode(r.lock.text));
       text.appendChild(l);
+      lock = l;
     }
     row.append(art, text);
     const trial = r.trial;
