@@ -19,6 +19,7 @@ import { ARENAS, type ArenaDef } from "../../meta/arenas";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { EARLY_GATE, FEATURE_LABEL, featureArena, modeFeature, nextUnlock, type Feature } from "../../meta/unlocks";
 import { fmtNum } from "../i18n";
+import { helperSetupGroup } from "../helperSetup";
 import { button, segmented, toast, type SegmentOption } from "../components";
 import { icon, type IconName } from "../icons";
 import {
@@ -404,6 +405,11 @@ export function openBattleSetup(ctx: AppCtx, onChange: () => void = () => undefi
     }),
   );
   diff.classList.add("v2-setup-group--diff");
+
+  // The Helper and Slower pace (S55): the child's own two switches, only
+  // once a grown-up allowed them for this player in the Grown-ups corner.
+  const assist = helperSetupGroup(ctx);
+  if (assist) content.appendChild(assist);
 
   // Game mode
   const modes = setupGroup<string>(ctx, {

@@ -38,6 +38,7 @@ import { setViewSide } from "../render3d/scene/common";
 import { arenaPicture } from "./arenaArt";
 import { lanePicture } from "./bannersArt";
 import { ARENAS } from "../meta/arenas";
+import { helperCrestArt, helperHandArt } from "./helperArt";
 
 /**
  * Every ring and every shape with a hole the code makes while `on`; with
@@ -661,5 +662,26 @@ describe("Ramadan's lanterns and the Eid crest carry no crescent", () => {
       expect(en).not.toMatch(/crescent|moon|star/i);
       expect(ar).not.toMatch(/هلال|أهل[ةّ]|قمر|نجم|نجوم/);
     }
+  });
+});
+
+/**
+ * The Helper (S55): the helper hand (a pointing glove) and its crest (the
+ * glove on a teal roundel). No star, no crescent (the roundel's two circles
+ * share one centre, no arc-only path), no writing.
+ */
+describe("the Helper's hand and crest carry no star, crescent or writing", () => {
+  it("no star, no crescent, nothing written", () => {
+    for (const markup of [helperHandArt(), helperCrestArt()]) {
+      expect(starsIn(markup), markup.slice(0, 80)).toEqual([]);
+      expect(arcOnlySubpaths(markup), markup.slice(0, 80)).toEqual([]);
+      expect(markup).not.toMatch(/<text|[\u0600-\u06ff]/);
+    }
+  });
+
+  it("the crest's two circles share one centre", () => {
+    const centres = [...helperCrestArt().matchAll(/<circle[^>]*cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => `${m[1]},${m[2]}`);
+    expect(centres.length).toBe(2);
+    expect(new Set(centres).size).toBe(1);
   });
 });

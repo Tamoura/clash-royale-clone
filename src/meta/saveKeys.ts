@@ -321,6 +321,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     perPlayer: true,
     note: "read-aloud for this player: tap (speaker buttons) or auto (and the lessons read as they show); absent is off (ui/readAloud.ts). A grown-up sets it in the Grown-ups corner; each player's own, because one sibling may not read yet; never in a save, since the voices belong to this tablet",
   },
+  // ---- Round 10: the Helper and Slower pace (S55), this tablet only
+  {
+    key: "cr-clone-helper",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "the Helper and Slower pace (meta/helperSettings.ts): a grown-up allows them for this player in the Grown-ups corner, and the child's own two switches in Battle setup; a grown-up's choice for a child on this tablet, so never in a save, and each player's own",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();

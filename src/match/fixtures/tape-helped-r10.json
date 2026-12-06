@@ -1,0 +1,364 @@
+{
+ "build": "r10/helper (round 10, on top of ddbfdfe)",
+ "about": "A trophy battle played in the browser by real touches on a hook build of this track, Classic, 390x844, Slower pace on, the Helper on: the child played 8 cards by taps, the Helper made 11 plays, the computer (Teddy Bot, Friendly) played the top side. Kept by the game itself (cr-clone-replays) and watched again in the browser to the same end.",
+ "childPlays": 8,
+ "helperPlays": 11,
+ "tape": {
+  "v": 4,
+  "sim": 3,
+  "kind": "ladder",
+  "mode": "classic",
+  "foe": "beatdown",
+  "arena": "training-camp",
+  "setup": {
+   "decks": [
+    [
+     "knight",
+     "archers",
+     "giant",
+     "fireball",
+     "musketeer",
+     "mini-pekka",
+     "baby-dragon",
+     "arrows"
+    ],
+    [
+     "knight",
+     "giant",
+     "mini-pekka",
+     "arrows",
+     "archers",
+     "fireball",
+     "baby-dragon",
+     "musketeer"
+    ]
+   ],
+   "levels": [
+    {},
+    {
+     "knight": 1,
+     "archers": 1,
+     "firecracker": 1,
+     "magic-archer": 1,
+     "giant": 1,
+     "fireball": 1,
+     "musketeer": 1,
+     "mini-pekka": 1,
+     "baby-dragon": 1,
+     "valkyrie": 1,
+     "skeletons": 1,
+     "wizard": 1,
+     "witch": 1,
+     "hog-rider": 1,
+     "balloon": 1,
+     "prince": 1,
+     "pekka": 1,
+     "cannon": 1,
+     "tombstone": 1,
+     "elixir-collector": 1,
+     "gargoyles": 1,
+     "bats": 1,
+     "minions": 1,
+     "skeleton-army": 1,
+     "executioner": 1,
+     "electro-wizard": 1,
+     "ice-wizard": 1,
+     "princess": 1,
+     "mega-knight": 1,
+     "royal-giant": 1,
+     "stone-golem": 1,
+     "digger": 1,
+     "arrows": 1,
+     "zap": 1,
+     "rage": 1,
+     "freeze": 1,
+     "heal": 1,
+     "tornado": 1,
+     "skeleton-barrel": 1,
+     "comet": 1,
+     "mirror": 1,
+     "champion": 1
+    }
+   ],
+   "elixirRate": 1,
+   "towers": [
+    "princess",
+    "princess"
+   ],
+   "abilities": [
+    "rally",
+    "rally"
+   ]
+  },
+  "moves": [
+   [
+    1166,
+    0,
+    "knight",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    1175,
+    1,
+    "mini-pekka",
+    3.5,
+    12
+   ],
+   [
+    1668,
+    0,
+    "archers",
+    3.5,
+    20.15333333333333
+   ],
+   [
+    1959,
+    1,
+    "giant",
+    3.5,
+    12
+   ],
+   [
+    2366,
+    0,
+    "musketeer",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    2743,
+    1,
+    "knight",
+    14.5,
+    12
+   ],
+   [
+    3086,
+    0,
+    "baby-dragon",
+    14.5,
+    19.633333333333336
+   ],
+   [
+    3527,
+    1,
+    "baby-dragon",
+    14.5,
+    12
+   ],
+   [
+    3560,
+    0,
+    "mini-pekka",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    4311,
+    1,
+    "musketeer",
+    3.499999673424864,
+    6.281666313297476
+   ],
+   [
+    4772,
+    0,
+    "knight",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    5095,
+    1,
+    "mini-pekka",
+    3.5,
+    12
+   ],
+   [
+    5480,
+    0,
+    "archers",
+    3.5000000000025038,
+    20.15333333333333
+   ],
+   [
+    5684,
+    0,
+    "musketeer",
+    3.3950063366907153,
+    22.810591219776587
+   ],
+   [
+    5879,
+    1,
+    "giant",
+    3.5,
+    12
+   ],
+   [
+    5990,
+    0,
+    "baby-dragon",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    6271,
+    1,
+    "!",
+    0,
+    0
+   ],
+   [
+    6663,
+    1,
+    "knight",
+    16.06010584062082,
+    14.03487889986262
+   ],
+   [
+    6766,
+    0,
+    "mini-pekka",
+    3.5056518305480298,
+    25.463569993086555
+   ],
+   [
+    6946,
+    0,
+    "knight",
+    14.611813432131036,
+    20.02805487995802
+   ],
+   [
+    7447,
+    1,
+    "baby-dragon",
+    6.220047255674041,
+    4.600591661615242
+   ],
+   [
+    7494,
+    0,
+    "archers",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    7839,
+    1,
+    "musketeer",
+    2.211855644133257,
+    9.519766179186497
+   ],
+   [
+    8231,
+    1,
+    "mini-pekka",
+    3.5,
+    12
+   ],
+   [
+    8338,
+    0,
+    "musketeer",
+    4.362523986162099,
+    20.117124730480903
+   ],
+   [
+    8598,
+    0,
+    "baby-dragon",
+    3.79878907357373,
+    22.498403237755728
+   ],
+   [
+    8623,
+    1,
+    "giant",
+    3.5,
+    12
+   ],
+   [
+    8708,
+    0,
+    "mini-pekka",
+    3.5000000097812745,
+    19.99999949518994
+   ],
+   [
+    9015,
+    1,
+    "knight",
+    14.5,
+    12
+   ],
+   [
+    9358,
+    0,
+    "knight",
+    14.5,
+    19.633333333333336
+   ],
+   [
+    9407,
+    1,
+    "archers",
+    14.67984259648359,
+    9.950775561072597
+   ],
+   [
+    9799,
+    1,
+    "musketeer",
+    11.984738583651964,
+    14.304186559020588
+   ],
+   [
+    9916,
+    0,
+    "archers",
+    3.5178219642829323,
+    19.971510987779578
+   ],
+   [
+    10191,
+    1,
+    "mini-pekka",
+    14.5,
+    12
+   ],
+   [
+    10298,
+    0,
+    "musketeer",
+    14.37200048598524,
+    19.556404498365307
+   ],
+   [
+    10538,
+    0,
+    "baby-dragon",
+    14.473466241620327,
+    21.89174839493105
+   ],
+   [
+    10583,
+    1,
+    "baby-dragon",
+    6.249347756360403,
+    6.95876512840954
+   ]
+  ],
+  "end": {
+   "winner": "player",
+   "crowns": [
+    1,
+    0
+   ],
+   "sum": 928568932,
+   "steps": 5401
+  }
+ }
+}

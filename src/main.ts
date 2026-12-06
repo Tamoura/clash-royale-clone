@@ -239,6 +239,11 @@ import { signed } from "./render3d/result";
 import { graphicsLine, installCrashShield } from "./app/shieldWire";
 import { MatchSettler, playBattleEvents, type EventStep } from "./match/battleEvents";
 import { problemLog } from "./app/problemLog";
+import { BattleHelper, FREE_HAND, type HelperTouch } from "./match/helper";
+import { SLOWER_PACE, clockRate, helperFits, slowerFits } from "./match/assist";
+import { helperOn, slowerOn } from "./meta/helperSettings";
+import { HelperHud } from "./ui/helperHud";
+import { installHelperCorner } from "./ui/helperWire";
 
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
 import "./audio/wire";
@@ -347,7 +352,10 @@ function triggerAbility(): void {
     audio.kingNotReady();
     return;
   }
-  if (mode() === "solo") taping?.ability(soloTick, "player");
+  if (mode() === "solo") {
+    taping?.ability(soloTick, "player");
+    battleHelper?.childPlayed(soloTick); // the child is playing: the Helper steps back (S55)
+  }
   showBanner(tr(ABILITIES[meta.abilityChoice].name, ABILITIES[meta.abilityChoice].ar));
   emit("input", { kind: "ability" });
 }
@@ -392,6 +400,14 @@ let pendingGuest = false;
 /** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
 let familyPlan: TurnPlan | null = null;
 let closeClipEnd: (() => void) | null = null;
+
+// ---- The Helper and Slower pace (S55, match/helper.ts, match/assist.ts) ------
+// For a player a grown-up allowed them for (meta/helperSettings.ts), in the
+// solo battles each fits (assist.ts). Armed at each solo start (armAssist).
+/** This battle's Helper, or null (off, not allowed, or a battle it does not fit). */
+let battleHelper: BattleHelper | null = null;
+/** This battle runs at Slower pace (the same steps, run at SLOWER_PACE on the clock). */
+let slowerPace = false;
 
 /** Stop watching a tape: its world goes back to the player's own. */
 function endTape(): void {
@@ -1192,6 +1208,9 @@ function startSpecialBattle(
       { player: meta.abilityChoice, enemy: foeLoadout.ability },
     );
   replaying = false;
+  // Steps count from this battle's start: its tape's moves (S43) and the
+  // Helper's timing (S55) are step numbers of this battle, not the last one's.
+  soloTick = 0;
   bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
   hud.setReward(null);
@@ -1363,6 +1382,7 @@ function announceMatchStart(): void {
   }
   tapeSetup = null;
   tapeHead = null;
+  armAssist();
   if (battleKind !== "challenge") hud.setClockGoal(battle, MATCH_CLOCK);
   // A trophy match leaves a marker until it ends: a reload mid-battle is a loss.
   if (
@@ -1500,6 +1520,75 @@ installFoeHelp({
     selectedCard !== null || document.querySelector("#hud .card-bubble:not([hidden]), #hud button.card.dragging") !== null,
   tutorial: () => activeChallenge?.id === "tutorial",
 });
+
+// ---- The Helper and Slower pace (S55) on screen and in the frame loop -------
+// The crest on the child's side and the helper hand over its next card
+// (ui/helperHud.ts); the switches in the Grown-ups corner (ui/helperWire.ts)
+// and Battle setup (ui/helperSetup.ts).
+const helperHud = new HelperHud(hudRoot);
+installHelperCorner();
+
+/**
+ * At each solo battle's start (announceMatchStart): is the Helper on for
+ * this battle, and does it run at Slower pace? Only for a player a
+ * grown-up allowed them for, with the child's own switch on, in a battle
+ * each fits (match/assist.ts: never a friend game, a Family turn, Teach a
+ * grown-up, the guided battle or a replay; the Helper never in a puzzle).
+ */
+function armAssist(): void {
+  const b = {
+    kind: battleKind,
+    guest: guestBattle,
+    trailPuzzle: soloNow().trailPuzzle,
+    online: onlineSession() !== null,
+    tutorial: activeChallenge?.id === "tutorial",
+    watching: replaying,
+  };
+  const helping = helperFits(b) && helperOn();
+  slowerPace = slowerFits(b) && slowerOn();
+  battleHelper = helping ? new BattleHelper(localSide()) : null;
+  helperHud.setBattle({ helper: helping, slower: slowerPace });
+}
+// A friend game is never helped and never slower (its start is online.ts's, not announceMatchStart).
+on("matchStart", (m) => {
+  if (!m.online) return;
+  battleHelper = null;
+  slowerPace = false;
+  helperHud.setBattle(null);
+});
+
+/**
+ * What the child is doing with the hand now, for the Helper: the card
+ * picked up, dragged, or held (or rested on) for its info, and whether a
+ * finger is down on a card. Read once per frame, before its steps.
+ */
+function helperTouch(): HelperTouch {
+  const dragged = document.querySelector<HTMLElement>("#hud button.card.dragging");
+  const info = document.querySelector<HTMLElement>("#hud .card-bubble:not([hidden])");
+  const card = selectedCard ?? (dragged?.dataset.card as CardId | undefined) ?? (info?.dataset.card as CardId | undefined) ?? null;
+  return { card, pressing: dragged !== null || info?.dataset.via === "hold" };
+}
+
+/**
+ * Before a sim step: the Helper's move, if it makes one now. It goes
+ * through the same path as the child's tap in tryDeployAt (deployCard,
+ * the trail's card count, the battle's tape at this step), so Watch again
+ * plays it back like the child's own. It is not the child's input (no
+ * buzz, no play-time touch), but it flies from the hand and flashes where
+ * it lands, so the child sees what their Helper did.
+ */
+function helperStep(touch: HelperTouch): void {
+  const h = battleHelper;
+  if (!h || battle.result) return;
+  const m = h.beforeStep(battle, soloTick, touch);
+  if (!m || !deployCard(battle, h.side, m.card, m.x, m.y)) return;
+  const trailRun = liveTrail();
+  if (trailRun && !trailRun.puzzle) trailRun.notePlay(m.card); // a trail battle's few-cards mark counts every card played
+  taping?.deploy(soloTick, h.side, m.card, m.x, m.y);
+  const at = scene.arenaToClient(m.x, m.y, 0);
+  flyCardToField(m.card, at.x, at.y);
+  scene.deployFlash(m.x, m.y);
+}
 
 /**
  * The player is still in their first SPARKS_HINT_BATTLES battles (read once
@@ -2150,7 +2239,10 @@ function tryDeployAt(clientX: number, clientY: number): void {
       const trailRun = liveTrail();
       if (trailRun && !trailRun.puzzle) trailRun.notePlay(selectedCard); // a trail battle's few-cards mark (S38)
       scene.dismissLaneCallout();
-      if (mode() === "solo") taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
+      if (mode() === "solo") {
+        taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
+        battleHelper?.childPlayed(soloTick); // the child is playing: the Helper steps back (S55)
+      }
       emit("input", { kind: "deploy", cardId: selectedCard });
       flyCardToField(selectedCard, clientX, clientY);
       scene.deployFlash(pos.x, pos.y);
@@ -2442,7 +2534,9 @@ function frameBody(now: number): void {
     if (online) {
       alpha = stepOnline(dt);
     } else {
-      acc += dt * (replaying ? replaySpeed : 1);
+      // Slower pace (S55): the same steps, run at SLOWER_PACE on the clock; a replay at its pill's speed.
+      acc += dt * clockRate({ watching: replaying, watchSpeed: replaySpeed, slower: slowerPace, ended: battle.result !== null });
+      const touch = battleHelper ? helperTouch() : FREE_HAND;
       while (acc >= SIM_DT) {
         // A show-me clip at its last step holds still (endClip).
         if (clipEnded) {
@@ -2465,6 +2559,8 @@ function frameBody(now: number): void {
             useAbility(battle, "player");
           }
         }
+        // The Helper (S55): its move lands where the child's taps do, before the step.
+        else if (battleHelper) helperStep(touch);
         tick(battle, SIM_DT);
         const trail = battleKind === "adventure" ? liveTrail() : null;
         // A tape's other moves (the computer's) after the step: the bot does not play.
@@ -2520,7 +2616,9 @@ function frameBody(now: number): void {
   if (!battle.result) {
     audio.setIntensity(battle.overtime ? 2 : isDoubleElixir(battle) ? 1 : 0);
   }
-  const scaledDt = presentDt * presentTimeScale();
+  // Slower pace (S55): everything on the board moves at the same slower speed as the battle.
+  const paced = slowerPace && !online && !battle.result && getPhase() === "playing" ? SLOWER_PACE : 1;
+  const scaledDt = presentDt * presentTimeScale() * paced;
   scene.sync(battle, scaledDt, alpha);
   // The spot under a resting pointer is re-judged every frame (a tower falls,
   // elixir arrives), and the "lane opened" label follows the board. Both
@@ -2538,6 +2636,9 @@ function frameBody(now: number): void {
   if (shouldRender(now)) scene.render(scaledDt);
   syncGfxAttr();
   hud.update(battle, localSide());
+  // The Helper's next card, with its hand over it, about a second ahead (S55).
+  const helperNext = battleHelper && !online && !battle.result && getPhase() === "playing" ? battleHelper.preview : null;
+  helperHud.frame(helperNext, helperNext ? battleHelper!.previewProgress(soloTick) : 0);
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 
@@ -2572,6 +2673,14 @@ if (import.meta.env.DEV) {
       watching: watching && { ...watching, matched: tapePlay ? tapePlay.matches(battle) : null, refused: tapePlay?.refused ?? 0, ended: clipEnded },
       kept: lastKept?.id ?? null,
       sum: stateChecksum(battle),
+    }),
+    /** The Helper and Slower pace (S55): on in this battle, its card shown now, its plays, the step. */
+    helper: () => ({
+      on: battleHelper !== null,
+      slower: slowerPace,
+      next: battleHelper?.preview ?? null,
+      plays: battleHelper?.plays ?? 0,
+      step: soloTick,
     }),
     /** Stage Ramadan or Eid ("ramadan", "eid", "none", "auto"; S50) and apply it now. */
     festive: (day: string) => {
