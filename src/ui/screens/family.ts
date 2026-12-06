@@ -65,10 +65,8 @@ export function turnTitle(crest: number): [string, string] {
 /** One good moment, kindly: [English, Arabic]. Card names come after a colon. */
 export function momentWords(m: Moment): [string, string] {
   switch (m.kind) {
-    case "king":
-      return ["The King tower came down!", "سقط برج الملك!"];
-    case "towers":
-      return m.n >= 2 ? ["Two towers came down!", "سقط برجان!"] : ["A tower came down!", "سقط برج!"];
+    case "rested":
+      return ["Sat this one out", "استراحة هذه المرة"];
     case "held":
       return ["Every tower stayed standing!", "بقيت الأبراج كلها صامدة!"];
     case "top-card":
@@ -210,7 +208,7 @@ function openSetup(ctx: AppCtx): void {
       teach.innerHTML = icon("book");
       const words = el("div", "fam-teach__text");
       words.appendChild(el("b", "", tr("Teach a grown-up", "علِّم أحد الكبار")));
-      words.appendChild(el("span", "", tr("Play the first battle again. You are the coach!", "العب المعركة الأولى مجددًا. أنت المدرّب!")));
+      words.appendChild(el("span", "", tr("Play the first battle again. You are the coach!", "العب المعركة الأولى مجددًا. أنت المعلّم!")));
       teach.appendChild(words);
       const go = button({
         variant: "secondary",
@@ -259,7 +257,7 @@ function memberRow(m: FamilyMember, inRound: boolean, toggle: (on: boolean) => v
     ? button({ variant: "icon", icon: "close", ariaLabel: tr("Remove this guest", "أزل هذا الضيف"), onClick: () => toggle(false) })
     : button({
         variant: inRound ? "secondary" : "cta",
-        label: inRound ? tr("Sit out", "خارج الدور") : tr("Join", "انضم"),
+        label: inRound ? tr("Sit out", "استرح هذا الدور") : tr("Join", "انضم"),
         onClick: () => toggle(!inRound),
       });
   x.classList.add("fam-member__toggle");
@@ -348,7 +346,7 @@ function openHandOff(ctx: AppCtx): void {
         variant: "ghost",
         label: tr("Skip this turn", "تخطَّ هذا الدور"),
         onClick: () => {
-          round = noteTurn(r, i, { crowns: 0, moment: { kind: "brave" } });
+          round = noteTurn(r, i, { crowns: 0, moment: { kind: "rested" } });
           openFamily(ctx);
         },
       });
@@ -382,7 +380,7 @@ async function askEnd(ctx: AppCtx): Promise<void> {
   if (r && r.results.some((t) => t !== null)) {
     const ok = await confirm({
       title: tr("End family turns?", "أتنهي أدوار العائلة؟"),
-      body: tr("Your family total so far will go.", "سيذهب مجموع العائلة حتى الآن."),
+      body: tr("Your family total so far will go.", "سيُمحى مجموع العائلة حتى الآن."),
       okLabel: tr("End", "أنهِ"),
       cancelLabel: tr("Keep playing", "واصلوا اللعب"),
       emphasis: "cancel",
@@ -426,7 +424,7 @@ function openTotal(ctx: AppCtx): void {
         const row = el("div", "fam-moment");
         row.appendChild(badge(m.crest));
         const t = r.results[i];
-        const words = el("span", "fam-moment__text", tr(...momentWords(t?.moment ?? { kind: "brave" })));
+        const words = el("span", "fam-moment__text", tr(...momentWords(t?.moment ?? { kind: "rested" })));
         words.dir = "auto";
         row.appendChild(words);
         list.appendChild(row);

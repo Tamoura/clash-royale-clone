@@ -85,8 +85,8 @@ import {
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
 import { clipById } from "./content/clips";
-import { botPlays, sandboxApplies } from "./match/soloRules";
-import { turnBot, type TurnPlan } from "./match/familyTurns";
+import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
+import { turnStart, type TurnPlan } from "./match/familyTurns";
 import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
 import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
@@ -389,6 +389,8 @@ let clipEnded = false;
  */
 let guestBattle = false;
 let pendingGuest = false;
+/** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
+let familyPlan: TurnPlan | null = null;
 let closeClipEnd: (() => void) | null = null;
 
 /** Stop watching a tape: its world goes back to the player's own. */
@@ -573,6 +575,18 @@ function isSandbox(): boolean {
 /** The saved Sandbox applies to the battle being played (not to round 9's own battles: match/soloRules.ts). */
 function sandboxNow(): boolean {
   return sandboxApplies(battleKind, activeMode().id);
+}
+
+/** The solo battle being played, for its two questions (match/soloRules.ts): who moves, and does it count. */
+function soloNow(): SoloNow {
+  const trail = battleKind === "adventure" ? liveTrail() : null;
+  return {
+    kind: battleKind,
+    modeId: activeMode().id,
+    guest: guestBattle,
+    family: guestBattle ? familyPlan : null,
+    trailPuzzle: trail ? trail.puzzle !== null : null,
+  };
 }
 
 // ---- Special solo battles (draft / challenge / daily) --------------------
@@ -854,6 +868,7 @@ function restart(): void {
 function startLadder(): void {
   endTape();
   guestBattle = false;
+  familyPlan = null;
   leaveOnline();
   trailArena = null;
   battleKind = "ladder";
@@ -978,6 +993,7 @@ function startReplay(): void {
   if (!rep) return;
   endTape();
   guestBattle = false;
+  familyPlan = null;
   trailArena = null;
   battleKind = "ladder";
   activeChallenge = null;
@@ -1066,6 +1082,7 @@ function tapeFoeName(tape: Tape): string {
 function startTape(tape: Tape, from: { id: number | null; clip: string | null }, speed: WatchSpeed = 1): void {
   endTape();
   guestBattle = false;
+  familyPlan = null;
   const s = tape.setup;
   clearOnline();
   battleKind = tape.kind === "clip" ? "ladder" : tape.kind;
@@ -1156,6 +1173,7 @@ function startSpecialBattle(
 ): void {
   endTape();
   guestBattle = pendingGuest;
+  familyPlan = null;
   pendingGuest = false;
   if (kind !== "adventure") trailArena = null;
   battleKind = kind;
@@ -1305,14 +1323,16 @@ function startDaily(): void {
 function startFamilyTurn(plan: TurnPlan, foeName: string): void {
   endTape();
   leaveOnline();
-  battleKind = "ladder";
+  const start = turnStart(plan);
+  battleKind = start.kind;
   activeChallenge = null;
-  party = { mode: GAME_MODES[0], deck: [...plan.setup.decks[0]] };
+  party = { mode: start.mode, deck: start.deck };
   setCardOverrides(null);
   guestBattle = true;
+  familyPlan = plan;
   championBotMatch = false;
   battle = battleFromSetup(plan.setup);
-  bot = turnBot(plan);
+  bot = start.bot;
   replaying = false;
   recording = null;
   soloTick = 0;
@@ -1364,7 +1384,7 @@ function announceMatchStart(): void {
       kind: battleKind,
       online: onlineSession() !== null,
       replay: replaying,
-      sandbox: sandboxNow() || guestBattle,
+      sandbox: countsForNobody(soloNow()),
       tutorial: activeChallenge?.id === "tutorial",
     })
   ) {
@@ -1692,6 +1712,7 @@ on("matchStart", (m) => {
   if (!m.online) return;
   endTape();
   guestBattle = false;
+  familyPlan = null;
 });
 // Family turns (S42): each turn's result goes to the round.
 registerFamily();
@@ -2257,7 +2278,7 @@ function finishMatch(winner: Side | "draw"): void {
     winner,
     kind: battleKind,
     online,
-    sandbox: sandboxNow() || guestBattle,
+    sandbox: countsForNobody(soloNow()),
     replaying,
     championBotMatch,
     activeChallenge,
@@ -2287,7 +2308,7 @@ function finishMatch(winner: Side | "draw"): void {
     online,
     battle,
     replay: replaying,
-    sandbox: !online && (sandboxNow() || guestBattle),
+    sandbox: !online && countsForNobody(soloNow()),
   });
 }
 
@@ -2456,7 +2477,7 @@ function frameBody(now: number): void {
         // Sandbox: the bot sleeps (towers still defend) — pure practice.
         // Challenges: the scripted waves ARE the opponent. A trail battle
         // (S38) always has its computer, except a puzzle.
-        else if (trail ? !trail.puzzle : botPlays(battleKind, activeMode().id)) {
+        else if (computerMoves(soloNow())) {
           // Taped as it plays (S43): its move goes on the battle's tape.
           if (taping) taping.botStep(battle, "enemy", soloTick, () => tickBot(battle, bot, SIM_DT));
           else tickBot(battle, bot, SIM_DT);

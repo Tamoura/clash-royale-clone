@@ -113,3 +113,49 @@ describe("Teach a grown-up's lines are short and in both languages", () => {
     expect(teachNudgeCopy(undefined, "knight", "knight")).toBeNull();
   });
 });
+
+describe("Teach a grown-up never calls the grown-up 'him' (Arabic)", () => {
+  /** Every Arabic line the coach can show, for every card and every press. */
+  function everyLine(): string[] {
+    const lines: string[] = [];
+    const steps = ["deploy", "defend", "elixir", "spell", "push", "king", "win", "other"];
+    for (const id of ALL) {
+      for (const s of steps) lines.push(teachStepText(s, id)[1]);
+      lines.push(...arabicLines(id), teachCrossLine(id)[1]);
+      for (const pressed of [null, "other"]) {
+        for (const picked of [false, true]) {
+          const line = teachNudgeCopy(undefined, id, pressed, picked);
+          if (line) lines.push(line[1]);
+        }
+      }
+    }
+    for (const s of steps) {
+      const idle = teachIdleText(s);
+      if (idle) lines.push(idle[1]);
+      const hint = teachStepHint(s);
+      if (hint) lines.push(hint[1]);
+    }
+    for (const pressed of [null, "board"]) lines.push(teachNudgeCopy("ability", null, pressed)![1]);
+    for (const [, ar] of Object.values(TEACH_LINES)) lines.push(ar);
+    return lines;
+  }
+
+  it("the grown-up is always «مَن معك», never a pronoun on the verb (ساعده، أرِه، ويمكنه)", () => {
+    const lines = everyLine();
+    expect(lines.length).toBeGreaterThan(100);
+    for (const line of lines) {
+      expect(line, line).not.toMatch(/(?:^|[\s.،!])(?:و?ساعد|أرِ|أر|و?يمكن|قل ل|علّم|اعرض على)(?:ه|ها)(?=[\s.،!؟]|$)/u);
+    }
+    // The four lines the review found now name «مَن معك».
+    // (The spell line speaks to both, in the dual, as the lines between lessons do.)
+    expect(teachStepText("spell", "fireball")[1]).toBe("ارميا معًا بطاقة قذيفة نفط على المجموعة!");
+    expect(teachNudgeCopy(undefined, "knight", null, true)![1]).toBe("الآن ساعد مَن معك ليضغط البقعة المضيئة!");
+    expect(teachNudgeCopy("ability", null, "board")![1]).toBe("ليست بطاقة هذه المرة. أرِ مَن معك قوة الملك!");
+    expect(teachStepHint("defend")![1]).toBe("ويمكن لمن معك أيضًا سحب البطاقة إلى هناك.");
+  });
+
+  it("the child is the teacher «المعلّم», never «المدرّب» (the guided battle's opponent is «المدرّب»)", () => {
+    for (const line of everyLine()) expect(line, line).not.toContain("المدرّب");
+    expect(teachStepText("deploy", "knight")[1]).toMatch(/^أنت المعلّم! /);
+  });
+});

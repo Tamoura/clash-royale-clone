@@ -28,3 +28,32 @@ export function botPlays(kind: BattleKind, modeId: string): boolean {
 export function sandboxApplies(kind: BattleKind, modeId: string): boolean {
   return modeId === "sandbox" && kind !== "adventure" && kind !== "banners";
 }
+
+/** The solo battle being played, as main.ts holds it (one place for its two questions below). */
+export interface SoloNow {
+  kind: BattleKind;
+  /** The battle's ruleset: a party's (a Family turn's own) or the saved Battle setup's. */
+  modeId: string;
+  /** A battle that counts for nobody (S42: a Family turn, Teach a grown-up's guided battle). */
+  guest: boolean;
+  /** The Family turn being played: its own plan says who moves, whatever the saved Battle setup. */
+  family: { kind: BattleKind; modeId: string } | null;
+  /** An Adventure Trail battle: true when it is a puzzle (no computer); null for any other battle. */
+  trailPuzzle: boolean | null;
+}
+
+/** Does the computer opponent move this step (main.ts's frame loop asks every step)? */
+export function computerMoves(s: SoloNow): boolean {
+  if (s.family) return botPlays(s.family.kind, s.family.modeId);
+  if (s.trailPuzzle !== null) return !s.trailPuzzle;
+  return botPlays(s.kind, s.modeId);
+}
+
+/**
+ * Settled like Sandbox: no trophies, gold, gifts, quests, Crown Pass,
+ * achievements, first-steps count, coach tips or automatic level. A Family
+ * turn and Teach a grown-up always; Sandbox where it applies.
+ */
+export function countsForNobody(s: Pick<SoloNow, "kind" | "modeId" | "guest">): boolean {
+  return s.guest || sandboxApplies(s.kind, s.modeId);
+}

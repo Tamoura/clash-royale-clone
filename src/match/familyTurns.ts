@@ -23,6 +23,7 @@ import type { CardId } from "../game/cards";
 import type { TowerTroopId } from "../game/towers";
 import { createBot, type BotState } from "../game/bot";
 import { PLAYER_CREST_COUNT } from "../meta/players";
+import { GAME_MODES, type GameMode } from "./modes";
 import { botPlays } from "./soloRules";
 import type { TapeSetup } from "./tape";
 import { tierProfile, type Tier } from "./difficulty";
@@ -48,13 +49,13 @@ export interface TurnResult {
   moment: Moment;
 }
 
-/** One good moment of a turn: which kind, and the card it is about (top-card). */
-export type Moment =
-  | { kind: "king" }
-  | { kind: "towers"; n: number }
-  | { kind: "held" }
-  | { kind: "top-card"; card: CardId }
-  | { kind: "brave" };
+/**
+ * One good moment of a turn: which kind, and the card it is about
+ * (top-card). Never a crown count: side by side in turn order, "the King
+ * came down" beside "a brave try" would rank the family. A turn skipped
+ * is "rested" (it was not a try at all).
+ */
+export type Moment = { kind: "held" } | { kind: "top-card"; card: CardId } | { kind: "brave" } | { kind: "rested" };
 
 export interface FamilyRound {
   members: FamilyMember[];
@@ -120,6 +121,21 @@ export function turnPlan(r: FamilyRound, i: number = r.turn): TurnPlan {
   };
 }
 
+/** What main.ts sets up for a turn, all from its plan (never from the saved Battle setup). */
+export interface TurnStart {
+  kind: TurnPlan["kind"];
+  /** The turn's own ruleset (the party mode main.ts plays it in). */
+  mode: GameMode;
+  deck: CardId[];
+  bot: BotState;
+}
+
+export function turnStart(p: TurnPlan): TurnStart {
+  const mode = GAME_MODES.find((m) => m.id === p.modeId);
+  if (!mode) throw new Error(`[family] no ruleset ${p.modeId}`);
+  return { kind: p.kind, mode, deck: [...p.setup.decks[0]], bot: turnBot(p) };
+}
+
 /** The computer opponent of a turn: the normal bot at the member's level, from the round's seed. */
 export function turnBot(p: Pick<TurnPlan, "seed" | "tier">): BotState {
   return createBot(p.seed, tierProfile(p.tier));
@@ -147,14 +163,13 @@ export function roundOver(r: FamilyRound): boolean {
 }
 
 /**
- * One good moment from a finished turn, always a kind one: the King
- * tower, towers taken, every tower kept, the card that did the most
- * damage, else a brave try. `damageByCard` is the battle's own count.
+ * One good moment from a finished turn, always a kind one and never about
+ * crowns (the family total holds those, for everyone): every tower kept,
+ * else the card that did the most damage, else a brave try.
+ * `damageByCard` is the battle's own count.
  */
 export function goodMoment(b: BattleState, side: "player" | "enemy" = "player"): Moment {
   const me = side === "player" ? b.player : b.enemy;
-  if (me.crowns >= 3) return { kind: "king" };
-  if (me.crowns > 0) return { kind: "towers", n: me.crowns };
   const lost = b.entities.filter((e) => e.side === side && (e.kind === "princess-tower" || e.kind === "king-tower")).length < 3;
   const damage = me.stats.damageDealt;
   if (!lost && damage > 0) return { kind: "held" };

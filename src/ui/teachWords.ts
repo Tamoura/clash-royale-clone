@@ -15,8 +15,11 @@
  *    Studio champion's name is the child's own, so its line takes way 2.
  *
  * The child is spoken to in the masculine singular, as the whole game
- * does; the grown-up is "مَن معك" (the one with you), which says nothing
- * about who they are. Arabic is only ever shown in the Golden Age edition,
+ * does; the grown-up is always "مَن معك" (the one with you), which says
+ * nothing about who they are: never a pronoun such as ساعده or أرِه ("help
+ * him", "show him"), which would call a mother or a grandmother "him". The
+ * child is "المعلّم" (the teacher), never "المدرّب": the guided battle's
+ * opponent is the Trainer, «المدرّب». Arabic is only ever shown in the Golden Age edition,
  * so the Arabic uses the Golden names.
  */
 import type { CardId } from "../game/cards";
@@ -42,7 +45,7 @@ export function teachStepText(stepId: string, card: CardId | null = LESSON_CARD[
   switch (stepId) {
     case "deploy": {
       const c = card ?? "knight";
-      return [`You're the coach! Show them: the ${en(c)}, then the glowing tile.`, `أنت المدرّب! أرِ مَن معك: بطاقة ${ar(c)}، ثم المربع المضيء.`];
+      return [`You're the coach! Show them: the ${en(c)}, then the glowing tile.`, `أنت المعلّم! أرِ مَن معك: بطاقة ${ar(c)}، ثم المربع المضيء.`];
     }
     case "defend": {
       const c = card ?? "musketeer";
@@ -52,7 +55,7 @@ export function teachStepText(stepId: string, card: CardId | null = LESSON_CARD[
       return ["Tell them: every card costs some sparks.", "قل لمن معك: كل بطاقة تكلّف بعض الشرارات."];
     case "spell": {
       const c = card ?? "fireball";
-      return [`Help them throw the ${en(c)} on the bunch!`, `ساعده على رمي بطاقة ${ar(c)} على المتجمّعين!`];
+      return [`Help them throw the ${en(c)} on the bunch!`, `ارميا معًا بطاقة ${ar(c)} على المجموعة!`];
     }
     case "push":
       return teachCrossLine(card ?? "giant");
@@ -95,7 +98,7 @@ export function teachIdleText(stepId: string, card: CardId | null = null): [stri
 
 /** The lesson's small second line (the defend lesson: dragging works too). */
 export function teachStepHint(stepId: string): [string, string] | null {
-  return stepId === "defend" ? ["They can drag the card there too.", "ويمكنه أيضًا سحب البطاقة إلى هناك."] : null;
+  return stepId === "defend" ? ["They can drag the card there too.", "ويمكن لمن معك أيضًا سحب البطاقة إلى هناك."] : null;
 }
 
 /**
@@ -113,12 +116,12 @@ export function teachNudgeCopy(
     if (pressed === target) return null;
     if (pressed) return [`Not that one. Show them the glowing ${en(target)} card!`, `ليست هذه. أرِ مَن معك البطاقة المضيئة: ${ar(target)}!`];
     return picked
-      ? ["Now help them tap the glowing spot!", "الآن ساعده ليضغط البقعة المضيئة!"]
+      ? ["Now help them tap the glowing spot!", "الآن ساعد مَن معك ليضغط البقعة المضيئة!"]
       : [`Help them tap the glowing ${en(target)} card first!`, `ساعد مَن معك ليضغط البطاقة المضيئة: ${ar(target)}!`];
   }
   if (anchor === "ability") {
     return pressed
-      ? ["Not a card this time. Show them the King power!", "ليست بطاقة هذه المرة. أرِه قوة الملك!"]
+      ? ["Not a card this time. Show them the King power!", "ليست بطاقة هذه المرة. أرِ مَن معك قوة الملك!"]
       : ["Help them tap the glowing King power!", "ساعد مَن معك ليضغط قوة الملك المضيئة!"];
   }
   return null;

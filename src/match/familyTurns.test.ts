@@ -101,25 +101,28 @@ describe("the shared family total, with no ranking", () => {
   it("adds every turn's crowns into one number", () => {
     let r = round([member(0), member(1), member(2)]);
     expect(familyTotal(r)).toBe(0);
-    r = noteTurn(r, 0, { crowns: 2, moment: { kind: "towers", n: 2 } });
+    r = noteTurn(r, 0, { crowns: 2, moment: { kind: "held" } });
     r = noteTurn(r, 1, { crowns: 0, moment: { kind: "brave" } });
     expect(roundOver(r)).toBe(false);
-    r = noteTurn(r, 2, { crowns: 3, moment: { kind: "king" } });
+    r = noteTurn(r, 2, { crowns: 3, moment: { kind: "top-card", card: "giant" } });
     expect(familyTotal(r)).toBe(5);
     expect(roundOver(r)).toBe(true);
   });
 
-  it("a good moment is always a kind one", () => {
+  it("a good moment is always a kind one, and never a crown count (no ranking side by side)", () => {
     const b = battleFromSetup(turnPlan(round([member(0)])).setup);
     expect(goodMoment(b).kind).toBe("brave");
     b.player.stats.damageByCard = { knight: 300, archers: 500 };
     expect(goodMoment(b)).toEqual({ kind: "top-card", card: "archers" });
     b.player.stats.damageDealt = 800;
     expect(goodMoment(b)).toEqual({ kind: "held" });
-    b.player.crowns = 1;
-    expect(goodMoment(b)).toEqual({ kind: "towers", n: 1 });
-    b.player.crowns = 3;
-    expect(goodMoment(b)).toEqual({ kind: "king" });
+    // Crowns change nothing: the moment is the same at 0, 1 or 3 crowns.
+    for (const crowns of [1, 2, 3]) {
+      b.player.crowns = crowns;
+      expect(goodMoment(b), String(crowns)).toEqual({ kind: "held" });
+    }
+    b.entities = b.entities.filter((e) => !(e.side === "player" && e.kind === "princess-tower"));
+    expect(goodMoment(b)).toEqual({ kind: "top-card", card: "archers" });
   });
 
   it("guests pick from the badges nobody has", () => {

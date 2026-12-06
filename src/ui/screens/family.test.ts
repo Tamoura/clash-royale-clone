@@ -4,6 +4,8 @@
  * the results card; the shared family total with one kind moment each and
  * no ranking.
  */
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppCtx } from "../../app/ctx";
 import type { BattleState } from "../../game/battle";
@@ -198,5 +200,37 @@ describe("Family turns", () => {
     const { f } = await load();
     expect(f.momentWords({ kind: "top-card", card: "giant" })[1]).toMatch(/^أقوى بطاقة: /);
     expect(f.momentWords({ kind: "brave" })).toEqual(["A brave try!", "محاولة شجاعة!"]);
+    expect(f.momentWords({ kind: "rested" })).toEqual(["Sat this one out", "استراحة هذه المرة"]);
+  });
+
+  it("a skipped turn sits out: it is never called a brave try, and adds nothing", async () => {
+    const { f, hooks } = await load();
+    const c = ctx();
+    f.registerFamily();
+    f.openFamily(c);
+    tap(button(uiTr("Add a guest", "أضف ضيفًا")));
+    tap(doc.querySelector('.fam-guest__pick[data-crest="4"]'));
+    tap(button(uiTr("Start the turns", "ابدأ الأدوار")));
+    tap(button(uiTr("Skip this turn", "تخطَّ هذا الدور")));
+    tap(button(uiTr("Play", "العب")));
+    playTurn(hooks, 2);
+    expect(f.familyTakesOver(c)).toBe(true);
+    const moments = host.querySelectorAll(".fam-moment__text").map((p) => p.textContent);
+    expect(moments[0]).toBe(uiTr("Sat this one out", "استراحة هذه المرة"));
+    expect(moments[1]).not.toBe(uiTr("A brave try!", "محاولة شجاعة!"));
+    expect(moments.join(" ")).not.toMatch(/tower came down|towers came down|سقط/);
+    expect(host.textContent).toContain(uiTr(...f.totalWords(2)));
+  });
+
+  it("Sit out reads as something to do, and ending the round says the total is wiped (Arabic)", async () => {
+    const roster = { v: 1, gen: 0, active: "p1", next: 3, players: [{ id: "p1", crest: 0 }] };
+    const { f } = await load({ [PLAYERS_KEY]: JSON.stringify(roster) });
+    f.openFamily(ctx());
+    const toggle = host.querySelector(".fam-member__toggle")!;
+    expect(toggle.textContent).toBe(uiTr("Sit out", "استرح هذا الدور"));
+    const src = readFileSync(decodeURIComponent(new URL("./family.ts", import.meta.url).pathname), "utf8") as string;
+    expect(src).not.toContain("خارج الدور");
+    expect(src).not.toContain("سيذهب");
+    expect(src).toContain("سيُمحى مجموع العائلة حتى الآن.");
   });
 });
