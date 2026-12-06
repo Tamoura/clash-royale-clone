@@ -203,7 +203,7 @@ spoken to in the masculine, as everywhere in the game.
   same steps in the same order with the same moves to the same end, at 30
   to 144 frames a second, taking a third longer on the clock; its tape plays
   back the same at normal speed.
-- `src/meta/helperSettings.test.ts` (9): off until allowed (and with broken
+- `src/meta/helperSettings.test.ts` (8): off until allowed (and with broken
   or blocked storage); the child's switches alone turn nothing on; once
   allowed both are on and the child turns each off and on; a grown-up's off
   turns both off and allowing again turns both on; the key is device,
@@ -213,23 +213,117 @@ spoken to in the masculine, as everywhere in the game.
   setup's group absent until allowed and its two switches in both
   editions; the words a child reads are 8 words or fewer and never "easy",
   "baby" or "little" in either language; the pill and the hand in battle.
-- `src/ui/ornaments.test.ts`: the glove and the crest draw no star, no
-  crescent (the crest's two circles share one centre) and no writing.
+- `src/match/helperTape.test.ts` (3): a real helped battle kept on this
+  build in the browser (8 taps by the child, 11 Helper plays) is a current
+  tape, holds both kinds of play alike, and plays back to the same end.
+- `src/ui/ornaments.test.ts` (2 more): the glove and the crest draw no
+  star, no crescent (the crest's two circles share one centre) and no
+  writing.
 
-## How it was checked in the browser
+## How it was checked
 
-Hook build (`NODE_ENV=development VITE_RELAY_URL=same-origin npx vite build`)
-served by the production relay on port 5621; real touches through Chrome's
-touch events (taps, a 3.4 s hold on the grown-up check, a drag); every
-screenshot looked at. See "Browser runs" below for each run's result.
+All on this branch, in its own worktree. Servers on this track's own ports
+(5621 to 5625), each stopped by its process number.
 
-## Browser runs
+**Gates**
 
-(filled in as they finish)
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 340 files, 5,004 tests, all passing, exit 0, no
+  "Unhandled" (ddbfdfe: 335 files, 4,941). The guards are in that run: i18n
+  lint, tiny text, words per line, old names, ornaments (the glove and the
+  crest added), links out, the online switch's source guard, the save-key
+  registry scan (the new key registered), the brand test, and the replay
+  fixtures (81b23b6, 094879b and the new helped tape below).
+- `npm run build:all`: passes; no test hook in the shipped page
+  (`typeof window.__cr` is "undefined" in every shipped run).
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3, nothing under `src/net` changed.
+- `tools/perf-budget.mjs --matrix` (what `npm run perf:budget` runs, here
+  with `--url` on this track's hook build on port 5621, since the npm script
+  opens its own server on a port outside this track's range): 26 runs, all
+  within every gate, the same numbers as round 9 (Classic 390x844@2 empty
+  95 calls / 254,568 triangles, fight 173 / 637,616; Golden Age 94 /
+  252,468 and 184 / 662,480). Nothing here draws in 3D.
+
+**Browser (hook build, `NODE_ENV=development VITE_RELAY_URL=same-origin`,
+served by the production relay; real touches through Chrome's touch
+events: taps, a 3.4 s hold on the grown-up check, drags; every screenshot
+looked at)**
+
+- The whole way in, Classic 390x844: Battle setup has no helper group
+  before a grown-up allows it; Settings, Grown-ups corner, the hold, the
+  switch on; Battle setup then shows Helper and Slower pace, both on;
+  Start; the child does not play: the clock runs at 0.759 of normal; an
+  enemy crosses and the helper hand shows over the Archers (a flyer was
+  coming) for about 1.5 s of wall clock (one second of battle time at 0.75,
+  plus the reading delay), then the Helper plays it in front of the enemy;
+  the next time, the child presses and holds the very card it shows: the
+  Helper puts it away, plays nothing while the finger is down, and the
+  card stays in the hand.
+- Close-ups at DPR 2 of the pill and the hand, both editions, 390x844,
+  320x640 with the biggest text and 1024x768 (tablet, the hand panel): the
+  hand sits on the card's top right corner and never covers the Sparks
+  number; at 320 with the biggest text the pill shows its two pictures
+  only and keeps clear of the King's health number; on the tablet the pill
+  sits on top of the hand panel. In the Golden Age the pill reads right to
+  left (المساعد then أبطأ).
+- An Adventure Trail battle (both editions, Classic 390x844 and Golden Age
+  320x640): Helper and Slower pace on, the clock at 0.749 / 0.751. The
+  child drags the very card the Helper is showing onto the field, by a real
+  drag: the Helper never plays it (none of its plays during the drag; it
+  shows another card instead), the child's own play lands, and the Helper
+  steps back.
+- An attack puzzle (Challenges, both editions): no Helper and no crest,
+  Slower pace on (the turtle alone), the clock at 0.740 / 0.745.
+- Family turns with the Helper and Slower pace allowed and on (Classic
+  390x844, Golden Age 320x640): no pill, no Helper, the clock at 0.995.
+- A whole helped battle and Watch again (Classic 390x844 and Golden Age
+  320x640): a trophy battle at Slower pace (180 s of battle in 245 s of
+  wall clock; the Golden one went to overtime, 240 s in 332 s), the child
+  playing a card by taps every 25 s or so (8 and 11 plays), the Helper
+  defending between (11 and 16 plays), both won. Watch again from the
+  results card: no Helper and no pill while watching, the replay at normal
+  speed (then x2), and it ended exactly as played: every move accepted, the
+  same result and the same checksum ("matched"). The results card has no
+  mark of help; trophies and gold as usual. The Classic tape is now a test
+  fixture (`src/match/fixtures/tape-helped-r10.json`,
+  `src/match/helperTape.test.ts`).
+- A show-me clip with this player's Slower pace on: it plays at 0.994
+  (normal speed); with less motion the helper hand stands still.
+- Friend games with the Helper and Slower pace allowed and on: this build
+  with itself (Classic host, Golden Age guest), this build hosting ddbfdfe
+  (Golden Age host, Classic guest), and ddbfdfe hosting this build
+  (Classic host, Golden Age guest). Each: joined by code, both playing, the
+  step counters moving together (about 165 steps in 12 s on each side), the
+  sync checks agreeing (5 of 5), nothing taped, no Helper, no pill, no page
+  error. (ddbfdfe was served through a small test front door whose game
+  socket goes to the other build's relay, as in round 9.)
+
+**Shipped build (`npm run build:all`, served by the production relay on
+port 5622; no test hooks)**, Classic and Golden Age at 390x844, 320x640
+with the biggest text and 1024x768: Battle setup has no helper group
+before a grown-up allows it; the corner's hold, the switch; Battle setup's
+two switches on; a battle with the pill; the helper hand on a card, then
+that card played with no tap. No sideways scroll and no text under 12 px on
+the corner, Battle setup or the battle, no page errors (10 runs).
+
+**Owner pictures** (DPR 2, the shipped build, both editions): in the
+round's scratch folder `r10/helper-owner` with `captions.txt`: the corner,
+Battle setup, the helper hand over its next card, and its play.
 
 ## Still open / for later
 
+- Not tried on real hardware or with a real 6-year-old: how long the
+  Helper should wait (2 s), how long it shows its card (1 s) and how much
+  slower Slower pace should be (0.75) are the card's numbers, untested
+  with children. Each is one constant (`HELPER_IDLE_STEPS`,
+  `HELPER_LEAD_STEPS`, `HELPER_REST_STEPS` in `src/match/helper.ts`,
+  `SLOWER_PACE` in `src/match/assist.ts`).
 - The "For grown-ups" card does not name the Helper yet (see Choices).
+- Nothing in this track waits for round 11's rules release. A smarter
+  Helper (one that reads the computer's own defence choices in
+  `src/game/bot.ts`, which are not exported) would need it, but is not
+  needed.
 - Seen while checking, older than this round and against the owner's rules:
   a damage number over 500 prints with a five-point star before it ("★600":
   `damageLabel` marks it a crit in `src/render3d/popups.ts`, and the glyph
