@@ -8,8 +8,9 @@
  * made then, as before.
  *
  * Nothing is saved and nothing leaves the tablet. It stops for good once
- * every spell has its picture, waits while the tab is hidden, and does
- * nothing once the page is gone.
+ * every spell has its picture, waits while the tab is hidden or a battle
+ * is on screen (the battle keeps every frame), carries on in the menus,
+ * and does nothing once the page is gone.
  */
 import { on } from "../app/hooks";
 import { cardPortrait, portraitCached } from "../render3d/cardportraits";
@@ -20,6 +21,8 @@ export const WARM_GAP_MS = 200;
 
 let started = false;
 let queue: string[] = [];
+/** A battle is on screen: the warm-up waits for the menus. */
+let inBattle = false;
 
 type IdleWindow = { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
 
@@ -34,7 +37,7 @@ function later(fn: () => void): void {
 /** Make the next spell picture that is not made yet, then wait for the next quiet moment. */
 function step(): void {
   if (typeof document === "undefined") return; // the page is gone
-  if (document.hidden) {
+  if (document.hidden || inBattle) {
     later(step);
     return;
   }
@@ -59,6 +62,7 @@ export function warmSpellPictures(): void {
   later(step);
 }
 
-on("screen", ({ id }) => {
+on("screen", ({ id, sceneMode }) => {
+  inBattle = sceneMode === "battle";
   if (id === "home") warmSpellPictures();
 });

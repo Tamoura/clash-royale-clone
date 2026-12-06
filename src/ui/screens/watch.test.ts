@@ -62,13 +62,14 @@ function tape(o: Partial<Tape> & { winner?: "player" | "enemy" | "draw" } = {}):
 let doc: FakeDocument;
 let host: FakeElement;
 
-function ctx(hasLegacy = false): AppCtx {
+function ctx(hasLegacy = false, legacyAge: "current" | "older" = "current"): AppCtx {
   return {
     tr: (en: string, ar: string) => uiTr(en, ar),
     sound: {},
     pickerRoot: host,
     meta: { profile: { trophies: 0 } },
     hasReplay: () => hasLegacy,
+    legacyReplayAge: () => (hasLegacy ? legacyAge : null),
     watchTape: vi.fn(),
     watchClip: vi.fn(),
     startReplay: vi.fn(),
@@ -151,6 +152,37 @@ describe("the Watch screen", () => {
     c = ctx(true);
     w.openWatch(c);
     expect(host.querySelector('.watch-row[data-tape="last"]')).toBeNull();
+  });
+
+  it("an older Last battle tape (other rules, another computer) reads Older version, with no Watch", async () => {
+    const w = await load();
+    const c = ctx(true, "older");
+    w.openWatch(c);
+    const legacy = host.querySelector('.watch-row[data-tape="last"]')!;
+    expect(legacy.textContent).toContain(uiTr("Older version", "إصدار أقدم"));
+    expect(legacy.querySelector("button")).toBeNull();
+  });
+
+  it("main.ts never plays an older Last battle tape, and no longer writes that old tape", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const main = readFileSync(decodeURIComponent(new URL("../../main.ts", import.meta.url).pathname), "utf8") as string;
+    const start = main.slice(main.indexOf("function startReplay(): void {"), main.indexOf("\n}\n", main.indexOf("function startReplay(): void {")));
+    expect(start).toMatch(/if \(tapeAge\(rep\) !== "current"\) \{\s*openWatch\(ctx\);\s*return;/);
+    expect(main).toMatch(/legacyReplayAge: \(\) => \{[\s\S]*?return rep \? tapeAge\(rep\) : null;/);
+    // Read, for a returning player's last battle, but never written: Watch again keeps trophy battles now.
+    expect(main).not.toMatch(/setItem\(REPLAY_KEY/);
+    expect(main).toContain("localStorage.getItem(REPLAY_KEY)");
+  });
+
+  it("leaving a watched battle for the trail, a run, Family turns or Watch ends the watching first (main.ts)", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const main = readFileSync(decodeURIComponent(new URL("../../main.ts", import.meta.url).pathname), "utf8") as string;
+    for (const name of ["openAdventure", "openBanners", "openFamily", "openWatch"]) {
+      expect(main, name).toMatch(new RegExp(`\\n  ${name}: \\(\\) => \\{\\n    endTape\\(\\);`));
+    }
+    expect(main).toMatch(/function openHome\(\): void \{\n  endTape\(\);/);
   });
 
   it("keeps its lines short", async () => {

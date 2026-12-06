@@ -1797,13 +1797,13 @@ export class Hud {
   }
 }
 
-/** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */
 /** The small word over the clock: a puzzle's (no clock), a survive challenge's, or the time left. */
 function clockLabel(m: Pick<HudModel, "clockIcon" | "survive">): string {
   if (m.clockIcon) return tr("Puzzle", "اللغز");
   return m.survive ? tr("Challenge", "التحدي") : tr("Time left", "الوقت المتبقي");
 }
 
+/** The words of a settlement line: "First win bonus! +50 <coin>" reads "First win bonus!". */
 export function rewardWords(text: string | null): string | null {
   if (!text) return null;
   const words = text

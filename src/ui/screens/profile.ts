@@ -4,6 +4,8 @@
  * achievements, the 'profile' slot and a Settings button. Name and crest live in prefs, so the top
  * bar, result screen and online lobbies all read the same identity.
  */
+import { countsAsLoss } from "../../meta/lossRecord";
+import { puzzleFor } from "../../match/puzzleRun";
 import type { AppCtx } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { ACHIEVEMENTS, achievementProgress, claimAchievement, isEarned, saveAchievements } from "../../meta/achievements";
@@ -34,9 +36,10 @@ export function loadLosses(): number {
   }
 }
 
-// Counted like the achievement 'wins' counter: real solo matches only.
+// Counted like the achievement 'wins' counter: real solo matches only, and
+// never a missed puzzle or trail battle (meta/lossRecord.ts).
 on("matchEnd", (m) => {
-  if (m.online || m.replay || m.sandbox || m.winner === "draw" || m.winner === m.mySide) return;
+  if (!countsAsLoss(m, puzzleFor(m.battle) !== null)) return;
   try {
     localStorage.setItem(LOSSES_KEY, String(loadLosses() + 1));
   } catch {

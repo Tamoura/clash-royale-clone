@@ -11,6 +11,7 @@ import type { Challenge } from "../game/challenges";
 import type { Puzzle } from "../content/puzzles";
 import type { TrailBattle } from "../content/adventure";
 import type { TrailVariant } from "../match/adventureRun";
+import type { TapeAge } from "../match/tape";
 import type { BannerFoe } from "../content/bannerFoes";
 import type { TowerTroopId } from "../game/towers";
 import type { GameMode as GameVariant } from "../launcher/mode";
@@ -150,6 +151,12 @@ export interface AppCtx {
   botDeck(): CardId[];
   /** The older single tape of the last trophy battle exists (the Watch screen lists it). */
   hasReplay(): boolean;
+  /**
+   * That older tape's age (match/tape.ts tapeAge), or null when there is
+   * none: an "older" one is labelled Older version and never played (it
+   * would re-run today's computer and show a different battle).
+   */
+  legacyReplayAge(): TapeAge | null;
 
   // ---- Match wiring for start paths that live outside main.ts
   setBattle(battle: BattleState): void;

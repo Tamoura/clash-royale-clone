@@ -132,7 +132,11 @@ function battleRow(ctx: AppCtx, e: SavedTape): HTMLElement {
   return row;
 }
 
-/** The older single tape of the last trophy battle (before this update). */
+/**
+ * The older single tape of the last trophy battle (before this update).
+ * From other battle rules or another computer it is "Older version", with
+ * no Watch button, as a kept battle is.
+ */
 function legacyRow(ctx: AppCtx): HTMLElement {
   const row = el("article", "challenge-row v2-challenge watch-row");
   row.dataset.tape = "last";
@@ -142,6 +146,13 @@ function legacyRow(ctx: AppCtx): HTMLElement {
   const info = el("div", "challenge-info");
   info.appendChild(el("div", "challenge-name", tr("Last trophy battle", "آخر معركة كؤوس")));
   row.appendChild(info);
+  if (ctx.legacyReplayAge() === "older") {
+    const chips = el("div", "v2-challenge-chips");
+    chips.appendChild(chip("watch-older", "info", tr("Older version", "إصدار أقدم")));
+    info.appendChild(chips);
+    info.appendChild(el("div", "challenge-blurb", tr("Played with older rules, so it can't be shown.", "لُعبت بقواعد أقدم، فلا يمكن عرضها.")));
+    return row;
+  }
   const play = button({
     variant: "cta",
     icon: "play",

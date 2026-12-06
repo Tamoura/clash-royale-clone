@@ -15,7 +15,7 @@
  * - Nothing here leaves the tablet, apart from the save code the child
  *   copies themselves.
  */
-import { tapeAge, type Tape, type TapeAge } from "../match/tape";
+import type { Tape } from "../match/tape";
 
 export const REPLAYS_KEY = "cr-clone-replays";
 
@@ -129,7 +129,3 @@ export function keepTape(tape: Tape, storage: Storage | null = defaultStorage())
   }
 }
 
-/** Whether a kept battle plays exactly in this build ("older": labelled, not played). */
-export function savedAge(e: SavedTape): TapeAge {
-  return tapeAge(e.tape);
-}

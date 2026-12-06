@@ -55,6 +55,23 @@ describe("spell pictures are made in the background once Home shows (S07)", () =
     expect(made.ids.length).toBe(1);
   });
 
+  it("waits while a battle is on screen, and carries on in the menus", async () => {
+    vi.stubGlobal("document", { hidden: false });
+    const { emit } = await import("../app/hooks");
+    const { WARM_GAP_MS } = await import("./spellPictureWarm");
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    // Battle tapped straight away: nothing is drawn beside it.
+    emit("screen", { id: "battle", sceneMode: "battle" });
+    vi.advanceTimersByTime(WARM_GAP_MS * 20);
+    expect(made.ids).toEqual([]);
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    vi.advanceTimersByTime(WARM_GAP_MS);
+    expect(made.ids.length).toBe(1);
+    emit("screen", { id: "battle", sceneMode: "battle" });
+    vi.advanceTimersByTime(WARM_GAP_MS * 20);
+    expect(made.ids.length).toBe(1);
+  });
+
   it("does nothing once the page is gone", async () => {
     vi.stubGlobal("document", { hidden: false });
     const { emit } = await import("../app/hooks");

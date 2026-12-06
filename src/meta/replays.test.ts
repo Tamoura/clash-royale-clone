@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { SIM_VERSION } from "../game/version";
 import type { Tape } from "../match/tape";
 import { isProgressKey, saveKeyDef } from "./saveKeys";
-import { KEEP, MAX_CHARS, REPLAYS_KEY, TAPE_MAX_CHARS, keepTape, savedAge, savedTape, savedTapes } from "./replays";
+import { tapeAge } from "../match/tape";
+import { KEEP, MAX_CHARS, REPLAYS_KEY, TAPE_MAX_CHARS, keepTape, savedTape, savedTapes } from "./replays";
 
 function memory(): Storage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -81,8 +82,8 @@ describe("the replay store (S43)", () => {
     keepTape(tape(10, SIM_VERSION - 1), s);
     keepTape(tape(10), s);
     const [now, old] = savedTapes(s);
-    expect(savedAge(now)).toBe("current");
-    expect(savedAge(old)).toBe("older");
+    expect(tapeAge(now.tape)).toBe("current");
+    expect(tapeAge(old.tape)).toBe("older");
   });
 
   it("reads damaged or foreign data as an empty list, never throws", () => {

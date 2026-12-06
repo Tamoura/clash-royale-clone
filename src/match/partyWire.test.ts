@@ -33,9 +33,9 @@ describe("a party battle in main.ts", () => {
     expect(ladder).not.toContain("meta.gameMode");
     // Mirror deals one deck to both; else the Mixed-up deck; else the saved deck.
     expect(ladder).toContain("const myDeck = shared ?? party?.deck ?? meta.playerDeck;");
-    // The Last battle tape keeps the deck that was played.
-    expect(ladder).toContain("playerDeck: [...myDeck],");
-    expect(ladder).toContain("elixirRate: gameMode.elixirRate ?? 1,");
+    // The battle's tape (Watch again) keeps the deck that was played and the mode's Sparks.
+    expect(ladder).toContain("decks: [[...myDeck], [...foeDeck]],");
+    expect(ladder).toContain("elixirRate: gameMode.elixirRate,");
   });
 
   it("only startParty sets a party; every other start clears it; Play again keeps it", () => {

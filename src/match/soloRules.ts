@@ -40,10 +40,17 @@ export interface SoloNow {
   family: { kind: BattleKind; modeId: string } | null;
   /** An Adventure Trail battle: true when it is a puzzle (no computer); null for any other battle. */
   trailPuzzle: boolean | null;
+  /**
+   * The older Last battle tape being watched: its computer re-runs from the
+   * tape, and that tape was only ever kept for a trophy battle it played
+   * in, so it moves whatever the saved Battle setup says now.
+   */
+  legacyReplay?: boolean;
 }
 
 /** Does the computer opponent move this step (main.ts's frame loop asks every step)? */
 export function computerMoves(s: SoloNow): boolean {
+  if (s.legacyReplay) return true;
   if (s.family) return botPlays(s.family.kind, s.family.modeId);
   if (s.trailPuzzle !== null) return !s.trailPuzzle;
   return botPlays(s.kind, s.modeId);

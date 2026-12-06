@@ -346,7 +346,6 @@ function triggerAbility(): void {
     audio.kingNotReady();
     return;
   }
-  if (recording && mode() === "solo") recording.abilityUses.push(soloTick);
   if (mode() === "solo") taping?.ability(soloTick, "player");
   showBanner(tr(ABILITIES[meta.abilityChoice].name, ABILITIES[meta.abilityChoice].ar));
   emit("input", { kind: "ability" });
@@ -357,7 +356,6 @@ const liveMatch = browserLiveMatchGuard();
 let replaying = false;
 let replaySpeed = 1;
 let soloTick = 0;
-let recording: ReplayData | null = null;
 let replayDeploys: ReplayData["deploys"] = [];
 let playbackCursor = 0;
 let replayAbilityUses: number[] = [];
@@ -587,6 +585,7 @@ function soloNow(): SoloNow {
     guest: guestBattle,
     family: guestBattle ? familyPlan : null,
     trailPuzzle: trail ? trail.puzzle !== null : null,
+    legacyReplay: replaying && !tapePlay,
   };
 }
 
@@ -957,26 +956,6 @@ function startLadder(): void {
   audio.setIntensity(0);
   audio.restartMusic();
   sandboxResetBtn.style.display = isSandbox() ? "" : "none";
-  // Crazy mode scrambles card stats each match, so it can't replay.
-  recording =
-    isSandbox() || gameMode.id === "crazy"
-      ? null
-      : {
-          v: 3,
-          playerDeck: [...myDeck],
-          enemyDeck: [...foeDeck],
-          playerLevels: { ...meta.cardLevels },
-          enemyLevels: { ...foeLevels },
-          elixirRate: gameMode.elixirRate ?? 1,
-          botSeed,
-          botProfile: banded,
-          opponent: baseName,
-          opponentId: archetype,
-          towers,
-          abilities,
-          abilityUses: [],
-          deploys: [],
-        };
   if (!isSandbox()) {
     showVersus(championBotMatch ? `👑 ${baseName}` : baseName, {
       trophies: meta.profile.trophies,
@@ -992,6 +971,12 @@ function startLadder(): void {
 function startReplay(): void {
   const rep = storedReplay();
   if (!rep) return;
+  // Made under other battle rules or another computer (S43, S44): it would
+  // play a different battle. The Watch screen labels it Older version instead.
+  if (tapeAge(rep) !== "current") {
+    openWatch(ctx);
+    return;
+  }
   endTape();
   guestBattle = false;
   familyPlan = null;
@@ -1013,7 +998,6 @@ function startReplay(): void {
   // Tapes from before the optional bot knobs carry only the first two.
   bot = createBot(rep.botSeed, { ...BOT_PROFILE_DEFAULTS, ...rep.botProfile });
   replaying = true;
-  recording = null;
   soloTick = 0;
   playbackCursor = 0;
   replayDeploys = rep.deploys;
@@ -1096,7 +1080,6 @@ function startTape(tape: Tape, from: { id: number | null; clip: string | null },
   tapePlay = new TapePlayer(tape);
   watching = from;
   replaying = true;
-  recording = null;
   taping = null;
   tapeSetup = null;
   tapeHead = null;
@@ -1206,7 +1189,6 @@ function startSpecialBattle(
       { player: meta.towerTroop, enemy: foeLoadout.towerTroop },
       { player: meta.abilityChoice, enemy: foeLoadout.ability },
     );
-  recording = null;
   replaying = false;
   bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
@@ -1337,7 +1319,6 @@ function startFamilyTurn(plan: TurnPlan, foeName: string): void {
   battle = battleFromSetup(plan.setup);
   bot = start.bot;
   replaying = false;
-  recording = null;
   soloTick = 0;
   selectCard(null);
   hud.setReward(null);
@@ -1551,7 +1532,6 @@ function forfeitMatch(): void {
   }
   const winner: Side = localSide() === "player" ? "enemy" : "player";
   const result = { winner, playerCrowns: battle.player.crowns, enemyCrowns: battle.enemy.crowns };
-  recording = null; // a forfeited match is not worth a replay
   taping = null;
   forfeited = true; // the loss pays no Good try bonus (meta/gifts.ts matchGift)
   setPhase("playing");
@@ -1604,7 +1584,12 @@ const ctx: AppCtx = {
       startAdventure(b, v);
     }),
   startFamilyTurn: (plan, foeName) => afterCastGate(() => startFamilyTurn(plan, foeName)),
-  openFamily: () => openFamily(ctx),
+  // Leaving a watched battle for another screen ends the watching (its
+  // champion and cards go back to the player's own) before that screen opens.
+  openFamily: () => {
+    endTape();
+    openFamily(ctx);
+  },
   startReplay: () =>
     afterCastGate(() => {
       party = null;
@@ -1640,13 +1625,17 @@ const ctx: AppCtx = {
       const clip = clipById(id);
       if (clip) startTape(clip.tape, { id: null, clip: id });
     }),
-  openWatch: () => openWatch(ctx),
+  openWatch: () => {
+    endTape();
+    openWatch(ctx);
+  },
   openHome,
   openDeckPicker: (opts) => openDeckPicker(ctx, opts),
   openCollection: () => openCollection(ctx),
   openChests: () => openChests(ctx),
   openChallenges: () => openChallenges(ctx),
   openAdventure: () => {
+    endTape();
     leaveOnline();
     trailArena = null;
     openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
@@ -1654,6 +1643,7 @@ const ctx: AppCtx = {
   openDraft: () => openDraft(ctx),
   openStudio: () => openStudio(ctx),
   openBanners: () => {
+    endTape();
     leaveOnline();
     openFourBanners(ctx);
   },
@@ -1680,6 +1670,10 @@ const ctx: AppCtx = {
   battleArenaId,
   botDeck: () => botDeck(),
   hasReplay: () => !!storedReplay(),
+  legacyReplayAge: () => {
+    const rep = storedReplay();
+    return rep ? tapeAge(rep) : null;
+  },
   setBattle: (b) => {
     battle = b;
   },
@@ -2152,10 +2146,6 @@ function tryDeployAt(clientX: number, clientY: number): void {
       const trailRun = liveTrail();
       if (trailRun && !trailRun.puzzle) trailRun.notePlay(selectedCard); // a trail battle's few-cards mark (S38)
       scene.dismissLaneCallout();
-      // Replay tape: remember the card and the exact tick it went down.
-      if (recording && mode() === "solo") {
-        recording.deploys.push({ t: soloTick, c: selectedCard, x: pos.x, y: pos.y });
-      }
       if (mode() === "solo") taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
       emit("input", { kind: "deploy", cardId: selectedCard });
       flyCardToField(selectedCard, clientX, clientY);
@@ -2340,16 +2330,6 @@ const battleEventSteps: readonly EventStep[] = [
   (ev) => {
     if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide()) {
       battleCardsPlayed++;
-    }
-  },
-  (ev) => {
-    if (ev.type === "finish" && recording && mode() === "solo" && battleKind === "ladder" && !isSandbox()) {
-      try {
-        localStorage.setItem(REPLAY_KEY, JSON.stringify(recording));
-      } catch {
-        // tape too big / storage unavailable — skip silently
-      }
-      recording = null;
     }
   },
   (ev) => {

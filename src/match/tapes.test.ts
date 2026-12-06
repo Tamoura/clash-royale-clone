@@ -99,7 +99,9 @@ describe("Last battle tapes keep the bot they were fought with", () => {
   it("main.ts records the bot's whole profile and replays from the tape alone", () => {
     const ladder = fnSource("startLadder");
     expect(ladder).toContain("bot = createBot(botSeed, banded);");
-    expect(ladder).toContain("botProfile: banded,");
+    // The old single tape is no longer written (Watch again keeps trophy
+    // battles now); one already saved still plays from the tape alone.
+    expect(ladder).not.toContain("botProfile: banded,");
     const replay = fnSource("startReplay");
     expect(replay).toContain("bot = createBot(rep.botSeed, { ...BOT_PROFILE_DEFAULTS, ...rep.botProfile });");
     // Never today's tier tables: those move when the ladder is re-tuned.
