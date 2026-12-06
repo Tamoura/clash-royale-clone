@@ -5,11 +5,10 @@ Each track's own notes stay the record of what it built: `read-aloud.md`
 (S53), `helper.md` (S55), `art-and-names.md`, `rough-spots.md`,
 `lighter-start.md`.
 
-Status: merged, seams made whole with tests, full gates green. The
-production smoke is being finished at three sizes in both editions (the
-phone runs are done); this line changes when it is. A fresh run continues
-from the last commit on `r10/integrate`; "Still open" lists what is left
-for the owner or a later round.
+Status: done. Merged, seams made whole with tests, full gates green, the
+browser checks and the production smoke done in both editions at three
+sizes (see "How it was checked"). "Still open" lists what is left for the
+owner or a later round.
 
 Nothing here changes a battle: `git diff 81b23b6 -- src/game` and
 `-- server` are empty, SIM_VERSION 3, PROTOCOL_VERSION 3, nothing under
@@ -199,8 +198,8 @@ their process numbers.
 **Gates** (in the worktree):
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run`: 357 files, 5,194 tests, all passing, exit 0, no
-  "Unhandled" (ddbfdfe: 335 files, 4,941). The guards ran inside it (i18n
+- `npx vitest run`: 357 files, 5,195 tests, all passing, exit 0, no
+  "Unhandled" (ddbfdfe: 335 files, 4,941), on the final code. The guards ran inside it (i18n
   lint, tiny text, words per line, old names, ornaments, links out, the
   online switch's source guard, the save-key registry scan, the brand
   test), and so did the replay fixtures (the real tapes from 81b23b6 and
@@ -220,7 +219,7 @@ their process numbers.
 - Shipped size: the main script is 1,367,175 bytes (gzip -9 479,057):
   199 KB under ddbfdfe's 1,566,327 and 35 KB over lighter-start's own
   1,332,302 (read-aloud, the Helper and the art are in the start). The
-  stylesheet is 312,666 bytes; 33 files in `assets/`.
+  stylesheet is 312,794 bytes; 33 files in `assets/`.
 
 **Browser checks** (a hook build of this branch on the production relay,
 port 5691; a hook build of ddbfdfe on 5692; every screenshot looked at):
@@ -257,24 +256,34 @@ no test hooks):
   headless Chromium has none.)
 - A returning player on a real ddbfdfe save (made on ddbfdfe's shipped
   build: the edition, the guided battle skipped, a trophy battle by touches
-  and forfeited, Home; then its whole storage opened on this build): round
-  10's What's new (Classic three tiles, the Golden Age the names row and
-  three tiles), trophies and gold kept, the quiet NEW on the Adventure,
-  Family turns and Watch again tiles (Watch again's gone after one visit),
-  no speaker anywhere and no Helper in Battle setup.
+  and forfeited, Home; then its whole storage opened on this build), both
+  editions at three sizes: round 10's What's new (Classic three tiles, the
+  Golden Age the names row and three tiles), trophies and gold kept, the
+  quiet NEW on the Adventure, Family turns and Watch again tiles (Watch
+  again's gone after one visit), no speaker anywhere and no Helper in
+  Battle setup. (After the guided battle is skipped, a "new thing" moment
+  covers Home until a first tap, on ddbfdfe and on this build alike: as
+  designed, not a change.)
 - A grown-up allows the Helper (corner, hold, the switch); Battle setup
   shows Helper and Slower pace, both on; a trophy battle has the sign, its
-  clock ran 9 s in 12 s (three quarters), and the Helper's hand came over a
-  card as an enemy crossed; an attack puzzle had Slower pace only; a trail
-  battle and Four Banners both; a Family turn and a show-me clip neither
-  (the clip at normal speed: 8 s in 8.1 s).
-- Offline: the first visit online until the worker held all 33 files, then
-  the network off and the page opened again: Home and every screen that
-  loads on first use opened from the offline store (card info, the deck
+  clock ran 9 s in 12 s (three quarters) in every run, and the Helper's
+  hand came over a card as an enemy crossed (phone and tablet; at 320 px
+  the computer did not cross within the minute watched, and the hand there
+  was checked in the hook build with an enemy sent over); an attack puzzle
+  had Slower pace only; a trail battle and Four Banners both; a Family turn
+  and a show-me clip neither (the clip at normal speed: 8 s in 8.1-8.3 s).
+  Both editions at 390x844, 320x640 with the biggest text and 1024x768.
+- Offline (Classic 390x844 and 1024x768, the Golden Age 390x844 and 320x640
+  with the biggest text): the first visit online until the worker held all
+  33 files, then the network off and the page opened again: Home and every
+  screen that loads on first use opened from the offline store (card info, the deck
   editor, the Studio, Play a friend, Settings, the Grown-ups corner, Load a
   save, the Adventure, Four Banners, Challenges, Party modes, Draft, Family
   turns, Watch again, the Trophy Trail, and the guided battle again), no
   failed request, no kind message.
+- After the last fix (the bow lady's tile) the shipped build was built
+  again and rechecked: the returning player at 320 px and the guided battle
+  with read-aloud in the Golden Age.
 - No page errors and no console errors in any run.
 
 **Owner pictures** (deviceScaleFactor 2), in the round's scratch folder
