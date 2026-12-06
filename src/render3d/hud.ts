@@ -50,6 +50,8 @@ import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot,
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
+import { START_CARD_GAP, countdownBox, startCardTop, type SpotBox } from "./startCardSpot";
+import { getPhase } from "../ui/banner";
 import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, infoCovers, type Box } from "./cardInfoSpot";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
@@ -297,6 +299,8 @@ export class Hud {
   /** The replay battle the speed pill belongs to; any other battle hides it. */
   private replayBattle: BattleState | null = null;
   private pillPlacedAt = 0;
+  /** When the start card's spot was last checked (it keeps its spot while that stays clear). */
+  private goalCheckedAt = -Infinity;
   private chargingTimer = 0;
   /** The placement verdict pip and the "lane opened" label (one element each, made on first use). */
   private pipEl: HTMLDivElement | null = null;
@@ -654,6 +658,7 @@ export class Hud {
     window.addEventListener("resize", () => {
       this.chipFitDirty = true;
       this.placeReplayPill(true);
+      this.placeGoalCard(false, false);
       if (this.infoBtn && !this.cardBubble.hidden) this.placeCardBubble(this.infoBtn);
     });
 
@@ -1196,6 +1201,7 @@ export class Hud {
       t.textContent = goalText(mode.seconds);
       this.goalCard.appendChild(t);
       this.goalCard.hidden = false;
+      this.placeGoalCard(true);
       this.restartAnim(this.goalCard, "pop");
       this.goalTimer = window.setTimeout(() => {
         this.goalCard.hidden = true;
@@ -1229,6 +1235,7 @@ export class Hud {
     this.goalCard.appendChild(words);
     this.goalCard.classList.add("is-puzzle");
     this.goalCard.hidden = false;
+    this.placeGoalCard(true);
     this.restartAnim(this.goalCard, "pop");
     this.goalTimer = window.setTimeout(() => {
       this.goalCard.hidden = true;
@@ -1312,6 +1319,78 @@ export class Hud {
     }
     this.replayPill.style.left = `${Math.round(left)}px`;
     this.replayPill.style.top = `${Math.round(top)}px`;
+  }
+
+  /**
+   * Keep the start card off every tower's bar and number and the top band's
+   * chips (render3d/startCardSpot.ts), and off the countdown while it runs
+   * when there is room. `fresh`: it was just shown, so it starts from its
+   * spot in the CSS. Otherwise (every 250 ms, or the screen changed) it
+   * stays where it is while that is clear, and moves the least it can when
+   * something it must keep off has come under it (a tower's number
+   * settling beside its bar).
+   */
+  private placeGoalCard(fresh = false, wait = true): void {
+    const card = this.goalCard;
+    if (card.hidden) return;
+    const now = performance.now();
+    if (!fresh && wait && now - this.goalCheckedAt < 250) return;
+    this.goalCheckedAt = now;
+    const parent = card.offsetParent as HTMLElement | null;
+    if (!parent) return;
+    const pr = parent.getBoundingClientRect();
+    // Read its layout box, not its drawn one: the pop animation scales it.
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    if (w === 0 || h === 0) return;
+    const visible = (e: Element): boolean => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && !(e as HTMLElement).hidden && getComputedStyle(e).display !== "none";
+    };
+    const boxOf = (e: Element): SpotBox => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+    };
+    const hard: SpotBox[] = [...(this.barBoxes?.() ?? [])];
+    document.querySelectorAll("#tower-hp .tower-hp").forEach((e) => {
+      if (visible(e)) hard.push(boxOf(e));
+    });
+    this.clock.parentElement?.querySelectorAll(":scope > *, .phase-chip").forEach((e) => {
+      if (visible(e)) hard.push(boxOf(e));
+    });
+    const at = (top: number): SpotBox => {
+      const x0 = pr.left + card.offsetLeft - w / 2;
+      return { x0, x1: x0 + w, y0: top, y1: top + h };
+    };
+    const current = at(pr.top + card.offsetTop);
+    const g = START_CARD_GAP;
+    const clear = !hard.some((b) => b.x0 < current.x1 && b.x1 > current.x0 && b.y0 < current.y1 + g && b.y1 > current.y0 - g);
+    // Still clear of everything it must keep off: it stays where it is.
+    if (!fresh && clear && current.y0 >= 0 && current.y1 <= window.innerHeight) return;
+    const soft: SpotBox[] = [];
+    const banner = document.getElementById("banner");
+    const layer = banner?.offsetParent as HTMLElement | null;
+    if (banner && layer && getPhase() === "countdown") {
+      const lr = layer.getBoundingClientRect();
+      soft.push(
+        countdownBox({
+          viewW: window.innerWidth,
+          bannerTop: lr.top + banner.offsetTop,
+          bannerLeft: lr.left + banner.offsetLeft,
+          bannerWidth: banner.offsetWidth,
+          textScale: getPrefs().textScale,
+        }),
+      );
+    }
+    const tray = document.documentElement.dataset.layout === "tall" ? document.getElementById("hud")?.getBoundingClientRect() : null;
+    const bottom = (tray && tray.height > 0 ? tray.top : window.innerHeight) - START_CARD_GAP;
+    const bars = this.barBoxes?.() ?? [];
+    const middle = bars.length ? (Math.min(...bars.map((b) => b.y0)) + Math.max(...bars.map((b) => b.y1))) / 2 : window.innerHeight / 2;
+    // Its spot in the CSS when just shown, else where it is now: the one it would rather keep.
+    if (fresh) card.style.top = "";
+    const want = fresh ? at(pr.top + card.offsetTop) : current;
+    const top = startCardTop({ card: want, hard, soft, top: Math.max(pr.top, 0) + START_CARD_GAP, bottom, middle });
+    card.style.top = `${Math.round(top - pr.top)}px`;
   }
 
   /** Tell the HUD where the towers' health bars are on screen (page px), so the phase chip keeps off them. */
@@ -1515,6 +1594,7 @@ export class Hud {
     }
     this.fitChip();
     this.placeReplayPill();
+    this.placeGoalCard();
 
     // Crown counters: a new crown shows, and pops, when its flying crown
     // lands on the scoreboard (crownFlying); with none flying (less motion), at once.
