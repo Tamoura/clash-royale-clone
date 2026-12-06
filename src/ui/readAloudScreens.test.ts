@@ -161,8 +161,9 @@ describe("the coach's tip after a lost battle", () => {
       const head = words(text.querySelector("b") as FakeElement);
       expect(head).toBe(edition === "arabic" ? "نصيحة المدرب" : "Coach tip");
       const said = hear(tip.querySelector(".ra-say") as FakeElement);
-      // "Coach tip", a line break, then the tip: two pieces, each word as shown.
-      const shownTip = words(text.children[2]);
+      // "Coach tip" (its speaker beside it), a line break, then the tip: two pieces, each word as shown.
+      expect(text.children[1].className).toBe("ra-say");
+      const shownTip = words(text.children[3]);
       expect(said).toEqual([head, shownTip]);
       expect(shownTip.length).toBeGreaterThan(10);
       off();

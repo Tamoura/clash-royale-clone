@@ -231,11 +231,10 @@ function tipElement(tip: CoachTip): HTMLElement {
   text.className = "ui-coach-tip__text";
   const head = document.createElement("b");
   head.textContent = tr("Coach tip", "نصيحة المدرب");
-  text.append(head, document.createElement("br"), document.createTextNode(tr(tip.en, tip.ar)));
-  box.appendChild(text);
-  // Read-aloud (S53): the tip's words, from a speaker at the line's end.
+  // Read-aloud (S53): a speaker beside "Coach tip" reads it and the tip, so the tip keeps the whole width.
   const say = speakerButton({ id: `coach.${tip.id}`, read: () => [text] });
-  if (say) box.appendChild(say);
+  text.append(head, ...(say ? [say] : []), document.createElement("br"), document.createTextNode(tr(tip.en, tip.ar)));
+  box.appendChild(text);
   return box;
 }
 

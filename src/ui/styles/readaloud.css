@@ -113,12 +113,10 @@ button.ra-say > svg.ui-icon {
 .tut-coach-head .tut-say {
   margin-block: -7px;
 }
-/* The coach tip on the results card: at the end of its line. */
-.ui-coach-tip .ui-coach-tip__text {
-  flex: 1 1 auto;
-}
-.ui-coach-tip > .ra-say {
-  align-self: center;
+/* The coach tip on the results card: beside its "Coach tip" heading, so the tip keeps the width. */
+.ui-coach-tip__text > .ra-say {
+  margin-inline-start: var(--sp-2, 8px);
+  margin-block: -4px;
 }
 /* A battle's start card (a puzzle's goal, a Gatekeeper's line): the card lets
    taps through to the field; its speaker takes its own. */
