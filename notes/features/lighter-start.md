@@ -10,15 +10,16 @@ No battle rule changes: `git diff 81b23b6 -- src/game` and `-- server` are
 empty, SIM_VERSION and PROTOCOL_VERSION stay 3. No new dependency. No new
 saved key (nothing is stored by this change).
 
-Status: done (see "How it was checked" for the gates and browser runs).
+Status: done. Everything listed here was built and checked (see "How it was checked").
 
 ## What a family notices
 
 Nothing, on purpose. Home, the first battle and every screen look and work
 as before. Once Home is up, the screens that load on first use come in
 quietly in idle time (never during a battle), so they open at once when
-tapped. Only on a first visit with a very slow or broken connection can a
-child tap a screen before it is in:
+tapped. Only on a first visit with a very slow or broken connection (or in
+the first seconds on a very slow tablet) can a child tap a screen before it
+is in:
 
 - it is still loading: taps are held at once (so a second tap never opens
   it twice) and after 0.3 s a small card shows the boot splash's moving
@@ -32,11 +33,11 @@ child tap a screen before it is in:
 - a gift is never opened unseen: the gift reveal is loaded before the gift
   is paid; if it cannot load, the gift stays on the shelf for later.
 - a first-time child's guided battle starts loading the moment the game
-  opens, and the boot splash stays up until it is in, so the first battle
-  starts as before (nothing in between).
+  opens, and the first frame (and so the boot splash) waits for it, so the
+  battle is set up before it is drawn, as before (nothing in between). If
+  it cannot load, the kind message shows; Back then goes to Home.
 
-Nothing changes for What's new: it is not on the What's new sheet (one line
-per thing children notice; there is nothing to notice).
+What's new gets no line: there is nothing for children to notice.
 
 ## How it works
 
@@ -63,7 +64,7 @@ per thing children notice; there is nothing to notice).
   build's cache (offline-and-boot notes). `src/app/pieces.test.ts` builds
   the game and checks the list against the files.
 
-### The pieces (17 files, 3 KB to 55 KB each)
+### The pieces (17, each its own file of 3 KB to 55 KB)
 
 | Piece | Module | Light part kept in the start |
 |---|---|---|
@@ -157,11 +158,102 @@ built the same way on this machine.
 
 Round 8's main script was 1,336,273: the start is back under it.
 
-TIME_TO_HOME_TABLE
+Time to Home, measured on the shipped builds (served by the production
+relay on this machine), Chromium with the CPU slowed 4x, the lowest
+graphics level (`?quality=low`), a returning player (Classic, guided battle
+done, What's new read), 390x844. Medians, in ms from the page's start:
+"Home" is Home built on the page, "splash off" is when the child sees it.
+
+| | runs | ddbfdfe Home / splash off | this branch Home / splash off |
+|---|---|---|---|
+| first visit (nothing cached), fast connection | 9 each | 4,585 / 6,756 | 4,869 / 6,713 |
+| installed (worker, everything cached) | 9 each | 4,502 / 6,178 | 4,256 / 6,248 |
+| first visit, slow connection (1.6 Mbit/s, 150 ms) | 5 each | 8,303 / 10,371 | 8,089 / 10,033 |
+
+The JavaScript the first visit downloads (compressed, as the relay sends
+it): 675,049 → 610,475 bytes (−64,574). On the slow connection the main
+script lands about 0.3 s sooner (3,879 → 3,574 ms) and the splash goes
+about 0.3 s sooner. On a fast connection the difference is smaller than the
+noise here: the machine's 4 processors are shared with other work (load
+about 4), and on this software-drawn 3D the first frame alone takes 3 to
+5 s, so a run varies by ±1 s. Each pair of runs alternated the two builds.
+
+A first-time child (guided battle ahead), CPU 4x, 3 runs each, splash off:
+Classic 6,244 → 7,114 ms, Golden Age 7,105 → 6,769 ms (medians). The
+guided battle's file is fetched within half a second of the start and set
+up about 0.2 to 0.4 s after the game's own script has run (it has to wait
+for that script to finish); the splash covers it. That is the price of
+keeping the guided battle (27 KB) out of every later start.
 
 ## How it was checked
 
-HOW_CHECKED
+In this track's worktree, on the final code. All servers ran on this
+track's ports (5651 to 5658) and were stopped by their process numbers.
+
+**Gates**
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: FULL_TESTS, exit 0, no "Unhandled". New tests:
+  `src/app/lazy.test.ts` (a piece loads once, a failed load is tried again,
+  the warm-up's order, never under a battle, nothing once the page is gone),
+  `src/ui/pieceWait.test.ts` (fake DOM: a loaded piece opens at once; the
+  wait holds taps and shows "Loading…" after 0.3 s; **a failed load shows
+  the kind message**, Try again loads it and opens, Back changes nothing; a
+  stalled load becomes the message after 15 s; no opening over another
+  screen; the newest open wins; the gift flow's promise; the warm-up) and
+  `src/app/pieces.test.ts` (**each lazy screen loads** with the function it
+  opens; and **a real build**: each piece is its own file, none is a file
+  the start loads, **the offline store lists every file the build makes**,
+  pieces included, and there is one stylesheet). Two tests' set-ups load a
+  piece first, as the warm-up does (`deckLinkWire.test.ts`,
+  `onlineSwitch.test.ts`: its assertions are unchanged); the Numbers
+  guard's allow-list follows the Numbers choices to their new file.
+- `npm run build:all`: passes; no test hooks (`window.__cr`) in the shipped
+  files.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3; nothing under `src/net` changed (the session code is
+  only loaded later). The replay fixtures and real tapes play back as
+  before (in the test run).
+- `npm run perf:budget`: PERF_RESULT
+
+**Browser checks** (Playwright's Chromium; screenshots looked at)
+
+- **Every lazy screen, before and after**, on the shipped builds of
+  ddbfdfe and this branch, both editions, at 390x844 (touch), 320x640 with
+  the biggest text, 1024x768 (tablet, touch) and 1440x900 (mouse): card
+  info, the deck editor, the Studio, Play a friend, Settings, Adventure,
+  Four Banners, Challenges, Party modes, Draft, Family turns, Watch and the
+  Trophy Trail road, each opened by real taps. All 13 opened in all 16 runs,
+  with no page or console error, no text under 12 px, no sideways scroll;
+  each screen's words were the same in both builds (Draft deals new cards
+  each time, so its cards differ). Side-by-side pictures of several were
+  looked at: the same.
+- **The short wait and the kind message** (no worker, a first visit): the
+  Adventure screen's file held back: taps were held at once, "Loading…" /
+  «جارٍ التحميل…» showed after the moment, and the screen opened when the
+  file came. Four Banners' file failing: the kind message in both editions
+  (fits the screen at 390x844 and at 320x640 with the biggest text), Back
+  left the Trail tab as it was, and Try again (connection back) opened the
+  screen. Owner pictures of these (DPR 2) are in the round's scratch folder
+  `r10/ls/owner` with `captions.txt`.
+- **Upgrade from ddbfdfe and offline**, both editions, on kept device
+  profiles: ddbfdfe installed (its worker held its 15 files); this build
+  deployed in its place: the next launch ran this build (through the old
+  worker) and opened all 12 screens tried; the launch after that ran under
+  this build's own worker, whose cache held all 33 of its files, with
+  ddbfdfe's cache gone; then with the network off, the game opened and all
+  12 screens opened from the offline store, with no failed request and no
+  error.
+- **A first-time child**: the splash stayed up until the guided battle was
+  set up (the coach was there before the splash went), both editions.
+- **Friend games between this build and ddbfdfe, both ways** (hook builds,
+  a small test front door sending ddbfdfe's game socket to this build's
+  relay): this build hosting (Golden Age) with ddbfdfe joining (Classic),
+  and ddbfdfe hosting (Classic) with this build joining (Golden Age): the
+  guest joined by the code, the host let them in, both clocks ran together
+  (150/150 and 168/170 steps in 12 s), each side played a card, the sync
+  checks agreed (5/5 both times), no "out of step", no error. Nothing was
+  taped.
 
 ## Arabic checklist (for the family's native reader)
 
