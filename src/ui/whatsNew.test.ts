@@ -349,6 +349,14 @@ describe("What's new", () => {
     }
   });
 
+  it("round 10's bow lady card picture stays inside its small tile's picture box", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const css = (readFileSync(new URL("./styles/whatsnew.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.wn-pic--bowlook \{[^}]*overflow: hidden/);
+    expect(css).toMatch(/\.wn-pic--bowlook canvas \{[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover/);
+  });
+
   it("round 8's little Battle button keeps its dark ink on gold, not the row's pale line colour", async () => {
     // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
     const { readFileSync } = await import("node:fs");
