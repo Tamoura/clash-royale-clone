@@ -219,7 +219,9 @@ relay, port 5494):
 - Golden Age, 320x640 at the biggest text: in the guided battle the
   coach's card can sit over a lesson's glowing spot, so a tap on the spot
   can land on the card (once it opened "Skip the tutorial?", whose big
-  button keeps learning). Compared with 094879b below.
+  button keeps learning). The same run on a 094879b build met the same
+  question: older than this round (`src/ui/tutorialOverlay.ts`, the
+  coach's placement).
 - Older than this round and against the owner's rules, seen while
   checking: eight-point stars in the Golden courts' tile bands and the
   ten-fold floor rosette (round 7); the eight-pointed star in the Golden
