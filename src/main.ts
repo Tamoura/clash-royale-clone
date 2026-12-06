@@ -201,8 +201,9 @@ import { handleDeckLink } from "./ui/deckLinkWire";
 import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
-import { openFriendLobby } from "./ui/screens/lobby";
-import { openStudio } from "./ui/screens/studio";
+// The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
+import { lobbyPiece, studioPiece } from "./app/pieces";
+import { openPiece } from "./ui/pieceWait";
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
 import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
@@ -1642,7 +1643,7 @@ const ctx: AppCtx = {
     openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
   },
   openDraft: () => openDraft(ctx),
-  openStudio: () => openStudio(ctx),
+  openStudio: () => openPiece(studioPiece, (m) => m.openStudio(ctx)),
   openBanners: () => {
     endTape();
     leaveOnline();
@@ -1655,7 +1656,7 @@ const ctx: AppCtx = {
       return;
     }
     party = null; // a friend game plays the lobby's mode
-    openFriendLobby(ctx, meta.playerDeck.slice(), opts);
+    openPiece(lobbyPiece, (m) => m.openFriendLobby(ctx, meta.playerDeck.slice(), opts));
   },
   scene,
   sound: audio,

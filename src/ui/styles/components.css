@@ -323,6 +323,68 @@
   flex: 1 1 0;
 }
 
+/* ── A screen still loading (src/ui/pieceWait.ts): taps held at once, the
+   card only after a moment, with the boot splash's moving bar. ── */
+.piece-wait {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+}
+.piece-wait__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  color: var(--on-surface);
+  box-shadow: inset 0 0 0 2px var(--surface-3), var(--elev-3);
+  opacity: 0;
+  transition: opacity var(--dur-med) ease;
+}
+.piece-wait.is-shown .piece-wait__card {
+  opacity: 1;
+}
+.piece-wait__bar {
+  position: relative;
+  width: 160px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-0);
+  box-shadow: inset 0 0 0 1px var(--surface-3);
+}
+.piece-wait__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: pieceWaitBar 1.1s ease-in-out infinite;
+}
+.piece-wait.is-still .piece-wait__bar::after {
+  width: 100%;
+  opacity: 0.6;
+  animation: none;
+}
+.piece-wait.is-still .piece-wait__card {
+  transition: none;
+}
+.piece-wait__text {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+@keyframes pieceWaitBar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 /* ── Progress bar ── */
 .ui-progress {
   position: relative;
