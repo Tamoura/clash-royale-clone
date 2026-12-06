@@ -136,8 +136,9 @@ export interface GateLook {
 }
 
 /**
- * A Gatekeeper: one person (or creature) per edition. Classic's come from
- * the Classic world; the Golden Age's are invented people with ordinary
+ * A Gatekeeper: one person (or creature) per edition. Classic's keep the
+ * Classic place their gate stands in (round 10: their titles follow round
+ * 9's new places); the Golden Age's are invented people with ordinary
  * work titles (no real or historical person, no ruler's or religious
  * title). Each pair is [Classic, Golden Age], shown with tr().
  */
@@ -159,19 +160,19 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   {
     id: "gk1",
     chapter: 0,
-    // Golden Age: Sami, a date-palm farmer.
+    // Classic: Hazel keeps the Pebble Lighthouse (part 1's gate). Golden Age: Sami, a date-palm farmer.
     name: ["Hazel", "سامي"],
-    title: ["the Meadow Warden", "مزارع النخيل"],
+    title: ["the Lighthouse Keeper", "مزارع النخيل"],
     role: ["Gatekeeper", "حارس البوابة"],
-    line: ["My garden troops never give up!", "حرّاس النخيل لا يتعبون أبدًا!"],
+    line: ["The sea is calm. My troops are not!", "حرّاس النخيل لا يتعبون أبدًا!"],
     look: { slot: "outfit", id: "olive" },
   },
   {
     id: "gk2",
     chapter: 1,
-    // Golden Age: Reem, a caravan leader.
+    // Classic: Flint grows the Lavender Fields (part 2's gate). Golden Age: Reem, a caravan leader.
     name: ["Flint", "ريم"],
-    title: ["the Fossil Finder", "قائدة القافلة"],
+    title: ["the Lavender Farmer", "قائدة القافلة"],
     role: ["Gatekeeper", "حارسة البوابة"],
     line: ["Fast riders, strong walls. Ready?", "القافلة سريعة ولا تتوقف. هل أنت مستعد؟"],
     look: { slot: "trim", id: "bronze" },
@@ -179,27 +180,27 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   {
     id: "gk3",
     chapter: 2,
-    // Golden Age: Jad, a coppersmith.
+    // Classic: Cobb builds the Treehouse Woods (part 3's gate). Golden Age: Jad, a coppersmith.
     name: ["Cobb", "جاد"],
-    title: ["the Forge Master", "النحّاس"],
+    title: ["the Treehouse Builder", "النحّاس"],
     role: ["Gatekeeper", "حارس البوابة"],
-    line: ["Hammer and fire! Let us begin.", "المطرقة جاهزة والنار مشتعلة. لنبدأ!"],
+    line: ["Hammer and nails! Let us begin.", "المطرقة جاهزة والنار مشتعلة. لنبدأ!"],
     look: { slot: "trim", id: "silver" },
   },
   {
     id: "gk4",
     chapter: 3,
-    // Golden Age: Yasmin, a master dyer.
+    // Classic: Wren mends the boats of Penguin Bay (part 4's gate). Golden Age: Yasmin, a master dyer.
     name: ["Wren", "ياسمين"],
-    title: ["the Tinker", "الصبّاغة"],
+    title: ["the Boat Mender", "الصبّاغة"],
     role: ["Gatekeeper", "حارسة البوابة"],
-    line: ["I build, I fly, I fix. Watch!", "ألواني كثيرة، وخططي أكثر!"],
+    line: ["I build, I sail, I fix. Watch!", "ألواني كثيرة، وخططي أكثر!"],
     look: { slot: "outfit", id: "violet" },
   },
   {
     id: "gk5",
     chapter: 4,
-    // Golden Age: Rami, a falconer.
+    // Classic: Juniper, a ranger of the snowy Sledge Hill (part 5's gate). Golden Age: Rami, a falconer.
     name: ["Juniper", "رامي"],
     title: ["the Ranger", "الصقّار"],
     role: ["Gatekeeper", "حارس البوابة"],
@@ -209,7 +210,7 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   {
     id: "gk6",
     chapter: 5,
-    // Golden Age: Dalia, a lantern maker.
+    // Classic: Lumen, an owl with a lantern at the Kite Festival (the last gate). Golden Age: Dalia, a lantern maker.
     name: ["Lumen", "داليا"],
     title: ["the Lantern Owl", "صانعة الفوانيس"],
     role: ["Gatekeeper", "حارسة البوابة"],
@@ -290,7 +291,7 @@ export const TRAIL: readonly TrailBattle[] = [
       puzzle: {
         goal: { aim: { kind: "tower", lane: "any" } },
         deck: ["giant", "archers", "musketeer", "knight", "fireball", "arrows", "mini-pekka", "valkyrie"],
-        hint: ["Giant at the left bridge. Musketeer right behind.", "فيل الحرب عند الجسر الأيسر. والإنكشاري خلفه."],
+        hint: ["Giant at the left bridge. Musketeer right behind.", "فيل الحرب عند الجسر الأيسر. وحامل البندقية خلفه."],
       },
       waves: [{ at: 14, cardId: "knight", x: L, y: 9 }],
       extras: [TOWERS, { kind: "cards", max: 5 }],

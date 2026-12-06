@@ -481,7 +481,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     tree: { kind: "pine", trunk: 0x4a3a2a, leafA: 0x2a5a48, leafB: 0x356a52 }, flowers: false,
     islamic: tiles({ plaster: "#878b94", town: { plaster: "#97a2af", sand: "196,206,220", wear: "140,150,170" }, medallion: "rgba(40,110,190,0.24)", diamond: "rgba(26,163,160,0.2)", lane: "108,116,132", laneWear: "84,92,108", dome: 0x2a6ab0, domeKing: 0x3a88c8, emblem: 0xd8c070 }),
   },
-  // Ghouta Orchards: a mauve rose court and orchard green.
+  // Pomegranate Orchards (بساتين الرمّان; the id stays): a mauve rose court and orchard green.
   ghouta: {
     ...I, id: "ghouta",
     grade: { saturation: 1.16, contrast: 1.09, tint: [1.02, 1.01, 0.99], vignette: 0.24 },

@@ -93,7 +93,9 @@ export type NewsPic =
   // Round 9 (both editions): the celebration on the field after a match.
   | "cheer"
   // Round 9 (both editions): Watch again on the Trail tab, Family turns.
-  | "watch" | "family";
+  | "watch" | "family"
+  // Round 10 (the Golden Age): two cards and an arena with names of our own.
+  | "names";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -252,6 +254,23 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       // S43 Watch again, S42 Family turns.
       { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
       { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
+    ],
+  },
+  {
+    // Round 10, art and names: what a child will see. The Golden Age's
+    // two cards and its orchard arena have names of our own (never a real
+    // corps, title or place at war); in both editions the Sparks picture is
+    // a little flame of mint light (it was a four-point spark: the game
+    // draws no star). Small tiles, so the other round 10 news fits beside them.
+    id: "2026-12-round-10",
+    items: [
+      {
+        pic: "names",
+        title: ["New names", "أسماء جديدة"],
+        line: ["Musket Bearer, Thunder Horseman, Pomegranate Orchards.", "حامل البندقية، فارس الرعد، بساتين الرمّان."],
+        edition: "golden",
+      },
+      { pic: "sparks", title: ["A new Sparks picture", "صورة جديدة للشرارات"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -479,6 +498,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "camp") {
     // The card's own new picture: the camp tent.
     box.appendChild(portrait("tombstone", 80));
+  } else if (pic === "names") {
+    // The two renamed cards, side by side, as their cards show them.
+    for (const id of ["musketeer", "mega-knight"] as CardId[]) box.appendChild(portrait(id, 30));
   } else if (pic === "courts") {
     // The first three Golden Age courts in their new colours, each with your team's circle.
     for (const id of COURT_PICS) {

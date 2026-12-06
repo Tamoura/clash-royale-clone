@@ -2,8 +2,8 @@
  * The Golden Age edition's cast: an overlay for every Classic humanoid the
  * edition shows (turban helmets, keffiyeh-style hoods, scimitars, sashes,
  * the edition palette of turquoise, gold, sand and cream) and the edition's
- * own humanoids from characters3d.ts's ISLAMIC_BUILDERS: the Janissary,
- * Duelist, War Drummer, Alchemist, Cataphract, Mamluk Amir, Militia,
+ * own humanoids from characters3d.ts's ISLAMIC_BUILDERS: the Musket Bearer,
+ * Duelist, War Drummer, Alchemist, Cataphract, Thunder Horseman, Militia,
  * Bombardier, Treasure Digger and Camel Raider, each mirroring what it
  * wears and carries today. Respectful: no religious symbols on units.
  *
@@ -297,7 +297,7 @@ export const GOLDEN: Record<string, Variant> = {
 
   // ------------------------------------------------ the edition's own humanoids
   musketeer: {
-    // JANISSARY: tall white bork hat, teal coat with gold trim, a long matchlock.
+    // MUSKET BEARER (حامل البندقية): a tall white felt hat, teal coat with gold trim, a long matchlock.
     file: "rogue",
     skin: 0xd9a06e,
     scale: 0.96,
@@ -397,7 +397,7 @@ export const GOLDEN: Record<string, Variant> = {
     back: ["steel nasal helm with a spike over a team wrap", "kontos lance", "steel-barded horse under a team saddle cloth"],
   },
   "mega-knight": {
-    // MAMLUK AMIR: ornate teal-and-gold plate, a fluted helmet, spiked mace fists.
+    // THUNDER HORSEMAN (فارس الرعد): ornate teal-and-gold plate, a fluted helmet, spiked mace fists.
     file: "knight",
     skin: 0x9a6440,
     scale: 1.18,

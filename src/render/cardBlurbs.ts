@@ -55,7 +55,7 @@ export const CARD_BLURBS: Partial<Record<CardId, CardBlurb>> = {
   },
   musketeer: {
     en: "Shoots from far away. Knocks flyers out of the sky!",
-    ar: "إنكشاري يرمي من بعيد ويُسقط الطائرين من السماء!",
+    ar: "حامل البندقية يرمي من بعيد ويُسقط الطائرين من السماء!",
     good: ["balloon", "baby-dragon"],
     watch: ["fireball", "mini-pekka"],
   },
@@ -181,7 +181,7 @@ export const CARD_BLURBS: Partial<Record<CardId, CardBlurb>> = {
   },
   "mega-knight": {
     en: "Leaps in with a huge SMASH that squashes groups!",
-    ar: "أمير المماليك يقفز بضربة هائلة تسحق المجموعات!",
+    ar: "فارس الرعد يقفز بضربة هائلة تسحق المجموعات!",
     good: ["skeleton-army", "witch"],
     watch: ["minions", "pekka"],
   },

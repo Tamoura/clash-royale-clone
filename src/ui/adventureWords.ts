@@ -24,7 +24,7 @@ export function partTitle(n: number): Pair {
   return [`Part ${fmtNum(n)}`, `الجزء ${fmtNum(n)}`];
 }
 
-/** The Gatekeeper's full name: "Hazel, the Meadow Warden" / «سامي، مزارع النخيل». */
+/** The Gatekeeper's full name: "Hazel, the Lighthouse Keeper" / «سامي، مزارع النخيل». */
 export function gatekeeperFull(g: Gatekeeper): Pair {
   return [`${g.name[0]}, ${g.title[0]}`, `${g.name[1]}، ${g.title[1]}`];
 }

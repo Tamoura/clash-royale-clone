@@ -420,7 +420,7 @@ describe("islamic reskins (ARABIC mode)", () => {
     }
   });
 
-  it("the musketeer is a janissary with a tall börk hat", () => {
+  it("the musketeer is a musket bearer with a tall felt hat", () => {
     const names = new Set<string>();
     buildTroop("musketeer").group.traverse((o) => names.add(o.name));
     expect(names.has("bork")).toBe(true);
@@ -462,10 +462,10 @@ describe("islamic reskins (ARABIC mode)", () => {
     expect(rig.height).toBeGreaterThan(2);
   });
 
-  it("the mega-knight is a mamluk amir with a fluted helm", () => {
+  it("the mega-knight is a thunder horseman with a fluted helm", () => {
     const names = new Set<string>();
     buildTroop("mega-knight").group.traverse((o) => names.add(o.name));
-    expect(names.has("mamluk-helm")).toBe(true);
+    expect(names.has("fluted-helm")).toBe(true);
   });
 
   it("the baby dragon is a roc hatchling with beak and feathered wings", () => {

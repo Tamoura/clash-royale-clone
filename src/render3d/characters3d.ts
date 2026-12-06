@@ -3829,10 +3829,10 @@ const BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
 };
 
 /**
- * Islamic musketeer → JANISSARY: tall white börk hat, teal coat with gold
- * trim, and a long matchlock — Ottoman elite gunner silhouette.
+ * Islamic musketeer → MUSKET BEARER (حامل البندقية): tall white felt hat, teal coat with gold
+ * trim, and a long matchlock: a gunner of our own.
  */
-function buildJanissary(): TroopRig {
+function buildMusketBearer(): TroopRig {
   const g = new THREE.Group();
   // Teal coat (deep blue read as the blue team); the sash is the team colour.
   const COAT = 0x2a7f7a, TRIM = THEME.goldLight, HAT = 0xf5f0e6;
@@ -3844,12 +3844,12 @@ function buildJanissary(): TroopRig {
   const head = sphere(0.3, SKIN, 0, 1.02, 0);
   addEyes(head, 0.3, 0.36, 0.1, "brave");
   g.add(head);
-  // Signature tall white börk with a dangling cloth sleeve.
+  // A tall white felt hat with a cloth hanging down the back.
   const bork = cyl(0.22, 0.28, 0.55, HAT, 0, 1.42, -0.02);
   bork.name = "bork";
   g.add(bork);
   g.add(teamPart(cyl(0.3, 0.3, 0.08, TRIM, 0, 1.16, 0))); // hat band
-  // Its side up on the börk too, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
+  // Its side up on the hat too, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
   g.add(teamPart(cyl(0.268, 0.274, 0.15, TRIM, 0, 1.3, -0.02)));
   const sleeve = box(0.12, 0.5, 0.08, HAT, 0.22, 1.55, -0.1);
   sleeve.name = "bork-sleeve";
@@ -4085,10 +4085,10 @@ function buildCataphract(): TroopRig {
 }
 
 /**
- * Islamic mega-knight → MAMLUK AMIR: ornate teal-and-gold plate, fluted
- * helmet with nasal, and spiked mace fists — elite commander on foot.
+ * Islamic mega-knight → THUNDER HORSEMAN (فارس الرعد): ornate teal-and-gold plate, fluted
+ * helmet with nasal, and spiked mace fists: a heavy fighter on foot.
  */
-function buildMamlukAmir(): TroopRig {
+function buildThunderHorseman(): TroopRig {
   const g = new THREE.Group();
   // Teal plate (deep blue read as the blue team); skirt and pauldrons carry it.
   const PLATE = 0x1d6f74, STEEL = 0x9aa6b5, GOLD = THEME.goldLight;
@@ -4106,7 +4106,7 @@ function buildMamlukAmir(): TroopRig {
   addEyes(head, 0.32, 0.3, 0.06, "angry");
   g.add(head);
   const helm = sphere(0.34, PLATE, 0, 1.3, -0.02);
-  helm.name = "mamluk-helm";
+  helm.name = "fluted-helm";
   helm.scale.y = 0.8;
   g.add(helm);
   g.add(box(0.08, 0.2, 0.08, STEEL, 0, 1.14, 0.28)); // nasal
@@ -4346,12 +4346,12 @@ const ISLAMIC_BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
   giant: buildWarElephant,
   "hog-rider": buildCamelRaider,
   balloon: buildFireKite,
-  musketeer: buildJanissary,
+  musketeer: buildMusketBearer,
   "mini-pekka": buildDuelist,
   witch: buildWarDrummer,
   wizard: buildAlchemist,
   pekka: buildCataphract,
-  "mega-knight": buildMamlukAmir,
+  "mega-knight": buildThunderHorseman,
   "baby-dragon": buildRocHatchling,
   gargoyles: buildWarFalcon,
   minions: buildWarFalcon,

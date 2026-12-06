@@ -5,9 +5,9 @@
  * The portraits are drawn here in the troop cards' portrait style: a
  * character from the chest up, a little turned, with a big friendly head,
  * flat toy colours with one shade, a dark ink outline, in front of their
- * own place. Each edition has its own six: Classic's come from the Classic
- * world (a meadow warden, a fossil finder, a forge master, a tinker, a
- * ranger, a lantern owl); the Golden Age's are invented people at their
+ * own place. Each edition has its own six: Classic's keep the place their
+ * gate stands in (a lighthouse keeper, a lavender farmer, a treehouse
+ * builder, a boat mender, a ranger, a lantern owl); the Golden Age's are invented people at their
  * work (a date-palm farmer, a caravan leader, a coppersmith, a master dyer,
  * a falconer, a lantern maker). Every Golden Age woman wears a full head
  * cover with her face open; everyone is dressed modestly. No writing, no
@@ -129,41 +129,66 @@ function svg(parts: string): string {
 
 // ---- Classic ------------------------------------------------------------------------------
 
-/** Hazel, the Meadow Warden: a green hooded cloak, a watering can. */
+/** Hazel, the Lighthouse Keeper: a green hooded cloak, a brass spyglass, the sea and the Pebble Lighthouse behind. */
 function hazel(): string {
   return svg(
-    backdrop("#bfe3f2", "#7cc46a") +
+    backdrop(
+      "#bfe3f2",
+      "#a9a296",
+      // The sea, and the striped lighthouse on the far left (its bands sit inside its width).
+      `<path fill="#5aa6d6" d="M1 64h98v12H1z"/>` +
+        `<rect fill="#f6f1e6" ${THIN} x="8" y="30" width="9" height="36"/>` +
+        `<rect fill="#c8323a" x="8.7" y="38" width="7.6" height="5"/><rect fill="#c8323a" x="8.7" y="50" width="7.6" height="5"/>` +
+        `<rect fill="#fff2b0" ${THIN} x="9.5" y="24" width="6" height="6"/>` +
+        `<path fill="#c8323a" ${THIN} d="M7.5 24h10l-5 -6z"/>`,
+    ) +
       body("#3f8a3c", "#285526", "#f2ead8") +
       hood("#4f9d4a", "#7a4a26") +
       head("light", 50, 46).replace(/<rect[^>]*\/>/, "") +
       face(SKIN.light, 50, 48) +
-      // The watering can, held low on the right.
-      `<path fill="#9fb4c4" ${W} d="M66 82h18v14H66z"/>` +
-      `<path fill="none" ${W} d="M84 86l10 -8"/>` +
-      `<path fill="none" ${THIN} d="M69 82q6 -8 12 0"/>`,
+      // The spyglass, held up on the right: a brass tube widening to its lens.
+      `<path fill="#d9a441" ${W} d="M66 90l16 -22 7 5 -16 22z"/>` +
+      `<path fill="#b8862a" ${W} d="M80 66l8 -3 5 4 -2 8z"/>` +
+      `<path fill="#9ad3e6" ${THIN} d="M88 63.5l4.2 3.4"/>`,
   );
 }
 
-/** Flint, the Fossil Finder: a wide-brimmed hat, a scarf, a spiral shell fossil. */
+/** Flint, the Lavender Farmer: a wide-brimmed hat, a scarf, a bunch of lavender, the lavender rows behind. */
 function flint(): string {
   return svg(
-    backdrop("#f6dcb0", "#c9a36b") +
+    backdrop(
+      "#f6dcb0",
+      "#8a6ac0",
+      // Rows of lavender running to the hills.
+      `<path fill="#a58ad8" d="M1 72q24 -8 50 -3t48 -2v4q-24 4 -48 2t-50 3z"/>`,
+    ) +
       body("#a0663a", "#6e4424", "#e8c766") +
       head("tan") +
       face(SKIN.tan) +
       `<ellipse fill="#c49a5a" ${W} cx="50" cy="28" rx="30" ry="6"/>` +
       `<path fill="#c49a5a" ${W} d="M34 28q0 -16 16 -16t16 16z"/>` +
       `<path fill="#7a4a26" d="M34 25h32v3H34z"/>` +
-      // The fossil: a round shell with a spiral, held up on the left.
-      `<circle fill="#e9dcc2" ${W} cx="24" cy="84" r="10"/>` +
-      `<path fill="none" ${THIN} d="M24 84q4 0 4 -4t-6 -4q-8 2 -6 10t12 6q8 -4 6 -12"/>`,
+      // A bunch of lavender held up on the left: green stems tied with a ribbon, purple heads.
+      `<path fill="none" stroke="#4f7a3a" stroke-width="2" stroke-linecap="round" d="M24 98l-5 -24M24 98l0 -26M24 98l5 -24"/>` +
+      `<ellipse fill="#9a6ad8" ${THIN} cx="18.6" cy="70" rx="2.6" ry="6"/>` +
+      `<ellipse fill="#8a5ac8" ${THIN} cx="24" cy="67" rx="2.6" ry="6.4"/>` +
+      `<ellipse fill="#9a6ad8" ${THIN} cx="29.4" cy="70" rx="2.6" ry="6"/>` +
+      `<path fill="#e0455a" ${THIN} d="M20.5 88h7l-1 3h-5z"/>`,
   );
 }
 
-/** Cobb, the Forge Master: a grey beard, a headband, a leather apron, a hammer. */
+/** Cobb, the Treehouse Builder: a grey beard, a headband, a leather apron, a hammer, a treehouse in the woods behind. */
 function cobb(): string {
   return svg(
-    backdrop("#ffd2a8", "#8a5a44") +
+    backdrop(
+      "#cfe8d0",
+      "#5f8f4a",
+      // A treehouse in the trees on the left: a trunk under a little house, round leaves above.
+      `<circle fill="#4f8a3c" cx="12" cy="20" r="11"/><circle fill="#5f9a46" cx="24" cy="16" r="9"/>` +
+        `<rect fill="#7a5230" x="13" y="40" width="6" height="34"/>` +
+        `<rect fill="#a8763e" ${THIN} x="5" y="30" width="20" height="11"/>` +
+        `<path fill="#9a4a2a" ${THIN} d="M3 30h24l-12 -8z"/>`,
+    ) +
       body("#5b6b7a", "#3a4652", "#f2ead8") +
       `<path fill="#7a4a26" ${W} d="M34 72h32v28H34z"/>` +
       head("light") +
@@ -176,10 +201,17 @@ function cobb(): string {
   );
 }
 
-/** Wren, the Tinker: a cap with goggles, a work coat, a big wrench. */
+/** Wren, the Boat Mender: a cap with goggles, a work coat, a big wrench, the bay and a little boat behind. */
 function wren(): string {
   return svg(
-    backdrop("#d7e6ff", "#9aa7b4") +
+    backdrop(
+      "#d7e6ff",
+      "#e8f0f6",
+      // The bay, and a little boat on it at the right, its sail up.
+      `<path fill="#5a9ad0" d="M1 62h98v14H1z"/>` +
+        `<path fill="#c8743a" ${THIN} d="M74 60h20l-3 6H77z"/>` +
+        `<path fill="#f6f1e6" ${THIN} d="M84 59V42l9 17z"/>`,
+    ) +
       body("#2f6f8f", "#1f4b61", "#e8c766") +
       head("deep") +
       `<path fill="#2b1a10" ${THIN} d="M31 46q-2 -10 4 -16l2 18z"/>` +
