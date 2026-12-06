@@ -8,7 +8,8 @@
  * results card comes up.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppCtx, MatchEndPayload } from "../app/ctx";
+import type { AppCtx } from "../app/ctx";
+import type { MatchEndPayload } from "../app/hooks";
 import { DEFAULT_DECK, type CardId } from "../game/cards";
 import { TUTORED_KEY } from "../game/tutorial";
 import { GAME_MODES } from "../match/modes";
