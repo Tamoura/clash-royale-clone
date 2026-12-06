@@ -9,8 +9,8 @@ Nothing here changes a battle: `git diff 81b23b6 -- src/game` and
 `-- server` stay empty, SIM_VERSION 3, PROTOCOL_VERSION 3, nothing under
 `src/net` changed. Nothing new leaves the tablet.
 
-Status: built, tested, checked in the browser in both editions. Not tried
-on a real tablet (see "Still open").
+Status: done. Built, tested, checked in the browser in both editions, all
+gates green. Not tried on a real tablet (see "Still open").
 
 ## What grown-ups see
 
@@ -269,5 +269,28 @@ error in any run):
 no-voice note, the coach with its speaker, card info, each in both
 editions.
 
-**Gates**: see the end of the track's report (tsc, the full test run, the
-builds, audit, the locked-battle diffs, the speed check).
+**The shipped build** (`npm run build:all`, served by the production relay
+on port 5612): no test hooks in the bundle; the corner's row (Classic with
+the stand-in voices, the Golden Age at 320 px with the biggest text and no
+voice: the note in Arabic, the sample hidden), What's new's speaker, and
+the guided battle with Auto in the Golden Age (the first lesson and a
+nudge read in the Arabic voice), no page error.
+
+**Gates** (in this track's worktree):
+
+- `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
+- `npx vitest run`: 339 files, 5,013 tests, all passing, exit 0, no
+  "Unhandled" (round 9: 335 files, 4,941). The guards are in that run:
+  tiny text, i18n lint, words per line, old names, ornaments, links out,
+  the online switch's source guard, the save-key registry scan (the new
+  key is registered), the brand test, the replay fixtures.
+- `npm run build:all`: passes.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3; nothing under `src/net` changed.
+- The speed check (`tools/perf-budget.mjs --matrix`, the same tool and
+  matrix as `npm run perf:budget`, with `--url` on this track's hook build
+  and port): all 26 runs within every gate, the same numbers as round 9
+  (nothing here draws in the arena). Classic 390x844@2: 97 / 254,592 empty,
+  173 / 637,612 fight; Golden Age 390x844@2: 94 / 252,468, 185 / 662,608.
+- Shipped size: the main script 1,581,393 bytes, the styles 307,149 (the
+  new code is about 41 KB of source before minifying).
