@@ -63,8 +63,8 @@ the last commit on `r9/integrate`; "Still open" lists what is left.
     "Four Banners" with the bot's name.
   - Adventure Trail battles: kept when nothing but the two sides' moves
     changes the battle: special decks, faster Sparks, other towers, the
-X
-    versions). Not kept: the trail's puzzles, battles with marching troops
+    King's power, Mirror Match and every Gatekeeper (20 of the 30 normal
+    versions, 24 gentler tries, 21 harder versions). Not kept: the trail's puzzles, battles with marching troops
     and battles with a weaker enemy King (those are changed outside the
     moves, so a replay would not play the same). Named by the trail
     battle, with the Gatekeeper's or the Adventure Bot's name.
