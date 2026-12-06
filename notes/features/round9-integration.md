@@ -444,6 +444,66 @@ older replays and engineering; show-me clips.
 - GA-11, GA-12, GA-13: on the Arabic reader's checklist below; no code
   change until the reader agrees.
 
+### How the fix pass was checked
+
+Gates, in the worktree after the last fix:
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run`: 335 files, 4,941 tests, all pass, exit 0, no
+  "Unhandled" (before the fix pass: 328 files, 4,815).
+- `npm run build:all`: passes; no `window.__cr` in the shipped bundle. dist
+  3,658,633 bytes (3,655,210 before the pass); main script 1,566,327.
+- `npm audit`: 0 vulnerabilities.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3; nothing under `src/net` changed since 094879b.
+- The speed check, `tools/perf-budget.mjs --matrix --moment win` pointed
+  with `--url` at a hook build on the production relay on port 5541 (the
+  npm script's own server uses port 3198, outside this run's range): all
+  26 runs within every gate (Golden Atlas look, the loom's: 92 calls /
+  259,046 triangles empty, 186 / 669,282 fight). Lowest level with
+  `--moment loss`: all 4 runs within every gate.
+- Graphics memory across arena looks (hook build, 390x844, all 11 looks 4
+  times): textures stay at 18 (Golden Age) and 17 (Classic) every cycle;
+  before the fix they grew by 22 a cycle.
+
+Browser checks (hook build on the production relay, port 5541; every
+screenshot looked at; no page or console error in any run):
+
+- Results, both editions, 390x844 with touch: a Gatekeeper win (the
+  Gatekeeper's card first, its look line and look chip in view without
+  scrolling; Watch again last; nothing below the buttons); the same with
+  the break reminder due (the reminder first, the Gatekeeper's card next);
+  a trophy battle draw (the Battle report row above the buttons, whole);
+  a Family turn (its card first, Play again "Family total" / «مجموع
+  العائلة», no Trail reward line). 320x640 with the biggest text: a Four
+  Banners win (its card and "Banner 1 planted!" in view), a missed puzzle
+  (the hint card first, its heading in view), a Family turn (Play again
+  fits). 1024x768: a Gatekeeper win.
+- Screens, both editions at 390x844 and 320x640 with the biggest text,
+  Classic at 1024x768: the Cards tab names «مدينة الفوانيس»; Adventure
+  with a ground-only deck shows the flyer tip on The Sky Show, Change deck
+  opens the deck screen and Back returns to the trail; locked Gatekeepers'
+  portraits are clean of the path's line; Challenges shows suns for
+  difficulty («الصعوبة: ١ من ٣»); the Trophy Trail's ready rewards show
+  suns; Four Banners' lane picture shows the fort with battlements and a
+  pennant; Family turns' Sit out («استرح») keeps the badge name whole; Watch
+  shows an older Last battle tape as Older version with no Watch, and the
+  Cannon clip's picture with the Giant. The Golden Play button at 320 px
+  with the biggest text wraps after the dot and keeps "+٣٥ ذهب" together.
+- The Atlas loom at 6x (player view): three indigo lozenges on the red
+  rug, no pale cross.
+- A show-me clip's opening banner holds its title and its tip (13.9 px at
+  320 px with the biggest text, 12.9 px at 390 px).
+- Shipped build (`npm run build:all`, production relay, port 5542), both
+  editions at 390x844: no test hooks; the Trail tab, Adventure and the
+  attack puzzles open with no error.
+- Friend games through one relay, both ways, between this build and a hook
+  build of 094879b (port 5543): both reached the battle, the clocks moved
+  together (169 and 167/165 ticks in 12 s), the sync checks agreed (5 and
+  5), nothing taped.
+
+Servers were stopped by their PIDs.
+
 ### For the family's Arabic reader (added in the fix pass)
 
 - «مدينة الفوانيس» (the top arena, was «مدينة الأهلّة»). Alternatives:
