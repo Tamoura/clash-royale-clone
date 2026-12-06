@@ -22,7 +22,7 @@
  */
 import { on } from "../app/hooks";
 import { existingSoundEngine } from "../audio/sound";
-import { playerCount, readRoster, type PlayerStore } from "../meta/players";
+import type { PlayerStore } from "../meta/players";
 import { segmented } from "./components";
 import { tr } from "./i18n";
 import { icon } from "./icons";
@@ -43,7 +43,7 @@ import {
   type ReadAloudMode,
   type UtteranceLike,
 } from "./readAloud";
-import { badgeName } from "./screens/players";
+import { PLAYER_NOW_WORDS, playerNowLine, playingNowBadge } from "./playerNow";
 import { registerGrownUpRows } from "./grownUpRows";
 import "./styles/readaloud.css";
 
@@ -65,7 +65,7 @@ export const READ_ALOUD_WORDS = {
     "Speaker buttons, and each lesson and coach tip is read as it shows.",
     "أزرار السماعة، وتُقرأ الدروس ونصائح المدرب حين تظهر.",
   ],
-  forPlayer: ["For the player playing now:", "للاعب الذي يلعب الآن:"],
+  forPlayer: PLAYER_NOW_WORDS,
   noVoice: [
     "This tablet has no English voice that works without the internet, so the speaker buttons stay hidden. You can add one in the tablet's own settings.",
     "لا يوجد على هذا الجهاز صوت عربي يعمل دون إنترنت، لذلك تبقى أزرار السماعة مخفية. يمكنكم إضافة صوت من إعدادات الجهاز.",
@@ -93,16 +93,8 @@ function pageStore(): PlayerStore | null {
   }
 }
 
-/** The badge of the player playing now, with two players or more (null with one). */
-export function activeBadge(store: PlayerStore | null = pageStore()): number | null {
-  try {
-    if (!store || playerCount(store) < 2) return null;
-    const r = readRoster(store);
-    return r?.players.find((p) => p.id === r.active)?.crest ?? null;
-  } catch {
-    return null;
-  }
-}
+/** The badge of the player playing now, with two players or more (null with one): ui/playerNow.ts, shared with the Helper's row. */
+export const activeBadge = playingNowBadge;
 
 /** The "Read aloud" group for the Grown-ups corner. */
 export function buildReadAloudGroup(store: PlayerStore | null = pageStore()): HTMLElement {
@@ -137,13 +129,9 @@ export function buildReadAloudGroup(store: PlayerStore | null = pageStore()): HT
   if (sample) head.appendChild(sample);
   row.appendChild(head);
 
-  const badge = activeBadge(store);
-  if (badge !== null) {
-    const who = document.createElement("p");
-    who.className = "v2-set-how ra-who";
-    who.textContent = `${w("forPlayer")} ${badgeName(badge)}`;
-    row.appendChild(who);
-  }
+  // Whose choice it is: the badge and its name, said as the Helper's row beside it says it (ui/playerNow.ts).
+  const who = playerNowLine(store, "ra-who");
+  if (who) row.appendChild(who);
 
   row.appendChild(
     segmented<ReadAloudMode>({

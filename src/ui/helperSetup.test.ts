@@ -85,7 +85,7 @@ describe("the Grown-ups corner's switch", () => {
     setup({ "cr-clone-players": ROSTER });
     const { helperCornerGroup } = await import("./helperSetup");
     const g = helperCornerGroup() as unknown as FakeElement;
-    expect(g.querySelector(".helper-corner__who")!.textContent).toBe("Player: Lion");
+    expect(g.querySelector(".helper-corner__who")!.textContent).toBe("For the player playing now: Lion");
   });
 
   it("goes into the corner through its row seam, after the corner's own groups", async () => {

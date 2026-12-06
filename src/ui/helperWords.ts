@@ -20,8 +20,9 @@ export const HELPER_WORDS = {
     "For the youngest, in games against the computer. The child can turn each off in Battle setup.",
     "للأصغر سنًّا، في المعارك ضد الكمبيوتر. ويستطيع الطفل إيقاف كلٍّ منهما في «إعداد المعركة».",
   ],
-  /** With more than one player on the tablet: whose switch it is (then the badge's name). */
-  forPlayer: ["Player:", "اللاعب:"],
+  // With more than one player on the tablet the row also says whose switch
+  // it is, in the words Read aloud's row uses beside it (ui/playerNow.ts,
+  // round 10 integration; it was "Player:" / «اللاعب:»).
 
   // ---- Battle setup (the child's own switches, shown only once allowed)
   /** The group's title in Battle setup. */

@@ -56,12 +56,14 @@ export const ON_TABLET: Words = [
 ];
 
 /**
- * The settings that help a child play (all in Settings). Classic always
- * shows 123, so only the Golden Age line names the Numbers choice.
+ * The settings that help a child play (all in Settings), then round 10's
+ * two per-player rows here in the corner: read-aloud (S53) and the Helper
+ * with Slower pace (S55), both off until a grown-up turns them on. Classic
+ * always shows 123, so only the Golden Age line names the Numbers choice.
  */
 export const ACCESS: Words = [
-  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request.",
-  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
+  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request. Here in the corner, for each player: read-aloud, and a Helper and slower pace in games against the computer.",
+  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام. وهنا في ركن الكبار، لكل لاعب: القراءة بصوت عالٍ، والمساعد والسرعة الأبطأ في المعارك ضد الكمبيوتر.",
 ];
 
 /** The card's lines in order (the contact line, when there is one, comes last). */

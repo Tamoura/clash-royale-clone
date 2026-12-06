@@ -1584,7 +1584,6 @@ installFoeHelp({
 // (ui/helperHud.ts); the switches in the Grown-ups corner (ui/helperWire.ts)
 // and Battle setup (ui/helperSetup.ts).
 const helperHud = new HelperHud(hudRoot);
-installHelperCorner();
 
 /**
  * At each solo battle's start (announceMatchStart): is the Helper on for
@@ -2004,6 +2003,9 @@ installAutoDifficulty(() => meta.profile.trophies);
 installBreakReminder();
 // Read-aloud (S53): off until a grown-up turns it on in the Grown-ups corner; only the tablet's own voices.
 installReadAloud();
+// The Helper and Slower pace's row in the Grown-ups corner (S55), right after
+// Read aloud's: the corner's two rows for the player playing now sit together.
+installHelperCorner();
 // A missed attack puzzle's hint on the results screen, after two tries (S39).
 registerPuzzleResults();
 // The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.

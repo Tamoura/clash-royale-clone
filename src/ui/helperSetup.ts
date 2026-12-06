@@ -12,13 +12,13 @@
  * The names stay neutral ("Helper", "Slower pace"), never "easy" or "baby".
  */
 import type { AppCtx } from "../app/ctx";
-import { readRoster, type PlayerStore } from "../meta/players";
+import type { PlayerStore } from "../meta/players";
 import { helperSettings, onHelperSettings, setHelperAllowed, setHelperSwitch, type HelperStore } from "../meta/helperSettings";
 import { tr } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { helperCrestArt } from "./helperArt";
 import { HELPER_WORDS as W } from "./helperWords";
-import { PLAYER_CRESTS, playerCrestArt } from "./playerCrests";
+import { playerNowLine } from "./playerNow";
 import "./styles/helper.css";
 
 const say = (w: readonly [string, string]): string => tr(w[0], w[1]);
@@ -74,17 +74,6 @@ function pageStore(): (HelperStore & PlayerStore) | null {
   }
 }
 
-/** The player playing now's badge, when the tablet has more than one player (else null). */
-function activeBadge(store: PlayerStore | null): number | null {
-  try {
-    const roster = store ? readRoster(store) : null;
-    if (!roster || roster.players.length < 2) return null;
-    return roster.players.find((p) => p.id === roster.active)?.crest ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** The Grown-ups corner's group: "Helper and slower pace", allowed for this player. */
 export function helperCornerGroup(deps: HelperUiDeps = {}): HTMLElement {
   const store = deps.store === undefined ? pageStore() : deps.store;
@@ -94,15 +83,10 @@ export function helperCornerGroup(deps: HelperUiDeps = {}): HTMLElement {
   const row = el("div", "v2-set-row helper-corner__row");
   const howId = "gu-how-helper";
   row.appendChild(rowHead(helperCrestArt("ui-icon helper-corner__crest"), say(W.allow), say(W.allowHow), howId));
-  const badge = activeBadge(players);
-  if (badge !== null) {
-    // Whose switch it is: the badge the child taps on "Who is playing?", and its name.
-    const who = el("span", "helper-corner__who");
-    who.insertAdjacentHTML("beforeend", playerCrestArt(badge));
-    const name = tr(...(PLAYER_CRESTS[badge] ?? PLAYER_CRESTS[0]).name);
-    who.appendChild(el("span", "", `${say(W.forPlayer)} ${name}`));
-    row.querySelector(".v2-set-words")?.appendChild(who);
-  }
+  // Whose switch it is: the badge the child taps on "Who is playing?", and
+  // its name, said as Read aloud's row beside it says it (ui/playerNow.ts).
+  const who = playerNowLine(players, "helper-corner__who");
+  if (who) row.querySelector(".v2-set-words")?.appendChild(who);
   row.appendChild(
     switchButton(say(W.allow), howId, () => helperSettings(store).allowed, (on) => setHelperAllowed(on, store), "allowed"),
   );
