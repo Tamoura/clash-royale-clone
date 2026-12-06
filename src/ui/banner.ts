@@ -283,6 +283,29 @@ export function showBanner(text: string, opts: BannerOpts | boolean = {}): void 
   schedule();
 }
 
+/** How often a banner waiting for the countdown looks again (ms). */
+export const AFTER_COUNTDOWN_POLL_MS = 200;
+
+/**
+ * Show a banner once the countdown is over, while `wanted()` still holds
+ * (it then waits its turn behind FIGHT!). A banner shown during the
+ * countdown is cut by the next beat and lost: round 10 found a show-me
+ * clip's title and tip on screen for under half a second, because the
+ * battle's first frame (and so the countdown) started late on a busy
+ * tablet. Once the page is gone, `wanted()` says no and nothing shows.
+ */
+export function showBannerAfterCountdown(text: string, wanted: () => boolean, opts: BannerOpts = {}): void {
+  const go = (): void => {
+    if (!wanted()) return;
+    if (phase === "countdown") {
+      window.setTimeout(go, AFTER_COUNTDOWN_POLL_MS);
+      return;
+    }
+    showBanner(text, opts);
+  };
+  go();
+}
+
 /** Forget queued banners (a new match is starting). */
 export function clearBanners(): void {
   queue.clear();
