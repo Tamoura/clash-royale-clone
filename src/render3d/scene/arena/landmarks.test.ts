@@ -2,7 +2,7 @@
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ARENA_HEIGHT, ARENA_WIDTH, BRIDGE_HALF_WIDTH, BRIDGE_XS, canDeployTroopAt, inRiver, towerSpots } from "../../../game/arena";
 import { ISLAMIC_LOOKS, LOOKS, lookForArena } from "../../arenaLooks";
 import { ARENAS } from "../../../meta/arenas";
@@ -15,11 +15,13 @@ import {
   SIGHT_SLOPE,
   LEAP_REACH,
   buildGoldenLandmark,
+  buildLandmark,
   landmarkHeightLimit,
   landmarkLeap,
   type BuiltLandmark,
 } from "./landmarks";
 import { CAM_HOME } from "../common";
+import { Sculpt } from "../views/towerCraft";
 
 /** S06: one landmark per Golden Age arena look, where every screen shows it and nothing hides. */
 
@@ -173,5 +175,117 @@ describe("landmark shapes (owner rules)", () => {
     for (const { id, what } of Object.values(GOLDEN_LANDMARKS)) {
       expect(`${id} ${what}`).not.toMatch(/mosque|minaret|shrine|tomb|dome|crescent|star|moon|temple|church|prayer|holy|sacred|tower|writing|letter|word/i);
     }
+  });
+});
+
+/** Every box a landmark adds, as its centre, its three edge directions and lengths, and its colour. */
+interface Piece {
+  c: THREE.Vector3;
+  axes: { dir: THREE.Vector3; len: number }[];
+  color: number;
+}
+
+/** A box's centre and its three edges (longest first), from its eight corners. */
+function boxShape(corners: THREE.Vector3[]): Omit<Piece, "color"> {
+  const c = corners.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / corners.length);
+  const p0 = corners[0];
+  const vecs = corners.slice(1).map((q) => q.clone().sub(p0)).sort((a, b) => a.length() - b.length());
+  // The edges from one corner are the three shortest that are square to each other (not a diagonal).
+  const edges: THREE.Vector3[] = [];
+  for (const v of vecs) if (edges.length < 3 && edges.every((e) => Math.abs(e.dot(v)) < 1e-6 * Math.max(1, e.length() * v.length()))) edges.push(v);
+  const axes = edges.map((e) => ({ dir: e.clone().normalize(), len: e.length() })).sort((a, b) => b.len - a.len);
+  return { c, axes };
+}
+
+function piecesOf(look: (typeof LOOKS)[keyof typeof LOOKS]): Piece[] {
+  const out: Piece[] = [];
+  const add = Sculpt.prototype.add;
+  const spy = vi.spyOn(Sculpt.prototype, "add").mockImplementation(function (this: Sculpt, geo, color, x = 0, y = 0, z = 0, ry = 0, shade = null) {
+    if (geo.type === "BoxGeometry") {
+      const g = geo.clone();
+      if (ry) g.rotateY(ry);
+      g.translate(x, y, z);
+      const pos = g.getAttribute("position");
+      const corners: THREE.Vector3[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+        if (!corners.some((q) => q.distanceTo(v) < 1e-6)) corners.push(v);
+      }
+      g.dispose();
+      out.push({ ...boxShape(corners), color });
+    }
+    return add.call(this, geo, color, x, y, z, ry, shade);
+  });
+  try {
+    const b = buildLandmark(look, glow);
+    b?.solid.geometry.dispose();
+    b?.glow?.geometry.dispose();
+  } finally {
+    spy.mockRestore();
+  }
+  return out;
+}
+
+/** Two thin bars that cross at right angles and stick out past each other on every side: a "+" (a cross). */
+function crossings(pieces: Piece[]): string[] {
+  const bars = pieces.filter((p) => p.axes[0].len >= 4 * p.axes[1].len);
+  const found: string[] = [];
+  for (let i = 0; i < bars.length; i++) {
+    for (let j = i + 1; j < bars.length; j++) {
+      const [a, b] = [bars[i], bars[j]];
+      const [u, w] = [a.axes[0].dir, b.axes[0].dir];
+      if (Math.abs(u.dot(w)) > 0.1) continue;
+      // Closest approach of the two centre lines.
+      const d = b.c.clone().sub(a.c);
+      const n = u.clone().cross(w);
+      if (n.lengthSq() < 1e-9) continue;
+      const ta = d.clone().cross(w).dot(n) / n.lengthSq();
+      const tb = d.clone().cross(u).dot(n) / n.lengthSq();
+      const gap = a.c.clone().addScaledVector(u, ta).distanceTo(b.c.clone().addScaledVector(w, tb));
+      const [la, lb] = [a.axes[0].len / 2, b.axes[0].len / 2];
+      const [ka, kb] = [a.axes[1].len, b.axes[1].len];
+      if (gap > (ka + kb) / 2 + 0.01) continue;
+      // Each sticks out past the other's edge on both sides.
+      const out = (l: number, t: number, other: number): boolean => l - Math.abs(t) - other / 2 > Math.max(other, 0.02);
+      if (out(la, ta, kb) && out(lb, tb, ka)) found.push(`bars at ${a.c.toArray().map((v) => v.toFixed(2))} and ${b.c.toArray().map((v) => v.toFixed(2))}`);
+    }
+  }
+  return found;
+}
+
+describe("no landmark draws a cross (owner rules)", () => {
+  it("the guard sees a plus made of two bars, and not a T or a corner", () => {
+    const box = (w: number, h: number, d: number, x: number, y: number, rz = 0): Piece => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (rz) g.rotateZ(rz);
+      g.translate(x, y, 0);
+      const pos = g.getAttribute("position");
+      const corners: THREE.Vector3[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+        if (!corners.some((q) => q.distanceTo(v) < 1e-6)) corners.push(v);
+      }
+      return { ...boxShape(corners), color: 0 };
+    };
+    expect(crossings([box(1, 0.04, 0.03, 0, 0), box(0.04, 1, 0.03, 0, 0)])).toHaveLength(1);
+    expect(crossings([box(1, 0.04, 0.03, 0, 0), box(0.04, 1, 0.03, 0, 0.1, 0)])).toHaveLength(1);
+    expect(crossings([box(1, 0.04, 0.03, 0, 0, Math.PI / 4), box(1, 0.04, 0.03, 0, 0, -Math.PI / 4)])).toHaveLength(1);
+    // A T (the upright stops at the bar) and an L are not crosses.
+    expect(crossings([box(1, 0.04, 0.03, 0, 0), box(0.04, 0.5, 0.03, 0, 0.27)])).toEqual([]);
+    expect(crossings([box(1, 0.04, 0.03, 0, 0), box(0.04, 0.5, 0.03, 0.48, 0.25)])).toEqual([]);
+  });
+
+  for (const look of Object.values(LOOKS)) {
+    it(`${look.id}: no two thin bars cross at right angles`, () => {
+      const pieces = piecesOf(look);
+      expect(crossings(pieces)).toEqual([]);
+    });
+  }
+
+  it("the Atlas loom's rug: its lozenges are all indigo (a pale one read as a white plus on red)", () => {
+    const pieces = piecesOf(ISLAMIC_LOOKS.atlas);
+    const diamonds = pieces.filter((p) => Math.abs(p.axes[0].len - p.axes[1].len) < 1e-6 && Math.abs(Math.abs(p.axes[0].dir.x) - Math.SQRT1_2) < 0.01);
+    expect(diamonds.length).toBeGreaterThanOrEqual(3);
+    for (const d of diamonds) expect(d.color.toString(16), d.c.toArray().join(",")).toBe("2b3f8c");
   });
 });

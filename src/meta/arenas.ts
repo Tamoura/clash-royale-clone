@@ -105,7 +105,9 @@ export const ARENAS: ArenaDef[] = [
   {
     id: "legendary-peak",
     name: "Kite Festival",
-    ar: "مدينة الأهلّة",
+    // The city of lanterns, as its lantern-makers' stalls show (it was named
+    // for crescents: the game draws and names none).
+    ar: "مدينة الفوانيس",
     trophies: 3000,
     unlocks: ["comet"],
   },

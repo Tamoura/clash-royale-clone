@@ -347,12 +347,13 @@ function loom(k: Kit): void {
   block(s, 1.2, 0.03, 0.09, snow, 0, TOP + 0.62, 0);
   block(s, 1.2, 0.05, 0.08, wood, 0, TOP + 0.08, 0);
   // The rug on the loom: madder red, cream bands, a row of indigo lozenges.
+  // All three indigo: a pale one in the middle read as a white plus on red.
   block(s, 1.0, 0.4, 0.02, 0xa8322a, 0, TOP + 0.13, 0.01);
   for (const y of [0.18, 0.47]) block(s, 1.0, 0.035, 0.026, 0xe8dcc0, 0, TOP + y, 0.012);
   for (let i = 0; i < 3; i++) {
     const g = new THREE.BoxGeometry(0.11, 0.11, 0.024);
     g.rotateZ(Math.PI / 4);
-    s.add(g, i === 1 ? 0xe8dcc0 : 0x2b3f8c, (i - 1) * 0.3, TOP + 0.33, 0.014, 0, lit);
+    s.add(g, 0x2b3f8c, (i - 1) * 0.3, TOP + 0.33, 0.014, 0, lit);
   }
   // Warp threads above the rug.
   for (let i = 0; i < 6; i++) block(s, 0.008, 0.1, 0.008, 0xe8dcc0, -0.42 + i * 0.17, TOP + 0.47, 0.01);

@@ -214,7 +214,8 @@ function juniper(): string {
 /** Lumen, the Lantern Owl: a round owl with ear tufts and big ringed eyes, holding a lantern. */
 function lumen(): string {
   return svg(
-    backdrop("#3b3f7a", "#5a4a7a", `<circle fill="#fff4c2" opacity="0.9" cx="20" cy="22" r="2"/><circle fill="#fff4c2" opacity="0.7" cx="80" cy="16" r="1.6"/>`) +
+    // A night sky with nothing in it: a pale dot there reads as a star.
+    backdrop("#3b3f7a", "#5a4a7a") +
       // The body, an egg of soft feathers with a lighter front.
       `<path fill="#a8774a" ${W} d="M22 100q-4 -40 10 -58q18 -16 36 0q14 18 10 58z"/>` +
       `<path fill="#e6c99a" ${THIN} d="M36 100q-2 -30 14 -34q16 4 14 34z"/>` +
@@ -346,7 +347,8 @@ function rami(): string {
 /** Dalia, a lantern maker: a rose head cover, a lantern with a brass ball top glowing in her hands. */
 function dalia(): string {
   return svg(
-    backdrop("#3b3f7a", "#6a4a7a", `<circle fill="#fff4c2" opacity="0.7" cx="82" cy="18" r="1.6"/>`) +
+    // A night sky with nothing in it: a pale dot there reads as a star.
+    backdrop("#3b3f7a", "#6a4a7a") +
       body("#2f6f6a", "#1f4b48", "#e8c766") +
       headCover("#b04a6a", "#e8c766", "deep") +
       face(SKIN.deep, 50, 46) +

@@ -67,7 +67,7 @@ function starsRow(ctx: AppCtx, n: 1 | 2 | 3): HTMLElement {
   row.setAttribute("role", "img");
   row.setAttribute(
     "aria-label",
-    ctx.tr(`Difficulty: ${n} of 3 stars`, `الصعوبة: ${fmtNum(n)} من ${fmtNum(3)} نجوم`),
+    ctx.tr(`Difficulty: ${n} of 3`, `الصعوبة: ${fmtNum(n)} من ${fmtNum(3)}`),
   );
   for (let i = 1; i <= 3; i++) row.insertAdjacentHTML("beforeend", icon("star", i <= n ? "is-on" : "is-off"));
   return row;

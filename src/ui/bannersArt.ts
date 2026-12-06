@@ -181,9 +181,13 @@ export function lanePicture(o: LanePictureOpts): string {
   ] as const) {
     parts.push(plant(g, x, y, s));
   }
-  // Our King's tower at the start of the path.
+  // Our King's tower at the start of the path. The Golden Age's is a fort,
+  // as in battle: a battlemented top and a small team pennant (a single
+  // dome on a white cube read as a shrine).
   const roof = g
-    ? `<path fill="${TEAM}" stroke="${INK}" stroke-width="1.4" d="M26 82q0 -18 16 -24q16 6 16 24z"/><circle fill="${GOLD}" stroke="${INK}" stroke-width="1" cx="42" cy="56" r="3"/>`
+    ? `<path fill="${INK}" d="M41.2 73V51h1.6v22z"/>` +
+      `<path fill="${TEAM}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" d="M42.8 51.5h12l-3 4 3 4h-12z"/>` +
+      `<path class="fb-battlements" fill="#d8ccb4" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" d="M26 82V72h5v4h4v-4h5v4h4v-4h5v4h4v-4h5v10z"/>`
     : `<path fill="${TEAM}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" d="M25 82l17 -28 17 28z"/><circle fill="${GOLD}" stroke="${INK}" stroke-width="1" cx="42" cy="53" r="3"/>`;
   parts.push(
     `<rect fill="#c9c0b0" stroke="${INK}" stroke-width="1.4" x="28" y="82" width="28" height="40" rx="2"/>` +
