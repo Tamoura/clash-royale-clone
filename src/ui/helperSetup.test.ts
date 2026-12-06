@@ -253,3 +253,39 @@ describe("in battle: the crest and the helper hand", () => {
     expect(t.querySelector(".helper-hand")).toBeNull();
   });
 });
+
+/**
+ * Round 10 integration: on a phone the Helper's sign keeps clear of your
+ * King's health number. Measured in the browser at 390 x 844 (both
+ * editions): the sign starts 8 px from the edge; the Helper part is 80 px
+ * ("Helper") or 91 px («المساعد») wide; Slower pace is 67 px with its word,
+ * 34 px with its turtle alone; the parts are 6 px apart; the King's number
+ * box is 64 px (Classic) or 52 px (Golden Age) wide, centred.
+ */
+describe("the sign on a phone keeps clear of the King's health number", () => {
+  // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+  const css = (require("node:fs").readFileSync(new URL("./styles/helper.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("under 430 px Slower pace shows its turtle only; under 360 px both show their pictures only", () => {
+    expect(css).toMatch(/@media \(max-width: 429px\) \{\s*\.helper-pill__pace \.helper-pill__word \{\s*display: none;/);
+    expect(css).toMatch(/@media \(max-width: 359px\) \{\s*\.helper-pill__word \{\s*display: none;/);
+  });
+
+  it("so its right end stays left of the King's number at every phone width", () => {
+    const LEFT = 8;
+    const GAP = 6;
+    const HELPER = { classic: 80, golden: 91 };
+    const KING_HALF = { classic: 32, golden: 26 };
+    const TURTLE = 34;
+    const PACE_WORD = 67;
+    const PICTURE = 30;
+    for (const ed of ["classic", "golden"] as const) {
+      for (let w = 320; w <= 599; w++) {
+        const helper = w < 360 ? PICTURE : HELPER[ed];
+        const pace = w < 430 ? (w < 360 ? PICTURE : TURTLE) : PACE_WORD;
+        const right = LEFT + helper + GAP + pace;
+        expect(right, `${ed} at ${w} px`).toBeLessThan(w / 2 - KING_HALF[ed] - 4);
+      }
+    }
+  });
+});

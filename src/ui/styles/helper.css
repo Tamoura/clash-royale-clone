@@ -67,6 +67,18 @@
     padding-inline: 2px;
   }
 }
+/* A phone under 430 px: Slower pace shows its turtle only (the Helper keeps
+   its word), so the pill ends left of the King's health number. With both
+   words it reached 172-175 px on a 390 px phone, where the King's number
+   starts at 163-169 (round 10 integration). */
+@media (max-width: 429px) {
+  .helper-pill__pace .helper-pill__word {
+    display: none;
+  }
+  .helper-pill__pace {
+    padding-inline: 2px;
+  }
+}
 @media (max-width: 429px) {
   :root:not([data-text-scale="normal"]) .helper-pill__word {
     display: none;
