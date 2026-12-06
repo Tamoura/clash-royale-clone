@@ -107,7 +107,7 @@ export const PUZZLES: readonly Puzzle[] = [
       { at: 20.5, cardId: "musketeer", x: L, y: 8.5 },
     ],
     clock: false,
-    hint: ["Giant, then Musketeer behind. Fireball the shooters by the tower.", "فيل الحرب، ثم الإنكشاري خلفه. قذيفة النفط على الرماة قرب البرج."],
+    hint: ["Giant, then Musketeer behind. Fireball the shooters by the tower.", "فيل الحرب، ثم حامل البندقية خلفه. قذيفة النفط على الرماة قرب البرج."],
     goldReward: 40,
   },
   {
@@ -152,7 +152,7 @@ export const PUZZLES: readonly Puzzle[] = [
     waves: [{ at: 14, cardId: "minions", x: L, y: 8 }],
     enemyKingHp: 1400,
     clock: false,
-    hint: ["Giant and Musketeer on the left. Zap the Imps.", "فيل الحرب والإنكشاري يسارًا. مسحوق الوميض على سرب الصقور."],
+    hint: ["Giant and Musketeer on the left. Zap the Imps.", "فيل الحرب وحامل البندقية يسارًا. مسحوق الوميض على سرب الصقور."],
     goldReward: 50,
   },
   {

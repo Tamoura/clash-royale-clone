@@ -5,12 +5,14 @@
  * They replace the tablet's own emoji, which looked different on every
  * device.
  *
- * Hands, things and signs only: a wave, a thumbs up, a sparkle burst (wow),
+ * Hands, things and signs only: a wave, a thumbs up, a party popper (wow),
  * a heart and a raised banner (cheer) in battle; a crown, clapping hands, a
  * kite, a rosette, a sun and a handshake on the Crown Pass. Never a face (no
  * laughing, crying or angry face, no king's or troop's face), no writing,
- * no crescent and no star (the sparkles are four-pointed twinkles, the sun
- * has round rays standing apart from it, the rosette ten round petals).
+ * no crescent, no star of any number of points (wow was a burst of
+ * four-point sparkles: it is a party popper of round confetti now; the sun
+ * has round rays standing apart from it, the rosette ten round petals) and
+ * no cross (the kite has no crossed spars).
  *
  * One drawing, two painters: each picture is a list of layers of simple
  * shapes (SVG path data, circles, ellipses) on a 48 x 48 box. emoteSvg()
@@ -163,12 +165,6 @@ const fill = (d: string, f: string): Piece => ({ d, fill: f });
 const line = (d: string, color: string, w: number): Piece => ({ d, line: color, w });
 const circle = (x: number, y: number, r: number, f: string): Piece => ({ c: [x, y, r], fill: f });
 
-/** A four-pointed twinkle centred at (x, y): points `r` out, sides drawn in to `w`. */
-function twinkle(x: number, y: number, r: number, w: number): string {
-  const p = (dx: number, dy: number): string => `${r2(x + dx)} ${r2(y + dy)}`;
-  return `M${p(0, -r)}Q${p(w, -w)} ${p(r, 0)}Q${p(w, w)} ${p(0, r)}Q${p(-w, w)} ${p(-r, 0)}Q${p(-w, -w)} ${p(0, -r)}Z`;
-}
-
 /** A straight line from the angle `deg` (0 = up, clockwise) at radius r0 to r1 about (x, y). */
 function ray(x: number, y: number, deg: number, r0: number, r1: number): string {
   const a = (deg * Math.PI) / 180;
@@ -232,15 +228,16 @@ function layers(art: EmoteArt, t: Tints): Layer[] {
       ];
     }
     case "wow": {
-      // A sparkle burst: one big twinkle, two small ones, dots and burst marks.
-      const marks = [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].map((a) => ray(24, 25, a, 16.5, 20.5)).join("");
+      // A party popper going off: a striped cone, curly streamers, round
+      // confetti and three burst marks off its mouth (no star, no sparkle).
+      const marks = [10, 45, 80].map((a) => ray(22.5, 26, a, 17, 21.5)).join("");
       return [
         { p: [line(marks, INK, 2.2)], ink: 0 },
-        { p: [fill(twinkle(24, 25, 15.5, 3.4), t.spark[0])], ink: 2.4 },
-        { p: [fill(twinkle(20.3, 20.6, 3.6, 0.8), WHITE)], ink: 0 },
-        { p: [fill(twinkle(39.5, 8.5, 6.2, 1.4), t.spark[1])], ink: 1.8 },
-        { p: [fill(twinkle(8.5, 40, 5.4, 1.2), t.spark[2])], ink: 1.8 },
-        { p: [circle(40.5, 39, 2.3, t.spark[1]), circle(8.5, 9.5, 2, t.spark[2])], ink: 1.6 },
+        { p: [line("M23.5 20.5c-1.2-4.6 4.2-5.2 2.4-9.6M28 25.2c4.2-1.8 6.4 2.8 10.6.6", t.spark[1], 2.4)], ink: 1.3 },
+        { p: [fill("M5.5 42.5 15.6 17.4 30.6 32.4z", t.spark[0])], ink: 2.4 },
+        { p: [fill("M9.4 32.8 12.3 25.7 22.3 35.7 15.2 38.6z", t.spark[2])], ink: 1.2 },
+        { p: [line("M13.6 22.8l1.6-3.8", WHITE, 1.8)], ink: 0 },
+        { p: [circle(33, 13.5, 2.9, t.spark[2]), circle(41, 21, 2.5, t.spark[0]), circle(21.5, 7.5, 2.2, t.spark[1]), circle(40.5, 8.5, 1.9, t.spark[1]), circle(36.5, 33.5, 2, t.spark[2])], ink: 1.6 },
       ];
     }
     case "heart":
@@ -297,7 +294,8 @@ function layers(art: EmoteArt, t: Tints): Layer[] {
       ];
     }
     case "kite": {
-      // A diamond kite in two colours on its cross spars, its tail with two bows.
+      // A diamond kite in one colour with a lozenge of the other inside it (no
+      // crossed spars: they would draw a cross), its tail with two bows.
       const [a, b] = t.kite;
       const bow = (x: number, y: number, c: string): Piece[] => [
         fill(`M${x - 3.6} ${y - 2.4}L${x} ${y}L${x - 3.6} ${y + 2.4}z`, c),
@@ -307,16 +305,8 @@ function layers(art: EmoteArt, t: Tints): Layer[] {
         { p: [line("M24 33c4.6 3.2-4.2 6.2.4 9.4 2.6 1.8 1.6 3.4-.6 4.6", INK, 1.8)], ink: 0 },
         { p: bow(25.2, 36.6, t.bows[0]), ink: 1.3 },
         { p: bow(23.6, 43, t.bows[1]), ink: 1.3 },
-        {
-          p: [
-            fill("M24 2.5L24 15.5L9 15.5z", a),
-            fill("M24 2.5L39 15.5L24 15.5z", b),
-            fill("M9 15.5L24 15.5L24 34z", b),
-            fill("M24 15.5L39 15.5L24 34z", a),
-          ],
-          ink: 2.3,
-        },
-        { p: [line("M24 3.5V33M10.2 15.5h27.6", INK, 1.6)], ink: 0 },
+        { p: [fill("M24 2.5L39 15.5L24 34L9 15.5z", a)], ink: 2.3 },
+        { p: [fill("M24 8.6L32.4 15.8L24 26.4L15.6 15.8z", b)], ink: 1.4 },
       ];
     }
     case "rosette": {

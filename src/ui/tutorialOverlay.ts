@@ -820,7 +820,7 @@ const STEP_TEXT: Readonly<Record<string, [string, string]>> = {
   // first lesson teaches tap the card, then tap the tile; dragging still
   // works and the next lesson says so (STEP_HINT).
   deploy: ["Tap the Knight, then tap the glowing tile!", "اضغط على الفارس، ثم على المربع المضيء!"],
-  defend: ["Something big is coming! Put the Musketeer here.", "شيء ضخم قادم! ضع الإنكشاري هنا."],
+  defend: ["Something big is coming! Put the Musketeer here.", "شيء ضخم قادم! ضع حامل البندقية هنا."],
   elixir: ["These are your sparks. Every card costs some.", "هذه شراراتك. كل بطاقة تكلّف بعضها."],
   spell: ["Throw your Fireball on the bunch of enemies!", "ألقِ قذيفة نفط على الأعداء المتجمّعين!"],
   push: ["Send the Giant over the bridge to attack!", "أرسل فيل الحرب عبر الجسر لتهاجم!"],
@@ -853,7 +853,7 @@ export function stepGesture(step: Pick<TutorialStep, "id">): "tap" | "drag" {
 /** Free-play lines between lessons (the sim's idleText), as the screen shows them. */
 const IDLE_TEXT: Readonly<Record<string, [string, string]>> = {
   defend: ["Your Knight marches on. Watch the other bridge!", "فارسك يتقدّم. راقب الجسر الآخر!"],
-  spell: ["Your tower and Musketeer fight the Giant. Get ready…", "برجك والإنكشاري يتعاونان على فيل الحرب. استعد…"],
+  spell: ["Your tower and Musketeer fight the Giant. Get ready…", "برجك وحامل البندقية يتعاونان على فيل الحرب. استعد…"],
   push: ["Your Giant heads for their tower. Send more troops!", "فيل الحرب يتجه نحو برجهم. ادعمه بمزيد من الجنود!"],
 };
 

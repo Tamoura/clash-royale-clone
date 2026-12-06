@@ -96,3 +96,14 @@ describe("the record", () => {
     expect(rec).toEqual({ day: "2026-12-03", ed: "normal", names: { knight: "Knight" } });
   });
 });
+
+describe("names retired by the owner's rule (round 10)", () => {
+  it("a card whose old name named a real corps or title is not listed as renamed: the sheet would show the old name", async () => {
+    const { comebackNews } = await import("./comeback");
+    const rec = { day: "2026-11-01", ed: "arabic" as const, names: { musketeer: "إنكشاري", "mega-knight": "أمير المماليك", knight: "فارس قديم" } };
+    const now: [string, string][] = [["musketeer", "حامل البندقية"], ["mega-knight", "فارس الرعد"], ["knight", "فارس"]];
+    const news = comebackNews(rec, now, "arabic");
+    expect(news.renamed.map((r) => r.id)).toEqual(["knight"]);
+  });
+});
+

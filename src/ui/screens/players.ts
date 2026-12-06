@@ -301,12 +301,17 @@ export interface WhoOpts extends PlayersDeps {
 /** The screen id "Who is playing?" gives the screen hook when it is the first screen. */
 export const WHO_SCREEN = "who";
 
-function svgPlus(): string {
+/**
+ * The New player tile's picture: an empty dashed seat with a little gold
+ * figure in it (it was a big plus sign, which draws a cross: the owner's
+ * rule is that no cross is drawn anywhere).
+ */
+export function svgNewPlayer(): string {
   return (
     `<svg class="wp-plus" viewBox="0 0 64 64" aria-hidden="true" focusable="false">` +
     `<circle fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" cx="32" cy="32" r="28"/>` +
-    `<path fill="none" stroke="#1a1030" stroke-width="9" stroke-linecap="round" d="M32 19V45M19 32H45"/>` +
-    `<path fill="none" stroke="#ffd23f" stroke-width="5" stroke-linecap="round" d="M32 19V45M19 32H45"/>` +
+    `<path fill="#ffd23f" stroke="#1a1030" stroke-width="2.6" stroke-linejoin="round" d="M17.5 47.5c0-8.6 6.5-13.5 14.5-13.5s14.5 4.9 14.5 13.5z"/>` +
+    `<circle fill="#ffd23f" stroke="#1a1030" stroke-width="2.6" cx="32" cy="23.5" r="8"/>` +
     `</svg>`
   );
 }
@@ -439,7 +444,7 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
       const add = document.createElement("button");
       add.type = "button";
       add.className = "wp-player wp-add";
-      add.append(art(svgPlus()), el("span", "wp-name", w("newPlayer")));
+      add.append(art(svgNewPlayer()), el("span", "wp-name", w("newPlayer")));
       add.addEventListener("click", () => showAdd(true));
       grid.appendChild(add);
     }

@@ -100,7 +100,7 @@ describe("the hint after two tries", () => {
     expect(one.ui.puzzleClock(new one.runMod.PuzzleRun(one.byId("atk-three-cards"))).start.hint).toBeNull();
     const two = await setup("arabic", { "cr-clone-puzzles": JSON.stringify({ solved: [], misses: { "atk-three-cards": 2 } }) });
     expect(two.ui.puzzleClock(new two.runMod.PuzzleRun(two.byId("atk-three-cards"))).start.hint).toBe(
-      "فيل الحرب، ثم الإنكشاري خلفه. قذيفة النفط على الرماة قرب البرج.",
+      "فيل الحرب، ثم حامل البندقية خلفه. قذيفة النفط على الرماة قرب البرج.",
     );
   });
 

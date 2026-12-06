@@ -257,7 +257,7 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   const anim = view.anim;
   view.root.visible = true;
   view.hpGroup.visible = false;
-  if (view.stunStars) view.stunStars.visible = false;
+  if (view.stunSwirls) view.stunSwirls.visible = false;
   if (view.deployRing) view.deployRing.visible = false;
   if (anim?.ice) for (const m of anim.ice) m.visible = false;
   view.root.traverse((o) => {
@@ -732,18 +732,18 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     view.glowing = false;
   }
 
-  // Seeing stars while stunned (an iced unit is past seeing anything).
+  // Dizzy swirls while stunned (an iced unit is past seeing anything).
   if (stunned && !frozen) {
-    if (!view.stunStars) {
-      view.stunStars = makeStunSprite();
+    if (!view.stunSwirls) {
+      view.stunSwirls = makeStunSprite();
       const lift = view.rig ? (view.rig.hover ?? 0) + view.rig.height : view.kit ? view.kit.height : 1.4;
-      view.stunStars.position.y = lift + 0.35;
-      view.root.add(view.stunStars);
+      view.stunSwirls.position.y = lift + 0.35;
+      view.root.add(view.stunSwirls);
     }
-    view.stunStars.visible = true;
-    view.stunStars.material.rotation = state.time * 4;
-  } else if (view.stunStars) {
-    view.stunStars.visible = false;
+    view.stunSwirls.visible = true;
+    view.stunSwirls.material.rotation = state.time * 4;
+  } else if (view.stunSwirls) {
+    view.stunSwirls.visible = false;
   }
 
   setHpFill(view, e.hp / e.maxHp, hpBarWidth(view, e));

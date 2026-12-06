@@ -3,13 +3,21 @@
  * (original art, no image files):
  *
  * - the particle atlas: 512x512, an 8x8 grid of 64px cells (soft disc,
- *   cartoon smoke, flame, sparkle, shockwave ring, streak, snowflake, plus,
- *   ember, petal, bolt segment, chip, swirl, flare, confetti, bone);
+ *   cartoon smoke, flame, round glint, shockwave ring, streak, snowflake,
+ *   heart, ember, petal, bolt segment, chip, swirl, flare, confetti, bone,
+ *   inked spark bead...);
  * - the decal atlas: 1024x512, a 4x2 grid of 256px ground marks (scorch,
- *   frost, crack, heal glyph, crater, ring, falling shadow, rune circle).
+ *   frost, crack, heal glyph, crater, ring, falling shadow, rage circle).
  *
  * Shapes are painted white/grey on transparent so instance colours tint
  * them; cartoon smoke keeps a darker rim so puffs read as volumes.
+ *
+ * Owner rule, both editions: no star of any number of points (four-point
+ * sparkles too), no crescent and no cross. Glints, sparks and the flare are
+ * round, healing floats up as hearts (a plus sign is a cross), and the
+ * Golden Age's heal and rage marks carry rings of round petals and a chain
+ * of interlaced rings where an eight-point star stood. ornaments.test.ts
+ * reads every path painted here.
  */
 import * as THREE from "three";
 import { makeRng } from "../../particles";
@@ -25,11 +33,13 @@ export const CELL = {
   SMOKE_B: 2,
   SMOKE_C: 3,
   FLAME: 4,
-  STAR: 5,
+  /** A round glint: a soft glow, a bright core and a thin ring of light. */
+  GLINT: 5,
   RING: 6,
   STREAK: 7,
   SNOW: 8,
-  PLUS: 9,
+  /** A heart (healing floats up as hearts). */
+  HEART: 9,
   EMBER: 10,
   PETAL: 11,
   BOLT: 12,
@@ -38,8 +48,8 @@ export const CELL = {
   FLARE: 15,
   CONFETTI: 16,
   BONE: 17,
-  /** A chunky five-point cartoon star with an ink rim (hit sparks). */
-  STAR5: 18,
+  /** A chunky round spark bead with an ink rim and a shaded side (hit sparks). */
+  SPARK: 18,
   /** A toon flame painted in its own three tones (tint white): red rim, orange body, yellow core. */
   FLAME3: 19,
   /** A soft round puff with an ink rim (smoke ribbons, small trails). */
@@ -320,24 +330,35 @@ function paintFlame(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
-function starPath(ctx: Ctx, cx: number, cy: number, points: number, outer: number, inner: number, rot = 0): void {
+/** A heart, its point down, centred near (cx, cy), `w` across (one path). */
+function heartPath(ctx: Ctx, cx: number, cy: number, w: number): void {
+  const h = w * 0.92;
+  const top = cy - h * 0.38;
   ctx.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = rot + (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
-    const x = cx + Math.cos(a) * r;
-    const y = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
+  ctx.moveTo(cx, cy + h * 0.5);
+  ctx.bezierCurveTo(cx - w * 0.18, cy + h * 0.32, cx - w * 0.5, cy + h * 0.1, cx - w * 0.5, cy - h * 0.12);
+  ctx.bezierCurveTo(cx - w * 0.5, top - h * 0.16, cx - w * 0.06, top - h * 0.2, cx, top + h * 0.06);
+  ctx.bezierCurveTo(cx + w * 0.06, top - h * 0.2, cx + w * 0.5, top - h * 0.16, cx + w * 0.5, cy - h * 0.12);
+  ctx.bezierCurveTo(cx + w * 0.5, cy + h * 0.1, cx + w * 0.18, cy + h * 0.32, cx, cy + h * 0.5);
   ctx.closePath();
 }
 
-function paintStar(ctx: Ctx, cx: number, cy: number, s: number): void {
-  softGlow(ctx, cx, cy, s * 0.36, 0.5);
-  starPath(ctx, cx, cy, 4, s * 0.47, s * 0.07);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
+/** A ring of light (a stroked circle). */
+function ringOf(ctx: Ctx, cx: number, cy: number, r: number, width: number, style: string): void {
+  ctx.save();
+  ctx.strokeStyle = style;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A round glint: a soft glow, a bright round core and a thin ring of light (no points). */
+function paintGlint(ctx: Ctx, cx: number, cy: number, s: number): void {
+  softGlow(ctx, cx, cy, s * 0.42, 0.55);
+  ringOf(ctx, cx, cy, s * 0.27, s * 0.05, "rgba(255,255,255,0.8)");
+  disc(ctx, cx, cy, s * 0.14, "#ffffff");
 }
 
 function paintRing(ctx: Ctx, cx: number, cy: number, s: number): void {
@@ -415,31 +436,15 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
   ctx.closePath();
 }
 
-/** Both arms of a plus in ONE path (roundRect starts a new path, which dropped the vertical arm). */
-function plusPath(ctx: Ctx, cx: number, cy: number, arm: number, thick: number): void {
-  const r = thick * 0.3;
-  ctx.beginPath();
-  for (const [x, y, w, h] of [
-    [cx - thick / 2, cy - arm, thick, arm * 2],
-    [cx - arm, cy - thick / 2, arm * 2, thick],
-  ] as const) {
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-}
-
-function paintPlus(ctx: Ctx, cx: number, cy: number, s: number): void {
+/** A heart with a grey rim on a soft glow (healing; tinted green). */
+function paintHeartCell(ctx: Ctx, cx: number, cy: number, s: number): void {
   softGlow(ctx, cx, cy, s * 0.46, 0.4);
   ctx.save();
   ctx.fillStyle = "#a8a8a8"; // rim
-  plusPath(ctx, cx, cy, s * 0.34, s * 0.25);
+  heartPath(ctx, cx, cy + s * 0.02, s * 0.74);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
-  plusPath(ctx, cx, cy, s * 0.29, s * 0.16);
+  heartPath(ctx, cx, cy + s * 0.01, s * 0.56);
   ctx.fill();
   ctx.restore();
 }
@@ -525,21 +530,14 @@ function paintChip(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
-/** A chunky five-point star: ink rim, white body, a shaded lower-right half. */
-function paintStar5(ctx: Ctx, cx: number, cy: number, s: number): void {
-  ctx.save();
-  ctx.lineJoin = "round";
-  starPath(ctx, cx, cy + s * 0.03, 5, s * 0.4, s * 0.19);
-  ctx.lineWidth = s * 0.09;
-  ctx.strokeStyle = `rgb(${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)})`;
-  ctx.stroke();
-  ctx.fillStyle = "rgb(214,214,214)";
-  ctx.fill();
-  ctx.clip();
-  starPath(ctx, cx - s * 0.04, cy - s * 0.01, 5, s * 0.36, s * 0.16);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.restore();
+/** A chunky round spark bead: ink rim, white body, a shaded lower-right side and a glint. */
+function paintSpark(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const ink = Math.round(CELL_INK * 255);
+  const r = s * 0.3;
+  disc(ctx, cx, cy, r + s * 0.07, `rgb(${ink},${ink},${ink})`);
+  disc(ctx, cx, cy, r, "rgb(214,214,214)");
+  disc(ctx, cx - r * 0.14, cy - r * 0.16, r * 0.82, "#ffffff");
+  disc(ctx, cx - r * 0.38, cy - r * 0.4, r * 0.24, "rgb(250,250,250)");
 }
 
 function paintSwirl(ctx: Ctx, cx: number, cy: number, s: number): void {
@@ -560,19 +558,18 @@ function paintSwirl(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
+/** A muzzle flash: a hot soft disc inside a bright ring (round: a burst of rays reads as a star). */
 function paintFlare(ctx: Ctx, cx: number, cy: number, s: number): void {
   paintSoft(ctx, cx, cy, s);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(a);
-    ctx.scale(1, 0.06);
-    disc(ctx, 0, 0, s * 0.48, radial(ctx, 0, 0, s * 0.48, [[0, "rgba(255,255,255,0.8)"], [1, "rgba(255,255,255,0)"]]));
-    ctx.restore();
-  }
+  disc(ctx, cx, cy, s * 0.46, radial(ctx, cx, cy, s * 0.46, [
+    [0, "rgba(255,255,255,0)"],
+    [0.55, "rgba(255,255,255,0.1)"],
+    [0.75, "rgba(255,255,255,0.65)"],
+    [0.86, "rgba(255,255,255,0.2)"],
+    [1, "rgba(255,255,255,0)"],
+  ]));
   ctx.restore();
 }
 
@@ -623,11 +620,11 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.SMOKE_B, (cx, cy) => paintSmoke(ctx, cx, cy, s, 23));
   cell(CELL.SMOKE_C, (cx, cy) => paintSmoke(ctx, cx, cy, s, 37));
   cell(CELL.FLAME, (cx, cy) => paintFlame(ctx, cx, cy, s));
-  cell(CELL.STAR, (cx, cy) => paintStar(ctx, cx, cy, s));
+  cell(CELL.GLINT, (cx, cy) => paintGlint(ctx, cx, cy, s));
   cell(CELL.RING, (cx, cy) => paintRing(ctx, cx, cy, s));
   cell(CELL.STREAK, (cx, cy) => paintStreak(ctx, cx, cy, s));
   cell(CELL.SNOW, (cx, cy) => paintSnow(ctx, cx, cy, s));
-  cell(CELL.PLUS, (cx, cy) => paintPlus(ctx, cx, cy, s));
+  cell(CELL.HEART, (cx, cy) => paintHeartCell(ctx, cx, cy, s));
   cell(CELL.EMBER, (cx, cy) => paintEmber(ctx, cx, cy, s));
   cell(CELL.PETAL, (cx, cy) => paintPetal(ctx, cx, cy, s));
   const [bx, by] = at(CELL.BOLT);
@@ -637,7 +634,7 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.FLARE, (cx, cy) => paintFlare(ctx, cx, cy, s));
   cell(CELL.CONFETTI, (cx, cy) => paintConfetti(ctx, cx, cy, s));
   cell(CELL.BONE, (cx, cy) => paintBone(ctx, cx, cy, s));
-  cell(CELL.STAR5, (cx, cy) => paintStar5(ctx, cx, cy, s));
+  cell(CELL.SPARK, (cx, cy) => paintSpark(ctx, cx, cy, s));
   cell(CELL.FLAME3, (cx, cy) => paintFlame3(ctx, cx, cy, s));
   cell(CELL.PUFF, (cx, cy) => paintPuff(ctx, cx, cy, s));
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
@@ -755,15 +752,18 @@ function paintHeal(ctx: Ctx, cx: number, cy: number, s: number, arabic: boolean)
     disc(ctx, cx + Math.cos(a) * s * 0.385, cy + Math.sin(a) * s * 0.385, 4, "rgba(255,255,255,0.95)");
   }
   if (arabic) {
-    // An eight-point star rosette for the Islamic edition.
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    starPath(ctx, cx, cy, 8, s * 0.3, s * 0.2);
-    ctx.fill();
+    // The Golden Age: a ring of ten round petals round the heart (it was an eight-point star).
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      disc(ctx, cx + Math.cos(a) * s * 0.235, cy + Math.sin(a) * s * 0.235, s * 0.06, "rgba(255,255,255,0.35)");
+    }
+    disc(ctx, cx, cy, s * 0.17, "rgba(255,255,255,0.22)");
   } else {
     softGlow(ctx, cx, cy, s * 0.3, 0.3);
   }
+  // A heart in the middle (healing; a plus sign is a cross).
   ctx.fillStyle = "rgba(255,255,255,0.95)";
-  plusPath(ctx, cx, cy, s * 0.17, s * 0.11);
+  heartPath(ctx, cx, cy + s * 0.01, s * 0.27);
   ctx.fill();
   ctx.restore();
 }
@@ -836,9 +836,15 @@ function paintRune(ctx: Ctx, cx: number, cy: number, s: number, arabic: boolean)
   ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2);
   ctx.stroke();
   if (arabic) {
-    ctx.lineWidth = 3;
-    starPath(ctx, cx, cy, 8, s * 0.34, s * 0.25, Math.PI / 8);
-    ctx.stroke();
+    // The Golden Age: a chain of twelve interlaced rings round the circle
+    // (it was an eight-point star): round links, no point anywhere.
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * s * 0.27, cy + Math.sin(a) * s * 0.27, s * 0.08, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   } else {
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;

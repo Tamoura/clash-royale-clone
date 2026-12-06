@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { toon } from "../../characters3d";
 import { LOOK } from "../common";
-import { EMBLEM_CONTRAST, ROSETTE_FOLD, makeRosetteEmblem, rosetteShapes } from "./build";
+import { EMBLEM_CONTRAST, MEDALLION_BEADS, makeRosetteEmblem, rosetteShapes } from "./build";
 
 /** The crescent this replaced: 97 outline points, one mesh of 95 triangles, 1.55 across its disc. */
 const CRESCENT_TRIANGLES = 95;
@@ -16,7 +16,17 @@ const meshes = (g: THREE.Object3D): THREE.Mesh[] => {
   return out;
 };
 
-describe("Golden Age floor emblem: a ten-fold rosette, not a crescent", () => {
+/** An outline's corners, without the closing repeat of the first. */
+const corners = (pts: THREE.Vector2[]): THREE.Vector2[] => (pts.length > 1 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-9 ? pts.slice(0, -1) : pts);
+
+/** How far each corner of an outline lies from the outline's own centre. */
+const radii = (all: THREE.Vector2[]): number[] => {
+  const pts = corners(all);
+  const c = pts.reduce((a, p) => a.add(p), new THREE.Vector2()).divideScalar(pts.length);
+  return pts.map((p) => p.distanceTo(c));
+};
+
+describe("Golden Age floor emblem: a round medallion, not a crescent and not a star", () => {
   it("is one flat mesh with one material, so it still merges into the static batch", () => {
     const m = meshes(makeRosetteEmblem(8.5));
     expect(m).toHaveLength(1);
@@ -26,10 +36,10 @@ describe("Golden Age floor emblem: a ten-fold rosette, not a crescent", () => {
     expect(m[0].position.toArray()).toEqual([0, 0.03, 8.5]);
   });
 
-  it("costs no more triangles than the crescent did, at the same size", () => {
+  it("costs about what the crescent did (a few triangles more), at the same size", () => {
     const geo = meshes(makeRosetteEmblem(0))[0].geometry;
     const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-    expect(tris).toBeLessThanOrEqual(CRESCENT_TRIANGLES);
+    expect(tris).toBeLessThanOrEqual(CRESCENT_TRIANGLES + 30);
     geo.computeBoundingSphere();
     expect(geo.boundingSphere!.radius).toBeCloseTo(CRESCENT_RADIUS, 2);
   });
@@ -41,18 +51,30 @@ describe("Golden Age floor emblem: a ten-fold rosette, not a crescent", () => {
     expect(mat.color.getHex()).toBe(toon(want.getHex()).color.getHex());
   });
 
-  it("has ten points (never 5, 6, 8 or 9), ten petals and a rim, with plaster at its heart", () => {
-    expect(ROSETTE_FOLD).toBe(10);
-    const [star, ...rest] = rosetteShapes();
-    expect(star.getPoints().length).toBeGreaterThanOrEqual(20);
-    expect(star.holes).toHaveLength(1);
-    const petals = rest.filter((s) => s.holes.length === 0);
-    expect(petals).toHaveLength(10);
-    const rims = rest.filter((s) => s.holes.length === 1);
-    expect(rims).toHaveLength(1);
-    // One star point aims down the board's long axis (at a King), so both
-    // players see the same motif.
-    const tip = star.getPoints().reduce((a, b) => (b.length() > a.length() ? b : a));
-    expect(Math.abs(tip.x)).toBeLessThan(1e-6);
+  it("is made only of round pieces: a heart, an inner ring, ten beads and a rim, with no point anywhere", () => {
+    const shapes = rosetteShapes();
+    const rings = shapes.filter((s) => s.holes.length === 1);
+    const discs = shapes.filter((s) => s.holes.length === 0);
+    expect(rings).toHaveLength(2);
+    expect(discs).toHaveLength(1 + MEDALLION_BEADS);
+    // Every outline and every hole keeps one distance from its centre all the
+    // way round (a star's corners step in and out: this one's never do).
+    for (const s of shapes) {
+      for (const outline of [s.getPoints(), ...s.holes.map((h) => h.getPoints())]) {
+        const r = radii(outline);
+        expect(Math.min(...r) / Math.max(...r)).toBeGreaterThan(0.98);
+      }
+    }
+    // The ten beads stand evenly round one ring, one on the board's long axis
+    // (at a King), so both players see the same medallion.
+    const centres = discs.map((d) => {
+      const p = corners(d.getPoints());
+      return p.reduce((a, q) => a.add(q), new THREE.Vector2()).divideScalar(p.length);
+    });
+    const beads = centres.filter((c) => c.length() > 0.1);
+    expect(beads).toHaveLength(MEDALLION_BEADS);
+    const far = beads.map((c) => c.length());
+    expect(Math.max(...far) - Math.min(...far)).toBeLessThan(1e-6);
+    expect(beads.some((c) => Math.abs(c.x) < 1e-6 && c.y > 0)).toBe(true);
   });
 });

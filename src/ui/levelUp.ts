@@ -1,6 +1,8 @@
 /**
  * A real level-up moment (round 4, S35): when a card is upgraded in its
- * card info sheet, the card hops and a ring of stars bursts around it, the
+ * card info sheet, the card hops and a ring of round gold beads bursts
+ * around it (owner rule: no star of any number of points; it was a ring of
+ * five-point stars), the
  * new level and the numbers that grew swell for a moment in green, and the
  * upgrade's own rising chime plays (SoundEngine.levelUp; rewards keep the
  * coin chime). With reduced motion there is no hop, burst or swell: a still
@@ -20,11 +22,11 @@ import "./styles/levelUp.css";
 
 /** The moment is over by this many ms (the card says under about 1.2 s). */
 export const LEVEL_UP_MS = 1100;
-/** How many stars burst around the card. */
-export const STAR_COUNT = 10;
+/** How many gold beads burst around the card. */
+export const BEAD_COUNT = 10;
 
-/** One star of the ring: where it ends up from the card's centre (px), its delay (ms) and size (px). */
-export interface Star {
+/** One bead of the ring: where it ends up from the card's centre (px), its delay (ms) and size (px). */
+export interface Bead {
   x: number;
   y: number;
   delay: number;
@@ -32,12 +34,12 @@ export interface Star {
 }
 
 /**
- * The ring of stars, evenly round the card with a little fixed variety,
+ * The ring of beads, evenly round the card with a little fixed variety,
  * ending just outside it (the card is 104 px square). Each flies out from
  * about halfway there.
  */
-export function starRing(count = STAR_COUNT): Star[] {
-  const out: Star[] = [];
+export function beadRing(count = BEAD_COUNT): Bead[] {
+  const out: Bead[] = [];
   for (let i = 0; i < count; i++) {
     const a = ((Math.PI * 2) / count) * i + (i % 2 ? 0.1 : -0.1);
     const r = 78 + ((i * 7) % 3) * 8;
@@ -115,14 +117,14 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
   layer.setAttribute("aria-hidden", "true");
   if (!o.calm) {
     art?.classList.add("is-levelup");
-    for (const s of starRing()) {
-      const star = document.createElement("i");
-      star.className = "v2-lvl-star";
-      star.style.setProperty("--x", `${s.x}px`);
-      star.style.setProperty("--y", `${s.y}px`);
-      star.style.setProperty("--s", `${s.size}px`);
-      star.style.setProperty("--delay", `${s.delay}ms`);
-      layer.appendChild(star);
+    for (const s of beadRing()) {
+      const bead = document.createElement("i");
+      bead.className = "v2-lvl-bead";
+      bead.style.setProperty("--x", `${s.x}px`);
+      bead.style.setProperty("--y", `${s.y}px`);
+      bead.style.setProperty("--s", `${s.size}px`);
+      bead.style.setProperty("--delay", `${s.delay}ms`);
+      layer.appendChild(bead);
     }
   }
   // The stamp is always there; CSS shows it only with reduced motion (the
@@ -140,7 +142,7 @@ export function playLevelUp(root: HTMLElement, o: LevelUpOpts): LevelUpMoment {
   // top, often scrolled out of sight: bring the card into view at once, so
   // the moment is seen (and the next Upgrade button moves from under the finger).
   if (typeof head?.scrollIntoView === "function") head.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
-  // The stars and the stamp sit on the sheet's panel, over the card, so the
+  // The beads and the stamp sit on the sheet's panel, over the card, so the
   // scrolling body never cuts the burst off at its edges. Without a laid-out
   // panel they sit in the card's row instead.
   const panel = root.closest<HTMLElement>(".ui-sheet__panel");

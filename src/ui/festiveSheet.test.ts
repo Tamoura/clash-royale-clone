@@ -28,12 +28,14 @@ function memStorage(init: Record<string, string> = {}): Storage & { data: Record
 }
 
 const TODAY = "2027-02-10";
+/** Stands for the newest update's id; boot() puts the real one in once What's new is loaded. */
+const NEWEST = "(newest)";
 /** A Golden Age child who played before, with What's new already seen (the newest update). */
 const GOLDEN = {
   "cr-clone-arena-theme": "arabic",
   "cr-clone-tutorial": "done",
   "cr-clone-tutored": "1",
-  "cr-clone-news-seen": "2026-12-round-9",
+  "cr-clone-news-seen": NEWEST,
   "cr-clone-last-played": JSON.stringify({ day: TODAY, ed: "arabic", names: {} }),
 };
 const RAMADAN: Festive = { day: "ramadan", id: "ramadan-1448" };
@@ -52,6 +54,7 @@ async function boot(init: Record<string, string>, today: () => Festive | null, a
   vi.stubGlobal("removeEventListener", () => {});
   vi.stubGlobal("location", { search: "", hash: "", href: "http://localhost/", pathname: "/", hostname: "localhost", host: "localhost", protocol: "http:", origin: "http://localhost" });
   const wn = await import("./whatsNew");
+  if (store.getItem(wn.NEWS_SEEN_KEY) === NEWEST) store.setItem(wn.NEWS_SEEN_KEY, wn.NEWS[wn.NEWS.length - 1].id);
   const fs = await import("./festiveSheet");
   const keep = await import("../meta/keepsakes");
   const slots = await import("../app/slots");

@@ -49,7 +49,7 @@ export function teachStepText(stepId: string, card: CardId | null = LESSON_CARD[
     }
     case "defend": {
       const c = card ?? "musketeer";
-      return [`Something big is coming! Help them place the ${en(c)} here.`, `شيء ضخم قادم! ساعد مَن معك على وضع بطاقة ${ar(c)} هنا.`];
+      return [`Something big is coming! Help them place the ${en(c)} here.`, `شيء ضخم قادم! ساعد مَن معك ليضع بطاقة ${ar(c)} هنا.`];
     }
     case "elixir":
       return ["Tell them: every card costs some sparks.", "قل لمن معك: كل بطاقة تكلّف بعض الشرارات."];

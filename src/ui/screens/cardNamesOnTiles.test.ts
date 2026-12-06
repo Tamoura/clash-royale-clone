@@ -29,7 +29,7 @@ describe("name ribbons", () => {
     expect(nameFitChars("Steel Guard")).toBe(5);
     expect(nameFitChars("Little Steel Guard")).toBe(11);
     expect(nameFitChars("Lightning Wizard")).toBe(9);
-    expect(nameFitChars("أمير المماليك")).toBe(8);
+    expect(nameFitChars("حامل البندقية")).toBe(8);
     expect(nameFitChars("  ")).toBe(1);
   });
 

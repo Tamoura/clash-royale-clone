@@ -1,7 +1,7 @@
 /**
  * A real level-up moment (round 4, S35): upgrading a card in its card info
  * sheet plays the upgrade's own rising chime (not the coin chime), the card
- * hops in a ring of stars, the new level and the numbers that grew swell in
+ * hops in a ring of gold beads, the new level and the numbers that grew swell in
  * green, and with reduced motion a still "Level 2!" stamp shows instead.
  * The moment is over in under 1.2 s, a tap ends it (and only ends it), and
  * no card goes past today's top level.
@@ -13,7 +13,7 @@ import { GAME_MODES } from "../match/modes";
 import { MAX_CARD_LEVEL } from "../meta/economy";
 import { cardStatsAtLevel } from "../render/cardinfo";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
-import { LEVEL_UP_MS, STAR_COUNT, grownStats, starRing } from "./levelUp";
+import { LEVEL_UP_MS, BEAD_COUNT, grownStats, beadRing } from "./levelUp";
 // Vitest blanks stylesheet imports (even ?raw), so the CSS is read from disk.
 // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
 import { readFileSync } from "node:fs";
@@ -105,11 +105,11 @@ afterEach(() => {
 });
 
 describe("the level-up moment's parts", () => {
-  it("a ring of stars all the way round, a short burst", () => {
-    const ring = starRing();
-    expect(ring).toHaveLength(STAR_COUNT);
+  it("a ring of gold beads all the way round, a short burst", () => {
+    const ring = beadRing();
+    expect(ring).toHaveLength(BEAD_COUNT);
     const angles = ring.map((s) => ((Math.atan2(s.y, s.x) * 180) / Math.PI + 360) % 360).sort((a, b) => a - b);
-    for (let i = 1; i < angles.length; i++) expect(angles[i] - angles[i - 1]).toBeLessThanOrEqual(360 / STAR_COUNT + 20);
+    for (let i = 1; i < angles.length; i++) expect(angles[i] - angles[i - 1]).toBeLessThanOrEqual(360 / BEAD_COUNT + 20);
     for (const s of ring) {
       expect(s.delay).toBeLessThan(200);
       // Each ends outside the 104 px card.
@@ -158,7 +158,7 @@ describe("the moment fits its sheet", () => {
 });
 
 describe("upgrading a card", () => {
-  it("plays the rising chime, not the coin chime, and the card hops in a ring of stars", async () => {
+  it("plays the rising chime, not the coin chime, and the card hops in a ring of gold beads", async () => {
     const { openCardInfo } = await boot("off");
     const { ctx, sound } = ctxFor("knight", 1, 100, 10);
     openCardInfo(ctx, "knight");
@@ -174,7 +174,7 @@ describe("upgrading a card", () => {
     expect(scrolled).toEqual(["v2-ci-head"]);
     const s = sheet();
     expect(s.querySelector(".v2-ci-art.is-levelup")).not.toBeNull();
-    expect(s.querySelectorAll(".v2-lvl-star")).toHaveLength(STAR_COUNT);
+    expect(s.querySelectorAll(".v2-lvl-bead")).toHaveLength(BEAD_COUNT);
     expect(s.querySelector(".v2-ci-level.is-grow")).not.toBeNull();
     expect(s.querySelector('.v2-ci-stat[data-stat="hp"] .v2-ci-stat__num.is-grow')).not.toBeNull();
     expect(s.querySelector('.v2-ci-stat[data-stat="damage"] .v2-ci-stat__num.is-grow')).not.toBeNull();
@@ -204,7 +204,7 @@ describe("upgrading a card", () => {
       expect(layer).not.toBeNull();
       expect(layer.parentNode?.classList.contains("ui-sheet__panel")).toBe(true);
       expect([layer.style.left, layer.style.top, layer.style.width, layer.style.height]).toEqual(["40px", "30px", "104px", "104px"]);
-      expect(layer.querySelectorAll(".v2-lvl-star")).toHaveLength(STAR_COUNT);
+      expect(layer.querySelectorAll(".v2-lvl-bead")).toHaveLength(BEAD_COUNT);
       vi.advanceTimersByTime(LEVEL_UP_MS);
       expect(doc.querySelector(".v2-lvl-layer")).toBeNull();
     } finally {
@@ -249,7 +249,7 @@ describe("upgrading a card", () => {
     }
   });
 
-  it("with reduced motion: no hop or stars, a still 'Level 2!' stamp and the same chime", async () => {
+  it("with reduced motion: no hop or beads, a still 'Level 2!' stamp and the same chime", async () => {
     const { openCardInfo } = await boot("on");
     const { ctx, sound } = ctxFor("knight", 1, 100, 10);
     openCardInfo(ctx, "knight");
@@ -257,7 +257,7 @@ describe("upgrading a card", () => {
     expect(sound.levelUp).toHaveBeenCalledTimes(1);
     const s = sheet();
     expect(s.querySelector(".is-levelup")).toBeNull();
-    expect(s.querySelectorAll(".v2-lvl-star")).toHaveLength(0);
+    expect(s.querySelectorAll(".v2-lvl-bead")).toHaveLength(0);
     const stamp = s.querySelector(".v2-lvl-stamp.is-on")!;
     expect(stamp.textContent).toBe("Level 2!");
     // Still there just before the end (a class and a timer, not an animation)...

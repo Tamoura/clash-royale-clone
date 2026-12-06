@@ -61,7 +61,8 @@ function kiteArt(x: number, y: number, s: number): string {
   const h = 12 * s;
   const kite =
     `<path fill="${ROSE}" ${INK} stroke-width="${r2(1.1 * s)}" d="M${r2(x)} ${r2(y)}L${r2(x + w / 2)} ${r2(y + h * 0.4)}L${r2(x)} ${r2(y + h)}L${r2(x - w / 2)} ${r2(y + h * 0.4)}Z"/>` +
-    `<path fill="none" stroke="#1a1030" stroke-width="${r2(0.8 * s)}" d="M${r2(x)} ${r2(y)}L${r2(x)} ${r2(y + h)}M${r2(x - w / 2)} ${r2(y + h * 0.4)}L${r2(x + w / 2)} ${r2(y + h * 0.4)}"/>`;
+    // A gold lozenge inside it, no crossed spars (they would draw a cross).
+    `<path fill="${GOLD}" ${INK} stroke-width="${r2(0.7 * s)}" d="M${r2(x)} ${r2(y + h * 0.18)}L${r2(x + w * 0.27)} ${r2(y + h * 0.42)}L${r2(x)} ${r2(y + h * 0.76)}L${r2(x - w * 0.27)} ${r2(y + h * 0.42)}Z"/>`;
   const tail = `<path fill="none" stroke="#1a1030" stroke-width="${r2(0.9 * s)}" stroke-linecap="round" d="M${r2(x)} ${r2(y + h)}q${r2(3 * s)} ${r2(4 * s)} 0 ${r2(8 * s)}t0 ${r2(8 * s)}"/>`;
   const bows = [0.45, 1, 1.45]
     .map((t, i) => diamond(x + (i % 2 ? -1.2 : 1.2) * s, y + h + t * 8 * s, 3 * s, 2.2 * s, i % 2 ? GOLD : TEAL))
@@ -107,7 +108,8 @@ function lanternArt(x: number, y: number, s: number, glow: string): string {
     `<circle fill="${GOLD}" ${INK} stroke-width="${r2(0.8 * s)}" cx="${r2(x)}" cy="${r2(y + 1.4 * s)}" r="${r2(1.5 * s)}"/>` +
     `<path fill="${GOLD}" ${INK} stroke-width="${r2(1 * s)}" d="M${r2(x - w * 0.42)} ${r2(y + 6 * s)}L${r2(x)} ${r2(y + 2.6 * s)}L${r2(x + w * 0.42)} ${r2(y + 6 * s)}Z"/>` +
     `<rect fill="${glow}" ${INK} stroke-width="${r2(1.1 * s)}" x="${r2(x - w / 2)}" y="${r2(y + 6 * s)}" width="${r2(w)}" height="${r2(h)}" rx="${r2(3.4 * s)}"/>` +
-    `<path fill="none" stroke="${GOLD_DK}" stroke-width="${r2(1.1 * s)}" d="M${r2(x)} ${r2(y + 6 * s)}V${r2(y + 6 * s + h)}M${r2(x - w / 2)} ${r2(y + 6 * s + h / 2)}H${r2(x + w / 2)}"/>` +
+    // Two upright ribs on the glass (a level rib across them drew a cross).
+    `<path fill="none" stroke="${GOLD_DK}" stroke-width="${r2(1.1 * s)}" d="M${r2(x - w * 0.18)} ${r2(y + 6 * s)}V${r2(y + 6 * s + h)}M${r2(x + w * 0.18)} ${r2(y + 6 * s)}V${r2(y + 6 * s + h)}"/>` +
     `<rect fill="${GOLD}" ${INK} stroke-width="${r2(0.9 * s)}" x="${r2(x - w * 0.36)}" y="${r2(y + 5.4 * s + h)}" width="${r2(w * 0.72)}" height="${r2(2.6 * s)}" rx="${r2(1 * s)}"/>` +
     `<circle fill="${GOLD}" cx="${r2(x)}" cy="${r2(y + 10.4 * s + h)}" r="${r2(1.3 * s)}"/>`
   );

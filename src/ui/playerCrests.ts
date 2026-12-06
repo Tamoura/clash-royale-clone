@@ -62,10 +62,10 @@ export const PLAYER_CRESTS: readonly PlayerCrest[] = [
       `<path fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" d="M32 45q5 3.5 0 7t0 7"/>` +
       diamond(35.4, 50, 4, 3, "#ffd23f") +
       diamond(28.6, 55.4, 4, 3, "#ffffff") +
+      // One gold diamond with a red lozenge inside it: no crossed spars and no
+      // quartered colours (either would draw a cross).
       `<path fill="#ffd23f" ${O} stroke-width="2.4" d="M32 9L46 26L32 45L18 26Z"/>` +
-      `<path fill="#e8413b" d="M32 9L18 26H32ZM32 26H46L32 45Z"/>` +
-      `<path fill="none" ${O} stroke-width="2.4" d="M32 9L46 26L32 45L18 26Z"/>` +
-      `<path fill="none" stroke="${INK}" stroke-width="1.4" d="M32 9V45M18 26H46"/>`,
+      `<path fill="#e8413b" ${O} stroke-width="1.4" d="M32 16.5L39.6 26L32 36.4L24.4 26Z"/>`,
   },
   {
     name: ["Flower", "زهرة"],

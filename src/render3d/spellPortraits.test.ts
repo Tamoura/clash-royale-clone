@@ -93,11 +93,12 @@ describe("spell pictures (S07)", () => {
     for (const m of all) for (const c of colours(m)) expect(purplish(c), `${m.name} #${c.toString(16)}`).toBe(false);
   });
 
-  it("the Golden Age Heal (شفاء) is a physician's flask with herbs; Classic keeps the battle's plus signs", () => {
+  it("the Golden Age Heal (شفاء) is a physician's flask with herbs; Classic shows the battle's hearts (no plus: a plus is a cross)", () => {
     const golden = names(spellSubject("heal", true)!);
     for (const w of ["flask-glass", "flask-draught", "flask-cork", "herb-leaf"]) expect(golden.has(w), w).toBe(true);
-    expect(golden.has("heal-plus")).toBe(false);
-    expect(names(spellSubject("heal", false)!).has("heal-plus")).toBe(true);
+    expect(golden.has("heal-heart")).toBe(false);
+    expect(names(spellSubject("heal", false)!).has("heal-heart")).toBe(true);
+    expect(names(spellSubject("heal", false)!).has("heal-plus")).toBe(false);
   });
 
   it("Rage's card colour is our own, not purple or magenta", () => {

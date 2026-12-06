@@ -523,7 +523,7 @@ function shedTrail(v: VfxPool, style: ProjectileStyle, x: number, y: number, z: 
       s.g0 = s.g1 = TMP.g * 1.3;
       s.b0 = s.b1 = TMP.b * 1.3;
       s.a1 = 0;
-      s.cell = CELL.STAR;
+      s.cell = CELL.GLINT;
       v.spawn("add", s);
       return;
     }
@@ -610,7 +610,7 @@ export function syncProjectiles(b: Battle3D, state: BattleState): void {
   }
   for (const [id, view] of b.projViews) {
     if (!seen.has(id)) {
-      // Stars where the shot landed (or fizzled) for a crisp impact.
+      // Round glints where the shot landed (or fizzled) for a crisp impact.
       v.emitWorld("hitSpark", view.position.x, view.position.y, view.position.z, {
         color: (view.userData.impactColor as number | undefined) ?? 0xfff1c4,
         count: 4,
@@ -839,8 +839,8 @@ export function updateEffects(b: Battle3D, dt: number): void {
   });
 }
 
-/** Art bible 8: a hit throws 4-6 stars, more for heavier blows. */
-export function hitStars(particles: number): number {
+/** Art bible 8: a hit throws 4-6 spark beads, more for heavier blows. */
+export function hitSparks(particles: number): number {
   return particles >= 14 ? 6 : particles >= 8 ? 5 : 4;
 }
 
@@ -877,7 +877,7 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
         // and hit-stop follow in viewsOnEvent). Ranged hits spark on landing.
         const s = impactStyle(ev.cardId);
         const w = toWorld(ev.targetX, ev.targetY);
-        v.emitWorld("hitSpark", w.x, 0.8, w.z, { color: s.color, count: hitStars(s.particles) });
+        v.emitWorld("hitSpark", w.x, 0.8, w.z, { color: s.color, count: hitSparks(s.particles) });
         contactRing(b, ev.targetX, ev.targetY, s.ringRadius, s.accent);
         if (s.kind === "crush") v.emitWorld("dust", w.x, 0, w.z, { radius: 1.0 });
       }

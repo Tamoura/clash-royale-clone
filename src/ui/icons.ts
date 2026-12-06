@@ -80,7 +80,9 @@ const CREST_EMBLEMS = [
   // A flower: five round petals and a round middle (it was a five-point star: no star is drawn anywhere).
   `<circle ${E} fill="#fff6c9" cx="12.00" cy="8.50" r="2.3"/><circle ${E} fill="#fff6c9" cx="14.95" cy="10.64" r="2.3"/><circle ${E} fill="#fff6c9" cx="13.82" cy="14.11" r="2.3"/><circle ${E} fill="#fff6c9" cx="10.18" cy="14.11" r="2.3"/><circle ${E} fill="#fff6c9" cx="9.05" cy="10.64" r="2.3"/><circle ${E} fill="#ffd23f" cx="12" cy="11.6" r="1.9"/>`, // flower
   `<path ${E} fill="#ffd23f" d="M7 15 7.8 8.5l2.6 2.4L12 7.5l1.6 3.4 2.6-2.4L17 15z"/>`, // crown
-  `<path ${E} fill="#dfe7f2" d="M11 5h2v8h2.5v1.8H13V18h-2v-3.2H8.5V13H11z"/>`, // sword
+  // A sword on a slant, its blade tapering to a point, a short guard and a round pommel (it stood
+  // upright on a straight cross-guard, which drew a cross: no cross is drawn anywhere).
+  `<path ${E} fill="#dfe7f2" d="M11 14.6 16.9 8.7 17.4 6.6 15.3 7.1 9.4 13z"/><path ${E} fill="#b87a2e" d="M10 15 8.4 16.6 7.4 15.6 9 14z"/><path ${E} fill="#ffd23f" d="M12.3 15.4 11.4 16.3 7.7 12.6 8.6 11.7z"/><circle ${E} fill="#ffd23f" cx="7.2" cy="16.8" r="1.1"/>`, // sword
   // A fish swimming (it was a crescent: no crescent is drawn anywhere).
   `<path ${E} fill="#ffb03a" d="M14.4 11.6 18 8.6v6z"/><ellipse ${E} fill="#ffb03a" cx="11" cy="11.6" rx="4.4" ry="2.9"/><circle fill="#1a1030" cx="9.1" cy="10.9" r="0.7"/>`, // fish
   `<path ${E} fill="#ffb03a" d="M12 5c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1.5.6 2.3 1.4 2.6C11 10 11 7.5 12 5z"/>`, // flame
@@ -127,10 +129,11 @@ const PATHS: Record<IconName, string> = {
   bomb: `<circle ${O} fill="#2d3348" cx="11" cy="14" r="7"/><path ${O} fill="#9aa7b8" d="m14.5 6.5 3 3 1.8-1.8-3-3z"/><path ${O} fill="none" stroke="#b87a2e" d="M18.4 5.6c1-1.6 2.6-1.8 3.3-.6"/><circle fill="#ffd23f" cx="21.6" cy="4.6" r="1.3"/><circle fill="#6a7390" cx="8.5" cy="11.5" r="1.6"/>`,
   play: `<circle ${O} fill="#3ee07a" cx="12" cy="12" r="9.5"/><path fill="#fff" stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round" d="m10 7.5 6.5 4.5-6.5 4.5z"/>`,
   // ---- UI glyphs ----
-  // Sparks (the battle resource; the id stays "elixir"): a four-ray spark
-  // with short diagonal glints and a bright core. Not the yellow "sparkle".
-  // In the game's own Sparks mint (sparksColors.ts), not the old pink.
-  elixir: `<path fill="none" stroke="${sparksCss("text")}" stroke-width="1.8" stroke-linecap="round" d="M5.6 5.6 7.4 7.4M18.4 5.6l-1.8 1.8M5.6 18.4l1.8-1.8M18.4 18.4l-1.8-1.8"/><path ${O} fill="${sparksCss("mid")}" d="M12 1.8 14.3 9.7 22.2 12 14.3 14.3 12 22.2 9.7 14.3 1.8 12 9.7 9.7z"/><circle fill="${sparksCss("rim")}" cx="12" cy="12" r="2.4"/>`,
+  // Sparks (the battle resource; the id stays "elixir"): a little flame of
+  // mint light, pointed at the top and round below, with a paler heart and a
+  // round glint (it was a four-ray spark: the game draws no star or
+  // sparkle). In the game's own Sparks mint (sparksColors.ts).
+  elixir: `<path ${O} fill="${sparksCss("mid")}" d="M12 1.8c1.4 3.6 7.2 7.4 7.2 12.6a7.2 7.2 0 0 1-14.4 0C4.8 9.2 10.6 5.4 12 1.8z"/><path fill="${sparksCss("light")}" d="M12 9.2c.9 2.3 4 4.2 4 6.9a4 4 0 0 1-8 0c0-2.7 3.1-4.6 4-6.9z"/><circle fill="${sparksCss("rim")}" cx="9.4" cy="15.4" r="1.4"/>`,
   check: line("m4.5 12.5 5 5 10-11", "#3ee07a"),
   lock: `${line("M8 10.5V7.5a4 4 0 0 1 8 0v3", "#9aa7b8")}<rect ${O} fill="#ffd23f" x="5" y="10" width="14" height="11" rx="2"/><path fill="#1a1030" d="M12 13.2a1.7 1.7 0 0 0-.9 3.1V18h1.8v-1.7a1.7 1.7 0 0 0-.9-3.1z"/>`,
   back: line("M19 12H6m5-6-6 6 6 6"),
@@ -146,7 +149,8 @@ const PATHS: Record<IconName, string> = {
   upgrade: `<path ${O} fill="#3ee07a" d="M12 2.5 20.5 11h-5v9.5h-7V11h-5z"/><path fill="#b8ffd2" d="M12 5.2 7.6 9.6h2.2z"/>`,
   flag: `<rect ${O} fill="#9aa7b8" x="4" y="2.5" width="2.4" height="19" rx="1"/><path ${O} fill="#e8413b" d="M6.4 4H19l-3 4 3 4H6.4z"/>`,
   music: `<rect ${O} fill="#b58aff" x="9" y="6.5" width="2.2" height="12" rx=".6"/><rect ${O} fill="#b58aff" x="17.3" y="4" width="2.2" height="12" rx=".6"/><path ${O} fill="#b58aff" d="M9 6.5 19.5 3.5v3.2L9 9.6z"/><ellipse ${O} fill="#b58aff" cx="7.8" cy="18.4" rx="3" ry="2.3"/><ellipse ${O} fill="#b58aff" cx="16.1" cy="16" rx="3" ry="2.3"/>`,
-  sfx: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><path ${O} fill="#ffd23f" d="m18 5 1.2 3.3 3.3 1.2-3.3 1.2L18 14l-1.2-3.3-3.3-1.2 3.3-1.2z"/>`,
+  // Sound effects: the speaker and three round pops beside it, small to big (it was a four-point sparkle).
+  sfx: `<path ${O} fill="#dfe7f2" d="M3 9h4l5-4v14l-5-4H3z"/><circle ${O} fill="#ffd23f" cx="15.4" cy="15.6" r="1.4"/><circle ${O} fill="#ffd23f" cx="18.4" cy="11.4" r="1.8"/><circle ${O} fill="#ffd23f" cx="20" cy="5.8" r="2.3"/>`,
   wifi: `${line("M3 9.5a13 13 0 0 1 18 0M6.2 13a8.5 8.5 0 0 1 11.6 0M9.4 16.4a4 4 0 0 1 5.2 0", "#3ee07a")}<circle ${O} fill="#3ee07a" cx="12" cy="19.5" r="1.6"/>`,
   // ---- Game glyphs ----
   "crown-filled": `<path ${O} fill="#ffd23f" d="M3 18 4 7.5l4.8 4.2L12 5l3.2 6.7L20 7.5 21 18z"/><path fill="#fff6c9" d="M5 9.5 5.6 14l1.4-.6z"/><circle ${O} fill="#4f8cff" cx="12" cy="14.6" r="1.6"/>`,
@@ -185,9 +189,13 @@ const PATHS: Record<IconName, string> = {
   clock: `<circle ${O} fill="#f6f1e6" cx="12" cy="12" r="9.5"/><path fill="none" stroke="#1a1030" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 6.5V12l3.6 2.4"/>`,
   globe: `<circle ${O} fill="#4f8cff" cx="12" cy="12" r="9.5"/><path fill="#3ee07a" d="M6.5 5.2c1.6 1.2 1.9 2.6.9 3.6s-2.8.6-3.4 2.4c-.4 1.3.9 2.6 2.4 3.4 1 .6.8 2.4.4 3.6A9.5 9.5 0 0 1 6.5 5.2zM14.5 3c-.7 1.6.3 2.8 1.9 3.3s2.6 1.9 2 3.4c-.5 1.2-2 1.3-2.4 2.6-.4 1.4.8 2.8 2.3 3.2l1.3.3A9.5 9.5 0 0 0 14.5 3z"/><circle fill="none" stroke="#1a1030" stroke-width="1.6" cx="12" cy="12" r="9.5"/>`,
   vibrate: `<rect ${O} fill="#2d3b66" x="7.5" y="2.8" width="9" height="18.4" rx="2.2"/><rect fill="#8fd8ff" x="9.1" y="5.2" width="5.8" height="11.6" rx=".8"/>${line("M3.6 8.5v7M20.4 8.5v7", "#ffd23f")}`,
-  sparkle: `<path ${O} fill="#ffd23f" d="M10 2.5l1.9 5.4 5.4 1.9-5.4 1.9L10 17.1l-1.9-5.4-5.4-1.9 5.4-1.9z"/><path ${O} fill="#fff6c9" d="M18 13.5l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1z"/>`,
+  // "Something new", Surprise and the like (the id stays "sparkle"): a party
+  // popper going off, its cone striped, round confetti and a curly streamer
+  // (it was two four-point sparkles: the game draws no star or sparkle).
+  sparkle: `<path fill="none" stroke="#1a1030" stroke-width="3.2" stroke-linecap="round" d="M12.4 9.6c-.6-2.6 2.6-3 1.6-5.6"/><path fill="none" stroke="#b58aff" stroke-width="1.6" stroke-linecap="round" d="M12.4 9.6c-.6-2.6 2.6-3 1.6-5.6"/><path ${O} fill="#ffd23f" d="M2.8 21.2 8.2 8.4l7.4 7.4z"/><path fill="#e8413b" d="M5 16.1l1.6-3.8 5.1 5.1-3.8 1.6z"/><path fill="none" ${O} d="M2.8 21.2 8.2 8.4l7.4 7.4z"/><circle ${O} fill="#4f8cff" cx="17" cy="6.6" r="1.6"/><circle ${O} fill="#3ee07a" cx="20.4" cy="11.8" r="1.4"/><circle ${O} fill="#ff5a8a" cx="19.6" cy="2.9" r="1.1"/><circle ${O} fill="#ffd23f" cx="16.6" cy="16.4" r="1.2"/>`,
   palette: `<path ${O} fill="#f6e7c8" d="M12 3a9 9 0 0 0 0 18c1.6 0 2.1-1.1 1.5-2.3-.6-1.3.3-2.4 1.6-2.4H17a4 4 0 0 0 4-4C21 6.9 17 3 12 3z"/><circle fill="#e8413b" cx="7.4" cy="11.4" r="1.7"/><circle fill="#4f8cff" cx="9.6" cy="7.2" r="1.7"/><circle fill="#3ee07a" cx="14.4" cy="6.8" r="1.7"/><circle fill="#ffd23f" cx="17.4" cy="10.6" r="1.7"/>`,
-  text: `<path ${O} fill="#dfe7f2" d="M2.5 19.5 7.6 4.5h3l5.1 15h-3.2l-1.1-3.4H6.8l-1.1 3.4zm5.2-6.2h3.3L9.1 7.6z"/><path ${O} fill="#ffd23f" d="M17.5 10.5h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/>`,
+  // Text size: a letter and a small arrow up beside it (it had a plus sign, which draws a cross).
+  text: `<path ${O} fill="#dfe7f2" d="M2.5 19.5 7.6 4.5h3l5.1 15h-3.2l-1.1-3.4H6.8l-1.1 3.4zm5.2-6.2h3.3L9.1 7.6z"/><path ${O} fill="#ffd23f" d="M18.5 7.5l4 4.6h-2.4v5.4h-3.2v-5.4h-2.4z"/>`,
   motion: `${line("M2.5 8h5.5M1.8 12h6.5M2.5 16h5.5", "#8fd8ff")}<circle ${O} fill="#ffd23f" cx="15.5" cy="12" r="6.2"/><path fill="#fff6c9" d="M12.6 10a3.4 3.4 0 0 1 2.6-1.9l.3 1.4a2 2 0 0 0-1.5 1.1z"/>`,
   // ---- Battle clarity ----
   fast: `<path ${O} fill="#ffd23f" d="M2.5 5.5 11.5 12l-9 6.5z"/><path ${O} fill="#ffd23f" d="M12 5.5 21 12l-9 6.5z"/>`,
@@ -224,7 +232,7 @@ const PATHS: Record<IconName, string> = {
   bunting: `<path fill="none" stroke="#1a1030" stroke-width="2.6" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path fill="none" stroke="#f6ecd6" stroke-width="1.1" stroke-linecap="round" d="M1.5 4.6c6.8 3.4 14.2 3.4 21 0"/><path ${O} fill="#e8413b" d="M2.6 5.5 9 7.3 5.4 16z"/><path ${O} fill="#ffd23f" d="M9.3 7.5h5.4L12 18z"/><path ${O} fill="#3ee07a" d="M15 7.3l6.4-1.8-2.8 10.5z"/>`,
   // Seasonal decorations (S50): a lantern, its brass ball top, cap, glowing
   // body in a gold frame and its base. No crescent, no star.
-  lantern: `<circle ${O} fill="#f2c14e" cx="12" cy="3.2" r="1.5"/><path ${O} fill="#f2c14e" d="M7.8 8.6 12 4.8l4.2 3.8z"/><rect ${O} fill="#ffcf7a" x="7.4" y="8.6" width="9.2" height="10" rx="3"/><path fill="none" stroke="#b8862a" stroke-width="1.2" d="M12 8.6v10M7.4 13.6h9.2"/><rect ${O} fill="#f2c14e" x="8.4" y="18.4" width="7.2" height="2.4" rx="1"/>`,
+  lantern: `<circle ${O} fill="#f2c14e" cx="12" cy="3.2" r="1.5"/><path ${O} fill="#f2c14e" d="M7.8 8.6 12 4.8l4.2 3.8z"/><rect ${O} fill="#ffcf7a" x="7.4" y="8.6" width="9.2" height="10" rx="3"/><path fill="none" stroke="#b8862a" stroke-width="1.2" d="M10.2 8.8v9.6M13.8 8.8v9.6"/><rect ${O} fill="#f2c14e" x="8.4" y="18.4" width="7.2" height="2.4" rx="1"/>`,
   // The Music choice (S59): a hand drum, its skin on top and its lacing round the side.
   drum: `<path ${O} fill="#c98a4b" d="M4 9.2v6.6c0 2.3 3.6 4.2 8 4.2s8-1.9 8-4.2V9.2"/><ellipse ${O} fill="#f6ecd6" cx="12" cy="9.2" rx="8" ry="3.6"/><path fill="none" stroke="#1a1030" stroke-width="1.1" stroke-linecap="round" d="M6.2 13.4l1.8 5M10.2 14.2l-1.6 5.4M13.8 14.2l1.6 5.4M17.8 13.4l-1.8 5"/>`,
   // Calm sound (S59): a soft cloud.

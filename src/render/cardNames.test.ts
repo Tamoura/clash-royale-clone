@@ -95,3 +95,20 @@ describe("card names, Golden Age edition", () => {
     expect(cardNameIn("rage", true).endsWith("ة")).toBe(true);
   });
 });
+
+describe("card names, the Golden Age: no real corps or title (round 10)", () => {
+  /** A real historical corps or a ruler's or court title, as a word in a name. */
+  const REAL = /إنكشار|انكشار|مملوك|المماليك|مماليك|سلطان|خليفة|أمير|باشا|وزير|بيك|آغا|الخلافة/;
+
+  it("no Golden Age card's name is one", () => {
+    for (const id of IDS) expect(cardNameIn(id, true), id).not.toMatch(REAL);
+  });
+
+  it("the two renamed cards keep their ids, so saves, decks and friend games read them the same", () => {
+    expect(cardNameIn("musketeer", true)).toBe("حامل البندقية");
+    expect(cardNameIn("mega-knight", true)).toBe("فارس الرعد");
+    // The guard itself works on the old names.
+    expect("إنكشاري").toMatch(REAL);
+    expect("أمير المماليك").toMatch(REAL);
+  });
+});

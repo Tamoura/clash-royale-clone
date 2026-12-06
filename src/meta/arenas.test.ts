@@ -43,4 +43,9 @@ describe("arenas", () => {
       expect(ARENAS[i].trophies).toBeGreaterThan(ARENAS[i - 1].trophies);
     }
   });
+
+  it("the Golden Age's names recall no war: the orchards are pomegranate orchards (round 10)", () => {
+    expect(ARENAS.find((a) => a.id === "jungle-arena")!.ar).toBe("بساتين الرمّان");
+    for (const a of ARENAS) expect(a.ar, a.id).not.toMatch(/الغوطة|غوطة/);
+  });
 });

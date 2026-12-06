@@ -423,15 +423,15 @@ describe("bloom contract and toon FX", () => {
     expect(Math.max(...sizes)).toBeLessThanOrEqual(IMPACT_PUFF_MAX);
   });
 
-  it("a hit throws 4-6 inked star sprites", async () => {
+  it("a hit throws 4-6 inked spark beads", async () => {
     const { CELL } = await import("./atlas");
-    const { hitStars } = await import("./effects");
+    const { hitSparks } = await import("./effects");
     for (const p of [1, 4, 10, 18]) {
-      const n = hitStars(p);
+      const n = hitSparks(p);
       expect(n).toBeGreaterThanOrEqual(4);
       expect(n).toBeLessThanOrEqual(6);
       const stars: number[] = [];
-      emitPreset({ spawn: (_k, s) => s.cell === CELL.STAR5 && stars.push(1), rand: Math.random, scale: () => 1 }, "hitSpark", 0, 0, 0, { count: n });
+      emitPreset({ spawn: (_k, s) => s.cell === CELL.SPARK && stars.push(1), rand: Math.random, scale: () => 1 }, "hitSpark", 0, 0, 0, { count: n });
       expect(stars.length).toBe(n);
     }
   });

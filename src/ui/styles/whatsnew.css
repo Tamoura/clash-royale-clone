@@ -309,6 +309,9 @@
 .wn-pic--spells { gap: 3px; }
 .wn-pic--spells canvas { width: 28px; height: 28px; border-radius: 6px; }
 .wn-item--small .wn-pic--spells canvas { width: 20px; height: 20px; }
+/* The two renamed cards (round 10), side by side. */
+.wn-pic--names { gap: 3px; }
+.wn-pic--names canvas { width: 28px; height: 28px; border-radius: 6px; }
 
 /* Welcome back: the new cards' pictures, and new names. */
 .wn-cards {
