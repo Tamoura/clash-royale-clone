@@ -40,3 +40,7 @@ export const deckPickerPiece = piece("deck editor", () => import("../ui/screens/
 export const cardInfoPiece = piece("card info", () => import("../ui/screens/cardInfo"));
 /** The gift reveal (src/ui/screens/chestReveal.ts): loaded before a gift is opened, so none is opened unseen. */
 export const revealPiece = piece("gift reveal", () => import("../ui/screens/chestReveal"));
+/** Copy my save code, Load a save and Undo (src/ui/screens/saveSheet.ts); its words are ../ui/screens/saveWords.ts. */
+export const savesPiece = piece("saves", () => import("../ui/screens/saveSheet"));
+/** Keep your game safe: the home-screen tip and the installed-app hint (src/ui/screens/keepSafeSheet.ts). */
+export const keepSafePiece = piece("keep safe", () => import("../ui/screens/keepSafeSheet"));

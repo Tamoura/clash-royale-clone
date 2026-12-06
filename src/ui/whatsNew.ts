@@ -54,7 +54,7 @@ import { playerCrestArt } from "./playerCrests";
 import { icon, type IconName } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
 import { giftGuideShowing } from "./screens/chests";
-import { LOAD_ICON } from "./screens/saveSheet";
+import { LOAD_ICON } from "./screens/saveWords";
 import { DIGIT_OPTIONS } from "./digitOptions";
 import { codeAnimalSvg } from "./codeAnimals";
 import { emoteSvg } from "./emoteArt";

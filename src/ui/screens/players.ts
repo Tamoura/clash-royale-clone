@@ -51,7 +51,15 @@ import { PREFS_KEY } from "../prefs";
 import { GIFT_PULSE_KEY } from "./chests";
 import { holdSplashForReload } from "./editionGate";
 import { applyDir, applyMotion, section } from "./frame";
-import { openCodeSheet, saveErrorText } from "./saveSheet";
+import { saveErrorText } from "./saveWords";
+// The save sheets load on first use (src/app/pieces.ts). What they used to
+// bring into the start first still comes in here, in the same order, so the
+// game starts up exactly as before (src/app/pieces.test.ts).
+import "../../meta/saveCode";
+import "../styles/save.css";
+import { savesPiece } from "../../app/pieces";
+import { lazyCall } from "../pieceWait";
+const openCodeSheet = lazyCall(savesPiece, (m) => m.openCodeSheet);
 import "../styles/players.css";
 
 /** Set in sessionStorage once "Who is playing?" was answered (a reload does not ask again). */
