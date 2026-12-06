@@ -118,4 +118,28 @@ describe("the Golden Age women's backup figures wear a full head cover", () => {
       expect(colourOf(sides), who).toBe(m.toon(want[who]).color.getHex());
     }
   });
+
+  // From the battle camera high over a small figure on a tower, a sand cap
+  // read like a bare head: the crews' caps are their side's cloth, painted
+  // before the crew is baked (render3d/scene/views/towers.ts buildCrew).
+  it("the tower princess's and the duchess's caps wear their side's colour on the tower", async () => {
+    const m = await golden();
+    const { applyTeam, teamPalette } = await import("./teamColors");
+    for (const who of ["tower princess", "duchess"] as const) {
+      for (const side of ["player", "enemy"] as const) {
+        const g = build(m, who);
+        applyTeam(g, side, teamPalette());
+        const cap = meshes(g).find((x) => x.userData.part === "head-cover-cap")!;
+        expect(cap, who).toBeTruthy();
+        expect(colourOf(cap), `${who} ${side}`).not.toBe(m.toon(0xd6bc86).color.getHex());
+        expect(cap.userData.team, who).toBe("main");
+      }
+    }
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const towers = readFileSync(new URL("./scene/views/towers.ts", import.meta.url), "utf8") as string;
+    const crew = towers.slice(towers.indexOf("function buildCrew("), towers.indexOf("function shortenCrownPoints("));
+    expect(crew.indexOf("applyTeam(rig.group, team, teamPalette());")).toBeGreaterThan(0);
+    expect(crew.indexOf("applyTeam(rig.group, team, teamPalette());")).toBeLessThan(crew.indexOf("bakeRig(rig,"));
+  });
 });

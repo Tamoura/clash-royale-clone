@@ -597,10 +597,13 @@ const COVER = {
  * centred on it) open only at the face, from the brow to below the chin; a
  * collar round the neck and out onto the shoulders; and a cap over the
  * crown unless a turban sits there (`cap: false`). `band` adds her side as a
- * plain team band round it (TOP-THIRD RULE). No hair is built under it.
+ * plain team band round it (TOP-THIRD RULE); `cap: "team"` makes the cap
+ * itself her side's cloth instead (the tower crews: from the battle camera
+ * high above a small figure on a tower, a sand cap read like a bare head,
+ * so the side's colour is what shows there). No hair is built under it.
  * Only cloth and a band: no sign.
  */
-function headCover(r: number, cloth: number, o: { cap?: boolean; band?: boolean; collar?: number } = {}): THREE.Group {
+function headCover(r: number, cloth: number, o: { cap?: boolean | "team"; band?: boolean; collar?: number } = {}): THREE.Group {
   const g = new THREE.Group();
   g.name = "head-cover";
   const R = round3(r * 1.1);
@@ -616,6 +619,10 @@ function headCover(r: number, cloth: number, o: { cap?: boolean; band?: boolean;
     const cap = new THREE.Mesh(cachedGeo(`hood-cap:${R}`, () => new THREE.SphereGeometry(R, 22, 8, 0, Math.PI * 2, 0, Math.PI * 0.36)), toon(cloth));
     cap.name = "head-cover-cap";
     g.add(shadowed(cap, 0, 0, 0));
+    if (o.cap === "team") {
+      teamPart(cap);
+      cap.userData.part = "head-cover-cap";
+    }
   }
   // Round the neck under the chin, flaring out over the shoulders.
   const collar = cyl(round3(r * 0.8), round3(r * (o.collar ?? 1.25)), round3(r * 0.7), cloth, 0, -r * 1.02, -r * 0.04);
@@ -2521,8 +2528,9 @@ export function buildTowerPrincess(): TroopRig {
   g.add(head);
   if (ARABIC) {
     // The Golden Age: her sand silk hood, a full head cover (no hair under
-    // it), with her side as a broad team band round it, as the modelled one.
-    const cover = headCover(0.28, COVER.veil, { band: true });
+    // it), with her side's cloth over the crown, where the battle camera
+    // sees a figure this small (a sand crown read like a bare head).
+    const cover = headCover(0.28, COVER.veil, { cap: "team" });
     cover.position.y = 0.84;
     g.add(cover);
   } else {
@@ -2620,8 +2628,9 @@ export function buildTowerDuchess(): TroopRig {
   g.add(head);
   if (ARABIC) {
     // The Golden Age: a full head cover of sand silk (no hair under it), her
-    // side on a team band, and a gold circlet on top, as the modelled duchess.
-    const cover = headCover(0.27, COVER.veil, { band: true });
+    // side's cloth over the crown (as the tower princess's), and a gold
+    // circlet on top, as the modelled duchess.
+    const cover = headCover(0.27, COVER.veil, { cap: "team" });
     cover.position.y = 0.84;
     g.add(cover);
     g.add(cyl(0.16, 0.17, 0.07, GOLD, 0, 1.13, 0)); // circlet
