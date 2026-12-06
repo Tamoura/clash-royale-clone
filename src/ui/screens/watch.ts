@@ -312,5 +312,5 @@ export function registerWatchAgain(find: (battle: BattleState) => ((speed: Watch
     if (s.online) return null;
     const watch = find(s.battle);
     return watch ? watchAgainCard(watch) : null;
-  });
+  }, { last: true });
 }

@@ -48,9 +48,13 @@ export function renderHomeSlots(slot: HomeSlot, host: HTMLElement): () => void {
 
 export type ResultExtra = (summary: MatchEndPayload) => HTMLElement | null;
 
+/** Where a result line goes: the break reminder, a battle's own card, the rest, Watch again. */
+type ResultPlace = "first" | "battle" | "normal" | "last";
+const PLACE_ORDER: readonly ResultPlace[] = ["first", "battle", "normal", "last"];
+
 interface ResultEntry {
   provider: ResultExtra;
-  first: boolean;
+  place: ResultPlace;
 }
 
 const resultProviders: ResultEntry[] = [];
@@ -62,11 +66,27 @@ export interface ResultExtraOpts {
    * line is the one they cover as it opens.
    */
   first?: boolean;
+  /**
+   * This battle kind's own card (a puzzle's hint, the trail's marks and
+   * look, a banner planted, the family total): the best news of the
+   * battle, so it comes right after the first lines, above the reward
+   * lines, where a phone shows it without scrolling.
+   */
+  battle?: boolean;
+  /** Shown after every other line (Watch again: an extra, never the news). */
+  last?: boolean;
+}
+
+function placeOf(opts: ResultExtraOpts): ResultPlace {
+  if (opts.first === true) return "first";
+  if (opts.battle === true) return "battle";
+  if (opts.last === true) return "last";
+  return "normal";
 }
 
 /** Add a line/badge to the match result screen (null = nothing this time). */
 export function registerResultExtra(provider: ResultExtra, opts: ResultExtraOpts = {}): () => void {
-  const entry: ResultEntry = { provider, first: opts.first === true };
+  const entry: ResultEntry = { provider, place: placeOf(opts) };
   resultProviders.push(entry);
   return () => {
     const i = resultProviders.indexOf(entry);
@@ -76,19 +96,19 @@ export function registerResultExtra(provider: ResultExtra, opts: ResultExtraOpts
 
 /**
  * The extra result-screen elements for this match: the ones asked to come
- * first, then the rest, each in registration order (every provider is
- * still asked in registration order).
+ * first, then each battle's own card, then the rest, then the ones asked
+ * to come last, each group in registration order (every provider is still
+ * asked in registration order).
  */
 export function resultExtras(summary: MatchEndPayload): HTMLElement[] {
-  const head: HTMLElement[] = [];
-  const out: HTMLElement[] = [];
-  for (const { provider, first } of resultProviders.slice()) {
+  const groups = new Map<ResultPlace, HTMLElement[]>(PLACE_ORDER.map((p) => [p, []]));
+  for (const { provider, place } of resultProviders.slice()) {
     try {
       const el = provider(summary);
-      if (el) (first ? head : out).push(el);
+      if (el) groups.get(place)!.push(el);
     } catch (err) {
       console.error("[slots] result extra failed", err);
     }
   }
-  return [...head, ...out];
+  return PLACE_ORDER.flatMap((p) => groups.get(p)!);
 }

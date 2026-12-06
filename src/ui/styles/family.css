@@ -260,10 +260,6 @@
 .fam-result__text span {
   font-size: var(--fs-sm);
 }
-.fam-result__next {
-  flex: 1 1 100%;
-  min-height: 48px;
-}
 
 /* 4. The family total. */
 .fam-total {

@@ -170,7 +170,7 @@ export function registerFourBanners(ctx: AppCtx): void {
   registerResultExtra((s) => {
     if (s.kind !== "banners" || !last || last.battle !== s.battle) return null;
     return bannerResultCard(last);
-  });
+  }, { battle: true });
   on("screen", (s) => {
     if (s.id !== "home") return;
     // Wait while a sheet or a moment covers Home: the toast comes next time.

@@ -455,7 +455,7 @@ function openTotal(ctx: AppCtx): void {
 // ---- 3. After each turn ---------------------------------------------------------------
 
 /** The results screen's card for a family turn: the crowns join the total; the next turn. */
-function resultCard(ctx: AppCtx, index: number): HTMLElement | null {
+function resultCard(index: number): HTMLElement | null {
   const r = round;
   if (!r) return null;
   const card = el("div", "fam-result");
@@ -464,12 +464,24 @@ function resultCard(ctx: AppCtx, index: number): HTMLElement | null {
   text.appendChild(el("b", "", tr("Your crowns join the family total.", "تيجانك تنضمّ إلى مجموع العائلة.")));
   text.appendChild(el("span", "", tr(...totalWords(familyTotal(r)))));
   card.appendChild(text);
-  const next = roundOver(r)
-    ? button({ variant: "cta", icon: "crown-filled", label: tr("See the family total", "شاهدوا مجموع العائلة"), onClick: () => afterTurn(ctx) })
-    : button({ variant: "cta", icon: "play", label: tr(`Next: ${badgeName(r.members[r.turn].crest)[0]}`, `التالي: ${badgeName(r.members[r.turn].crest)[1]}`), onClick: () => afterTurn(ctx) });
-  next.classList.add("fam-result__next");
-  card.appendChild(next);
   return card;
+}
+
+/** What comes after this turn: the next player, or the family total. */
+function nextWords(r: FamilyRound): [string, string] {
+  if (roundOver(r)) return ["See the family total", "شاهدوا مجموع العائلة"];
+  const [en, ar] = badgeName(r.members[r.turn].crest);
+  return [`Next: ${en}`, `التالي: ${ar}`];
+}
+
+/**
+ * The results screen's Play again during a round says where it goes (the
+ * next player, or the total), as the round's own words: it never replays
+ * the turn. Null when this battle is not a family turn.
+ */
+export function familyAgainLabel(battle: BattleState): string | null {
+  if (!familyActive() || !round || !ended || ended.battle !== battle) return null;
+  return tr(...nextWords(round));
 }
 
 function afterTurn(ctx: AppCtx): void {
@@ -489,7 +501,7 @@ export function familyTakesOver(ctx: AppCtx): boolean {
 }
 
 /** Wire the round to the battles main.ts plays for it. Call once. */
-export function registerFamily(ctx: AppCtx): void {
+export function registerFamily(): void {
   on("matchStart", (m) => {
     if (starting && playing && !m.online && !m.replay) {
       starting = false;
@@ -506,7 +518,7 @@ export function registerFamily(ctx: AppCtx): void {
     round = noteTurn(round, p.index, { crowns: m.myCrowns, moment: goodMoment(m.battle, m.mySide) });
     ended = { battle: m.battle, index: p.index };
   });
-  registerResultExtra((s) => (ended && s.battle === ended.battle ? resultCard(ctx, ended.index) : null));
+  registerResultExtra((s) => (ended && s.battle === ended.battle ? resultCard(ended.index) : null), { battle: true });
 }
 
 /** Tests: forget the round. */

@@ -185,4 +185,19 @@ describe("the results screen's Watch again card", () => {
     expect(resultExtras({ ...base, online: false, battle: {} as never })).toHaveLength(0);
     off();
   });
+
+  it("comes after every other line, so a battle's own news is seen first on a phone", async () => {
+    const w = await load();
+    const slots = await import("../../app/slots");
+    const offs = [
+      w.registerWatchAgain(() => () => {}),
+      slots.registerResultExtra(() => document.createElement("p") as unknown as HTMLElement),
+      slots.registerResultExtra(() => document.createElement("section") as unknown as HTMLElement, { battle: true }),
+    ];
+    const base = { kind: "adventure" as const, winner: "player" as const, mySide: "player" as const, myCrowns: 1, theirCrowns: 0, trophyDelta: 0, replay: false, sandbox: false, online: false, battle: {} as never };
+    const out = slots.resultExtras(base) as unknown as FakeElement[];
+    expect(out.map((e) => e.tagName.toLowerCase())).toEqual(["section", "p", "div"]);
+    expect(out[2].classList.contains("watch-again")).toBe(true);
+    for (const off of offs) off();
+  });
 });

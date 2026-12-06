@@ -160,5 +160,5 @@ export function registerAdventureResults(startGentle: (b: TrailBattle, v: TrailV
     if (end.replay || end.online || end.kind !== "adventure") return null;
     const r = trailResult(end.battle);
     return r ? trailResultCard(r, startGentle) : null;
-  });
+  }, { battle: true });
 }

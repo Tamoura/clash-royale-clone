@@ -183,7 +183,16 @@ describe("the result buttons on a short phone (styles/hud.css)", () => {
     expect(panel).toMatch(/overflow-y:\s*auto/);
     const actions = css.match(/#overlay\.v2 \.res-actions \{([^}]*)\}/)![1];
     expect(actions).toMatch(/position:\s*sticky/);
-    expect(actions).toMatch(/bottom:\s*0/);
+    // Pinned over the panel's own bottom padding, which its backing covers:
+    // nothing scrolls into view, half cut, below the buttons.
+    expect(panel).toMatch(/--res-pad-b:\s*var\(--sp-4\)/);
+    expect(panel).toMatch(/padding:[^;]*var\(--res-pad-b\)/);
+    expect(css).toMatch(/@media \(max-width: 599\.98px\) \{\s*#overlay\.v2 \.res-panel \{[^}]*--res-pad-b:\s*var\(--sp-3\);[^}]*padding-block:[^;]*var\(--res-pad-b\)/);
+    expect(actions).toMatch(/bottom:\s*calc\(-1 \* var\(--res-pad-b\)\)/);
+    expect(actions).toMatch(/padding-block:\s*var\(--sp-3\) calc\(var\(--sp-3\) \+ var\(--res-pad-b\)\)/);
+    // The outline is a real border, outside the scrolling area the backing covers.
+    expect(panel).toMatch(/border:\s*2px solid var\(--surface-3\)/);
+    expect(panel).not.toMatch(/inset/);
     // A solid backing, so the rows scrolling under them never show through.
     expect(actions).toMatch(/background:[^;]*var\(--surface-2\)/);
     // Each label stays on one line (a two-line "العب مجددًا" made the pinned

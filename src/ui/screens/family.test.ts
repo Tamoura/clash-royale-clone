@@ -137,7 +137,8 @@ describe("Family turns", () => {
   it("each turn's crowns join one family total; the end shows it and one kind moment each, no ranking", async () => {
     const { f, hooks, slots } = await load();
     const c = ctx();
-    f.registerFamily(c);
+    const offLine = slots.registerResultExtra(() => document.createElement("p") as unknown as HTMLElement);
+    f.registerFamily();
     f.openFamily(c);
     tap(button(uiTr("Add a guest", "أضف ضيفًا")));
     tap(doc.querySelector('.fam-guest__pick[data-crest="4"]'));
@@ -145,15 +146,27 @@ describe("Family turns", () => {
     // Turn 1: the kite.
     tap(button(uiTr("Play", "العب")));
     const b1 = playTurn(hooks, 2);
-    const card = slots.resultExtras({ kind: "ladder", winner: "player", mySide: "player", myCrowns: 2, theirCrowns: 0, trophyDelta: 0, online: false, battle: b1, replay: false, sandbox: true });
+    const end1 = { kind: "ladder" as const, winner: "player" as const, mySide: "player" as const, myCrowns: 2, theirCrowns: 0, trophyDelta: 0, online: false, battle: b1, replay: false, sandbox: true };
+    // The family card comes before the other lines (seen without scrolling).
+    expect(slots.resultExtras(end1)[0].classList.contains("fam-result")).toBe(true);
+    offLine();
+    const card = slots.resultExtras(end1);
     expect(card).toHaveLength(1);
     expect(card[0].textContent).toContain(uiTr("Your crowns join the family total.", "تيجانك تنضمّ إلى مجموع العائلة."));
+    // Play again never replays the turn: it says where it goes, the next player.
+    expect(f.familyAgainLabel(b1)).toBe(uiTr(`Next: ${f.badgeName(4)[0]}`, `التالي: ${f.badgeName(4)[1]}`));
+    expect(f.familyAgainLabel({} as BattleState)).toBeNull();
+    // One way on in the card: the pinned Play again and OK (no third button).
+    expect(card[0].querySelectorAll("button")).toHaveLength(0);
     // The battle's own OK comes back to the round: the guest's turn.
     expect(f.familyTakesOver(c)).toBe(true);
     expect(host.querySelector(".fam-turn__title")!.textContent).toBe(uiTr(...f.turnTitle(4)));
     tap(button(uiTr("Play", "العب")));
-    playTurn(hooks, 1);
+    const b2 = playTurn(hooks, 1);
+    // The last turn's Play again goes to the total.
+    expect(f.familyAgainLabel(b2)).toBe(uiTr("See the family total", "شاهدوا مجموع العائلة"));
     expect(f.familyTakesOver(c)).toBe(true);
+    expect(f.familyAgainLabel(b2)).toBeNull();
     // The total.
     expect(host.querySelector('[data-screen="family-total"]') ?? host.querySelector(".fam-total")).not.toBeNull();
     const text = host.textContent!;
@@ -172,7 +185,7 @@ describe("Family turns", () => {
   it("an ordinary battle started while the round waits is not taken for a turn", async () => {
     const { f, hooks } = await load();
     const c = ctx();
-    f.registerFamily(c);
+    f.registerFamily();
     f.openFamily(c);
     tap(button(uiTr("Start the turns", "ابدأ الأدوار")));
     // Not Play: the child leaves to Home and plays a trophy battle.

@@ -234,6 +234,8 @@ describe("a run battle, start to result", () => {
   async function playOne(winner: "player" | "enemy" | "draw", setup?: (s: BannersState) => BannersState) {
     const m = await load();
     const c = ctxWith(UP_TO_CASTLE);
+    // A reward line registered before the run's card: the card still comes first.
+    m.slots.registerResultExtra((e) => (e.kind === "banners" ? (document.createElement("p") as unknown as HTMLElement) : null));
     m.wire.registerFourBanners(c);
     screen.openFourBanners(c);
     (doc.querySelector('.fb-start[data-size="4"]') as FakeElement).click();
@@ -253,6 +255,7 @@ describe("a run battle, start to result", () => {
     const { wire, extras } = await playOne("player");
     expect(state().run).toMatchObject({ planted: 1, tries: 3 });
     const card = extras.find((e) => e.classList.contains("fb-result"))!;
+    expect(extras[0]).toBe(card); // above the reward lines: seen without scrolling
     expect(card.textContent).toContain("Banner 1 planted!");
     expect(card.textContent).toContain("Next: Wall Bot");
     expect(wire.bannersAgainLabel()).toBe("Next battle");

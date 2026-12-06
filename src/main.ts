@@ -87,7 +87,7 @@ import { keepTape, savedTape } from "./meta/replays";
 import { clipById } from "./content/clips";
 import { botPlays, sandboxApplies } from "./match/soloRules";
 import { turnBot, type TurnPlan } from "./match/familyTurns";
-import { familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
+import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
 import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
@@ -1434,7 +1434,17 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     else if (battleKind === "banners" && !onlineSession()) ctx.openBanners();
     else openHome();
   },
-  againLabel: () => (onlineSession() ? null : battleKind === "adventure" ? trailAgainLabel(battle) : battleKind === "banners" ? bannersAgainLabel() : null),
+  // A Family turn's Play again moves the round on, and says so (S42).
+  againLabel: () =>
+    onlineSession()
+      ? null
+      : guestBattle
+        ? familyAgainLabel(battle)
+        : battleKind === "adventure"
+          ? trailAgainLabel(battle)
+          : battleKind === "banners"
+            ? bannersAgainLabel()
+            : null,
   // The result screen's gift: Home underneath, the gift opening over it.
   onOpenGift: (id) => {
     openHome();
@@ -1684,7 +1694,7 @@ on("matchStart", (m) => {
   guestBattle = false;
 });
 // Family turns (S42): each turn's result goes to the round.
-registerFamily(ctx);
+registerFamily();
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);

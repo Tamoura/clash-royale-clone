@@ -104,6 +104,10 @@ describe("the hint after two tries", () => {
 
   it("comes on the results screen after a miss, only for that puzzle and only once it is ready", async () => {
     const s = await setup("normal", { "cr-clone-puzzles": JSON.stringify({ solved: [], misses: { "atk-four-cards": 2 } }) });
+    // A reward line registered first still comes after the hint (the hint is the battle's own news).
+    const offLine = s.slots.registerResultExtra((e) =>
+      e.battle === run.battle && run.status.state === "lost" ? (document.createElement("p") as unknown as HTMLElement) : null,
+    );
     const off = s.ui.registerPuzzleResults();
     const run = new s.runMod.PuzzleRun(s.byId("atk-four-cards"));
     s.runMod.setCurrentPuzzle(run);
@@ -117,6 +121,10 @@ describe("the hint after two tries", () => {
     run.afterStep();
     expect(run.status).toEqual({ state: "lost", why: "out-of-cards" });
     expect(run.battle.result?.winner).toBe("enemy");
+    const both = s.slots.resultExtras(endOf(run.battle)) as unknown as FakeElement[];
+    expect(both).toHaveLength(2);
+    expect(both[0].classList.contains("puzzle-hint")).toBe(true);
+    offLine();
     const extras = s.slots.resultExtras(endOf(run.battle)) as unknown as FakeElement[];
     expect(extras).toHaveLength(1);
     expect(extras[0].classList.contains("puzzle-hint")).toBe(true);

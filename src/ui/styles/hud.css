@@ -643,10 +643,15 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--sp-3);
-  padding: var(--sp-4);
+  /* The foot's padding, which the pinned buttons cover (.res-actions). */
+  --res-pad-b: var(--sp-4);
+  padding: var(--sp-4) var(--sp-4) var(--res-pad-b);
+  /* A real border, outside the scrolling area: the pinned buttons' backing
+     covers the whole foot without hiding the outline. */
+  border: 2px solid var(--surface-3);
   border-radius: var(--r-lg);
   background: var(--surface-2);
-  box-shadow: inset 0 0 0 2px var(--surface-3), var(--elev-3);
+  box-shadow: var(--elev-3);
   animation: resPanelUp 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
 /* The card slides up from below the screen's edge (S16). */
@@ -658,7 +663,8 @@
 @media (max-width: 599.98px) {
   #overlay.v2 .res-panel {
     gap: var(--sp-2);
-    padding-block: var(--sp-3);
+    --res-pad-b: var(--sp-3);
+    padding-block: var(--sp-3) var(--res-pad-b);
   }
 }
 
@@ -885,10 +891,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  /* Pinned to the very foot of the card, over the panel's own bottom
+     padding: no line can scroll into view, half cut, below the buttons. */
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--res-pad-b));
   z-index: 2;
-  padding-block: var(--sp-3);
+  padding-block: var(--sp-3) calc(var(--sp-3) + var(--res-pad-b));
   margin-block: calc(-1 * var(--sp-3));
   background: linear-gradient(to bottom, transparent, var(--surface-2) var(--sp-3));
 }

@@ -278,10 +278,15 @@ describe("the end of a trail battle", () => {
   it("the results line shows only for a trail battle that was played", async () => {
     const t = await load("normal");
     const slots = await import("../../app/slots");
+    const offLine = slots.registerResultExtra(() => document.createElement("p") as unknown as HTMLElement);
     const off = t.wire.registerAdventureResults(vi.fn());
     const r = await runOf(t, "adv-first-steps");
     r.battle.result = { winner: "player", playerCrowns: 1, enemyCrowns: 0 };
     t.play.settleTrail(r.battle, vi.fn());
+    // The trail's card comes before a reward line registered earlier.
+    const both = slots.resultExtras(endOf(r.battle)) as unknown as FakeElement[];
+    expect(both.map((e) => e.tagName.toLowerCase())).toEqual(["div", "p"]);
+    offLine();
     expect(slots.resultExtras(endOf(r.battle)).length).toBe(1);
     expect(slots.resultExtras(endOf(r.battle, { replay: true }))).toHaveLength(0);
     expect(slots.resultExtras(endOf(r.battle, { kind: "ladder" }))).toHaveLength(0);

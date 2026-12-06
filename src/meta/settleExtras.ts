@@ -32,7 +32,7 @@ export interface SettleExtras {
   pass: PassState;
   /** The pass opened at least one new tier. */
   passTierUp: boolean;
-  /** Trophy Trail nodes waiting to be claimed after this match. */
+  /** Trophy Trail nodes waiting to be claimed after this match (none when it did not count). */
   roadNowClaimable: RoadNode[];
   /** A rare chest when this win completed a Draft run. */
   draftReward: "rare" | null;
@@ -69,7 +69,9 @@ export function settleExtras(s: ExtrasSummary, state: ExtrasState): SettleExtras
     passCrownsAdded,
     pass,
     passTierUp,
-    roadNowClaimable: claimable(state.reached, state.roadClaimed),
+    // Only a battle that counted says a Trail reward is ready: a Family turn
+    // (sandbox) is a guest's, and its line would be the tablet child's.
+    roadNowClaimable: counts ? claimable(state.reached, state.roadClaimed) : [],
     draftReward,
     draftWins,
   };

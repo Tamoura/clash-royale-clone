@@ -63,5 +63,5 @@ export function registerPuzzleResults(): () => void {
     if (!run || run.status.state !== "lost") return null;
     const hint = puzzleHint(run);
     return hint ? hintCard(hint) : null;
-  });
+  }, { battle: true });
 }
