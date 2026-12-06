@@ -1,11 +1,12 @@
 /**
- * The Helper's pictures (S55), drawn in SVG in the game's inked style: a
- * small helper hand (a glove with one finger out, a teal cuff) that points
- * at the card the Helper will play next, and the helper crest on the
- * child's side: the same hand on a teal roundel. The hand is the Helper's
- * sign everywhere, so a child who cannot read yet learns "the teal hand is
- * my Helper". It is a different hand from the guided battle's white one
- * (ui/tutorialOverlay.ts HAND_SVG), which is the coach's.
+ * The Helper's picture (S55), drawn in SVG in the game's inked style: the
+ * helper crest, a small glove with one finger up and a teal cuff on a teal
+ * roundel. It is the Helper's sign everywhere (the sign on the child's
+ * side, Battle setup, the corner, and a small badge on the card it will
+ * play next), so a child who cannot read yet learns "the teal roundel is my
+ * Helper". Round 10's review took the loose pointing glove off the cards:
+ * over a card it looked like the guided battle's white glove
+ * (ui/tutorialOverlay.ts HAND_SVG), which means "tap this".
  *
  * Nothing here is a person, a word or a sign: no writing, no star, no
  * crescent (the roundel's two circles share one centre), and the hand is a
@@ -36,11 +37,6 @@ function glove(): string {
     `<rect fill="${HELPER_TEAL}" x="13" y="48" width="23" height="7" rx="2.5"/>` +
     `</g>`
   );
-}
-
-/** The small helper hand, pointing up (CSS turns it to point down at a card). */
-export function helperHandArt(className = "helper-hand-art"): string {
-  return `<svg class="${className}" viewBox="0 0 48 56" aria-hidden="true" focusable="false">${glove()}</svg>`;
 }
 
 /** The helper crest: the hand on a teal roundel, a ring of a deeper teal inside it. */

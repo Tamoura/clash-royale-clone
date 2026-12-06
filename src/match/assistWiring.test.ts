@@ -118,3 +118,69 @@ describe("the Helper is armed in one place, from the flags every start sets", ()
     expect(users.sort()).toEqual(["main.ts", "match/helper.ts"]);
   });
 });
+
+/**
+ * Round 10 review: the Helper's links into the battle loop. Each break here
+ * passed every other test: a helped battle's Watch again would stop
+ * matching, or the Helper could play the card the child is holding. The
+ * browser check on the integrated build (a helped battle at Slower pace
+ * played back exactly in Watch again) is what these keep true.
+ */
+describe("the Helper's links into the battle loop", () => {
+  /** The solo frame loop: from the clock to the end of its step loop's first sim step. */
+  const loop = (): string => {
+    const i = at(main, "acc += dt * clockRate(", "the solo clock");
+    return main.slice(main.lastIndexOf("\n", i), main.indexOf("soloTick++;", i));
+  };
+
+  it("its move is played like a tap and taped at the same step: deployCard, then the tape", () => {
+    const b = body("helperStep");
+    const ask = at(b, "h.beforeStep(battle, soloTick, touch)", "helperStep asks the Helper at this step");
+    const play = at(b, "deployCard(battle, h.side, m.card, m.x, m.y)", "helperStep plays it as a tap");
+    const tape = at(b, "taping?.deploy(soloTick, h.side, m.card, m.x, m.y);", "helperStep tapes it at the same step");
+    expect(ask).toBeLessThan(play);
+    expect(play).toBeLessThan(tape);
+    // Only a move the battle took goes on the tape.
+    expect(b).toMatch(/if \(!m \|\| !deployCard\(battle, h\.side, m\.card, m\.x, m\.y\)\) return;/);
+  });
+
+  it("the loop tells it what the child is touching, and asks it after a tape's or replay's moves and before the step", () => {
+    const l = loop();
+    const touch = at(l, "const touch = battleHelper ? helperTouch() : FREE_HAND;", "the touch is read for the Helper");
+    const steps = at(l, "while (acc >= SIM_DT)", "the step loop");
+    expect(touch).toBeLessThan(steps);
+    const tape = at(l, "if (tapePlay) tapePlay.play(battle, soloTick, false);", "a tape's moves");
+    const replay = at(l, "else if (replaying)", "a replay's moves");
+    const helper = at(l, "else if (battleHelper) helperStep(touch);", "the Helper, in the same else-chain");
+    const tick = at(l, "tick(battle, SIM_DT);", "the sim step");
+    expect(tape).toBeLessThan(replay);
+    expect(replay).toBeLessThan(helper);
+    expect(helper).toBeLessThan(tick);
+    expect(main.match(/helperStep\(/g)?.length, "helperStep is defined once and called once").toBe(2);
+  });
+
+  it("what the child is touching: the card picked up, the one dragged, and the one held for its info", () => {
+    const b = body("helperTouch");
+    expect(b).toContain("selectedCard");
+    expect(b).toContain("button.card.dragging");
+    expect(b).toContain(".card-bubble:not([hidden])");
+    expect(b).toMatch(/pressing: dragged !== null \|\| info\?\.dataset\.via === "hold"/);
+  });
+
+  it("the battle clock goes through clockRate (Slower pace, and a replay at its own speed)", () => {
+    expect(loop()).toContain("acc += dt * clockRate({ watching: replaying, watchSpeed: replaySpeed, slower: slowerPace, ended: battle.result !== null });");
+    expect(main.match(/acc \+= dt\b/g)).toHaveLength(1);
+  });
+
+  it("the child's own plays tell it to step back, at the step they were taped", () => {
+    expect(main.match(/taping\?\.deploy\(soloTick, "player", selectedCard, pos\.x, pos\.y\);\n\s*battleHelper\?\.childPlayed\(soloTick\);/g)).toHaveLength(1);
+    expect(main.match(/taping\?\.ability\(soloTick, "player"\);\n\s*battleHelper\?\.childPlayed\(soloTick\);/g)).toHaveLength(1);
+  });
+
+  it("every solo start counts its steps from 0 before it announces the start (a tape's steps and the Helper's agree)", () => {
+    for (const fn of ["startLadder", "startReplay", "startTape", "startSpecialBattle", "startFamilyTurn"]) {
+      const b = body(fn);
+      expect(at(b, "soloTick = 0;", fn), `${fn} sets soloTick = 0 first`).toBeLessThan(at(b, "announceMatchStart();", fn));
+    }
+  });
+});

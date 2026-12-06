@@ -8,11 +8,13 @@
  */
 
 /**
- * Rows for the corner: each gets the corner's body and the function that
- * closes the corner. Rendered after the built-in groups, in registration
- * order.
+ * Rows for the corner: each gets the corner's body, the function that
+ * closes the corner, and the one that opens it again (a row that asks a
+ * door-that-matters check closes the corner first, so the check is the only
+ * sheet up, then opens it again). Rendered after the built-in groups, in
+ * registration order.
  */
-export type GrownUpRows = (host: HTMLElement, closeCorner: () => void) => void;
+export type GrownUpRows = (host: HTMLElement, closeCorner: () => void, reopenCorner: () => void) => void;
 const extraRows: GrownUpRows[] = [];
 
 /** Add rows to the Grown-ups corner; returns the function that takes them away. */

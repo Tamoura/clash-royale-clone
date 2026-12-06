@@ -17,8 +17,8 @@ export const HELPER_WORDS = {
   allow: ["Allowed for this player", "مسموح لهذا اللاعب"],
   /** The line under the switch. */
   allowHow: [
-    "For the youngest, in games against the computer. The child can turn each off in Battle setup.",
-    "للأصغر سنًّا، في المعارك ضد الكمبيوتر. ويستطيع الطفل إيقاف كلٍّ منهما في «إعداد المعركة».",
+    "For a child who wants a hand, in games against the computer. The child can turn each off in Battle setup.",
+    "لمن يحتاج إلى عون، في المعارك ضد الكمبيوتر. ويستطيع الطفل إيقاف كلٍّ منهما في «إعداد المعركة».",
   ],
   // With more than one player on the tablet the row also says whose switch
   // it is, in the words Read aloud's row uses beside it (ui/playerNow.ts,

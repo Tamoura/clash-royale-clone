@@ -4,7 +4,7 @@
  * the crest and the helper hand in battle, and their words.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
+import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
 import { CHILD_LINES, HELPER_WORDS } from "./helperWords";
 import { WORDS_PER_LINE, longestSentence } from "./wordCount";
 
@@ -61,7 +61,8 @@ describe("the Grown-ups corner's switch", () => {
       setup({ "cr-clone-arena-theme": edition });
       const { helperCornerGroup } = await import("./helperSetup");
       const { helperOn, slowerOn } = await import("../meta/helperSettings");
-      const g = helperCornerGroup() as unknown as FakeElement;
+      // The grown-up check answers yes (the sums themselves are tested below).
+      const g = helperCornerGroup({ ask: () => Promise.resolve(true) }) as unknown as FakeElement;
       doc.body.appendChild(g);
       const ar = edition === "arabic";
       expect(g.querySelector(".v2-set-title")!.textContent).toBe(ar ? "المساعد والسرعة الأبطأ" : "Helper and slower pace");
@@ -71,6 +72,8 @@ describe("the Grown-ups corner's switch", () => {
       expect(sw.getAttribute("aria-checked")).toBe("false");
       expect(helperOn()).toBe(false);
       sw.click();
+      await Promise.resolve();
+      await Promise.resolve();
       expect(sw.getAttribute("aria-checked")).toBe("true");
       expect(helperOn()).toBe(true);
       expect(slowerOn()).toBe(true);
@@ -80,6 +83,67 @@ describe("the Grown-ups corner's switch", () => {
       expect(g.querySelector(".helper-corner__who")).toBeNull();
     });
   }
+
+  // Round 10 review: the corner opens with a sum or a 3-second hold whose
+  // label a child who reads can follow. Allowing the Helper changes how
+  // that player's battles are played, so turning it on asks the
+  // door-that-matters check too (two sums right in a row, no hold), as
+  // removing a player does. Turning it off asks nothing.
+  it("turning it on asks two sums right in a row first (no hold); it stays off until both are right, or if the check is closed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    try {
+      setup();
+      const { helperCornerGroup } = await import("./helperSetup");
+      const { askGrownUp } = await import("./grownUpGate");
+      const { helperSettings } = await import("../meta/helperSettings");
+      // The sums' dice: twenty-one plus three, every time.
+      const corner: string[] = [];
+      const g = helperCornerGroup({
+        ask: (o) => askGrownUp({ ...o, rng: () => 0 }),
+        closeCorner: () => corner.push("closed"),
+        reopenCorner: () => corner.push("opened again"),
+      }) as unknown as FakeElement;
+      doc.body.appendChild(g);
+      const sw = g.querySelector('.v2-switch[data-helper="allowed"]') as FakeElement;
+      const submit = (v: string) => {
+        (doc.querySelector(".gu-sum__input") as FakeElement & { value: string }).value = v;
+        doc.querySelector(".gu-sum")!.dispatchEvent(new FakeEvent("submit"));
+      };
+      sw.click();
+      expect(corner).toEqual(["closed"]);
+      // The check is up, with sums only: no hold to follow.
+      expect(doc.querySelector(".gu-gate--sums")).not.toBeNull();
+      expect(doc.querySelector(".gu-hold")).toBeNull();
+      expect(helperSettings().allowed).toBe(false);
+      submit("24");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(helperSettings().allowed).toBe(false);
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      submit("24");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(helperSettings().allowed).toBe(true);
+      expect(sw.getAttribute("aria-checked")).toBe("true");
+      expect(corner).toEqual(["closed", "opened again"]);
+      await vi.advanceTimersByTimeAsync(1000);
+
+      // Turning it off asks nothing.
+      sw.click();
+      expect(doc.querySelector(".gu-gate")).toBeNull();
+      expect(helperSettings().allowed).toBe(false);
+
+      // The check closed without the sums: still off, and the corner comes back.
+      sw.click();
+      expect(doc.querySelector(".gu-gate--sums")).not.toBeNull();
+      const x = doc.querySelector(".ui-sheet__close") as FakeElement;
+      x.click();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(helperSettings().allowed).toBe(false);
+      expect(sw.getAttribute("aria-checked")).toBe("false");
+      expect(corner.at(-1)).toBe("opened again");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("with two players, it says whose switch it is (the badge playing now)", async () => {
     setup({ "cr-clone-players": ROSTER });
@@ -190,7 +254,7 @@ describe("the words", () => {
   });
 });
 
-describe("in battle: the crest and the helper hand", () => {
+describe("in battle: the crest, and its badge on the next card", () => {
   function tray(): FakeElement {
     const hud = doc.createElement("div") as unknown as FakeElement;
     hud.id = "hud";
@@ -212,7 +276,7 @@ describe("in battle: the crest and the helper hand", () => {
     expect(h.pill.hidden).toBe(true);
     h.frame("knight", 0.5);
     expect(doc.querySelector(".helper-next")).toBeNull();
-    expect(doc.querySelector(".helper-hand")).toBeNull();
+    expect(doc.querySelector(".helper-badge")).toBeNull();
   });
 
   it("the crest on the child's side for the whole battle, and the pace sign with Slower pace", async () => {
@@ -232,7 +296,7 @@ describe("in battle: the crest and the helper hand", () => {
     expect(h.pill.hidden).toBe(true);
   });
 
-  it("the hand over its next card while it shows it, then gone", async () => {
+  it("the crest's badge on its next card while it shows it, then gone", async () => {
     setup();
     const { HelperHud } = await import("./helperHud");
     const t = tray();
@@ -241,16 +305,40 @@ describe("in battle: the crest and the helper hand", () => {
     h.frame("archers", 0.25);
     const archers = t.querySelector('button.card[data-card="archers"]')!;
     expect(archers.classList.contains("helper-next")).toBe(true);
-    expect(archers.querySelector(".helper-hand")).not.toBeNull();
+    expect(archers.querySelector(".helper-badge")).not.toBeNull();
     expect(archers.getAttribute("aria-description")).toBe("Helper plays this next");
-    // The card moves on: the hand follows, the old card is plain again.
+    // The card moves on: the badge follows, the old card is plain again.
     h.frame("knight", 0.1);
     expect(archers.classList.contains("helper-next")).toBe(false);
-    expect(archers.querySelector(".helper-hand")).toBeNull();
-    expect(t.querySelector('button.card[data-card="knight"] .helper-hand')).not.toBeNull();
+    expect(archers.querySelector(".helper-badge")).toBeNull();
+    expect(t.querySelector('button.card[data-card="knight"] .helper-badge')).not.toBeNull();
     h.frame(null, 0);
     expect(t.querySelector(".helper-next")).toBeNull();
-    expect(t.querySelector(".helper-hand")).toBeNull();
+    expect(t.querySelector(".helper-badge")).toBeNull();
+  });
+
+  // Round 10 review: a white pointing glove over a glowing card is what the
+  // guided battle teaches as "tap this card". The Helper's sign on a card is
+  // its crest as a badge, with a plain frame: no loose pointing hand, no glow.
+  it("never looks like the guided battle's 'tap this card': the crest's badge, no loose glove, no glow", async () => {
+    setup();
+    const { HelperHud } = await import("./helperHud");
+    const { helperCrestArt } = await import("./helperArt");
+    const t = tray();
+    const h = new HelperHud(t as unknown as HTMLElement);
+    h.setBattle({ helper: true, slower: false });
+    h.frame("knight", 0.5);
+    const badge = t.querySelector(".helper-badge") as FakeElement;
+    expect(badge.innerHTML).toBe(helperCrestArt("helper-badge__art"));
+    // The crest's roundel is the badge's frame: the glove is never on its own.
+    expect(badge.innerHTML).toMatch(/<circle cx="32" cy="32" r="29"/);
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = (await import("node:fs")) as { readFileSync(u: URL, e: string): string };
+    const css = readFileSync(new URL("./styles/helper.css", import.meta.url), "utf8");
+    const rule = css.match(/#hud\.v2 button\.card\.helper-next \{([^}]*)\}/)![1];
+    expect(rule).toMatch(/0 0 0 3px #14a38b/);
+    expect(rule).not.toMatch(/0 0 1\dpx|rgba/);
+    expect(css).not.toMatch(/\.helper-hand\b/);
   });
 });
 

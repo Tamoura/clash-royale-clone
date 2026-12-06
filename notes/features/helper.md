@@ -29,14 +29,17 @@ grown-up allows it for that player:
   an enemy troop is on the child's half that none of the child's troops is
   fighting yet, and the child has not played for 2 seconds of battle time,
   it picks a card and shows it for one second (30 steps) with the helper
-  hand (the teal-cuffed glove) on that card's corner and a teal glow round
-  the card, then plays it in front of the enemy, between it and the child's
+  crest as a small badge on that card's top corner and a thin teal frame
+  round the card (round 10 review: it was a loose glove and a glow), then
+  plays it in front of the enemy, between it and the child's
   towers. The card flies from the hand and flashes where it lands, as the
   child's own do.
 - **It never plays a card the child is touching**: picked up, being dragged,
-  or held (or rested on with a mouse) for its info. If the child touches the
-  card it is showing, it puts that card away and shows another for a full
-  second. While the child holds a card it keeps the Sparks that card needs,
+  or held (or rested on with a mouse) for its info. If the child picks up
+  the card it is showing, it puts that card away and rests its 2 seconds
+  before it shows another, so the child's own play comes first (round 10
+  review: it used to show another card at once, and a child who followed
+  its sign was led from card to card). While the child holds a card it keeps the Sparks that card needs,
   so the child's own play never fails because of the Helper. While a finger
   is down on a card it waits (its card stays shown) and plays only once the
   finger lifts, if the child did not play.
@@ -134,10 +137,12 @@ always does.
 - **The pill's place**: the left end of the hand tray's top edge, in both
   editions (the tray is laid out left to right in both: Next on the left);
   on a tablet held sideways it sits on top of the hand panel.
-- **The helper hand** is a teal-cuffed glove pointing at the card's top
-  right corner, leaning past it, so it never covers the Sparks number at
-  the bar's left end; it lowers onto the card as its second runs (still
-  with less motion).
+- **The Helper's sign on a card** is its crest (the same teal roundel as
+  the pill) as a badge on the card's top start corner, growing to full size
+  as its second runs (still with less motion), and a thin teal frame. No
+  loose pointing glove and no glow: in the guided battle a white glove over
+  a glowing card means "tap this card", and a child who did that was led on
+  a chase (round 10 review). The level chip keeps the other top corner.
 - **A turtle for Slower pace**: the same "slow" picture the card info uses
   for a slow deck.
 - **No What's new line**: What's new is for what children will notice, and
@@ -157,9 +162,11 @@ spoken to in the masculine, as everywhere in the game.
   choice's word, «الإيقاع فقط»), المساعد واللعب الأبطأ.
 - مسموح لهذا اللاعب: "Allowed for this player". Other: مسموحان لهذا اللاعب
   (the dual, for the two things), يُسمح بهما لهذا اللاعب.
-- للأصغر سنًّا، في المعارك ضد الكمبيوتر. ويستطيع الطفل إيقاف كلٍّ منهما في
-  «إعداد المعركة».: "For the youngest, in games against the computer. The
-  child can turn each off in Battle setup." (for grown-ups).
+- لمن يحتاج إلى عون، في المعارك ضد الكمبيوتر. ويستطيع الطفل إيقاف كلٍّ منهما
+  في «إعداد المعركة».: "For a child who wants a hand, in games against the
+  computer. The child can turn each off in Battle setup." (for grown-ups;
+  round 10 review: it said "For the youngest" / «للأصغر سنًّا», which ties the
+  Helper to age). Other: «لمن يريد بعض العون»، «لمن يحب أن يُعان».
 - اللاعب: (then the badge's name, e.g. «اللاعب: أسد»): "Player: Lion",
   a label and a name, so nothing has to agree with the badge's name.
 - مساعدة في المعركة: "Help in battle" (Battle setup's group). Other: العون

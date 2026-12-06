@@ -10,7 +10,9 @@
  * helper hand on that card (ui/helperHud.ts), so the child always sees what
  * is coming. It never plays the card the child is touching, dragging or
  * holding for its info, and while the child holds a card it keeps the
- * Sparks that card needs. While a finger is down on a card it waits.
+ * Sparks that card needs. While a finger is down on a card it waits. When
+ * the child picks up the very card it is showing, it puts it away and rests
+ * two seconds before it shows another: the child's own play comes first.
  *
  * Nothing here is a battle rule: the Helper is one more source of moves
  * for the child's side, outside src/game. main.ts asks it once before each
@@ -239,6 +241,15 @@ export class BattleHelper {
       return null;
     }
     const plan = this.plan;
+    if (plan && plan.card === touch.card) {
+      // The child picked up the very card the Helper was showing: the
+      // child's own play comes first. The Helper puts it away and rests its
+      // two seconds before it shows another, so a child who follows its sign
+      // is never led on from card to card (round 10 review).
+      this.plan = null;
+      this.restUntil = step + HELPER_REST_STEPS;
+      return null;
+    }
     if (plan) {
       const inHand = sideState(battle, side).hand.cards.includes(plan.card);
       const cost = costOf(battle, side, plan.card);

@@ -7,20 +7,24 @@
  *   with the helper crest and the word "Helper". With Slower pace on, the
  *   same pill shows a turtle and "Slower". It is shown for the whole battle
  *   while either is on, and gone in every other battle.
- * - Its next card, about a second ahead: the helper hand (the same teal
- *   glove as the crest) over that card in the hand, lowering onto it as the
- *   second runs, and a teal glow round the card. The child can still pick
- *   that card up: the Helper then puts it away and never plays it.
+ * - Its next card, about a second ahead: the helper crest as a small badge
+ *   on that card's top corner, growing to its full size as the second runs,
+ *   and a thin teal frame round the card. It says "the Helper's next card",
+ *   never "tap here": no pointing finger and no glow, so it never looks like
+ *   the guided battle's white glove over a glowing card (round 10 review: a
+ *   child who followed a hand over a card was led from card to card). The
+ *   child can still pick that card up: the Helper then puts it away, rests
+ *   its two seconds and lets the child play first (match/helper.ts).
  *
  * main.ts calls setBattle at each battle start and frame() every frame; it
- * reads nothing from the battle itself. With reduced motion the hand does
- * not move (it is simply there for the second).
+ * reads nothing from the battle itself. With reduced motion the badge does
+ * not grow (it is simply there for the second).
  */
 import type { CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
 import { tr } from "./i18n";
 import { icon } from "./icons";
-import { helperCrestArt, helperHandArt } from "./helperArt";
+import { helperCrestArt } from "./helperArt";
 import { HELPER_WORDS as W } from "./helperWords";
 import "./styles/helper.css";
 
@@ -38,9 +42,9 @@ export class HelperHud {
   readonly pill: HTMLElement;
   private readonly crest: HTMLElement;
   private readonly pace: HTMLElement;
-  /** The helper hand, moved into the card it points at. */
-  readonly hand: HTMLElement;
-  /** The hand card it points at now, or null. */
+  /** The helper crest's badge, moved onto the card the Helper will play next. */
+  readonly badge: HTMLElement;
+  /** The hand card it is on now, or null. */
   private marked: HTMLElement | null = null;
   private on: HelperHudState = { helper: false, slower: false };
 
@@ -77,10 +81,10 @@ export class HelperHud {
     this.pill.append(this.crest, this.pace);
     tray.appendChild(this.pill);
 
-    this.hand = document.createElement("span");
-    this.hand.className = "helper-hand";
-    this.hand.setAttribute("aria-hidden", "true");
-    this.hand.innerHTML = helperHandArt();
+    this.badge = document.createElement("span");
+    this.badge.className = "helper-badge";
+    this.badge.setAttribute("aria-hidden", "true");
+    this.badge.innerHTML = helperCrestArt("helper-badge__art");
   }
 
   /** A battle starts (or a non-battle screen shows: null): what to show for it. */
@@ -94,7 +98,7 @@ export class HelperHud {
 
   /**
    * Every frame: the card the Helper will play next (null: none), and how
-   * far its second has run (0 to 1). The hand goes onto that card in the
+   * far its second has run (0 to 1). The badge goes onto that card in the
    * hand tray, wherever the tray has put it.
    */
   frame(next: CardId | null, progress: number): void {
@@ -111,12 +115,12 @@ export class HelperHud {
       }
     }
     if (!btn) {
-      this.hand.remove();
+      this.badge.remove();
       return;
     }
-    // The tray redraws a card's insides when a new card is dealt: put the hand back.
-    if (this.hand.parentElement !== btn) btn.appendChild(this.hand);
-    this.hand.style.setProperty("--helper-t", String(Math.max(0, Math.min(1, progress))));
+    // The tray redraws a card's insides when a new card is dealt: put the badge back.
+    if (this.badge.parentElement !== btn) btn.appendChild(this.badge);
+    this.badge.style.setProperty("--helper-t", String(Math.max(0, Math.min(1, progress))));
   }
 }
 

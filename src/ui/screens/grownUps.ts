@@ -297,7 +297,7 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
 
   for (const render of grownUpRows()) {
     try {
-      render(root, close);
+      render(root, close, () => openGrownUps(deps));
     } catch (err) {
       console.error("[grown-ups] rows failed", err);
     }

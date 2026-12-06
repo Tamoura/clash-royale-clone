@@ -4,7 +4,8 @@
  * - The Grown-ups corner (behind the grown-up check): one group, "Helper
  *   and slower pace", with one switch, "Allowed for this player". It is the
  *   player playing now's own (meta/helperSettings.ts); with more than one
- *   player on the tablet the row shows whose badge it is for.
+ *   player on the tablet the row shows whose badge it is for. Turning it on
+ *   asks two sums first (the door-that-matters check, no hold).
  * - Battle setup: once a grown-up allowed them, two switches the child can
  *   turn off (and on) without a grown-up, "Helper" and "Slower pace". Not
  *   shown at all before that: nothing to wonder about, nothing to ask for.
@@ -14,6 +15,7 @@
 import type { AppCtx } from "../app/ctx";
 import type { PlayerStore } from "../meta/players";
 import { helperSettings, onHelperSettings, setHelperAllowed, setHelperSwitch, type HelperStore } from "../meta/helperSettings";
+import { askGrownUp, type GateOpts } from "./grownUpGate";
 import { tr } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { helperCrestArt } from "./helperArt";
@@ -43,8 +45,19 @@ function rowHead(pic: string, label: string, how: string, howId: string): HTMLEl
   return l;
 }
 
-/** An on/off switch (role=switch) that reads `get` and writes through `set`. */
-function switchButton(label: string, howId: string, get: () => boolean, set: (on: boolean) => void, key: string): HTMLButtonElement {
+/**
+ * An on/off switch (role=switch) that reads `get` and writes through `set`.
+ * With `askToTurnOn`, turning it on is left to that (it turns it on itself
+ * once it may); the switch shows what is stored after.
+ */
+function switchButton(
+  label: string,
+  howId: string,
+  get: () => boolean,
+  set: (on: boolean) => void,
+  key: string,
+  askToTurnOn?: () => Promise<void>,
+): HTMLButtonElement {
   const sw = el("button", "v2-switch");
   sw.type = "button";
   sw.setAttribute("role", "switch");
@@ -53,7 +66,12 @@ function switchButton(label: string, howId: string, get: () => boolean, set: (on
   sw.dataset.helper = key;
   const show = (): void => sw.setAttribute("aria-checked", String(get()));
   sw.addEventListener("click", () => {
-    set(!get());
+    const next = !get();
+    if (next && askToTurnOn) {
+      void askToTurnOn().then(show, show);
+      return;
+    }
+    set(next);
     show();
   });
   show();
@@ -65,6 +83,11 @@ export interface HelperUiDeps {
   store?: HelperStore | null;
   /** The players' store, for whose badge the corner's switch is (localStorage by default). */
   players?: PlayerStore | null;
+  /** The grown-up check (ui/grownUpGate.ts askGrownUp by default; tests pass their own dice). */
+  ask?: (opts: GateOpts) => Promise<boolean>;
+  /** Close the corner before the check (so the check is the only sheet up), and open it again after. */
+  closeCorner?: () => void;
+  reopenCorner?: () => void;
 }
 
 function pageStore(): (HelperStore & PlayerStore) | null {
@@ -88,9 +111,23 @@ export function helperCornerGroup(deps: HelperUiDeps = {}): HTMLElement {
   // its name, said as Read aloud's row beside it says it (ui/playerNow.ts).
   const who = playerNowLine(players, "helper-corner__who");
   if (who) row.querySelector(".v2-set-words")?.appendChild(who);
-  row.appendChild(
-    switchButton(say(W.allow), howId, () => helperSettings(store).allowed, (on) => setHelperAllowed(on, store), "allowed"),
-  );
+  // Turning it on changes how this player's battles are played (and their
+  // trophies count the same), so it asks the door-that-matters check first:
+  // two sums right in a row and no hold, whose label a child who reads could
+  // follow (round 10 review), as removing a player does. The corner closes
+  // so the check is the only sheet up, and opens again after (on once the
+  // sums were right). Turning it off asks nothing.
+  const askToAllow = async (): Promise<void> => {
+    const ask = deps.ask ?? ((o: GateOpts) => askGrownUp(o));
+    deps.closeCorner?.();
+    try {
+      if (await ask({ sumOnly: true })) setHelperAllowed(true, store);
+    } finally {
+      deps.reopenCorner?.();
+    }
+  };
+  const sw = switchButton(say(W.allow), howId, () => helperSettings(store).allowed, (on) => setHelperAllowed(on, store), "allowed", askToAllow);
+  row.appendChild(sw);
   g.appendChild(row);
   return g;
 }

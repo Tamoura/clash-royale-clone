@@ -38,7 +38,7 @@ import { setViewSide } from "../render3d/scene/common";
 import { arenaPicture } from "./arenaArt";
 import { lanePicture } from "./bannersArt";
 import { ARENAS } from "../meta/arenas";
-import { helperCrestArt, helperHandArt } from "./helperArt";
+import { helperCrestArt } from "./helperArt";
 import { DIZZY_SWIRL_SVG } from "./whatsNew";
 import { ATLAS_GRID, ATLAS_SIZE, CELL, DECAL_COLS, paintDecalAtlas, paintParticleAtlas } from "../render3d/scene/fx/atlas";
 import { paintGlyphs } from "../render3d/scene/fx/glyphs";
@@ -681,13 +681,13 @@ describe("Ramadan's lanterns and the Eid crest carry no crescent", () => {
 });
 
 /**
- * The Helper (S55): the helper hand (a pointing glove) and its crest (the
- * glove on a teal roundel). No star, no crescent (the roundel's two circles
- * share one centre, no arc-only path), no writing.
+ * The Helper (S55): its crest (a pointing glove on a teal roundel), which
+ * is also the badge on the card it plays next. No star, no crescent (the
+ * roundel's two circles share one centre, no arc-only path), no writing.
  */
-describe("the Helper's hand and crest carry no star, crescent or writing", () => {
+describe("the Helper's crest carries no star, crescent or writing", () => {
   it("no star, no crescent, nothing written", () => {
-    for (const markup of [helperHandArt(), helperCrestArt()]) {
+    for (const markup of [helperCrestArt(), helperCrestArt("helper-badge__art")]) {
       expect(starsIn(markup), markup.slice(0, 80)).toEqual([]);
       expect(arcOnlySubpaths(markup), markup.slice(0, 80)).toEqual([]);
       expect(markup).not.toMatch(/<text|[\u0600-\u06ff]/);
@@ -1181,8 +1181,7 @@ describe("no star of any number of points, and no upright cross, in any SVG pict
     out["crest pattern"] = crestPatternArt(24, 24, 1.25);
     out["lantern string"] = lanternStringArt();
     out["new player"] = svgNewPlayer();
-    // Round 10's other pictures (integration): the Helper's hand and crest, What's new's dizzy swirl.
-    out["helper hand"] = helperHandArt();
+    // Round 10's other pictures (integration): the Helper's crest (also its card badge), What's new's dizzy swirl.
     out["helper crest"] = helperCrestArt();
     out["what's new swirl"] = DIZZY_SWIRL_SVG;
     for (const { file, svg } of stylesheetPictures()) out[`stylesheet ${file}`] = svg;

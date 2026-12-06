@@ -213,7 +213,9 @@ describe("it never takes the card the child is touching", () => {
     expect(chooseHelperCard(b, "player", threat, { card: "knight", pressing: false })).toBe("archers");
   });
 
-  it("drops the card it was showing as soon as the child touches it, and shows another for a full second", () => {
+  // Round 10 review: a child who picked up the card the Helper showed saw the
+  // sign jump to another card within 250 ms, and was led from card to card.
+  it("puts the card it was showing away as soon as the child picks it up, and rests 2 seconds so the child plays first", () => {
     const b = fresh();
     sparks(b, 10);
     enemyAt(b, "knight", 4, RIVER_Y + 4);
@@ -223,12 +225,32 @@ describe("it never takes the card the child is touching", () => {
     const touch: HelperTouch = { card: "knight", pressing: false };
     const t = HELPER_IDLE_STEPS + 21;
     expect(h.beforeStep(b, t, touch)).toBeNull();
-    expect(h.plan).toMatchObject({ card: "archers", from: t, at: t + HELPER_LEAD_STEPS });
-    // It never plays the knight while the child holds it, only the archers, a second later.
-    const moves = ask(h, b, t + 1, t + HELPER_LEAD_STEPS, touch);
+    expect(h.preview).toBeNull();
+    // Nothing else is shown or played for its whole rest while the child holds the knight.
+    const shown = new Set<string>();
+    for (let s = t + 1; s < t + HELPER_REST_STEPS; s++) {
+      expect(h.beforeStep(b, s, touch)).toBeNull();
+      if (h.preview) shown.add(h.preview);
+    }
+    expect([...shown]).toEqual([]);
+    // The rest over and the child still holding it: another card, shown a full second, never the knight.
+    const after = t + HELPER_REST_STEPS;
+    const moves = ask(h, b, after, after + HELPER_LEAD_STEPS, touch);
     expect(moves.map((m) => m.card)).toEqual(["archers"]);
-    expect(moves[0].step).toBe(t + HELPER_LEAD_STEPS);
+    expect(moves[0].step).toBe(after + HELPER_LEAD_STEPS);
     expect(sideState(b, "player").hand.cards).toContain("knight");
+  });
+
+  it("touching another card than the one it shows changes nothing: it plays its card a second after it chose it", () => {
+    const b = fresh();
+    sparks(b, 10);
+    enemyAt(b, "knight", 4, RIVER_Y + 4);
+    const h = new BattleHelper();
+    ask(h, b, 0, HELPER_IDLE_STEPS);
+    const due = h.plan!.at;
+    expect(h.preview).toBe("knight");
+    const moves = ask(h, b, HELPER_IDLE_STEPS + 1, due, { card: "giant", pressing: false });
+    expect(moves.map((m) => [m.card, m.step])).toEqual([["knight", due]]);
   });
 
   it("waits while a finger is down on a card, and plays only once it lifts", () => {
