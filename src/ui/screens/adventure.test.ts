@@ -272,6 +272,12 @@ describe("the end of a trail battle", () => {
         expect(text).toContain("You beat Hazel!");
         expect(text).toContain("Crew outfit: Olive");
       }
+      // "A new look for your towers!" sits beside the portrait, under the name,
+      // and its chip right under the portrait (round 10: a line higher, so a
+      // phone shows it with the break reminder above).
+      const head = card.querySelector(".adv-result-gate")!;
+      expect(head.textContent).toContain(ed === "arabic" ? "مظهر جديد لأبراجك!" : t.i18n.tr(...t.words.RESULT_WORDS.newLook));
+      expect(card.children.indexOf(card.querySelector(".adv-result-look")!)).toBe(card.children.indexOf(head) + 1);
       // The look is owned now: the wardrobe reads the Gatekeepers beaten.
       expect(t.progress.loadGatesBeaten()).toEqual(["gk1"]);
     });

@@ -27,6 +27,62 @@ describe("result celebration", () => {
   });
 });
 
+describe("a line asked to come first (the break reminder) sits under the verdict (round 10)", () => {
+  it("before the crowns, the rewards and a gift, so a small phone shows it as the card opens", async () => {
+    vi.resetModules();
+    const doc = installFakeDom();
+    vi.stubGlobal("addEventListener", () => {});
+    try {
+      const { ResultScreen } = await import("./result");
+      const { buildResultStats } = await import("./hudModel");
+      const { createBattle } = await import("../game/battle");
+      const root = doc.createElement("div");
+      doc.body.appendChild(root);
+      const screen = new ResultScreen(root as never);
+      const lead = doc.createElement("div");
+      lead.className = "gu-break";
+      const other = doc.createElement("div");
+      other.className = "adv-result";
+      const gift = { id: "g7", size: "big" as const, from: "first-win" as const, gold: 120, card: "zap" as const, shards: { knight: 8 } };
+      screen.show(
+        {
+          myName: "You",
+          theirName: "Bot",
+          trophyDelta: 30,
+          goldDelta: 50,
+          gift,
+          note: null,
+          reason: "Why it ended",
+          lead: [lead as never],
+          extras: [other as never],
+          stats: buildResultStats(createBattle(), "player"),
+          timeline: [],
+          tip: null,
+          mySide: "player" as const,
+          online: false,
+          outcome: "win",
+          myCrowns: 3,
+          theirCrowns: 0,
+        },
+        { onOk: () => {}, onAgain: () => {} },
+      );
+      const order = (root.querySelector(".res-panel")!.children as unknown as { className: string }[]).map((c) => c.className.split(" ")[0]);
+      const at = (c: string) => order.indexOf(c);
+      // The verdict first (the ribbon, three crowns, the why), then the line, then the rest.
+      expect(at("res-ribbon")).toBe(0);
+      expect(at("res-extras")).toBeGreaterThan(at("res-reason"));
+      expect(at("res-extras")).toBeLessThan(at("res-crowns"));
+      expect(at("res-crowns")).toBeLessThan(at("res-chest"));
+      expect(root.querySelector(".res-lead")!.children[0]).toBe(lead);
+      // The other lines stay after the rewards, as before.
+      expect(order.lastIndexOf("res-extras")).toBeGreaterThan(at("res-chest"));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+});
+
 describe("the result ribbon and the line after a loss", () => {
   it("a loss reads a warm 'Good try!', never DEFEAT; a win stays VICTORY", async () => {
     const { ribbonText } = await import("./result");

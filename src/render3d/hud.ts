@@ -12,7 +12,7 @@ import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait, kingPortrait } from "./cardportraits";
 import { emit, on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
-import { resultExtras } from "../app/slots";
+import { resultExtraGroups } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
@@ -1792,6 +1792,7 @@ export class Hud {
     const goldDelta = now && this.walletAtStart ? now.gold - this.walletAtStart.gold : null;
     const online = this.cb.isOnline?.() ?? end?.online ?? false;
     const gift = this.rewardGift;
+    const lines = end ? resultExtraGroups(end) : { first: [], rest: [] };
     this.result.show(
       {
         outcome: m.result.outcome,
@@ -1807,7 +1808,8 @@ export class Hud {
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
         cheer,
-        extras: end ? resultExtras(end) : [],
+        lead: lines.first,
+        extras: lines.rest,
         stats,
         timeline,
         tip,

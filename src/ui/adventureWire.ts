@@ -142,7 +142,9 @@ export function trailResultCard(
     card.appendChild(head);
     const look = lookDef(g.look.slot, g.look.id);
     if (look) {
-      card.appendChild(line("span", tr(...RESULT_WORDS.newLook)));
+      // Beside the portrait, under the name (round 10): the new look and its
+      // chip come a line higher, in view on a phone with the break reminder.
+      words.appendChild(line("span", tr(...RESULT_WORDS.newLook)));
       const kind = LOOK_SLOT_WORDS[look.slot];
       const chip = line("span", `${tr(...kind)}: ${tr(...look.name)}`);
       chip.className = "adv-result-look";
