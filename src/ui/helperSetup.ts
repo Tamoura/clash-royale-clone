@@ -19,6 +19,7 @@ import { icon, type IconName } from "./icons";
 import { helperCrestArt } from "./helperArt";
 import { HELPER_WORDS as W } from "./helperWords";
 import { playerNowLine } from "./playerNow";
+import { speakerButton } from "./readAloud";
 import "./styles/helper.css";
 
 const say = (w: readonly [string, string]): string => tr(w[0], w[1]);
@@ -104,11 +105,18 @@ export function helperSetupGroup(_ctx: Pick<AppCtx, "tr">, deps: HelperUiDeps = 
   const g = el("section", "v2-setup-group helper-setup");
   const head = el("div", "v2-setup-head");
   head.appendChild(el("h3", "", say(W.setupTitle)));
+  // Read-aloud (S53): one speaker in the heading reads the group (its title,
+  // then each switch's name and line), so a child who cannot read knows what
+  // the two switches do before turning one off.
+  const said: string[] = [say(W.setupTitle)];
+  const speaker = speakerButton({ id: "setup.helper", read: () => said });
+  if (speaker) head.appendChild(speaker);
   g.appendChild(head);
   const row = (which: "helper" | "slower", pic: string, label: readonly [string, string], how: readonly [string, string]): HTMLElement => {
     const r = el("div", "v2-set-row helper-setup__row");
     const howId = `setup-how-${which}`;
     r.appendChild(rowHead(pic, say(label), say(how), howId));
+    said.push(say(label), say(how));
     r.appendChild(switchButton(say(label), howId, () => helperSettings(store)[which], (on) => setHelperSwitch(which, on, store), which));
     return r;
   };
@@ -131,3 +139,4 @@ export function helperSetupGroup(_ctx: Pick<AppCtx, "tr">, deps: HelperUiDeps = 
   });
   return g;
 }
+

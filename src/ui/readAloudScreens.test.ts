@@ -96,6 +96,11 @@ function ctxAt(tr: AppCtx["tr"], host: unknown, owned: CardId[] = DEFAULT_DECK.s
 const speakers = (root: FakeElement | FakeDocument): FakeElement[] => root.querySelectorAll(".ra-say");
 const words = (el: FakeElement | null): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
+/** Let every piece being read reach its end. */
+function drain(): void {
+  for (let i = 0; i < 20 && synth.speaking; i++) synth.finish();
+}
+
 /** Tap a speaker; return what was said (and finish each piece). */
 function hear(b: FakeElement): string[] {
   const before = synth.said.length;
@@ -190,6 +195,198 @@ describe("the coach's tip after a lost battle", () => {
       expect(synth.said.length > 0).toBe(mode === "auto");
       off();
     }
+  });
+});
+
+// The battle help card stops a solo battle for words ("New! Skeletons / Beat
+// it with: Arrows / OK!", or the King tip): a child who cannot read hears
+// them from a speaker beside the name, and with Auto as the card opens (the
+// battle waits, so nothing is missed). The King tip on a won battle's
+// results looks like the coach's tip and has its speaker too.
+describe("the battle help card and the King tip", () => {
+  async function foeRig(edition: Edition, mode: Mode) {
+    await boot(edition, mode);
+    const fc = await import("./foeCard");
+    const hooks = await import("../app/hooks");
+    const slots = await import("../app/slots");
+    const { createBattle } = await import("../game/battle");
+    (await import("./banner")).setPhase("playing");
+    const canvas = doc.createElement("canvas");
+    doc.body.appendChild(canvas);
+    const off = fc.installFoeHelp({
+      canvas: canvas as unknown as HTMLElement,
+      toScreen: (x, y) => ({ x: x * 20, y: y * 20 }),
+      owned: () => ["knight", "archers", "arrows", "mini-pekka", "musketeer"],
+      cardPicked: () => false,
+      tutorial: () => false,
+    });
+    const battle = createBattle();
+    battle.time = 10;
+    hooks.emit("matchStart", { kind: "ladder", battle, mySide: "player", online: false, replay: false });
+    const newFoe = (): FakeElement | null => {
+      hooks.emit("battleEvent", { ev: { type: "deploy", side: "enemy", cardId: "skeletons", x: 9, y: 8 }, mySide: "player" });
+      hooks.emit("frame", { dt: 1 / 60, presentDt: 1 / 60, alpha: 1, phase: "playing", battle });
+      return doc.querySelector(".foe-card");
+    };
+    return { fc, hooks, slots, battle, off, newFoe };
+  }
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) a new enemy's card: the speaker beside its name reads New!, the name and Beat it with: its card`, async () => {
+      const { fc, newFoe, off } = await foeRig(edition, "tap");
+      const card = newFoe()!;
+      expect(fc.foeHelpPausing()).toBe(true);
+      const b = card.querySelector(".fc-head .ra-say") as FakeElement;
+      expect(b.hidden).toBe(false);
+      expect(speakers(card)).toHaveLength(1);
+      const shown = [".fc-new", ".fc-name", ".fc-line"].map((q) => words(card.querySelector(q) as FakeElement));
+      expect(shown[2]).toContain(edition === "arabic" ? "سهام" : "Arrows");
+      expect(hear(b)).toEqual(shown);
+      // Its own tap never closes the card (the card closes on a press anywhere else).
+      expect(doc.querySelector(".foe-card")).not.toBeNull();
+      expect(synth.spoken.every((u) => u.voice?.localService === true)).toBe(true);
+      off();
+    });
+  }
+
+  it("Auto reads the card as it opens (the battle is stopped); Tap to hear waits for a tap; Off has no speaker", async () => {
+    for (const mode of ["auto", "tap", "off"] as const) {
+      const { newFoe, off } = await foeRig("normal", mode);
+      const card = newFoe()!;
+      drain();
+      if (mode === "auto") expect(synth.said).toEqual(["New!", "Skeletons", words(card.querySelector(".fc-line") as FakeElement)]);
+      else expect(synth.said).toEqual([]);
+      expect(speakers(card).length).toBe(mode === "off" ? 0 : 1);
+      off();
+    }
+  });
+
+  it("closing the card stops its reading", async () => {
+    const { newFoe, off } = await foeRig("normal", "auto");
+    newFoe();
+    const ra = await import("./readAloud");
+    expect(ra.isReading()).toBe(true);
+    (doc.querySelector(".fc-ok") as FakeElement).click();
+    vi.advanceTimersByTime(ra.OWNER_CHECK_MS);
+    expect(ra.isReading()).toBe(false);
+    off();
+  });
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) the King tip card in battle, and the King tip on the results, each have a speaker`, async () => {
+      const { hooks, battle, off } = await foeRig(edition, "tap");
+      hooks.emit("battleEvent", { ev: { type: "king-wake", side: "enemy" }, mySide: "player" });
+      hooks.emit("frame", { dt: 1 / 60, presentDt: 1 / 60, alpha: 1, phase: "playing", battle });
+      const card = doc.querySelector(".foe-card") as FakeElement;
+      expect(card.dataset.kind).toBe("king");
+      expect(hear(card.querySelector(".ra-say") as FakeElement)).toEqual([words(card.querySelector(".fc-tip") as FakeElement)]);
+      (doc.querySelector(".fc-ok") as FakeElement).click();
+      off();
+
+      // A battle that ended before the tip could show: it waits for the results card.
+      const r = await foeRig(edition, "tap");
+      r.hooks.emit("battleEvent", { ev: { type: "king-wake", side: "enemy" }, mySide: "player" });
+      r.battle.result = { winner: "player" } as never;
+      const end = { kind: "ladder", winner: "player", mySide: "player", myCrowns: 1, theirCrowns: 0, trophyDelta: 10, online: false, battle: r.battle, replay: false, sandbox: false } as MatchEndPayload;
+      const note = r.slots.resultExtras(end).find((e) => (e as unknown as FakeElement).dataset.tip === "king-wake") as unknown as FakeElement;
+      doc.body.appendChild(note);
+      const text = note.querySelector(".ui-coach-tip__text") as FakeElement;
+      expect(text.children[1].className).toBe("ra-say");
+      expect(hear(text.children[1])).toEqual([words(text.querySelector("b") as FakeElement), words(text.children[3])]);
+      r.off();
+    });
+  }
+
+  it("Auto reads the King tip as the results card comes up, unless the lost battle's own coach tip is being read", async () => {
+    const { hooks, slots, battle, off } = await foeRig("normal", "auto");
+    hooks.emit("battleEvent", { ev: { type: "king-wake", side: "enemy" }, mySide: "player" });
+    battle.result = { winner: "player" } as never;
+    const end = { kind: "ladder", winner: "player", mySide: "player", myCrowns: 1, theirCrowns: 0, trophyDelta: 10, online: false, battle, replay: false, sandbox: false } as MatchEndPayload;
+    const note = slots.resultExtras(end).find((e) => (e as unknown as FakeElement).dataset.tip === "king-wake") as unknown as FakeElement;
+    doc.body.appendChild(note);
+    hooks.emit("resultShown", { battle });
+    await Promise.resolve();
+    drain();
+    expect(synth.said.join(" ")).toContain("Hitting the King wakes him.");
+    off();
+
+    const r = await foeRig("normal", "auto");
+    r.hooks.emit("battleEvent", { ev: { type: "king-wake", side: "enemy" }, mySide: "player" });
+    const lost = { ...end, winner: "enemy", battle: r.battle } as MatchEndPayload;
+    const n2 = r.slots.resultExtras(lost).find((e) => (e as unknown as FakeElement).dataset.tip === "king-wake") as unknown as FakeElement;
+    doc.body.appendChild(n2);
+    const ra = await import("./readAloud");
+    ra.say(["The coach's own tip."], { auto: true });
+    r.hooks.emit("resultShown", { battle: r.battle });
+    await Promise.resolve();
+    drain();
+    expect(synth.said).toEqual(["The coach's own tip."]);
+    r.off();
+  });
+});
+
+// Battle setup's "Help in battle" group (once a grown-up allowed the Helper):
+// two switches with a glove and a turtle. One speaker in its heading reads
+// what they are, so a child who cannot read knows before turning one off.
+describe("Battle setup's Help in battle switches", () => {
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) one speaker in the heading reads the title, then each switch's name and line`, async () => {
+      const { tr } = await boot(edition, "tap");
+      localStorage.setItem("cr-clone-helper", JSON.stringify({ v: 1, allowed: true, helper: true, slower: true }));
+      const { helperSetupGroup } = await import("./helperSetup");
+      const g = helperSetupGroup({ tr })! as unknown as FakeElement;
+      doc.body.appendChild(g);
+      expect(speakers(g)).toHaveLength(1);
+      const b = g.querySelector(".v2-setup-head .ra-say") as FakeElement;
+      expect(b.hidden).toBe(false);
+      const shown = [words(g.querySelector(".v2-setup-head h3") as FakeElement)];
+      for (const r of g.querySelectorAll(".helper-setup__row")) {
+        const how = words(r.querySelector(".v2-set-how") as FakeElement);
+        const all = words(r.querySelector(".v2-set-words") as FakeElement);
+        shown.push(all.slice(0, all.length - how.length).trim(), how);
+      }
+      expect(shown).toEqual(
+        edition === "arabic"
+          ? ["مساعدة في المعركة", "المساعد", "يساعدك في الدفاع حين تتوقف.", "سرعة أبطأ", "المعركة كلها أبطأ."]
+          : ["Help in battle", "Helper", "Helps you defend when you stop.", "Slower pace", "The whole battle goes slower."],
+      );
+      expect(hear(b)).toEqual(shown);
+    });
+  }
+
+  it("Off: the heading is the title alone, as before", async () => {
+    const { tr } = await boot("normal", "off");
+    localStorage.setItem("cr-clone-helper", JSON.stringify({ v: 1, allowed: true, helper: true, slower: true }));
+    const { helperSetupGroup } = await import("./helperSetup");
+    const g = helperSetupGroup({ tr })! as unknown as FakeElement;
+    expect((g.querySelector(".v2-setup-head") as FakeElement).children.map((c) => c.tagName)).toEqual(["H3"]);
+  });
+});
+
+// Watch again's show-me clips teach a card at work: one speaker per clip
+// row reads its title and its line.
+describe("Watch again's show-me clips", () => {
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) each clip row has one speaker at its title's end that reads the title and the line`, async () => {
+      const { tr, host } = await boot(edition, "tap");
+      const { openWatch } = await import("./screens/watch");
+      openWatch({ ...ctxAt(tr, host), hasReplay: () => false, legacyReplayAge: () => null, watchClip: vi.fn() } as unknown as AppCtx);
+      const rows = doc.querySelectorAll(".watch-clip");
+      expect(rows.length).toBeGreaterThanOrEqual(3);
+      for (const r of rows) {
+        expect(speakers(r)).toHaveLength(1);
+        const b = r.querySelector(".watch-clip__head .ra-say") as FakeElement;
+        expect(hear(b)).toEqual([words(r.querySelector(".challenge-name") as FakeElement), words(r.querySelector(".challenge-blurb") as FakeElement)]);
+      }
+    });
+  }
+
+  it("Off: the clip rows are as before (no speaker)", async () => {
+    const { tr, host } = await boot("normal", "off");
+    const { openWatch } = await import("./screens/watch");
+    openWatch({ ...ctxAt(tr, host), hasReplay: () => false, legacyReplayAge: () => null, watchClip: vi.fn() } as unknown as AppCtx);
+    expect(speakers(doc)).toEqual([]);
+    expect(doc.querySelector(".watch-clip__head")).toBeNull();
   });
 });
 

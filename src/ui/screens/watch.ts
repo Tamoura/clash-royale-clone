@@ -28,6 +28,7 @@ import { button, sheet } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { mountSubscreen } from "./frame";
+import { speakerButton } from "../readAloud";
 import { markTileSeen } from "../../meta/tilesSeen";
 import { PARTY_TEXT } from "./partyModes";
 import "../styles/watch.css";
@@ -184,9 +185,15 @@ function clipRow(ctx: AppCtx, c: Clip): HTMLElement {
   const info = el("div", "challenge-info");
   const title = el("div", "challenge-name", tr(c.spec.title[0], c.spec.title[1]));
   title.dir = "auto";
-  info.appendChild(title);
   const line = el("div", "challenge-blurb", tr(c.spec.line[0], c.spec.line[1]));
   line.dir = "auto";
+  // Read-aloud (S53): a clip teaches, so a speaker at its title's end reads the title and its line.
+  const say = speakerButton({ id: `clip.${c.spec.id}`, read: () => [title, line] });
+  if (say) {
+    const head = el("div", "ra-line watch-clip__head");
+    head.append(title, say);
+    info.appendChild(head);
+  } else info.appendChild(title);
   info.appendChild(line);
   row.appendChild(info);
   const play = button({

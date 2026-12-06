@@ -211,4 +211,60 @@ describe("what keeps it quiet, and what stops it", () => {
     expect(wire.openVoice()).toBe(false);
     off();
   });
+
+  it("in a friend game's battle a tap sends nothing, not even the silent line; the first tap after it does", async () => {
+    const { wire, hooks } = await load("normal", { "cr-clone-read-aloud": "auto" });
+    const synth = installFakeSpeech([localEn]);
+    const listeners: ((e: unknown) => void)[] = [];
+    vi.stubGlobal("addEventListener", (type: string, fn: (e: unknown) => void) => {
+      if (type === "pointerdown") listeners.push(fn);
+    });
+    const off = wire.installReadAloud();
+    hooks.emit("matchStart", start(true));
+    listeners.forEach((fn) => fn(new FakeEvent("pointerdown")));
+    expect(synth.spoken).toEqual([]);
+    hooks.emit("matchEnd", end(true));
+    listeners.forEach((fn) => fn(new FakeEvent("pointerdown")));
+    expect(synth.spoken).toHaveLength(1);
+    expect(synth.spoken[0]).toMatchObject({ text: "", volume: 0 });
+    off();
+  });
+
+  // A reading started by itself with no line tied to it (the 300 ms look
+  // at its line cannot stop it): the tablet switched away, or the page
+  // closing, stops it at once and the music comes back up.
+  for (const how of ["visibilitychange", "pagehide"] as const) {
+    it(`a ${how === "pagehide" ? "page that goes away" : "hidden tab"} stops a reading at once, and the music comes back up`, async () => {
+      const { wire, ra } = await load("normal", { "cr-clone-read-aloud": "auto" });
+      const synth = installFakeSpeech([localEn]);
+      const sound = await import("../audio/sound");
+      const engine = { speechDuck: vi.fn() };
+      vi.spyOn(sound, "existingSoundEngine").mockReturnValue(engine as never);
+      const win = new Map<string, ((e: unknown) => void)[]>();
+      vi.stubGlobal("addEventListener", (type: string, fn: (e: unknown) => void) => win.set(type, [...(win.get(type) ?? []), fn]));
+      const off = wire.installReadAloud();
+      expect(ra.autoRead("coach.tip", ["A tip read by itself, with no line tied to it."])).toBe(true);
+      expect(ra.isReading()).toBe(true);
+      const cancels = synth.cancels;
+      if (how === "visibilitychange") {
+        (document as unknown as { hidden: boolean }).hidden = true;
+        document.dispatchEvent(new FakeEvent("visibilitychange") as unknown as Event);
+      } else for (const fn of win.get("pagehide") ?? []) fn(new FakeEvent("pagehide"));
+      expect(ra.isReading()).toBe(false);
+      expect(synth.cancels).toBeGreaterThan(cancels);
+      expect(engine.speechDuck.mock.calls.at(-1)).toEqual([false, false]);
+      off();
+    });
+  }
+
+  it("a tab that is shown again (not hidden) keeps reading", async () => {
+    const { wire, ra } = await load("normal", { "cr-clone-read-aloud": "tap" });
+    installFakeSpeech([localEn]);
+    const off = wire.installReadAloud();
+    ra.say(["Still here"]);
+    (document as unknown as { hidden: boolean }).hidden = false;
+    document.dispatchEvent(new FakeEvent("visibilitychange") as unknown as Event);
+    expect(ra.isReading()).toBe(true);
+    off();
+  });
 });

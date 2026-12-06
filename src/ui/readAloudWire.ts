@@ -31,6 +31,7 @@ import {
   changed,
   localVoice,
   onReadAloud,
+  readAloudBlocked,
   readAloudMode,
   retryRefused,
   setReadAloudBlocked,
@@ -231,7 +232,8 @@ export function installReadAloud(): () => void {
   // Auto on a tablet that speaks only after a tap: the first tap opens the voice with an empty line.
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     const prime = (): void => {
-      if (readAloudMode() !== "auto") return;
+      // A friend game's battle reads nothing, not even this silent line: the first tap after it opens the voice.
+      if (readAloudMode() !== "auto" || readAloudBlocked()) return;
       window.removeEventListener("pointerdown", prime, true);
       openVoice();
       // A lesson the browser would not read before this tap is read now (if it is still on screen).
