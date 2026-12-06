@@ -28,6 +28,8 @@
  * again; nothing turns red.
  */
 import "../styles/online.css";
+// The session and its overlay come with this screen (they were in the start before).
+import "../../match/onlineKit";
 import type { AppCtx, LobbyOpts } from "../../app/ctx";
 import { on } from "../../app/hooks";
 import { reloadToNewest } from "../../app/offline";

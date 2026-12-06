@@ -37,6 +37,7 @@ import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { BLOW_MS, MOMENT_MS } from "../render3d/celebration";
 import { TEACH_LINES, teachIdleText, teachNudgeCopy, teachStepHint, teachStepText } from "./teachWords";
+import { HAND_SVG } from "./handArt";
 
 /** The latest the ending comes after the finish: once the moment on the field is over (S16). */
 const TUTORIAL_ENDING_LATEST_MS = BLOW_MS + MOMENT_MS + 250;
@@ -45,17 +46,9 @@ export { tutorialDone } from "../game/tutorial";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** An original cartoon glove; the fingertip sits at HAND_TIP in its viewBox. */
-export const HAND_SVG =
-  `<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false">` +
-  `<g stroke="#1a1030" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">` +
-  `<path fill="#ffffff" d="M20 36V10a6 6 0 0 1 12 0v26z"/>` +
-  `<path fill="#ffffff" d="M14 42c0-5 3-8 7-8h22c5 0 8 3 8 8v9c0 9-7 15-16 15h-6c-8 0-15-6-15-15z"/>` +
-  `<path fill="#dfe7f2" stroke="none" d="M17 52c2 7 7 11 14 11h4c6 0 11-4 13-10-4 4-9 5-15 5s-12-2-16-6z"/>` +
-  `<path fill="none" d="M33 34v8M41 34v8"/>` +
-  `<path fill="#ffffff" d="M15 45c-5-1-8 1-8 5s3 6 8 6"/>` +
-  `<rect class="tut-hand-cuff" x="17" y="63" width="30" height="8" rx="3"/>` +
-  `</g></svg>`;
+// The glove (an original cartoon) lives in ./handArt.ts: the gift shelf points with it too,
+// and the guided battle loads on first use (src/app/pieces.ts). Its fingertip sits at HAND_TIP.
+export { HAND_SVG };
 const HAND_VIEW = { w: 64, h: 72 };
 const HAND_TIP = { x: 26, y: 5 };
 const HAND_PX = 58;

@@ -212,9 +212,10 @@ const TABLES: Readonly<Record<string, string>> = {
  * "file: text".
  */
 const KEEP_ARABIC = new Set<string>([
-  // The Numbers choice itself: each option is the digits it picks.
-  "src/ui/screens/settings.ts: ١٢٣",
-  "src/ui/screens/settings.ts: الساعة ٢:٣٠ والذهب ١٬٢٥٠",
+  // The Numbers choice itself: each option is the digits it picks (its own
+  // light file, since Settings loads on first use).
+  "src/ui/digitOptions.ts: ١٢٣",
+  "src/ui/digitOptions.ts: الساعة ٢:٣٠ والذهب ١٬٢٥٠",
 ]);
 
 /** Calls whose arguments may carry Arabic digits: they write them under the choice. */

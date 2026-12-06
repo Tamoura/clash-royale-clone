@@ -4,7 +4,7 @@
  * check like everything there. main.ts calls this once at boot.
  */
 import { helperCornerGroup, type HelperUiDeps } from "./helperSetup";
-import { registerGrownUpRows } from "./screens/grownUps";
+import { registerGrownUpRows } from "./grownUpRows";
 
 /** Put the group into the Grown-ups corner. Returns the undo. */
 export function installHelperCorner(deps: HelperUiDeps = {}): () => void {

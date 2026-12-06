@@ -84,11 +84,34 @@ import {
   type TapeSetup,
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
-import { clipById } from "./content/clips";
+import type { Clip } from "./content/clips";
 import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
 import { turnStart, type TurnPlan } from "./match/familyTurns";
-import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
-import { clipBannerText, clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
+// Family turns and Watch load on first use (src/app/pieces.ts); their results
+// cards and battle hooks are wired from these light files. What the two
+// screens (and the guided battle, which Family turns' Teach a grown-up
+// opens, and Party modes and Draft, which Watch names) used to bring into the
+// start first still comes in here, in the same order, so the game starts up
+// exactly as before (src/app/pieces.test.ts).
+import "./ui/playerCrests";
+import "./ui/styles/tutorial.css";
+import "./game/tutorial";
+import "./match/online";
+import "./app/grownUps";
+import "./match/rewards";
+import "./ui/roomCode";
+import "./ui/screens/frame";
+import "./ui/styles/family.css";
+import { familyAgainLabel, familyTakesOver, registerFamilyWire } from "./ui/familyWire";
+import "./match/botNames";
+import "./render/challengeText";
+import "./match/party";
+import "./game/draft";
+import "./ui/screens/tileFit";
+import "./ui/screens/battleSetup";
+import "./ui/styles/party.css";
+import "./ui/styles/watch.css";
+import { clipBannerText, registerWatchAgain, type WatchSpeed } from "./ui/watchAgain";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
 import { loadTowerTroop, type TowerTroopId } from "./game/towers";
@@ -109,7 +132,6 @@ import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
 import { trailTapeSetup } from "./match/kindTapes";
 import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
 import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailOpponentNames, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
-import { openAdventure } from "./ui/screens/adventure";
 import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
@@ -125,7 +147,7 @@ import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
 import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
-import { openFourBanners, RUN_NAME } from "./ui/screens/fourBanners";
+import { RUN_NAME } from "./ui/screens/fourBannersTile";
 import { loadBanners } from "./meta/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
@@ -195,19 +217,38 @@ import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
 import { profileSync } from "./meta/profileSync";
 import { trophyLossAt } from "./meta/economy";
-import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
-import { openDeckPicker } from "./ui/screens/deckPicker";
+// The deck editor loads on first use (openDeckPicker, above); what it used to
+// bring into the start first still comes in here, in the same order.
+import "./meta/deckCode";
+import "./meta/deckLink";
 import { handleDeckLink } from "./ui/deckLinkWire";
-import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
-import { openFriendLobby } from "./ui/screens/lobby";
-import { openStudio } from "./ui/screens/studio";
+// The screens a child opens from Home load on first use (src/app/pieces.ts):
+// opened through openPiece() / lazyCall() (src/ui/pieceWait.ts).
+import {
+  adventurePiece,
+  bannersPiece,
+  challengesPiece,
+  deckPickerPiece,
+  draftPiece,
+  familyPiece,
+  lobbyPiece,
+  studioPiece,
+  tutorialPiece,
+  watchPiece,
+} from "./app/pieces";
+import { lazyCall, openPiece, warmUpPieces } from "./ui/pieceWait";
+// Stand-ins, so these are called as before.
+const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
+const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
+const openDeckPicker = lazyCall(deckPickerPiece, (m) => m.openDeckPicker);
+const openDraft = lazyCall(draftPiece, (m) => m.openDraft);
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
-import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
+import { tutorialDone } from "./game/tutorial";
 import {
   MATCH_CLOCK,
   badSpotReason,
@@ -281,6 +322,11 @@ if (gallerySubject) {
   );
   throw new Error("gallery mode"); // stop the battle bootstrap
 }
+// A first-time player's guided battle loads on first use (src/app/pieces.ts):
+// start it now, while the rest of the game starts. The first frame (and so
+// the splash) waits for it (bootHold, at the end of this file), so the first
+// battle starts as before.
+let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? tutorialPiece.load().catch(() => undefined) : null;
 const topbar = document.getElementById("topbar")!;
 const hudRoot = document.getElementById("hud")!;
 const overlay = document.getElementById("overlay")!;
@@ -401,6 +447,16 @@ let pendingGuest = false;
 /** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
 let familyPlan: TurnPlan | null = null;
 let closeClipEnd: (() => void) | null = null;
+
+/** The Watch screen (it loads on first use, src/app/pieces.ts). */
+function openWatch(c: AppCtx): void {
+  openPiece(watchPiece, (w) => w.openWatch(c));
+}
+
+/** A show-me clip by its id: clips play only from the Watch screen, so its piece is in whenever one plays. */
+function clipById(id: string): Clip | null {
+  return watchPiece.now()?.clipById(id) ?? null;
+}
 
 // ---- The Helper and Slower pace (S55, match/helper.ts, match/assist.ts) ------
 // For a player a grown-up allowed them for (meta/helperSettings.ts), in the
@@ -1144,13 +1200,14 @@ function endClip(): void {
     problemLog.record("error", new Error(`clip ${id} ended away from its tape`), "replay");
   }
   if (!clip) return;
-  closeClipEnd = clipEndSheet(clip, {
-    again: () => ctx.watchClip(id),
-    more: () => {
-      endTape();
-      openWatch(ctx);
-    },
-  });
+  closeClipEnd =
+    watchPiece.now()?.clipEndSheet(clip, {
+      again: () => ctx.watchClip(id),
+      more: () => {
+        endTape();
+        openWatch(ctx);
+      },
+    }) ?? null;
 }
 registerSimHold(() => clipEnded);
 
@@ -1680,7 +1737,7 @@ const ctx: AppCtx = {
   // champion and cards go back to the player's own) before that screen opens.
   openFamily: () => {
     endTape();
-    openFamily(ctx);
+    openPiece(familyPiece, (f) => f.openFamily(ctx));
   },
   startReplay: () =>
     afterCastGate(() => {
@@ -1713,10 +1770,12 @@ const ctx: AppCtx = {
       startTape(kept.tape, { id, clip: null }, speed);
     }),
   watchClip: (id) =>
-    afterCastGate(() => {
-      const clip = clipById(id);
-      if (clip) startTape(clip.tape, { id: null, clip: id });
-    }),
+    openPiece(watchPiece, (w) =>
+      afterCastGate(() => {
+        const clip = w.clipById(id);
+        if (clip) startTape(clip.tape, { id: null, clip: id });
+      }),
+    ),
   openWatch: () => {
     endTape();
     openWatch(ctx);
@@ -1733,11 +1792,11 @@ const ctx: AppCtx = {
     openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
   },
   openDraft: () => openDraft(ctx),
-  openStudio: () => openStudio(ctx),
+  openStudio: () => openPiece(studioPiece, (m) => m.openStudio(ctx)),
   openBanners: () => {
     endTape();
     leaveOnline();
-    openFourBanners(ctx);
+    openPiece(bannersPiece, (m) => m.openFourBanners(ctx));
   },
   openLobby: (opts) => {
     // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
@@ -1746,7 +1805,7 @@ const ctx: AppCtx = {
       return;
     }
     party = null; // a friend game plays the lobby's mode
-    openFriendLobby(ctx, meta.playerDeck.slice(), opts);
+    openPiece(lobbyPiece, (m) => m.openFriendLobby(ctx, meta.playerDeck.slice(), opts));
   },
   scene,
   sound: audio,
@@ -1804,7 +1863,7 @@ on("matchStart", (m) => {
   familyPlan = null;
 });
 // Family turns (S42): each turn's result goes to the round.
-registerFamily();
+registerFamilyWire();
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);
@@ -1969,7 +2028,17 @@ function firstScreen(settle: boolean): void {
   handleDeckLink(ctx);
   // A first-time player (edition picked) learns in the guided battle first.
   if (EDITION_CHOSEN && !tutorialDone()) {
-    startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+    // The guided battle comes first, even for a ?join= link. It may still be
+    // loading: the first frame and the boot splash wait for it (bootHold).
+    // If it cannot load and the child taps Back on the kind message, Home.
+    bootHold ??= tutorialPiece.load().catch(() => undefined);
+    openPiece(
+      tutorialPiece,
+      (t) => t.startTutorial(ctx),
+      () => {
+        if (!screenNow) openHome();
+      },
+    );
   } else {
     openHome();
     // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
@@ -1987,6 +2056,9 @@ if (EDITION_CHOSEN && whoIsPlayingDue()) {
 } else {
   firstScreen(true);
 }
+// The screens that load on first use (src/app/pieces.ts) come in quietly
+// from now on, in idle time and never under a battle.
+warmUpPieces();
 
 // ---- Emotes ------------------------------------------------------------
 
@@ -2643,8 +2715,17 @@ function frameBody(now: number): void {
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 
-requestAnimationFrame(frame);
-requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+/** The first frame, then the boot splash goes. */
+function firstFrame(): void {
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+}
+// A first-time player's guided battle may still be loading (bootHold): the
+// first frame waits for it, so the battle is set up before it is drawn, as
+// before (if it cannot load, the frame comes all the same and its kind
+// message shows over it).
+if (bootHold) void bootHold.then(firstFrame);
+else firstFrame();
 
 // Dev-only hook for the lockstep determinism test (stripped from prod builds).
 if (import.meta.env.DEV) {

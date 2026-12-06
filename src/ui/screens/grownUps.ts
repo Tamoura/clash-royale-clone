@@ -30,6 +30,7 @@ import { BREAK_CHOICES, grownUps, onGrownUps, setGrownUps, type BreakMinutes } f
 import { segmented, toast } from "../components";
 import { ARABIC } from "../../render3d/theme";
 import { askGrownUp } from "../grownUpGate";
+import { grownUpRows } from "../grownUpRows";
 import { ACCESS, CARD_LINES, CONTACT_LEAD, type Words } from "../grownUpsWords";
 import { fmtNum, measureAr, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
@@ -44,22 +45,10 @@ export const PRIVACY_PAGE = "privacy.html";
 /** Its Arabic half (the section's id): the Golden Age opens the page there. */
 export const PRIVACY_AR = "#ar";
 
-/**
- * More rows for the corner, from other features (a read-aloud switch, the
- * Helper): each gets the corner's body and the function that closes the
- * corner. Rendered after the built-in groups, in registration order.
- */
-export type GrownUpRows = (host: HTMLElement, closeCorner: () => void) => void;
-const extraRows: GrownUpRows[] = [];
-
-/** Add rows to the Grown-ups corner; returns the function that takes them away. */
-export function registerGrownUpRows(render: GrownUpRows): () => void {
-  extraRows.push(render);
-  return () => {
-    const i = extraRows.indexOf(render);
-    if (i >= 0) extraRows.splice(i, 1);
-  };
-}
+// More rows for the corner, from other features (a read-aloud switch, the
+// Helper): their registry is ../grownUpRows.ts, so a feature can add rows at
+// boot while the corner itself loads on first use (src/app/pieces.ts).
+export { registerGrownUpRows, type GrownUpRows } from "../grownUpRows";
 
 function group(title: string, cls = ""): HTMLElement {
   const g = document.createElement("section");
@@ -306,7 +295,7 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
   help.appendChild(problemReportRow(close));
   root.appendChild(help);
 
-  for (const render of extraRows.slice()) {
+  for (const render of grownUpRows()) {
     try {
       render(root, close);
     } catch (err) {

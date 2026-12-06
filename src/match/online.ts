@@ -31,7 +31,7 @@ import {
   resolveRelayUrl,
   type RelayTarget,
 } from "../net/relayUrl";
-import { OnlineSession, type MatchInfo } from "../net/session";
+import type { MatchInfo, OnlineSession } from "../net/session";
 import type { AppCtx } from "../app/ctx";
 import { friendEmotesMuted, onGrownUps, onlineAllowed } from "../app/grownUps";
 import { emit, on, setPendingSpend } from "../app/hooks";
@@ -44,11 +44,32 @@ import { toast } from "../ui/components";
 import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
 import { nickname, nicknameShort } from "../ui/nickname";
-import { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
+import type { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
+// The session and its overlay load with Play a friend's lobby (./onlineKit.ts),
+// the only place a session is made; their stylesheet stays where it always
+// came into the start, so the one stylesheet is unchanged.
+import "../ui/styles/online.css";
 import { GAME_MODES, type GameMode } from "./modes";
 
 /** Key of the friendly-win counter (online wins, never trophies). */
 export const FRIENDLY_WINS_KEY = "cr-clone-friendly-wins";
+
+/**
+ * The friend-game machinery (the session and its overlay): it loads with Play
+ * a friend's lobby (src/app/pieces.ts), and ./onlineKit.ts hands it over here.
+ * No lobby yet, no session.
+ */
+export interface OnlineKit {
+  OnlineSession: typeof OnlineSession;
+  OnlineOverlay: typeof OnlineOverlay;
+  opponentLeftBanner: typeof opponentLeftBanner;
+}
+let kit: OnlineKit | null = null;
+
+/** ./onlineKit.ts, once loaded: sessions can be made from now on. */
+export function useOnlineKit(k: OnlineKit): void {
+  kit = k;
+}
 
 let session: OnlineSession | null = null;
 let overlay: OnlineOverlay | null = null;
@@ -157,6 +178,9 @@ export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   if (!onlineAllowed()) return null;
   const url = relayTarget().url;
   if (!url) return null;
+  // The machinery comes with the lobby (./onlineKit.ts), which is what calls this.
+  if (!kit) return null;
+  const { OnlineSession } = kit;
   const s = new OnlineSession({ url, loadout: myLoadout(ctx) });
   s.onChange = (x) => {
     for (const fn of [...listeners]) fn(x);
@@ -164,7 +188,7 @@ export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   s.onMatch = (m) => beginOnlineMatch(ctx, m);
   s.onEmote = (side, e) => showOnlineEmote(ctx, side, e);
   session = s;
-  ensureOverlay(ctx).attach(s);
+  ensureOverlay(ctx, kit).attach(s);
   return s;
 }
 
@@ -397,7 +421,7 @@ export function handleJoinLink(ctx: AppCtx): void {
 
 // ---- Shared wiring (once per page) ----------------------------------------------
 
-function ensureOverlay(ctx: AppCtx): OnlineOverlay {
+function ensureOverlay(ctx: AppCtx, { OnlineOverlay, opponentLeftBanner }: OnlineKit): OnlineOverlay {
   overlay ??= new OnlineOverlay({
     onHome: () => {
       leaveOnline();

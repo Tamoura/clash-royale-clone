@@ -35,7 +35,7 @@ import { aimIcon, aimShort, aimText, missText, rulesShort, rulesText, solvedText
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { speakerButton } from "./readAloud";
-import { flyerTip, markWords } from "./screens/adventure";
+import { flyerTip, markWords } from "./screens/adventureTile";
 import "./styles/adventure.css";
 
 /**

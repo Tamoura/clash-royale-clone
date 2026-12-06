@@ -17,7 +17,16 @@ import { icon } from "../icons";
 import { rarityPips } from "../rarityPips";
 import { cardTileCanvas, tileName } from "./common";
 import { currentArenaIndex, mountSubscreen, section } from "./frame";
-import { cardProgress, openCardInfo, unlockArena } from "./cardInfo";
+import { cardProgress, unlockArena } from "./cardProgress";
+// The card info sheet loads on first use (src/app/pieces.ts). What it used to
+// bring into the start first still comes in here, in the same order, so the
+// game starts up exactly as before (src/app/pieces.test.ts).
+import "../../render/cardinfo";
+import "../styles/levelUp.css";
+import "./cardStats";
+import { cardInfoPiece } from "../../app/pieces";
+import { lazyCall } from "../pieceWait";
+const openCardInfo = lazyCall(cardInfoPiece, (m) => m.openCardInfo);
 
 export function openCollection(ctx: AppCtx): void {
   const draw = (): void => {

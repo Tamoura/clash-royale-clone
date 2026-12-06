@@ -44,7 +44,7 @@ import {
   type UtteranceLike,
 } from "./readAloud";
 import { badgeName } from "./screens/players";
-import { registerGrownUpRows } from "./screens/grownUps";
+import { registerGrownUpRows } from "./grownUpRows";
 import "./styles/readaloud.css";
 
 // ---- Words ---------------------------------------------------------------------------
