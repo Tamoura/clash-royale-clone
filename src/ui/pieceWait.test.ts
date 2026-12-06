@@ -101,6 +101,29 @@ describe("opening a screen that loads on first use", () => {
     expect(opened).toEqual(["offline:retry"]);
   });
 
+  // Round 10 review: a new player's guided battle whose file failed ran its
+  // clock, empty, under the kind message. A solo battle waits while it is up.
+  it("a solo battle waits while the kind message is up, and goes on after Back or Try again", async () => {
+    const { simHeld } = await import("../app/hooks");
+    const h = handPiece("held");
+    openPiece(h.p, (m) => m.open("x"));
+    expect(simHeld()).toBe(false);
+    await h.settle(false);
+    expect(modal()).not.toBeNull();
+    expect(simHeld()).toBe(true);
+    doc.querySelector(".ui-modal__cancel")!.click();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(simHeld()).toBe(false);
+    openPiece(h.p, (m) => m.open("y"));
+    await h.settle(false);
+    expect(simHeld()).toBe(true);
+    doc.querySelector(".ui-modal__ok")!.click();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(simHeld()).toBe(false);
+    await h.settle(true);
+    expect(opened).toEqual(["held:y"]);
+  });
+
   it("Back leaves everything as it was", async () => {
     const h = handPiece("back");
     openPiece(h.p, (m) => m.open("x"));
@@ -134,6 +157,22 @@ describe("opening a screen that loads on first use", () => {
     await h.settle(true);
     expect(opened).toEqual([]);
     expect(wait()).toBeNull();
+  });
+
+  // Round 10 review: a load that failed after another screen had taken over
+  // was not tested. The child is somewhere else now: no kind message, and the
+  // caller hears it was dropped.
+  it("a load that fails after another screen took over shows no message, and says it was dropped", async () => {
+    const h = handPiece("gone");
+    const dropped = vi.fn();
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    openPiece(h.p, (m) => m.open("x"), dropped);
+    emit("screen", { id: "collection", sceneMode: "none" });
+    await h.settle(false);
+    expect(modal()).toBeNull();
+    expect(wait()).toBeNull();
+    expect(opened).toEqual([]);
+    expect(dropped).toHaveBeenCalledTimes(1);
   });
 
   it("Home drawn again under the wait is still Home: the piece opens", async () => {

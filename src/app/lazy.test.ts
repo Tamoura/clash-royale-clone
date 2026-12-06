@@ -121,6 +121,32 @@ describe("the quiet warm-up after Home", () => {
     expect(b.p.now()).toEqual({ name: "b2" });
   });
 
+  // Round 10 review: the page going away between the steps (after the idle
+  // time was asked for, or after a piece came in) was not tested.
+  it("stops when the page goes away after its idle time was asked for, or after a piece came in", async () => {
+    const a = handPiece("a4");
+    const b = handPiece("b4");
+    const d = fakeWarm();
+    warmPieces([a.p, b.p], d);
+    d.run(); // the start: asks for idle time
+    d.aliveNow = false; // the page goes before that idle time comes
+    d.run();
+    expect(a.loads()).toBe(0);
+
+    const c = handPiece("c4");
+    const e = handPiece("e4");
+    const d2 = fakeWarm();
+    warmPieces([c.p, e.p], d2);
+    d2.run();
+    d2.run(); // idle: c loads
+    expect(c.loads()).toBe(1);
+    d2.aliveNow = false; // the page goes while c is coming in
+    await c.settle(true);
+    d2.run();
+    d2.run();
+    expect(e.loads()).toBe(0);
+  });
+
   it("does nothing once the page is gone or it was stopped", () => {
     const a = handPiece("a3");
     const d = fakeWarm();

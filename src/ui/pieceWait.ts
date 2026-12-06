@@ -8,7 +8,7 @@
  * kind "This part did not load" message offers Try again or Back, and the
  * child stays where they were. Words in both editions (tr()).
  */
-import { on } from "../app/hooks";
+import { on, registerSimHold } from "../app/hooks";
 import { allPieces, warmPieces, type Piece } from "../app/lazy";
 import { problemLog } from "../app/problemLog";
 import { confirm } from "./components";
@@ -49,6 +49,13 @@ on("screen", (s) => {
 });
 /** Bumped by every open: only the latest one a child asked for opens. */
 let asks = 0;
+/**
+ * Kind messages up now. A solo battle under one waits (round 10 review: a
+ * new player's guided battle whose file failed ran its clock, empty, under
+ * the message); it goes on once the child taps Try again or Back.
+ */
+let messagesUp = 0;
+registerSimHold(() => messagesUp > 0);
 /** The wait on screen now, if any. */
 let waiting: { el: HTMLElement; done: () => void } | null = null;
 
@@ -119,7 +126,9 @@ export function openPiece<M>(p: Piece<M>, use: (m: M) => void, dropped?: () => v
     if (stale()) return dropped?.();
     problemLog.record("error", err, `piece ${p.name}`);
     const w = pieceWords();
+    messagesUp++;
     void confirm({ title: w.title, body: w.body, okLabel: w.again, cancelLabel: w.back, emphasis: "ok" }).then((again) => {
+      messagesUp = Math.max(0, messagesUp - 1);
       if (again && !stale()) openPiece(p, use, dropped);
       else dropped?.();
     });
