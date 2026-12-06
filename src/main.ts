@@ -535,7 +535,6 @@ const meta: MetaState = {
   abilityChoice: loadAbility(),
 };
 let battleCardsPlayed = 0;
-const towerTimeline: string[] = [];
 let questsBattleRef: BattleState | null = null;
 
 saveSeason(meta.season);
@@ -2542,18 +2541,6 @@ const battleEventSteps: readonly EventStep[] = [
     if (ev.type === "death" && (ev.kind === "princess-tower" || ev.kind === "king-tower")) {
       flashImpact();
       flyCrown(ev.x, ev.y, ev.side);
-      // Report timeline: who lost which tower, and when.
-      const mm = Math.floor(battle.time / 60);
-      const ss = String(Math.floor(battle.time % 60)).padStart(2, "0");
-      const mine = ev.side === localSide();
-      const king = ev.kind === "king-tower";
-      towerTimeline.push(
-        `${mm}:${ss} — ${mine ? "🛡️" : "⚔️"} ${
-          king
-            ? mine ? tr("your King tower fell", "سقط برج الملك لديك") : tr("enemy King tower fell", "سقط برج الملك للخصم")
-            : mine ? tr("your side tower fell", "سقط البرج الجانبي لديك") : tr("enemy side tower fell", "سقط البرج الجانبي للخصم")
-        }`,
-      );
     }
   },
   (ev) => {
@@ -2696,12 +2683,10 @@ function frameBody(now: number): void {
   }
   if (!online) alpha = Math.min(1, Math.max(0, acc / SIM_DT));
   botEmoteCooldown = Math.max(0, botEmoteCooldown - dt);
-  // New battle object → fresh quest counters + report timeline.
+  // New battle object → fresh quest counters.
   if (questsBattleRef !== battle) {
     questsBattleRef = battle;
     battleCardsPlayed = 0;
-    towerTimeline.length = 0;
-    hud.setTimeline(towerTimeline);
     viewWarned = false;
   }
   // Each step of each event runs on its own, and the match always settles

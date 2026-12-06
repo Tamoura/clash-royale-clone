@@ -1473,9 +1473,6 @@ export class Hud {
     this.refreshLabels();
   }
 
-  /** @deprecated The HUD builds its own tower timeline from the battle events. */
-  setTimeline(_lines: string[]): void {}
-
   /**
    * Let a feature module supply or replace callbacks after construction
    * (online play sets isOnline, opponentLabel and onForfeit this way).

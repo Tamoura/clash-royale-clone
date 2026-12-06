@@ -206,8 +206,23 @@ export interface CornerDeps {
   contact?: string;
   /** Whether the tablet is online now (navigator.onLine by default). */
   online?: () => boolean;
+  /** Whether the privacy page is kept for offline use (the offline store, by default). */
+  pageKept?: () => Promise<boolean>;
   /** Players: the store the Bring back row reads (tests pass their own). */
   players?: PlayersDeps;
+}
+
+/**
+ * Whether the privacy page is in the offline store (public/sw.js keeps it
+ * with the game's files, so a page that has been open online has it).
+ */
+async function privacyPageKept(): Promise<boolean> {
+  try {
+    if (typeof caches === "undefined") return false;
+    return (await caches.match(new URL(PRIVACY_PAGE, document.baseURI).href, { ignoreSearch: true })) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 function browserOnline(): boolean {
@@ -241,18 +256,30 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
       tr("Privacy page", "صفحة الخصوصية"),
       "privacy",
       () => {
-        // Offline the page cannot load (the game itself would open in its place): say where the same words are.
-        if ((deps.online ?? browserOnline)()) {
+        const askAndOpen = (): void => {
           // The way out of the game: two sums first, whichever way the corner was opened.
           close();
           // Opened inside the tap that passes the gate, so no browser counts it as a pop-up.
           void askGrownUp({ sumOnly: true, onPass: () => openPrivacyPage(deps.open) }).then(() => openGrownUps(deps));
-        } else
-          toast(
-            tr("The privacy page needs the internet. For grown-ups says the same.", "صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه."),
-            "neutral",
-            5000,
-          );
+        };
+        if ((deps.online ?? browserOnline)()) {
+          askAndOpen();
+          return;
+        }
+        // Offline: the page opens from the offline store when it is kept
+        // there (round 10 review: it is, once the game has been open online,
+        // and the corner said it needed the internet). Only when it is not
+        // kept (the game itself would open in its place): say where the same
+        // words are.
+        void (deps.pageKept ?? privacyPageKept)().then((kept) => {
+          if (kept) askAndOpen();
+          else
+            toast(
+              tr("The privacy page needs the internet. For grown-ups says the same.", "صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه."),
+              "neutral",
+              5000,
+            );
+        });
       },
       tr("Opens outside the game", "تُفتح خارج اللعبة"),
     ),

@@ -53,9 +53,13 @@ import "./styles/readaloud.css";
 /** The row's words, [English, Arabic] (to the grown-ups: Arabic in the plural, as the corner's other lines). */
 export const READ_ALOUD_WORDS = {
   title: ["Read aloud", "القراءة بصوت عالٍ"],
+  // Round 10 review: it said "They never leave the tablet", a promise the game
+  // can only keep as far as the tablet tells it which voices work offline
+  // (readAloud.ts pickVoice: localService). Now it says just that, and how
+  // a grown-up can check.
   how: [
-    "The tablet's own voice reads the words. They never leave the tablet.",
-    "يقرأ صوت الجهاز نفسه الكلمات، ولا تغادر الكلمات الجهاز.",
+    "The game uses only a voice the tablet says works without the internet. To check, tap the speaker in flight mode.",
+    "لا تستخدم اللعبة إلا صوتًا يقول الجهاز إنه يعمل دون إنترنت. وللتأكد، اضغطوا زر السماعة في وضع الطيران.",
   ],
   off: ["Off", "إيقاف"],
   offBlurb: ["No speaker buttons.", "بلا أزرار سماعة."],

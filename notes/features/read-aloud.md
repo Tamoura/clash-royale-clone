@@ -52,7 +52,7 @@ motion is reduced); a second tap stops it.
 | A new thing's moment (Sandbox, Challenges) | its title and its line |
 | A gift's new card, on the summary under Collect | "Knight is new! Want it in your deck?" (never during the tap-through) |
 | Challenges: card trials, attack puzzles, defense puzzles | the name, the chips' words (the goal "Knock down the left tower", "Cards: 3", "Won"…), the line |
-| The Adventure Trail: each open or won battle | its name, its Gatekeeper ("Gatekeeper: Hazel, the Meadow Warden"), its line |
+| The Adventure Trail: each open or won battle | its name, its Gatekeeper ("Gatekeeper: Hazel, the Lighthouse Keeper"; round 10 gave the Classic Gatekeepers titles that fit their places), its line |
 | A battle's start card (an attack puzzle's goal, a Gatekeeper's name and line, a defense goal) | its words; the card stays up until the reading ends |
 | A Gatekeeper beaten, on the results card | "You beat Hazel!", their name, the new look and where to find it |
 | What's new, Welcome back, the Ramadan and Eid greetings | one speaker by the title reads the whole sheet, line by line |
@@ -249,7 +249,7 @@ error in any run):
   tower", "Big troop in front, shooters behind." (and the Golden Age's).
 - The Adventure Trail and Hazel's Gate / «بوابة سامي»: the battle row read;
   in battle the Gatekeeper's start card with its speaker (phone, 320 px,
-  tablet) read "Hazel, the Meadow Warden", "My garden troops never give
+  tablet) read "Hazel, the Meadow Warden" (her title before round 10's art-and-names; now "Hazel, the Lighthouse Keeper"), "My garden troops never give
   up!"; an attack puzzle's card tapped late with a slow reading stayed up
   past its usual time and went when the reading ended.
 - The guided battle with Auto (phone, 320 px with the biggest text, tablet,

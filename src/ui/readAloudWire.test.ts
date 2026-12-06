@@ -96,6 +96,18 @@ describe("the Grown-ups corner row", () => {
     expect(synth.said).toEqual([wire.READ_ALOUD_WORDS.how[0]]);
   });
 
+  // Round 10 review: "They never leave the tablet" promised more than the game
+  // can know (it trusts what the tablet says about each voice).
+  it("says only what the game can know about the voice, and how a grown-up can check", async () => {
+    const { wire } = await load("normal");
+    const [en, ar] = wire.READ_ALOUD_WORDS.how;
+    expect(en).not.toMatch(/never/i);
+    expect(en).toContain("the tablet says works without the internet");
+    expect(en).toContain("flight mode");
+    expect(ar).toContain("يقول الجهاز إنه يعمل دون إنترنت");
+    expect(ar).toContain("وضع الطيران");
+  });
+
   it("names the player it is for when the tablet has two players or more", async () => {
     const roster = { v: 1, gen: 1, active: "p2", next: 3, players: [{ id: "p1", crest: 0 }, { id: "p2", crest: 3 }] };
     const { wire } = await load("normal", { "cr-clone-players": JSON.stringify(roster) });

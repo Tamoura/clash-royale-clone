@@ -58,12 +58,14 @@ export const ON_TABLET: Words = [
 /**
  * The settings that help a child play (all in Settings), then round 10's
  * two per-player rows here in the corner: read-aloud (S53) and the Helper
- * with Slower pace (S55), both off until a grown-up turns them on. Classic
- * always shows 123, so only the Golden Age line names the Numbers choice.
+ * with Slower pace (S55), both off until a grown-up turns them on, and how
+ * to hear the guided battle read aloud (it comes before the corner can be
+ * opened, round 10 review). Classic always shows 123, so only the Golden
+ * Age line names the Numbers choice.
  */
 export const ACCESS: Words = [
-  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request. Here in the corner, for each player: read-aloud, and a Helper and slower pace in games against the computer.",
-  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام. وهنا في ركن الكبار، لكل لاعب: القراءة بصوت عالٍ، والمساعد والسرعة الأبطأ في المعارك ضد الكمبيوتر.",
+  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request. Here in the corner, for each player: read-aloud, and a Helper and slower pace in games against the computer. To hear the first lessons read aloud, turn read-aloud on, then use Settings, Replay the tutorial.",
+  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام. وهنا في ركن الكبار، لكل لاعب: القراءة بصوت عالٍ، والمساعد والسرعة الأبطأ في المعارك ضد الكمبيوتر. ولسماع الدروس الأولى مقروءة، شغّلوا القراءة بصوت عالٍ، ثم اختاروا من الإعدادات «أعد الدرس التعليمي».",
 ];
 
 /** The card's lines in order (the contact line, when there is one, comes last). */
