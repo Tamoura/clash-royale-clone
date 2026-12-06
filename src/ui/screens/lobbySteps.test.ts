@@ -11,9 +11,11 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const css: string = readFileSync(new URL("../styles/online.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+/** Every rule written for exactly `sel`, joined. */
 const rule = (sel: string): string => {
-  const at = css.indexOf(`${sel} {`);
-  return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  const out: string[] = [];
+  for (let at = css.indexOf(`\n${sel} {`); at >= 0; at = css.indexOf(`\n${sel} {`, at + 1)) out.push(css.slice(at, css.indexOf("}", at)));
+  return out.join("\n");
 };
 
 describe("the room's step labels keep whole words", () => {
