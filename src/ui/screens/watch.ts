@@ -30,6 +30,7 @@ import { button, sheet } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { mountSubscreen } from "./frame";
+import { markTileSeen } from "../../meta/tilesSeen";
 import { PARTY_TEXT } from "./partyModes";
 import "../styles/watch.css";
 
@@ -218,6 +219,7 @@ export function showLegacy(hasLegacy: boolean, kept: readonly SavedTape[]): bool
 
 /** The Watch screen (the Trail tab's Watch again tile). */
 export function openWatch(ctx: AppCtx): void {
+  markTileSeen("watch");
   mountSubscreen(ctx, {
     id: "watch",
     title: tr("Watch again", "شاهد مجددًا"),

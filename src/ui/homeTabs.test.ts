@@ -159,3 +159,27 @@ describe("Play a friend beside Battle", () => {
     expect(ctx.openDeckPicker).toHaveBeenCalledWith({ mode: "battle" });
   });
 });
+
+describe("the quiet NEW on Family turns and Watch again (round 10)", () => {
+  for (const ed of ["normal", "arabic"] as const) {
+    it(`${ed}: each tile says NEW, standing still, until its screen is first opened; then never again`, async () => {
+      const { home } = await boot({ "cr-clone-arena-theme": ed });
+      const ctx = { ...ctxWith(), openFamily: vi.fn(), openWatch: vi.fn() } as unknown as AppCtx;
+      const word = ed === "arabic" ? "جديد" : "NEW";
+      for (const make of [home.familyTile, home.watchTile]) {
+        const mark = (make(ctx) as unknown as FakeElement).querySelector(".v2-new") as FakeElement;
+        expect(mark.textContent).toBe(word);
+        expect(mark.className).toContain("v2-new--quiet");
+      }
+      const seen = await import("../meta/tilesSeen");
+      seen.markTileSeen("family");
+      expect((home.familyTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+      expect((home.watchTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).not.toBeNull();
+      seen.markTileSeen("watch");
+      expect((home.watchTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+      // A tap still opens the screen (which is what clears the mark).
+      (home.watchTile(ctx) as unknown as FakeElement).click();
+      expect(ctx.openWatch).toHaveBeenCalledTimes(1);
+    });
+  }
+});

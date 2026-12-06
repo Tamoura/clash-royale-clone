@@ -172,6 +172,31 @@ const endOf = (battle: MatchEndPayload["battle"], o: Partial<MatchEndPayload> = 
   ...o,
 });
 
+describe("the Trail tab's quiet NEW (round 10)", () => {
+  for (const ed of ["normal", "arabic"] as const) {
+    it(`${ed}: the tile says NEW, standing still, until the Adventure first opens`, async () => {
+      const t = await load(ed);
+      const tile = t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement;
+      const mark = tile.querySelector(".v2-new") as FakeElement;
+      expect(mark.textContent).toBe(ed === "arabic" ? "جديد" : "NEW");
+      expect(mark.className).toContain("v2-new--quiet");
+      t.screen.openAdventure(t.ctx, vi.fn());
+      expect(JSON.parse(store.data["cr-clone-tiles-seen"])).toEqual(["adventure"]);
+      expect((t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+    });
+  }
+
+  it("a player who already played the trail sees no NEW", async () => {
+    for (const progress of [
+      { won: ["adv-first-steps"], hard: [], marks: {}, misses: {} },
+      { won: [], hard: [], marks: {}, misses: { "adv-first-steps": 1 } },
+    ]) {
+      const t = await load("normal", { "cr-clone-adventure": JSON.stringify(progress) });
+      expect((t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+    }
+  });
+});
+
 describe("the end of a trail battle", () => {
   async function runOf(t: Awaited<ReturnType<typeof load>>, id: string, v: "normal" | "hard" | "gentle" = "normal") {
     const b = t.content.trailBattle(id)!;

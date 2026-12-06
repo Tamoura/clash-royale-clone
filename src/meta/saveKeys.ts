@@ -273,6 +273,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     perPlayer: true,
     note: "the Ramadan and Eid greetings already shown on this tablet, the newest few (ui/festiveSheet.ts): one-time notices, each player is greeted once",
   },
+  // ---- Round 10: the quiet NEW mark on three Trail tiles, this tablet only
+  {
+    key: "cr-clone-tiles-seen",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "the Trail tiles whose screen this player has opened (Adventure, Family turns, Watch again), so their one-time NEW mark goes (meta/tilesSeen.ts): a one-time notice like What's new, each player's own, never in a save",
+  },
   // ---- Round 8: players on one tablet (S61), this tablet only
   {
     key: "cr-clone-players",

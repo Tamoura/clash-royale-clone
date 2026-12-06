@@ -47,6 +47,7 @@ import { icon } from "../icons";
 import { PLAYER_CRESTS, playerCrestArt } from "../playerCrests";
 import { startTeachGrownUp } from "../tutorialOverlay";
 import { mountSubscreen } from "./frame";
+import { markTileSeen } from "../../meta/tilesSeen";
 import "../styles/family.css";
 
 // ---- Words -----------------------------------------------------------------------
@@ -136,6 +137,7 @@ function tabletBadges(): number[] {
 
 /** The Family turns screen: the round's next step, or a new round's setup. */
 export function openFamily(ctx: AppCtx): void {
+  markTileSeen("family");
   if (round && !roundOver(round)) {
     openHandOff(ctx);
     return;

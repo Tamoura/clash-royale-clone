@@ -947,6 +947,8 @@
 .v2-event-text { display: flex; flex-direction: column; gap: 2px; }
 .v2-event-text b { font-size: var(--fs-md); font-weight: 400; line-height: var(--lh-md); text-shadow: var(--cr-outline); }
 .v2-event-text small { font-size: var(--fs-sm); line-height: var(--lh-sm); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
+/* The quiet NEW on a tile not opened yet (meta/tilesSeen.ts): it stands still. */
+.v2-new.v2-new--quiet { animation: none; }
 .v2-event .v2-new,
 .v2-event .v2-lock {
   position: absolute;

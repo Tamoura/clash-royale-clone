@@ -103,6 +103,13 @@ afterEach(() => {
 });
 
 describe("the Watch screen", () => {
+  it("opening it takes the quiet NEW off the Trail tab's Watch again tile", async () => {
+    const w = await load();
+    expect(localStorage.getItem("cr-clone-tiles-seen")).toBeNull();
+    w.openWatch(ctx());
+    expect(JSON.parse(localStorage.getItem("cr-clone-tiles-seen")!)).toEqual(["watch"]);
+  });
+
   it("lists the kept battles newest first, with what they were and how they ended", async () => {
     const w = await load([
       { id: 8, tape: tape({ kind: "challenge", setup: { ...tape().setup, challenge: { id: "x", name: "First Defense", nameAr: "الدفاع الأول", blurb: "", blurbAr: "", deck: [], surviveFor: 30, waves: [], goldReward: 0 } }, winner: "enemy" }) },
