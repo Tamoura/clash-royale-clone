@@ -202,11 +202,11 @@ import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 // The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
-import { lobbyPiece, studioPiece } from "./app/pieces";
+import { lobbyPiece, studioPiece, tutorialPiece } from "./app/pieces";
 import { openPiece } from "./ui/pieceWait";
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
-import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
+import { tutorialDone } from "./game/tutorial";
 import {
   MATCH_CLOCK,
   badSpotReason,
@@ -275,6 +275,10 @@ if (gallerySubject) {
   );
   throw new Error("gallery mode"); // stop the battle bootstrap
 }
+// A first-time player's guided battle loads on first use (src/app/pieces.ts):
+// start it now, while the rest of the game starts. The splash waits for it
+// (bootHold, at the end of this file), so the first battle starts as before.
+let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? tutorialPiece.load().catch(() => undefined) : null;
 const topbar = document.getElementById("topbar")!;
 const hudRoot = document.getElementById("hud")!;
 const overlay = document.getElementById("overlay")!;
@@ -1877,7 +1881,10 @@ function firstScreen(settle: boolean): void {
   handleDeckLink(ctx);
   // A first-time player (edition picked) learns in the guided battle first.
   if (EDITION_CHOSEN && !tutorialDone()) {
-    startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+    // The guided battle comes first, even for a ?join= link. It may still be
+    // loading: the boot splash stays up until it is in (bootHold).
+    bootHold ??= tutorialPiece.load().catch(() => undefined);
+    openPiece(tutorialPiece, (t) => t.startTutorial(ctx));
   } else {
     openHome();
     // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
@@ -2540,7 +2547,14 @@ function frameBody(now: number): void {
 }
 
 requestAnimationFrame(frame);
-requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+// The boot splash goes after the first frame (and once a first-time
+// player's guided battle is in, or failed to load: then its kind message shows).
+requestAnimationFrame(() => {
+  const off = (): void => document.body.classList.add("booted");
+  if (bootHold) void bootHold.then(() => requestAnimationFrame(off));
+  else off();
+  bootHold = null;
+});
 
 // Dev-only hook for the lockstep determinism test (stripped from prod builds).
 if (import.meta.env.DEV) {

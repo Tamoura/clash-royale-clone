@@ -55,7 +55,7 @@ import { icon, type IconName } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
 import { giftGuideShowing } from "./screens/chests";
 import { LOAD_ICON } from "./screens/saveSheet";
-import { DIGIT_OPTIONS } from "./screens/settings";
+import { DIGIT_OPTIONS } from "./digitOptions";
 import { codeAnimalSvg } from "./codeAnimals";
 import { emoteSvg } from "./emoteArt";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";

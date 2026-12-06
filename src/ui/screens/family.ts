@@ -45,7 +45,17 @@ import { button, confirm, segmented, sheet } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
 import { PLAYER_CRESTS, playerCrestArt } from "../playerCrests";
-import { startTeachGrownUp } from "../tutorialOverlay";
+// The guided battle loads on first use (src/app/pieces.ts). What it used to
+// bring into the start first still comes in here, in the same order, so the
+// game starts up exactly as before (src/app/pieces.test.ts).
+import { tutorialPiece } from "../../app/pieces";
+import { openPiece } from "../pieceWait";
+import "../styles/tutorial.css";
+import "../../game/tutorial";
+import "../../match/online";
+import "../../app/grownUps";
+import "../../match/rewards";
+import "../roomCode";
 import { mountSubscreen } from "./frame";
 import "../styles/family.css";
 
@@ -214,7 +224,7 @@ function openSetup(ctx: AppCtx): void {
         variant: "secondary",
         icon: "play",
         label: tr("Teach", "علِّم"),
-        onClick: () => startTeachGrownUp(ctx, () => openFamily(ctx)),
+        onClick: () => openPiece(tutorialPiece, (t) => t.startTeachGrownUp(ctx, () => openFamily(ctx))),
       });
       go.classList.add("fam-teach__go");
       teach.appendChild(go);

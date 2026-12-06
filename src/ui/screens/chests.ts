@@ -31,7 +31,7 @@ import { giftArt, giftCount, giftInside, giftName, insideWords } from "../giftLo
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
-import { HAND_SVG } from "../tutorialOverlay";
+import { HAND_SVG } from "../handArt";
 import { playChestReveal } from "./chestReveal";
 
 // ---- Paying and opening ------------------------------------------------------------

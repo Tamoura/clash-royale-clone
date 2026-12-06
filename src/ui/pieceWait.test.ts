@@ -10,7 +10,7 @@ function handPiece(name: string): { p: Piece<{ open: (x: string) => void }>; loa
   const waiting: { resolve: (m: { open: (x: string) => void }) => void; reject: (e: Error) => void }[] = [];
   const p = piece(name, () => {
     n++;
-    return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
+    return new Promise<{ open: (x: string) => void }>((resolve, reject) => waiting.push({ resolve, reject }));
   });
   return {
     p,

@@ -16,3 +16,11 @@ import { piece } from "./lazy";
 export const studioPiece = piece("studio", () => import("../ui/screens/studio"));
 /** Play a friend's lobby (src/ui/screens/lobby.ts). */
 export const lobbyPiece = piece("lobby", () => import("../ui/screens/lobby"));
+/** Settings, with the Grown-ups corner, its privacy words and the Problem report (src/ui/screens/settings.ts). */
+export const settingsPiece = piece("settings", () => import("../ui/screens/settings"));
+/**
+ * The guided battle and Teach a grown-up (src/ui/tutorialOverlay.ts). A
+ * first-time player's boot starts loading it at once, and the boot splash
+ * stays up until it is in (main.ts), so the first battle starts as before.
+ */
+export const tutorialPiece = piece("tutorial", () => import("../ui/tutorialOverlay"));
