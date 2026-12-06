@@ -235,6 +235,9 @@ const pageOf = (build: string, base = "/", title = "Crown Rush"): string =>
   `<link rel="modulepreload" crossorigin href="${base}assets/three-${build}.js">` +
   `<link rel="stylesheet" crossorigin href="${base}assets/index-${build}.css"></head><body></body></html>`;
 
+/** The privacy page as `build` ships it: plain HTML, no script, no files of its own. */
+const privacyOf = (build: string): string => `<!doctype html><html><head><title>Privacy ${build}</title></head><body>Plain words.</body></html>`;
+
 /** Every file `build` emitted under assets/ (scope-relative), as the plugin lists them. */
 const filesOf = (build: string): string[] =>
   precacheList([
@@ -261,6 +264,7 @@ function serverOf(build: string, base = "/", opts: { failing?: string[]; title?:
     if (rel === "" || rel === "index.html") return html(pageOf(build, base, opts.title));
     if (filesOf(build).includes(rel)) return new Response(`/* ${build}: ${rel} */`, { headers: { "content-type": "text/javascript" } });
     if (rel.startsWith("models/") || /\.(png|webmanifest)$/.test(rel)) return new Response(`bin:${rel}`);
+    if (rel === "privacy.html") return html(privacyOf(build));
     if (rel === "healthz") return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
     return new Response("not found", { status: 404 });
   };
@@ -990,6 +994,47 @@ describe("service worker: the modelled cast and the icons are precached per buil
     const icons = (JSON.parse(manifestRaw) as { icons: { src: string }[] }).icons.map((i) => i.src);
     expect(linked.length).toBeGreaterThanOrEqual(3);
     for (const f of [...linked, ...icons]) expect(appFiles).toContain(f);
+  });
+
+  it("keeps the privacy page, script-free, so the Grown-ups corner's link opens offline", async () => {
+    const pages = JSON.parse(/const PAGES = (\[[^\]]*\]);/.exec(sw)![1]) as string[];
+    expect(pages).toEqual(["privacy.html"]);
+    expect(Object.keys(import.meta.glob("../../public/privacy.html"))).toHaveLength(1);
+    for (const base of ["/", "/clash-royale-clone/"]) {
+      const w = world(base);
+      w.setNetwork(serverOf("b1", base));
+      const worker = w.startWorker(workerOf("b1"));
+      expect(await worker.deploy()).toBe(true);
+      expect(w.held(cacheOf("b1"))).toContain("privacy.html");
+      // Offline: the privacy page itself (never the game in its place), at its Arabic half too.
+      w.setNetwork(offline);
+      expect((await worker.open(`${base}privacy.html`, "privacy-tab")).text).toBe(privacyOf("b1"));
+      expect((await worker.open(`${base}privacy.html#ar`, "privacy-tab-2")).text).toBe(privacyOf("b1"));
+      // Online: the kept copy at once, with no wait on a sleeping server.
+      const sleepy = stalled(serverOf("b1", base));
+      w.setNetwork(sleepy.net);
+      const nav = worker.navigate(`${base}privacy.html`, "privacy-tab-3");
+      const shown = watch(nav.response);
+      await w.settle();
+      expect(await shown()?.text()).toBe(privacyOf("b1"));
+      sleepy.release();
+      await nav.done;
+    }
+  });
+
+  it("an open privacy page never holds an older build's cache", async () => {
+    const w = world();
+    w.setNetwork(serverOf("b1"));
+    await w.startWorker(workerOf("b1")).deploy();
+    w.setNetwork(serverOf("b2"));
+    const next = w.startWorker(workerOf("b2"));
+    await next.deploy();
+    await next.open("", "game");
+    await next.open("privacy.html", "privacy-tab");
+    await w.advance(11000);
+    await next.get("assets/index-b2.js", "game");
+    await w.settle();
+    expect(w.cacheNames()).toEqual([cacheOf("b2")]);
   });
 
   it("serves a cached model with no network round trip", async () => {

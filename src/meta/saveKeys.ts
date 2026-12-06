@@ -290,7 +290,7 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     key: "cr-clone-player-removed",
     cls: D,
     shape: "json",
-    note: "the last player removed, kept until the next removal so a grown-up can bring them back from the Grown-ups corner (meta/players.ts): this tablet only, never in a save code",
+    note: "the last three players removed, newest first, so a grown-up can bring any of them back from the Grown-ups corner (meta/players.ts KEPT_REMOVED): this tablet only, never in a save code",
   },
   {
     key: "cr-clone-player-picked",

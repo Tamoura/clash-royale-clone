@@ -40,9 +40,10 @@
  * removal cut off half way). A roster that does not read is rebuilt from
  * the bundles, so no game is dropped because of it.
  *
- * Removing a player keeps their game aside (REMOVED_KEY) until the next
- * removal, so a grown-up can bring them back from the Grown-ups corner: a
- * child who got past the gate cannot wipe a sibling's game for good.
+ * Removing a player keeps their game aside (REMOVED_KEY), with the two
+ * removed before them (KEPT_REMOVED in all), so a grown-up can bring any of
+ * them back from the Grown-ups corner: a child who got past the gate cannot
+ * wipe a sibling's game for good, not even by removing two in a row.
  *
  * Pure apart from the injected store.
  */
@@ -59,8 +60,17 @@ export const PLAYER_SAVES_KEY = "cr-clone-player-saves";
  * name is repeated here and a test keeps the two the same).
  */
 export const BACKUP_KEY = "cr-clone-save-backup";
-/** The last player removed, kept until the next removal (device class; never in a save code). */
+/** The last players removed, newest first (device class; never in a save code). */
 export const REMOVED_KEY = "cr-clone-player-removed";
+/**
+ * How many removed players are kept to bring back: three. A tablet has four
+ * players at most, so three covers removing every player but the one
+ * playing (a child past the gate removing siblings one after another, or a
+ * family tidying up). Each kept game is one player's (a few KB, at most
+ * about 60 KB with five kept battles), so three stay well inside what any
+ * browser allows; a fourth removal lets the oldest go.
+ */
+export const KEPT_REMOVED = 3;
 
 /**
  * Four players at most: siblings who share one tablet are usually two to
@@ -526,15 +536,13 @@ export function removePlayer(store: PlayerStore, id: string, gen: number, now = 
   if (roster.switching) return { ok: false, reason: "busy" };
   if (roster.gen !== gen) return { ok: false, reason: "stale" };
   if (roster.active === id) return { ok: false, reason: "playing" };
-  // Their game is kept aside first (it replaces the one removed before): no room for it, nothing is removed.
+  // Their game is kept aside first, newest first beside the ones removed
+  // before (KEPT_REMOVED at most): no room for it even alone, nothing is removed.
   const bundle = readBundles(store)[id];
   const crest = roster.players.find((p) => p.id === id)!.crest;
   if (bundle) {
-    try {
-      store.setItem(REMOVED_KEY, JSON.stringify({ v: 1, id, crest, at: now, bundle } satisfies Removed));
-    } catch {
-      return { ok: false, reason: "storage" };
-    }
+    const kept = [{ id, crest, at: now, bundle }, ...readRemoved(store).filter((r) => r.id !== id)].slice(0, KEPT_REMOVED);
+    if (!writeRemoved(store, kept, true)) return { ok: false, reason: "storage" };
   }
   try {
     writeRoster(store, { ...roster, players: roster.players.filter((p) => p.id !== id) });
@@ -553,8 +561,8 @@ export function removePlayer(store: PlayerStore, id: string, gen: number, now = 
   return { ok: true, id };
 }
 
-interface Removed {
-  v: 1;
+/** One removed player kept aside. */
+interface RemovedEntry {
   /** Their id when they were removed (a removal cut off before the roster changed still lists it). */
   id: string;
   crest: number;
@@ -563,31 +571,104 @@ interface Removed {
   bundle: PlayerBundle;
 }
 
-/** The last player removed and kept aside, or null. Not offered while the roster still lists them (a removal cut off half way). */
-export function removedPlayer(store: PlayerStore): { crest: number; at: number; bundle: PlayerBundle } | null {
+/**
+ * What REMOVED_KEY holds: the newest removed player at the top, as builds
+ * before round 10 wrote and read it (so an older tab still finds the
+ * newest), and the ones removed before in `older`, newest first.
+ */
+interface Removed extends RemovedEntry {
+  v: 1;
+  older?: RemovedEntry[];
+}
+
+function sanitizeRemoved(raw: unknown): RemovedEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<RemovedEntry>;
+  if (typeof r.id !== "string" || !isCrest(r.crest)) return null;
+  const bundle = sanitizeBundle(r.bundle);
+  return bundle ? { id: r.id, crest: r.crest, at: Number(r.at) || 0, bundle } : null;
+}
+
+/** Every removed player kept, newest first, whether or not the roster still lists them. */
+function readRemoved(store: PlayerStore): RemovedEntry[] {
   const raw = get(store, REMOVED_KEY);
-  if (!raw) return null;
+  if (!raw) return [];
   try {
-    const r = JSON.parse(raw) as Partial<Removed>;
-    if (!r || r.v !== 1 || typeof r.id !== "string" || !isCrest(r.crest)) return null;
-    const bundle = sanitizeBundle(r.bundle);
-    if (!bundle) return null;
-    if (readRoster(store)?.players.some((p) => p.id === r.id)) return null;
-    return { crest: r.crest, at: Number(r.at) || 0, bundle };
+    const r = JSON.parse(raw) as Partial<Removed> | null;
+    if (!r || r.v !== 1) return [];
+    const out: RemovedEntry[] = [];
+    for (const one of [r, ...(Array.isArray(r.older) ? r.older : [])]) {
+      const e = sanitizeRemoved(one);
+      if (e && !out.some((o) => o.id === e.id)) out.push(e);
+    }
+    return out.slice(0, KEPT_REMOVED);
   } catch {
-    return null;
+    return [];
   }
 }
 
 /**
- * Bring the last player removed back (Grown-ups corner). They come back as
- * a new id, with their own crest if nobody took it meanwhile (else the first
- * free one), and the kept copy is dropped. The bundle first, then the
- * roster, then the copy: a cut-off bring-back leaves the copy to try again
- * (the next start drops a bundle nobody owns).
+ * Keep `list` (newest first). With `shrink`, a full tablet lets the oldest
+ * go until the rest fits (the newest alone at least). False when nothing
+ * could be written.
  */
-export function restoreRemoved(store: PlayerStore, gen: number): PlayerResult {
-  const kept = removedPlayer(store);
+function writeRemoved(store: PlayerStore, list: RemovedEntry[], shrink: boolean): boolean {
+  if (!list.length) {
+    try {
+      store.removeItem(REMOVED_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  for (let n = list.length; n >= (shrink ? 1 : list.length); n--) {
+    const [top, ...older] = list.slice(0, n);
+    const value: Removed = { v: 1, ...top, ...(older.length ? { older } : {}) };
+    try {
+      store.setItem(REMOVED_KEY, JSON.stringify(value));
+      return true;
+    } catch {
+      // too big for what is left: one fewer
+    }
+  }
+  return false;
+}
+
+/** A removed player a grown-up can bring back. */
+export interface RemovedPlayer {
+  /** Their id when they were removed (pass it to restoreRemoved). */
+  id: string;
+  crest: number;
+  at: number;
+  bundle: PlayerBundle;
+}
+
+/**
+ * The removed players kept aside, newest first (KEPT_REMOVED at most). A
+ * player the roster still lists (a removal cut off half way) is not offered.
+ */
+export function removedPlayers(store: PlayerStore): RemovedPlayer[] {
+  const listed = new Set(readRoster(store)?.players.map((p) => p.id) ?? []);
+  return readRemoved(store).filter((r) => !listed.has(r.id));
+}
+
+/** The last player removed and kept aside, or null (removedPlayers' newest). */
+export function removedPlayer(store: PlayerStore): { crest: number; at: number; bundle: PlayerBundle } | null {
+  const r = removedPlayers(store)[0];
+  return r ? { crest: r.crest, at: r.at, bundle: r.bundle } : null;
+}
+
+/**
+ * Bring a removed player back (Grown-ups corner): the one removed as `which`
+ * (their old id), or the last one removed. They come back as a new id, with
+ * their own crest if nobody took it meanwhile (else the first free one), and
+ * their kept copy is dropped (the others stay kept). The bundle first, then
+ * the roster, then the copy: a bring-back cut off before the roster changed
+ * leaves the copy to try again (the next start drops a bundle nobody owns).
+ */
+export function restoreRemoved(store: PlayerStore, gen: number, which?: string): PlayerResult {
+  const all = removedPlayers(store);
+  const kept = which === undefined ? all[0] : all.find((r) => r.id === which);
   if (!kept) return { ok: false, reason: "missing" };
   const roster = readRoster(store);
   if (!roster) return { ok: false, reason: "missing" };
@@ -604,10 +685,14 @@ export function restoreRemoved(store: PlayerStore, gen: number): PlayerResult {
   } catch {
     return { ok: false, reason: "storage" };
   }
-  try {
-    store.removeItem(REMOVED_KEY);
-  } catch {
-    // the roster lists them now, so the copy is no longer offered
+  // The others stay kept (a shorter list fits where the longer one did). If
+  // even that cannot be written, all copies go rather than offer this player twice.
+  if (!writeRemoved(store, readRemoved(store).filter((r) => r.id !== kept.id), false)) {
+    try {
+      store.removeItem(REMOVED_KEY);
+    } catch {
+      // nothing more can be done here
+    }
   }
   return { ok: true, id };
 }
