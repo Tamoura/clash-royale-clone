@@ -313,6 +313,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     perPlayer: true,
     note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere; each player's own, so a child who just picked up the tablet is not told to rest for a sibling's play (the grown-ups' minutes in cr-clone-grown-ups are the tablet's)",
   },
+  // ---- Round 10: the Helper and Slower pace (S55), this tablet only
+  {
+    key: "cr-clone-helper",
+    cls: D,
+    shape: "json",
+    perPlayer: true,
+    note: "the Helper and Slower pace (meta/helperSettings.ts): a grown-up allows them for this player in the Grown-ups corner, and the child's own two switches in Battle setup; a grown-up's choice for a child on this tablet, so never in a save, and each player's own",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();
