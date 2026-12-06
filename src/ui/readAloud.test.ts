@@ -466,3 +466,37 @@ describe("recorded lines (a seam for later)", () => {
     offPlayer();
   });
 });
+
+describe("a browser that speaks only after the first tap", () => {
+  it("a lesson refused before it is read again on that tap, if it is still on screen", async () => {
+    const { ra } = await load("normal", "auto");
+    const synth = installFakeSpeech([localEn]);
+    const coach = line("Tap the Knight card.");
+    expect(ra.autoRead("tutorial.coach", [coach as unknown as Element], coach as unknown as Element)).toBe(true);
+    // The browser refuses: no activation yet.
+    synth.speaking!.onerror?.({ error: "not-allowed" });
+    synth.speaking = null;
+    expect(ra.isReading()).toBe(false);
+    expect(ra.retryRefused()).toBe(true);
+    expect(synth.said).toEqual(["Tap the Knight card.", "Tap the Knight card."]);
+    // Only once.
+    expect(ra.retryRefused()).toBe(false);
+  });
+
+  it("not when its line has gone, and not over another reading", async () => {
+    const { ra } = await load("normal", "auto");
+    const synth = installFakeSpeech([localEn]);
+    const coach = line("Tap the Knight card.");
+    ra.autoRead("tutorial.coach", [coach as unknown as Element], coach as unknown as Element);
+    synth.speaking!.onerror?.({ error: "not-allowed" });
+    coach.remove();
+    expect(ra.retryRefused()).toBe(false);
+    const again = line("Now the Giant!");
+    ra.autoRead("tutorial.coach", [again as unknown as Element], again as unknown as Element);
+    synth.speaking!.onerror?.({ error: "not-allowed" });
+    synth.speaking = null;
+    ra.say(["Asked for"]);
+    expect(ra.retryRefused()).toBe(false);
+    expect(synth.said).toEqual(["Tap the Knight card.", "Now the Giant!", "Asked for"]);
+  });
+});

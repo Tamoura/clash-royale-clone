@@ -17,7 +17,8 @@
  * - The tablet's voices often arrive a moment after the page opens: the
  *   buttons show once they do (voiceschanged, and a few looks after load).
  * - Some tablets let a page speak only after a tap: with Auto on, the
- *   first tap anywhere opens the voice with an empty line (no words).
+ *   first tap anywhere opens the voice with an empty line (no words), and
+ *   a lesson the browser refused to read before it is read then.
  */
 import { on } from "../app/hooks";
 import { existingSoundEngine } from "../audio/sound";
@@ -31,6 +32,7 @@ import {
   localVoice,
   onReadAloud,
   readAloudMode,
+  retryRefused,
   setReadAloudBlocked,
   setReadAloudDuck,
   setReadAloudMode,
@@ -244,6 +246,8 @@ export function installReadAloud(): () => void {
       if (readAloudMode() !== "auto") return;
       window.removeEventListener("pointerdown", prime, true);
       openVoice();
+      // A lesson the browser would not read before this tap is read now (if it is still on screen).
+      retryRefused();
     };
     window.addEventListener("pointerdown", prime, true);
     offs.push(() => window.removeEventListener("pointerdown", prime, true));

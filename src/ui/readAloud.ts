@@ -411,6 +411,8 @@ const MS_PER_CHAR = 110;
 
 interface Reading {
   gen: number;
+  /** How it was asked for (to ask again after a refusal). */
+  opts: SayOpts;
   pieces: string[];
   ids: (string | undefined)[];
   i: number;
@@ -426,6 +428,21 @@ interface Reading {
 
 let current: Reading | null = null;
 let gen = 0;
+/** A reading the browser refused before the first tap, kept to read on that tap. */
+let refused: { pieces: string[]; opts: SayOpts } | null = null;
+
+/**
+ * The child's first tap: read again a line the browser refused to speak
+ * before it (only while that line is still on screen, nothing else is
+ * being read, and it may still be read). True when it was read.
+ */
+export function retryRefused(): boolean {
+  const r = refused;
+  refused = null;
+  if (!r || current || ownerGone(r.opts.owner ?? null)) return false;
+  if (r.opts.owner && !r.opts.owner.isConnected) return false;
+  return say(r.pieces, r.opts);
+}
 
 export interface SayOpts {
   /** The line's id: a recording for "<id>.<piece>" can stand in for the voice (RECORDED_LINES). */
@@ -503,8 +520,10 @@ export function say(pieces: readonly string[], opts: SayOpts = {}): boolean {
   const voice = localVoice();
   if (!voice && !allRecorded(words, opts.id)) return false;
   stopReading();
+  refused = null;
   const r: Reading = {
     gen: ++gen,
+    opts,
     pieces: words,
     ids: words.map((_, i) => pieceId(opts.id, i, words.length)),
     i: 0,
@@ -575,7 +594,16 @@ function speakPiece(r: Reading, voice: VoiceLike | null): void {
   u.pitch = 1;
   u.volume = volumeNow();
   u.onend = () => next();
-  u.onerror = () => next();
+  u.onerror = (ev) => {
+    // The browser will not speak before the child's first tap (a lesson read by itself as the page opened):
+    // keep the line, and read it again on that tap (retryRefused).
+    if ((ev as { error?: string } | null)?.error === "not-allowed" && current === r) {
+      refused = { pieces: r.pieces.slice(r.i), opts: r.opts };
+      finish(r);
+      return;
+    }
+    next();
+  };
   r.utter = u;
   try {
     s.speak(u);
