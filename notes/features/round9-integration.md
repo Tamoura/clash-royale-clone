@@ -132,7 +132,10 @@ Gates, in the worktree:
   lint, tiny text, words per line, old names, ornaments, links out, the
   online switch's source guard, the save-key registry scan, the brand
   test), and so are the saved test battles (the golden match fixture and
-  the replay tapes: replays from 81b23b6 and 094879b play the same).
+  the replay tapes). Since the review fix pass the suite also holds two
+  real tapes recorded by taps on 81b23b6 and 094879b
+  (`src/match/fixtures/`, `realTapes.test.ts`); before it, the replay tests
+  only built their own tapes in code.
 - `npm run build:all`: passes; no `window.__cr` test hooks in the shipped
   bundle. dist 3,655,210 bytes in 30 files (round 8: 3,401,799);
   JavaScript 2,309,059 (gzip -9 736,047), CSS 304,102 (58,508).
@@ -225,11 +228,240 @@ relay, port 5494):
 - Older than this round and against the owner's rules, seen while
   checking: eight-point stars in the Golden courts' tile bands and the
   ten-fold floor rosette (round 7); the eight-pointed star in the Golden
-  Rage and Heal marks on the battle ground (`scene/fx/atlas.ts`); a small
-  star icon beside a new card in a gift line (`giftLook.ts`); the top
-  arena's name «مدينة الأهلّة» (the city of crescents).
+  Rage and Heal marks on the battle ground (`scene/fx/atlas.ts`). (The gift
+  line's star icon and the top arena's crescent name were fixed in the
+  review fix pass, below.)
 - Jade (a Gatekeeper's trim) and Emerald (Four Banners' trim) are both
   greens; they read differently side by side, but the family may want one
   of them changed.
 - Nobody has heard the results tunes or watched the moment on a real
   tablet; no real older tablet was tried for speed.
+
+## Review fix pass (after ed55448)
+
+The four reviews (a child's eye, engineering, the Golden Age, game design)
+found 5 major and 27 minor problems and 17 notes. Every major and minor
+finding is fixed below, each with a test that fails without the fix,
+except where "Left" says why. Commits, by area: results card; Family
+turns; no stars, crosses or shrines; Adventure and puzzles; Four Banners;
+older replays and engineering; show-me clips.
+
+### Results card (KE-1, KE-2, KE-3, KE-5)
+
+- KE-1 (major): each battle's own card comes first. `app/slots.ts`
+  result extras now have places: `first` (the break reminder), `battle`
+  (the puzzle hint, the trail's marks and look, the banner card, the family
+  total), the rest (reward lines), `last` (Watch again). Registration order
+  no longer decides it. Tests: `slots.test.ts`, and each kind's own test
+  (`watch`, `puzzleHud`, `adventure`, `fourBanners`, `family`) registers a
+  reward line before it and checks its card still comes first.
+- KE-2: the pinned OK / Play again now cover the card's own bottom padding
+  (`.res-actions` pinned at `bottom: -var(--res-pad-b)` with that much more
+  padding), and the card's outline is a real border, so the backing never
+  hides it. Nothing scrolls into view under the buttons. Test:
+  `render3d/result.test.ts` (the CSS rules).
+- KE-3: on a Family turn, Play again says where it goes ("Next: Flower",
+  "See the family total") through `againLabel`; the card's own duplicate
+  button is gone. Test: `family.test.ts`.
+- KE-5: a battle that counts for nobody (a Family turn, a replay, practice)
+  no longer says "Trail reward ready" (`meta/settleExtras.ts`). Test:
+  `settleExtras.test.ts`.
+
+### Family turns and Teach a grown-up (S42 guards, FAM-1, KE-4, GA-5, GA-8)
+
+- The turn is played from its plan: `match/familyTurns.ts turnStart(plan)`
+  gives main.ts the battle kind, the turn's own ruleset (Normal), the deck
+  and the computer at the member's own level; main.ts keeps the plan
+  (`familyPlan`) and asks one place, `match/soloRules.ts`, both questions
+  through `soloNow()`: `computerMoves` (the frame loop) and
+  `countsForNobody` (the settle and the matchEnd flag). A saved Sandbox can
+  no longer put the Family Bot to sleep, even if the party mode were lost.
+  Tests: `match/familyGuards.test.ts` (Sandbox saved: the computer still
+  places cards; the turn settles with no trophies, gold, quests or
+  automatic level change; `turnBot` uses the member's own level; main.ts
+  wires all of it). The reviewer's four mutants now fail tests.
+- FAM-1: a turn's good moment is never a crown count: every tower kept,
+  else its top card, else a brave try; a skipped turn reads "Sat this one
+  out" / «استراحة هذه المرة». Tests: `familyTurns.test.ts`,
+  `family.test.ts`.
+- KE-4: every Teach a grown-up line calls the grown-up «مَن معك», never
+  ساعده / أرِه / ويمكنه; the spell line speaks to both in the dual
+  («ارميا معًا بطاقة … على المجموعة!»), the other three are the
+  reviewer's lines. Test: `teachWords.test.ts` scans every line for a
+  pronoun on the verb.
+- GA-5: the child is «أنت المعلّم!» (not «المدرّب», the guided battle's
+  opponent). GA-8: Sit out is «استرح هذا الدور»; End family turns says
+  «سيُمحى مجموع العائلة حتى الآن.»
+
+### No stars, crosses or shrines (GA-1, GA-2, GA-3, GA-4, GA-9)
+
+- GA-1 (major): the icon set's "star" (puzzle difficulty, the Trophy
+  Trail's ready rewards, Profile, a new card in a gift line, a lobby note)
+  is now a little sun: a round disc with eight short separate rays. The
+  Trail-tab "events" icon (also a five-point star) is a pennant, and the
+  "burst" icon (an eight-point star shape) is a puff of round clouds. The
+  difficulty label is "Difficulty: 1 of 3" / «الصعوبة: ١ من ٣». The star
+  guard (`ornaments.test.ts`) now reads every icon in `icons.ts`.
+- GA-2 (major): the Atlas loom's three lozenges are all indigo. A new
+  guard in `landmarks.test.ts` reads every box every landmark adds (both
+  editions) and fails when two thin bars cross at right angles (a "+"),
+  and checks the loom's lozenges' colour.
+- GA-3: the Golden tower in the Four Banners lane picture has battlements
+  and a team pennant, no dome (`bannersArt.ts`). Test: `ornaments.test.ts`.
+- GA-4: the top Golden arena is «مدينة الفوانيس» (City of Lanterns); the
+  guard now reads every arena name in both editions.
+- GA-9: no pale dot in Dalia's or Lumen's night sky. Test:
+  `ornaments.test.ts`.
+
+### Adventure Trail and attack puzzles (ADV-1, ADV-3, ADV-4, KE-6, GA-6, PZ-1, PZ-2, KE-10f)
+
+- ADV-1: the gentler try takes a second step after two more misses (four
+  in all): the computer plays 1.2 below the battle's level, never below
+  Warm-up (`adventureRun.ts foeLevel`, `adventureProgress.ts
+  gentleSteps`). New test `adventureBalance4.test.ts`: a child who plays
+  like the Friendly computer, with the part's typical deck, on seeds 700+
+  (never used for tuning), wins every bot battle's gentlest try at least
+  35% (measured 55% to 100%; Gate 6 55%, The Mending King 57%).
+- ADV-3: a battle whose computer brings three or more flyers
+  (`flyerBattle`: The Sky Show and Gate 5) tells a deck with fewer than two
+  cards that hit flyers "They fly! Bring cards that hit flyers." with a
+  Change deck button, on the trail's open row and on the miss card; the
+  deck screen comes back to the trail (`DeckPickerOpts.back`). New test
+  `adventureBalance5.test.ts`: a ground-only deck wins every other bot
+  battle's gentlest try at least 35% (measured 45% to 100%).
+- ADV-4: a puzzle's gentler try is gentler too: any card of its deck, two
+  more cards in all, no tower that must stand, and a weak King at most
+  1,000. Naive lane players: To the King 3/6 to 6/6, Four Cards and a
+  Tower 1/6 to 3/6 (every left-lane player), Guard, Then Strike 4/6 to
+  6/6. Test: `adventureTrail.test.ts` (each puzzle's gentler try wins at
+  least as often, and more often when the normal one is missed).
+- PZ-1: Defend, Then Strike and Guard, Then Strike allow six cards, so a
+  left push to their King no longer counts as solved (left-lane naive
+  players 3/3 and 18/20 before, 0/3 now). Guard, Then Strike's cards mark
+  is now 5 and its harder version 5 cards. Tests: `puzzles.test.ts` (every
+  two- or three-star lane puzzle is lost by naive players in the other
+  lane), `adventureTrail.test.ts`.
+- PZ-2: difficulty measured with a near-random child who keeps to the card
+  rule (`puzzleSolver.testkit.ts randomChild`, 20 seeds): First Crown 100%,
+  Tired King 100%, Both Towers 100% (now 1, gold 30), Four Cards 35% (now
+  2, gold 40), Three Cards 0%, Break Through 0%, Six Cards 5%, Defend Then
+  Strike 15% (stays 3: with its card limit it is hard). Total puzzle gold
+  is unchanged (310). Both Towers and Defend Then Strike lost their clock,
+  so no puzzle shows one. Test: `puzzles.test.ts` (1: at least 60%; 2 or
+  3: under 50%; 3: at most 25%).
+- KE-6: a locked stop dims its words and its lock icon, never the whole
+  stop, so the path's dotted line no longer shows through a locked
+  Gatekeeper's face. Test: `adventure.test.ts` (CSS).
+- GA-6: "Play · +35 gold" / «العب · +٣٥ ذهب», with a no-break space between
+  the number and its word, on the trail and in Challenges.
+- KE-10 (f): "Every lane gets busy. Stay calm!"
+
+### Four Banners (FB-1, FB-2, GA-7)
+
+- FB-1 (major): Two Banners meets Wall Bot at Friendly and Sky Bot at
+  Steady (were Steady and Fair); Four Banners' Giant Bot plays at Steady
+  (was Fair). After a loss the same bot plays one step gentler until it is
+  beaten (`meta/fourBanners.ts nextFoe`, saved as `softer` in the run; an
+  older save reads as not gentler), and the miss card says "Next try is
+  gentler. Or swap some cards."
+- FB-2: kept the opening rule (exactly 16 and 32 cards) and softened the
+  bots instead, then checked many collections: new tests
+  `bannerBalance2.test.ts` and `bannerBalance4.test.ts` play every battle
+  with the decks Auto-fill builds from the typical collections and seeded
+  random ones (Two Banners 5 collections, Four Banners 4), 40 seeds each
+  (1000+, never used to set the levels): a Steady-level child wins every
+  first try at least 30%, a Friendly-level child at most 90% (no
+  walkover), and a Friendly-level child wins the gentler second try at
+  least 30%. Measured (Two Banners): Wall Bot, Steady child 85-98%,
+  Friendly child 55-90%, then 90-100% after a loss; Sky Bot, Steady 30-78%,
+  Friendly 10-40%, then 35-57%. Four Banners: Steady 45-83% on every bot,
+  Friendly after a loss 57-93%. Why not open later: a child at 16 cards
+  would then wait for cards to meet the run, and the softer bots with the
+  gentler second try already keep every tested collection out of a wall.
+- GA-7: the lane picture's Arabic name is «دربك: الرايات المغروسة ١ من ٢»
+  (no plural after a two). Test: `fourBanners.test.ts`.
+
+### Older replays and engineering
+
+- legacy-tape-older-label-unwired: the older "Last trophy battle" row reads
+  Older version, with no Watch, when `tapeAge` says so
+  (`ctx.legacyReplayAge`), and `startReplay` refuses such a tape (opens
+  Watch). `savedAge` is removed. Tests: `watch.test.ts`.
+- legacy-tape-double-write: trophy battles no longer write
+  `cr-clone-replay`; a saved one is still read and shown until a trophy
+  battle is kept. Tests: `watch.test.ts`, `tapes.test.ts`,
+  `partyWire.test.ts`.
+- replay-fixtures-not-real: `src/match/fixtures/replay-81b23b6.json` and
+  `replay-094879b.json` are the engineering reviewer's two real tapes
+  (taps to the natural end; 2-1 win at 182.967 s, checksum 4201763882; 0-1
+  loss at 180.033 s, checksum 464856391). `realTapes.test.ts` plays each
+  in main.ts's order and must end the same. Found on the way (older than
+  round 9): with Sandbox saved, an older tape's computer slept during
+  playback; `computerMoves` now always moves for an older tape
+  (`legacyReplay`), and the test plays each fixture with Sandbox saved too.
+- tape-world-not-ended-on-trail-exit: `ctx.openAdventure`, `openBanners`,
+  `openFamily` and `openWatch` end a watched tape first. Test:
+  `watch.test.ts`.
+- arena-look-shadow-leak: `disposeDeep` disposes lights (a light frees its
+  shadow map), and `setArenaLook` already sends the old lights through it.
+  Test: `dispose.test.ts`. Browser check below.
+- spell-warmup-during-battle: the spell pictures wait while a battle is on
+  screen and carry on in the menus. Test: `spellPictureWarm.test.ts`.
+- PROG-1: a missed attack puzzle or trail battle no longer adds to Losses
+  on the player card (`meta/lossRecord.ts`). Test: `lossRecord.test.ts`.
+- tidy-ups: `rewardWords`' comment is back on it; `savedAge` removed
+  (`lastBannerResult` stays, marked as the tests' own).
+- KE-7: a show-me clip's opening banner holds its title and the one thing
+  to watch for; the Cannon clip's picture shows the Giant beside the
+  Cannon. Test: `watch.test.ts`.
+
+### Left, and why
+
+- KE-8 (stars on puzzle rows): fixed by GA-1 (the icon is a sun).
+- KE-9 (NEW on the Adventure, Family turns and Watch tiles): optional; it
+  needs a new saved "seen" record per player. Left for round 10.
+- KE-10 (a) to (e): older than round 9 (the name pill's word breaks, the
+  replay pill over the King's number, the Trophy Trail title at 320 px,
+  the emote button's size, start cards over the far towers). Round 10.
+- bundle-growth: no size gate added this pass (a gate needs an agreed
+  number; loading Adventure, clips and spell builders later is a round 10
+  job). The numbers are below.
+- GA-10 (Classic Gatekeepers' old places), NOTE-1 (Gate 5 a little easier
+  than Gates 3 and 4), NOTE-2 (each player's own level), NOTE-3 (grey
+  unearned marks), NOTE-4 (free Leave not counting toward the gentler try,
+  banner Crown Pass crowns, the 2:59 end, how Four Banners is found): the
+  owner's calls; nothing changed.
+- GA-11, GA-12, GA-13: on the Arabic reader's checklist below; no code
+  change until the reader agrees.
+
+### For the family's Arabic reader (added in the fix pass)
+
+- «مدينة الفوانيس» (the top arena, was «مدينة الأهلّة»). Alternatives:
+  «مدينة الأنوار», «المدينة المضيئة».
+- «أنت المعلّم!» (Teach a grown-up; and «العب المعركة الأولى مجددًا. أنت
+  المعلّم!»). Alternatives: «أنت مَن يعلّم الآن!».
+- Teach a grown-up: «ارميا معًا بطاقة … على المجموعة!» (dual: the child
+  and the grown-up; «ساعد مَن معك على رمي بطاقة …» was too long), «الآن
+  ساعد مَن معك ليضغط البقعة المضيئة!», «ليست بطاقة هذه المرة. أرِ مَن معك
+  قوة الملك!», «ويمكن لمن معك أيضًا سحب البطاقة إلى هناك.» Alternative for
+  «أرِ مَن معك»: «اعرض على مَن معك».
+- Family turns: «استرح هذا الدور» (Sit out; alternatives «لن ألعب هذا
+  الدور», «استراحة هذا الدور»), «سيُمحى مجموع العائلة حتى الآن.»
+  (alternative «ستضيع تيجان العائلة حتى الآن.»), «استراحة هذه المرة» (a
+  skipped turn's line).
+- Adventure: «جنودهم يطيرون! أضِف بطاقات تصيب الطائرين.» and «غيّر
+  التشكيلة» (the flyer tip); «العب · +٣٥ ذهب» (the Play button).
+- Four Banners: «دربك: الرايات المغروسة ١ من ٢»; «المحاولة التالية ألطف.
+  أو بدّل بعض البطاقات.»
+- Puzzles: «الصعوبة: ١ من ٣».
+- From the Golden Age review, for the reader to decide (no change yet):
+  the شفاء flask's amber liquid (could look like a drink; try green herbs or
+  a mortar), the حماسة naqqara at card size (one big drum with sticks), حسك
+  (caltrops) drawn as ice (try «تجميد» or «جليد», with «أرض الحسك» and «زارع
+  الحسك»); «المدد قادم» (try «النجدة قادمة»), «الملك المرمّم» (try «ملكهم
+  يصلح أبراجه»), «يشم» (try «أخضر فاتح»), «دورة السيّافة» (try «دوران
+  السيّافة»), «يكفي لها كلها» (try «يكفيها كلها»), «يلعب بطاقات سريعة ورخيصة
+  كثيرة» (try «يلعب بطاقات كثيرة سريعة ورخيصة»); older: the four-point
+  sparkles on legendary frames and the What's new title, «إنكشاري» and
+  «أمير المماليك» (a real corps and a real title), and «بساتين الغوطة»
+  (which recalls the war for adult readers).
