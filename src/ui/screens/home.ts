@@ -73,7 +73,7 @@ import {
 } from "./frame";
 import { openPartyModes, partyIsNew } from "./partyModes";
 import { adventureTile } from "./adventure";
-import { bannersTile } from "./fourBanners";
+import { bannersTile } from "./fourBannersTile";
 import { buildProfileTab } from "./profile";
 import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
 

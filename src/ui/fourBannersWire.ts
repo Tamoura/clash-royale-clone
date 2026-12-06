@@ -36,7 +36,10 @@ import { ARABIC } from "../render3d/theme";
 import { lanePicture } from "./bannersArt";
 import { toast } from "./components";
 import { reducedMotion } from "./prefs";
-import { RUN_NAME, allPlantedWords, bannerName, laneWords, plantedWords, startBannerBattle, triesWords } from "./screens/fourBanners";
+// The Four Banners screen loads on first use (src/app/pieces.ts); its stylesheet
+// stays here, where it always came in, so the one stylesheet is unchanged.
+import "./styles/fourBanners.css";
+import { RUN_NAME, allPlantedWords, bannerName, laneWords, plantedWords, startBannerBattle, triesWords } from "./screens/fourBannersTile";
 import { tr } from "./i18n";
 
 /** The run battle being started, until its matchStart. */

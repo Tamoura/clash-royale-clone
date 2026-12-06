@@ -143,7 +143,7 @@ import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
 import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
-import { openFourBanners, RUN_NAME } from "./ui/screens/fourBanners";
+import { RUN_NAME } from "./ui/screens/fourBannersTile";
 import { loadBanners } from "./meta/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
@@ -220,7 +220,7 @@ import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 // The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
-import { familyPiece, lobbyPiece, studioPiece, tutorialPiece, watchPiece } from "./app/pieces";
+import { bannersPiece, familyPiece, lobbyPiece, studioPiece, tutorialPiece, watchPiece } from "./app/pieces";
 import { openPiece } from "./ui/pieceWait";
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
@@ -1682,7 +1682,7 @@ const ctx: AppCtx = {
   openBanners: () => {
     endTape();
     leaveOnline();
-    openFourBanners(ctx);
+    openPiece(bannersPiece, (m) => m.openFourBanners(ctx));
   },
   openLobby: (opts) => {
     // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.

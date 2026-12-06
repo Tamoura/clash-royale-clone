@@ -28,3 +28,5 @@ export const tutorialPiece = piece("tutorial", () => import("../ui/tutorialOverl
 export const familyPiece = piece("family", () => import("../ui/screens/family"));
 /** Watch: kept battles and the show-me clips (src/ui/screens/watch.ts); the results card is ../ui/watchAgain.ts. */
 export const watchPiece = piece("watch", () => import("../ui/screens/watch"));
+/** The Four Banners screen (src/ui/screens/fourBanners.ts); its tile and words are ../ui/screens/fourBannersTile.ts. */
+export const bannersPiece = piece("banners", () => import("../ui/screens/fourBanners"));
