@@ -28,6 +28,12 @@
   padding-top: max(18px, env(safe-area-inset-top, 0px));
   background: linear-gradient(180deg, var(--surface-0) 70%, transparent);
 }
+/* The Trophy Trail's title beside Back and the gold on a 320 px phone at the
+   biggest text (round 10: "Trophy T…"): a little smaller there, as on every
+   other screen (home.css .v2-screen .ui-header__title). */
+.rw-screen > .ui-header .ui-header__title {
+  font-size: max(var(--fs-lg), min(var(--fs-xl), 8.4vw));
+}
 .rw-section {
   margin: var(--sp-2) 0 0;
   font-size: var(--fs-md);

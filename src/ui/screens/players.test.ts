@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { on } from "../../app/hooks";
 import { resetLeavingForTests, setMyGen, tabIsLeaving } from "../../app/playersBoot";
 import { problemReport } from "../../app/problemLog";
-import { addPlayer, readBundles, readRoster, removePlayer, switchPlayer } from "../../meta/players";
+import { addPlayer, readBundles, readRoster, removePlayer, removedPlayers, switchPlayer, type PlayerBundle } from "../../meta/players";
 import { fullGame, testStore, type TestStore } from "../../meta/players.testkit";
 import { gatherSave } from "../../meta/saveCode";
 import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
@@ -22,6 +22,7 @@ import {
   WHO_AGAIN_AFTER_MS,
   WHO_SCREEN,
   bringBackRow,
+  bringBackRows,
   bundleSaveStore,
   noteRecovery,
   onVisibility,
@@ -61,6 +62,11 @@ function tablet(n: number): TestStore {
   if (n > 1) switchPlayer(s, "p1", { gen: readRoster(s)!.gen, now: NOW });
   setMyGen(readRoster(s)?.gen ?? 0);
   return s;
+}
+
+/** The kept game of the `i`th removed player (newest first). */
+function readBundlesOfRemoved(s: TestStore, i: number): PlayerBundle {
+  return removedPlayers(s)[i].bundle;
 }
 
 function session(): TestStore {
@@ -355,6 +361,28 @@ describe("removing a player (for grown-ups)", () => {
     expect(r.players).toHaveLength(3);
     expect(readBundles(s)[r.players[2].id].keys["cr-clone-trophies"]).toBe("200");
     expect(bringBackRow({ store: s })).toBeNull(); // brought back once
+  });
+
+  it("lists the last three removed, newest first, each brought back on its own", () => {
+    const s = tablet(4);
+    let gen = readRoster(s)!.gen;
+    expect(removePlayer(s, "p2", gen, NOW).ok).toBe(true); // crest 3, 100 trophies
+    expect(removePlayer(s, "p4", gen, NOW + 1).ok).toBe(true); // crest 5, 300 trophies
+    expect(removePlayer(s, "p3", gen, NOW + 2).ok).toBe(true); // crest 4, 200 trophies
+    const rows = bringBackRows({ store: s }) as unknown as FakeElement[];
+    expect(rows.map((r) => r.dataset.removed)).toEqual(["p3", "p4", "p2"]);
+    // Each row names its player (badge and trophies) so a grown-up picks the right one.
+    expect(rows[0].textContent).toContain(playerLabel(4, readBundlesOfRemoved(s, 0)));
+    expect(rows[2].textContent).toContain(playerLabel(3, readBundlesOfRemoved(s, 2)));
+    expect(rows[0].textContent).toContain(L(PLAYER_WORDS.bringBackHow));
+    const after = vi.fn();
+    (bringBackRows({ store: s, after })[1].querySelector(".wp-bring__go") as unknown as FakeElement).click();
+    expect(after).toHaveBeenCalledTimes(1);
+    gen = readRoster(s)!.gen;
+    const back = readRoster(s)!.players[1];
+    expect(readBundles(s)[back.id].keys["cr-clone-trophies"]).toBe("300");
+    expect((bringBackRows({ store: s }) as unknown as FakeElement[]).map((r) => r.dataset.removed)).toEqual(["p3", "p2"]);
+    expect(bringBackRow({ store: s })).not.toBeNull();
   });
 
   it("the Bring back row waits while the tablet has four players", () => {

@@ -101,6 +101,18 @@ export function registerResultExtra(provider: ResultExtra, opts: ResultExtraOpts
  * asked in registration order).
  */
 export function resultExtras(summary: MatchEndPayload): HTMLElement[] {
+  const g = resultExtraGroups(summary);
+  return [...g.first, ...g.rest];
+}
+
+/**
+ * The same lines in two groups (each provider asked once, in registration
+ * order): the ones asked to come first (the break reminder), which the
+ * results card shows right under its verdict, before the crowns (round
+ * 10: on a small phone with a gift, a reminder after the rewards was a
+ * scroll away), and the rest in their order.
+ */
+export function resultExtraGroups(summary: MatchEndPayload): { first: HTMLElement[]; rest: HTMLElement[] } {
   const groups = new Map<ResultPlace, HTMLElement[]>(PLACE_ORDER.map((p) => [p, []]));
   for (const { provider, place } of resultProviders.slice()) {
     try {
@@ -110,5 +122,5 @@ export function resultExtras(summary: MatchEndPayload): HTMLElement[] {
       console.error("[slots] result extra failed", err);
     }
   }
-  return PLACE_ORDER.flatMap((p) => groups.get(p)!);
+  return { first: groups.get("first")!, rest: PLACE_ORDER.filter((p) => p !== "first").flatMap((p) => groups.get(p)!) };
 }

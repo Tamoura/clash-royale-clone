@@ -210,6 +210,17 @@ export const newBadge = (ctx: AppCtx): HTMLElement => {
   return b;
 };
 
+/**
+ * The quiet NEW: the same word, standing still (no bob), for a tile the
+ * child has not opened yet (meta/tilesSeen.ts). It goes after the first
+ * visit and asks nothing.
+ */
+export const quietNewBadge = (ctx: AppCtx): HTMLElement => {
+  const b = newBadge(ctx);
+  b.classList.add("v2-new--quiet");
+  return b;
+};
+
 /** A lock pill: lock icon plus "Arena N". */
 export function lockBadge(ctx: AppCtx, f: Feature): HTMLElement {
   const b = document.createElement("span");

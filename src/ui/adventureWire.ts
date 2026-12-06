@@ -146,12 +146,16 @@ export function trailResultCard(
     const said: HTMLElement[] = [beat, who];
     const look = lookDef(g.look.slot, g.look.id);
     if (look) {
+      // Beside the portrait, under the name (round 10): the new look and its
+      // chip come a line higher, in view on a phone with the break reminder.
+      const newLook = line("span", tr(...RESULT_WORDS.newLook));
+      words.appendChild(newLook);
       const kind = LOOK_SLOT_WORDS[look.slot];
       const chip = line("span", `${tr(...kind)}: ${tr(...look.name)}`);
       chip.className = "adv-result-look";
-      const lines = [line("span", tr(...RESULT_WORDS.newLook)), chip, line("span", tr(...RESULT_WORDS.findLook))];
+      const lines = [chip, line("span", tr(...RESULT_WORDS.findLook))];
       card.append(...lines);
-      said.push(...lines);
+      said.push(newLook, ...lines);
     }
     // Read-aloud (S53): a Gatekeeper beaten, their name and the look they gave, from a speaker beside them.
     const say = speakerButton({ id: `trail.gate.${g.id}`, read: () => said });

@@ -39,6 +39,11 @@ export interface ResultData {
   reason?: string | null;
   /** After a loss: one thing that went well (hudModel lossCheer), under the ribbon. */
   cheer?: string | null;
+  /**
+   * Rows asked to come first (the break reminder: registerResultExtra's
+   * `first`), shown right under the verdict, before the crowns.
+   */
+  lead?: HTMLElement[];
   /** Extra rows from other features (registerResultExtra). */
   extras: HTMLElement[];
   stats: ResultStats;
@@ -208,6 +213,15 @@ export class ResultScreen {
       text.dir = "auto";
       why.appendChild(text);
       panel.appendChild(why);
+    }
+
+    // A line asked to come first (the break reminder) right under the verdict,
+    // so a small phone shows it as the card opens, even with a gift below
+    // (round 10: after the rewards it was a scroll away at 320 px).
+    if (d.lead?.length) {
+      const lead = el("div", "res-extras res-lead");
+      lead.append(...d.lead);
+      panel.appendChild(lead);
     }
 
     // Crowns: your row, then theirs, each crown filling in turn.

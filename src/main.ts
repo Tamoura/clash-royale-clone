@@ -182,6 +182,7 @@ import {
   setBannerBoard,
   setPhase,
   showBanner,
+  showBannerAfterCountdown,
   showVersus,
   startCountdown,
   tickCountdown,
@@ -1123,11 +1124,11 @@ function startTape(tape: Tape, from: { id: number | null; clip: string | null },
   audio.restartMusic();
   startCountdown();
   const clip = from.clip ? clipById(from.clip) : null;
-  // A clip's banner: its title and the one thing to watch for (KE-7).
+  // A clip's banner: its title and the one thing to watch for (KE-7),
+  // right after FIGHT! (round 10: shown at a fixed 2.6 s, a late countdown
+  // cut it after a moment).
   const words = clip ? clipBannerText(clip) : tr("REPLAY: tap 2x or 4x", `إعادة: اضغط ${fmtNum(2)}x أو ${fmtNum(4)}x`);
-  window.setTimeout(() => {
-    if (tapePlay?.tape === tape) showBanner(words);
-  }, 2600);
+  showBannerAfterCountdown(words, () => tapePlay?.tape === tape);
   announceMatchStart();
   if (activeChallenge) hud.setClockGoal(battle, challengeClock(activeChallenge.surviveFor));
   replayAtSpeed(speed);

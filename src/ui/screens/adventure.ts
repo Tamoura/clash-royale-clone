@@ -51,7 +51,8 @@ import { button } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
 import { speakerButton } from "../readAloud";
-import { mountSubscreen, sfx } from "./frame";
+import { mountSubscreen, quietNewBadge, sfx } from "./frame";
+import { markTileSeen, tileIsNew } from "../../meta/tilesSeen";
 import "../styles/adventure.css";
 
 /** The words of a mark on this battle (a cards mark with its number). */
@@ -235,6 +236,7 @@ function partHead(ctx: AppCtx, n: number, g: Gatekeeper, reached: boolean): HTML
  */
 export function openAdventure(ctx: AppCtx, start: (b: TrailBattle, v: TrailVariant) => void): void {
   const { tr } = ctx;
+  markTileSeen("adventure");
   const p = loadAdventure();
   const go = (b: TrailBattle, v: TrailVariant): void => {
     sfx(ctx, "uiTap");
@@ -296,6 +298,8 @@ export function adventureTile(ctx: AppCtx, onTap: () => void): HTMLButtonElement
   text.append(title, sub);
   b.append(art, text);
   if (p.won.length === 0) b.dataset.fresh = "1";
+  // A quiet NEW until the first visit (a trail already played counts as one).
+  if (tileIsNew("adventure", p.won.length > 0 || Object.keys(p.misses).length > 0)) b.appendChild(quietNewBadge(ctx));
   b.addEventListener("click", () => {
     sfx(ctx, "uiTap");
     onTap();

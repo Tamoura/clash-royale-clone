@@ -443,12 +443,24 @@ function buildOverlay(): Pick<
   return { root, mask, maskPath, ringPath, trail, tileGlow, hand, ghost, chip, coach, coachText, coachHint, dots, skipSlot, actions };
 }
 
-function skipLink(s: Session): HTMLButtonElement {
+export function skipLink(s: Session): HTMLButtonElement {
   const b = el("button", "tut-skip");
   b.type = "button";
   b.textContent = s.guide ? tr(...TEACH_LINES.stop) : tr("Skip tutorial", "تخطَّ الشرح");
+  // A finger's click counts only when that finger went down on this link
+  // (round 10): the coach is drawn afresh as it moves, and a tap that
+  // played the lesson's card could end on it once it had moved under the
+  // finger (the Golden Age at 320 x 640 with the biggest text). A keyboard
+  // press (no pointer: detail 0) always counts.
+  let pressed = false;
+  b.addEventListener("pointerdown", () => {
+    pressed = true;
+  });
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
+    const byPointer = ev.detail > 0;
+    if (byPointer && !pressed) return;
+    pressed = false;
     void askSkip(s);
   });
   return b;
@@ -953,6 +965,14 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   const key = `${en}|${tap}|${index}|${placement}|${hint ? hint[0] : ""}`;
   if (key === s.textKey) return;
   s.textKey = key;
+  // The bubble may move or change under a finger that just played a card
+  // (the lesson waits no more, so it docks elsewhere): the click that
+  // finger fires next must not land on it, as after a step change (feed).
+  const now = performance.now();
+  if (s.pointerIsDown || now - s.pointerDownAt < 600) {
+    s.swallowUntil = Math.max(s.swallowUntil, now + SWALLOW_MS);
+    s.swallowAfterUp = s.swallowAfterUp || s.pointerIsDown;
+  }
   s.coachText.textContent = tr(en, ar);
   s.coach.classList.toggle("nudge", nudging);
   // A callout continues with a big Next button (a tap anywhere still works).
@@ -1058,6 +1078,50 @@ function placeCoach(s: Session): void {
   s.root.style.setProperty("--tut-bottom", `${Math.max(0, window.innerHeight - floor)}px`);
 }
 
+/**
+ * The glowing tile must never sit under the coach (round 10): at 320 x 640
+ * with the biggest text, a Golden Age line waiting for Sparks grew the
+ * docked bubble down over the push lesson's tile, and a tap meant for the
+ * tile landed on the bubble. When it covers the tile, the bubble first
+ * tightens (no picture, less padding, the whole width), then tries the
+ * other dock; it keeps whichever covers the tile least (none, as measured
+ * on every phone). Measured from its layout box (its pop scales it).
+ */
+export const TILE_CLEAR_PX = 6;
+
+/** How many px of the tile circle's box (x, y, r) a coach box covers, up and down (0: clear). */
+export function coachCoversTile(box: { top: number; bottom: number; left: number; right: number }, tile: { x: number; y: number; r: number }, clear = TILE_CLEAR_PX): number {
+  const t = { top: tile.y - tile.r - clear, bottom: tile.y + tile.r + clear, left: tile.x - tile.r - clear, right: tile.x + tile.r + clear };
+  if (box.right <= t.left || box.left >= t.right) return 0;
+  return Math.max(0, Math.min(box.bottom, t.bottom) - Math.max(box.top, t.top));
+}
+
+function coachBox(s: Session): { top: number; bottom: number; left: number; right: number } {
+  const c = s.coach;
+  const p = (c.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? { top: 0, left: 0 };
+  const left = p.left + c.offsetLeft - c.offsetWidth / 2;
+  return { top: p.top + c.offsetTop, bottom: p.top + c.offsetTop + c.offsetHeight, left, right: left + c.offsetWidth };
+}
+
+function keepCoachOffTile(s: Session, tile: View["tile"]): void {
+  const c = s.coach;
+  const place = c.dataset.place;
+  if (!tile || (place !== "top" && place !== "bottom")) {
+    delete c.dataset.tight;
+    return;
+  }
+  // Loose first (the bubble as drawn), then tight, then tight at the other dock.
+  delete c.dataset.tight;
+  if (coachCoversTile(coachBox(s), tile) === 0) return;
+  c.dataset.tight = "1";
+  const tight = coachCoversTile(coachBox(s), tile);
+  if (tight === 0) return;
+  const other = place === "top" ? "bottom" : "top";
+  c.dataset.place = other;
+  const moved = coachCoversTile(coachBox(s), tile);
+  if (moved >= tight) c.dataset.place = place;
+}
+
 function render(s: Session, b: BattleState): void {
   const showing =
     !s.ended && !s.ctx.pickerRoot.classList.contains("show") && getPhase() === "playing" && !b.result;
@@ -1080,6 +1144,7 @@ function render(s: Session, b: BattleState): void {
     drawView(s, view);
   }
   drawCoach(s, b, step, view.holding);
+  keepCoachOffTile(s, view.tile);
 }
 
 /**

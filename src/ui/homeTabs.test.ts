@@ -159,3 +159,54 @@ describe("Play a friend beside Battle", () => {
     expect(ctx.openDeckPicker).toHaveBeenCalledWith({ mode: "battle" });
   });
 });
+
+describe("the quiet NEW on Family turns and Watch again (round 10)", () => {
+  for (const ed of ["normal", "arabic"] as const) {
+    it(`${ed}: each tile says NEW, standing still, until its screen is first opened; then never again`, async () => {
+      const { home } = await boot({ "cr-clone-arena-theme": ed });
+      const ctx = { ...ctxWith(), openFamily: vi.fn(), openWatch: vi.fn() } as unknown as AppCtx;
+      const word = ed === "arabic" ? "جديد" : "NEW";
+      for (const make of [home.familyTile, home.watchTile]) {
+        const mark = (make(ctx) as unknown as FakeElement).querySelector(".v2-new") as FakeElement;
+        expect(mark.textContent).toBe(word);
+        expect(mark.className).toContain("v2-new--quiet");
+      }
+      const seen = await import("../meta/tilesSeen");
+      seen.markTileSeen("family");
+      expect((home.familyTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+      expect((home.watchTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).not.toBeNull();
+      seen.markTileSeen("watch");
+      expect((home.watchTile(ctx) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+      // A tap still opens the screen (which is what clears the mark).
+      (home.watchTile(ctx) as unknown as FakeElement).click();
+      expect(ctx.openWatch).toHaveBeenCalledTimes(1);
+    });
+  }
+});
+
+describe("Battle stays whole on a tablet while the first gift is brought into view (round 10)", () => {
+  // Measured on a 1024 x 768 tablet right after the guided battle (ddbfdfe):
+  // the panel 346-696, Battle 369-445 in the left column, the first gift's
+  // shelf 665-743 in the right one. The panel scrolled 55 px and Battle
+  // sat half under the arena's name card.
+  const panel = { top: 346, bottom: 696, left: 0, right: 1024 };
+  const battle = { top: 369, bottom: 445, left: 20, right: 502 };
+  const shelf = { top: 665, bottom: 743, left: 522, right: 1000 };
+
+  it("beside Battle, the panel scrolls no further than keeps Battle whole", async () => {
+    const { home } = await boot();
+    const by = home.shelfScrollBy(shelf, panel, battle);
+    expect(by).toBe(battle.top - panel.top - 8);
+    expect(battle.top - by).toBeGreaterThanOrEqual(panel.top);
+    // Without Battle to keep, it would have scrolled the whole shelf into view.
+    expect(home.shelfScrollBy(shelf, panel, null)).toBe(743 - 696 + 8);
+  });
+
+  it("in one column (a phone), the shelf comes into view as before; a shelf already in view stays put", async () => {
+    const { home } = await boot();
+    const phoneBattle = { top: 145, bottom: 213, left: 12, right: 378 };
+    const phoneShelf = { top: 600, bottom: 700, left: 12, right: 378 };
+    expect(home.shelfScrollBy(phoneShelf, { top: 130, bottom: 650, left: 0, right: 390 }, phoneBattle)).toBe(700 - 650 + 8);
+    expect(home.shelfScrollBy({ ...shelf, bottom: 680 }, panel, battle)).toBe(0);
+  });
+});

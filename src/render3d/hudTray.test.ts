@@ -109,25 +109,30 @@ describe("the Next card", () => {
     expect(lay.nextW).toBe(NEXT_PHONE);
     expect(NEXT_PHONE).toBe(52);
     const canvas = rule("#hud.v2 .hud-next-art canvas");
-    expect(canvas.height).toBe("min(calc(var(--nw) * 1.25), calc(var(--ch) - 9px))");
+    expect(canvas.height).toBe("min(calc(var(--nw) * 1.25), calc(var(--ch) - 12px))");
     expect(canvas["aspect-ratio"]).toBe("4 / 5");
-    expect(Math.min(lay.nextW * 1.25, lay.cardH - 9)).toBe(65);
+    expect(Math.min(lay.nextW * 1.25, lay.cardH - 12)).toBeCloseTo(64.9, 1);
     // The label: the scale's smallest step (12px, 13px in the Golden Age), at most 14px.
     expect(rule("#hud.v2 .hud-next-label")["font-size"]).toBe("min(var(--fs-xs), 14px)");
-    // The column: the bubble (30px) and 2px over the card, in the rail's row, its gap and the cards' row.
+    // The column: the bubble (44px, raised 6px into the tray's padding, round
+    // 10) sits 3px on the card's top, in the rail's row, its gap and the cards' row.
     const tray = rule("#hud.v2");
     expect(tray["grid-template-areas"]).toBe('"side elixir elixir" "side hand king"');
     const [rail] = px(tray["grid-template-rows"]);
     const [rowGap] = px(tray.gap);
     const bubble = px(rule(".hud-v2 .emote-bar .emote-toggle").height)[0];
-    expect(rail + rowGap + 0 - bubble - 2).toBe(-9);
+    const raised = -px(rule(':root:not([data-layout="wide"]) .hud-v2 .emote-bar')["margin-top"])[0];
+    const onCard = 3;
+    expect(bubble).toBe(44);
+    expect(raised).toBe(6);
+    expect(rail + rowGap - (bubble - raised - onCard)).toBe(-12);
     expect(rule("#hud.v2 .hud-next")["grid-area"]).toBe("side");
     expect(rule("#hud.v2 .hud-next")["align-self"]).toBe("end");
     // Everywhere a tall tray is drawn, the card fits under the bubble and is never squeezed under 36px wide.
     for (const [w, h] of [[280, 653], [320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [768, 1024], [820, 1180]]) {
       const t = tallLayout(w, h);
-      const art = Math.min(t.nextW * 1.25, cardHeight(t.cardW) - 9);
-      expect(bubble + 2 + art, `${w}x${h}`).toBeLessThanOrEqual(rail + rowGap + t.cardH + 1e-9);
+      const art = Math.min(t.nextW * 1.25, cardHeight(t.cardW) - 12);
+      expect(bubble - raised - onCard + art, `${w}x${h}`).toBeLessThanOrEqual(rail + rowGap + t.cardH + 1e-9);
       expect(t.nextW, `${w}x${h}`).toBeGreaterThanOrEqual(36);
     }
   });
@@ -141,6 +146,21 @@ describe("the Next card", () => {
 });
 
 describe("the chat bubble", () => {
+  it("is at least 44 x 44 to the eye on every phone (round 10: it was 30 px tall)", () => {
+    const toggle = rule(".hud-v2 .emote-bar .emote-toggle");
+    expect(toggle.width).toBe("max(44px, min(var(--nw), 56px))");
+    expect(px(toggle.height)).toEqual([44]);
+    // It stays above the Next card it rests on, and above the faces' tray.
+    expect(Number(toggle["z-index"])).toBeGreaterThan(Number(rule(".hud-v2 .emote-tray")["z-index"]));
+    for (const [w, h] of [[320, 568], [320, 640], [360, 740], [390, 844], [768, 1024]]) {
+      const t = tallLayout(w, h);
+      expect(Math.max(44, Math.min(t.nextW, 56)), `${w}x${h}`).toBeGreaterThanOrEqual(44);
+      // Wider than its column on a 320 px phone, it stays inside the gutter, off the Sparks rail.
+      const over = (Math.max(44, Math.min(t.nextW, 56)) - t.nextW) / 2;
+      expect(over, `${w}x${h}`).toBeLessThanOrEqual(Math.min(t.gutter, t.gap));
+    }
+  });
+
   it("has a 48 x 48 touch area, at the top of the side column, inside the tray", () => {
     const hit = rule(".hud-v2 .emote-bar .emote-toggle::after");
     expect(px(hit.width)[0]).toBeGreaterThanOrEqual(48);
@@ -153,7 +173,8 @@ describe("the chat bubble", () => {
     const [padTop] = px(tray.padding);
     const [border] = px(tray["border-top-width"]);
     const bubble = px(rule(".hud-v2 .emote-bar .emote-toggle").height)[0];
-    expect((px(hit.height)[0] - bubble) / 2).toBeLessThanOrEqual(padTop + border);
+    const raised = -px(rule(':root:not([data-layout="wide"]) .hud-v2 .emote-bar')["margin-top"])[0];
+    expect(raised + (px(hit.height)[0] - bubble) / 2).toBeLessThanOrEqual(padTop + border);
   });
 
   it("in the side panels: 48 x 48, raised 24px off the corner, under KING", () => {

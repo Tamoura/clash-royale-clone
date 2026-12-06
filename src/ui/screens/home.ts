@@ -58,6 +58,7 @@ import {
   isUnlocked,
   markFeaturesSeen,
   newBadge,
+  quietNewBadge,
   refreshTabBadges,
   refreshTopBars,
   restoreColumnScroll,
@@ -73,6 +74,7 @@ import {
 } from "./frame";
 import { openPartyModes, partyIsNew } from "./partyModes";
 import { adventureTile } from "./adventure";
+import { tileIsNew } from "../../meta/tilesSeen";
 import { bannersTile } from "./fourBanners";
 import { buildProfileTab } from "./profile";
 import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
@@ -291,16 +293,38 @@ export function battleTab(ctx: AppCtx, panel: HTMLElement, redraw: () => void): 
   fillSlot("battle-bottom", b);
   // The first-gift pointer: on a short phone the shelf sits under the
   // quests, so bring it into view while the hand points at it.
-  if (shelf && giftGuideShowing()) requestAnimationFrame(() => bringIntoView(shelf));
+  if (shelf && giftGuideShowing()) requestAnimationFrame(() => bringIntoView(shelf, go));
 }
 
-/** Scroll `el`'s own scroller just enough to show all of it. */
-function bringIntoView(el: HTMLElement): void {
+/** A box in page px (a DOMRect's edges). */
+interface Edges {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * How far to scroll a panel (`p`, its box) so all of `r` shows, 8 px to
+ * spare. When `keep` (Battle) stands beside `r` in another column (a
+ * tablet), the panel never scrolls Battle out of full view for it (round
+ * 10: right after the guided battle the first gift's shelf scrolled the
+ * whole panel, and Battle sat half under the arena's name card); the gift
+ * then shows its top under the hand. One column (a phone): as before.
+ */
+export function shelfScrollBy(r: Edges, p: Edges, keep: Edges | null): number {
+  if (r.bottom <= p.bottom) return 0;
+  let by = r.bottom - p.bottom + 8;
+  if (keep && (keep.right <= r.left || keep.left >= r.right)) by = Math.min(by, Math.max(0, keep.top - p.top - 8));
+  return Math.max(0, by);
+}
+
+/** Scroll `el`'s own scroller just enough to show all of it (keeping `keep` in view beside it). */
+function bringIntoView(el: HTMLElement, keep: HTMLElement | null = null): void {
   const box = el.isConnected ? scrollerOf(el) : null;
   if (!box) return;
-  const r = el.getBoundingClientRect();
-  const p = box.getBoundingClientRect();
-  if (r.bottom > p.bottom) box.scrollTop += r.bottom - p.bottom + 8;
+  const by = shelfScrollBy(el.getBoundingClientRect(), box.getBoundingClientRect(), keep?.isConnected ? keep.getBoundingClientRect() : null);
+  if (by > 0) box.scrollTop += by;
 }
 
 /**
@@ -506,10 +530,18 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
   b.className = `v2-event v2-event--${o.key}`;
-  b.innerHTML = `<span class="v2-event-art">${icon(o.icon)}</span><span class="v2-event-text"><b></b><small></small></span>`;
-  b.querySelector("b")!.textContent = o.title;
-  const sub = b.querySelector("small")!;
+  // Built piece by piece (not from markup): the same tile, and tests can read it.
+  const art = document.createElement("span");
+  art.className = "v2-event-art";
+  art.innerHTML = icon(o.icon);
+  const text = document.createElement("span");
+  text.className = "v2-event-text";
+  const title = document.createElement("b");
+  title.textContent = o.title;
+  const sub = document.createElement("small");
   sub.textContent = o.sub;
+  text.append(title, sub);
+  b.append(art, text);
   const locked = o.feature && !isUnlocked(ctx, o.feature) ? o.feature : null;
   if (locked) {
     // Not shown: the "More on the road" strip names the next unlock instead.
@@ -533,6 +565,37 @@ function eventTile(ctx: AppCtx, o: TileOpts): HTMLButtonElement {
     o.onTap();
   });
   return b;
+}
+
+/**
+ * Family turns (S42): everyone takes a turn on this tablet, always open.
+ * It and Watch again carry a quiet NEW until their first visit (meta/tilesSeen.ts).
+ */
+export function familyTile(ctx: AppCtx): HTMLButtonElement {
+  const { tr } = ctx;
+  const family = eventTile(ctx, {
+    key: "family",
+    icon: "users",
+    title: tr("Family turns", "أدوار العائلة"),
+    sub: tr("Take turns on one tablet", "أدوار على جهاز واحد"),
+    onTap: () => ctx.openFamily(),
+  });
+  if (tileIsNew("family")) family.appendChild(quietNewBadge(ctx));
+  return family;
+}
+
+/** Watch again (S43): your last battles and the show-me clips, always open. */
+export function watchTile(ctx: AppCtx): HTMLButtonElement {
+  const { tr } = ctx;
+  const watch = eventTile(ctx, {
+    key: "replay",
+    icon: "tv",
+    title: tr("Watch again", "شاهد مجددًا"),
+    sub: tr("Your battles and show-me clips", "معاركك ومقاطع تشرح البطاقات"),
+    onTap: () => ctx.openWatch(),
+  });
+  if (tileIsNew("watch")) watch.appendChild(quietNewBadge(ctx));
+  return watch;
 }
 
 /**
@@ -603,26 +666,7 @@ function eventsTab(ctx: AppCtx, panel: HTMLElement): void {
     daily.insertAdjacentHTML("beforeend", `<span class="v2-event-done">${icon("check")}</span>`);
   }
   grid.appendChild(daily);
-  // Family turns (S42): everyone takes a turn on this tablet, always open.
-  grid.appendChild(
-    eventTile(ctx, {
-      key: "family",
-      icon: "users",
-      title: tr("Family turns", "أدوار العائلة"),
-      sub: tr("Take turns on one tablet", "أدوار على جهاز واحد"),
-      onTap: () => ctx.openFamily(),
-    }),
-  );
-  // Watch again (S43): your last battles and the show-me clips, always open.
-  grid.appendChild(
-    eventTile(ctx, {
-      key: "replay",
-      icon: "tv",
-      title: tr("Watch again", "شاهد مجددًا"),
-      sub: tr("Your battles and show-me clips", "معاركك ومقاطع تشرح البطاقات"),
-      onTap: () => ctx.openWatch(),
-    }),
-  );
+  grid.append(familyTile(ctx), watchTile(ctx));
   cols.a.appendChild(grid);
   const strip = roadStrip(ctx);
   if (strip) cols.a.appendChild(strip);

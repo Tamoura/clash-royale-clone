@@ -27,7 +27,9 @@ import {
   recoverPlayers,
   removePlayer,
   removedPlayer,
+  removedPlayers,
   restoreRemoved,
+  KEPT_REMOVED,
   sanitizeRoster,
   setPlayerCrest,
   switchPlayer,
@@ -473,14 +475,67 @@ describe("a player removed can be brought back", () => {
     expect(s.data["cr-clone-trophies"]).toBe("1777");
   });
 
-  it("only the last one removed is kept", () => {
+  it("keeps the last three removed, newest first; a fourth removal lets the oldest go", () => {
+    const { s, b, c, gameC } = three();
+    const gameB = readBundles(s)[b];
+    removePlayer(s, b, readRoster(s)!.gen, NOW);
+    removePlayer(s, c, readRoster(s)!.gen, NOW + 1);
+    expect(removedPlayers(s).map((r) => [r.id, r.crest, r.at])).toEqual([
+      [c, 1, NOW + 1],
+      [b, 5, NOW],
+    ]);
+    expect(removedPlayer(s)?.bundle).toEqual(gameC);
+    // Two more players come and go: the three newest stay, B (the oldest) goes.
+    const d = addPlayer(s, 6, readRoster(s)!.gen, NOW);
+    const e = addPlayer(s, 7, readRoster(s)!.gen, NOW);
+    const ids = [d, e].map((r) => (r.ok ? r.id : ""));
+    removePlayer(s, ids[0], readRoster(s)!.gen, NOW + 2);
+    removePlayer(s, ids[1], readRoster(s)!.gen, NOW + 3);
+    expect(removedPlayers(s).map((r) => r.id)).toEqual([ids[1], ids[0], c]);
+    expect(KEPT_REMOVED).toBe(3);
+    expect(removedPlayers(s).some((r) => r.bundle === gameB || r.id === b)).toBe(false);
+    // An older build reads the newest at the top of the key, as it always did.
+    const raw = JSON.parse(s.data[REMOVED_KEY]) as { v: number; id: string; crest: number; older: { id: string }[] };
+    expect([raw.v, raw.id, raw.crest, raw.older.map((o) => o.id)]).toEqual([1, ids[1], 7, [ids[0], c]]);
+  });
+
+  it("any of the three comes back, whole, and the others stay kept", () => {
     const { s, b, c, gameC } = three();
     removePlayer(s, b, readRoster(s)!.gen, NOW);
     removePlayer(s, c, readRoster(s)!.gen, NOW + 1);
-    expect(removedPlayer(s)?.bundle).toEqual(gameC);
-    expect(restoreRemoved(s, readRoster(s)!.gen).ok).toBe(true);
+    // The older one first (C was removed last).
+    const back = restoreRemoved(s, readRoster(s)!.gen, b);
+    expect(back.ok).toBe(true);
+    expect(removedPlayers(s).map((r) => r.id)).toEqual([c]);
+    expect(restoreRemoved(s, readRoster(s)!.gen, b)).toEqual({ ok: false, reason: "missing" });
+    const again = restoreRemoved(s, readRoster(s)!.gen);
+    expect(again.ok).toBe(true);
+    expect(readBundles(s)[again.ok ? again.id : ""]).toEqual(gameC);
+    expect(removedPlayers(s)).toEqual([]);
+    expect(s.data[REMOVED_KEY]).toBeUndefined();
+    expect(readRoster(s)!.players.map((p) => p.crest)).toEqual([0, 5, 1]);
     expect(restoreRemoved(s, readRoster(s)!.gen)).toEqual({ ok: false, reason: "missing" });
-    expect(readRoster(s)!.players).toHaveLength(2);
+  });
+
+  it("reads what an older build kept (one removed player)", () => {
+    const { s, c, gameC } = three();
+    removePlayer(s, c, readRoster(s)!.gen, NOW);
+    const raw = JSON.parse(s.data[REMOVED_KEY]) as Record<string, unknown>;
+    expect(raw.older).toBeUndefined();
+    // Exactly the shape builds before round 10 wrote.
+    s.setItem(REMOVED_KEY, JSON.stringify({ v: 1, id: c, crest: 1, at: NOW, bundle: gameC }));
+    expect(removedPlayers(s).map((r) => r.id)).toEqual([c]);
+    expect(restoreRemoved(s, readRoster(s)!.gen).ok).toBe(true);
+  });
+
+  it("a full tablet keeps the newest removed and lets older ones go rather than refuse", () => {
+    const { s, b, c } = three();
+    removePlayer(s, b, readRoster(s)!.gen, NOW);
+    const before = s.data[REMOVED_KEY].length;
+    // Room for one more kept game, not for two.
+    s.quota = Object.entries(s.data).reduce((n, [k, v]) => n + k.length + v.length, 0) + Math.round(before * 0.6);
+    expect(removePlayer(s, c, readRoster(s)!.gen, NOW + 1).ok).toBe(true);
+    expect(removedPlayers(s).map((r) => r.id)).toEqual([c]);
   });
 
   it("keeps their badge unless another player took it meanwhile", () => {

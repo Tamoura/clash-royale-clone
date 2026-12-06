@@ -53,6 +53,12 @@ const CAST = ["anims", "barbarian", "knight", "mage", "rogue", "rogue_hooded", "
 /** What an installed icon needs to look right offline (index.html and the manifest link these). */
 const APP_FILES = ["manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 /**
+ * Pages of their own beside the game, kept so they open offline too: the
+ * privacy page the Grown-ups corner links to (script-free; one per build,
+ * so its words and contact line are always this build's).
+ */
+const PAGES = ["privacy.html"];
+/**
  * Only the game's own index.html holds this marker (a <meta name="cr-app-shell">
  * line; src/app/sw.test.ts checks it). It is a dedicated marker, not the
  * <title>, so renaming the game (or translating its title) never stops the
@@ -261,7 +267,7 @@ self.addEventListener("install", (event) => {
       // One file at a time, best effort: a file that fails to download must not
       // fail the install (the top-up fetches it later; until then the shell is
       // not kept, so an older build's complete cache still opens offline).
-      await Promise.all([...PRECACHE, ...CAST, ...APP_FILES].map((path) => cache.add(at(path)).catch(noop)));
+      await Promise.all([...PRECACHE, ...CAST, ...APP_FILES, ...PAGES].map((path) => cache.add(at(path)).catch(noop)));
       await keepShell(html);
     })().then(() => self.skipWaiting()),
   );
@@ -306,6 +312,23 @@ async function navigate(event, url) {
     return res;
   }
   if (!appPage) {
+    // A page of our own (the privacy page): this build's copy at once, kept
+    // fresh in the background; it needs no other file, so no older cache.
+    const own = PAGES.some((path) => url.pathname === new URL(path, SCOPE).pathname);
+    const kept = own ? await lookup(at(url.pathname.slice(SCOPE.pathname.length))).catch(noop) : null;
+    if (kept) {
+      handedOver(id, true);
+      event.waitUntil(
+        network
+          .then((res) => {
+            if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) {
+              return caches.open(CACHE).then((cache) => cache.put(at(url.pathname.slice(SCOPE.pathname.length)), res));
+            }
+          })
+          .catch(noop),
+      );
+      return kept;
+    }
     handedOver(id, false);
     try {
       return await network;

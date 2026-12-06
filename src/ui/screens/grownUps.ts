@@ -34,7 +34,7 @@ import { ACCESS, CARD_LINES, CONTACT_LEAD, type Words } from "../grownUpsWords";
 import { fmtNum, measureAr, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { openSheet } from "./frame";
-import { bringBackRow, PLAYER_WORDS, type PlayersDeps } from "./players";
+import { bringBackRows, PLAYER_WORDS, type PlayersDeps } from "./players";
 import { problemReportRow } from "./problemReport";
 import { loadRows, type SaveSheetDeps } from "./saveSheet";
 import "../styles/grownups.css";
@@ -295,10 +295,10 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
   saves.append(...loadRows(close, deps.saves));
   root.appendChild(saves);
 
-  const back = bringBackRow({ ...deps.players, after: () => openGrownUps(deps) });
-  if (back) {
+  const back = bringBackRows({ ...deps.players, after: () => openGrownUps(deps) });
+  if (back.length) {
     const players = group(tr(...PLAYER_WORDS.bringBackTitle));
-    players.appendChild(back);
+    players.append(...back);
     root.appendChild(players);
   }
 

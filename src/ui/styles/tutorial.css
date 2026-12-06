@@ -214,6 +214,19 @@
   text-align: center;
   padding: var(--sp-6) var(--sp-5) var(--sp-5);
 }
+/* Tight (round 10; tutorialOverlay.ts keepCoachOffTile): the bubble would
+   cover the glowing tile, so it drops its picture and some padding and
+   takes the screen's width: its words need fewer lines. */
+.tut-coach[data-tight] {
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+}
+:root:not([data-layout="wide"]) .tut-coach[data-tight] {
+  width: calc(100vw - 2 * var(--sp-2));
+}
+.tut-coach[data-tight] .tut-coach-avatar {
+  display: none;
+}
 .tut-coach.pop {
   animation: tut-pop var(--dur-slow) var(--ease-pop) both;
 }
