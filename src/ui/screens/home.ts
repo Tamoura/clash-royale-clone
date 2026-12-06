@@ -78,7 +78,7 @@ import { partyIsNew } from "./partyTile";
 // Party modes load on first use (src/app/pieces.ts).
 import { partyPiece } from "../../app/pieces";
 const openPartyModes = lazyCall(partyPiece, (m) => m.openPartyModes);
-import { adventureTile } from "./adventure";
+import { adventureTile } from "./adventureTile";
 import { bannersTile } from "./fourBannersTile";
 import { buildProfileTab } from "./profile";
 import { fitTileArt, keepFitted, pinnedButtonTop } from "./tileFit";
