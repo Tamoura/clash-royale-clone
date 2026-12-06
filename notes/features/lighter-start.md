@@ -4,7 +4,7 @@ Round 9 made the first download about 257 KB bigger (the main script went
 from 1,336,273 to 1,566,327 bytes). This track wins it back without
 changing what children see: the screens a child opens from Home load on
 first use (dynamic `import()`), so the first download is what Home and the
-first battle need. It is back under round 8's size: 1,332,318 bytes.
+first battle need. It is back under round 8's size: 1,332,302 bytes.
 
 No battle rule changes: `git diff 81b23b6 -- src/game` and `-- server` are
 empty, SIM_VERSION and PROTOCOL_VERSION stay 3. No new dependency. No new
@@ -150,11 +150,11 @@ built the same way on this machine.
 
 | | ddbfdfe | this branch | change |
 |---|---|---|---|
-| main script | 1,566,327 (540,412) | 1,332,318 (466,311) | −234,009 (−74,101) |
-| the first screen's files (page, main, three.js, stylesheet) | 2,504,224 (762,189) | 2,271,337 (688,257) | −232,887 (−73,932) |
+| main script | 1,566,327 (540,412) | 1,332,302 (466,319) | −234,025 (−74,093) |
+| the first screen's files (page, main, three.js, stylesheet) | 2,504,224 (762,189) | 2,271,321 (688,265) | −232,903 (−73,924) |
 | stylesheet | 304,761 | 305,883 | +1,122 (the wait card) |
-| all JavaScript (every file) | 2,311,823 (737,533) | 2,327,690 (757,296) | +15,867 (the split's small overhead) |
-| dist (files) | 3,658,633 (30) | 3,676,165 (48) | +17,532 |
+| all JavaScript (every file) | 2,311,823 (737,533) | 2,327,674 (757,323) | +15,851 (+19,790): the split's small overhead, downloaded later |
+| dist (files) | 3,658,633 (30) | 3,676,149 (48) | +17,516 |
 
 Round 8's main script was 1,336,273: the start is back under it.
 
@@ -193,7 +193,8 @@ track's ports (5651 to 5658) and were stopped by their process numbers.
 **Gates**
 
 - `npx tsc --noEmit`: clean. `npm audit`: 0 vulnerabilities.
-- `npx vitest run`: FULL_TESTS, exit 0, no "Unhandled". New tests:
+- `npx vitest run`: 338 files, 4,959 tests, all passing (ddbfdfe: 335
+  files, 4,941), exit 0, no "Unhandled". New tests:
   `src/app/lazy.test.ts` (a piece loads once, a failed load is tried again,
   the warm-up's order, never under a battle, nothing once the page is gone),
   `src/ui/pieceWait.test.ts` (fake DOM: a loaded piece opens at once; the
@@ -214,7 +215,11 @@ track's ports (5651 to 5658) and were stopped by their process numbers.
   PROTOCOL_VERSION 3; nothing under `src/net` changed (the session code is
   only loaded later). The replay fixtures and real tapes play back as
   before (in the test run).
-- `npm run perf:budget`: PERF_RESULT
+- `npm run perf:budget` (`--matrix`, its own server): all 26 runs within
+  every gate, with the same draw calls and triangles as round 9 (for
+  example Classic 390x844@2: empty 95 calls / 254,568 triangles, fight 174
+  / 637,744; Golden Age: 92 / 252,444, 186 / 662,664); the same three
+  places over the 260,000-triangle target (a target, not a gate) as before.
 
 **Browser checks** (Playwright's Chromium; screenshots looked at)
 
