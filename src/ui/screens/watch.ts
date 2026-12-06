@@ -167,12 +167,21 @@ function legacyRow(ctx: AppCtx): HTMLElement {
   return row;
 }
 
+/**
+ * The banner a show-me clip opens with: its title, and under it the one
+ * thing to watch for, so the child knows it from the start (it is on the
+ * end sheet too).
+ */
+export function clipBannerText(c: Clip): string {
+  return `${tr(c.spec.title[0], c.spec.title[1])}\n${tr(c.spec.line[0], c.spec.line[1])}`;
+}
+
 /** One show-me clip: its cards' pictures, its title and line, and Watch. */
 function clipRow(ctx: AppCtx, c: Clip): HTMLElement {
   const row = el("article", "challenge-row v2-challenge watch-row watch-clip");
   row.dataset.clip = c.spec.id;
   const art = el("span", "watch-clip__cards");
-  for (const id of c.spec.shows) {
+  for (const id of c.spec.pictured ?? c.spec.shows) {
     const canvas = makeCardCanvas(id as CardId, { size: 64, pips: true });
     canvas.classList.add("watch-clip__card");
     art.appendChild(canvas);

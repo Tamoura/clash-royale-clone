@@ -88,7 +88,7 @@ import { clipById } from "./content/clips";
 import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
 import { turnStart, type TurnPlan } from "./match/familyTurns";
 import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
-import { clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
+import { clipBannerText, clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
 import { loadTowerTroop, type TowerTroopId } from "./game/towers";
@@ -1106,7 +1106,8 @@ function startTape(tape: Tape, from: { id: number | null; clip: string | null },
   audio.restartMusic();
   startCountdown();
   const clip = from.clip ? clipById(from.clip) : null;
-  const words = clip ? tr(clip.spec.title[0], clip.spec.title[1]) : tr("REPLAY: tap 2x or 4x", `إعادة: اضغط ${fmtNum(2)}x أو ${fmtNum(4)}x`);
+  // A clip's banner: its title and the one thing to watch for (KE-7).
+  const words = clip ? clipBannerText(clip) : tr("REPLAY: tap 2x or 4x", `إعادة: اضغط ${fmtNum(2)}x أو ${fmtNum(4)}x`);
   window.setTimeout(() => {
     if (tapePlay?.tape === tape) showBanner(words);
   }, 2600);

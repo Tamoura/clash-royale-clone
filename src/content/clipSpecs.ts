@@ -30,6 +30,8 @@ export interface ClipSpec {
   arena: string;
   /** The cards it shows, in the bottom side's deck. */
   shows: readonly CardId[];
+  /** The cards in its picture on the Watch screen, when more than `shows` (what they meet). */
+  pictured?: readonly CardId[];
   title: readonly [string, string];
   line: readonly [string, string];
   /** Each Arabic word in title and line that agrees with a card's name: [card, word, the gender it was written for]. */
@@ -76,6 +78,8 @@ export const CLIP_SPECS: readonly ClipSpec[] = [
     id: "cannon-pull",
     arena: "goblin-stadium",
     shows: ["cannon"],
+    // The small dark cannon alone was hard to make out: the Giant it pulls stands beside it.
+    pictured: ["cannon", "giant"],
     title: ["The Cannon pulls the Giant", "المنجنيق يشغل فيل الحرب"],
     line: [
       "Put the Cannon in the middle. The Giant walks to it, not your tower.",

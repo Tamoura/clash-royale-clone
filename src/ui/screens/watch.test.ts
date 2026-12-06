@@ -185,6 +185,21 @@ describe("the Watch screen", () => {
     expect(main).toMatch(/function openHome\(\): void \{\n  endTape\(\);/);
   });
 
+  it("a clip says what to watch for from its start, and the Cannon's clip pictures the Giant it pulls", async () => {
+    const w = await load();
+    const { clipById } = await import("../../content/clips");
+    const cannon = clipById("cannon-pull")!;
+    const text = w.clipBannerText(cannon);
+    expect(text.split("\n")).toEqual([uiTr(...cannon.spec.title), uiTr(...cannon.spec.line)]);
+    w.openWatch(ctx());
+    const row = host.querySelector('.watch-clip[data-clip="cannon-pull"]')!;
+    expect(row.querySelectorAll(".watch-clip__card")).toHaveLength(2);
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const main = readFileSync(decodeURIComponent(new URL("../../main.ts", import.meta.url).pathname), "utf8") as string;
+    expect(main).toContain("const words = clip ? clipBannerText(clip) :");
+  });
+
   it("keeps its lines short", async () => {
     const w = await load([{ id: 1, tape: tape() }]);
     w.openWatch(ctx());
