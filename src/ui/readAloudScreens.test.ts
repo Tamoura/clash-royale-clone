@@ -13,7 +13,7 @@ import type { MatchEndPayload } from "../app/hooks";
 import { DEFAULT_DECK, type CardId } from "../game/cards";
 import { TUTORED_KEY } from "../game/tutorial";
 import { GAME_MODES } from "../match/modes";
-import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
+import { FakeEvent, installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
 import { MemStore, installFakeSpeech, localAr, localEn, netAr, netEn, type FakeSynth } from "./fakeSpeech.testkit";
 
 // Settings and the tutorial overlay are not under test: keep their import chains out.
@@ -21,6 +21,11 @@ vi.mock("./screens/settings", () => ({ openSettings: () => {}, DIGIT_OPTIONS: []
 // Card art needs a real canvas.
 vi.mock("./cardFrame", () => ({ makeCardCanvas: () => document.createElement("canvas") }));
 vi.mock("../render3d/cardportraits", () => ({ cardPortrait: () => null, invalidatePortrait: () => {} }));
+// The gift's coins fly to a real wallet: not here.
+vi.mock("./components", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./components")>()),
+  rewardBursts: () => Promise.resolve(),
+}));
 vi.mock("./screens/frame", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./screens/frame")>()),
   mountSubscreen: (ctx: AppCtx, o: { id: string; title: string; build: (b: HTMLElement) => void }) => {
@@ -218,6 +223,31 @@ describe("new cards and new things", () => {
         const lock = row.querySelector(".nc-lock") as FakeElement | null;
         expect(said).toEqual([words(row.querySelector(".nc-name")), words(row.querySelector(".nc-blurb")), ...(lock ? [words(lock)] : [])]);
       }
+    });
+  }
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) a gift's new card: the speaker beside its line on the summary (never during the tap-through) reads it`, async () => {
+      const { tr } = await boot(edition, "tap");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"] });
+      const { playChestReveal } = await import("./screens/chestReveal");
+      const deck: CardId[] = ["knight", "archers", "giant", "musketeer", "fireball", "mini-pekka", "arrows", "baby-dragon"];
+      const meta = { playerDeck: deck.slice(), profile: { levels: {}, shards: { knight: 12 }, gold: 100 } };
+      const ctx = { tr, meta, sound: {}, persistProfile: () => {} } as unknown as AppCtx;
+      void playChestReveal(ctx, { size: "small", rewards: { gold: 40, newCard: "skeletons", shards: { knight: 5, skeletons: 1 } } });
+      const root = doc.querySelector(".rw-reveal") as FakeElement;
+      for (let i = 0; i < 80 && root.dataset.stage !== "summary"; i++) {
+        await vi.advanceTimersByTimeAsync(250);
+        if (root.dataset.stage !== "summary") expect(speakers(root)).toEqual([]);
+        const middle = (root.querySelector(".rw-card") ?? root) as FakeElement;
+        middle.dispatchEvent(new FakeEvent("pointerdown", { pointerId: 1 }));
+        middle.dispatchEvent(new FakeEvent("pointerup", { pointerId: 1 }));
+        middle.dispatchEvent(new FakeEvent("click"));
+      }
+      expect(root.dataset.stage).toBe("summary");
+      const offer = root.querySelector(".rw-summary__offer") as FakeElement;
+      const b = offer.querySelector(".ra-say") as FakeElement;
+      expect(hear(b)).toEqual([words(offer.querySelector(".rw-summary__offer-text"))]);
     });
   }
 
