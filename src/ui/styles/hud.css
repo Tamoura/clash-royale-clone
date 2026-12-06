@@ -1105,6 +1105,14 @@
   -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--crown-l) - 48px), transparent var(--crown-l), transparent var(--crown-r), #000 calc(var(--crown-r) + 48px));
   mask-image: linear-gradient(90deg, #000 calc(var(--crown-l) - 48px), transparent var(--crown-l), transparent var(--crown-r), #000 calc(var(--crown-r) + 48px));
 }
+/* The one-row band with bigger text (round 10): the opponent's whole words
+   need room, so the clock keeps 4 px at its sides and your chip drops its
+   shield (its blue and its place say it is yours; the crown and the count
+   stay). */
+@media (max-width: 599px) and (min-aspect-ratio: 47/100) {
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .clock { padding-inline: 4px; }
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns.player .hud-badge { display: none; }
+}
 @media (max-width: 599px) and (min-aspect-ratio: 47/100) {
   /* No room for both names on one row: the opponent's stays (as much of it
      as fits, see the name rule below), yours goes (the blue shield chip is
@@ -1137,6 +1145,11 @@
   /* 320px phones: tighter still. */
   :root[data-layout="tall"] #topbar.v2 { column-gap: 4px; padding-inline: 6px; }
   :root[data-layout="tall"] #topbar.v2 .crowns { padding-inline-end: 6px; }
+  /* Room for the opponent's whole words (round 10): the clock keeps 4 px
+     at its sides here at every text size, and the chips' ends 4 px with
+     bigger text. */
+  :root[data-layout="tall"] #topbar.v2 .clock { padding-inline: 4px; }
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns { padding-inline-end: 4px; }
   :root[data-layout="tall"] #topbar.v2 .clock.overtime { font-size: var(--fs-xs); }
   :root[data-layout="tall"] #topbar.v2 .menu-toggle { width: 44px; }
   /* With bigger text the word OVERTIME left the opponent's name a few
@@ -1164,6 +1177,18 @@
   line-clamp: 1;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* The opponent's name breaks only between words (round 10): at 320 px with
+   the biggest text it was squeezed to 27 px and read "Cycl/er…". Every
+   opponent's name is the game's own words (a computer's, a Gatekeeper's, a
+   puzzle's, a friend's animal nickname), the longest "Adventure" or
+   «المغامرة», so its box is never narrower than its longest word; the
+   narrowest band makes the room for it (below). */
+:root[data-layout] #topbar.v2 .crowns.enemy .pname {
+  overflow-wrap: normal;
+}
+:root[data-layout] #topbar.v2 .crowns.enemy .hud-who {
+  min-width: min-content;
 }
 /* A phone's one-row band hides the opponent's trophies and badge, so the
    name has room for a second line: it takes two at the 12 px step, breaking
