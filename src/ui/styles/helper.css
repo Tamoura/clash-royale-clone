@@ -9,7 +9,9 @@
 .helper-pill {
   position: absolute;
   bottom: calc(100% + 8px);
-  inset-inline-start: var(--gutter-w, 8px);
+  /* The tray is laid out left to right in both editions (Next on the left):
+     the pill stays at its left end; each part reads in its own language. */
+  left: var(--gutter-w, 8px);
   z-index: 3;
   display: flex;
   gap: 6px;
@@ -44,10 +46,34 @@
   flex: none;
 }
 .helper-pill__pace .ui-icon {
-  width: 22px;
-  height: 22px;
-  margin-inline-start: 3px;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #e6fbf6;
+  box-shadow: inset 0 0 0 2px #14a38b;
   flex: none;
+}
+
+/* A narrow phone, or a phone with larger text: the pictures only (a screen
+   reader still says what each is), so the pill keeps clear of the King's
+   health number in the middle. */
+@media (max-width: 359px) {
+  .helper-pill__word {
+    display: none;
+  }
+  .helper-pill__part {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 429px) {
+  :root:not([data-text-scale="normal"]) .helper-pill__word {
+    display: none;
+  }
+  :root:not([data-text-scale="normal"]) .helper-pill__part {
+    padding-inline: 2px;
+  }
 }
 
 /* ── Its next card: a teal glow round the card, and the helper hand over it ── */
@@ -58,17 +84,22 @@
 }
 .helper-hand {
   --helper-t: 0;
+  --helper-turn: 200deg;
   position: absolute;
-  left: 50%;
-  bottom: 100%;
+  /* Over the card's top right corner, leaning past it, clear of the Sparks
+     number at the bar's left end; the fingertip comes down onto the card.
+     The hand tray is laid out left to right in both editions. */
+  right: -9px;
+  bottom: calc(100% - 20px);
   z-index: 6;
-  width: 30px;
-  height: 35px;
-  margin-left: -15px;
+  /* Sized to the card, so a narrow phone's hand stays on its own card. */
+  width: clamp(26px, calc(var(--cw, 64px) * 0.6), 40px);
+  height: auto;
+  aspect-ratio: 48 / 56;
   pointer-events: none;
   /* Pointing down at the card, lowering onto it as the Helper's second runs. */
-  transform: translateY(calc(-12px + var(--helper-t) * 12px)) rotate(180deg);
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  transform: translateY(calc(-12px + var(--helper-t) * 12px)) rotate(var(--helper-turn));
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
 .helper-hand svg {
   display: block;
@@ -76,7 +107,7 @@
   height: 100%;
 }
 :root[data-reduce-motion] .helper-hand {
-  transform: translateY(-4px) rotate(180deg);
+  transform: translateY(-4px) rotate(var(--helper-turn));
 }
 
 /* ── The Grown-ups corner and Battle setup ── */

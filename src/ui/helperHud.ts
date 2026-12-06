@@ -17,6 +17,7 @@
  * not move (it is simply there for the second).
  */
 import type { CardId } from "../game/cards";
+import { ARABIC } from "../render3d/theme";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { helperCrestArt, helperHandArt } from "./helperArt";
@@ -51,6 +52,8 @@ export class HelperHud {
     this.pill = document.createElement("div");
     this.pill.className = "helper-pill";
     this.pill.hidden = true;
+    // Each part reads in the edition's own direction (the crest before the word).
+    this.pill.dir = ARABIC ? "rtl" : "ltr";
     this.crest = document.createElement("span");
     this.crest.className = "helper-pill__part helper-pill__crest";
     this.crest.setAttribute("role", "img");
