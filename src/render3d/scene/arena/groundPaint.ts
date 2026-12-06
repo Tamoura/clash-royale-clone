@@ -928,24 +928,54 @@ function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
 /** Zellige border bands (tiles): along the court edge and the canal. */
 export const ZELLIGE_BAND = 0.9;
 
+/** The band's round medallion, as a share of a tile cell (radius). */
+export const BAND_MEDALLION = 0.34;
+/** Its heart, a smaller disc in the lozenge colour (radius, share of a cell). */
+export const BAND_HEART = 0.13;
+/** The lozenge at each cell corner, between four medallions (half its diagonal, share of a cell). */
+export const BAND_LOZENGE = 0.18;
+
+/**
+ * The border band's tile motif (owner rule: no star of any number of
+ * points): round medallions with a gold strap ring and a heart of the
+ * lozenge colour, and a lone lozenge where four cells meet. Signed
+ * distances in pixels (negative inside) from a pixel at (px, py), with
+ * `cell` pixels to a tile cell: `medallion` to the medallion's edge (the
+ * strap runs along it), `heart` to its heart, `lozenge` to the corner
+ * lozenge. Every shape is a circle or one convex lozenge.
+ */
+export function bandMotif(px: number, py: number, cell: number): { medallion: number; heart: number; lozenge: number } {
+  const sx = px - (Math.floor(px / cell) + 0.5) * cell;
+  const sy = py - (Math.floor(py / cell) + 0.5) * cell;
+  const r = Math.hypot(sx, sy);
+  const lx = px - Math.round(px / cell) * cell;
+  const ly = py - Math.round(py / cell) * cell;
+  return {
+    medallion: r - cell * BAND_MEDALLION,
+    heart: r - cell * BAND_HEART,
+    lozenge: (Math.abs(lx) + Math.abs(ly) - cell * BAND_LOZENGE) / Math.SQRT2,
+  };
+}
+
 /**
  * Golden Age courtyard (art bible section 3): sandstone or plaster
  * flagstones in a running bond, zellige border bands round the court and
- * along the canal (eight-point khatam stars in the look's tile colours,
- * gold strapwork), packed ochre sand lanes with pebble edging. The ten-fold
- * rosette emblems are 3D inlays (build.ts) at a quarter of their old contrast.
+ * along the canal (round medallions ringed in gold strapwork, with lozenges
+ * between them, in the look's tile colours: bandMotif), packed ochre sand
+ * lanes with pebble edging. The round floor emblems are 3D inlays
+ * (build.ts) at a quarter of their old contrast.
  */
 function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: () => number): void {
   const Z = look.islamic!;
   const { w, h } = p;
   const buf = p.buf;
   const plaster = parseColor(Z.plaster);
-  const star = parseColor(Z.star);
+  const medallionC = parseColor(Z.medallion);
   const diamondC = parseColor(Z.diamond);
   const strap = parseColor(Z.strap);
   const turq: RGB = [0.1, 0.64, 0.63];
   // Tile colours at full glaze for the borders (the floor field is calm).
-  const starTile = mix3(plaster, star, 0.85);
+  const medTile = mix3(plaster, medallionC, 0.85);
   const diaTile = mix3(plaster, diamondC, 0.8);
   const grout = mul3(plaster, 0.86);
 
@@ -988,9 +1018,7 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
 
   // 2) Zellige border bands: the court's edge and both canal banks.
   const band = ZELLIGE_BAND;
-  const cell = band * P; // one star per band height
-  const R = cell * 0.4;
-  const sq = R / Math.SQRT2;
+  const cell = band * P; // one medallion per band height
   const strapW = P * 0.03;
   const inBand = (ax: number, ay: number): { u: number; v: number; d: number } | null => {
     // Distance into the band and coordinates along it.
@@ -1009,21 +1037,16 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       const i = y * w + x;
       // Band ground: a glazed ivory tile.
       p.blend(i, mix3(plaster, [1, 0.98, 0.92], 0.35), 0.92);
-      // Khatam stars and diamonds on a grid aligned to the band.
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const sx = px - (Math.floor(px / cell) + 0.5) * cell;
-      const sy = py - (Math.floor(py / cell) + 0.5) * cell;
-      const sqd = Math.max(Math.abs(sx), Math.abs(sy)) - sq;
-      const rot = (Math.abs(sx) + Math.abs(sy)) / Math.SQRT2 - sq;
-      const sd = Math.min(sqd, rot);
-      const lx = px - Math.round(px / cell) * cell;
-      const ly = py - Math.round(py / cell) * cell;
-      const dd = (Math.abs(lx) + Math.abs(ly) - cell * 0.18) / Math.SQRT2;
-      if (sd < 0.5) p.blend(i, starTile, Math.min(1, 0.5 - sd) * 0.95);
-      if (dd < 0.5) p.blend(i, diaTile, Math.min(1, 0.5 - dd) * 0.9);
-      const se = Math.abs(sd) - strapW;
+      // Round medallions with a heart, and lozenges between them, on a grid aligned to the band.
+      const m = bandMotif(x + 0.5, y + 0.5, cell);
+      if (m.medallion < 0.5) p.blend(i, medTile, Math.min(1, 0.5 - m.medallion) * 0.95);
+      if (m.heart < 0.5) p.blend(i, diaTile, Math.min(1, 0.5 - m.heart) * 0.9);
+      if (m.lozenge < 0.5) p.blend(i, diaTile, Math.min(1, 0.5 - m.lozenge) * 0.9);
+      // The gold strap rings each medallion; a thin plaster ring sets its heart off.
+      const se = Math.abs(m.medallion) - strapW;
       if (se < 0.5) p.blend(i, strap, Math.min(1, 0.5 - se) * 0.75);
+      const ring = Math.abs(m.heart - strapW * 2.2) - strapW * 0.8;
+      if (ring < 0.5 && m.medallion < 0) p.blend(i, plaster, Math.min(1, 0.5 - ring) * 0.55);
       // Gold fillets frame the band; a turquoise rule runs inside them.
       const edgeIn = Math.abs(bnd.d - (bnd.d < band * 0.5 ? 0.04 : band - 0.04));
       if (edgeIn < 0.03) p.blend(i, strap, 0.9 * (1 - edgeIn / 0.03));

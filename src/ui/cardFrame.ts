@@ -20,26 +20,28 @@ import { drawRarityPips } from "./rarityPips";
 // kite-tail ribbon in Classic, a zellige tile border in the Golden Age,
 // both still. The canvas adds what must survive anywhere a card is drawn,
 // even with motion off: a warm halo behind the portrait, a gold inner rim
-// and a few twinkles, kept off the bottom corners where the rarity gems go.
+// and a few round gold beads, kept off the bottom corners where the rarity
+// gems go (owner rule: no four-point sparkle or any other star; they were
+// four-point twinkles).
 
 export function isLegendaryRarity(r: Rarity): boolean {
   return r === "legendary";
 }
 
-export interface Twinkle {
+export interface Bead {
   /** Centre, 0..1 of the tile. */
   x: number;
   y: number;
-  /** Arm length, 0..1 of the tile. */
+  /** Size, 0..1 of the tile: the bead's soft halo reaches 1.5 x this from its centre. */
   r: number;
 }
 
 /**
- * Where the twinkles sit on a legendary tile: near the corners and edges,
+ * Where the gold beads sit on a legendary tile: near the corners and edges,
  * clear of the portrait's face, the same every time for a card (seeded by
  * its id) so a redraw never jumps.
  */
-export function legendaryTwinkles(id: string, count = 4): Twinkle[] {
+export function legendaryBeads(id: string, count = 4): Bead[] {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   const next = (): number => {
@@ -55,7 +57,7 @@ export function legendaryTwinkles(id: string, count = 4): Twinkle[] {
     [0.87, 0.5],
     [0.13, 0.6],
   ];
-  const out: Twinkle[] = [];
+  const out: Bead[] = [];
   for (let i = 0; i < count; i++) {
     const [ax, ay] = anchors[i % anchors.length];
     out.push({ x: ax + (next() - 0.5) * 0.1, y: ay + (next() - 0.5) * 0.1, r: 0.05 + next() * 0.035 });
@@ -63,18 +65,20 @@ export function legendaryTwinkles(id: string, count = 4): Twinkle[] {
   return out;
 }
 
-/** A four-point twinkle star. */
-function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
-  const w = r * 0.28;
+/** A round disc. */
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
   ctx.beginPath();
-  ctx.moveTo(x, y - r);
-  ctx.quadraticCurveTo(x + w, y - w, x + r, y);
-  ctx.quadraticCurveTo(x + w, y + w, x, y + r);
-  ctx.quadraticCurveTo(x - w, y + w, x - r, y);
-  ctx.quadraticCurveTo(x - w, y - w, x, y - r);
-  ctx.closePath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
+}
+
+/** A gold bead: a soft warm halo, a gold body with a darker edge, and a white glint (round all over). */
+function bead(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  dot(ctx, x, y, r * 1.5, "rgba(255, 245, 200, 0.3)");
+  dot(ctx, x, y, r * 0.66, ARABIC ? "#b8862a" : "#c8901e");
+  dot(ctx, x, y, r * 0.54, ARABIC ? "#f2c649" : "#ffd54a");
+  dot(ctx, x - r * 0.18, y - r * 0.2, r * 0.2, "#fffbe6");
 }
 
 /** Legendary backdrop: a warm halo where the portrait stands (drawn before it). */
@@ -87,7 +91,7 @@ function legendaryHalo(ctx: CanvasRenderingContext2D, S: number): void {
   ctx.fill();
 }
 
-/** Legendary finish over the portrait: gold inner rim and twinkles. */
+/** Legendary finish over the portrait: gold inner rim and gold beads. */
 function legendaryFinish(ctx: CanvasRenderingContext2D, id: CardId, S: number): void {
   ctx.save();
   ctx.beginPath();
@@ -95,10 +99,7 @@ function legendaryFinish(ctx: CanvasRenderingContext2D, id: CardId, S: number): 
   ctx.strokeStyle = ARABIC ? "rgba(242, 198, 73, 0.95)" : "rgba(255, 213, 74, 0.95)";
   ctx.lineWidth = Math.max(1.5, S * 0.025);
   ctx.stroke();
-  for (const t of legendaryTwinkles(id)) {
-    twinkle(ctx, t.x * S, t.y * S, t.r * S * 1.5, "rgba(255, 245, 200, 0.35)");
-    twinkle(ctx, t.x * S, t.y * S, t.r * S, "#fffbe6");
-  }
+  for (const t of legendaryBeads(id)) bead(ctx, t.x * S, t.y * S, t.r * S);
   ctx.restore();
 }
 

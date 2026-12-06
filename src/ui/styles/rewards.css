@@ -851,7 +851,8 @@
   letter-spacing: calc(0.06em * var(--tracking, 1));
 }
 
-/* Sparkles (src/ui/sparkles.ts): four-point stars that rise or spray. */
+/* Sparkles (src/ui/sparkles.ts): round glints of light that rise or spray
+   (owner rule: no star of any number of points; they were four-point stars). */
 .rw-sparks {
   position: absolute;
   inset: 0;
@@ -862,16 +863,17 @@
 .rw-spark {
   position: absolute;
   margin: -6px 0 0 -6px;
-  background: #fff6c9;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  border-radius: 50%;
+  color: #fff6c9;
+  background: radial-gradient(circle, #ffffff 0 22%, currentColor 32% 56%, transparent 70%);
   filter: drop-shadow(0 0 4px rgba(255, 230, 140, 0.9));
   opacity: 0;
   animation: rwSparkRise 1600ms ease-out infinite;
 }
-.rw-spark--h1 { background: #ffffff; }
-.rw-spark--h2 { background: var(--cr-rarity-legendary); }
-.rw-spark--h3 { background: color-mix(in srgb, var(--cr-rarity-legendary) 40%, #ff9de6); }
-:root[data-edition="arabic"] .rw-spark--h3 { background: #6fe6dc; }
+.rw-spark--h1 { color: #ffffff; }
+.rw-spark--h2 { color: var(--cr-rarity-legendary); }
+.rw-spark--h3 { color: color-mix(in srgb, var(--cr-rarity-legendary) 40%, #ff9de6); }
+:root[data-edition="arabic"] .rw-spark--h3 { color: #6fe6dc; }
 .rw-sparks--burst .rw-spark {
   animation-name: rwSparkBurst;
   animation-iteration-count: 1;

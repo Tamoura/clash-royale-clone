@@ -388,12 +388,16 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   return seats;
 }
 
-/** The rosette inlay's colour: the look's emblem gold at this share over the floor plaster. */
+/** The floor medallion's colour: the look's emblem gold at this share over the floor plaster. */
 export const EMBLEM_CONTRAST = 0.25;
-/** The rosette's size against the old 2.5-unit inlay (its rim is 2.5 x this). */
+/** The medallion's size against the old 2.5-unit inlay (its rim is 2.5 x this). */
 export const EMBLEM_SCALE = 0.62;
-/** Ten-fold: not 5, 6, 8 or 9 points (flags and religious stars; the border's khatam is 8). */
-export const ROSETTE_FOLD = 10;
+/** Round beads in the medallion's ring (owner rule: no star of any number of points, so every piece is round). */
+export const MEDALLION_BEADS = 10;
+/** Sides of each round piece: the rim and inner ring, the heart, a bead (at this size each reads as a circle). */
+const RING_SIDES = 18;
+const HEART_SIDES = 12;
+const BEAD_SIDES = 6;
 
 /** A closed outline through `pts` ([radius, angle] pairs, in order). */
 function polar(pts: readonly (readonly [number, number])[], into: THREE.Shape | THREE.Path): void {
@@ -406,67 +410,56 @@ function polar(pts: readonly (readonly [number, number])[], into: THREE.Shape | 
   into.closePath();
 }
 
+/** A round disc of radius `r` at (cx, cy) with `sides` corners (counter-clockwise). */
+function roundDisc(r: number, sides: number, cx = 0, cy = 0): THREE.Shape {
+  const s = new THREE.Shape();
+  for (let i = 0; i < sides; i++) {
+    const a = Math.PI / 2 + (i / sides) * Math.PI * 2;
+    if (i === 0) s.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    else s.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  s.closePath();
+  return s;
+}
+
+/** An even round band from radius `r0` to `r1`. */
+function roundBand(r0: number, r1: number, sides: number): THREE.Shape {
+  const step = (Math.PI * 2) / sides;
+  const band = new THREE.Shape();
+  polar(Array.from({ length: sides }, (_, i) => [r1, Math.PI / 2 + i * step] as const), band);
+  const hole = new THREE.Path();
+  polar(Array.from({ length: sides }, (_, i) => [r0, Math.PI / 2 - i * step] as const), hole);
+  band.holes.push(hole);
+  return band;
+}
+
 /**
- * The rosette's outlines in the floor plane (shape units are world units;
- * +y runs down the board's long axis once laid flat): a ten-point star with
- * a decagon of plaster at its heart, ten kite petals, one per star point,
- * and a thin rim: about 90 triangles, no more than the crescent's 95.
- * Outer contours run counter-clockwise, holes clockwise.
+ * The floor medallion's outlines in the floor plane (shape units are world
+ * units; +y runs down the board's long axis once laid flat): a round gold
+ * heart, an inner ring, a ring of ten round beads and an even round rim,
+ * every piece a circle (owner rule: no star of any number of points; it was
+ * a ten-point star with kite petals). About 110 triangles, near the
+ * crescent's 95. Outer contours run counter-clockwise, holes clockwise.
  * Several shapes, so one ShapeGeometry (one mesh, one draw) holds them all.
  */
 export function rosetteShapes(): THREE.Shape[] {
   const k = (2.5 * EMBLEM_SCALE) / 1.55; // the radii below are for a 1.55 rim
-  const n = ROSETTE_FOLD;
-  const step = (Math.PI * 2) / n;
-  // θ0 points along the board's long axis, so a point aims at each King and
-  // the guest's view shows the same motif.
-  const th = (i: number): number => Math.PI / 2 + i * step;
-  const half = step / 2;
-  const shapes: THREE.Shape[] = [];
-
-  // (1) The central star, tips at 0.60 and valleys at 0.38, with a decagon hole.
-  const star = new THREE.Shape();
-  const starPts: [number, number][] = [];
-  for (let i = 0; i < n; i++) starPts.push([0.6 * k, th(i)], [0.38 * k, th(i) + half]);
-  polar(starPts, star);
-  const heart = new THREE.Path();
-  const heartPts: [number, number][] = [];
-  for (let i = n - 1; i >= 0; i--) heartPts.push([0.16 * k, th(i) + half]);
-  polar(heartPts, heart);
-  star.holes.push(heart);
-  shapes.push(star);
-
-  // (2) Ten kite petals, a plaster gap beyond each star point.
-  const shoulder = (10 * Math.PI) / 180;
-  for (let i = 0; i < n; i++) {
-    const a = th(i);
-    const petal = new THREE.Shape();
-    polar([[0.72 * k, a], [1.02 * k, a - shoulder], [1.3 * k, a], [1.02 * k, a + shoulder]], petal);
-    shapes.push(petal);
+  const shapes: THREE.Shape[] = [roundDisc(0.34 * k, HEART_SIDES), roundBand(0.58 * k, 0.7 * k, RING_SIDES)];
+  // The beads sit evenly round the ring, one on the board's long axis, so
+  // the guest's view shows the same medallion.
+  for (let i = 0; i < MEDALLION_BEADS; i++) {
+    const a = Math.PI / 2 + (i / MEDALLION_BEADS) * Math.PI * 2;
+    shapes.push(roundDisc(0.15 * k, BEAD_SIDES, Math.cos(a) * 1.04 * k, Math.sin(a) * 1.04 * k));
   }
-
-  // (3) The rim: a band 0.12 wide on a twenty-sided ring (a vertex on every
-  // star point and valley), which keeps the whole inlay within the
-  // crescent's triangle count; at this size it reads as a circle.
-  const seg = n * 2;
-  const rim = new THREE.Shape();
-  const rimPts: [number, number][] = [];
-  for (let i = 0; i < seg; i++) rimPts.push([1.55 * k, th(0) + i * half]);
-  polar(rimPts, rim);
-  const inner = new THREE.Path();
-  const innerPts: [number, number][] = [];
-  for (let i = seg - 1; i >= 0; i--) innerPts.push([1.43 * k, th(0) + i * half]);
-  polar(innerPts, inner);
-  rim.holes.push(inner);
-  shapes.push(rim);
+  shapes.push(roundBand(1.41 * k, 1.55 * k, RING_SIDES));
   return shapes;
 }
 
 /**
- * Flat ten-fold geometric rosette (zellige / shamsa style) inlaid in the
- * Golden Age floor, where the crescent used to be: troops walk here, so the
- * floor carries ornament, not a religious symbol (the towers' domes carry
- * brass tops for the same reason). Small and at a quarter of the emblem's contrast (art
+ * A flat round medallion inlaid in the Golden Age floor, where the crescent
+ * used to be: troops walk here, so the floor carries ornament, not a
+ * religious symbol (the towers' domes carry brass tops for the same reason),
+ * and no star either. Small and at a quarter of the emblem's contrast (art
  * bible section 3), a hint in the paving that never competes with the units.
  * One flat toon mesh, so it merges into the static batch like before.
  */

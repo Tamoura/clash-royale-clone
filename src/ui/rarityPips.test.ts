@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { DECK, getCard, type Rarity } from "../game/cards";
 import { CVDS, deltaE2000, simulateCvd } from "../render3d/colorCheck.testkit";
 import { installFakeDom, type FakeElement } from "./fakeDom.testkit";
-import { legendaryTwinkles } from "./cardFrame";
+import { legendaryBeads } from "./cardFrame";
 import {
   PIP_COUNT,
   PIP_FILL,
@@ -108,15 +108,15 @@ describe("the gems", () => {
     }
   });
 
-  it("legendary twinkles keep off the bottom corners where the gems go", () => {
+  it("legendary beads keep off the bottom corners where the gems go", () => {
     for (const id of DECK.filter((i) => getCard(i).rarity === "legendary")) {
-      for (const t of legendaryTwinkles(id)) {
+      for (const t of legendaryBeads(id)) {
         for (const rtl of [false, true]) {
           const b = pipBox("legendary", 1, 1, rtl);
-          const reach = t.r * 1.5; // the soft halo round each twinkle
+          const reach = t.r * 1.5; // the soft halo round each bead
           const clearX = t.x + reach < b.x || t.x - reach > b.x + b.w;
           const clearY = t.y + reach < b.y;
-          expect(clearX || clearY, `${id} twinkle at ${t.x.toFixed(2)},${t.y.toFixed(2)}`).toBe(true);
+          expect(clearX || clearY, `${id} bead at ${t.x.toFixed(2)},${t.y.toFixed(2)}`).toBe(true);
         }
       }
     }

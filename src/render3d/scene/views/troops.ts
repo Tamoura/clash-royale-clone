@@ -383,7 +383,24 @@ export function contactShadowTex(): THREE.CanvasTexture {
   return contactShadowTexture;
 }
 
-/** Shared "seeing stars" texture for stunned units. */
+/**
+ * One dizzy swirl for the stun sprite: a spiral of `turns` turns out from
+ * (cx, cy) to radius `r`, as one path (owner rule: no star of any number of
+ * points, so a stunned troop sees swirls, not stars).
+ */
+export function swirlPath(ctx: Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "lineTo">, cx: number, cy: number, r: number, turns = 1.6): void {
+  const steps = Math.round(turns * 18);
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = t * turns * Math.PI * 2;
+    const rr = r * (0.18 + 0.82 * t);
+    if (i === 0) ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    else ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+}
+
+/** Shared "dizzy" texture for stunned units: three yellow swirls with an ink edge. */
 let stunTexture: THREE.CanvasTexture | null = null;
 
 export function makeStunSprite(): THREE.Sprite {
@@ -392,19 +409,21 @@ export function makeStunSprite(): THREE.Sprite {
     c.width = 128;
     c.height = 48;
     const ctx = c.getContext("2d")!;
-    ctx.font = `bold 30px ${GAME_FONT}`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffe14d";
-    ctx.strokeStyle = "rgba(10,14,22,0.9)";
-    ctx.lineWidth = 5;
     ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     for (const [x, y] of [
-      [24, 32],
-      [64, 24],
-      [104, 34],
+      [24, 28],
+      [64, 22],
+      [104, 28],
     ] as const) {
-      ctx.strokeText("★", x, y + 8);
-      ctx.fillText("★", x, y + 8);
+      swirlPath(ctx, x, y, 13);
+      ctx.strokeStyle = "rgba(10,14,22,0.9)";
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      swirlPath(ctx, x, y, 13);
+      ctx.strokeStyle = "#ffe14d";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
     }
     stunTexture = new THREE.CanvasTexture(c);
     stunTexture.userData.shared = true;

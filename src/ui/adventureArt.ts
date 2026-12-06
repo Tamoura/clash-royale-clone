@@ -230,13 +230,14 @@ function lumen(): string {
       `<circle fill="#fff" cx="42.5" cy="49.4" r="1.4"/>` +
       `<circle fill="#fff" cx="62.5" cy="49.4" r="1.4"/>` +
       `<path fill="#e0a43a" ${THIN} d="M46 58h8l-4 7z"/>` +
-      // The wing holds the lantern up on the right: a glass box with a brass cap and ball.
+      // The wing holds the lantern up on the right: a glass box with a brass
+      // cap and ball, and two upright ribs (crossed ribs would draw a cross).
       `<path fill="#8a5f38" ${W} d="M70 70q12 0 16 -10l-4 -2q-6 6 -14 6z"/>` +
       `<path fill="none" ${THIN} d="M86 56v-6"/>` +
       `<rect fill="#ffd66b" ${W} x="80" y="60" width="13" height="16" rx="2"/>` +
       `<path fill="#c9962e" ${THIN} d="M79 60h15l-3 -4h-9z"/>` +
       `<circle fill="#c9962e" ${THIN} cx="86.5" cy="53" r="2.2"/>` +
-      `<path fill="none" stroke="#c9962e" stroke-width="1.2" d="M86.5 60v16M80 68h13"/>`,
+      `<path fill="none" stroke="#c9962e" stroke-width="1.2" d="M84.3 60v16M88.7 60v16"/>`,
   );
 }
 

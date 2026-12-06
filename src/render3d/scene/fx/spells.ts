@@ -449,7 +449,7 @@ export function freeze(v: VfxPool, x: number, y: number, r: number, seconds: num
     s.size0 = 0.55;
     s.size1 = 0.1;
     s.spin = 3;
-    s.cell = CELL.STAR;
+    s.cell = CELL.GLINT;
     s.push = 1;
     color(s, 0xeefaff, 1.6, 1, 0xbdf3ff, 1, 0);
     v.spawn("add", s);
@@ -505,7 +505,7 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, 
   }
 }
 
-/** Heal: plus signs float up over a glowing heal glyph. */
+/** Heal: hearts float up over a glowing heal glyph. */
 export function heal(v: VfxPool, x: number, y: number, r: number): void {
   const w = toWorld(x, y);
   v.emitWorld("heal-plus", w.x, 0, w.z, { radius: r });
@@ -523,7 +523,7 @@ export function heal(v: VfxPool, x: number, y: number, r: number): void {
   v.decal("heal", x, y, r * 0.9, { color: 0x7dffb0, life: 3, alpha: 0.8 });
 }
 
-/** Rage: a rune circle for the zone's life, pulsing rings and purple embers. */
+/** Rage: a rage circle on the ground for the zone's life, pulsing rings and purple embers. */
 export function rage(v: VfxPool, x: number, y: number, r: number, seconds: number): void {
   const w = toWorld(x, y);
   v.decal("rune", x, y, r * 0.9, { color: 0xe07bff, life: seconds, alpha: 0.9 });

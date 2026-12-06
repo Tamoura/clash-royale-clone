@@ -486,7 +486,7 @@ button.card canvas {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   text-align: center;
 }
-/* A small four-ray spark glinting on the badge's shoulder */
+/* A small round glint on the badge's shoulder (it was a four-ray spark: the game draws no star or sparkle) */
 .card-cost::before {
   content: "";
   position: absolute;
@@ -494,8 +494,8 @@ button.card canvas {
   right: -5px;
   width: 11px;
   height: 11px;
-  background: var(--cr-elixir-rim);
-  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0 26%, var(--cr-elixir-rim) 36% 54%, transparent 68%);
 }
 
 /* Keyboard shortcut badge (top-right) */

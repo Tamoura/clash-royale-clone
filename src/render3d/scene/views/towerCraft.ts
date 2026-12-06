@@ -509,8 +509,10 @@ let bandTex: THREE.CanvasTexture | null = null;
 
 /**
  * Zellige band for the Golden Age parapet and turret drums: turquoise tile
- * with gold strapwork borders and cream eight-point stars around
- * terracotta hearts (THEME colours, never a team colour).
+ * with gold strapwork borders, cream round medallions ringed in gold around
+ * terracotta hearts, and gold lozenges between them (THEME colours, never a
+ * team colour). Owner rule: no star of any number of points, so every
+ * medallion is round (they were eight-point stars of two squares).
  */
 export function zelligeTexture(): THREE.CanvasTexture {
   if (bandTex) return bandTex;
@@ -526,21 +528,19 @@ export function zelligeTexture(): THREE.CanvasTexture {
   ctx.fillStyle = hex(0x8a6a22);
   ctx.fillRect(0, 5, W, 1);
   ctx.fillRect(0, H - 6, W, 1);
-  const star = (cx: number, cy: number, r: number, fill: string): void => {
+  const disc = (cx: number, cy: number, r: number, fill: string): void => {
     ctx.fillStyle = fill;
-    for (const rot of [0, Math.PI / 4]) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      ctx.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
-      ctx.restore();
-    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
   };
   for (let i = 0; i < 4; i++) {
     const cx = i * 32 + 16;
-    star(cx, H / 2, 9.5, "#f4ead2");
-    star(cx, H / 2, 5, hex(0xb85c38));
-    // Small gold diamonds between the stars.
+    // A round medallion: a gold ring, a cream field, a terracotta heart.
+    disc(cx, H / 2, 9.6, hex(0xe2b84c));
+    disc(cx, H / 2, 8.2, "#f4ead2");
+    disc(cx, H / 2, 4.6, hex(0xb85c38));
+    // Small gold lozenges between the medallions.
     ctx.fillStyle = hex(0xe2b84c);
     ctx.save();
     ctx.translate(cx + 16, H / 2);

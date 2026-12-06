@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DECK, getCard } from "../game/cards";
-import { isLegendaryRarity, legendaryTwinkles } from "./cardFrame";
+import { isLegendaryRarity, legendaryBeads } from "./cardFrame";
 
 describe("legendary card frame", () => {
   it("only the legendary tier gets the frame", () => {
@@ -9,10 +9,10 @@ describe("legendary card frame", () => {
     expect(DECK.filter((id) => isLegendaryRarity(getCard(id).rarity))).toContain("digger");
   });
 
-  it("twinkles are stable per card and stay near the tile's edges", () => {
-    const a = legendaryTwinkles("digger");
-    expect(legendaryTwinkles("digger")).toEqual(a);
-    expect(legendaryTwinkles("comet")).not.toEqual(a);
+  it("beads are stable per card and stay near the tile's edges", () => {
+    const a = legendaryBeads("digger");
+    expect(legendaryBeads("digger")).toEqual(a);
+    expect(legendaryBeads("comet")).not.toEqual(a);
     expect(a).toHaveLength(4);
     for (const t of a) {
       expect(t.x).toBeGreaterThan(0);

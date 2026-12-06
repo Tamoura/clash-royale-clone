@@ -97,11 +97,11 @@ describe("the drawn emotes", () => {
     expect(bites({ x: 24, y: 24, r: 4 }, { x: 25, y: 24, r: 9 })).toBe(false); // covered whole
   });
 
-  it("draws no star: the sparkles have four points, the sun's rays stand apart from it, the rosette has ten round petals", () => {
-    // A twinkle is four quadratic curves: four points, never five, six or eight.
-    const wow = emoteLayers("wow", false).flatMap((l) => l.p).filter((p) => "d" in p && p.fill);
-    expect(wow.length).toBeGreaterThan(0);
-    for (const p of wow) expect(("d" in p ? p.d : "").match(/Q/g)).toHaveLength(4);
+  it("draws no star: wow is a party popper of round confetti, the sun's rays stand apart from it, the rosette has ten round petals", () => {
+    // Wow: no curved sparkle at all, only a cone, a stripe, lines and round confetti.
+    const wow = emoteLayers("wow", false).flatMap((l) => l.p);
+    expect(wow.filter((p) => "d" in p && p.fill).every((p) => !/[QqCc]/.test("d" in p ? p.d : ""))).toBe(true);
+    expect(circles(emoteLayers("wow", false)).length).toBeGreaterThanOrEqual(5);
     // The sun: rays start beyond the disc and its outline.
     const sun = emoteLayers("sun", false);
     const disc = circles(sun).find((c) => c.r > 10)!;
