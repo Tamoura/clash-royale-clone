@@ -121,7 +121,11 @@ export function buildMoment(o: MomentOpts): HTMLElement {
   line.textContent = tr(...words.line);
   // Read-aloud (S53): a speaker at the end of the line reads the title and the line.
   const say = speakerButton({ id: `moment.${o.feature}`, read: () => [title, line] });
-  if (say) line.append(" ", say);
+  if (say) {
+    const words = document.createElement("span");
+    words.textContent = line.textContent;
+    line.replaceChildren(words, say);
+  }
   const actions = document.createElement("div");
   actions.className = "um-actions";
   const show = button({
