@@ -216,8 +216,9 @@
 #hud.v2 .hud-next-art canvas {
   display: block;
   /* The column's width at 4:5, like the hand's cards; never taller than
-     the cards' row less the chat bubble's room above it (9px with the rail). */
-  height: min(calc(var(--nw) * 1.25), calc(var(--ch) - 9px));
+     the cards' row less the chat bubble's room above it (12px with the
+     rail: the 44px bubble raised 6px, sitting 3px on the card's top). */
+  height: min(calc(var(--nw) * 1.25), calc(var(--ch) - 12px));
   width: auto;
   aspect-ratio: 4 / 5;
   box-sizing: border-box;
@@ -534,11 +535,15 @@
   position: static;
   display: block;
 }
+/* At least 44 x 44 to the eye (round 10; it was 30 px tall, under a 48 x 48
+   touch area): it rises 6 px into the tray's top padding and sits on the
+   Next card's top edge by 3 px (Next's picture gave up those px), above it. */
 .hud-v2 .emote-bar .emote-toggle {
   position: relative;
+  z-index: 7;
   display: grid;
-  width: min(var(--nw), 56px);
-  height: 30px;
+  width: max(44px, min(var(--nw), 56px));
+  height: 44px;
   border-radius: 10px 10px 10px 3px;
 }
 /* A 48 x 48 finger target around the bubble: 9px over it reaches the
@@ -1453,6 +1458,18 @@
 }
 :root[data-layout="wide"] .hud-v2 .emote-tray {
   position: static;
+}
+/* From six faces (Crown Pass emotes won), rows of four beside the bubble,
+   their foot level with its foot: one long row reached across the board's
+   foot and covered your King's health number on a tablet (round 10). */
+:root[data-layout="wide"] .hud-v2 .emote-bar:has(> .emote-tray > :nth-child(6)) {
+  align-items: flex-end;
+}
+:root[data-layout="wide"] .hud-v2 .emote-tray:has(> :nth-child(6)) {
+  box-sizing: content-box;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(4 * 44px + 3 * 6px);
 }
 /* Sandbox reset / replay speed: mid-height in the left panel, between the
    scoreboard and King (top-right is under the hand panel on short screens). */
@@ -2371,30 +2388,43 @@
   position: relative;
   /* style.css's floating-bubble offsets would move it now that it is positioned. */
   inset: auto;
+  /* The bubble rises into the tray's top padding, just under its frame (round 10). */
+  margin-top: -6px;
 }
 :root:not([data-layout="wide"]) .hud-v2 .emote-tray {
-  /* The bubble sits 6px under the tray's top: the faces 4px under it. */
-  top: -2px;
+  /* The bubble sits just under the tray's frame: the faces' tray 4px lower, where it always hung. */
+  top: 4px;
   bottom: auto;
   left: calc(100% + var(--tray-gap));
 }
-/* With Crown Pass emotes won the tray holds up to eleven (round 8), and one
-   row ran off the screen's edge. From six it wraps into rows no wider than
-   the cards and the King beside it, hanging where the five do and reaching
-   down to the cards' bottom edge. When its rows need more height than that,
-   it grows upward over the board's edge for the moment a picture is picked,
-   never off the screen. The five alone keep the row above. */
+/* With Crown Pass emotes won the tray holds up to eleven (round 8). From
+   six it covers the whole tray for the moment a picture is picked (round
+   10): rows of faces from the side column to the tray's far end, its first
+   row level with the chat bubble, which stays in its corner above the faces
+   (an empty cell is kept under it). Eleven fit two rows on every phone from
+   320 px wide, inside the tray, so the faces never cover the board or your
+   King's health number (they did on 320 and 360 px phones, growing upward
+   in three rows). The five alone keep the row beside the bubble. */
 :root:not([data-layout="wide"]) .hud-v2 .emote-tray:has(> :nth-child(6)) {
-  top: auto;
-  bottom: calc(100% - 23px - var(--ch));
+  top: -5px;
+  bottom: auto;
+  left: -5px;
   box-sizing: border-box;
-  min-height: calc(25px + var(--ch));
   width: max-content;
-  max-width: calc(4 * var(--cw) + 4 * var(--tray-gap) + var(--kw));
+  /* From 5px before the bubble to the tray's far end (the King's column). */
+  max-width: calc(5px + (var(--nw) + max(44px, min(var(--nw), 56px))) / 2 + 4 * var(--cw) + 5 * var(--tray-gap) + var(--kw));
   flex-wrap: wrap;
   align-content: flex-start;
-  gap: 5px;
-  padding: 5px;
+  gap: 4px;
+  padding: 3px;
+}
+/* The bubble's own cell, as wide as the bubble: the faces start past it. */
+:root:not([data-layout="wide"]) .hud-v2 .emote-tray:has(> :nth-child(6))::before {
+  content: "";
+  flex: none;
+  width: max(44px, min(var(--nw), 56px));
+  height: 44px;
+  pointer-events: none;
 }
 
 /* ══ Left-handed (S66): the tray's mirror ══
@@ -2424,6 +2454,11 @@
 :root[data-hand="left"]:not([data-layout="wide"]) .hud-v2 .emote-tray {
   left: auto;
   right: calc(100% + var(--tray-gap));
+}
+/* The whole-tray faces from the right end: the bubble's cell first, there. */
+:root[data-hand="left"]:not([data-layout="wide"]) .hud-v2 .emote-tray:has(> :nth-child(6)) {
+  right: -5px;
+  flex-direction: row-reverse;
 }
 /* KING at the left end: "Charging" opens to the right, toward the hand. */
 :root[data-hand="left"]:not([data-layout="wide"]) #hud.v2 .hud-ability-bubble {
