@@ -218,8 +218,9 @@ track's ports (5651 to 5658) and were stopped by their process numbers.
 - `npm run perf:budget` (`--matrix`, its own server): all 26 runs within
   every gate, with the same draw calls and triangles as round 9 (for
   example Classic 390x844@2: empty 95 calls / 254,568 triangles, fight 174
-  / 637,744; Golden Age: 92 / 252,444, 186 / 662,664); the same three
-  places over the 260,000-triangle target (a target, not a gate) as before.
+  / 637,744; Golden Age: 92 / 252,444, 186 / 662,664); the same places
+  over the 260,000-triangle target (a target, not a gate) as round 9: the
+  1440x900 empty battle and the two snowy Classic arenas.
 
 **Browser checks** (Playwright's Chromium; screenshots looked at)
 
