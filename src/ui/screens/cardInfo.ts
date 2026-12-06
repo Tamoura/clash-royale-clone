@@ -348,7 +348,8 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.profile = { ...meta.profile, deck };
     ctx.persistProfile();
     swapping = false;
-    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت ${cardDisplayName(id)} إلى تشكيلتك`), "success");
+    // «انضمت بطاقة …»: the verb agrees with بطاقة whatever the name (round 10 review: «انضمت حامل البندقية» did not).
+    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت بطاقة ${cardDisplayName(id)} إلى تشكيلتك`), "success");
     changed();
   }
 
@@ -392,7 +393,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.appendChild(rl);
     const lvl = document.createElement("div");
     lvl.className = "v2-ci-level";
-    lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تُعثر عليها بعد");
+    lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تجدها بعد");
     meta.appendChild(lvl);
     if (p.owned) {
       meta.appendChild(

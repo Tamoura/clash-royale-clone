@@ -118,3 +118,22 @@ describe("the same words and numbers everywhere", () => {
     expect(k.en).toBe("Reach 1,000 trophies");
   });
 });
+
+/**
+ * Round 10 review: two older lines that name a card. «انضمت حامل البندقية
+ * إلى تشكيلتك» put a feminine verb before a masculine name (فارس، فيل الحرب
+ * too): the verb goes before «بطاقة», which every card is. And «لم تُعثر
+ * عليها» is not Arabic (the passive of عثر على is impersonal, «لم يُعثَر
+ * عليها»): the line is «لم تجدها بعد» ("you have not found it yet").
+ */
+describe("lines that name a card agree with it", () => {
+  it("a verb before a card's name goes before «بطاقة»", () => {
+    // A piece ending in the verb and a space is followed by a name filled in (a button's «انضم» alone is the imperative).
+    const bare = ALL.filter((l) => /(?:انضمت|انضم|وصلت|وصل) $/.test(l.text));
+    expect(bare.map((l) => `${l.where}: ${l.text}`)).toEqual([]);
+  });
+
+  it("never «لم تُعثر»", () => {
+    expect(ALL.filter((l) => /تُعثر|تعثر عليها/.test(l.text)).map((l) => l.where)).toEqual([]);
+  });
+});

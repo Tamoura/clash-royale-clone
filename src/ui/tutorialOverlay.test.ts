@@ -122,13 +122,16 @@ describe("tutorial: the wrong card gets a nudge, not silence", () => {
     expect(en).toBe("Not that one. Use the glowing Fireball card!");
     expect(ar).toContain("Fireball"); // the name comes from the edition's own names
     const [, arGolden] = nudgeCopy({}, "fireball", "archers", () => "قذيفة نفط")!;
-    expect(arGolden).toBe("ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!");
+    expect(arGolden).toBe("ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!");
+    // Round 10 review: «بطاقة فارس المضيئة» put the article on the adjective only; the card is named after it, as Teach a grown-up does.
+    expect(nudgeCopy({}, "knight", "archers", () => "فارس")![1]).toBe("ليست هذه. استخدم البطاقة المضيئة: فارس!");
   });
 
   it("a press anywhere else on the dim screen points at the card too", () => {
     // Reworded on purpose: tap first (S30), and eight words or fewer per line (ui/wordCount.ts).
     expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Tap the glowing Musketeer card, then the spot!");
-    expect(nudgeCopy({}, "musketeer", null, () => "حامل البندقية")![1]).toBe("اضغط على بطاقة حامل البندقية المضيئة، ثم على البقعة!");
+    expect(nudgeCopy({}, "musketeer", null, () => "حامل البندقية")![1]).toBe("اضغط على البطاقة المضيئة: حامل البندقية، ثم على البقعة!");
+    expect(nudgeCopy({}, "knight", null, () => "فارس")![1]).toBe("اضغط على البطاقة المضيئة: فارس، ثم على البقعة!");
   });
 
   it("with the card already picked, a press on the dim screen points at the spot only", () => {
@@ -282,7 +285,7 @@ describe("tutorial: a press on the dim screen during a lesson", () => {
 });
 
 describe("tutorial: the wrong press's release", () => {
-  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!"];
+  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!"];
   const pressed = (at: number, pointer = 7) => {
     const st = newNudge();
     st.text = copy;
@@ -315,7 +318,7 @@ describe("tutorial: the wrong press's release", () => {
 });
 
 describe("tutorial: a wrong drag on a touch screen that the browser takes over", () => {
-  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!"];
+  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!"];
   const pressed = (at: number, pointer = 7) => {
     const st = newNudge();
     st.text = copy;

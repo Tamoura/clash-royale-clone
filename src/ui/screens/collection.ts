@@ -133,7 +133,7 @@ export function cardTile(ctx: AppCtx, id: CardId, onTap: () => void): HTMLButton
     const goal = findable
       ? tr("It can come in a gift now.", "قد تأتي في هدية الآن.")
       : tr(`Unlocks at ${fmtNum(where.trophies)} trophies.`, `تُفتح عند ${countAr(where.trophies, "trophy")}.`);
-    b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تُعثر عليها بعد. ${goal}`));
+    b.setAttribute("aria-label", tr(`${name}, not found yet. ${goal}`, `${name}، لم تجدها بعد. ${goal}`));
   }
   b.addEventListener("click", onTap);
   return b;

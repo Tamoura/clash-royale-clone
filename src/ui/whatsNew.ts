@@ -99,7 +99,7 @@ export type NewsPic =
   // Round 10 (the Golden Age): two cards and an arena with names of our own.
   | "names"
   // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
-  // (Classic) the Gatekeepers in the new places; (the Golden Age) the bow
+  // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
   | "effects" | "keepers" | "bowlook";
 
@@ -293,7 +293,8 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "effects", title: ["Healing hearts, dizzy swirls", "قلوب الشفاء ودوّامات الدُّوار"] },
       // Classic: Hazel keeps the lighthouse, Flint farms lavender, Cobb builds
       // treehouses, Wren mends boats. The Arabic is never shown (Classic only).
-      { pic: "keepers", title: ["Gatekeepers in the new places", "حرّاس البوابات في الأماكن الجديدة"], edition: "classic" },
+      // Each Gatekeeper's title now fits their place (Hazel, the Lighthouse Keeper): "new jobs" says what changed (round 10 review: "in the new places" did not).
+      { pic: "keepers", title: ["Gatekeepers have new jobs", "لحرّاس البوابات أعمال جديدة"], edition: "classic" },
       // The Golden Age: the bow lady's new head cover and robe.
       { pic: "bowlook", title: ["A new look for the Bow Lady", "صاحبة القوس بحلّة جديدة"], edition: "golden" },
     ],

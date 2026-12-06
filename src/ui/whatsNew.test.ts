@@ -335,7 +335,9 @@ describe("What's new", () => {
         // Never the old names.
         expect(text).not.toMatch(/إنكشاري|المماليك|الغوطة/);
       } else {
-        for (const w of ["A new Sparks picture", "Healing hearts, dizzy swirls", "Gatekeepers in the new places"]) expect(text).toContain(w);
+        for (const w of ["A new Sparks picture", "Healing hearts, dizzy swirls", "Gatekeepers have new jobs"]) expect(text).toContain(w);
+        // Round 10 review: "in the new places" did not tell a child what changed.
+        expect(text).not.toContain("new places");
         // Hazel's portrait as the Trail draws her now.
         expect(s.querySelector(".wn-pic--keepers")!.innerHTML).toContain("<svg");
       }

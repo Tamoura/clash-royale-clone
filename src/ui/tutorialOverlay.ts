@@ -203,12 +203,16 @@ export function nudgeCopy(
   if (target) {
     const n = name(target);
     if (pressed === target) return null;
-    if (pressed) return [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم بطاقة ${n} المضيئة!`];
+    // The Arabic names the card after the glowing card, as Teach a grown-up
+    // does («البطاقة المضيئة: فارس»): «بطاقة فارس المضيئة» put the article on
+    // the adjective and not the name (round 10 review), and this reads right
+    // for every name, one word or two.
+    if (pressed) return [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم البطاقة المضيئة: ${n}!`];
     // Tap first (S30): the card, then the spot. With the card already
     // picked, only the spot is left to tap.
     return picked
       ? ["Now tap the glowing spot!", "الآن اضغط على البقعة المضيئة!"]
-      : [`Tap the glowing ${n} card, then the spot!`, `اضغط على بطاقة ${n} المضيئة، ثم على البقعة!`];
+      : [`Tap the glowing ${n} card, then the spot!`, `اضغط على البطاقة المضيئة: ${n}، ثم على البقعة!`];
   }
   if (step.anchor === "ability") {
     return pressed
