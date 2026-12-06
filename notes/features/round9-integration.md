@@ -190,9 +190,44 @@ relay, port 5494):
   and cards kept, the Trail tab with the Adventure and Four Banners tiles,
   and Watch again listing the older "Last trophy battle" with the five
   clips; it played to its results at 4x.
-- (The brand-new player and the shipped battles: being run.)
+  The same at 320x640 with the biggest text and at 1024x768, both
+  editions. (That save's own battle was ended through a test hook, so the
+  replay played on to the clock rather than to that end; the same check
+  with a real battle is in the family-replays notes.)
+- A brand-new player, both editions at 390x844, 320x640 with the biggest
+  text and 1024x768: the edition gate, the guided battle by real touches
+  (taps and drags, the King's power), its victory card, then Home with the
+  first gift and no What's new (a new player never meets it). At 320x640
+  the gate scrolls to its Continue button. In the Golden Age at 320x640
+  with the biggest text, one tap the script aimed at a lesson's glowing
+  spot landed on the coach's card instead (see Still open).
+- One battle of each new kind, played by real touches to its end, no
+  test hooks in the page: an attack puzzle (First Crown, Golden Age: a miss
+  at the clock, "Try again", no Watch again card, as designed); a trail
+  battle (Triple Sparks, Golden Age: a loss, "Try again", then Watch again
+  at double speed to the same end); a Four Banners battle (Classic, Wall
+  Bot: a loss, "2 tries left", Watch again offered); a Family turn
+  (Classic: the Family Bot, at Friendly, played and won, so the computer
+  really plays; no Watch again card). No page or console error.
 
 ## Still open
 
-- See the report: the opponent's name pill at 320x640 with the biggest
-  text breaks a short name inside the word (older than this round).
+- The opponent's name pill at 320x640 with the biggest text breaks even a
+  short name inside the word ("سام/ي", "المدر/ب"). Two tracks saw it with
+  long names; it is older than this round (src/ui/styles/hud.css, the
+  two-line clamp with `overflow-wrap: anywhere`).
+- Golden Age, 320x640 at the biggest text: in the guided battle the
+  coach's card can sit over a lesson's glowing spot, so a tap on the spot
+  can land on the card (once it opened "Skip the tutorial?", whose big
+  button keeps learning). Compared with 094879b below.
+- Older than this round and against the owner's rules, seen while
+  checking: eight-point stars in the Golden courts' tile bands and the
+  ten-fold floor rosette (round 7); the eight-pointed star in the Golden
+  Rage and Heal marks on the battle ground (`scene/fx/atlas.ts`); a small
+  star icon beside a new card in a gift line (`giftLook.ts`); the top
+  arena's name «مدينة الأهلّة» (the city of crescents).
+- Jade (a Gatekeeper's trim) and Emerald (Four Banners' trim) are both
+  greens; they read differently side by side, but the family may want one
+  of them changed.
+- Nobody has heard the results tunes or watched the moment on a real
+  tablet; no real older tablet was tried for speed.
