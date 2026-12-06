@@ -31,7 +31,7 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
   const v = GOLDEN.princess;
   const extras = v.extras ?? [];
   /** The cloth over her head: the sand silk, its gold hem and the team band (not the gold circlet or its jewel). */
-  const SILK = 0xd6bc86;
+  const SILK = 0xc9b6e4; // her head cover: pale lavender silk (round 10; it was the sand silk)
   const cloth = headMeshes(extras, (x) => x.color === SILK || x.color === "team" || (x.color === THEME.goldLight && !x.open && x.geo().getAttribute("position").count > 200));
 
   it("covers the crown, the sides and the back of the head, down to the nape: no hair shows", () => {
@@ -56,14 +56,16 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
     }
   });
 
-  it("keeps her look and colours: sand silk with a gold hem, the gold circlet with its emerald, her bow and dress", () => {
+  it("keeps her full cover with a gold hem (lavender silk since round 10), the gold crown with its emerald and her bow; her robe is royal violet", () => {
     expect(extras.some((x) => x.color === SILK)).toBe(true);
     expect(extras.filter((x) => x.color === THEME.goldLight).length).toBeGreaterThanOrEqual(7); // circlet band, rim, five points, hem
     expect(extras.some((x) => x.color === THEME.emerald || x.color === 0x1f9e6a)).toBe(true);
     expect(extras.some((x) => x.local && x.bone === "handslotr")).toBe(true); // the bow
     expect(v.file).toBe("rogue");
     expect(v.props).toEqual(["Rogue_Cape"]);
-    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": THEME.turquoise, "1,1": "team" });
+    // Round 10: a royal violet robe parts her from the archers, who wear turquoise under their sage cover.
+    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": 0x6a3aac, "1,1": "team" });
+    expect(GOLDEN.archers.paint?.["0,1"]).toBe(THEME.turquoise);
     expect(v.attack).toBe("1H_Ranged_Shoot");
   });
 });

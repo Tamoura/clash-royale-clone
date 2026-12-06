@@ -811,6 +811,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     gargoyles: "falcon-hood",
     "stone-golem": ["sash", "golem-mantle"],
     "pebble-golem": ["plinth-band", "pebble-band"],
+    // Round 10: the bats' cap on top, after their collar.
+    bats: ["collar", "bat-cap"],
   },
 };
 
