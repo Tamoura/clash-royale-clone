@@ -15,7 +15,7 @@ import type { AppCtx } from "../../app/ctx";
 import type { CardId } from "../../game/cards";
 import { PARTY_IDS, mixedDeck, partyFeature, partyGameMode, type PartyId } from "../../match/party";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
-import { FEATURE_LABEL, type Feature } from "../../meta/unlocks";
+import { FEATURE_LABEL } from "../../meta/unlocks";
 import { button, toast } from "../components";
 import { fmtNum } from "../i18n";
 import { icon, type IconName } from "../icons";
@@ -23,6 +23,7 @@ import { deckCard, fitDeckArt } from "./draft";
 import { unlockGoal } from "./battleSetup";
 import { isFeatureNew, isUnlocked, markFeaturesSeen, mountSubscreen, newBadge, openSheet, sfx } from "./frame";
 import { keepFitted } from "./tileFit";
+import { openPartyFeatures, openPartyIds, partyIsNew } from "./partyTile";
 import "../styles/party.css";
 
 /** Each party mode's picture, name and one short line: [English, Arabic]. */
@@ -59,25 +60,10 @@ export const PARTY_TEXT: Readonly<Record<PartyId, { icon: IconName; name: [strin
   },
 };
 
-/** The party modes open now, in list order. */
-export function openPartyIds(ctx: AppCtx): PartyId[] {
-  return PARTY_IDS.filter((id) => {
-    const f = partyFeature(id);
-    return !f || isUnlocked(ctx, f);
-  });
-}
-
-/** The party modes' unlocks that are open now (their NEW badges). */
-function openPartyFeatures(ctx: AppCtx): Feature[] {
-  return openPartyIds(ctx)
-    .map(partyFeature)
-    .filter((f): f is Feature => f !== null);
-}
-
-/** A party mode opened since it was last looked at: the tile wears NEW. */
-export function partyIsNew(ctx: AppCtx): boolean {
-  return openPartyFeatures(ctx).some((f) => isFeatureNew(ctx, f));
-}
+// Which party modes are open, and the Trail tile's NEW, live in
+// ./partyTile.ts: the Trail tab shows them, and this screen loads on first
+// use (src/app/pieces.ts).
+export { openPartyIds, partyIsNew };
 
 /**
  * Start a party mode. Triple, Mega, Mirror and Crazy start a battle at

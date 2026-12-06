@@ -90,8 +90,9 @@ import { turnStart, type TurnPlan } from "./match/familyTurns";
 // Family turns and Watch load on first use (src/app/pieces.ts); their results
 // cards and battle hooks are wired from these light files. What the two
 // screens (and the guided battle, which Family turns' Teach a grown-up
-// opens) used to bring into the start first still comes in here, in the
-// same order, so the game starts up exactly as before (src/app/pieces.test.ts).
+// opens, and Party modes and Draft, which Watch names) used to bring into the
+// start first still comes in here, in the same order, so the game starts up
+// exactly as before (src/app/pieces.test.ts).
 import "./ui/playerCrests";
 import "./ui/styles/tutorial.css";
 import "./game/tutorial";
@@ -104,7 +105,11 @@ import "./ui/styles/family.css";
 import { familyAgainLabel, familyTakesOver, registerFamilyWire } from "./ui/familyWire";
 import "./match/botNames";
 import "./render/challengeText";
-import "./ui/screens/partyModes";
+import "./match/party";
+import "./game/draft";
+import "./ui/screens/tileFit";
+import "./ui/screens/battleSetup";
+import "./ui/styles/party.css";
 import "./ui/styles/watch.css";
 import { clipBannerText, registerWatchAgain, type WatchSpeed } from "./ui/watchAgain";
 import { loadProfile, saveProfile } from "./meta/progress";
@@ -217,7 +222,6 @@ import { openCollection } from "./ui/screens/collection";
 import "./meta/deckCode";
 import "./meta/deckLink";
 import { handleDeckLink } from "./ui/deckLinkWire";
-import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
 // The Studio and Play a friend's lobby load on first use (src/app/pieces.ts).
@@ -226,6 +230,7 @@ import {
   bannersPiece,
   challengesPiece,
   deckPickerPiece,
+  draftPiece,
   familyPiece,
   lobbyPiece,
   studioPiece,
@@ -237,6 +242,7 @@ import { lazyCall, openPiece } from "./ui/pieceWait";
 const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
 const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
 const openDeckPicker = lazyCall(deckPickerPiece, (m) => m.openDeckPicker);
+const openDraft = lazyCall(draftPiece, (m) => m.openDraft);
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
 import { tutorialDone } from "./game/tutorial";

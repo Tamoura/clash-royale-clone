@@ -44,3 +44,7 @@ export const revealPiece = piece("gift reveal", () => import("../ui/screens/ches
 export const savesPiece = piece("saves", () => import("../ui/screens/saveSheet"));
 /** Keep your game safe: the home-screen tip and the installed-app hint (src/ui/screens/keepSafeSheet.ts). */
 export const keepSafePiece = piece("keep safe", () => import("../ui/screens/keepSafeSheet"));
+/** Party modes (src/ui/screens/partyModes.ts); the Trail tile's NEW is ../ui/screens/partyTile.ts. */
+export const partyPiece = piece("party modes", () => import("../ui/screens/partyModes"));
+/** Draft: pick a deck card by card (src/ui/screens/draft.ts). */
+export const draftPiece = piece("draft", () => import("../ui/screens/draft"));
