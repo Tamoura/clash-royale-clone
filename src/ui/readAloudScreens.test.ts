@@ -315,7 +315,10 @@ describe("What's new", () => {
         .querySelectorAll(".wn-item__text")
         .flatMap((t) => t.children.filter((c) => c.tagName === "B" || (c.tagName === "SPAN" && !c.className)));
       const shown = [words(s.querySelector(".wn-title")), ...lines.map(words)];
-      expect(shown.length).toBeGreaterThan(4);
+      // The title, then every item's words (round 10: three tiles in Classic, a row and three tiles in the Golden Age).
+      const items = wn.newsItemsFor(news, edition === "arabic");
+      expect(shown.length).toBe(1 + items.length + items.filter((i) => i.line).length);
+      expect(shown.length).toBeGreaterThan(3);
       expect(hear(b)).toEqual(shown);
     });
   }
@@ -351,4 +354,95 @@ describe("the guided battle's coach", () => {
     expect(spokenKey(step[0], hint, true)).not.toBe(spokenKey(step[0], hint, false));
     expect(spokenKey("Now the Giant!", null, false)).not.toBe(spokenKey(step[0], null, false));
   });
+});
+
+// ============================================================================
+// Round 10 integration: read-aloud with the other tracks of the round. It
+// reads the new names (art and names), its speakers come with the screens
+// that now load on first use (lighter start), and a Gatekeeper's results
+// card reads in the order the eye meets it now that the new look sits under
+// the name (rough spots).
+// ============================================================================
+
+/** Names this round took away: never read again. */
+const RETIRED = /إنكشاري|المماليك|الغوطة|Meadow Warden|Fossil Finder|Forge Master|Tinker/;
+
+describe("round 10 together", () => {
+  it("(arabic) card info reads the Golden Age's new card names, never the old ones", async () => {
+    const want: Record<string, string> = { musketeer: "حامل البندقية", "mega-knight": "فارس الرعد" };
+    for (const [id, name] of Object.entries(want)) {
+      const { tr, host } = await boot("arabic", "tap");
+      const { openCardInfo } = await import("./screens/cardInfo");
+      openCardInfo(ctxAt(tr, host, [...DEFAULT_DECK, id as CardId]), id as CardId);
+      const sheet = doc.querySelector(".v2-cardinfo-sheet") as FakeElement;
+      const said = hear(sheet.querySelector(".v2-ci-blurb .ra-say") as FakeElement);
+      expect(said[0], id).toBe(name);
+      expect(said.join(" "), id).not.toMatch(RETIRED);
+    }
+  });
+
+  it("(arabic) What's new reads the new names and the new arena name", async () => {
+    const { tr } = await boot("arabic", "tap");
+    const wn = await import("./whatsNew");
+    const s = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news: wn.latestNews()! }, () => {}).root as unknown as FakeElement;
+    doc.body.appendChild(s);
+    const said = hear(s.querySelector(".wn-head .ra-say") as FakeElement).join(" ");
+    for (const w of ["حامل البندقية", "فارس الرعد", "بساتين الرمّان"]) expect(said).toContain(w);
+    expect(said).not.toMatch(RETIRED);
+  });
+
+  it("(normal) the Adventure Trail reads each Gatekeeper by the new title (Hazel, the Lighthouse Keeper)", async () => {
+    const { tr, host } = await boot("normal", "tap");
+    const { TRAIL } = await import("../content/adventure");
+    const { recordTrailWin } = await import("../meta/adventureProgress");
+    // Every battle of the first part won but its gate: the gate is open, with its speaker.
+    const firstGate = TRAIL.findIndex((b) => b.gate);
+    for (const b of TRAIL.slice(0, firstGate)) recordTrailWin(b.id, false, [], localStorage as never);
+    const { openAdventure } = await import("./screens/adventure");
+    openAdventure(ctxAt(tr, host), () => {});
+    const gate = doc.querySelectorAll(".adv-stop.is-open").find((s) => s.querySelector(".adv-stop-who")) as FakeElement;
+    expect(gate).toBeTruthy();
+    const said = hear(gate.querySelector(".ra-say") as FakeElement);
+    expect(said[1]).toBe("Gatekeeper: Hazel, the Lighthouse Keeper");
+    expect(said.join(" ")).not.toMatch(RETIRED);
+  });
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) a Gatekeeper beaten: the speaker reads the name, then the new look under it, then its chip and where to find it`, async () => {
+      await boot(edition, "tap");
+      const { trailResultCard } = await import("./adventureWire");
+      const { TRAIL, gatekeeperById } = await import("../content/adventure");
+      const gate = TRAIL.find((b) => b.gate)!;
+      const card = trailResultCard(
+        { won: true, battle: gate, gate: gatekeeperById(gate.gate!), marks: [], first: true, next: null, finished: false, variant: "normal", gentle: false } as never,
+        () => {},
+      ) as unknown as FakeElement;
+      doc.body.appendChild(card);
+      const head = card.querySelector(".adv-result-gate") as FakeElement;
+      // Beside the portrait: the beaten line, the name, and (rough spots) the new look's line.
+      const besidePortrait = (head.children.find((c) => c.tagName === "DIV") as FakeElement).children.map(words);
+      expect(besidePortrait).toHaveLength(3);
+      const at = card.children.findIndex((c) => c.className === "adv-result-look");
+      const chip = words(card.children[at]);
+      const find = words(card.children[at + 1]);
+      expect(find.length).toBeGreaterThan(5);
+      expect(hear(head.querySelector(".ra-say") as FakeElement)).toEqual([...besidePortrait, chip, find]);
+    });
+  }
+
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) screens that load on first use bring their speakers with them`, async () => {
+      const { tr, host } = await boot(edition, "tap");
+      const { cardInfoPiece, challengesPiece, adventurePiece } = await import("../app/pieces");
+      const info = await cardInfoPiece.load();
+      info.openCardInfo(ctxAt(tr, host), "knight");
+      expect(speakers(doc.querySelector(".v2-cardinfo-sheet") as FakeElement).length, "card info").toBe(1);
+      const ch = await challengesPiece.load();
+      ch.openChallenges(ctxAt(tr, host));
+      expect(doc.querySelectorAll(".v2-challenge").every((r) => r.querySelectorAll(".ra-say").length === 1), "challenges").toBe(true);
+      const adv = await adventurePiece.load();
+      adv.openAdventure(ctxAt(tr, host), () => {});
+      expect(speakers(doc.querySelector(".adv-stop.is-open") as FakeElement).length, "adventure").toBe(1);
+    });
+  }
 });

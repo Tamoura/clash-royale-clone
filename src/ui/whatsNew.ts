@@ -96,7 +96,11 @@ export type NewsPic =
   // Round 9 (both editions): Watch again on the Trail tab, Family turns.
   | "watch" | "family"
   // Round 10 (the Golden Age): two cards and an arena with names of our own.
-  | "names";
+  | "names"
+  // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
+  // (Classic) the Gatekeepers in the new places; (the Golden Age) the bow
+  // lady's new look.
+  | "effects" | "keepers" | "bowlook";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -258,11 +262,22 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
     ],
   },
   {
-    // Round 10, art and names: what a child will see. The Golden Age's
-    // two cards and its orchard arena have names of our own (never a real
-    // corps, title or place at war); in both editions the Sparks picture is
-    // a little flame of mint light (it was a four-point spark: the game
-    // draws no star). Small tiles, so the other round 10 news fits beside them.
+    // Round 10, one sheet for the whole round (what a child will see). The
+    // Golden Age's two cards and its orchard arena have names of our own
+    // (never a real corps, title or place at war); in both editions the
+    // Sparks picture is a little flame of mint light (it was a four-point
+    // spark: the game draws no star), a heal floats up as hearts and a
+    // stunned troop shows yellow swirls (they were a plus and stars);
+    // Classic's Gatekeepers live in the round 9 places, each portrait drawn
+    // there; the Golden Age's bow lady has a new look (a lavender head
+    // cover and a violet robe). Small tiles, so the sheet fits one phone
+    // screen.
+    //
+    // Not here, on purpose: read-aloud and the Helper (both off until a
+    // grown-up turns them on: a child would read about something they
+    // cannot use, and ask for it), the lighter start and the rough spots
+    // smoothed (nothing new to find), the quiet NEW marks (they say
+    // themselves).
     id: "2026-12-round-10",
     items: [
       {
@@ -272,6 +287,14 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         edition: "golden",
       },
       { pic: "sparks", title: ["A new Sparks picture", "صورة جديدة للشرارات"] },
+      // A heart for a heal, swirls for a stunned troop. الدُّوار carries its
+      // damma so it never reads as دوّار (spinning around).
+      { pic: "effects", title: ["Healing hearts, dizzy swirls", "قلوب الشفاء ودوّامات الدُّوار"] },
+      // Classic: Hazel keeps the lighthouse, Flint farms lavender, Cobb builds
+      // treehouses, Wren mends boats. The Arabic is never shown (Classic only).
+      { pic: "keepers", title: ["Gatekeepers in the new places", "حرّاس البوابات في الأماكن الجديدة"], edition: "classic" },
+      // The Golden Age: the bow lady's new head cover and robe.
+      { pic: "bowlook", title: ["A new look for the Bow Lady", "صاحبة القوس بحلّة جديدة"], edition: "golden" },
     ],
   },
 ] as NewsUpdate[]);
@@ -473,6 +496,16 @@ const SQUARE_CODE_SVG = ((): string => {
   );
 })();
 
+/**
+ * A stunned troop's yellow swirl (round 10; it was three stars): one line
+ * curling in, drawn with curves (no arc-only ring, no star).
+ */
+export const DIZZY_SWIRL_SVG =
+  `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">` +
+  `<path fill="none" stroke="#1a1030" stroke-width="4.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
+  `<path fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
+  `</svg>`;
+
 function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement, tr: (en: string, ar: string) => string): HTMLElement {
   const box = document.createElement("span");
   box.className = `wn-pic wn-pic--${pic}`;
@@ -502,6 +535,15 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "names") {
     // The two renamed cards, side by side, as their cards show them.
     for (const id of ["musketeer", "mega-knight"] as CardId[]) box.appendChild(portrait(id, 30));
+  } else if (pic === "effects") {
+    // A heal's heart beside a stunned troop's swirl, as a battle shows them.
+    box.innerHTML = `<i class="wn-big">${icon("heart")}</i><i class="wn-big">${DIZZY_SWIRL_SVG}</i>`;
+  } else if (pic === "keepers") {
+    // The first Gatekeeper (Hazel) at her lighthouse, as the Trail draws her now.
+    box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i>`;
+  } else if (pic === "bowlook") {
+    // The bow lady's own card picture, in her new look.
+    box.appendChild(portrait("princess", 30));
   } else if (pic === "courts") {
     // The first three Golden Age courts in their new colours, each with your team's circle.
     for (const id of COURT_PICS) {

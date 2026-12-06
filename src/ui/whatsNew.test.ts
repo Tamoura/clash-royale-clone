@@ -311,7 +311,7 @@ describe("What's new", () => {
     }
   });
 
-  it("round 10: the Golden Age's new names in a row, the new Sparks picture as a tile; Classic the tile", async () => {
+  it("round 10, one sheet for the round: the Golden Age's new names in a row; the Sparks picture, hearts and swirls, and each edition's own look as tiles", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
       const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-9" });
@@ -321,20 +321,29 @@ describe("What's new", () => {
       const s = sheet()!;
       expect(s, ed).not.toBeNull();
       expect(s.querySelectorAll(".wn-list .wn-item").map((i) => i.dataset.pic), ed).toEqual(golden ? ["names"] : []);
-      expect(s.querySelectorAll(".wn-more .wn-item--small").map((i) => i.dataset.pic), ed).toEqual(["sparks"]);
+      expect(s.querySelectorAll(".wn-more .wn-item--small").map((i) => i.dataset.pic), ed).toEqual(golden ? ["sparks", "effects", "bowlook"] : ["sparks", "effects", "keepers"]);
       const text = textOf(s);
       if (golden) {
-        for (const w of ["أسماء جديدة", "حامل البندقية، فارس الرعد، بساتين الرمّان.", "صورة جديدة للشرارات"]) expect(text).toContain(w);
+        for (const w of ["أسماء جديدة", "حامل البندقية، فارس الرعد، بساتين الرمّان.", "صورة جديدة للشرارات", "قلوب الشفاء ودوّامات الدُّوار", "صاحبة القوس بحلّة جديدة"]) expect(text).toContain(w);
         expect(text).not.toMatch(/[A-Za-z]/);
-        // The two renamed cards' own pictures.
+        // The two renamed cards' own pictures; the bow lady's own card picture.
         expect(s.querySelector(".wn-pic--names")!.children.length).toBe(2);
+        expect(s.querySelector(".wn-pic--bowlook")!.children.length).toBe(1);
         // Never the old names.
         expect(text).not.toMatch(/إنكشاري|المماليك|الغوطة/);
       } else {
-        expect(text).toContain("A new Sparks picture");
+        for (const w of ["A new Sparks picture", "Healing hearts, dizzy swirls", "Gatekeepers in the new places"]) expect(text).toContain(w);
+        // Hazel's portrait as the Trail draws her now.
+        expect(s.querySelector(".wn-pic--keepers")!.innerHTML).toContain("<svg");
       }
+      // Read-aloud and the Helper stay off until a grown-up turns them on: no line tells a child about them.
+      expect(text).not.toMatch(/read|helper|slower|القراءة|المساعد|أبطأ/i);
       // The Sparks picture is the new icon: a flame of mint light, no four-ray spark.
       expect(s.querySelector(".wn-pic--sparks")!.innerHTML).toContain("wn-sparkdrop");
+      // A heart and a swirl, drawn (no image, no writing).
+      const fx = s.querySelector(".wn-pic--effects")!.innerHTML;
+      expect(fx.match(/<svg/g)?.length).toBe(2);
+      expect(fx).not.toMatch(/<img|<text|href=/);
       (s.querySelector(".wn-done") as FakeElement).click();
       expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-10");
     }

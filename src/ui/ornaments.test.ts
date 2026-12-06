@@ -39,6 +39,7 @@ import { arenaPicture } from "./arenaArt";
 import { lanePicture } from "./bannersArt";
 import { ARENAS } from "../meta/arenas";
 import { helperCrestArt, helperHandArt } from "./helperArt";
+import { DIZZY_SWIRL_SVG } from "./whatsNew";
 import { ATLAS_GRID, ATLAS_SIZE, CELL, DECAL_COLS, paintDecalAtlas, paintParticleAtlas } from "../render3d/scene/fx/atlas";
 import { paintGlyphs } from "../render3d/scene/fx/glyphs";
 import { paintStunSwirls } from "../render3d/scene/views/troops";
@@ -1180,6 +1181,10 @@ describe("no star of any number of points, and no upright cross, in any SVG pict
     out["crest pattern"] = crestPatternArt(24, 24, 1.25);
     out["lantern string"] = lanternStringArt();
     out["new player"] = svgNewPlayer();
+    // Round 10's other pictures (integration): the Helper's hand and crest, What's new's dizzy swirl.
+    out["helper hand"] = helperHandArt();
+    out["helper crest"] = helperCrestArt();
+    out["what's new swirl"] = DIZZY_SWIRL_SVG;
     for (const { file, svg } of stylesheetPictures()) out[`stylesheet ${file}`] = svg;
     return out;
   };
