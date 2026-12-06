@@ -465,11 +465,13 @@ function resultCard(index: number): HTMLElement | null {
   return card;
 }
 
-/** What comes after this turn: the next player, or the family total. */
+/**
+ * What comes after this turn, short enough for the pinned button on a
+ * 320 px phone at the biggest text: the next turn (its screen names who),
+ * or the family total.
+ */
 function nextWords(r: FamilyRound): [string, string] {
-  if (roundOver(r)) return ["See the family total", "شاهدوا مجموع العائلة"];
-  const [en, ar] = badgeName(r.members[r.turn].crest);
-  return [`Next: ${en}`, `التالي: ${ar}`];
+  return roundOver(r) ? ["Family total", "مجموع العائلة"] : ["Next turn", "الدور التالي"];
 }
 
 /**

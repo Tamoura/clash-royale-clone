@@ -156,7 +156,7 @@ describe("Family turns", () => {
     expect(card).toHaveLength(1);
     expect(card[0].textContent).toContain(uiTr("Your crowns join the family total.", "تيجانك تنضمّ إلى مجموع العائلة."));
     // Play again never replays the turn: it says where it goes, the next player.
-    expect(f.familyAgainLabel(b1)).toBe(uiTr(`Next: ${f.badgeName(4)[0]}`, `التالي: ${f.badgeName(4)[1]}`));
+    expect(f.familyAgainLabel(b1)).toBe(uiTr("Next turn", "الدور التالي"));
     expect(f.familyAgainLabel({} as BattleState)).toBeNull();
     // One way on in the card: the pinned Play again and OK (no third button).
     expect(card[0].querySelectorAll("button")).toHaveLength(0);
@@ -166,7 +166,7 @@ describe("Family turns", () => {
     tap(button(uiTr("Play", "العب")));
     const b2 = playTurn(hooks, 1);
     // The last turn's Play again goes to the total.
-    expect(f.familyAgainLabel(b2)).toBe(uiTr("See the family total", "شاهدوا مجموع العائلة"));
+    expect(f.familyAgainLabel(b2)).toBe(uiTr("Family total", "مجموع العائلة"));
     expect(f.familyTakesOver(c)).toBe(true);
     expect(f.familyAgainLabel(b2)).toBeNull();
     // The total.
