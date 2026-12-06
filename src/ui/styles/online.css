@@ -501,10 +501,22 @@
 .lobby-step[data-state="error"] .lobby-step__dot {
   box-shadow: inset 0 0 0 3px var(--danger);
 }
+/* A label breaks only between words (round 10: at 320 px with the biggest
+   text "Connecting" and "Opponent" split inside the word). In the Classic
+   edition its words are long for a quarter of a phone, so there the labels'
+   size follows the row's width (never under 12 px, never over the text
+   setting's): at 320 px with the biggest text they read at 12.3 px instead
+   of 15.6 px, and are whole. The Golden Age's words fit at full size. */
 .lobby-step__label {
   max-width: 100%;
-  padding-inline: 2px;
-  overflow-wrap: anywhere;
+  padding-inline: 1px;
+  overflow-wrap: normal;
+}
+.lobby-steps {
+  container-type: inline-size;
+}
+:root:not([data-edition="arabic"]) .lobby-step {
+  font-size: max(12px, min(var(--fs-xs), 100cqi / 21));
 }
 .lobby-status__line {
   min-height: calc(var(--fs-md) * var(--lh-md));
