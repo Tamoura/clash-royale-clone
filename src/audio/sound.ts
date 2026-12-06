@@ -95,6 +95,17 @@ export const FULL_BAR_CUE_MS = 10_000;
 export const DUCK_DB = -8;
 export const DUCK_GAIN = Math.pow(10, DUCK_DB / 20);
 export const DUCK_SEC = 0.2;
+/**
+ * Read-aloud (S53): while the tablet's voice reads a line, the music (the
+ * tune or, with Rhythm only, its drums) rests this many decibels down, so
+ * the words are clear. Music Off has nothing to lower, and the volumes and
+ * Calm sound's own levels stay as they are: only the duck moves.
+ */
+export const SPEECH_DUCK_DB = -14;
+export const SPEECH_DUCK_GAIN = Math.pow(10, SPEECH_DUCK_DB / 20);
+/** How quickly the music dips under the voice and comes back (s); slower under Calm sound. */
+export const SPEECH_DUCK_SEC = 0.25;
+export const SPEECH_DUCK_CALM_SEC = 0.6;
 /** Seconds after its start that a fireball's boom sounds at the earliest. */
 export const FIREBALL_BOOM_AT = 0.05;
 /** Stereo spread: battle sounds pan with their x, never hard left/right. */
@@ -404,6 +415,8 @@ export class SoundEngine {
   private lastPump = -1;
   private hiddenSuspend = false;
   private duckHeld = false;
+  /** Read-aloud is speaking: the music rests at SPEECH_DUCK_GAIN (speechDuck). */
+  private speechOn = false;
   private localSide: Side = "player";
   readonly edition: Edition;
   intensity: Intensity = 0;
@@ -458,6 +471,8 @@ export class SoundEngine {
       this.sfxTone.frequency.value = sfxCutoff(getPrefs());
       this.sfxBus.connect(this.sfxTone).connect(this.master);
       this.duckGain = ctx.createGain();
+      // Audio that starts while read-aloud speaks starts under its duck.
+      if (this.speechOn) this.duckGain.gain.value = SPEECH_DUCK_GAIN;
       this.duckGain.connect(this.master);
       this.musicBus = ctx.createGain();
       this.musicBus.connect(this.duckGain);
@@ -572,23 +587,47 @@ export class SoundEngine {
   /** Hold the music 8 dB down (results, reveals) until duck(false). */
   duck(on: boolean): void {
     this.duckHeld = on;
-    this.rampDuck(on ? DUCK_GAIN : 1, 0);
+    this.rampDuck(on ? Math.min(DUCK_GAIN, this.restLevel()) : this.restLevel(), 0);
+  }
+
+  /** True while read-aloud holds the music down (speechDuck). */
+  get speechDucked(): boolean {
+    return this.speechOn;
+  }
+
+  /**
+   * Read-aloud (S53) started or stopped speaking: the music rests
+   * SPEECH_DUCK_DB down while it speaks, then comes back to where it was
+   * (still under a results hold, if one is on). Under Calm sound it dips
+   * and returns more slowly. It never starts or changes the music itself.
+   */
+  speechDuck(on: boolean, calm: boolean = getPrefs().calmSound): void {
+    if (this.speechOn === on) return;
+    this.speechOn = on;
+    const rest = this.restLevel();
+    this.rampDuck(this.duckHeld ? Math.min(DUCK_GAIN, rest) : rest, 0, calm ? SPEECH_DUCK_CALM_SEC : SPEECH_DUCK_SEC);
+  }
+
+  /** Where the music rests between stings: lower while read-aloud speaks. */
+  private restLevel(): number {
+    return this.speechOn ? SPEECH_DUCK_GAIN : 1;
   }
 
   /** Dip the music under a sting for `sec`, unless a hold is on. */
   private duckFor(sec: number): void {
     if (this.duckHeld || !this.ctx) return;
-    this.rampDuck(DUCK_GAIN, 0);
-    this.rampDuck(1, sec);
+    const rest = this.restLevel();
+    this.rampDuck(Math.min(DUCK_GAIN, rest), 0);
+    this.rampDuck(rest, sec);
   }
 
-  private rampDuck(target: number, after: number): void {
+  private rampDuck(target: number, after: number, fade: number = DUCK_SEC): void {
     const ctx = this.ctx;
     if (!ctx || !this.duckGain) return;
     const g = this.duckGain.gain;
     const t = ctx.currentTime + after;
     if (after === 0) g.cancelScheduledValues(t);
-    g.setTargetAtTime(target, t, DUCK_SEC / 3);
+    g.setTargetAtTime(target, t, fade / 3);
   }
 
   // ---- Music -------------------------------------------------------------------
