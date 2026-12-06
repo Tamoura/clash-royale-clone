@@ -258,8 +258,13 @@ older replays and engineering; show-me clips.
 - KE-2: the pinned OK / Play again now cover the card's own bottom padding
   (`.res-actions` pinned at `bottom: -var(--res-pad-b)` with that much more
   padding), and the card's outline is a real border, so the backing never
-  hides it. Nothing scrolls into view under the buttons. Test:
-  `render3d/result.test.ts` (the CSS rules).
+  hides it. The browser check then still found the folded "Battle report"
+  row half cut under the buttons when a card scrolled only a little (a
+  draw at 390x844): the buttons only pin when there is more below them
+  than that row. The row now sits above the buttons, so the buttons are
+  always the card's last row and nothing scrolls into view under them.
+  Tests: `render3d/result.test.ts` (the CSS rules, and the buttons are the
+  last row).
 - KE-3: on a Family turn, Play again says where it goes ("Next turn" /
   «الدور التالي», then "Family total" / «مجموع العائلة») through
   `againLabel`; the card's own duplicate button is gone. (A first try with
