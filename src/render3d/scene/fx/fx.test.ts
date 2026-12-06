@@ -436,6 +436,35 @@ describe("bloom contract and toon FX", () => {
     }
   });
 
+  // Round 10 review: an electric hit threw thin streaks out of one point,
+  // which read for an instant as a small white starburst. Every burst that
+  // flies out of one point is round beads now; streaks only ever trail a
+  // moving thing (a fireball's shards, a collapse's grit), never a spray.
+  it("an electric burst (zap, a broken war machine) throws round spark beads, never a spray of streaks", async () => {
+    const { CELL } = await import("./atlas");
+    const { PRESETS } = await import("./presets");
+    for (const name of ["zap-sparks", "spark-burst", "hitSpark", "crit"]) {
+      const cells: number[] = [];
+      emitPreset({ spawn: (_k, s) => void cells.push(s.cell), rand: Math.random, scale: () => 1 }, name, 0, 0, 0);
+      expect(cells.length, name).toBeGreaterThan(0);
+      expect(cells.filter((c) => c === CELL.STREAK), name).toEqual([]);
+      expect(cells.filter((c) => c === CELL.SPARK).length, name).toBeGreaterThanOrEqual(4);
+    }
+    // The older spark spray (a bolt's or an arrow's end, a tower's fall): round hot dots only.
+    const { emitSparks } = await import("./effects");
+    const v = new VfxPool(host());
+    const sprayed: number[] = [];
+    v.spawn = (_pool, sp) => void sprayed.push(sp.cell);
+    emitSparks({ fx: v } as unknown as Parameters<typeof emitSparks>[0], 9, 12, 1.3, 18, 6, 1.55, 0xd8f6ff, 0.12, 0.7);
+    expect(sprayed.length).toBeGreaterThan(3);
+    expect(sprayed.every((c) => c === CELL.EMBER)).toBe(true);
+    // No preset sprays streaks out of a point in every direction.
+    const sprays = Object.entries(PRESETS).flatMap(([name, layers]) =>
+      layers.filter((L) => L.cell === CELL.STREAK && L.dir === "sphere").map(() => name),
+    );
+    expect(sprays).toEqual([]);
+  });
+
   it("floor dust takes the arena's floor colour", () => {
     const got: number[] = [];
     const sp = {

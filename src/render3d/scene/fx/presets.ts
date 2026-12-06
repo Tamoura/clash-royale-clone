@@ -282,8 +282,12 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, size0: 0.5, size1: 2, ground: true, color0: 0xffa04a, alpha0: 0.95, alpha1: 0 },
   ],
   // Electric crackle sparks.
+  // Round 10 review: these were 14 thin streaks thrown out of one point, which
+  // read for an instant as a small white starburst; now a few round, inked
+  // spark beads in the zap's pale blue (the hit sparks' own picture), with
+  // the zap's ring under them.
   "zap-sparks": [
-    { pool: "add", cell: CELL.STREAK, count: 14, life: [0.15, 0.3], dir: "sphere", speed: [5, 9], height: 0.3, area: 0.6, drag: 4, gravity: 4, size0: [0.09, 0.13], size1: 0.05, stretch: 0.8, color0: 0xd8f6ff, hdr0: 2, hdr1: 1.1, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.2, 0.32], dir: "sphere", speed: [3.5, 6], height: 0.3, area: 0.6, drag: 4, gravity: 6, size0: [0.36, 0.44], size1: 0.16, spin: [-10, 10], color0: 0xd8f6ff, alpha0: 1, alpha1: 0.2, push: 0.8 },
   ],
   // Electric ground ring.
   "zap-ring": [
@@ -305,9 +309,11 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.6, dir: "none", speed: 0, height: 0.06, size0: 0.8, size1: 1.9, ground: true, color0: 0x76ff03, alpha0: 0.9, alpha1: 0 },
     { pool: "add", cell: CELL.EMBER, count: 6, life: [0.4, 0.6], dir: "up", spread: 0.3, speed: [1.2, 2], area: 0.45, edge: true, height: 0.05, size0: 0.16, size1: 0.05, color0: 0x76ff03, hdr0: 1.6, alpha0: 1, alpha1: 0 },
   ],
-  // A broken war machine: streaky electric burst, a small core and a ring.
+  // A broken war machine: an electric burst of round, inked spark beads (round
+  // 10 review: thin streaks out of one point read as a starburst), a small
+  // core and a ring.
   "spark-burst": [
-    { pool: "add", cell: CELL.STREAK, count: 10, life: [0.3, 0.45], dir: "sphere", speed: [3.5, 6], height: 0.7, drag: 2.5, gravity: 6, size0: [0.1, 0.14], size1: 0.05, stretch: 0.9, color0: 0x8c7bff, hdr0: 2, hdr1: 1, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.3, 0.45], dir: "sphere", speed: [3, 5], height: 0.7, drag: 2.5, gravity: 6, size0: [0.42, 0.5], size1: 0.18, spin: [-10, 10], color0: 0x8c7bff, alpha0: 1, alpha1: 0.2, push: 0.8 },
     { pool: "add", cell: CELL.SOFT, count: 1, life: 0.16, dir: "none", speed: 0, height: 0.7, size0: 0.9, size1: 0.45, color0: 0x8c7bff, hdr0: 1.4, alpha0: 1, alpha1: 0, push: 1 },
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, height: 0.06, size0: 0.4, size1: 1.8, ground: true, color0: 0x8c7bff, alpha0: 0.8, alpha1: 0 },
   ],

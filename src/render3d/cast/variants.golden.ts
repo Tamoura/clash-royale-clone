@@ -323,7 +323,10 @@ export const GOLDEN: Record<string, Variant> = {
 
   // ------------------------------------------------ the edition's own humanoids
   musketeer: {
-    // MUSKET BEARER (حامل البندقية): a tall white felt hat, teal coat with gold trim, a long matchlock.
+    // MUSKET BEARER (حامل البندقية): a cream turban with a gold jewel on a team
+    // middle roll, teal coat with gold trim, a long matchlock. Round 10 review:
+    // he wore a tall white felt hat, the best-known mark of the historical
+    // corps whose name the card no longer carries.
     file: "rogue",
     skin: 0xd9a06e,
     scale: 0.96,
@@ -332,15 +335,14 @@ export const GOLDEN: Record<string, Variant> = {
     paint: { "1,0": 0x4a3020, "0,1": 0x2a7f7a, "1,1": "team", "3,0": GOLD },
     extras: [
       ...musket(0x6d4c41, 0x9aa3ad, GOLD),
-      x("head", CREAM, () => cyl(0.36, 0.44, 0.66, 0, HEAD_TOP + 0.22, -0.1, 14, -0.3)),
-      headband("team", HEAD_TOP - 0.28, HEAD_TOP + 0.08, 0.49),
+      ...turban(CREAM, "team", HEAD_TOP - 0.18, 0.5, GOLD),
       ...beard(0x4a3020, 0.5),
     ],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
-    back: ["tall white bork hat on a team band", "matchlock barrel past the shoulder", "team cape"],
+    back: ["cream turban with a team middle roll and a gold jewel", "matchlock barrel past the shoulder", "team cape"],
   },
   "mini-pekka": {
     // DUELIST: a lean swordsman with twin scimitars and a spiked steel helm.

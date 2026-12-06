@@ -221,3 +221,31 @@ describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
     expect(v.attack).toBe("2H_Melee_Attack_Spin");
   });
 });
+
+/**
+ * Round 10 review: the musket bearer (حامل البندقية) wore a tall white felt
+ * hat, the best-known mark of the historical corps whose name the card no
+ * longer carries. He wears a turban now, no higher than the other turbans
+ * in the edition, with his side on its middle roll (TOP-THIRD RULE).
+ */
+describe("the musket bearer wears a turban, not the old corps' tall hat", () => {
+  /** The highest point of a figure's head extras (rest pose). */
+  const top = (id: string): number => {
+    let y = -Infinity;
+    for (const x of (GOLDEN[id].extras ?? []).filter((e) => e.bone === "head")) {
+      const g = x.geo();
+      g.computeBoundingBox();
+      y = Math.max(y, g.boundingBox!.max.y);
+      g.dispose();
+    }
+    return y;
+  };
+
+  it("nothing on his head stands higher than the war drummer's turban, and his side is on it", () => {
+    expect(top("musketeer")).toBeLessThanOrEqual(top("witch") + 1e-6);
+    expect(top("musketeer")).toBeLessThan(HEAD_TOP + 0.45);
+    expect((GOLDEN.musketeer.extras ?? []).some((x) => x.bone === "head" && x.color === "team")).toBe(true);
+    expect(GOLDEN.musketeer.back?.join(" ")).toMatch(/turban/);
+    expect(GOLDEN.musketeer.back?.join(" ")).not.toMatch(/hat|bork/i);
+  });
+});

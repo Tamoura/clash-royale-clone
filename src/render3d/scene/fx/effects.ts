@@ -188,8 +188,11 @@ export function emitSparks(
     s.b1 = TMP.b;
     s.a0 = 1;
     s.a1 = 0;
-    s.cell = i % 3 === 0 ? CELL.STREAK : CELL.EMBER;
-    s.stretch = i % 3 === 0 ? 0.6 : 0;
+    // Round hot dots only (round 10 review: every third was a thin streak, and a
+    // spray of them out of one point, a bolt's end or a tower's fall, read for
+    // an instant as a small starburst).
+    s.cell = CELL.EMBER;
+    s.stretch = 0;
     v.spawn("add", s);
   }
 }
