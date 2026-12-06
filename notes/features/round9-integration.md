@@ -124,7 +124,73 @@ Every other Arabic word of round 9 is on the tracks' own checklists.
 
 ## How it was checked
 
-(Filled in below as the checks run.)
+Gates, in the worktree:
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run`: 328 files, 4,815 tests, all pass, exit 0, no
+  "Unhandled" (094879b: 293 files, 4,220). The guards are inside it (i18n
+  lint, tiny text, words per line, old names, ornaments, links out, the
+  online switch's source guard, the save-key registry scan, the brand
+  test), and so are the saved test battles (the golden match fixture and
+  the replay tapes: replays from 81b23b6 and 094879b play the same).
+- `npm run build:all`: passes; no `window.__cr` test hooks in the shipped
+  bundle. dist 3,655,210 bytes in 30 files (round 8: 3,401,799);
+  JavaScript 2,309,059 (gzip -9 736,047), CSS 304,102 (58,508).
+- `npm audit`: 0 vulnerabilities.
+- `git diff 81b23b6 -- src/game` and `-- server`: empty. SIM_VERSION 3,
+  PROTOCOL_VERSION 3; nothing under `src/net` changed since 094879b.
+- The speed check, `tools/perf-budget.mjs --matrix` (what `npm run
+  perf:budget` runs) pointed with `--url` at a hook build of this branch on
+  the production relay on this run's own port (the npm script opens its own
+  server on port 3198, outside this run's range): all 26 runs within every
+  gate, every arena look of both editions, with `--moment win` gating the
+  moment on the field in every run too. Top level, 390x844@2: Classic 95
+  calls / 254,568 triangles empty, 174 / 637,740 fight, moment 184 /
+  608,860; Golden Age 92 / 252,444, 185 / 662,604, moment 195 / 641,968;
+  the eleven Golden looks 91-98 calls empty and 184-192 in the fight, the
+  eleven Classic places 92-97 and 171-176. 1440x900 empty battles are over
+  the 260,000-triangle target (a target, not a gate), as before. Lowest
+  level with `--moment loss`: all 4 runs within every gate (Classic 67 /
+  111,359 empty, 125 / 213,170 fight, moment 146 / 225,835; Golden Age 63 /
+  109,299, 137 / 227,190, moment 159 / 238,617).
+
+Browser checks (hook build of this branch on the production relay, port
+5491; every screenshot looked at; no page error and no console error in
+any run):
+
+- What's new, both editions, 390x844 (fits, every text size) and 320x640
+  at the biggest text (scrolls, Got it pinned in view).
+- The Trail tab and the new screens at 320x640 with the biggest text
+  (Golden Age) and 1024x768 (Classic): Adventure, Four Banners, Challenges
+  with the attack puzzles, Family turns, Watch. No sideways scroll, nothing
+  under 12 px.
+- Results with the break reminder due (45 minutes played): a puzzle solved
+  (Classic 390x844: the moment, "Puzzle solved!", +30, the break card, the
+  goal chip clear of the island); a trail battle and a Gatekeeper won and a
+  banner battle lost (Golden Age 390x844; the Gatekeeper also at 320x640
+  with the biggest text: the card scrolls, its buttons stay pinned); a
+  Family turn won. Watch again shows for the trail, Gatekeeper and banner
+  battles, never for the Family turn.
+- Watch again end to end: the Triple Sparks trail battle played by real
+  taps to a 3-crown win (106 s, 34 cards), then watched at double speed:
+  the same end, the same checksum, no move refused.
+- Friend games between this build and a hook build of 094879b, through one
+  relay, both ways (this build hosting in the Golden Age with 094879b
+  joining in Classic, and 094879b hosting): both sides reached the battle,
+  the clocks moved together (182-193 ticks in 12 s) and the sync checks
+  agreed (6 and 6); nothing was taped on either side. This build's guest
+  view shows the landmark in the canal.
+
+Production smoke (the shipped build, `npm run build:all`, on the production
+relay, port 5494):
+
+- A returning player, both editions at 390x844, from a real 094879b save
+  (a trophy battle played on a 094879b build, then its whole storage
+  opened on this build): round 9's What's new (nine items), trophies, gold
+  and cards kept, the Trail tab with the Adventure and Four Banners tiles,
+  and Watch again listing the older "Last trophy battle" with the five
+  clips; it played to its results at 4x.
+- (The brand-new player and the shipped battles: being run.)
 
 ## Still open
 
