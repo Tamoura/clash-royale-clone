@@ -186,6 +186,19 @@ describe("the Trail tab's quiet NEW (round 10)", () => {
     });
   }
 
+  it("round 10 together: the tile lives in the start (adventureTile.ts) and the screen loads on first use; opening it through its piece clears the NEW", async () => {
+    const t = await load("arabic");
+    const tileMod = await import("./adventureTile");
+    const tile = tileMod.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement;
+    expect((tile.querySelector(".v2-new") as FakeElement).className).toContain("v2-new--quiet");
+    const { adventurePiece } = await import("../../app/pieces");
+    const screen = await adventurePiece.load();
+    // The screen's own tile is the light file's (one function, wherever it is called from).
+    expect(screen.adventureTile).toBe(tileMod.adventureTile);
+    screen.openAdventure(t.ctx, vi.fn());
+    expect((tileMod.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+  });
+
   it("a player who already played the trail sees no NEW", async () => {
     for (const progress of [
       { won: ["adv-first-steps"], hard: [], marks: {}, misses: {} },
