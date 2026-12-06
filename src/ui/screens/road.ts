@@ -18,17 +18,12 @@ import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
 import { buzz, rewardSound } from "./rewardFeel";
 import { earnAndOpen, grantGold } from "./chests";
+import { readyLine, roadButton, roadClaimable, roadReached } from "./roadTile";
 
-/** Highest trophies ever reached: road nodes stay reached through season resets. */
-export function roadReached(ctx: AppCtx): number {
-  const { meta } = ctx;
-  return Math.max(meta.profile.trophies, meta.achievements.counters.bestTrophies, meta.season.best);
-}
-
-/** Road nodes waiting to be claimed right now. */
-export function roadClaimable(ctx: AppCtx): RoadNode[] {
-  return claimable(roadReached(ctx), loadRoad().claimed);
-}
+// The Trail tab's Trophy Trail card and what it counts live in ./roadTile.ts:
+// the Trail tab shows them, and this screen loads on first use
+// (src/app/pieces.ts).
+export { readyLine, roadButton, roadClaimable, roadReached };
 
 /**
  * Claim one node: pay its gold (bursting from `from`, the Claim button,
@@ -80,47 +75,6 @@ export function nodeRewards(ctx: AppCtx, n: RoadNode): HTMLElement {
   ].filter(Boolean);
   box.setAttribute("aria-label", parts.join(", "));
   return box;
-}
-
-// ---- Home entry -------------------------------------------------------------------
-
-/** How many Trail rewards wait, as the hub card says it: "3 rewards!" / "٣ مكافآت!". */
-export function readyLine(ready: number, tr: AppCtx["tr"]): string {
-  return tr(ready === 1 ? "1 reward!" : `${fmtNum(ready)} rewards!`, `${countAr(ready, "reward")}!`);
-}
-
-/** The Trail tab's button into the road: next node, or how many rewards wait. */
-export function roadButton(ctx: AppCtx): HTMLElement {
-  const { tr } = ctx;
-  const ready = roadClaimable(ctx).length;
-  const next = nextRoadNode(ctx.meta.profile.trophies);
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "rw-hubcard rw-hubcard--road" + (ready > 0 ? " is-ready" : "");
-  const art = document.createElement("span");
-  art.className = "rw-hubcard__art";
-  art.innerHTML = icon("trophy");
-  const title = document.createElement("b");
-  title.textContent = tr("Trophy Trail", "سلّم الكؤوس");
-  const sub = document.createElement("span");
-  sub.className = "rw-hubcard__sub";
-  sub.textContent =
-    ready > 0
-      ? readyLine(ready, tr)
-      : next
-        ? `${tr("Next", "التالي")} ${fmtNum(next.at)}`
-        : tr("Trail complete", "اكتمل السلّم");
-  btn.append(art, title, sub);
-  if (ready > 0) {
-    // One small dot, never a number (S20): the line under the title says how many.
-    const dot = document.createElement("span");
-    dot.className = "rw-dot";
-    dot.setAttribute("aria-hidden", "true");
-    btn.appendChild(dot);
-  }
-  btn.setAttribute("aria-label", `${tr("Trophy Trail", "سلّم الكؤوس")}: ${sub.textContent}`);
-  btn.addEventListener("click", () => openRoad(ctx));
-  return btn;
 }
 
 // ---- The road screen -----------------------------------------------------------------

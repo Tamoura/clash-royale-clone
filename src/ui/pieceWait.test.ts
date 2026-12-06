@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emit } from "../app/hooks";
-import { piece, type Piece } from "../app/lazy";
+import { piece, WARM_RECHECK_MS, WARM_START_MS, type Piece } from "../app/lazy";
 import { installFakeDom, type FakeDocument, type FakeElement } from "./fakeDom.testkit";
-import { openPiece, pieceWaiting, pieceWords, WAIT_GIVE_UP_MS, WAIT_SHOW_MS } from "./pieceWait";
+import { openPiece, pieceReady, pieceWaiting, pieceWords, warmUpPieces, WAIT_GIVE_UP_MS, WAIT_SHOW_MS } from "./pieceWait";
 
 /** A piece whose loads the test settles by hand. */
 function handPiece(name: string): { p: Piece<{ open: (x: string) => void }>; loads: () => number; settle: (ok: boolean) => Promise<void> } {
@@ -143,6 +143,31 @@ describe("opening a screen that loads on first use", () => {
     emit("screen", { id: "home", sceneMode: "diorama" });
     await h.settle(true);
     expect(opened).toEqual(["redraw:x"]);
+  });
+
+  it("a flow that must have the piece first gets it, or null after Back (nothing half done)", async () => {
+    const h = handPiece("reveal");
+    const got = pieceReady(h.p);
+    await h.settle(false);
+    doc.querySelector(".ui-modal__cancel")!.click();
+    expect(await got).toBeNull();
+    const again = pieceReady(h.p);
+    await h.settle(true);
+    expect(await again).not.toBeNull();
+  });
+
+  it("the quiet warm-up loads pieces after a while, and never under a battle", async () => {
+    const h = handPiece("warm");
+    emit("screen", { id: "battle", sceneMode: "battle" });
+    const stop = warmUpPieces([h.p]);
+    vi.advanceTimersByTime(WARM_START_MS + 500);
+    expect(h.loads()).toBe(0);
+    emit("screen", { id: "home", sceneMode: "diorama" });
+    vi.advanceTimersByTime(WARM_RECHECK_MS + 500);
+    expect(h.loads()).toBe(1);
+    await h.settle(true);
+    expect(h.p.now()).not.toBeNull();
+    stop();
   });
 
   it("only the newest open runs", async () => {

@@ -9,7 +9,7 @@
  * child stays where they were. Words in both editions (tr()).
  */
 import { on } from "../app/hooks";
-import type { Piece } from "../app/lazy";
+import { allPieces, warmPieces, type Piece } from "../app/lazy";
 import { problemLog } from "../app/problemLog";
 import { confirm } from "./components";
 import { tr } from "./i18n";
@@ -40,9 +40,12 @@ export function pieceWords(): { loading: string; title: string; body: string; ag
  */
 let screens = 0;
 let screenId = "";
-on("screen", ({ id }) => {
-  if (id !== screenId) screens++;
-  screenId = id;
+/** What the scene shows now: the quiet warm-up never loads a piece under a battle. */
+let sceneMode = "none";
+on("screen", (s) => {
+  if (s.id !== screenId) screens++;
+  screenId = s.id;
+  sceneMode = s.sceneMode;
 });
 /** Bumped by every open: only the latest one a child asked for opens. */
 let asks = 0;
@@ -151,4 +154,22 @@ export function pieceReady<M>(p: Piece<M>): Promise<M | null> {
  */
 export function lazyCall<M, A extends unknown[]>(p: Piece<M>, pick: (m: M) => (...args: A) => unknown): (...args: A) => void {
   return (...args: A) => openPiece(p, (m) => void pick(m)(...args));
+}
+
+/**
+ * Load every piece quietly once the first screen is up (src/app/lazy.ts
+ * warmPieces): one at a time in idle time, never under a battle, so a screen
+ * is normally in before a child taps it. Call once, at boot.
+ */
+export function warmUpPieces(pieces: readonly Piece<unknown>[] = allPieces()): () => void {
+  return warmPieces(pieces, {
+    idle: (fn) => {
+      const g = globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+      if (typeof g.requestIdleCallback === "function") g.requestIdleCallback(fn, { timeout: 2000 });
+      else setTimeout(fn, 200);
+    },
+    later: (fn, ms) => void setTimeout(fn, ms),
+    calm: () => sceneMode !== "battle",
+    alive: () => typeof document !== "undefined",
+  });
 }

@@ -31,7 +31,10 @@ import { reducedMotion } from "../ui/prefs";
 import { buzz, rewardSound } from "../ui/screens/rewardFeel";
 import { earnGiftNow, grantGold } from "../ui/screens/chests";
 import { flairLabel, flairTier, passTrack, seasonHistory, seasonName } from "../ui/screens/pass";
-import { roadButton, roadReached } from "../ui/screens/road";
+// The road screen loads on first use (src/app/pieces.ts); the arena pictures it
+// brought into the start first still come in here, so the start runs as before.
+import "../ui/arenaArt";
+import { roadButton, roadReached } from "../ui/screens/roadTile";
 import { onSeasonRollover } from "./achievements";
 import { addShards } from "./collection";
 import { INBOX_KEY, loadInbox, pushInbox, takeInbox, type InboxItem } from "./inbox";

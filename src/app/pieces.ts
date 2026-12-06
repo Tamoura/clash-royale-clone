@@ -48,3 +48,5 @@ export const keepSafePiece = piece("keep safe", () => import("../ui/screens/keep
 export const partyPiece = piece("party modes", () => import("../ui/screens/partyModes"));
 /** Draft: pick a deck card by card (src/ui/screens/draft.ts). */
 export const draftPiece = piece("draft", () => import("../ui/screens/draft"));
+/** The Trophy Trail road (src/ui/screens/road.ts); its Trail card is ../ui/screens/roadTile.ts. */
+export const roadPiece = piece("trophy trail", () => import("../ui/screens/road"));

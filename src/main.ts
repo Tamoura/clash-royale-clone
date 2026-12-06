@@ -237,7 +237,7 @@ import {
   tutorialPiece,
   watchPiece,
 } from "./app/pieces";
-import { lazyCall, openPiece } from "./ui/pieceWait";
+import { lazyCall, openPiece, warmUpPieces } from "./ui/pieceWait";
 // More screens that load on first use (src/app/pieces.ts): called as before.
 const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
 const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
@@ -1954,6 +1954,9 @@ if (EDITION_CHOSEN && whoIsPlayingDue()) {
 } else {
   firstScreen(true);
 }
+// The screens that load on first use (src/app/pieces.ts) come in quietly
+// from now on, in idle time and never under a battle.
+warmUpPieces();
 
 // ---- Emotes ------------------------------------------------------------
 
