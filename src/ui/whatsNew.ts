@@ -53,6 +53,7 @@ import { giftArt } from "./giftLook";
 import { playerCrestArt } from "./playerCrests";
 import { icon, type IconName } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
+import { speakerButton } from "./readAloud";
 import { giftGuideShowing } from "./screens/chests";
 import { LOAD_ICON } from "./screens/saveSheet";
 import { DIGIT_OPTIONS } from "./screens/settings";
@@ -668,19 +669,25 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   x.setAttribute("aria-label", w("close"));
   x.innerHTML = icon("close");
   x.addEventListener("click", () => close());
-  head.append(mark, title, x);
+  // Read-aloud (S53): one speaker by the title reads the whole sheet, each line in turn.
+  const said: Element[] = [title];
+  const say = speakerButton({ id: `sheet.${plan.kind}`, read: () => said, className: "wn-say" });
+  head.append(...(say ? [mark, title, say, x] : [mark, title, x]));
   sheet.appendChild(head);
 
   if (plan.kind === "festive") {
-    sheet.appendChild(festiveBody(plan.greet, tr));
+    const body = festiveBody(plan.greet, tr);
+    said.push(body);
+    sheet.appendChild(body);
   } else if (plan.kind === "welcome") {
     const lead = document.createElement("p");
     lead.className = "wn-lead";
     lead.textContent = w("welcomeLead");
     sheet.appendChild(lead);
+    said.push(lead);
     const { newCards, renamed } = plan.comeback;
     if (newCards.length > 0) {
-      sheet.appendChild(subhead(w("newCards")));
+      sheet.appendChild(subhead(w("newCards"), said));
       const row = document.createElement("ul");
       row.className = "wn-cards";
       for (const id of newCards.slice(0, 4) as CardId[]) {
@@ -691,12 +698,13 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
         const name = document.createElement("span");
         name.textContent = cardNameIn(id, ARABIC);
         li.appendChild(name);
+        said.push(name);
         row.appendChild(li);
       }
       sheet.appendChild(row);
     }
     if (renamed.length > 0) {
-      sheet.appendChild(subhead(w("newNames")));
+      sheet.appendChild(subhead(w("newNames"), said));
       const list = document.createElement("ul");
       list.className = "wn-names";
       for (const r of renamed.slice(0, 4)) {
@@ -711,6 +719,7 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
         const was = document.createElement("small");
         was.textContent = `${w("wasName")}: ${r.from}`;
         text.append(now, was);
+        said.push(now, was);
         li.appendChild(text);
         list.appendChild(li);
       }
@@ -736,11 +745,13 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
       const b = document.createElement("b");
       b.textContent = tr(...item.title);
       text.appendChild(b);
+      said.push(b);
       if (wide) text.appendChild(pic); // under its title, across the row
       if (item.line) {
         const p = document.createElement("span");
         p.textContent = tr(...item.line);
         text.appendChild(p);
+        said.push(p);
       }
       li.appendChild(text);
       (item.line ? list : more).appendChild(li);
@@ -767,6 +778,7 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
     line.className = "wn-warm-line";
     line.textContent = w("warmUpLine");
     foot.append(warm, line);
+    said.push(line);
   }
   const wearsCrest = festive?.kind === "eid" && !!deps.wearCrest;
   if (wearsCrest) {
@@ -792,10 +804,11 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   return { root, dispose: () => void takeDown() };
 }
 
-function subhead(text: string): HTMLElement {
+function subhead(text: string, said?: Element[]): HTMLElement {
   const h = document.createElement("h3");
   h.className = "wn-sub";
   h.textContent = text;
+  said?.push(h);
   return h;
 }
 

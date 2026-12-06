@@ -22,6 +22,7 @@ import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
 import { reducedMotion } from "../prefs";
+import { speakerButton } from "../readAloud";
 import { RARITY_LINE, rarityPips } from "../rarityPips";
 import { PACE_ICON, STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
@@ -441,7 +442,17 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
       const line = document.createElement("p");
       line.dir = "auto";
       line.textContent = tr(blurb.en, blurb.ar);
-      what.appendChild(line);
+      // Read-aloud (S53): the card's name (the sheet's title) and what it does, from a speaker at the line's end.
+      const say = speakerButton({
+        id: `card.${id}`,
+        read: () => [sheetRef.el.querySelector<HTMLElement>(".ui-sheet__title"), line],
+      });
+      if (say) {
+        const row = document.createElement("div");
+        row.className = "ra-line";
+        row.append(line, say);
+        what.appendChild(row);
+      } else what.appendChild(line);
       // Good vs / Watch out: small card pictures, the same row the battle's
       // long-press bubble shows. Tapping one opens that card.
       const openRef = (ref: CardId): void => {

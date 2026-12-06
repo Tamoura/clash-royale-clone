@@ -45,9 +45,14 @@ export const FRIENDS_ONLY: Words = [
   "ينضم الأصدقاء فقط برمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. ويرون لقبًا من اللعبة، لا اسم طفلكم أبدًا. ولا يرسل زر «مشاركة» إلا رابط الدعوة إلى المباراة.",
 ];
 
+/**
+ * What stays on the tablet. Read-aloud (S53, ui/readAloud.ts) speaks only
+ * with a voice whose localService is true (pickVoice), and is off until a
+ * grown-up turns it on in the corner.
+ */
 export const ON_TABLET: Words = [
-  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it. A save code holds the game and the name typed in it.",
-  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه. يحمل رمز الحفظ اللعبة والاسم المكتوب فيها.",
+  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it. A save code holds the game and the name typed in it. Read-aloud, once a grown-up turns it on, uses only the tablet's own voice.",
+  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه. يحمل رمز الحفظ اللعبة والاسم المكتوب فيها. وحين تشغّلون القراءة بصوت عالٍ، لا تستخدم إلا صوت الجهاز نفسه.",
 ];
 
 /**

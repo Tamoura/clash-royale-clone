@@ -25,6 +25,7 @@ import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { tr } from "../ui/i18n";
 import { icon } from "../ui/icons";
+import { autoRead, speakerButton } from "../ui/readAloud";
 
 /** Elixir wasted at a full bar that earns the "play a card" tip. */
 export const LEAK_TIP_ELIXIR = 4;
@@ -230,9 +231,16 @@ function tipElement(tip: CoachTip): HTMLElement {
   text.className = "ui-coach-tip__text";
   const head = document.createElement("b");
   head.textContent = tr("Coach tip", "نصيحة المدرب");
-  text.append(head, document.createElement("br"), document.createTextNode(tr(tip.en, tip.ar)));
+  // Read-aloud (S53): a speaker beside "Coach tip" reads it and the tip, so the tip keeps the whole width.
+  const say = speakerButton({ id: `coach.${tip.id}`, read: () => [text] });
+  text.append(head, ...(say ? [say] : []), document.createElement("br"), document.createTextNode(tr(tip.en, tip.ar)));
   box.appendChild(text);
   return box;
+}
+
+/** The tip's words on screen (read-aloud reads them as the results card comes up, with Auto). */
+function tipWords(box: HTMLElement): HTMLElement | null {
+  return box.querySelector<HTMLElement>(".ui-coach-tip__text");
 }
 
 /**
@@ -243,12 +251,20 @@ export function installCoachTips(): () => void {
   let watch: DefeatWatch | null = null;
   // One tip per lost battle, even if the result screen is built twice.
   const shown = new WeakMap<BattleState, CoachTip>();
+  // The tip element on the results card now, for read-aloud's Auto.
+  const built = new WeakMap<BattleState, HTMLElement>();
   const offs = [
     on("matchStart", (m) => {
       watch = m.online || m.replay ? null : createDefeatWatch(m.battle, m.mySide);
     }),
     on("battleEvent", ({ ev }) => {
       if (watch) watchEvent(watch, ev);
+    }),
+    // Read-aloud's Auto: the coach's tip is read as the results card comes up.
+    on("resultShown", ({ battle }) => {
+      const box = built.get(battle);
+      const words = box?.isConnected ? tipWords(box) : null;
+      if (box && words) autoRead("coach.tip", [words], box);
     }),
     registerResultExtra((s) => {
       if (!isCoachedDefeat(s)) return null;
@@ -260,7 +276,9 @@ export function installCoachTips(): () => void {
         if (tip.id.startsWith("basic-")) saveRotation(rotation + 1);
         shown.set(s.battle, tip);
       }
-      return tipElement(tip);
+      const box = tipElement(tip);
+      built.set(s.battle, box);
+      return box;
     }),
   ];
   return () => {

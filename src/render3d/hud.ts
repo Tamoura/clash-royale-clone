@@ -18,6 +18,7 @@ import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import { rarityPips } from "../ui/rarityPips";
+import { isReading, speakerButton } from "../ui/readAloud";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -146,6 +147,8 @@ const LANE_PILL_NARROW = 150;
 const GOAL_CARD_MS = 5200;
 /** A goal card with a hint on it stays longer, to be read. */
 const GOAL_HINT_MS = 9000;
+/** While read-aloud reads the start card, it looks again this often before it goes. */
+const GOAL_READ_WAIT_MS = 300;
 /** Replay speeds offered by the pill under the clock. */
 export const REPLAY_SPEEDS = [1, 2, 4] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
@@ -1195,11 +1198,15 @@ export class Hud {
       t.dir = "auto";
       t.textContent = goalText(mode.seconds);
       this.goalCard.appendChild(t);
+      const say = this.goalSpeaker("battle.goal", () => [t]);
       this.goalCard.hidden = false;
       this.restartAnim(this.goalCard, "pop");
-      this.goalTimer = window.setTimeout(() => {
-        this.goalCard.hidden = true;
-      }, GOAL_CARD_MS);
+      this.goalTimer = window.setTimeout(
+        this.hideGoalCard(say, () => {
+          this.goalCard.hidden = true;
+        }),
+        GOAL_CARD_MS,
+      );
     } else if (mode.kind === "goal") {
       // The goal at the start: its picture and words, the rules, and after
       // two missed tries the hint (it stays a little longer to be read).
@@ -1227,13 +1234,37 @@ export class Hud {
       el("span", "", hint).textContent = start.hint;
     }
     this.goalCard.appendChild(words);
+    // Read-aloud (S53): the goal, or the Gatekeeper's name and line, each part its own piece.
+    const say = this.goalSpeaker("battle.start", () => Array.from(words.children));
     this.goalCard.classList.add("is-puzzle");
     this.goalCard.hidden = false;
     this.restartAnim(this.goalCard, "pop");
-    this.goalTimer = window.setTimeout(() => {
-      this.goalCard.hidden = true;
-      this.goalCard.classList.remove("is-puzzle");
-    }, start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
+    this.goalTimer = window.setTimeout(
+      this.hideGoalCard(say, () => {
+        this.goalCard.hidden = true;
+        this.goalCard.classList.remove("is-puzzle");
+      }),
+      start.hint ? GOAL_HINT_MS : GOAL_CARD_MS,
+    );
+  }
+
+  /** A read-aloud speaker at the start card's end (null while read-aloud is off). */
+  private goalSpeaker(id: string, read: () => readonly Element[]): HTMLButtonElement | null {
+    const say = speakerButton({ id, read, className: "hud-goal__say" });
+    if (say) this.goalCard.appendChild(say);
+    return say;
+  }
+
+  /** The start card's hide, which waits while its words are being read aloud (then goes at once). */
+  private hideGoalCard(say: HTMLElement | null, hide: () => void): () => void {
+    const later = (): void => {
+      if (say && say.isConnected && isReading(say)) {
+        this.goalTimer = window.setTimeout(later, GOAL_READ_WAIT_MS);
+        return;
+      }
+      hide();
+    };
+    return later;
   }
 
   /**

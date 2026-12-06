@@ -20,6 +20,7 @@ import { button } from "../components";
 import { fmtNum, fmtTime } from "../i18n";
 import { icon } from "../icons";
 import { lockInfo } from "../newCards";
+import { speakerButton } from "../readAloud";
 import { mountSubscreen } from "./frame";
 import "../styles/newcards.css";
 
@@ -123,7 +124,8 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   const blurb = document.createElement("div");
   blurb.className = "challenge-blurb";
   blurb.textContent = tr(challengeBlurbIn(ch, false), challengeBlurbIn(ch, true));
-  info.append(head, chips, blurb);
+  // Read-aloud (S53): the name, the chips' words (the goal's picture has none) and the line.
+  info.append(head, chips, withSpeaker(`challenge.${ch.id}`, blurb, () => [name, ...wordChips(chips), blurb]));
   row.appendChild(info);
   const play = button({
     variant: cleared ? "secondary" : "cta",
@@ -136,6 +138,21 @@ function challengeRow(ctx: AppCtx, ch: Challenge, cleared: boolean): HTMLElement
   });
   play.classList.add("challenge-play");
   row.appendChild(play);
+  return row;
+}
+
+/** The chips that show words (each read on its own; the defense goal's tower-and-clock picture has none). */
+function wordChips(chips: HTMLElement): HTMLElement[] {
+  return Array.from(chips.children as HTMLCollectionOf<HTMLElement>).filter((c) => !c.classList.contains("v2-goal-badge"));
+}
+
+/** `line` with a read-aloud speaker at its end (or `line` alone while read-aloud is off). */
+function withSpeaker(id: string, line: HTMLElement, read: () => readonly (Element | null)[]): HTMLElement {
+  const say = speakerButton({ id, read });
+  if (!say) return line;
+  const row = document.createElement("div");
+  row.className = "ra-line";
+  row.append(line, say);
   return row;
 }
 
@@ -179,7 +196,8 @@ function puzzleRow(ctx: AppCtx, p: Puzzle, solved: boolean): HTMLElement {
   const blurb = document.createElement("div");
   blurb.className = "challenge-blurb";
   blurb.textContent = tr(p.blurb[0], p.blurb[1]);
-  info.append(head, chips, blurb);
+  // Read-aloud (S53): the name, the goal and its rules in words, and the line.
+  info.append(head, chips, withSpeaker(`puzzle.${p.id}`, blurb, () => [name, ...wordChips(chips), blurb]));
   row.appendChild(info);
   const play = button({
     variant: solved ? "secondary" : "cta",

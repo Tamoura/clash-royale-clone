@@ -313,6 +313,14 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
     perPlayer: true,
     note: "play time since the last break, for the break reminder (app/playClock.ts): counted on this tablet only, never in a save, never sent anywhere; each player's own, so a child who just picked up the tablet is not told to rest for a sibling's play (the grown-ups' minutes in cr-clone-grown-ups are the tablet's)",
   },
+  // ---- Round 10: read-aloud (S53), this tablet only
+  {
+    key: "cr-clone-read-aloud",
+    cls: D,
+    shape: "text",
+    perPlayer: true,
+    note: "read-aloud for this player: tap (speaker buttons) or auto (and the lessons read as they show); absent is off (ui/readAloud.ts). A grown-up sets it in the Grown-ups corner; each player's own, because one sibling may not read yet; never in a save, since the voices belong to this tablet",
+  },
 ];
 
 const EXACT = new Map<string, SaveKeyDef>();
