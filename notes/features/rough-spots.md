@@ -34,11 +34,18 @@ Done so far (each with a test; browser numbers in "How it was checked"):
   fill the tray in two rows on phones and wrap into rows of four on a
   tablet, never over your King's number.
 
-Still to do in this round: the results screen (break card and a
-Gatekeeper's new look in view; the break card with a gift at 320), the
-Golden guided battle's coach card over a glowing spot, the room's step
-labels, the Trophy Trail title at 320, Home's Battle button on a tablet
-after the guided battle, the look-over, pictures and gates.
+- Results: the break reminder sits right under the verdict (before the
+  crowns and a gift) and is compact; a Gatekeeper's "A new look for your
+  towers!" sits beside the portrait. Both in view on a 390 phone; the break
+  card in view at 320 with the biggest text and a gift.
+- The guided battle's coach tightens or docks at the other end rather than
+  cover the glowing tile, and its Skip link answers only a finger pressed on
+  it.
+- The room's step labels and every screen's title (the Trophy Trail's
+  included) keep whole words at 320 with the biggest text.
+
+Still to do in this round: Home's Battle button on a tablet after the
+guided battle, the look-over, pictures and gates.
 
 ## Round 6 rough spots, smoothed (round 8)
 
@@ -49,7 +56,7 @@ untouched since 81b23b6, SIM_VERSION and PROTOCOL_VERSION stay 3, so friend
 games and replays with 81b23b6 still match. No new saved keys, no new or
 changed words in either edition.
 
-## What changed for children and parents
+### What changed for children and parents
 
 1. **Home on a small phone (320 x 640).** All three quests now fit on the
    Battle tab without scrolling, at every text size, in both editions.
@@ -101,7 +108,7 @@ changed words in either edition.
    past its box; a choice too wide for one row now wraps onto a second row
    inside its box. Where it fits, nothing moves.
 
-## How it was checked
+### How it was checked
 
 - Tests: 23cf772 has 265 files / 3866 tests, all passing on a quiet
   machine; this branch has 266 files / 3888 tests, all passing. Each new
@@ -174,7 +181,7 @@ changed words in either edition.
   302,554 triangles on 23cf772 and 305,866 here (gate 300,000). It was
   over before this round; see Still open.
 
-## Fix pass (after the round 8 review)
+### Fix pass (after the round 8 review)
 
 **Home on a short phone with the Season over card.** The review found
 that at 320 x 640 and 130% the Season over card left 0 of 3 quests in view
@@ -187,7 +194,7 @@ three quests above the tab bar every time (the Golden Age at 130%: the
 board's lower edge 1 px from the tab bar, its rows inside it), the card
 right under the board. A test pins the order on short phones only.
 
-## Still open
+### Still open
 
 - On a short phone the Season over card is one scroll down while it waits
   (above); its Collect is the same one tap once there.
@@ -199,6 +206,6 @@ right under the board. A test pins the order on short phones only.
   not the crews, is most of it; trimming it is for the arena's owner.
 - The opponent's name at 130% on a 320 px phone (see the look-over).
 
-## Arabic to check
+### Arabic to check
 
 No new or changed Arabic words.
