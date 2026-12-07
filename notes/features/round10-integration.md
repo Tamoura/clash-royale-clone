@@ -436,6 +436,78 @@ the fix (checked by undoing each fix once). Nothing here changes a battle:
   the helper track chose (honest, and the mark stays as hard for everyone);
   owner's choice whether the trail row should say "Helper cards count too".
 
+**Found and fixed while checking:** in a battle the backup tower princess's
+and duchess's sand cap read like a bare head from the battle camera (the
+cap is the same warm tone as skin at that size), and the backup tower crews
+never got their side's colours. Their caps are now their side's cloth, and
+the backup crews are painted with their side before they are baked
+(`characters3d.ts`, `scene/views/towers.ts`; test in
+`goldenWomenCover.test.ts`). Classic's crews have no team parts, so nothing
+changes there.
+
+**How the fix pass was checked** (ports 5741 to 5743, stopped by their
+process numbers; every screenshot looked at)
+
+- Gates on the final code: `npx tsc --noEmit` clean; `npx vitest run` 359
+  files, 5,241 tests, all passing, exit 0, no "Unhandled" (the guards and
+  the replay fixtures inside it, the new helped tape too); `npm run
+  build:all` passes with no test hooks in the shipped files (main script
+  1,369,474 bytes, gzip -9 480,023, about 2 KB more than before the fix
+  pass); `npm audit` 0
+  vulnerabilities; `git diff 81b23b6 -- src/game` and `-- server` empty,
+  nothing under `src/net` changed since ddbfdfe, SIM_VERSION 3,
+  PROTOCOL_VERSION 3.
+- The speed check, `tools/perf-budget.mjs --matrix` (what `npm run
+  perf:budget` runs) pointed at this branch's hook build on port 5742: 26
+  runs within every gate. Classic 390x844@2: 95 calls / 254,568 triangles
+  empty, 173 / 637,608 fight; Golden Age: 92 / 251,740, 186 / 665,672. The
+  same four empty boards as before are over the 260,000 target and under
+  the 300,000 gate.
+- Owner pictures (deviceScaleFactor 2) in the round's scratch folder
+  `r10/fx/owner/`: the Helper's badge on a card in each edition (and a close
+  view), the battle help card with its speaker in each edition, the bow
+  lady's What's new tile on the shipped build, the Musket Bearer's turban in
+  card info, and the Golden backup figures on the field.
+
+- A hook build of this branch on the production relay (5742) and the
+  shipped build (`npm run build:all`, 5743).
+- In a trophy battle with read-aloud on Auto and the Helper allowed (Classic
+  390x844 and 1440x900 with a mouse, the Golden Age 320x640 with the biggest
+  text and 1024x768): an enemy sent onto the child's half brings the
+  Helper's crest badge onto the Knight card's corner, no loose glove; the
+  child's tap on that card puts it away at once, and nothing else is shown
+  for 58 to 60 steps (its 2 s rest), then the Archers. A long press on an
+  enemy Giant opens the battle help card with its speaker beside the name,
+  read by itself with the edition's tablet voice ("Giant", "Beat it with:
+  Little Steel Guard"; «فيل الحرب», «اهزم العدو بهذه: مبارز»), the battle
+  held; the speaker's tap reads it again and the card stays; OK closes it
+  and the reading stops. No text under 12 px, nothing off the screen.
+- Battle setup's Help in battle (Classic 390x844, the Golden Age 320x640
+  with the biggest text): one speaker in the heading reads the title, then
+  Helper, its line, Slower pace, its line; the switches are untouched.
+- The Grown-ups corner (both editions): the new voice line and the neutral
+  Helper line; "Allowed for this player" asks two sums with no hold, stays
+  off after wrong answers, comes on after two right ones and the corner
+  comes back; the For grown-ups card ends with the tutorial line.
+- Watch again's five show-me clips each have one speaker that reads the
+  title and the line (Classic 390x844, the Golden Age 320x640).
+- What's new: Classic's tile reads "Gatekeepers have new jobs"; the Golden
+  Age's bow lady and new names show the modelled characters on the hook and
+  the shipped build (the tile waited for them for a moment, then drew them).
+- The backup figures (the hook build's ?troops=rigs) in a Golden battle:
+  every woman's head cover, front and back; the tower crews with their
+  side's cap. The modelled Musket Bearer in card info wears his turban.
+- A first visit on the shipped build with the character pack held back 5 s
+  (no offline store): the splash stayed until 9.1 s (the pack was in at
+  5.6 s) and the guided battle began with the modelled characters, in both
+  editions; without the hold the splash went at 3.7 s, as before.
+- Offline on the shipped build (Classic 390x844, the Golden Age 320x640):
+  the corner's Privacy page row asked the two sums and opened the kept page
+  (at its Arabic half in the Golden Age), with no toast.
+- The guided battle's file blocked on a first visit (hook build, both
+  editions): the kind message, the battle's clock at 0 s for 5 s under it,
+  and Try again with the file back opened the guided battle.
+
 **For the family's Arabic reader (new in the fix pass)**
 
 - «ليست هذه. استخدم البطاقة المضيئة: فارس!» and «اضغط على البطاقة المضيئة:
