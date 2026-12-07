@@ -8,9 +8,10 @@ rounds 1 to 10). Each track's own notes stay the record of what it built:
 theme bots), `team-play.md` (Team up) and `content-retune.md` (puzzles and
 the trail with forts and guards).
 
-Status: merged, seams joined with tests. Gates, the speed check and the
-browser checks are under "How it was checked" as they are done; "Still
-open" lists what is left.
+Status: done. Merged, seams joined with tests, every gate green, the
+speed check within every gate, the production smoke and the browser checks
+done in both editions (see "How it was checked"). "Still open" lists what
+is left for the owner.
 
 SIM_VERSION 4 and PROTOCOL_VERSION 4, set once (rules-core) and unchanged
 by every later merge.
@@ -161,13 +162,31 @@ their game connection to this branch's relay (5894 shipped, 5896 hook).
 **Gates** (in the worktree):
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run`: see the numbers below (exit 0, no "Unhandled").
+- `npx vitest run`: 379 files, 5,510 tests, all passing, exit 0, no
+  "Unhandled" (e4b43cc: 359 files, 5,241; `r11/rules-core`: 365, 5,312).
+  The guards ran inside it (old names, i18n, tiny text, words per line,
+  ornaments, links out, the online switch's source guard, the save-key
+  registry scan, the brand test, the sim's purity tests, the golden
+  battle, the real and re-recorded tapes, the clips).
 - `npm run build:all`: passes; no test hook (`window.__cr`) in the shipped
   files. All 33 files in `assets/` are in the offline list (`sw.js`).
 - `npm audit`: 0 vulnerabilities.
 - `npm run tapes`, `npm run clips`: nothing changes.
-- `r11/relay-first`: tsc clean; the net and server tests (21 files, 409
-  tests, and the relay over real sockets, 22 tests) pass; its 48 shipped
+- The speed check (`tools/perf-budget.mjs --matrix`, what `npm run
+  perf:budget` runs) pointed with `--url` at this branch's hook build on
+  the production relay (port 5892; the npm script opens its own server on
+  a port outside this run's range): 26 runs, all within every gate. The
+  busiest fight: Golden Age 1440x900, 191 calls and 682,048 triangles
+  (gates 450 and 850,000), 72 textures at most (gate 110); empty boards at
+  most 101 calls (gate 220) and 279,660 triangles (gate 300,000). The same
+  four empty boards as the tracks are over the 260,000 target (a target,
+  not a gate).
+- Shipped size against e4b43cc: the main script 1,369,472 to 1,421,754
+  bytes (480,009 to 496,061 with gzip -9); Play a friend's lazily loaded
+  piece 54,517 to 65,524 bytes (the team guide is in it); 33 files in
+  `assets/` in both.
+- `r11/relay-first` (7d3a33b): tsc clean; its full suite passes, 360
+  files, 5,280 tests, exit 0, no "Unhandled"; its 48 shipped
   page files are byte for byte e4b43cc's (`compare-dist.py`, build stamp
   set aside); only its relay bundle differs (70,479 to 74,514 bytes).
 
@@ -187,9 +206,13 @@ editions at 390x844 by touch, 320x640 with the biggest text, and 1024x768:
   مرفوع!»; the computer's shield mark by its name; a new enemy's "Beat it
   with" card answered with OK like a child would.
 - The Big Finish (6 runs): Party modes, its row, its start card ("Big
-  Finish / Triple Sparks in the last minute!" / «الختام الكبير»).
+  Finish / Triple Sparks in the last minute!" / «الختام الكبير»). Waiting
+  for the last minute by touch did not work in two runs: the stand-in
+  child plays nothing, so the computer won 3 to 0 before 2:00; the last
+  minute is checked on the hook build instead (below).
 - A puzzle with a fort (The Fort, 6 runs): its row and line, the start
-  with the Cannon and the Knight standing, a card played.
+  with the Cannon and the Knight standing, a card played (on the tablet
+  after a second spot: the script's first one was off the field).
 - A trail battle (Break the Fort, 6 runs): the stop, both Cannons standing
   at the start, its start card, a card played.
 - Four Banners (6 runs): Two Banners, Start, Battle! against Wall Bot (the
@@ -221,9 +244,9 @@ editions at 390x844 by touch, 320x640 with the biggest text, and 1024x768:
   own text size); trophies, gold and the kept battle unchanged; Watch
   again lists the old battle as "Older version" / «إصدار أقدم» with who
   won and the crowns and no Watch button.
-- Offline after the first load (3 runs): with the network cut, the game
-  reloads to Home, Challenges opens (a lazily loaded screen) and a battle
-  starts.
+- Offline after the first load (4 runs: Classic phone and tablet, Golden
+  Age phone and 320x640): with the network cut, the game reloads to Home,
+  Challenges opens (a lazily loaded screen) and a battle starts.
 
 **Browser checks on the hook build** (test hooks for reading, touches for
 playing):
@@ -241,6 +264,14 @@ playing):
   both build the same battle, 8 of 8 sync checks.
 - Watch again (Classic phone, Golden Age tablet): a whole Rookie trophy
   battle, then its replay to the end: matched, the same result and time.
+- The Big Finish's last minute (Classic phone, Golden Age 320x640 with
+  the biggest text; the clock moved to 1:59 through the hook): the banner
+  "Last minute! Triple Sparks!" / «آخر دقيقة! شرارات ثلاثية!», the clock's
+  "x3 Sparks" / «الشرارات ×٣» and x3 by the bar.
+
+Pictures for the owner (twice the pixels, with `captions.txt`) are in the
+scratchpad folder `r11/owner-integrate`: What's new in both editions, and
+a Golden Age Rookie battle with the three new cards and the lane shield.
 - e4b43cc's own pages through `r11/relay-first`'s relay, and through this
   branch's relay: two friend games, 10 of 10 sync checks each.
 
