@@ -453,6 +453,26 @@ describe("What's new", () => {
     }
   });
 
+  it("round 11, the content track: new puzzles and forts to break, a small tile in both editions", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
+      const item = r11.items.find((i) => i.pic === "fort")!;
+      expect(item.title).toEqual(["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"]);
+      // A small tile in both editions, with friend games on or off.
+      expect(item.line).toBeUndefined();
+      expect(item.edition).toBeUndefined();
+      expect(wn.newsItemsFor(r11, golden, false)).toContain(item);
+      for (const t of item.title) expect(longestSentence(t)).toBeLessThanOrEqual(WORDS_PER_LINE);
+      visit();
+      const s = sheet()!;
+      expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("fort");
+      expect(textOf(s)).toContain(item.title[golden ? 1 : 0]);
+      (s.querySelector(".wn-done") as FakeElement).click();
+    }
+  });
+
   it("round 10's bow lady card picture stays inside its small tile's picture box", async () => {
     // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
     const { readFileSync } = await import("node:fs");

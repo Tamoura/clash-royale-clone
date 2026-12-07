@@ -47,31 +47,42 @@ afterEach(() => setCardOverrides(null));
 
 describe("Adventure Trail battles on Watch again", () => {
   for (const variant of ["normal", "gentle", "hard"] as TrailVariant[]) {
-    it(`${variant}: kept exactly when no marching troops, goal or weaker King changes the battle`, () => {
+    it(`${variant}: kept exactly when no marching troops or goal changes the battle`, () => {
       let kept = 0;
       for (const b of TRAIL) {
         const setup = trailSetup(b, variant, { deck: deckFor(b.chapter), ...STARTER_LOADOUT });
         const tape = trailTapeSetup(setup);
-        const changed = !!b.puzzle || trailChallenge(setup).waves.length > 0 || setup.enemyKingHp !== null;
+        const changed = !!b.puzzle || trailChallenge(setup).waves.length > 0;
         expect(tape === null, `${b.id} (${variant})`).toBe(changed);
         if (!tape) continue;
         kept++;
-        // The tape's setup rebuilds the very battle the trail starts.
+        // The tape's setup rebuilds the very battle the trail starts (its start setup included).
+        expect(tape.start ?? null, `${b.id} (${variant}) keeps its start`).toEqual(setup.start);
         expect(sameStart(tape, new TrailRun(setup).battle), `${b.id} (${variant}) starts the same`).toBe(true);
       }
       // Most of the trail can be watched again.
-      expect(kept).toBeGreaterThanOrEqual(15);
+      expect(kept).toBeGreaterThanOrEqual(20);
     });
   }
 
-  it("a puzzle battle, marching troops and a weaker King are never kept", () => {
-    for (const id of ["adv-big-push", "adv-help-coming", "adv-first-steps"]) {
+  it("a puzzle battle and marching troops are never kept", () => {
+    for (const id of ["adv-big-push", "adv-help-coming"]) {
       const b = trailBattle(id)!;
       expect(trailTapeSetup(trailSetup(b, "normal", { deck: deckFor(b.chapter), ...STARTER_LOADOUT })), id).toBeNull();
     }
   });
 
-  for (const id of ["adv-triple", "adv-cannon-towers", "adv-salvo", "adv-gate-2"]) {
+  it("round 11: a weaker King, a fort and fewer Sparks for them are kept, the tape's start rebuilding them", () => {
+    for (const id of ["adv-first-steps", "adv-builders", "adv-race"]) {
+      const b = trailBattle(id)!;
+      const setup = trailSetup(b, "normal", { deck: deckFor(b.chapter), ...STARTER_LOADOUT });
+      const tape = trailTapeSetup(setup);
+      expect(tape?.start, id).toBeDefined();
+      expect(sameStart(tape!, new TrailRun(setup).battle), id).toBe(true);
+    }
+  });
+
+  for (const id of ["adv-triple", "adv-cannon-towers", "adv-salvo", "adv-gate-2", "adv-first-steps", "adv-builders", "adv-race"]) {
     it(`"${id}" is taped as it is played and plays back to the same end`, () => {
       const b = trailBattle(id)!;
       const setup = trailSetup(b, "normal", { deck: deckFor(b.chapter), ...STARTER_LOADOUT });

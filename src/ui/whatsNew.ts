@@ -101,7 +101,10 @@ export type NewsPic =
   // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
   // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
-  | "effects" | "keepers" | "bowlook";
+  | "effects" | "keepers" | "bowlook"
+  // Round 11 (both editions): puzzles and a trail battle that start with a
+  // fort standing (a tower with the builder's hammer).
+  | "fort";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -314,6 +317,9 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         line: ["You both need the newest version.", "يحتاج كلاكما إلى أحدث إصدار."],
         online: true,
       },
+      // The content track (S44): new attack puzzles, and forts to break in
+      // puzzles and on the Adventure Trail. A small tile.
+      { pic: "fort", title: ["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -669,6 +675,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "puzzles") {
     // A tower with the Challenges' puzzle piece on it.
     box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "fort") {
+    // A tower with the builder's hammer on it (the trail's fort picture).
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("hammer")}</i>`;
   } else if (pic === "adventure") {
     // The first Gatekeeper (this edition's own), with the trail's flag.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;

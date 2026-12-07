@@ -10,10 +10,14 @@
  * - the computer's tower troop and King's ability,
  * - enemy troops that march out at set times (the challenges' waves),
  * - a weaker enemy King (the challenges' enemyKingHp),
+ * - how the battle starts (round 11, src/game/setup.ts): a fort of their
+ *   buildings already standing, troops that hold their spot, or fewer
+ *   Sparks for them ("they start with less"),
  * - or a puzzle: a fixed deck and a goal from the puzzles' goal model
  *   (meta/goals.ts), with no computer player.
  *
- * Nothing here changes a battle rule (src/game is untouched).
+ * Nothing here changes a battle rule: every setting is one the battle
+ * rules already offer.
  *
  * Words: [English, Arabic]. English shows in the Classic edition, Arabic in
  * the Golden Age, so the two may tell the same battle in each edition's own
@@ -32,6 +36,7 @@
 import type { AbilityId } from "../game/abilities";
 import { CARDS, type CardId } from "../game/cards";
 import type { ChallengeWave } from "../game/challenges";
+import type { BattleSetup } from "../game/setup";
 import type { TowerTroopId } from "../game/towers";
 import type { Goal, GoalRules } from "../meta/goals";
 import type { IconName } from "../ui/icons";
@@ -39,7 +44,7 @@ import type { IconName } from "../ui/icons";
 export type Words = readonly [en: string, ar: string];
 
 /** What makes a battle different: its picture on the trail. */
-export type Twist = "king" | "deck" | "puzzle" | "waves" | "mode" | "towers" | "mirror" | "ability" | "gate";
+export type Twist = "king" | "deck" | "puzzle" | "waves" | "mode" | "towers" | "mirror" | "ability" | "gate" | "fort" | "less";
 
 export const TWIST_ICON: Readonly<Record<Twist, IconName>> = {
   king: "crown",
@@ -51,6 +56,9 @@ export const TWIST_ICON: Readonly<Record<Twist, IconName>> = {
   mirror: "shuffle",
   ability: "burst",
   gate: "flag",
+  // Round 11: a fort to break (a hammer), and they start with less (a slow turtle by their Sparks).
+  fort: "hammer",
+  less: "turtle",
 };
 
 /**
@@ -95,6 +103,8 @@ export interface HardVersion {
   enemyKingHp?: number | null;
   /** A puzzle's extra rule (keep your towers, fewer cards). */
   rules?: GoalRules;
+  /** How the battle starts instead (null: the ordinary start, as a battle without a setup has). */
+  setup?: BattleSetup | null;
 }
 
 export interface TrailBattle {
@@ -119,6 +129,13 @@ export interface TrailBattle {
   waves?: readonly ChallengeWave[];
   /** The enemy King starts with this much health. */
   enemyKingHp?: number;
+  /**
+   * How the battle starts (src/game/setup.ts): their fort standing (a
+   * "fort" battle), troops holding their spot (a puzzle's defence), or
+   * their Sparks lower ("they start with less"). Read with the twist on the
+   * start card, so it is never hidden.
+   */
+  setup?: BattleSetup;
   extras: readonly ExtraGoal[];
   hard: HardVersion;
   /** Gold the first time it is won. */
@@ -388,8 +405,8 @@ export const TRAIL: readonly TrailBattle[] = [
       hard: { level: 1.75 },
     },
   ]),
-  // ---- Part 3: read the other side. Flyers, other towers, a race, troops
-  // that call more troops.
+  // ---- Part 3: read the other side. Flyers, other towers, a race against
+  // a side that starts with no Sparks, troops that call more troops.
   ...part(2, [
     {
       id: "adv-sky-show",
@@ -415,13 +432,15 @@ export const TRAIL: readonly TrailBattle[] = [
     },
     {
       id: "adv-race",
-      twist: "king",
+      twist: "less",
       name: ["Race to the King", "سباق إلى الملك"],
-      blurb: ["Their King is weak, but they are quick!", "ملكهم ضعيف، لكنهم سريعون!"],
-      foe: { deck: ["hog-rider", "knight", "archers", "musketeer", "valkyrie", "zap", "fireball", "skeletons"], level: 1.25 },
-      enemyKingHp: 1400,
+      blurb: ["They start with no Sparks. Race them!", "يبدؤون بلا شرارات. سابِقهم!"],
+      foe: { deck: ["hog-rider", "knight", "archers", "musketeer", "valkyrie", "zap", "fireball", "skeletons"], level: 1.7 },
+      // Round 11: they start with less (an empty Sparks bar), so their
+      // computer plays a little quicker. The harder battle starts as usual.
+      setup: { enemy: { sparks: 0 } },
       extras: [TOWERS, CROWNS],
-      hard: { level: 2.1, enemyKingHp: 2400 },
+      hard: { level: 2.4, setup: null },
     },
     {
       id: "adv-drums",
@@ -443,16 +462,26 @@ export const TRAIL: readonly TrailBattle[] = [
       hard: { level: 1.95 },
     },
   ]),
-  // ---- Part 4: plans. Buildings, a card rule, riders, the King's volley.
+  // ---- Part 4: plans. A fort to break, a card rule, riders, the King's volley.
   ...part(3, [
     {
       id: "adv-builders",
-      twist: "deck",
-      name: ["Builders' Yard", "ساحة البنّائين"],
-      blurb: ["They build first, then wait behind.", "يبنون أولًا، ثم ينتظرون خلف المباني."],
-      foe: { deck: ["cannon", "tombstone", "elixir-collector", "archers", "musketeer", "wizard", "arrows", "knight"], level: 2 },
+      twist: "fort",
+      name: ["Break the Fort", "اقتحم الحصن"],
+      blurb: ["Their fort stands from the start. Break in!", "حصنهم قائم منذ البداية. اقتحمه!"],
+      foe: { deck: ["cannon", "tombstone", "elixir-collector", "archers", "musketeer", "wizard", "arrows", "knight"], level: 1.7 },
+      // Round 11: the builders' fort stands when the battle starts, a Cannon
+      // before each side tower that never wears down: break one to get in.
+      setup: {
+        enemy: {
+          buildings: [
+            { cardId: "cannon", x: L + 1, y: 10, wears: false },
+            { cardId: "cannon", x: R - 1, y: 10, wears: false },
+          ],
+        },
+      },
       extras: [TOWERS, CROWNS],
-      hard: { level: 2.6 },
+      hard: { level: 2.3 },
     },
     {
       id: "adv-four-cards",
