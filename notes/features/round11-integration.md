@@ -275,6 +275,174 @@ a Golden Age Rookie battle with the three new cards and the lane shield.
 - e4b43cc's own pages through `r11/relay-first`'s relay, and through this
   branch's relay: two friend games, 10 of 10 sync checks each.
 
+## The review's findings, fixed (round 11 review pass)
+
+Branch `r11/integrate` from 443f71f; the server's part also on
+`r11/relay-first` (f4a63de), the two kept in step. Each fix has a test that
+fails without it, unless named otherwise.
+
+**Majors**
+
+- **KE11-1 / GD-1, Team up when a friend has to go.** The computer played for
+  two all the way to the end, so the child left behind faced double Sparks
+  and a computer playing about 1.7 times as often. Now, the moment one friend
+  plays on alone (the teammate left, the link is gone for good, or the two
+  tablets fell out of step), the computer goes back to one player's pace:
+  its Sparks at the battle's own rate and its level's own time between moves
+  (`teamFoeAlone`, `src/game/team.ts`; `goAlone`, `src/net/session.ts`, which
+  also keeps the step it happened, `aloneAt`). Only that tablet plays on, so
+  the two never need to agree. The calm card adds "The computer slows down
+  too." / «والكمبيوتر يبطئ أيضًا.». Team games are not taped (friend games
+  never are), so there is no Watch again to keep in step. Tests:
+  `session.team.test.ts` (left, link gone, our link gone, out of step),
+  `team.test.ts` (a friend left alone from 60 s against Warm-up and
+  Friendly: far more wins than against a computer still playing for two, and
+  about one child's chances), `teamUi.test.ts` (the card's words).
+- **GA11-1, hair under the Golden women's head covers.** All seven Golden
+  women (the engineer, the archers, the swordswoman, the bow princess, the
+  firecracker, the war drummer, the duchess). The cover's front edge now
+  comes down past the packs' fringe to just above the middle of the brows,
+  the sides cover the side locks (the face opening is 36 degrees each side,
+  it was 41), and the hair at the back of the head takes the cover's colour
+  (`hairBack`, as the robed women already had), so none shows at the nape.
+  The team band sits a hair wider, so the cap no longer pokes through it in
+  little diamonds from behind. Brows still show. Measured from the packs'
+  head meshes: brows y 1.685 to 1.774, the fringe's lowest hair 1.781 (the
+  cover's edge is now 1.757). Tests: `goldenOutfits.test.ts` (the front edge
+  past the fringe and above the brows' middle; back hair in the cover's
+  colour, for every woman). Looked at in close-ups, front, 30 degrees and
+  from behind (see "How it was checked").
+- **GD-2, the Giant pass did nothing.** Done in this release as a bot change
+  (the review's first choice; the Giant's numbers stay): a slow tank that
+  would leave fewer than 4 Sparks starts at the back, and its support goes
+  down just behind it. Only a careful computer plans it (Fair, Tough, the
+  lab's); Warm-up, Friendly and Steady keep the bridge drop. Giant 42.4% to
+  47.9%, Royal Giant 39.4% to 46.2%, Stone Golem 46.0% to 53.3% (6,000 lab
+  matches). Children's battles do not change (beginner wins per 200:
+  193/119/74/24/0 before and after). Details in `new-cards.md`. Tests:
+  `bot.test.ts` (back, bridge with Sparks to spare, support behind, sleepy
+  computers keep the bridge drop; the whole-match snapshot re-captured),
+  `novice.test.ts` (failed until the careful-computer rule).
+
+**Minors fixed**
+
+- KE11-2: the lane shield's start card goes as soon as Shield is tapped
+  (`hud.dismissStartCard`, from the shield's arm). Test: `startCardTime.test.ts`.
+- KE11-3: the hint shows the shield's own picture and word, as on its button
+  ("One each. Tap [shield Shield], then a lane."), so a small phone that
+  shows only the picture on the button still matches. Tests:
+  `startCardTime.test.ts`, `twistHud.test.ts`.
+- KE11-4: the start card says what it does: "It stops their troops in one
+  lane." / «يوقف جنودهم في مسار واحد قليلًا.».
+- KE11-5: the newer child is told "Your friend's game is older. Ask them to
+  tap Reload. Then …" (the button the older page shows). Test:
+  `lobbyVersions.test.ts`.
+- KE11-6: the head start note: "Both of you will see it. Want one yourself?
+  Your friend makes the game." Test: `lobby.test.ts`.
+- KE11-7: What's new's three new-card pictures fit their box (24 px, a little
+  over each other). KE11-8: while the sheet can still scroll, a soft fade and
+  a small arrow sit over Got it. KE11-9: the head start tile is the white
+  rabbit alone; badges on small tiles sit small in their corner. Tests:
+  `whatsNew.test.ts`.
+- GA11-2: eye spheres are always fine (16 x 12), so the beetle's eyes no
+  longer draw a white plus; the ornament guard's flat-picture check covers
+  the tokens too. Tests: `characters3d.test.ts`, `ornaments.test.ts`.
+- GA11-3: the astronomer is «عالم الفلك» (never a horoscope reader). GA11-4:
+  Gatekeeper Rami is «رامي، راعي الصقور», so «الصقّار» is only the card.
+  GA11-6: the engineer's card info says «تصنع خنفساء آلية» ("winds up" in
+  Classic); the War Drummer's verb agrees with her («تستدعي»). GA11-7: the
+  duel line is «العب ضد صديقك.». GA11-9: «يرسل طائراته أولًا». GA11-11:
+  «جُعَل آلي» struck from the checklist, and the Golden beetle's collar is
+  bronze, not turquoise. Tests: `challenges.test.ts`, `adventure.test.ts`,
+  `cardinfo.test.ts`, `whatsNew.test.ts`.
+- GA11-5: a teammate who goes before the first battle is "Your teammate
+  left before the game started." / «غادر زميلك قبل بدء المباراة.». Test:
+  `teamUi.test.ts`.
+- GD-3: The Fort has two Cannons, one each side of the lane: children who
+  just play cards down the lane no longer all win (naive 2 of 3, random 2 in
+  20; the plan, the child-like and the slower child still 30 of 30). GD-4:
+  The Final Spell is now The Final Blow, "Their tower is almost down. Finish
+  it!" (troops win it too; one star forgives). GD-5: Just Three Cards has a
+  Musketeer behind its Archers: naive play and a push without the Fireball
+  miss (random 2 in 20; child-like 30 of 30, slower child 21 of 30). Tests:
+  `puzzles.test.ts` (three new ones).
+- GD-6: the computer's lane shield is a last stand: a 7-Spark push at a
+  side tower under 30%, or with it gone a King under 30%. It rose in about
+  9 Rookie battles in 10; now about 1 in 4 at Warm-up and 1 in 3 at Friendly.
+  Tests: `shield.test.ts`.
+- ENG11-1: the speed check measures a second fight, 5 s in: four Toymakers
+  winding up beetles, Lamp Keepers, Kite Flyers, both lane walls up, gated
+  like the first. The beetle's six legs swing on two tripods (14 baked
+  meshes to 11). Test: `rigBudget.test.ts`.
+- ENG11-2: a friend on the other version never counts as a wrong code
+  (`server/relay.test.ts`, on both branches; it fails if they count).
+- ENG11-3: the purity scan covers the head start, the team computer's
+  profile and both tablets' battle builders (`purity.test.ts`).
+- ENG11-4: the Kite Flyer's duplicate look-up step is gone (it never chose a
+  target; tapes, clips and the golden battle unchanged).
+- ENG11-8: the server builds the list of every version's cards once per
+  version table (`frameCardsOf`, made on first use so the page leaves it
+  out; `r11/relay-first`'s 48 page files are still byte for byte e4b43cc's).
+- GA11-10: the astrolabe's pointer runs from its middle to the rim, like a
+  clock hand (flat picture and 3D). Test: `goldenTroopRigs.test.ts`.
+- GD-11: the new cards' notes say the trials let a child try a card, not
+  teach it. GD-15: the Kite Flyer's comments say a young woman.
+
+**Left, and why**
+
+- KE11-10 (the new cards' pictures barely show a lamp, clockwork or a
+  falcon): an art pass, as the review says; the cards are told apart by name
+  and line meanwhile.
+- GA11-8 («انطلاقة أقوى» with sizes «صغيرة / كبيرة»): kept, and put on the
+  family reader's checklist below with the review's alternatives; changing
+  only the lobby would split one name across the pill, the start card and
+  Family turns.
+- ENG11-5, ENG11-6, ENG11-7, ENG11-9: notes; nothing needed this round (the
+  build stamp in hashed names, frames checked against every version's cards,
+  a newer friend ending an older room by design, no size gate on the start
+  script).
+- GD-7, GD-8, GD-9, GD-10, GD-12, GD-13, GD-14: notes that need no change.
+  One line for grown-ups from GD-8 is in the deploy note below.
+
+**For the family's Arabic reader (this pass)**
+
+- «والكمبيوتر يبطئ أيضًا.» (the alone card): "and the computer slows down
+  too". Alternatives: «ويتمهّل الكمبيوتر أيضًا.», «والكمبيوتر أبطأ الآن.».
+- «غادر زميلك قبل بدء المباراة.»: as «غادر خصمك …», with the teammate's word.
+- «يوقف جنودهم في مسار واحد قليلًا.» (the shield's start card): "it stops
+  their troops in one lane a little while". Alternative: «يمنع جنودهم من
+  عبور مسار واحد لوقت قصير.» (longer).
+- «لك درع وللروبوت درع. اضغط {درع} ثم مسارًا.» (the shield's picture and
+  word sit where {درع} is).
+- «لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم …»: the quoted
+  name is the older page's own button. Alternative: «اطلب منه أن يضغط
+  «أعد التحميل».».
+- «سيراها كلاكما. تريدها لنفسك؟ ليُنشئ صديقك المباراة.» (head start note).
+  Alternative for the last: «اطلب من صديقك أن يُنشئ المباراة.».
+- «العب ضد صديقك.» (was «نازل صديقك.»).
+- «عالم الفلك» (was «الفلكي», which can read as a horoscope reader); the
+  trial «جرّب عالم الفلك!». The gender stays masculine.
+- «راعي الصقور» (Gatekeeper Rami, was «الصقّار», the card's name).
+  Alternatives: «مربّي الصقور», «حارس الصقور».
+- «تصنع خنفساء آلية» (the engineer's card info, was «يستدعي»), and
+  «تستدعي» for the War Drummer.
+- «يرسل طائراته أولًا» (was «طائريه», which reads as "his two flyers").
+- «الضربة الأخيرة» / «برجهم على وشك السقوط. أسقِطه!» (The Final Blow).
+- «منجنيقان وفارس يحرسون اليمين.» (The Fort): two Cannons and a Knight, so
+  the plural verb. Alternative: «منجنيقان وفارس على اليمين.».
+- «قذيفة النفط على منجنيق والفارس.» (The Fort's hint).
+- Still open from the review, for the reader: «انطلاقة أقوى» with the sizes
+  «صغيرة / كبيرة» (GA11-8); alternatives «دفعة البداية: بلا / صغيرة /
+  كبيرة», or «دفعة لصديقك» in the lobby only.
+
+**For grown-ups (deploy note, GD-8 and ENG11-7)**: to give your child a head
+start, you make the game. When a friend with the newer game types the code
+of a game made on the older one, that older game is asked to reload (its
+room closes), and the newer child is told to ask their friend to tap
+Reload. The second line is also in `docs/deploy-multiplayer.md` (its
+"One relay, two versions" line); the first is on the lobby's own note
+("Want one yourself? Your friend makes the game.").
+
 ## Still open
 
 - Nothing was tried on a family tablet or with a child.

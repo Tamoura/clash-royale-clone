@@ -441,7 +441,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   version — reload" after a version bump, or "The game server may be
   updating…" (`bad-message`) if the version stayed. Push when nobody plays.
 * **One relay, two versions** (`src/net/gameVersions.ts`): each meets only its
-  own, and hears who must update. Ship it first; add new cards to its lists.
+  own. A newer child typing an older game's code closes that room, and is told
+  to ask the friend to tap Reload. Ship it first; add new cards to its lists.
 
 ---
 
@@ -477,8 +478,7 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   (`QUICK_MATCH` stays off). Codes are a word plus 3 digits (20,000); 10 wrong
   codes in 10 minutes pause joins for 10 minutes (per address; per IPv6 /56
   after 30). Unjoined rooms expire after 10 minutes, matches after 12.
-* **No chat.** Players can only send one of 8 built-in emotes. The relay
-  rejects anything else.
+* **No chat:** only the 8 built-in emotes; the relay rejects anything else.
 * **Nicknames, not names:** the typed name never leaves the tablet. A joiner
   waits for the host's **Let them in** ("Not now" counts as a wrong code).
 * **No accounts and no storage.** The relay keeps nothing on disk and logs
