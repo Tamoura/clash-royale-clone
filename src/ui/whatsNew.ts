@@ -101,7 +101,8 @@ export type NewsPic =
   // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
   // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
-  | "effects" | "keepers" | "bowlook";
+  | "effects" | "keepers" | "bowlook"
+  | "newcards";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -314,9 +315,20 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         line: ["You both need the newest version.", "يحتاج كلاكما إلى أحدث إصدار."],
         online: true,
       },
+      {
+        // The three new cards' own pictures (S44, the new-cards track): the
+        // Lamp Keeper, the Toymaker and the Kite Flyer in Classic; the
+        // astronomer, the engineer and the falconer in the Golden Age.
+        pic: "newcards",
+        title: ["Three new cards", "ثلاث بطاقات جديدة"],
+        line: ["Lamp Keeper, Toymaker and Kite Flyer.", "الفلكي والمهندسة والصقّار."],
+      },
     ],
   },
 ] as NewsUpdate[]);
+
+/** Round 11's new cards, as the What's new picture shows them (S44). */
+export const ROUND_11_CARDS: readonly CardId[] = Object.freeze(["lamp-keeper", "toymaker", "kite-flyer"] as CardId[]);
 
 /** An update's items for one edition, in order (Play a friend's only while friend games are on). */
 export function newsItemsFor(update: NewsUpdate, arabic: boolean = ARABIC, online: boolean = onlineAllowed()): NewsItem[] {
@@ -595,6 +607,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "keepers") {
     // The first Gatekeeper (Hazel) at her lighthouse, as the Trail draws her now.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i>`;
+  } else if (pic === "newcards") {
+    // Round 11's three new cards, side by side, as their cards show them.
+    castPictures(box, () => ROUND_11_CARDS.map((id) => portrait(id, 30)));
   } else if (pic === "bowlook") {
     // The bow lady's own card picture, in her new look.
     castPictures(box, () => [portrait("princess", 30)]);

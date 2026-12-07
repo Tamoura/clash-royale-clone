@@ -118,13 +118,13 @@ describe("the Lamp Keeper's beam", () => {
 });
 
 describe("the Toymaker's wind-up beetles", () => {
-  it("winds up a beetle soon after landing, then one every 5 seconds", () => {
+  it("winds up a beetle soon after landing, then one every 4 seconds", () => {
     const b = quiet();
     deployGive(b, "toymaker", 9, 24);
     const count = (): number => b.entities.filter((e) => e.cardId === "wind-up-beetle").length;
     run(b, 2.2); // the 1 s pop-up, then the first wind-up a second later
     expect(count()).toBe(1);
-    run(b, 5.2);
+    run(b, 4.2);
     expect(count()).toBe(2);
   });
 

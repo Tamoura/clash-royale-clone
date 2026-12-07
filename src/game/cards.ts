@@ -1017,21 +1017,23 @@ export const CARDS: Record<CardId, Card> = {
     cost: 4,
     count: 1,
     unit: unit({
-      maxHp: 650,
-      damage: 100,
+      // Round 11 lab (12,000 random-deck matches, notes/features/new-cards.md):
+      // 650 HP, 100 damage and a 1.5 s chill read 60%; this reads about 52%.
+      maxHp: 600,
+      damage: 80,
       hitSpeed: 1.5,
       attackRange: 6,
       sightRange: 6,
       speed: "medium",
       targetsAir: true,
       pierce: true, // the beam runs down the whole line
-      slowOnHit: 1.5, // ...and everyone in it walks and swings at half speed
+      slowOnHit: 1.2, // ...and everyone in it walks and swings at half speed
       radius: 0.45,
     }),
   },
   /**
    * The Toymaker (Classic) / the engineer (Golden Age): a workshop hand who
-   * winds up a little clockwork beetle every few seconds; the beetles march
+   * winds up a little clockwork beetle every four seconds; the beetles march
    * and nip like a small troop.
    */
   toymaker: {
@@ -1042,13 +1044,14 @@ export const CARDS: Record<CardId, Card> = {
     cost: 4,
     count: 1,
     unit: unit({
-      maxHp: 800,
+      // Round 11 lab: 800 HP and a beetle every 5 s read 45%.
+      maxHp: 900,
       damage: 100,
       hitSpeed: 1.3,
       attackRange: MELEE,
       speed: "medium",
       spawnUnitId: "wind-up-beetle",
-      spawnInterval: 5,
+      spawnInterval: 4,
       radius: 0.5,
     }),
   },
@@ -1083,14 +1086,15 @@ export const CARDS: Record<CardId, Card> = {
     cost: 3,
     count: 1,
     unit: unit({
-      maxHp: 420,
-      damage: 70,
-      hitSpeed: 1.1,
+      // Round 11 lab: 420 HP and 70 damage a 1.1 s read 40%.
+      maxHp: 520,
+      damage: 85,
+      hitSpeed: 1.0,
       attackRange: 5.5,
       sightRange: 6,
       speed: "medium",
       targetsAir: true,
-      airDamageFactor: 3, // 210 a hit on a flyer
+      airDamageFactor: 3, // 255 a hit on a flyer
       radius: 0.4,
     }),
   },
