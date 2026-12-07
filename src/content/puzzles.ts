@@ -131,15 +131,14 @@ export const PUZZLES: readonly Puzzle[] = [
     blurb: ["Full Sparks! Win with exactly these three cards.", "شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط."],
     goal: { aim: { kind: "tower", lane: "left" }, rules: { onlyCards: ["giant", "musketeer", "fireball"], maxPlays: 3 } },
     deck: ["giant", "musketeer", "fireball", "knight", "archers", "arrows", "mini-pekka", "valkyrie"],
-    // Round 11: their shooters wait by the tower (guards), and your Sparks
-    // start full, so the Giant and the Musketeer can go together.
+    // Round 11: their Archers wait by the tower (guards), and your Sparks
+    // start full, so the Giant and the Musketeer can go together. Archers
+    // alone, so a child who waits to watch the Giant before the Fireball
+    // still wins (with a Musketeer too, a Fireball a few seconds late lost).
     setup: {
       player: { sparks: 10 },
       enemy: {
-        guards: [
-          { cardId: "archers", x: L, y: 9 },
-          { cardId: "musketeer", x: L + 1, y: 8.5 },
-        ],
+        guards: [{ cardId: "archers", x: L, y: 8.5 }],
       },
     },
     clock: false,

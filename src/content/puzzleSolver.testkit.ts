@@ -86,6 +86,42 @@ export function childLike(moves: readonly Move[], seed: number): Player {
   };
 }
 
+/**
+ * A slower child who follows a plan (round 11): like childLike, but each
+ * card also waits up to `reactMax` seconds after it could go down (in hand,
+ * Sparks enough), as a child who watches the field before the next card.
+ * The look at the start card is longer too (0.5 to 8.5 s). Seeded.
+ */
+export function slowChild(moves: readonly Move[], seed: number, reactMax = 5): Player {
+  let a = (seed * 2654435761 + 7) >>> 0;
+  const rnd = (): number => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const plan = moves.map((m) => ({ ...m, x: m.x + (rnd() - 0.5) * 1.2, y: m.y + (rnd() - 0.5) * 1.2, gap: 0.6 + rnd() * 2.5, react: rnd() * reactMax }));
+  let next = 0;
+  let ready = 0.5 + rnd() * 8;
+  let playAt = -1;
+  return (run) => {
+    const b = run.battle;
+    if (next >= plan.length || b.time < Math.max(ready, plan[next].at)) return;
+    const m = plan[next];
+    if (!b.player.hand.cards.includes(m.card) || b.player.elixir.amount < getCard(m.card).cost) {
+      playAt = -1;
+      return;
+    }
+    if (playAt < 0) playAt = b.time + m.react;
+    if (b.time < playAt) return;
+    if (run.play(m.card, m.x, m.y)) {
+      next++;
+      ready = b.time + m.gap;
+      playAt = -1;
+    }
+  };
+}
+
 /** Play `moves` in order; stop at the verdict (or after `maxSeconds`). */
 export function playPuzzle(p: Puzzle, moves: readonly Move[], maxSeconds = 200): Outcome {
   const { run: _run, ...out } = runPuzzle(p, scripted(moves), maxSeconds);

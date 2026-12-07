@@ -20,9 +20,9 @@ Status: built in both editions (see "What is left" and "How it was checked").
   «المعسكر يحرس اليسار. تجاوزه!». The hint is the same (Valkyrie first,
   then the Giant). Before, three waves of Skeletons marched out at set
   times.
-- **Just Three Cards** (2 suns, changed): their Archers and Musketeer wait by
-  the left tower (they hold their spot), and your Sparks start full, so the
-  Giant and the Musketeer can go together. "Full Sparks! Win with exactly
+- **Just Three Cards** (2 suns, changed): their Archers wait by the left
+  tower (they hold their spot), and your Sparks start full, so the Giant
+  and the Musketeer can go together. "Full Sparks! Win with exactly
   these three cards." / «شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط.».
   Before, the shooters marched out at 0:20, so a slow child met them on
   their own side.
@@ -112,6 +112,14 @@ unsolved.
   tower from the start, the Giant needs the Musketeer right behind him; the
   three cards cost 13 Sparks, so the puzzle starts with a full bar (shown
   by the bar itself and said in the line).
+- **Just Three Cards: Archers alone wait by the tower** (first built with a
+  Musketeer beside them). In the browser, a scripted child who played the
+  Fireball about three seconds after it could go down lost twice, and a
+  "slower child" (below) won only 7 tries in 30 (the round 9 version with
+  shooters marching out: 27). With the Archers alone: 30 in 30, and a
+  near-random child still wins only 7 in 20 (the 2-sun limit is under 10).
+  The hint stays right: the Archers are "the shooters by the tower"
+  («الرماة» is the Golden Age Archers' own name).
 - **Ten puzzles** (the card asks 8 to 10): 4 with one sun, 3 with two, 3
   with three.
 - **Forgiving a child's timing.** The first versions of Break Through (a
@@ -124,6 +132,11 @@ unsolved.
   plays every puzzle's plan that way (`childLike` in
   `puzzleSolver.testkit.ts`): at least 70% for every puzzle (Six Cards,
   from round 9, is the lowest at 73%), at least 90% for round 11's.
+  A second test plays round 11's four puzzles as a **slower child**
+  (`slowChild`: looks at the start card for up to 8.5 s and plays each card
+  up to 5 s after it could go down, as a child who watches the Giant walk):
+  at least 21 of 30 each (Break Through 22, the others 30; Break Through's
+  round 9 version won 3).
 - **The fort never wears down** (`wears: false`) in Break Through, The Fort
   and Break the Fort: a fort that crumbles on its own in 30 s would teach
   waiting, not breaking in.
@@ -160,17 +173,23 @@ curve unchanged (gk 83%, 80%, 73%, 68%, 60%, 55%).
 Puzzles (scripted plan, also 2 and 4 s late; three naive players down the
 goal's lane; 20 near-random children):
 
-| puzzle | plan | a child following the hint | naive | random |
-|---|---|---|---|---|
-| atk-last-spell (1) | won at 5.7 s | 100% | 3 of 3 | 20/20 |
-| atk-three-cards (2) | won at 19-23 s | 100% | 3 of 3 | 2/20 |
-| atk-break-through (2) | won at 39-41 s | 97% | 0 of 3 | 0/20 |
-| atk-the-fort (3) | won at 55 s | 100% | 3 of 3 | 4/20 |
+| puzzle | plan | a child following the hint | a slower child | naive | random |
+|---|---|---|---|---|---|
+| atk-last-spell (1) | won at 5.7 s | 30/30 | 30/30 | 3 of 3 | 20/20 |
+| atk-three-cards (2) | won at 18.5-22.5 s | 30/30 | 30/30 | 3 of 3 | 7/20 |
+| atk-break-through (2) | won at 39-41 s | 29/30 | 22/30 | 0 of 3 | 0/20 |
+| atk-the-fort (3) | won at 55 s | 30/30 | 30/30 | 3 of 3 | 4/20 |
 
 "A child following the hint": 30 tries, a look at the start card first
 (0.5 to 3.5 s), a pause of 0.6 to 3.1 s after each card, each dropped up to
-0.6 tiles off the spot. The other puzzles: First Crown, Four Cards, The
-Tired King and Defend, Then Strike 100%, Both Towers 93%, Six Cards 73%.
+0.6 tiles off the spot. "A slower child": the same, but a look of up to 8.5 s
+and each card up to 5 s after it could go down. The other puzzles (a child
+following the hint): First Crown, Four Cards, The Tired King and Defend,
+Then Strike 100%, Both Towers 93%, Six Cards 73%. As a slower child: First
+Crown 27/30, Four Cards 25/30, Six Cards 6/30 (three suns, from round 9),
+The Tired King 7/30 only because its plan has just two cards and the
+slower child stops there (any child who keeps playing wins it: near-random
+children 20 of 20).
 
 ## For the family's Arabic reader
 

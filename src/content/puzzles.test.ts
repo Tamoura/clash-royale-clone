@@ -18,7 +18,7 @@ import { setupProblems } from "../game/setup";
 import { createPuzzleBattle } from "../match/puzzleRun";
 import { cardNameIn } from "../render/cardNames";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
-import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
+import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, slowChild, type Move } from "./puzzleSolver.testkit";
 import { PUZZLES, puzzleById, puzzlesByStars, type Puzzle } from "./puzzles";
 
 const L = 3.5;
@@ -341,6 +341,18 @@ describe("playing the puzzles", () => {
     // The round 11 puzzles are at least as forgiving as the round 9 ones were.
     for (const { p, rate } of rates.filter((r) => ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"].includes(r.p.id))) {
       expect(rate, `${p.id}: ${Math.round(rate * 100)}%`).toBeGreaterThanOrEqual(0.9);
+    }
+  }, 120_000);
+
+  it("round 11's puzzles forgive a slower child too: each card up to 5 s after it could go down, won in at least 70% of 30 tries", () => {
+    // A child who watches the Giant walk before the next card. Before round
+    // 11, Break Through lost most such tries (its Skeletons marched out at
+    // set times); with the Musketeer guarding too, Just Three Cards did.
+    for (const id of ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"]) {
+      const p = puzzleById(id)!;
+      let wins = 0;
+      for (let s = 0; s < 30; s++) if (runPuzzle(p, slowChild(PLANS[id], s)).status.state === "won") wins++;
+      expect(wins, `${id}: ${wins}/30`).toBeGreaterThanOrEqual(21);
     }
   }, 120_000);
 
