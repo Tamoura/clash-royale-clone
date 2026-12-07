@@ -36,21 +36,22 @@ function panel(pts: [number, number][], at: [number, number, number], tilt: numb
 }
 
 /**
- * The Kite Flyer's delta kite riding high over her right shoulder: three
+ * The Kite Flyer's delta kite riding beside her head, over her right shoulder: three
  * triangle panels (sides and middle), a tail of three bows, and its string
  * down to her shoulder. No spars: a delta kite drawn with an upright and a
  * level spar would be a cross.
  */
 function kiteAbove(side: number, middle: number, tail: number): ReturnType<typeof x>[] {
-  const at: [number, number, number] = [0.75, 3.05, -0.55];
-  const tilt = -0.5;
-  const s = 0.5;
+  // Beside her head, a little behind: inside the card picture's frame too.
+  const at: [number, number, number] = [0.95, 2.55, -0.45];
+  const tilt = -0.35;
+  const s = 0.48;
   return [
     x("chest", side, () => panel([[0, s], [-s, -0.8 * s], [-0.32 * s, -0.8 * s]], at, tilt)),
     x("chest", middle, () => panel([[0, s], [-0.32 * s, -0.8 * s], [0.32 * s, -0.8 * s]], at, tilt)),
     x("chest", side, () => panel([[0, s], [0.32 * s, -0.8 * s], [s, -0.8 * s]], at, tilt)),
-    ...[0, 1, 2].map((i) => x("chest", i % 2 ? middle : tail, () => ball(0.07, 0.75, 2.55 - i * 0.2, -0.3 + i * 0.1, 1.3, 0.8, 0.8, 6))),
-    x("chest", 0xf2ead8, () => rod(0.012, [0.75, 2.66, -0.35], [0.42, 1.55, -0.05])),
+    ...[0, 1, 2].map((i) => x("chest", i % 2 ? middle : tail, () => ball(0.07, 0.95, 2.1 - i * 0.18, -0.25 + i * 0.08, 1.3, 0.8, 0.8, 6))),
+    x("chest", 0xf2ead8, () => rod(0.012, [0.95, 2.18, -0.3], [0.45, 1.5, -0.05])),
   ];
 }
 const STEEL = 0xb4c0d0;
