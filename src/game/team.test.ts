@@ -17,6 +17,7 @@ import {
   addTeammate,
   createTeamBattle,
   isTeamBattle,
+  teamFoeAlone,
   teamFoeDeck,
   teamFoeProfile,
 } from "./team";
@@ -178,6 +179,19 @@ describe("the computer plays for two", () => {
     expect(battle.player.elixir.amount).toBeCloseTo(6, 5);
   });
 
+  it("goes back to one player's pace when one friend plays on alone", () => {
+    const level = DIFFICULTIES.rookie;
+    const { battle, bot } = createTeamBattle({ hostDeck: HOST, guestDeck: GUEST, foe: level, seed: 5 });
+    teamFoeAlone(battle, bot, level);
+    expect(battle.enemy.sparksRate).toBeUndefined();
+    expect(bot.thinkInterval).toBe(level.thinkInterval);
+    // Everything else about the level stays.
+    expect(bot.mistakeRate).toBe(level.mistakeRate);
+    expect(bot.pushAt).toBe(level.pushAt);
+    run(battle, 2.8);
+    expect(battle.enemy.elixir.amount).toBeCloseTo(battle.player.elixir.amount, 5);
+  });
+
   it("picks its deck from the match seed, the same on every tablet", () => {
     expect(teamFoeDeck(0)).toEqual([...TEAM_FOE_DECKS[0]]);
     expect(teamFoeDeck(4)).toEqual([...TEAM_FOE_DECKS[1]]);
@@ -246,6 +260,63 @@ describe("a team against each level", () => {
     expect(fair).toBeLessThanOrEqual(0.35);
     expect(teamWins(DIFFICULTIES.hard)).toBeLessThanOrEqual(0.1);
   }, 120_000);
+
+  /**
+   * One friend plays on alone from 60 s (the other had to go): the computer
+   * plays for one from then on, so the child left behind wins about as often
+   * as one child does against that level, not almost never.
+   */
+  function aloneWins(level: BotProfile, slowDown: boolean): number {
+    let wins = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const { battle, bot } = createTeamBattle({ hostDeck: DEFAULT_DECK, guestDeck: DEFAULT_DECK, foe: level, seed: 100 + i });
+      const p0 = createPilot(7000 + i);
+      const p1 = createPilot(9000 + i, "player", { min: 3, max: 5 }, 1);
+      let alone = false;
+      while (!battle.result && battle.time < BATTLE_DURATION + OVERTIME_DURATION + 1) {
+        if (!alone && battle.time >= 60) {
+          alone = true;
+          if (slowDown) teamFoeAlone(battle, bot, level);
+        }
+        tickPilot(battle, p0, DT);
+        if (!alone) tickPilot(battle, p1, DT);
+        tick(battle, DT);
+        tickBot(battle, bot, DT);
+        battle.events.length = 0;
+      }
+      if (battle.result?.winner === "player") wins++;
+    }
+    return wins / SEEDS;
+  }
+
+  function soloWins(level: BotProfile): number {
+    let wins = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const battle = createBattle(DEFAULT_DECK, teamFoeDeck(100 + i));
+      const bot = createBot(100 + i, { ...level, side: "enemy" });
+      const p0 = createPilot(7000 + i);
+      while (!battle.result && battle.time < BATTLE_DURATION + OVERTIME_DURATION + 1) {
+        tickPilot(battle, p0, DT);
+        tick(battle, DT);
+        tickBot(battle, bot, DT);
+        battle.events.length = 0;
+      }
+      if (battle.result?.winner === "player") wins++;
+    }
+    return wins / SEEDS;
+  }
+
+  it("a friend left alone faces one player's computer: about one child's chances, not a computer still playing for two", () => {
+    for (const level of [DIFFICULTIES.practice, DIFFICULTIES.rookie]) {
+      const slowed = aloneWins(level, true);
+      const kept = aloneWins(level, false);
+      const solo = soloWins(level);
+      // Far better than against a computer that kept playing for two…
+      expect(slowed).toBeGreaterThanOrEqual(kept + 0.25);
+      // …and about what one child gets against that level from the start.
+      expect(slowed).toBeGreaterThanOrEqual(solo - 0.2);
+    }
+  }, 240_000);
 
   it("a computer that did not play for two would be far easier for a team", () => {
     // The same Friendly computer at one player's pace: the team wins nearly every game.

@@ -257,6 +257,15 @@ describe("leaving and reconnecting", () => {
     expect(p.guest.seat).toBe(1);
   });
 
+  it("while both play, the computer keeps playing for two", () => {
+    const p = teamPair();
+    runUntil(p, 60);
+    for (const s of [p.host, p.guest]) {
+      expect(s.aloneAt).toBeNull();
+      expect(s.battle!.enemy.sparksRate).toBe(2);
+    }
+  });
+
   it("a teammate who leaves: the other plays on alone against the computer to the end", () => {
     const p = teamPair({ elixirRate: 1, mirror: false, teamFoe: 0 });
     const why: AloneReason[] = [];
@@ -268,6 +277,10 @@ describe("leaving and reconnecting", () => {
     expect(p.host.playingAlone).toBe("left");
     expect(p.host.view().t).toBe("playing");
     const at = p.host.tick;
+    // The computer played for two only while there were two: one player's pace from here.
+    expect(p.host.aloneAt).toBe(at);
+    expect(p.host.battle!.enemy.sparksRate).toBeUndefined();
+    expect((p.host as unknown as { bot: { thinkInterval: number } }).bot.thinkInterval).toBe(DIFFICULTIES.practice.thinkInterval);
     // No second tablet any more: the host steps on its own, and the computer keeps playing.
     const spentBefore = p.host.battle!.enemy.stats.elixirSpent;
     for (let i = 0; i < 30 * 30; i++) p.frame({ guest: false });
@@ -298,6 +311,7 @@ describe("leaving and reconnecting", () => {
     p.relay.pump();
     expect(p.host.playingAlone).toBe("left");
     expect(p.host.view().t).toBe("playing");
+    expect(p.host.battle!.enemy.sparksRate).toBeUndefined();
   });
 
   it("our own link gone for good: we play on alone too", async () => {
@@ -308,6 +322,8 @@ describe("leaving and reconnecting", () => {
     for (const d of RESUME_BACKOFF_MS) await vi.advanceTimersByTimeAsync(d);
     expect(p.guest.playingAlone).toBe("lost");
     expect(p.guest.view().t).toBe("playing");
+    expect(p.guest.battle!.enemy.sparksRate).toBeUndefined();
+    expect((p.guest as unknown as { bot: { thinkInterval: number } }).bot.thinkInterval).toBe(DIFFICULTIES.rookie.thinkInterval);
     const at = p.guest.tick;
     for (let i = 0; i < 100; i++) p.frame({ host: false });
     expect(p.guest.tick).toBeGreaterThan(at + 90);
@@ -332,6 +348,9 @@ describe("leaving and reconnecting", () => {
     for (let i = 0; i < 80; i++) p.frame();
     expect(p.host.playingAlone).toBe("desync");
     expect(["desync", "left"]).toContain(p.guest.playingAlone);
+    // Each tablet's computer now plays for one.
+    expect(p.host.battle!.enemy.sparksRate).toBeUndefined();
+    expect(p.guest.battle!.enemy.sparksRate).toBeUndefined();
     expect(p.host.view().t).toBe("playing");
     expect(p.guest.view().t).toBe("playing");
   });

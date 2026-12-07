@@ -249,6 +249,40 @@ describe("the overlay in a team game", () => {
     }
   });
 
+  it("the card when one friend plays on alone says the computer slows down too, in both editions", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      await boot(edition);
+      const { noticeLines } = await import("./onlineOverlay");
+      const { teamAloneLine } = await import("../match/teamPlay");
+      const left = noticeLines(teamAloneLine("left"));
+      const lost = noticeLines(teamAloneLine("lost"));
+      const apart = noticeLines(teamAloneLine("desync"));
+      if (edition === "normal") {
+        expect(left).toEqual({ title: "Your teammate had to go.", body: "Keep going! The computer slows down too." });
+        expect(lost.body).toBe("Keep going on your own! The computer slows down too.");
+        expect(apart.body).toBe("Keep going! The computer slows down too.");
+        expect(teamAloneLine("stalled")).toBe(teamAloneLine("left"));
+      } else {
+        expect(left).toEqual({ title: "اضطر زميلك إلى المغادرة.", body: "واصل اللعب! والكمبيوتر يبطئ أيضًا." });
+        expect(lost.body).toBe("واصل اللعب وحدك! والكمبيوتر يبطئ أيضًا.");
+      }
+    }
+  });
+
+  it("a teammate who goes before the first battle is the teammate, never 'your opponent'", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      await boot(edition);
+      const { leftBeforeStart } = await import("./screens/lobby");
+      if (edition === "normal") {
+        expect(leftBeforeStart(true)).toBe("Your teammate left before the game started.");
+        expect(leftBeforeStart(false)).toBe("Your opponent left before the match started.");
+      } else {
+        expect(leftBeforeStart(true)).toBe("غادر زميلك قبل بدء المباراة.");
+        expect(leftBeforeStart(false)).toBe("غادر خصمك قبل بدء المباراة.");
+      }
+    }
+  });
+
   it("Play again is calm: waiting for the teammate to tap it too, with Cancel", async () => {
     const c = (await card("normal", { t: "rematchWait" }))!;
     expect(c.title).toBe("Waiting for your teammate…");

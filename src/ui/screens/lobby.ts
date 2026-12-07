@@ -337,6 +337,11 @@ export function answerButtons(onYes: () => void, onNo: () => void): HTMLButtonEl
 }
 
 /** Labels for the four status steps (step 2 depends on the flow; a team game says teammate). */
+/** The friend (or, in Team up, the teammate) went before the battle began. */
+export function leftBeforeStart(team: boolean): string {
+  return team ? teamWord("mateLeftBefore") : tr("Your opponent left before the match started.", "غادر خصمك قبل بدء المباراة.");
+}
+
 export function stepLabels(flow: Flow, team = false): [string, string, string, string] {
   return [
     tr("Connecting", "الاتصال"),
@@ -744,7 +749,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
             leaveOnline();
             session = null;
             found = null;
-            showProblem(tr("Your opponent left before the match started.", "غادر خصمك قبل بدء المباراة."));
+            showProblem(leftBeforeStart(!!m.team));
             return;
           }
           s.onMatch = (next) => beginOnlineMatch(ctx, next);
@@ -906,7 +911,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
       leaveOnline();
       session = null;
       found = null;
-      showProblem(tr("Your opponent left before the match started.", "غادر خصمك قبل بدء المباراة."));
+      showProblem(leftBeforeStart(!!m.team));
       return;
     }
     s.onMatch = (next) => beginOnlineMatch(ctx, next);

@@ -39,7 +39,7 @@ import { tickBot, type BotProfile, type BotState } from "../game/bot";
 import { crazyCards, setCardOverrides, type CardId } from "../game/cards";
 import { applySetup } from "../game/setup";
 import { tick } from "../game/sim";
-import { createTeamBattle } from "../game/team";
+import { createTeamBattle, teamFoeAlone } from "../game/team";
 import { friendStart } from "../match/twists";
 import { stateChecksum } from "./checksum";
 import { Lockstep, type DeployCommand, type InputFrame } from "./lockstep";
@@ -209,17 +209,22 @@ const FALLBACK_TEAM_FOE: BotProfile = { thinkInterval: 4, pushAt: 10, mistakeRat
  * computer on the enemy side at the chosen level, seeded from the relay's
  * seed. No card levels, no Crazy scramble.
  */
-export function buildTeamOnline(start: StartPayload, foe: (level: number) => BotProfile = () => FALLBACK_TEAM_FOE): { battle: BattleState; bot: BotState } {
+export function buildTeamOnline(
+  start: StartPayload,
+  foe: (level: number) => BotProfile = () => FALLBACK_TEAM_FOE,
+): { battle: BattleState; bot: BotState; level: BotProfile } {
   setCardOverrides(null);
   const host = start.hostLoadout;
-  return createTeamBattle({
+  const level = foe(start.mode.teamFoe ?? 0);
+  const built = createTeamBattle({
     hostDeck: start.hostDeck,
     guestDeck: start.guestDeck,
     tower: host?.tower,
     ability: host?.ability ?? null,
-    foe: foe(start.mode.teamFoe ?? 0),
+    foe: level,
     seed: start.mode.seed ?? 1,
   });
+  return { ...built, level };
 }
 
 /**
@@ -318,12 +323,16 @@ export class OnlineSession {
   // ---- Team up (S44)
   /** The computer, in a team game (null otherwise). */
   private bot: BotState | null = null;
+  /** The level the two chose, as one player's computer plays it (for playing on alone). */
+  private botLevel: BotProfile | null = null;
   /** The lockstep's side for our frames: our role's (in a team game, not the battle side). */
   private wireSide: Side = "player";
   /** The teammate made a move of their own (past the opening frames). */
   private mateStarted = false;
   /** Why we play on alone, once the teammate is gone for good. */
   private aloneWhy: AloneReason | null = null;
+  /** The step from which we played on alone (the computer at one player's pace), or null. */
+  aloneAt: number | null = null;
 
   battle: BattleState | null = null;
   side: Side = "player";
@@ -797,12 +806,15 @@ export class OnlineSession {
       const built = buildTeamOnline(p, this.teamFoe);
       battle = built.battle;
       this.bot = built.bot;
+      this.botLevel = built.level;
     } else {
       battle = buildOnlineBattle(p);
       this.bot = null;
+      this.botLevel = null;
     }
     this.mateStarted = false;
     this.aloneWhy = null;
+    this.aloneAt = null;
     const ls = new Lockstep(this.wireSide, p.delay);
     this.battle = battle;
     this.ls = ls;
@@ -1011,11 +1023,16 @@ export class OnlineSession {
    * against the computer (their missing moves count as none), leaves the
    * room (so the teammate, if still there, plays on alone too), and the
    * app shows a calm card that says so. Never a win or a loss by itself.
+   * The computer goes back to one player's pace from the next step: it
+   * played for two only while there were two (teamFoeAlone). Only this
+   * tablet plays on, so the two tablets need not agree on the step.
    */
   private goAlone(why: AloneReason): void {
     const ls = this.ls;
     if (!ls || ls.alone || this.phase !== "match") return;
     ls.goSolo();
+    if (this.battle && this.bot && this.botLevel) teamFoeAlone(this.battle, this.bot, this.botLevel);
+    this.aloneAt = ls.tick;
     this.aloneWhy = why;
     this.peerGone = true;
     this.peerExit = "left";

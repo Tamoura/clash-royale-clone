@@ -60,7 +60,7 @@ import type { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
 import "../ui/styles/online.css";
 import "../ui/styles/team.css";
 import { GAME_MODES, type GameMode } from "./modes";
-import { teamFoeName, teamFoeProfile, teamWord, withAgainst, youAnd } from "./teamPlay";
+import { teamAloneLine, teamFoeName, teamFoeProfile, teamWord, withAgainst, youAnd } from "./teamPlay";
 import type { AloneReason } from "../net/session";
 import { icon, type CrestIndex } from "../ui/icons";
 
@@ -292,7 +292,7 @@ export function onlineTeammateLabel(): OpponentLabel | null {
  * the battle starts).
  */
 function teamAloneNotice(why: AloneReason): void {
-  overlay?.notice(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"), why === "lost" ? "wifi" : "users");
+  overlay?.notice(teamAloneLine(why), why === "lost" ? "wifi" : "users");
 }
 
 /**

@@ -18,7 +18,8 @@
  * players (pilot.ts) against each level, the team wins about as often as
  * one such player does alone against the same level (team.test.ts; the
  * numbers are in notes/features/team-play.md). Its level is the one the
- * two chose together.
+ * two chose together. When one friend has to go, the other plays on
+ * against one player's computer (teamFoeAlone).
  */
 import type { Side } from "./arena";
 import { createBattle, sideState, type BattleState, type SeatState } from "./battle";
@@ -62,6 +63,19 @@ export function teamFoeDeck(seed: number): CardId[] {
  */
 export function teamFoeProfile(level: BotProfile): BotProfile {
   return { ...level, thinkInterval: level.thinkInterval * TEAM_FOE_THINK };
+}
+
+/**
+ * The teammate has gone for good (they left, their link is gone, or the two
+ * tablets fell out of step) and one child plays on: the computer goes back
+ * to one player's pace, its Sparks at the battle's own rate and its time
+ * between decisions its level's own. Only this tablet plays on from here
+ * (nothing is compared with the other tablet any more), so the two never
+ * need to agree on when it happens.
+ */
+export function teamFoeAlone(state: BattleState, bot: BotState, level: BotProfile): void {
+  delete state.enemy.sparksRate;
+  bot.thinkInterval = level.thinkInterval;
 }
 
 /**

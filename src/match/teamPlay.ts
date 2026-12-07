@@ -80,6 +80,8 @@ export const TEAM_WORDS = {
   aloneLeft: ["Your teammate had to go. Keep going!", "اضطر زميلك إلى المغادرة. واصل اللعب!"],
   aloneLost: ["The connection dropped. Keep going on your own!", "انقطع الاتصال. واصل اللعب وحدك!"],
   aloneApart: ["Your two games got out of step. Keep going!", "لم تعد لعبتاكما متطابقتين. واصل اللعب!"],
+  // Under each of the three: the computer plays for one from now on (it played for two).
+  aloneSlower: ["The computer slows down too.", "والكمبيوتر يبطئ أيضًا."],
   wonTogether: ["You won together!", "فزتما معًا!"],
   lostTogether: ["Good try, team!", "محاولة جميلة يا فريق!"],
   drawTogether: ["A draw for the team.", "تعادل للفريق."],
@@ -89,6 +91,7 @@ export const TEAM_WORDS = {
   playAgain: ["Play again", "العب مجددًا"],
   wantsAgain: ["Your teammate wants to play again!", "زميلك يريد اللعب مجددًا!"],
   mateLeft: ["Your teammate left the game", "غادر زميلك المباراة"],
+  mateLeftBefore: ["Your teammate left before the game started.", "غادر زميلك قبل بدء المباراة."],
   waiting: ["Waiting for your teammate…", "بانتظار زميلك…"],
   gettingReady: ["Your teammate is getting ready…", "زميلك يستعد…"],
   reconnecting: ["Your teammate is reconnecting…", "زميلك يعيد الاتصال…"],
@@ -99,6 +102,17 @@ export const TEAM_WORDS = {
 /** One of Team up's lines in this edition. */
 export function teamWord(k: keyof typeof TEAM_WORDS): string {
   return tr(...(TEAM_WORDS[k] as readonly [string, string]));
+}
+
+/**
+ * The calm card when one friend plays on alone (why: they left, the
+ * connection dropped, or the two games got out of step), and that the
+ * computer now plays for one: "Your teammate had to go. Keep going! The
+ * computer slows down too."
+ */
+export function teamAloneLine(why: "left" | "lost" | "desync" | "stalled"): string {
+  const k = why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft";
+  return `${teamWord(k)} ${teamWord("aloneSlower")}`;
 }
 
 /** "You and Brave Lion 12" / «أنت وأسد شجاع ١٢»: the team on the versus splash. */
