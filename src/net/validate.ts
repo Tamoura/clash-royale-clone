@@ -312,8 +312,12 @@ export function parseRelayMsg(raw: string, versions: ReadonlyMap<number, Version
   return parseWith(raw, (v) => versions.get(v), frameCardsOf(versions));
 }
 
-/** Every welcomed version's cards, per version table (a relay makes its table once, at its start). */
-const FRAME_CARDS = new WeakMap<ReadonlyMap<number, VersionSets>, ReadonlySet<string>>();
+/**
+ * Every welcomed version's cards, per version table (a relay makes its table
+ * once, at its start). Made on first use, so a page that never relays leaves
+ * it out of its bundle.
+ */
+let FRAME_CARDS: WeakMap<ReadonlyMap<number, VersionSets>, ReadonlySet<string>> | null = null;
 
 /**
  * The cards a frame may name: every welcomed version's, built once per
@@ -321,6 +325,7 @@ const FRAME_CARDS = new WeakMap<ReadonlyMap<number, VersionSets>, ReadonlySet<st
  * message, about 30 a second per player).
  */
 export function frameCardsOf(versions: ReadonlyMap<number, VersionSets>): ReadonlySet<string> {
+  FRAME_CARDS ??= new WeakMap();
   let cards = FRAME_CARDS.get(versions);
   if (!cards) {
     const all = new Set<string>();
