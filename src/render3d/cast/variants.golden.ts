@@ -39,8 +39,9 @@ const VEIL = 0xd6bc86;
  * it, takes the cover's colour: Variant.hairBack, see BUN below.)
  */
 const coverSides = (cloth: Paint, hem: Paint = GOLD): ReturnType<typeof x>[] => {
-  // From +41 degrees round the back to -41: the face, between the cheeks, stays open.
-  const arc: [number, number] = [0.72, Math.PI * 2 - 0.72];
+  // From +36 degrees round the back to -36: the face, between the cheeks, stays open
+  // (round 11: from 41, the packs' side locks showed down one cheek).
+  const arc: [number, number] = [0.62, Math.PI * 2 - 0.62];
   return [
     x("head", cloth, () => drape({ top: HEAD_Y + 0.2, bottom: 1.3, rx: [0.57, 0.63], rz: [0.55, 0.62], z: -0.02, arc, thick: 0.05, seg: 14, rows: 4, belly: 0.05 })),
     x("head", hem, () => drape({ top: 1.36, bottom: 1.28, rx: [0.645, 0.65], rz: [0.635, 0.64], z: -0.02, arc, thick: 0.05, seg: 14, rows: 1 })),
@@ -54,16 +55,20 @@ const coverSides = (cloth: Paint, hem: Paint = GOLD): ReturnType<typeof x>[] => 
 
 /**
  * The robed rig wears its hair in a bun low at the nape, below any head
- * cover. A swatch the rig leaves unused, painted the cover's colour and
- * named as its hairBack, wraps the bun in the same cloth (the brows keep
- * their colour).
+ * cover, and the rogue rig's hair reaches the nape too. A swatch both rigs
+ * leave unused, painted the cover's colour and named as the hairBack, wraps
+ * the hair at the back in the same cloth (the brows keep their colour).
  */
 const BUN = "7,3";
 
 /**
  * A FULL head cover (S62; every Golden Age woman, modest dress): a cap over
  * the crown down to the brow and the sides and back of coverSides. No hair
- * shows at the front, the sides or the back. Its side (TOP-THIRD RULE) is a
+ * shows at the front, the sides or the back. Round 11: the cap's front edge
+ * comes down past the packs' fringe (it stopped above it, and a band of hair
+ * showed over the brows) to just above the middle of the brows, and each
+ * woman's hair at the back of the head takes her cover's colour (hairBack),
+ * so none shows at the nape (goldenOutfits.test.ts measures both). Its side (TOP-THIRD RULE) is a
  * plain team band round it (`team: "band"`, under the bow princess's
  * circlet), or the cap itself in team cloth (`"crown"`, the swordswoman's),
  * or a turban over it (`"none"`: the war drummer's turban carries her side).
@@ -73,10 +78,10 @@ const BUN = "7,3";
  */
 const headCover = (cloth: Paint = VEIL, team: "band" | "crown" | "none" = "band", hem: Paint = GOLD): ReturnType<typeof x>[] => [
   team === "crown"
-    ? x("head", "team", () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0), { cloth: true })
-    : x("head", cloth, () => cap(0.57, 0.53, 0, HEAD_Y + 0.03, -0.01, 1.0)),
+    ? x("head", "team", () => cap(0.57, 0.575, 0, HEAD_Y + 0.03, -0.01, 1.0), { cloth: true })
+    : x("head", cloth, () => cap(0.57, 0.575, 0, HEAD_Y + 0.03, -0.01, 1.0)),
   ...coverSides(cloth, hem),
-  ...(team === "band" ? [headband("team", 2.04, 2.3, 0.57, 0.42)] : []),
+  ...(team === "band" ? [headband("team", 2.04, 2.3, 0.58, 0.44)] : []),
 ];
 
 /** The archers' head cover: a sage green (their own colour; sand silk is the bow princess's). */
@@ -155,7 +160,8 @@ export const GOLDEN: Record<string, Variant> = {
     props: ["Rogue_Cape"],
     team: /Cape/,
     // Dark brows (the hair swatch; the hair itself is under the cover).
-    paint: { "1,0": 0x4a3020, "0,1": TURQ, "1,1": "team" },
+    paint: { "1,0": 0x4a3020, "0,1": TURQ, "1,1": "team", [BUN]: SAGE },
+    hairBack: BUN,
     extras: [
       // A full head cover in sage green (no hair shows), its side on the cap
       // over the crown (team cloth, no ring): the bow princess wears hers on a
@@ -180,7 +186,8 @@ export const GOLDEN: Record<string, Variant> = {
     // as a man's agal).
     props: ["Rogue_Cape", "knight:2H_Sword"],
     team: /Cape/,
-    paint: { "1,0": 0x4a3020, "0,1": 0x8a6a4a, "1,1": "team" },
+    paint: { "1,0": 0x4a3020, "0,1": 0x8a6a4a, "1,1": "team", [BUN]: LEATHER },
+    hairBack: BUN,
     // A full head cover in the brown of her leather (no hair shows), its side
     // on a broad flat band (no thin cord ring: that reads as a man's agal).
     extras: [...headCover(LEATHER, "band", 0xffa21e)],
@@ -220,7 +227,8 @@ export const GOLDEN: Record<string, Variant> = {
     // lavender head cover (they wear turquoise under sage), a bigger gold
     // crown standing up on her cover, and a bigger bow in gold where theirs
     // is brown wood. Her head cover is as full as before: only its colour changed.
-    paint: { "1,0": 0x4a3020, "0,1": ROYAL_VIOLET, "1,1": "team" },
+    paint: { "1,0": 0x4a3020, "0,1": ROYAL_VIOLET, "1,1": "team", [BUN]: LAVENDER },
+    hairBack: BUN,
     // Full hair cover (S62): the crown sits up on the sand silk that covers her hair.
     extras: [
       ...crown(GOLD, 0.42, HEAD_TOP + 0.06, EMERALD),
@@ -306,7 +314,8 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Rogue_Cape"],
     team: /Cape/,
-    paint: { "1,0": 0x4a3020, "1,1": "team", "0,1": PLUM },
+    paint: { "1,0": 0x4a3020, "1,1": "team", "0,1": PLUM, [BUN]: DEEP_TEAL },
+    hairBack: BUN,
     extras: [
       // A full head cover in deep teal (no hair shows) with a broad team headband, not a thin cord ring (that reads as a man's agal).
       ...headCover(DEEP_TEAL, "band", 0xffb52e),
@@ -568,7 +577,8 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.98,
     props: ["Rogue_Cape"],
     team: /Cape/,
-    paint: { "1,0": 0x4a3020, "0,1": 0x3f6f62, "1,1": "team" },
+    paint: { "1,0": 0x4a3020, "0,1": 0x3f6f62, "1,1": "team", [BUN]: OLIVE },
+    hairBack: BUN,
     extras: [
       ...headCover(OLIVE, "band", GOLD),
       x("chest", 0x6a4a32, () => drape({ top: 1.1, bottom: 0.45, rx: [0.32, 0.42], rz: [0.33, 0.43], arc: [-0.66, 0.66], thick: 0.05, belly: 0.03 })),

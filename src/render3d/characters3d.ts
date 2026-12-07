@@ -411,6 +411,17 @@ function sphere(r: number, color: number, x = 0, y = 0, z = 0): THREE.Mesh {
   return shadowed(new THREE.Mesh(geo, toon(color)), x, y, z);
 }
 
+/**
+ * An eye's sphere (its dark rim, its white, its pupil): always fine enough
+ * that the white never pokes through the rim in four arms. Built coarse
+ * (10x8, as sphere() builds anything this small), a small creature's eye
+ * (the wind-up beetle's) drew a white plus round its pupil.
+ */
+function eyeSphere(r: number, color: number, x: number, y: number, z: number): THREE.Mesh {
+  const geo = cachedGeo(`e:${r}`, () => new THREE.SphereGeometry(r, r < 0.14 ? 16 : 24, r < 0.14 ? 12 : 18));
+  return shadowed(new THREE.Mesh(geo, toon(color)), x, y, z);
+}
+
 function cyl(
   rt: number,
   rb: number,
@@ -474,13 +485,13 @@ function addEyes(
   const pupilR = r * round3(0.09 * k);
   for (const s of [-1, 1]) {
     // Dark rim so white sclera reads even on pale heads.
-    const rim = sphere(rimR, 0x2b2333, s * r * spread, r * up, r * 0.78);
+    const rim = eyeSphere(rimR, 0x2b2333, s * r * spread, r * up, r * 0.78);
     rim.name = "eyerim";
     head.add(rim);
-    const eye = sphere(eyeR, 0xffffff, s * r * spread, r * up, r * (0.78 + 0.04 * k));
+    const eye = eyeSphere(eyeR, 0xffffff, s * r * spread, r * up, r * (0.78 + 0.04 * k));
     eye.name = "eye";
     head.add(eye);
-    const pupil = sphere(pupilR, 0x1f2430, s * r * spread, r * up, r * (0.78 + 0.17 * k));
+    const pupil = eyeSphere(pupilR, 0x1f2430, s * r * spread, r * up, r * (0.78 + 0.17 * k));
     pupil.name = "pupil";
     head.add(pupil);
     const browUp = up + 0.27 + 0.17 * (k - 1);
@@ -3432,8 +3443,9 @@ function buildTreasureDigger(): TroopRig {
 
 // ---- Round 11 (S44): the three new cards' backup figures, both editions.
 // Classic: the Lamp Keeper (a lighthouse keeper), the Toymaker (an old
-// workshop hand) and the Kite Flyer (a girl with a kite). Golden Age: the
-// astronomer, the engineer (a woman: full head cover) and the falconer.
+// workshop hand) and the Kite Flyer (a young woman with a kite: children
+// never fight on the field). Golden Age: the astronomer, the engineer (a
+// woman: full head cover) and the falconer.
 // The wind-up beetle is a little clockwork creature in both. Science and
 // craft only: a lamp, a brass astrolabe, a wrench, a mallet, a kite, a
 // falcon. No sign on anything: no star, no gear teeth, no crossed bars.
@@ -3558,7 +3570,9 @@ function buildAstronomer(): TroopRig {
   astro.add(shadowed(rim, 0, 0, 0.01));
   const hang = new THREE.Mesh(cachedGeo("astro-hang", () => new THREE.TorusGeometry(0.06, 0.018, 6, 12)), toon(BRASSDK));
   astro.add(shadowed(hang, 0, 0.26, 0));
-  const pointer = box(0.36, 0.03, 0.03, BRASSDK, 0, 0, 0.03); // one pointer, turned on the slant
+  // One pointer from the middle out to the rim, like a clock's hand, turned on
+  // the slant (round 11: rim to rim, the disc read as a "no entry" sign).
+  const pointer = box(0.17, 0.03, 0.03, BRASSDK, Math.cos(0.6) * 0.085, Math.sin(0.6) * 0.085, 0.03);
   pointer.name = "alidade";
   pointer.rotation.z = 0.6;
   astro.add(pointer);
@@ -3679,7 +3693,9 @@ function buildEngineer(): TroopRig {
  */
 function buildWindUpBeetle(): TroopRig {
   const g = new THREE.Group();
-  const SHELL = ARABIC ? 0xc9963a : 0x3f8f4a, TRIM = ARABIC ? THEME.turquoise : 0xd9a441, BELLY = 0x4a3a2a, BRASS = 0xd9a441;
+  // Golden: a brass shell with a bronze collar (round 11: gold and turquoise
+  // together are an old scarab amulet's colours; this is a toy).
+  const SHELL = ARABIC ? 0xc9963a : 0x3f8f4a, TRIM = ARABIC ? 0x8a6a3a : 0xd9a441, BELLY = 0x4a3a2a, BRASS = 0xd9a441;
   const legs: THREE.Group[] = [];
   for (const sx of [-1, 1]) {
     for (const dz of [-0.14, 0, 0.14]) {
@@ -3716,10 +3732,11 @@ function buildWindUpBeetle(): TroopRig {
 }
 
 /**
- * KITE FLYER (Classic): a girl with two bunches, a mint sun hat with a team
- * band, a yellow T-shirt and green dungarees, a string spool in one hand
- * and her delta kite riding high on its string from the other (the shot is
- * her kite's swoop). A three-panel triangle: no spars, no cross.
+ * KITE FLYER (Classic): a young woman (never a child: children do not
+ * fight on the field) with two bunches, a mint sun hat with a team band, a
+ * yellow T-shirt and green dungarees, a string spool in one hand and her
+ * delta kite riding high on its string from the other (the shot is her
+ * kite's swoop). A three-panel triangle: no spars, no cross.
  */
 function buildKiteFlyer(): TroopRig {
   const g = new THREE.Group();

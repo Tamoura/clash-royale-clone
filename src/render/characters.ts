@@ -990,7 +990,9 @@ function turbanHead(ctx: Ctx, y: number, r: number, cloth: string, band: string)
 function drawLampKeeper(ctx: Ctx, anim: Anim): void {
   if (ARABIC) {
     // The astronomer: an indigo robe, a white beard, a cream turban, and the
-    // brass astrolabe held up (a disc, its rim, one slanted pointer, a ring).
+    // brass astrolabe held up (a disc, its rim, one pointer from the middle
+    // out to the rim like a clock's hand, a ring). Round 11: the pointer ran
+    // rim to rim, and the disc read as a "no entry" sign.
     box(ctx, -5.6, -1, 11.2, 10, 3, "#3a3470");
     box(ctx, -5.6, 7.2, 11.2, 1.6, 0.8, "#e2b23c");
     circle(ctx, 0, -6, 5, SKIN);
@@ -1010,7 +1012,7 @@ function drawLampKeeper(ctx: Ctx, anim: Anim): void {
     ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(-2.2, 1.6);
+    ctx.moveTo(0, 0);
     ctx.lineTo(2.2, -1.6);
     ctx.stroke();
     ctx.beginPath();

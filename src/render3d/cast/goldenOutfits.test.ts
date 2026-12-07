@@ -20,6 +20,18 @@ function headMeshes(extras: Extra[], keep: (x: Extra) => boolean): THREE.Mesh[] 
 }
 
 const DEG = Math.PI / 180;
+
+/**
+ * Where the modelled heads' brows and fringe are (rest pose, rig units),
+ * measured from the packs' head meshes (Rogue_Head and Mage_Head: the
+ * vertices painted from the hair swatch "1,0", in front of the face): the
+ * brows run from y 1.685 to 1.774 (mirrored left and right), the fringe's
+ * lowest hair over the forehead is at 1.781 (the mage's at 1.788). Round 11's
+ * review saw a band of fringe between a cover's front edge (then at 1.836)
+ * and the brows: the cover must come down past the fringe and stop above
+ * the middle of the brows.
+ */
+const FACE = { browBottom: 1.685, browMiddle: 1.73, browTop: 1.774, fringeBottom: 1.781 } as const;
 /** A ray out of the middle of the head: `yaw` from the front (+z) toward +x, `up` above level. */
 function hits(meshes: THREE.Mesh[], yawDeg: number, upDeg: number, reach: number): boolean {
   const dir = new THREE.Vector3(Math.sin(yawDeg * DEG) * Math.cos(upDeg * DEG), Math.sin(upDeg * DEG), Math.cos(yawDeg * DEG) * Math.cos(upDeg * DEG));
@@ -52,7 +64,7 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
 
   it("leaves her face open, from the brows to the chin", () => {
     for (const yaw of [-20, -10, 0, 10, 20]) {
-      for (const up of [-25, -15, -8]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
+      for (const up of [-25, -18, -12]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
     }
   });
 
@@ -64,7 +76,9 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
     expect(v.file).toBe("rogue");
     expect(v.props).toEqual(["Rogue_Cape"]);
     // Round 10: a royal violet robe parts her from the archers, who wear turquoise under their sage cover.
-    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": 0x6a3aac, "1,1": "team" });
+    // Her hair at the back of the head is painted the cover's lavender (hairBack, the spare swatch 7,3).
+    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": 0x6a3aac, "1,1": "team", "7,3": SILK });
+    expect(v.hairBack).toBe("7,3");
     expect(GOLDEN.archers.paint?.["0,1"]).toBe(THEME.turquoise);
     expect(v.attack).toBe("1H_Ranged_Shoot");
   });
@@ -98,8 +112,37 @@ describe("modest dress: every Golden Age woman's hair is covered, her face open"
   it.each(WOMEN.map((id) => [id]))("%s: the face stays open, from the brows to the chin", (id) => {
     const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);
     for (const yaw of [-20, -10, 0, 10, 20]) {
-      for (const up of [-25, -15, -8]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
+      for (const up of [-25, -18, -12]) expect(hits(cloth, yaw, up, 0.8), `${yaw}/${up}`).toBe(false);
     }
+  });
+
+  it.each(WOMEN.map((id) => [id]))("%s: the cover's front edge comes down past the fringe to the brows, so no hair shows on the forehead and the brows still do", (id) => {
+    // The cloth over the forehead: vertices in front of the face (within 30 degrees of straight ahead), above the chin.
+    let edge = Infinity;
+    for (const x of (GOLDEN[id].extras ?? []).filter((e) => e.bone === "head" && !e.local)) {
+      const pos = x.geo().getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const [vx, vy, vz] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+        if (vz > 0.3 && Math.abs(Math.atan2(vx, vz)) < 30 * DEG && vy > 1.5) edge = Math.min(edge, vy);
+      }
+    }
+    expect(edge, "the front edge hides the fringe").toBeLessThan(FACE.fringeBottom - 0.01);
+    expect(edge, "the brows show under it").toBeGreaterThan(FACE.browMiddle);
+  });
+
+  it.each(WOMEN.map((id) => [id]))("%s: hair at the back of the head under the cover is painted the cover's colour", (id) => {
+    const v = GOLDEN[id];
+    // The cover's colour: the cloth that hangs from above the ears to the shoulders.
+    const side = (v.extras ?? []).find((x) => {
+      if (x.bone !== "head" || x.local || typeof x.color !== "number") return false;
+      const g = x.geo();
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      g.dispose();
+      return min.y < 1.35 && max.y > HEAD_Y + 0.15;
+    });
+    expect(v.hairBack, `${id} repaints her back hair`).toBeDefined();
+    expect(v.paint?.[v.hairBack!], `${id}'s back hair takes her cover's colour`).toBe(side!.color);
   });
 
   it.each(WOMEN.map((id) => [id]))("%s: the collar sits under the chin in front, never across the mouth (from the camera above, a dark collar there read as a beard)", (id) => {
@@ -110,7 +153,8 @@ describe("modest dress: every Golden Age woman's hair is covered, her face open"
       for (let i = 0; i < pos.count; i++) {
         const [vx, vy, vz] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
         const front = vz > 0.2 && Math.abs(Math.atan2(vx, vz)) < 35 * DEG;
-        if (front && vy > 1.36 && vy < HEAD_Y - 0.05) across.push(`${vx.toFixed(2)},${vy.toFixed(2)},${vz.toFixed(2)}`);
+        // (Above the middle of the brows is the cover's front edge over the forehead.)
+        if (front && vy > 1.36 && vy < FACE.browMiddle) across.push(`${vx.toFixed(2)},${vy.toFixed(2)},${vz.toFixed(2)}`);
       }
     }
     expect(across.slice(0, 5)).toEqual([]);

@@ -248,7 +248,8 @@ could be said.
 - «المهندسة» (the Toymaker card: "the engineer", a woman). Alternatives:
   «صانعة الآلات», «المخترعة».
 - «خنفساء آلية» (the Toymaker's beetle: "a mechanical beetle"; feminine).
-  Alternatives: «خنفساء نحاسية», «جُعَل آلي».
+  Alternatives: «خنفساء نحاسية». (Round 11 review: «جُعَل آلي» is struck
+  out: «جُعَل» is the scarab, an ancient sacred amulet.)
 - «الصقّار» (the Kite Flyer card: "the falconer"). Note: the Gargoyles are
   «صقور الحرب» and the Imps «سرب الصقور» in the Golden Age, so a falconer
   fits the world; the falconer's own bird is drawn differently (hooded war

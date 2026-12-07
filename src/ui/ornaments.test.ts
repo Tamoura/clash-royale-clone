@@ -47,7 +47,7 @@ import { paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
 import { rosetteShapes } from "../render3d/scene/arena/build";
 import { legendaryFinish } from "./cardFrame";
-import { DECK, getCard } from "../game/cards";
+import { DECK, TOKEN_IDS, getCard } from "../game/cards";
 import { EMOTE_ARTS, emoteSvg } from "./emoteArt";
 import { svgNewPlayer } from "./screens/players";
 import { BANNER_LOOKS, plantedBanner } from "./bannersArt";
@@ -1434,13 +1434,14 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
     }
   });
 
-  it("every card's flat picture (shown where a tablet cannot draw 3D), in both editions", async () => {
+  it("every card's flat picture (shown where a tablet cannot draw 3D), in both editions, and every token's (the wind-up beetle, the pebble golems)", async () => {
+    expect(TOKEN_IDS).toContain("wind-up-beetle");
     for (const arabic of [true, false]) {
       vi.resetModules();
       vi.doMock("../render3d/theme", async (orig) => ({ ...(await orig<typeof import("../render3d/theme")>()), ARABIC: arabic }));
       try {
         const { drawCardArt } = await import("../render/characters");
-        for (const id of DECK) {
+        for (const id of [...DECK, ...TOKEN_IDS]) {
           const r = recordingCanvas();
           drawCardArt(r.ctx, id, 64, 64, 64);
           expect(marksDrawn(r.pieces), `${arabic ? "golden" : "classic"} ${id}`).toEqual([]);

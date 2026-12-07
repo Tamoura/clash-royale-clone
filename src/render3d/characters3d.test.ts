@@ -1057,3 +1057,19 @@ describe("swarm rule on the fallback rigs (cast/rules.ts)", () => {
     expect(team).toBeGreaterThan(0);
   });
 });
+
+describe("eyes never draw a plus (round 11, the wind-up beetle)", () => {
+  it("every eye's rim, white and pupil is a fine sphere, however small the creature's eye", () => {
+    for (const id of ["wind-up-beetle", "toymaker", "knight", "skeletons"] as CardId[]) {
+      const rig = buildTroop(id, "player");
+      const eyes: THREE.SphereGeometry[] = [];
+      rig.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && ["eyerim", "eye", "pupil"].includes(m.name) && m.geometry instanceof THREE.SphereGeometry) eyes.push(m.geometry);
+      });
+      if (id === "wind-up-beetle") expect(eyes.length, id).toBeGreaterThanOrEqual(6);
+      // Built coarse (10 x 8), the white of a small eye poked through its dark rim in four arms: a white plus.
+      for (const g of eyes) expect(g.parameters.widthSegments, id).toBeGreaterThanOrEqual(16);
+    }
+  });
+});
