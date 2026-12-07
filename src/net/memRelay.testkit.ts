@@ -4,6 +4,7 @@
  * network. Shared by session*.test.ts and rematch.test.ts; never shipped.
  */
 import { vi } from "vitest";
+import type { BotProfile } from "../game/bot";
 import type { CardId } from "../game/cards";
 import type { ClientMsg, Loadout, MatchMode } from "./protocol";
 import type { NetSocket } from "./roomClient";
@@ -180,10 +181,15 @@ export interface Pair {
  * room, the guest typed its code and the host let them in. `letIn: false`
  * stops with the host still being asked ("Let them in?").
  */
-export function pair(mode: MatchMode = MODE, hostDeck: CardId[] = HOST_DECK, opts: { letIn?: boolean } = {}): Pair {
+export function pair(
+  mode: MatchMode = MODE,
+  hostDeck: CardId[] = HOST_DECK,
+  opts: { letIn?: boolean; teamFoe?: (level: number) => BotProfile } = {},
+): Pair {
   const relay = new MemRelay();
-  const host = new OnlineSession({ url: "mem", loadout: HOST, connect: relay.connect, now: () => relay.clock });
-  const guest = new OnlineSession({ url: "mem", loadout: GUEST, connect: relay.connect, now: () => relay.clock });
+  const teamFoe = opts.teamFoe;
+  const host = new OnlineSession({ url: "mem", loadout: HOST, connect: relay.connect, now: () => relay.clock, teamFoe });
+  const guest = new OnlineSession({ url: "mem", loadout: GUEST, connect: relay.connect, now: () => relay.clock, teamFoe });
   const matches = { host: [] as MatchInfo[], guest: [] as MatchInfo[] };
   host.onMatch = (m) => matches.host.push(m);
   guest.onMatch = (m) => matches.guest.push(m);

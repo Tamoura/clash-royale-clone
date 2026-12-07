@@ -25,7 +25,7 @@ afterEach(() => {
 
 /** A team game: the host made a Team up room, the guest typed its code and was let in. */
 function teamPair(mode = TEAM): Pair {
-  return pair(mode);
+  return pair(mode, HOST_DECK, { teamFoe: foe });
 }
 
 /** Each friend plays a card from their own hand at these frames (own half, host frame). */
@@ -74,6 +74,9 @@ describe("starting a team game", () => {
     // The team plays with the room maker's tower troop and King's power.
     expect(b.player.ability).toBe(HOST.ability);
     expect(b.enemy.sparksRate).toBe(2);
+    // The computer is the chosen level's (Friendly), playing for two, on both tablets.
+    expect((p.host as unknown as { bot: { thinkInterval: number } }).bot.thinkInterval).toBeCloseTo(DIFFICULTIES.rookie.thinkInterval * 0.6, 9);
+    expect((p.guest as unknown as { bot: { thinkInterval: number } }).bot.thinkInterval).toBeCloseTo(DIFFICULTIES.rookie.thinkInterval * 0.6, 9);
     expect(stateChecksum(b)).toBe(stateChecksum(p.guest.battle!));
   });
 
