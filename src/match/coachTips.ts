@@ -72,6 +72,9 @@ const SHOOTERS: readonly CardId[] = [
   "ice-wizard",
   "princess",
   "witch",
+  // Round 11: the Lamp Keeper's beam and the Kite Flyer's kite fly from behind too.
+  "lamp-keeper",
+  "kite-flyer",
 ];
 /** Damage spells that clear a group of little troops, best first. */
 const GROUP_SPELLS: readonly CardId[] = ["arrows", "zap", "fireball"];

@@ -178,6 +178,12 @@ function isTankCard(id: CardId): boolean {
   return c.kind === "troop" && (c.unit.targetsBuildingsOnly || c.unit.maxHp >= TANK_HP);
 }
 
+/** An air hunter: a troop whose hits on flyers count extra (the Kite Flyer). */
+function huntsAirCard(id: CardId): boolean {
+  const c = getCard(id);
+  return c.kind === "troop" && (c.unit.airDamageFactor ?? 1) > 1;
+}
+
 /** A defensive building (Cannon, Tombstone) — anything but the collector. */
 function isDefensiveBuilding(id: CardId): boolean {
   const c = getCard(id);
@@ -465,7 +471,11 @@ function tryDefend(c: Ctx): boolean {
   }
   const cards = defenseCandidates(c, threat);
   if (cards.length === 0) return false;
-  const card = cards[Math.floor(c.bot.rng() * cards.length)];
+  // An air hunter (the Kite Flyer, sim v4) answers a flyer first: it is
+  // what it is for. One draw either way, so a hand without one plays as before.
+  const hunters = threat.flying ? cards.filter(huntsAirCard) : [];
+  const pool = hunters.length > 0 ? hunters : cards;
+  const card = pool[Math.floor(c.bot.rng() * pool.length)];
   const spot = defenseSpot(c, threat);
   return place(c, card, spot.x, fy(c, spot.y));
 }

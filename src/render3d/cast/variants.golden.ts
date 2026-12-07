@@ -85,6 +85,8 @@ const SAGE = 0x8fae7a;
 const LEATHER = 0x8a6a4a;
 /** The firecracker's head cover: a deep teal. */
 const DEEP_TEAL = 0x2b6f6a;
+/** The engineer's head cover (round 11): an olive. */
+const OLIVE = 0x7a7a3a;
 
 /**
  * The archers' quiver, slung high over the left shoulder (the bow is held
@@ -530,6 +532,88 @@ export const GOLDEN: Record<string, Variant> = {
     attack: "1H_Melee_Attack_Chop",
     strike: 0.42,
     back: ["brown turban with a team band and a gold jewel", "raised scimitar", "sand camel with a hump and a team saddle cloth"],
+  },
+
+  // ------------------------------------------------ round 11 (S44): science and craft
+  "lamp-keeper": {
+    // The ASTRONOMER (الفلكي): a cream turban on a team middle roll, a white
+    // beard, a deep indigo robe with a gold hem, and a brass astrolabe held
+    // up to the sun (its flash is the shot): a disc, its rim, one pointer
+    // on the slant and a hanging ring. Plain brass: no dot, no star.
+    file: "mage",
+    scale: 0.94,
+    props: ["Mage_Cape"],
+    team: /Cape/,
+    paint: { "0,1": 0x3a3470, "1,1": 0x3a3470, "7,1": 0x2a2554, "5,0": GOLD, "1,0": 0xe8e2d4, "2,1": "team" },
+    extras: [
+      ...turban(0xe8dcc0, "team", HEAD_TOP - 0.18, 0.5, GOLD),
+      ...beard(0xe8e2d4, 0.85),
+      // The disc faces out of his fist (its axis along the grip), so it shows its face.
+      inHand(0xd9a441, () => cyl(0.3, 0.3, 0.05, 0, 0.62, 0, 18)),
+      inHand(0x8a6a3a, () => torus(0.3, 0.035, 0, 0.62, 0, Math.PI / 2, 20)),
+      inHand(0x8a6a3a, () => box(0.5, 0.04, 0.04, 0, 0.66, 0, 0, 0.6, 0)),
+      inHand(0x8a6a3a, () => torus(0.08, 0.025, 0, 0.62, 0.38, 0, 12)),
+    ],
+    idle: "1H_Ranged_Aiming",
+    walk: "Walking_A",
+    attack: "Spellcast_Raise",
+    strike: 0.5,
+    back: ["cream turban with a team middle roll", "white beard past the cheeks", "brass astrolabe held up past the body"],
+  },
+  toymaker: {
+    // The ENGINEER (المهندسة): a full head cover in olive (no hair shows)
+    // with her side's band round it, a sea-green robe under a leather apron,
+    // a brass wind-up key at her hip (a stem and a flat grip) and a brass mallet.
+    file: "rogue",
+    scale: 0.98,
+    props: ["Rogue_Cape"],
+    team: /Cape/,
+    paint: { "1,0": 0x4a3020, "0,1": 0x3f6f62, "1,1": "team" },
+    extras: [
+      ...headCover(OLIVE, "band", GOLD),
+      x("chest", 0x6a4a32, () => drape({ top: 1.1, bottom: 0.45, rx: [0.32, 0.42], rz: [0.33, 0.43], arc: [-0.66, 0.66], thick: 0.05, belly: 0.03 })),
+      x("hips", 0xd9a441, () => cyl(0.03, 0.03, 0.16, 0.44, 0.84, 0.18, 6)),
+      x("hips", 0xd9a441, () => ball(0.1, 0.44, 0.98, 0.18, 1.3, 0.8, 0.35, 8)),
+      inHand(0x7a5536, () => cyl(0.04, 0.045, 0.8, 0, 0.38, 0, 8)),
+      inHand(0xd9a441, () => cyl(0.15, 0.15, 0.38, 0, 0.84, 0, 12, 0, Math.PI / 2)),
+    ],
+    idle: "2H_Melee_Idle",
+    walk: "Walking_A",
+    attack: "1H_Melee_Attack_Chop",
+    strike: 0.42,
+    back: ["olive head cover down to the shoulders, team band round it", "brass mallet out past the body", "team cape"],
+  },
+  "kite-flyer": {
+    // The FALCONER (الصقّار): a sand turban on a team middle roll, a dark
+    // beard, a sand robe, a thick leather glove on his left fist, his
+    // falcon perched on his left shoulder, and his right arm thrown out to
+    // send it.
+    file: "rogue",
+    skin: 0xc68a5e,
+    scale: 1.0,
+    props: ["Rogue_Cape"],
+    team: /Cape/,
+    paint: { "1,0": 0x3a2a20, "0,1": SAND, "1,1": "team" },
+    extras: [
+      ...turban(0xb9a888, "team", HEAD_TOP - 0.18, 0.5, GOLD),
+      ...beard(0x3a2a20, 0.55),
+      inHand(0x7a5232, () => cyl(0.13, 0.15, 0.36, 0, 0.06, 0, 10), true),
+      // His falcon perches on his left shoulder, beside his face (a bird on
+      // the fist hangs out of sight in his pose): body, folded wings, a
+      // fanned tail, a cream breast, its head and a small gold beak.
+      x("chest", 0x86694f, () => ball(0.18, 0.64, 1.8, -0.02, 0.85, 1.2, 0.95, 10)),
+      x("chest", 0x5a4a3a, () => ball(0.14, 0.78, 1.78, -0.05, 0.4, 1.3, 0.95, 8)),
+      x("chest", 0x5a4a3a, () => ball(0.14, 0.5, 1.78, -0.05, 0.4, 1.3, 0.95, 8)),
+      x("chest", 0x5a4a3a, () => ball(0.1, 0.64, 1.56, -0.14, 1.1, 1.5, 0.35, 8)),
+      x("chest", 0xe8dcc0, () => ball(0.11, 0.64, 1.8, 0.09, 1, 1.1, 0.7, 8)),
+      x("chest", 0x86694f, () => ball(0.11, 0.64, 2.04, 0.01, 1, 1, 1, 8)),
+      x("chest", GOLD, () => cone(0.032, 0.1, 0.64, 2.02, 0.13, 0, Math.PI / 2, 6)),
+    ],
+    idle: "2H_Ranged_Aiming",
+    walk: "Walking_A",
+    attack: "Throw",
+    strike: 0.45,
+    back: ["sand turban with a team middle roll", "falcon perched on his left shoulder", "team cape"],
   },
 
   // ------------------------------------------------ crews

@@ -62,6 +62,14 @@ const ISLAMIC_NAME: Record<CardId, string> = {
   "pebble-golem": "حصاة",
   digger: "حفّار الرمال",
   comet: "شِهاب",
+  // Round 11: science and craft roles of our own, never sorcery and never a
+  // real person (S44). The astronomer's brass astrolabe flashes in the sun;
+  // the engineer winds up clockwork beetles; the falconer's falcon hunts
+  // flyers. Each is the same card as the Classic role beside it.
+  "lamp-keeper": "الفلكي",
+  toymaker: "المهندسة",
+  "wind-up-beetle": "خنفساء آلية",
+  "kite-flyer": "الصقّار",
 };
 
 /**

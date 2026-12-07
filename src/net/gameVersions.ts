@@ -75,8 +75,13 @@ export const V3_CARDS: readonly string[] = Object.freeze([
   "comet",
 ]);
 
-/** The cards version 4 adds to version 3's (round 11's new cards go here). */
-export const V4_NEW_CARDS: readonly string[] = Object.freeze([]);
+/**
+ * The cards version 4 adds to version 3's (round 11's new cards go here):
+ * the Lamp Keeper (the astronomer in the Golden Age), the Toymaker (the
+ * engineer) and the Kite Flyer (the falconer). The Toymaker's wind-up
+ * beetle is a token, never in a deck, so it is not listed.
+ */
+export const V4_NEW_CARDS: readonly string[] = Object.freeze(["lamp-keeper", "toymaker", "kite-flyer"]);
 
 export const V3: VersionRules = Object.freeze({
   cards: V3_CARDS,

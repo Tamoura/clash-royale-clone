@@ -78,7 +78,7 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
  * do not look alike when you squint (S02).
  */
 describe("modest dress: every Golden Age woman's hair is covered, her face open", () => {
-  const WOMEN = ["princess", "archers", "valkyrie", "firecracker", "witch", "duchess"] as const;
+  const WOMEN = ["princess", "archers", "valkyrie", "firecracker", "witch", "toymaker", "duchess"] as const;
 
   it.each(WOMEN.map((id) => [id]))("%s: cloth all round the head down to the nape, no hair shows", (id) => {
     const cloth = headMeshes(GOLDEN[id].extras ?? [], () => true);

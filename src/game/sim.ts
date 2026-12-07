@@ -93,8 +93,23 @@ function towerHitScale(state: BattleState): number {
  * Damage a hit deals to `target`: chip units (the Digger) hit crown towers
  * softly, and every hit on a crown tower lands 3x in overtime.
  */
-function hitDamage(state: BattleState, damage: number, towerDamageFactor: number, target: Entity): number {
-  return isCrownTower(target) ? damage * towerDamageFactor * towerHitScale(state) : damage;
+function hitDamage(state: BattleState, damage: number, towerDamageFactor: number, target: Entity, airDamageFactor = 1): number {
+  if (isCrownTower(target)) return damage * towerDamageFactor * towerHitScale(state);
+  // An air hunter (the Kite Flyer, sim v4) hits flyers harder.
+  return target.flying && airDamageFactor !== 1 ? damage * airDamageFactor : damage;
+}
+
+/** An air hunter (sim v4): its hits on flyers count extra, and it looks up first. */
+function huntsAir(e: Entity): boolean {
+  return (e.airDamageFactor ?? 1) > 1;
+}
+
+/** The nearest flying troop an air hunter can see, or null. */
+function flyerInSight(state: BattleState, e: Entity): Entity | null {
+  return nearest(
+    e,
+    livingEnemiesOf(state, e).filter((o) => o.flying && o.kind === "troop" && gap(e, o) <= e.sightRange),
+  );
 }
 
 /** Distance between hull edges, used for both range and sight checks. */
@@ -162,6 +177,11 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
   if (e.targetsBuildingsOnly) {
     return nearest(e, enemies.filter(isBuilding));
   }
+  // An air hunter looks up first: a flyer in its sight before anything else.
+  if (huntsAir(e)) {
+    const flyer = flyerInSight(state, e);
+    if (flyer) return flyer;
+  }
   // Head for the genuinely nearest enemy: any troop within sight plus
   // every building/tower (which troops always march toward).
   const candidates = enemies.filter(
@@ -174,6 +194,11 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
 
 function retarget(state: BattleState, e: Entity): Entity | null {
   const current = findById(state, e.targetId);
+  // An air hunter leaves a ground foe for a flyer that comes into sight.
+  if (huntsAir(e) && !e.holdAt && !(current && current.flying)) {
+    const flyer = flyerInSight(state, e);
+    if (flyer) return flyer;
+  }
   // Once engaged (the current target is within attack range), stay locked
   // onto it until it dies or leaves range — a newly deployed nearer enemy
   // can't pull an attacker off the foe it's already trading blows with.
@@ -269,11 +294,12 @@ function dealDamage(state: BattleState, e: Entity, target: Entity): void {
         slowOnHit: e.slowOnHit,
         splashDamageFactor: e.splashDamageFactor,
         towerDamageFactor: e.towerDamageFactor,
+        airDamageFactor: e.airDamageFactor ?? 1,
       });
     }
   } else {
     for (const t of targets) {
-      const dealt = hitDamage(state, damage, e.towerDamageFactor, t);
+      const dealt = hitDamage(state, damage, e.towerDamageFactor, t, e.airDamageFactor);
       t.hp -= dealt;
       creditDamage(state, e.side, e.sourceCardId, dealt);
       if (e.stunOnHit > 0) t.stunTimer = Math.max(t.stunTimer, e.stunOnHit);
@@ -283,7 +309,7 @@ function dealDamage(state: BattleState, e: Entity, target: Entity): void {
       for (const o of livingEnemiesOf(state, e)) {
         if (targets.includes(o) || !canHit(e, o)) continue;
         if (distance(o, target) <= e.splashRadius + o.radius) {
-          const splashDmg = hitDamage(state, damage * e.splashDamageFactor, e.towerDamageFactor, o);
+          const splashDmg = hitDamage(state, damage * e.splashDamageFactor, e.towerDamageFactor, o, e.airDamageFactor);
           o.hp -= splashDmg;
           creditDamage(state, e.side, e.sourceCardId, splashDmg);
           if (e.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, e.stunOnHit);
@@ -348,9 +374,12 @@ function tickPierce(state: BattleState, p: Projectile, dt: number): boolean {
     if (o.side === p.side || o.hp <= 0 || isBurrowed(o) || p.hitIds.includes(o.id)) continue;
     if (o.flying && !p.targetsAir) continue;
     if (segmentDistance(fromX, fromY, p.x, p.y, o.x, o.y) <= o.radius + PIERCE_HALF_WIDTH) {
-      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, o);
+      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, o, p.airDamageFactor);
       o.hp -= dealt;
       creditDamage(state, p.side, p.sourceCardId, dealt);
+      // A slowing beam (the Lamp Keeper, sim v4) chills everyone it crosses.
+      if (p.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, p.stunOnHit);
+      if (p.slowOnHit > 0) o.slowTimer = Math.max(o.slowTimer, p.slowOnHit);
       p.hitIds.push(o.id);
     }
   }
@@ -369,7 +398,7 @@ function tickProjectiles(state: BattleState, dt: number): void {
     const step = p.speed * dt;
     if (d <= step + target.radius * 0.5) {
       // Impact: damage the target, splash around it.
-      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, target);
+      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, target, p.airDamageFactor);
       target.hp -= dealt;
       creditDamage(state, p.side, p.sourceCardId, dealt);
       if (p.stunOnHit > 0) target.stunTimer = Math.max(target.stunTimer, p.stunOnHit);
@@ -379,7 +408,7 @@ function tickProjectiles(state: BattleState, dt: number): void {
           if (o.side === p.side || o.hp <= 0 || o === target || isBurrowed(o)) continue;
           if (o.flying && !p.targetsAir) continue;
           if (distance(o, target) <= p.splashRadius + o.radius) {
-            const splashDmg = hitDamage(state, p.damage * p.splashDamageFactor, p.towerDamageFactor, o);
+            const splashDmg = hitDamage(state, p.damage * p.splashDamageFactor, p.towerDamageFactor, o, p.airDamageFactor);
             o.hp -= splashDmg;
             creditDamage(state, p.side, p.sourceCardId, splashDmg);
             if (p.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, p.stunOnHit);

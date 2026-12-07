@@ -817,6 +817,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     gargoyles: "collar",
     "stone-golem": "chest-crystal",
     "pebble-golem": "chest-gem",
+    // Round 11: the Toymaker's clockwork beetle.
+    "wind-up-beetle": "shell-stripe",
   },
   islamic: {
     giant: ["saddle-cloth", "howdah-valance"],
@@ -828,6 +830,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     "pebble-golem": ["plinth-band", "pebble-band"],
     // Round 10: the bats' cap on top, after their collar.
     bats: ["collar", "bat-cap"],
+    // Round 11: the engineer's brass beetle.
+    "wind-up-beetle": "shell-stripe",
   },
 };
 

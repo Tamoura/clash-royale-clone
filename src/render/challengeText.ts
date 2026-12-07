@@ -51,6 +51,10 @@ const OVERRIDES: Readonly<Record<string, ChallengeWords>> = {
  * only says what is coming. [English, Arabic] by challenge id.
  */
 const SHORT_BLURB: Readonly<Record<string, readonly [string, string]>> = {
+  // Round 11: the astronomer's flash, the engineer's beetles, the falconer's falcon.
+  "trial-lamp-keeper": ["Her beam slows a whole line!", "لمعته تُبطئ صفًّا كاملًا!"],
+  "trial-toymaker": ["Clockwork beetles march out to help!", "خنافس آلية تخرج لتساعد!"],
+  "trial-kite-flyer": ["Flyers come: her kite swoops on them!", "الطائرون قادمون: صقره ينقضّ عليهم!"],
   "trial-stone-golem": ["It breaks into two Pebble Golems!", "يتحطّم إلى حصاتين!"],
   "trial-digger": ["Dig it right next to a tower!", "احفر به بجانب برج الخصم!"],
   "trial-comet": ["Drop it where troops will gather!", "أسقطه حيث تتجمّع الجنود!"],

@@ -9,11 +9,51 @@
  * outside both team hue families (see rules.ts).
  */
 import * as THREE from "three";
-import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, dressTeamFront, inHand, musket, pack, quiver, sash, skullHood, tabard, teamFront, torus, x, HEAD_TOP } from "./props";
+import { ball, beard, box, braids, cap, capelet, cone, crown, cyl, drape, dressTeamFront, inHand, musket, pack, quiver, sash, skullHood, tabard, teamFront, torus, x, HEAD_TOP } from "./props";
 import { SWARM_HEAD_SCALE } from "./rules";
 import type { Variant } from "./types";
 
 const GOLD = 0xf2c65a;
+
+/** A thin rod from a to b (rest-pose space): a kite string. */
+function rod(r: number, a: [number, number, number], b: [number, number, number]): THREE.BufferGeometry {
+  const from = new THREE.Vector3(...a);
+  const to = new THREE.Vector3(...b);
+  const dir = to.clone().sub(from);
+  const g = new THREE.CylinderGeometry(r, r, dir.length(), 5);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+  const mid = from.add(to).multiplyScalar(0.5);
+  return g.translate(mid.x, mid.y, mid.z);
+}
+
+/** A flat triangle (rest-pose space), a little deep so it shades and takes ink: one panel of a delta kite. */
+function panel(pts: [number, number][], at: [number, number, number], tilt: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape(pts.map(([px, py]) => new THREE.Vector2(px, py)));
+  // A soft bevelled edge: a kite reads as a light sail, never a hard board.
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
+  g.rotateX(tilt);
+  return g.translate(...at);
+}
+
+/**
+ * The Kite Flyer's delta kite riding beside her head, over her right shoulder: three
+ * triangle panels (sides and middle), a tail of three bows, and its string
+ * down to her shoulder. No spars: a delta kite drawn with an upright and a
+ * level spar would be a cross.
+ */
+function kiteAbove(side: number, middle: number, tail: number): ReturnType<typeof x>[] {
+  // Beside her head, a little behind: inside the card picture's frame too.
+  const at: [number, number, number] = [0.95, 2.55, -0.45];
+  const tilt = -0.35;
+  const s = 0.48;
+  return [
+    x("chest", side, () => panel([[0, s], [-s, -0.8 * s], [-0.32 * s, -0.8 * s]], at, tilt)),
+    x("chest", middle, () => panel([[0, s], [-0.32 * s, -0.8 * s], [0.32 * s, -0.8 * s]], at, tilt)),
+    x("chest", side, () => panel([[0, s], [0.32 * s, -0.8 * s], [s, -0.8 * s]], at, tilt)),
+    ...[0, 1, 2].map((i) => x("chest", i % 2 ? middle : tail, () => ball(0.07, 0.95, 2.1 - i * 0.18, -0.25 + i * 0.08, 1.3, 0.8, 0.8, 6))),
+    x("chest", 0xf2ead8, () => rod(0.012, [0.95, 2.18, -0.3], [0.45, 1.5, -0.05])),
+  ];
+}
 const STEEL = 0xb4c0d0;
 const LEATHER = 0x6b4a32;
 
@@ -426,6 +466,85 @@ Object.assign(CLASSIC, {
     strike: 0.42,
     back: ["yellow mining helmet", "shovel out past the body", "round pack on the back"],
   },
+  // ---- Round 11 (S44): the Lamp Keeper, the Toymaker and the Kite Flyer.
+  "lamp-keeper": {
+    // The LAMP KEEPER: a yellow sou'wester with its long back brim, a brown
+    // plait, a sea-green jumper and a brass lantern held out (its beam is the shot).
+    file: "rogue",
+    scale: 0.96,
+    props: ["Rogue_Cape"],
+    team: /Cape/,
+    paint: { "1,0": 0x7a5a3a, "0,1": 0x2f6b5f, "1,1": "team" },
+    extras: [
+      x("head", 0xf2c33a, () => cap(0.56, 0.42, 0, 1.96, -0.02, 0.95)),
+      x("head", 0xf2c33a, () => cyl(0.68, 0.7, 0.06, 0, 2.0, -0.02, 18)),
+      // The long back brim that keeps the rain off her neck.
+      x("head", 0xf2c33a, () => ball(0.5, 0, 1.86, -0.52, 1.25, 0.2, 0.85, 12)),
+      x("head", 0x7a5a3a, () => cyl(0.1, 0.06, 0.62, 0.3, 1.42, -0.34, 8, 0.2, 0.25)),
+      inHand(0xb8823a, () => cyl(0.2, 0.22, 0.08, 0, 0.3, 0, 12)),
+      inHand(0xffe9a8, () => cyl(0.17, 0.17, 0.32, 0, 0.5, 0, 12)),
+      inHand(0xb8823a, () => cyl(0.22, 0.2, 0.08, 0, 0.7, 0, 12)),
+      inHand(0xb8823a, () => cone(0.16, 0.16, 0, 0.82, 0, 0, 0, 10)),
+    ],
+    idle: "1H_Ranged_Aiming",
+    walk: "Walking_A",
+    attack: "Spellcast_Raise",
+    strike: 0.5,
+    back: ["yellow sou'wester with a long back brim", "brown plait", "brass lantern held out past the body"],
+  },
+  toymaker: {
+    // The TOYMAKER: a mustard flat cap, round brass spectacles, a white
+    // beard, a leather apron and a big wrench (an open jaw: two straight
+    // prongs, never a ring or a cross).
+    file: "mage",
+    scale: 0.94,
+    props: ["Mage_Cape"],
+    team: /Cape/,
+    paint: { "0,1": 0xd8b04a, "1,1": 0xd8b04a, "7,1": 0x8a6a2a, "5,0": 0xd9a441, "1,0": 0xe8e2d4, "2,1": "team" },
+    extras: [
+      // The flat cap sits down on his head (a dome to the brow) with its peak out front.
+      x("head", 0xc9a03a, () => cap(0.58, 0.45, 0, 1.9, 0, 0.9)),
+      x("head", 0xc9a03a, () => ball(0.32, 0, 2.0, 0.44, 1.15, 0.22, 0.75, 10)),
+      x("head", 0xd9a441, () => torus(0.11, 0.022, -0.17, 1.92, 0.47, 0, 12)),
+      x("head", 0xd9a441, () => torus(0.11, 0.022, 0.17, 1.92, 0.47, 0, 12)),
+      ...beard(0xe8e2d4, 0.85),
+      x("chest", 0x7a5232, () => drape({ top: 1.12, bottom: 0.42, rx: [0.34, 0.44], rz: [0.35, 0.45], arc: [-0.68, 0.68], thick: 0.05, belly: 0.03 })),
+      x("chest", 0xd9a441, () => cyl(0.04, 0.04, 0.24, 0, 1.3, -0.5, 8, Math.PI / 2)),
+      x("chest", 0xd9a441, () => ball(0.15, 0, 1.3, -0.66, 1.3, 0.85, 0.35, 10)),
+      inHand(0xaeb7c2, () => box(0.09, 0.82, 0.06, 0, 0.38, 0)),
+      inHand(0xaeb7c2, () => box(0.34, 0.1, 0.08, 0, 0.82, 0)),
+      inHand(0xaeb7c2, () => box(0.08, 0.2, 0.08, -0.13, 0.96, 0)),
+      inHand(0xaeb7c2, () => box(0.08, 0.2, 0.08, 0.13, 0.96, 0)),
+    ],
+    idle: "2H_Melee_Idle",
+    walk: "Walking_A",
+    attack: "1H_Melee_Attack_Chop",
+    strike: 0.42,
+    back: ["mustard flat cap", "brass wind-up key on his back", "big wrench out past the body", "team cape"],
+  },
+  "kite-flyer": {
+    // The KITE FLYER: a mint sun hat, two bunches, green dungarees, and her
+    // delta kite riding high above her shoulder on its string (three
+    // panels, no spars: never a cross).
+    file: "rogue",
+    scale: 0.94,
+    props: ["Rogue_Cape"],
+    team: /Cape/,
+    paint: { "1,0": 0x5a3a26, "0,1": 0x4f8a4a, "1,1": "team" },
+    extras: [
+      x("head", 0x9ad8b8, () => cap(0.55, 0.42, 0, 1.98, -0.01, 0.9)),
+      x("head", 0x9ad8b8, () => cyl(0.74, 0.76, 0.05, 0, 2.0, -0.01, 18)),
+      x("head", 0x5a3a26, () => ball(0.16, -0.5, 1.8, -0.1, 1, 1.2, 1, 8)),
+      x("head", 0x5a3a26, () => ball(0.16, 0.5, 1.8, -0.1, 1, 1.2, 1, 8)),
+      ...kiteAbove(0xb06ad8, 0xf2d24a, 0x9ad8b8),
+      inHand(0x8a5a2e, () => cyl(0.09, 0.09, 0.16, 0, 0.12, 0, 10, 0, Math.PI / 2)),
+    ],
+    idle: "Idle",
+    walk: "Walking_A",
+    attack: "Throw",
+    strike: 0.45,
+    back: ["delta kite high over her shoulder on its string", "mint sun hat", "two bunches"],
+  },
 } satisfies Record<string, Variant>);
 
 /** Crown-tower crews (not cards): a hooded archer on each princess tower, the king on the keep. */
@@ -494,6 +613,8 @@ CLASSIC.duchess = {
  */
 dressTeamFront(CLASSIC, {
   skeletons: [],
+  // The Toymaker's leather apron covers his front: his side shows on a capelet.
+  toymaker: capelet(),
   giant: sash(0.92),
   // A weapon held across the belly hides the tabard or sash: a team capelet shows on the shoulders too.
   "mini-pekka": [...capelet(), ...tabard({ back: true })],

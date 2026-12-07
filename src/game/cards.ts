@@ -41,7 +41,11 @@ export type CardId =
   | "stone-golem"
   | "pebble-golem"
   | "digger"
-  | "comet";
+  | "comet"
+  | "lamp-keeper"
+  | "toymaker"
+  | "wind-up-beetle"
+  | "kite-flyer";
 
 export type Speed = "slow" | "medium" | "fast";
 
@@ -108,6 +112,12 @@ export interface UnitStats {
   deathSpawnCount: number;
   /** Multiplier on this unit's hits against crown towers (1 = full). */
   towerDamageFactor: number;
+  /**
+   * Multiplier on this unit's hits against flying troops (absent = 1). Above
+   * 1 it is an air hunter (the Kite Flyer): it also looks for a flyer in its
+   * sight before anything else (sim v4).
+   */
+  airDamageFactor?: number;
   /** Seconds between summons (0 = not a spawner). */
   spawnInterval: number;
   /** Seconds per 1 elixir generated for the owner (0 = none). */
@@ -991,6 +1001,103 @@ export const CARDS: Record<CardId, Card> = {
     spawnUnit: null,
     landDelay: 1.8,
   },
+  // ---- Round 11 (sim v4, S44): three new roles, each one card id in both
+  // editions (the Classic name here; the Golden Age shows its own, see
+  // render/cardNames.ts). Last again, so Crazy keeps every earlier roll.
+  /**
+   * The Lamp Keeper (Classic) / the astronomer (Golden Age): her lamp's beam
+   * (his brass astrolabe's flash) runs down a line and slows every enemy it
+   * touches. A pierce shot that slows.
+   */
+  "lamp-keeper": {
+    id: "lamp-keeper",
+    name: "Lamp Keeper",
+    rarity: "rare",
+    kind: "troop",
+    cost: 4,
+    count: 1,
+    unit: unit({
+      // Round 11 lab (12,000 random-deck matches, notes/features/new-cards.md):
+      // 650 HP, 100 damage and a 1.5 s chill read 60%; this reads about 52%.
+      maxHp: 600,
+      damage: 80,
+      hitSpeed: 1.5,
+      attackRange: 6,
+      sightRange: 6,
+      speed: "medium",
+      targetsAir: true,
+      pierce: true, // the beam runs down the whole line
+      slowOnHit: 1.2, // ...and everyone in it walks and swings at half speed
+      radius: 0.45,
+    }),
+  },
+  /**
+   * The Toymaker (Classic) / the engineer (Golden Age): a workshop hand who
+   * winds up a little clockwork beetle every four seconds; the beetles march
+   * and nip like a small troop.
+   */
+  toymaker: {
+    id: "toymaker",
+    name: "Toymaker",
+    rarity: "epic",
+    kind: "troop",
+    cost: 4,
+    count: 1,
+    unit: unit({
+      // Round 11 lab: 800 HP and a beetle every 5 s read 45%.
+      maxHp: 900,
+      damage: 100,
+      hitSpeed: 1.3,
+      attackRange: MELEE,
+      speed: "medium",
+      spawnUnitId: "wind-up-beetle",
+      spawnInterval: 4,
+      radius: 0.5,
+    }),
+  },
+  /** Token: the Toymaker's clockwork beetle. Never in a deck. */
+  "wind-up-beetle": {
+    id: "wind-up-beetle",
+    name: "Wind-up Beetle",
+    rarity: "epic",
+    kind: "troop",
+    cost: 0,
+    count: 1,
+    token: true,
+    unit: unit({
+      maxHp: 300,
+      damage: 70,
+      hitSpeed: 1.0,
+      attackRange: MELEE,
+      speed: "fast",
+      radius: 0.35,
+    }),
+  },
+  /**
+   * The Kite Flyer (Classic) / the falconer (Golden Age): her kite (his
+   * falcon) swoops on flyers first and hits them three times as hard; on the
+   * ground it is a light shot.
+   */
+  "kite-flyer": {
+    id: "kite-flyer",
+    name: "Kite Flyer",
+    rarity: "common",
+    kind: "troop",
+    cost: 3,
+    count: 1,
+    unit: unit({
+      // Round 11 lab: 420 HP and 70 damage a 1.1 s read 40%.
+      maxHp: 520,
+      damage: 85,
+      hitSpeed: 1.0,
+      attackRange: 5.5,
+      sightRange: 6,
+      speed: "medium",
+      targetsAir: true,
+      airDamageFactor: 3, // 255 a hit on a flyer
+      radius: 0.4,
+    }),
+  },
 };
 
 /** Deck order doubles as the starting draw: the first 4 are the opening hand. */
@@ -1027,6 +1134,9 @@ export const DECK: CardId[] = [
   "royal-giant",
   "stone-golem",
   "digger",
+  "lamp-keeper",
+  "toymaker",
+  "kite-flyer",
   "arrows",
   "zap",
   "rage",

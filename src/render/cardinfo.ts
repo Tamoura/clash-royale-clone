@@ -104,6 +104,13 @@ export function cardStatLines(id: CardId): string[] {
   // Plain words for area damage (S26): the target and everyone around it.
   if (u.splashRadius > 0) traits.push(tr("hits a whole group", "يضرب مجموعة كاملة"));
   if (u.pierce) traits.push(tr("pierces", "يخترق"));
+  // Round 11: a slowing hit (the Lamp Keeper's beam, the Ice Wizard's chill)
+  // and an air hunter's extra-hard hit on flyers, in plain words.
+  if (u.slowOnHit > 0) traits.push(tr("slows", "يُبطئ"));
+  if ((u.airDamageFactor ?? 1) > 1) {
+    const k = u.airDamageFactor ?? 1;
+    traits.push(tr(`${k}x damage to flyers`, `ضرر ×${ar(k)} على الطائرين`));
+  }
   if (u.recoil > 0) traits.push(tr("recoil kick", "ارتداد"));
   if (u.chargeDistance > 0) traits.push(tr("charges (2x)", `شحنة (×${ar(2)})`));
   if (u.jumpsRiver) traits.push(tr("jumps the river", "يقفز النهر"));

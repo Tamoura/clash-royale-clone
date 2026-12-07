@@ -14,7 +14,7 @@ import {
   trialFor,
   type Challenge,
 } from "./challenges";
-import { isDeckable, type CardId } from "./cards";
+import { getCard, isDeckable, type CardId } from "./cards";
 import { formatTime } from "../ui/i18n";
 import { SOLVER_PROFILE } from "../match/difficulty";
 import { tick } from "./sim";
@@ -104,7 +104,8 @@ describe("challenge definitions", () => {
 });
 
 describe("card trials", () => {
-  const NEW_CARDS: CardId[] = ["stone-golem", "digger", "comet"];
+  // Round 11's trials lead the list (newest first), then card wave 3's.
+  const NEW_CARDS: CardId[] = ["lamp-keeper", "toymaker", "kite-flyer", "stone-golem", "digger", "comet"];
 
   it("one gentle trial per new card, its deck built around that card", () => {
     expect(TRIAL_CHALLENGES.map((c) => c.trial)).toEqual(NEW_CARDS);
@@ -127,6 +128,11 @@ describe("card trials", () => {
     expect(trialFor("digger")!.nameAr).toContain("حفّار الرمال");
     expect(trialFor("comet")!.nameAr).toContain("الشهاب");
     expect(trialFor("digger")!.blurb).toMatch(/next to an enemy tower/);
+    // Round 11: the Golden Age's science and craft names.
+    expect(trialFor("lamp-keeper")!.nameAr).toContain("الفلكي");
+    expect(trialFor("toymaker")!.nameAr).toContain("المهندسة");
+    expect(trialFor("kite-flyer")!.nameAr).toContain("الصقّار");
+    expect(trialFor("kite-flyer")!.waves.every((w) => getCard(w.cardId).kind === "troop")).toBe(true);
   });
 });
 

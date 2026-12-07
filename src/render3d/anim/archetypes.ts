@@ -83,6 +83,14 @@ export const ARCHETYPES: Readonly<Record<CardId, Archetype>> = {
   // a 1.2 s hit speed gives a short windup and a snap through the blow.
   digger: A("chop", "medium"),
   comet: A("cast", "light"),
+  // Round 11. The Lamp Keeper (the astronomer) raises her lamp (his
+  // astrolabe) in both hands; the Toymaker swings a big wrench (the
+  // engineer a mallet); the beetles nip; the Kite Flyer (the falconer)
+  // flicks her kite (casts his falcon) like a light shot.
+  "lamp-keeper": A("cast", "light"),
+  toymaker: A("chop", "medium"),
+  "wind-up-beetle": A("chop", "light"),
+  "kite-flyer": A("shoot", "light"),
 };
 
 /**

@@ -44,14 +44,17 @@ export const ARENAS: ArenaDef[] = [
     name: "Pebble Lighthouse",
     ar: "واحة النخيل",
     trophies: 100,
-    unlocks: ["skeletons", "zap", "cannon"],
+    // Round 11: the Lamp Keeper at the lighthouse (the astronomer under the oasis sky).
+    unlocks: ["skeletons", "zap", "cannon", "lamp-keeper"],
   },
   {
     id: "bone-pit",
     name: "Windmill Gate",
     ar: "وادي الرمال",
     trophies: 200,
-    unlocks: ["tombstone", "valkyrie", "bats", "stone-golem"],
+    // Round 11: the Kite Flyer where the windmills turn (the falconer in the
+    // desert valley), with the Bats she answers.
+    unlocks: ["tombstone", "valkyrie", "bats", "stone-golem", "kite-flyer"],
   },
   {
     id: "barbarian-bowl",
@@ -79,7 +82,8 @@ export const ARENAS: ArenaDef[] = [
     name: "Glass Kilns",
     ar: "دار الصنّاع",
     trophies: 1300,
-    unlocks: ["balloon", "royal-giant", "firecracker", "heal"],
+    // Round 11: the Toymaker among the kilns (the engineer in the house of craftsmen).
+    unlocks: ["balloon", "royal-giant", "firecracker", "heal", "toymaker"],
   },
   {
     id: "royal-arena",

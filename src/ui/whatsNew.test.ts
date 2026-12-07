@@ -453,6 +453,31 @@ describe("What's new", () => {
     }
   });
 
+  it("round 11's three new cards: their pictures and names, in both editions (also with friend games off)", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
+      const item = r11.items.find((i) => i.pic === "newcards")!;
+      expect(item.online).toBeUndefined();
+      expect(item.edition).toBeUndefined();
+      expect(wn.newsItemsFor(r11, golden, false)).toContain(item);
+      expect([...wn.ROUND_11_CARDS]).toEqual(["lamp-keeper", "toymaker", "kite-flyer"]);
+      visit();
+      const s = sheet()!;
+      expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("newcards");
+      const text = textOf(s);
+      if (golden) {
+        for (const w of ["ثلاث بطاقات جديدة", "الفلكي والمهندسة والصقّار."]) expect(text).toContain(w);
+        expect(text).not.toMatch(/[A-Za-z]/);
+      } else {
+        for (const w of ["Three new cards", "Lamp Keeper, Toymaker and Kite Flyer."]) expect(text).toContain(w);
+      }
+      for (const line of item.line!) expect(longestSentence(line)).toBeLessThanOrEqual(WORDS_PER_LINE);
+      (s.querySelector(".wn-done") as FakeElement).click();
+    }
+  });
+
   it("round 10's bow lady card picture stays inside its small tile's picture box", async () => {
     // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
     const { readFileSync } = await import("node:fs");

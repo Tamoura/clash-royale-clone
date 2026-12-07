@@ -122,6 +122,21 @@ export function panFor(x: number, localSide: Side): number {
   return Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, v)) || 0;
 }
 
+/** Round 11's attack sounds: the Lamp Keeper's beam, the Kite Flyer's swoop. */
+export type AttackCue = "beam" | "swoop";
+
+/**
+ * A new card's own attack sound (null: the usual shot or swing): the Lamp
+ * Keeper's beam hums (the astronomer's flash rings like brass), the Kite
+ * Flyer's kite swoops (the falconer's falcon cries as it dives).
+ */
+export function attackCue(ev: BattleEvent): AttackCue | null {
+  if (ev.type !== "attack" || ev.kind !== "troop") return null;
+  if (ev.cardId === "lamp-keeper") return "beam";
+  if (ev.cardId === "kite-flyer") return "swoop";
+  return null;
+}
+
 /** The card-wave-3 cues a battle event plays (null: none of these). */
 export type WaveCue = "dig" | "pop" | "whoosh" | "boom" | "crumble" | "crumble-small" | "grind";
 
@@ -212,7 +227,8 @@ export function deathCue(ev: Extract<BattleEvent, { type: "death" }>): FallCue {
       if (ev.cardId === "balloon") return "bomb";
       if (ev.cardId === "stone-golem") return "crumble";
       if (ev.cardId === "pebble-golem") return "crumble-small";
-      return ev.cardId === "skeletons" ? "troop-small" : "troop";
+      // The Toymaker's beetle is small too: it falls with the small squeak.
+      return ev.cardId === "skeletons" || ev.cardId === "wind-up-beetle" ? "troop-small" : "troop";
   }
 }
 
@@ -1239,6 +1255,35 @@ export class SoundEngine {
         this.tone(300, 0.14, { type: "square", slideTo: 200, vol: 0.14 * vol });
         this.noise(0.18, { vol: 0.1 * vol, filterFreq: 2400, delay: 0.05 });
         break;
+      // Round 11.
+      case "lamp-keeper":
+        if (this.edition === "arabic") {
+          // The astronomer: two soft brass rings as the astrolabe turns.
+          this.tone(988, 0.4, { type: "sine", vol: 0.07 * vol, attack: 0.005 });
+          this.tone(1319, 0.35, { type: "sine", vol: 0.05 * vol, delay: 0.09, attack: 0.005 });
+        } else {
+          // The Lamp Keeper: a low foghorn hoot from the lighthouse, and the lamp's click.
+          this.tone(196, 0.45, { type: "triangle", slideTo: 185, vol: 0.14 * vol, attack: 0.05 });
+          this.noise(0.03, { vol: 0.08 * vol, type: "bandpass", filterFreq: 3000, q: 3, delay: 0.02 });
+        }
+        break;
+      case "toymaker": // the wind-up key's ratchet: four quick clicks, then a little "boing"
+        for (let i = 0; i < 4; i++) {
+          this.noise(0.025, { vol: 0.1 * vol, type: "bandpass", filterFreq: 2600 + i * 200, q: 4, delay: i * 0.06 });
+        }
+        this.tone(420, 0.22, { type: "sine", slideTo: 700, vol: 0.08 * vol, delay: 0.26 });
+        break;
+      case "kite-flyer":
+        if (this.edition === "arabic") {
+          // The falconer's falcon: a high, short cry, twice.
+          this.tone(2100, 0.12, { type: "sine", slideTo: 1500, vol: 0.07 * vol });
+          this.tone(2200, 0.14, { type: "sine", slideTo: 1450, vol: 0.06 * vol, delay: 0.16 });
+        } else {
+          // The kite catching the wind: a rising whistle and a flutter.
+          this.tone(900, 0.32, { type: "sine", slideTo: 1600, vol: 0.07 * vol });
+          this.noise(0.25, { vol: 0.05 * vol, type: "bandpass", filterFreq: 1200, sweepTo: 2400, q: 1.2 });
+        }
+        break;
       default:
         break;
     }
@@ -1265,6 +1310,21 @@ export class SoundEngine {
     if (this.throttled("ranged", 90)) return;
     this.tone(950, 0.09, { type: "square", slideTo: 300, vol: 0.07 });
     this.noise(0.05, { vol: 0.08, filterFreq: 4000 });
+  }
+
+  /** The Lamp Keeper's beam (the astronomer's flash): a short bright hum, softer than a shot. */
+  private beam(): void {
+    if (this.throttled("beam", 120)) return;
+    this.tone(this.edition === "arabic" ? 1175 : 880, 0.18, { type: "sine", slideTo: this.edition === "arabic" ? 1568 : 990, vol: 0.06, attack: 0.01 });
+    this.noise(0.12, { vol: 0.03, type: "highpass", filterFreq: 5000 });
+  }
+
+  /** The Kite Flyer's kite swooping (the falconer's falcon diving): a quick falling whoosh. */
+  private swoop(): void {
+    if (this.throttled("swoop", 120)) return;
+    this.noise(0.18, { vol: 0.09, type: "bandpass", filterFreq: 2600, sweepTo: 700, q: 1.3 });
+    if (this.edition === "arabic") this.tone(2000, 0.1, { type: "sine", slideTo: 1500, vol: 0.04, delay: 0.04 });
+    else this.tone(700, 0.12, { type: "triangle", slideTo: 420, vol: 0.03, delay: 0.03 }); // the sail's flutter
   }
 
   private towerShot(): void {
@@ -2057,11 +2117,15 @@ export class SoundEngine {
       case "spell":
         this.cast(castCue(ev.cardId, this.landingOf(ev)));
         break;
-      case "attack":
-        if (ev.kind !== "troop") this.towerShot();
+      case "attack": {
+        const own = attackCue(ev);
+        if (own === "beam") this.beam();
+        else if (own === "swoop") this.swoop();
+        else if (ev.kind !== "troop") this.towerShot();
         else if (ev.ranged) this.ranged();
         else this.melee();
         break;
+      }
       case "death":
         this.fall(deathCue(ev), ev.side === mySide);
         break;

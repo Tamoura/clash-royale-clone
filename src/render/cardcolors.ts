@@ -49,4 +49,9 @@ export const CARD_COLOR: Record<CardId, string> = {
   "pebble-golem": "#8c927c",
   digger: "#9a6b34",
   comet: "#e0582a",
+  // Round 11: the lamp's sea teal, the workshop's raspberry, brass, and the kite's sky.
+  "lamp-keeper": "#1f7f86",
+  toymaker: "#c2416b",
+  "wind-up-beetle": "#b08a3c",
+  "kite-flyer": "#5b5fc7",
 };
