@@ -313,8 +313,12 @@
 .wn-pic--names { gap: 3px; }
 .wn-pic--names canvas { width: 28px; height: 28px; border-radius: 6px; }
 /* Round 11: the three new cards' pictures, side by side like the renamed ones. */
-.wn-pic--newcards { gap: 3px; }
-.wn-pic--newcards canvas { width: 28px; height: 28px; border-radius: 6px; }
+/* Round 11's three new cards: they fit their 64 px box, a little over each
+   other (round 11 review: side by side, 28 px each, they ran past the row's
+   edge). 3 x 24 - 2 x 5 = 62. */
+.wn-pic--newcards { gap: 0; }
+.wn-pic--newcards canvas { width: 24px; height: 24px; flex: none; border-radius: 6px; box-shadow: 0 0 0 1.5px #1a1030; }
+.wn-pic--newcards canvas + canvas { margin-inline-start: -5px; }
 /* Round 10: the bow lady's own card picture, filling its small tile's
    picture box (as the camp card fills its row's). */
 .wn-pic--bowlook { overflow: hidden; }
@@ -411,3 +415,39 @@
 /* Round 9 (S38): the first Gatekeeper's portrait, with the trail's flag on its corner. */
 .wn-pic--adventure .wn-big.wn-portrait { width: 46px; height: 46px; }
 .wn-portrait svg { display: block; width: 100%; height: 100%; }
+
+/* Round 11 review: more below. While the sheet can still scroll (a small
+   phone at the biggest text), a soft fade over the pinned Got it and a small
+   arrow say there is more; both go once the last row shows. */
+.wn-more-hint { display: none; }
+.wn-sheet.is-more .wn-foot::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 32px;
+  background: linear-gradient(to bottom, transparent, var(--surface-1, #14203a));
+  pointer-events: none;
+}
+.wn-sheet.is-more .wn-more-hint {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: calc(100% + 2px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--cr-gold-border, #e8b84b);
+  color: #1a1030;
+  pointer-events: none;
+  z-index: 1;
+}
+.wn-more-hint svg { width: 18px; height: 12px; display: block; }
+
+/* Round 11 review: on a small tile a badge sits small in its corner and the
+   picture moves up and away from it, so the hourglass, the fort and the
+   rest show (the badge at 22 px hid most of a 32 px picture). */
+.wn-item--small .wn-pic--badged .wn-big { width: 30px; height: 30px; margin-inline-end: 9px; margin-block-end: 9px; }
+.wn-item--small .wn-pic--badged .wn-lockbadge { width: 17px; height: 17px; padding: 1px; inset-block-end: 2px; inset-inline-end: 2px; }

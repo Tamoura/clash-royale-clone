@@ -224,9 +224,10 @@ export const GATEKEEPERS: readonly Gatekeeper[] = [
   {
     id: "gk5",
     chapter: 4,
-    // Classic: Juniper, a ranger of the snowy Sledge Hill (part 5's gate). Golden Age: Rami, a falconer.
+    // Classic: Juniper, a ranger of the snowy Sledge Hill (part 5's gate). Golden Age: Rami, keeper
+    // of falcons (round 11: «الصقّار» is the Kite Flyer card's own name, which beats his falcon flocks).
     name: ["Juniper", "رامي"],
-    title: ["the Ranger", "الصقّار"],
+    title: ["the Ranger", "راعي الصقور"],
     role: ["Gatekeeper", "حارس البوابة"],
     line: ["My birds see everything from above!", "صقوري ترى كل شيء من فوق!"],
     look: { slot: "trim", id: "jade" },

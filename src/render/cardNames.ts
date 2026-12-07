@@ -66,7 +66,7 @@ const ISLAMIC_NAME: Record<CardId, string> = {
   // real person (S44). The astronomer's brass astrolabe flashes in the sun;
   // the engineer winds up clockwork beetles; the falconer's falcon hunts
   // flyers. Each is the same card as the Classic role beside it.
-  "lamp-keeper": "الفلكي",
+  "lamp-keeper": "عالم الفلك",
   toymaker: "المهندسة",
   "wind-up-beetle": "خنفساء آلية",
   "kite-flyer": "الصقّار",

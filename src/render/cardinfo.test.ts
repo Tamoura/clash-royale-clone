@@ -114,3 +114,17 @@ describe("cardStatsAtLevel", () => {
     for (const id of DECK) expect(() => cardStatsAtLevel(id, 1)).not.toThrow();
   });
 });
+
+describe("a machine she builds is made, never summoned (round 11 review)", () => {
+  it("the Toymaker / engineer winds up her beetles: «تصنع», the verb agreeing with المهندسة", () => {
+    const line = cardStatLines("toymaker").join(" ");
+    expect(line).toMatch(/winds up Wind-up Beetles|تصنع خنفساء آلية/);
+    expect(line).not.toMatch(/summons|يستدعي/);
+  });
+
+  it("the War Drummer (قارعة الطبول, a woman) still calls her own: the verb agrees with her", () => {
+    const line = cardStatLines("witch").join(" ");
+    expect(line).toMatch(/summons|تستدعي/);
+    expect(line).not.toMatch(/يستدعي/);
+  });
+});

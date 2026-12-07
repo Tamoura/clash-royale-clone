@@ -494,7 +494,7 @@ describe("What's new", () => {
       expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("newcards");
       const text = textOf(s);
       if (golden) {
-        for (const w of ["ثلاث بطاقات جديدة", "الفلكي والمهندسة والصقّار."]) expect(text).toContain(w);
+        for (const w of ["ثلاث بطاقات جديدة", "عالم الفلك والمهندسة والصقّار."]) expect(text).toContain(w);
         expect(text).not.toMatch(/[A-Za-z]/);
       } else {
         for (const w of ["Three new cards", "Lamp Keeper, Toymaker and Kite Flyer."]) expect(text).toContain(w);
@@ -522,6 +522,63 @@ describe("What's new", () => {
       expect(textOf(s)).toContain(item.title[golden ? 1 : 0]);
       (s.querySelector(".wn-done") as FakeElement).click();
     }
+  });
+
+  it("round 11 review: the three new cards' pictures fit their 64 px box, a little over each other", async () => {
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const css = (readFileSync(new URL("./styles/whatsnew.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    const box = Number(/\.wn-pic \{[^}]*width: (\d+)px/.exec(css)![1]);
+    const size = Number(/\.wn-pic--newcards canvas \{[^}]*width: (\d+)px/.exec(css)![1]);
+    const overlap = -Number(/\.wn-pic--newcards canvas \+ canvas \{[^}]*margin-inline-start: (-?\d+)px/.exec(css)![1]);
+    const gap = Number(/\.wn-pic--newcards \{[^}]*gap: (\d+)/.exec(css)?.[1] ?? "0");
+    expect(3 * size - 2 * overlap + 2 * gap).toBeLessThanOrEqual(box);
+    // Big enough to tell apart.
+    expect(size).toBeGreaterThanOrEqual(22);
+  });
+
+  it("round 11 review: a head start's tile is the white rabbit alone; a badge sits small in its corner on a small tile", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      visit();
+      const s = sheet()!;
+      const head = s.querySelector('.wn-item[data-pic="headstart"] .wn-pic')!;
+      expect(head.innerHTML, ed).not.toContain("wn-lockbadge");
+      expect(head.classList.contains("wn-pic--badged")).toBe(false);
+      expect(head.innerHTML).toContain("#f6f1e6"); // the white rabbit
+      for (const pic of ["finale", "fort"]) {
+        const box = s.querySelector(`.wn-item[data-pic="${pic}"] .wn-pic`)!;
+        expect(box.innerHTML, pic).toContain("wn-lockbadge");
+        expect(box.classList.contains("wn-pic--badged"), pic).toBe(true);
+      }
+      (s.querySelector(".wn-done") as FakeElement).click();
+    }
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const css = (readFileSync(new URL("./styles/whatsnew.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    const badge = Number(/\.wn-item--small \.wn-pic--badged \.wn-lockbadge \{[^}]*width: (\d+)px/.exec(css)![1]);
+    const big = Number(/\.wn-item--small \.wn-pic--badged \.wn-big \{[^}]*width: (\d+)px/.exec(css)![1]);
+    // On a 44 px tile: the picture in one corner, the badge in the other, overlapping by a few pixels at most.
+    expect(badge + big).toBeLessThanOrEqual(44 + 6);
+  });
+
+  it("round 11 review: while the sheet can still scroll, a fade and a small arrow over Got it say there is more", async () => {
+    const { wn, visit } = await boot({ ...PLAYED, "cr-clone-news-seen": "2026-12-round-10" });
+    visit();
+    const s = sheet()!;
+    const hint = s.querySelector(".wn-foot .wn-more-hint")!;
+    expect(hint).not.toBeNull();
+    expect(hint.getAttribute("aria-hidden")).toBe("true");
+    expect(wn.hasMoreBelow({ scrollHeight: 900, scrollTop: 0, clientHeight: 640 })).toBe(true);
+    expect(wn.hasMoreBelow({ scrollHeight: 900, scrollTop: 258, clientHeight: 640 })).toBe(false);
+    expect(wn.hasMoreBelow({ scrollHeight: 600, scrollTop: 0, clientHeight: 600 })).toBe(false);
+    // @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+    const { readFileSync } = await import("node:fs");
+    const css = (readFileSync(new URL("./styles/whatsnew.css", import.meta.url), "utf8") as string).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.wn-more-hint \{ display: none; \}/);
+    expect(css).toMatch(/\.wn-sheet\.is-more \.wn-more-hint \{[^}]*display: grid/);
+    expect(css).toMatch(/\.wn-sheet\.is-more \.wn-foot::before \{[^}]*linear-gradient/);
+    (s.querySelector(".wn-done") as FakeElement).click();
   });
 
   it("round 10's bow lady card picture stays inside its small tile's picture box", async () => {

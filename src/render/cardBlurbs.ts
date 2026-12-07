@@ -282,7 +282,7 @@ export const CARD_BLURBS: Partial<Record<CardId, CardBlurb>> = {
   // a falconer's falcon). Science and craft, never sorcery.
   "lamp-keeper": {
     en: "Her lamp shines down a line and slows every enemy it touches!",
-    ar: "الفلكي يوجّه لمعة إسطرلابه النحاسي فتُبطئ كل عدوّ في طريقها!",
+    ar: "عالم الفلك يوجّه لمعة إسطرلابه النحاسي فتُبطئ كل عدوّ في طريقها!",
     good: ["hog-rider", "balloon"],
     watch: ["fireball", "mini-pekka"],
   },

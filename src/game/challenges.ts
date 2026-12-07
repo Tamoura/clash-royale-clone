@@ -309,9 +309,9 @@ export const TRIAL_CHALLENGES: Challenge[] = [
     id: "trial-lamp-keeper",
     trial: "lamp-keeper",
     name: "Try the Lamp Keeper!",
-    nameAr: "جرّب الفلكي!",
+    nameAr: "جرّب عالم الفلك!",
     blurb: "Your deck has the Lamp Keeper. Her beam slows a whole line of enemies! Keep all 3 towers standing for 0:45!",
-    blurbAr: "تشكيلتك فيها الفلكي. لمعة إسطرلابه تُبطئ صفًّا كاملًا من الأعداء! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٥!",
+    blurbAr: "تشكيلتك فيها عالم الفلك. لمعة إسطرلابه تُبطئ صفًّا كاملًا من الأعداء! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٥!",
     deck: ["lamp-keeper", "knight", "archers", "musketeer", "fireball", "zap", "mini-pekka", "skeletons"],
     surviveFor: 45,
     // Troops walking one behind another down a lane: one beam slows them all.

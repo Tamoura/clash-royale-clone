@@ -3,6 +3,7 @@ import { getCard, SPEED_TILES_PER_SEC, type CardId, type Rarity, type Speed } fr
 import { ARABIC } from "../render3d/theme";
 import { formatNum } from "../ui/i18n";
 import { cardDisplayName } from "./cardNames";
+import { agreeWith } from "./cardGender";
 
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1);
 
@@ -36,6 +37,9 @@ export function rarityWord(rarity: Rarity, arabic = ARABIC): string {
 const rarityLabel = (rarity: Rarity): string => rarityWord(rarity);
 
 /** English plural of a card name ("Skeletons" stays, "Pebble Golem" gains an s). */
+/** Little machines a card builds and winds up (round 11): "winds up" / «تصنع», never "summons". */
+const MADE_NOT_SUMMONED: ReadonlySet<CardId> = new Set<CardId>(["wind-up-beetle"]);
+
 function plural(name: string): string {
   return name.endsWith("s") ? name : `${name}s`;
 }
@@ -122,12 +126,13 @@ export function cardStatLines(id: CardId): string[] {
   if (traits.length) lines.push(traits.join(" · "));
   const powers: string[] = [];
   if (u.spawnUnitId) {
-    powers.push(
-      tr(
-        `summons ${plural(cardDisplayName(u.spawnUnitId))}`,
-        `يستدعي ${cardDisplayName(u.spawnUnitId)}`,
-      ),
-    );
+    // Round 11 review: a machine she builds is made, never summoned (the
+    // engineer is science and craft), and the verb agrees with the card's
+    // Golden name (المهندسة is a woman: «تصنع»; قارعة الطبول: «تستدعي»).
+    const made = MADE_NOT_SUMMONED.has(u.spawnUnitId);
+    const name = cardDisplayName(u.spawnUnitId);
+    const verb = agreeWith(id, made ? ["يصنع", "تصنع", "يصنعون", "تصنع"] : ["يستدعي", "تستدعي", "يستدعون", "تستدعي"]) ?? (made ? "يصنع" : "يستدعي");
+    powers.push(tr(made ? `winds up ${plural(name)}` : `summons ${plural(name)}`, `${verb} ${name}`));
   }
   if (u.deathDamage > 0) powers.push(tr("bursts when it falls", "انفجار عند السقوط"));
   if (u.deathSpawnId && u.deathSpawnCount > 0) {

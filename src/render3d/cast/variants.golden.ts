@@ -545,7 +545,7 @@ export const GOLDEN: Record<string, Variant> = {
 
   // ------------------------------------------------ round 11 (S44): science and craft
   "lamp-keeper": {
-    // The ASTRONOMER (الفلكي): a cream turban on a team middle roll, a white
+    // The ASTRONOMER (عالم الفلك): a cream turban on a team middle roll, a white
     // beard, a deep indigo robe with a gold hem, and a brass astrolabe held
     // up to the sun (its flash is the shot): a disc, its rim, one pointer
     // on the slant and a hanging ring. Plain brass: no dot, no star.

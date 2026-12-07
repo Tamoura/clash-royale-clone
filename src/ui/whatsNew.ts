@@ -330,7 +330,7 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         // astronomer, the engineer and the falconer in the Golden Age.
         pic: "newcards",
         title: ["Three new cards", "ثلاث بطاقات جديدة"],
-        line: ["Lamp Keeper, Toymaker and Kite Flyer.", "الفلكي والمهندسة والصقّار."],
+        line: ["Lamp Keeper, Toymaker and Kite Flyer.", "عالم الفلك والمهندسة والصقّار."],
       },
       {
         // Team up (S44): two friends' crests and a handshake, as Play a friend shows it.
@@ -345,7 +345,7 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
       // A head start is given in Play a friend: only while friend games are on.
       { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"], online: true },
-      { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائريه أولًا"] },
+      { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائراته أولًا"] },
       // The content track (S44): new attack puzzles, and forts to break in
       // puzzles and on the Adventure Trail. A small tile.
       { pic: "fort", title: ["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"] },
@@ -735,8 +735,10 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     // The Big Finish's party picture (an hourglass) with the Sparks drop.
     box.innerHTML = `<i class="wn-big">${icon("hourglass")}</i><i class="wn-lockbadge">${icon("elixir")}</i>`;
   } else if (pic === "headstart") {
-    // The head start's running rabbit, as its mark by the Sparks bar shows it.
-    box.innerHTML = `<i class="wn-big">${icon("rabbit")}</i><i class="wn-lockbadge">${icon("elixir")}</i>`;
+    // The head start's white running rabbit on its own, as the lobby's
+    // choice, the battle's pill and Family turns show it (round 11 review:
+    // a Sparks badge covered all but its ears).
+    box.innerHTML = `<i class="wn-big">${icon("rabbit")}</i>`;
   } else if (pic === "themebots") {
     // A wing, for the Sky Bot's flyers.
     box.innerHTML = `<i class="wn-big">${icon("wing")}</i>`;
@@ -751,6 +753,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     const ic: IconName = pic === "party" ? "bunting" : "tower";
     box.innerHTML = `<i class="wn-big">${icon(ic)}</i>`;
   }
+  // A picture with a badge: the badge sits small in its corner, so the
+  // picture behind it shows (round 11 review: on a small tile it hid most of it).
+  if (box.innerHTML.includes("wn-lockbadge")) box.classList.add("wn-pic--badged");
   return box;
 }
 
@@ -976,9 +981,49 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   const done = button({ variant: welcome || wearsCrest ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
   done.classList.add("wn-done");
   foot.appendChild(done);
+  // Round 11 review: while the sheet can still scroll (a small phone at the
+  // biggest text), a soft fade and a small arrow over Got it say there is more.
+  const hint = document.createElement("span");
+  hint.className = "wn-more-hint";
+  hint.setAttribute("aria-hidden", "true");
+  hint.innerHTML = MORE_ARROW_SVG;
+  foot.prepend(hint);
   sheet.appendChild(foot);
+  watchMoreBelow(sheet);
   queueMicrotask(() => sheet.querySelector<HTMLButtonElement>(".wn-warm, .wn-done")?.focus({ preventScroll: true }));
   return { root, dispose: () => void takeDown() };
+}
+
+/** A small down arrow (a plain chevron), drawn, never a glyph. */
+const MORE_ARROW_SVG = '<svg viewBox="0 0 24 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8 8-8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/** Is there more of `el` below what shows (more than a few pixels)? */
+export function hasMoreBelow(el: { scrollHeight: number; scrollTop: number; clientHeight: number }): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight > 8;
+}
+
+/**
+ * Keep the sheet's "more below" mark (class is-more) in step with its
+ * scroll: after it is laid out, as it scrolls, and as it changes size (the
+ * new cards' pictures land a moment later). Nothing runs once it is gone.
+ */
+function watchMoreBelow(sheet: HTMLElement): void {
+  const check = (): void => {
+    if (!sheet.isConnected) return;
+    sheet.classList.toggle("is-more", hasMoreBelow(sheet));
+  };
+  sheet.addEventListener("scroll", check, { passive: true });
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(check);
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(() => {
+      if (!sheet.isConnected) {
+        ro.disconnect();
+        return;
+      }
+      check();
+    });
+    ro.observe(sheet);
+  }
 }
 
 function subhead(text: string, said?: Element[]): HTMLElement {

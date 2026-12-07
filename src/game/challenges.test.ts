@@ -16,6 +16,7 @@ import {
 } from "./challenges";
 import { getCard, isDeckable, type CardId } from "./cards";
 import { formatTime } from "../ui/i18n";
+import { cardNameIn } from "../render/cardNames";
 import { SOLVER_PROFILE } from "../match/difficulty";
 import { tick } from "./sim";
 
@@ -129,7 +130,9 @@ describe("card trials", () => {
     expect(trialFor("comet")!.nameAr).toContain("الشهاب");
     expect(trialFor("digger")!.blurb).toMatch(/next to an enemy tower/);
     // Round 11: the Golden Age's science and craft names.
-    expect(trialFor("lamp-keeper")!.nameAr).toContain("الفلكي");
+    expect(trialFor("lamp-keeper")!.nameAr).toBe("جرّب عالم الفلك!");
+    // Round 11 review: «الفلكي» alone can read as a horoscope reader; «عالم الفلك» is only ever the scientist.
+    expect(cardNameIn("lamp-keeper", true)).toBe("عالم الفلك");
     expect(trialFor("toymaker")!.nameAr).toContain("المهندسة");
     expect(trialFor("kite-flyer")!.nameAr).toContain("الصقّار");
     expect(trialFor("kite-flyer")!.waves.every((w) => getCard(w.cardId).kind === "troop")).toBe(true);

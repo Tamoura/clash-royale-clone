@@ -64,7 +64,7 @@ export const GOLDEN_GENDER: Record<CardId, ArGender> = {
   "pebble-golem": "f", // حصاة
   digger: "m", // حفّار الرمال
   comet: "m", // شِهاب
-  "lamp-keeper": "m", // الفلكي
+  "lamp-keeper": "m", // عالم الفلك (round 11 review: «الفلكي» can read as a horoscope reader)
   toymaker: "f", // المهندسة
   "wind-up-beetle": "f", // خنفساء آلية
   "kite-flyer": "m", // الصقّار
