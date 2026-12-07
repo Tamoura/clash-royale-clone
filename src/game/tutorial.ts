@@ -9,6 +9,7 @@
  * in, and draws the pointer, mask and coach bubble from the current step.
  */
 import { ARENA_HEIGHT, RIVER_Y } from "./arena";
+import { applySetup } from "./setup";
 import { effectiveCard, type BattleEvent, type BattleState, type Entity } from "./battle";
 import type { CardId } from "./cards";
 import { TUTORIAL_CHALLENGE, type Challenge } from "./challenges";
@@ -341,8 +342,13 @@ export function tutorialChallenge(from: number): Challenge {
   };
 }
 
-/** Battle tweaks the challenge format cannot express (the weakened King). */
+/**
+ * Battle tweaks a challenge holds beyond its deck and waves: its setup
+ * (src/game/setup.ts: buildings standing, a damaged tower, guards, each
+ * side's Sparks) and the weakened King. Call it right after createBattle.
+ */
 export function prepareTutorialBattle(s: BattleState, ch: Challenge = TUTORIAL_CHALLENGE): void {
+  applySetup(s, ch.setup);
   if (ch.enemyKingHp === undefined) return;
   for (const e of s.entities) {
     if (e.side === "enemy" && e.kind === "king-tower") {

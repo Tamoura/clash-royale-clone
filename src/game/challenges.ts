@@ -1,5 +1,6 @@
 import { spawnUnits, type BattleState } from "./battle";
 import type { CardId } from "./cards";
+import { holdSpot, type BattleSetup } from "./setup";
 
 /** One scripted enemy deploy inside a challenge. */
 export interface ChallengeWave {
@@ -8,6 +9,11 @@ export interface ChallengeWave {
   cardId: CardId;
   x: number;
   y: number;
+  /**
+   * The wave holds the spot it lands on instead of marching (src/game/setup.ts
+   * guards): it fights whatever comes near, then walks back to its spot.
+   */
+  hold?: boolean;
 }
 
 /** A "defend this push" puzzle: survive the scripted waves. */
@@ -27,7 +33,7 @@ export interface Challenge {
   deck: CardId[];
   /** Seconds to survive (all your towers standing) to win. */
   surviveFor: number;
-  /** Troop waves only: spawnUnits throws for buildings and spells. */
+  /** Troop waves only: spawnUnits throws for buildings and spells (buildings standing at the start go in `setup`). */
   waves: ChallengeWave[];
   /** Gold granted the first time the challenge is beaten. */
   goldReward: number;
@@ -35,6 +41,12 @@ export interface Challenge {
   stars?: 1 | 2 | 3;
   /** Scripted battles only: the opponent's King tower starts with this much HP. */
   enemyKingHp?: number;
+  /**
+   * How the battle starts (src/game/setup.ts): enemy buildings standing,
+   * a damaged side tower, guards that hold a spot, each side's own Sparks.
+   * Applied with the weakened King by prepareTutorialBattle (tutorial.ts).
+   */
+  setup?: BattleSetup;
   /**
    * A card trial: the card this battle is built around. Its fixed deck holds
    * the card, so a trial plays even while the card is still locked.
@@ -405,7 +417,8 @@ export function applyWaves(
 ): void {
   while (cursor.next < ch.waves.length && ch.waves[cursor.next].at <= state.time) {
     const w = ch.waves[cursor.next++];
-    spawnUnits(state, "enemy", w.cardId, w.x, w.y);
+    const units = spawnUnits(state, "enemy", w.cardId, w.x, w.y);
+    if (w.hold) holdSpot(units);
   }
 }
 

@@ -19,7 +19,7 @@
  * 2 x step + 1 (after). The headless runner below (stepSolo) keeps the
  * same order, so tests prove a recording plays back to the same end.
  *
- * Nothing in src/game changes: a tape only calls createBattle, deployCard,
+ * A tape only calls createBattle (and its start setup), deployCard,
  * useAbility, tick and the challenge waves, as a live battle does.
  */
 import type { Side } from "../game/arena";
@@ -29,6 +29,7 @@ import { tickBot, type BotState } from "../game/bot";
 import { crazyCards, setCardOverrides, type CardId } from "../game/cards";
 import { applyChampion, loadChampion, type ChampionDef } from "../game/customcard";
 import { applyWaves, challengeStatus, type Challenge } from "../game/challenges";
+import { applySetup, type BattleSetup } from "../game/setup";
 import { tick } from "../game/sim";
 import type { TowerTroopId } from "../game/towers";
 import { SIM_VERSION } from "../game/version";
@@ -73,6 +74,12 @@ export interface TapeSetup {
   champion?: ChampionDef;
   /** A challenge's own data (waves, clock goal), whole: the list may change later. */
   challenge?: Challenge;
+  /**
+   * How the battle started, when not as usual (src/game/setup.ts: buildings
+   * standing, a damaged tower, guards, each side's own Sparks or a head
+   * start). Rebuilt by battleFromSetup, so such a battle can be taped.
+   */
+  start?: BattleSetup;
 }
 
 /** One move: [half step, side (0 bottom, 1 top), card id or "!" for the King's ability, x, y]. */
@@ -146,9 +153,9 @@ export function tapeRng(seed: number): () => number {
   };
 }
 
-/** The battle a setup starts as (the same call every solo start makes). */
+/** The battle a setup starts as (the same call every solo start makes, then its start setup). */
 export function battleFromSetup(s: TapeSetup): BattleState {
-  return createBattle(
+  const battle = createBattle(
     s.decks[0],
     s.decks[1],
     { player: s.levels[0], enemy: s.levels[1] },
@@ -156,6 +163,8 @@ export function battleFromSetup(s: TapeSetup): BattleState {
     { player: s.towers[0], enemy: s.towers[1] },
     { player: s.abilities[0], enemy: s.abilities[1] },
   );
+  applySetup(battle, s.start);
+  return battle;
 }
 
 /** The battle state as text, events left out (they are drained each frame). */

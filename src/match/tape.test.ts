@@ -9,6 +9,7 @@ import { dailyDeck } from "../game/daily";
 import { useAbility } from "../game/abilities";
 import { seededRng } from "../game/pilot";
 import { prepareTutorialBattle } from "../game/tutorial";
+import { applySetup } from "../game/setup";
 import { SIM_VERSION } from "../game/version";
 import { SANDBOX_ELIXIR_RATE } from "../game/sim";
 import { tierProfile, type Tier } from "./difficulty";
@@ -134,6 +135,25 @@ const CASES: Case[] = [
     tier: "normal",
     seed: 21,
   },
+  {
+    // S44: a battle that starts differently (src/game/setup.ts) is taped too,
+    // its start setup on the tape.
+    name: "a battle with a start setup (a head start, a standing fort, a damaged tower, guards)",
+    kind: "adventure",
+    setup: setupOf([DEFAULT_DECK.slice(), FOE], {
+      start: {
+        player: { sparks: 7, sparksRate: 1.25 },
+        enemy: {
+          sparks: 4,
+          towerHp: { left: 1200, king: 2600 },
+          buildings: [{ cardId: "cannon", x: 4, y: 10, wears: false }],
+          guards: [{ cardId: "valkyrie", x: 14, y: 9 }],
+        },
+      },
+    }),
+    tier: "normal",
+    seed: 22,
+  },
 ];
 
 for (const ch of CHALLENGES.slice(0, 6)) {
@@ -214,6 +234,15 @@ describe("what a tape can be made of", () => {
     const weak = battleFromSetup(s);
     prepareTutorialBattle(weak, TUTORIAL_CHALLENGE);
     expect(sameStart(s, weak)).toBe(false);
+  });
+
+  it("sameStart with a start setup (S44): the setup on the tape rebuilds it; without it, it does not", () => {
+    const start = { enemy: { buildings: [{ cardId: "cannon" as CardId, x: 4, y: 10 }], towerHp: { right: 900 } } };
+    const s = setupOf([DEFAULT_DECK.slice(), FOE], { start });
+    const live = battleFromSetup(setupOf([DEFAULT_DECK.slice(), FOE]));
+    applySetup(live, start);
+    expect(sameStart(s, live)).toBe(true);
+    expect(sameStart(setupOf([DEFAULT_DECK.slice(), FOE]), live)).toBe(false);
   });
 
   it("a small amount of space: a whole 3-minute battle is a few KB", () => {

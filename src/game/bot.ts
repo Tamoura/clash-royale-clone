@@ -49,6 +49,12 @@ export interface BotProfile {
   spellIQ?: number;
   /** May finish a low tower with a spell (default true). */
   allowFinisher?: boolean;
+  /**
+   * Its theme cards (S44): a new push leads with one of these when it can
+   * (a Sky Bot with its flyers, a Builder with its buildings), before the
+   * usual win-condition. Empty (the default): the usual choice.
+   */
+  leadWith?: readonly CardId[];
 }
 
 /** Every knob resolved: what createBot fills in for a missing field. */
@@ -58,6 +64,7 @@ export const BOT_PROFILE_DEFAULTS: Readonly<Required<Omit<BotProfile, "thinkInte
   mistakeRate: 0,
   spellIQ: 1,
   allowFinisher: true,
+  leadWith: [],
 };
 
 export interface BotState extends Required<BotProfile> {
@@ -94,6 +101,7 @@ export function createBot(
     mistakeRate: profile.mistakeRate ?? BOT_PROFILE_DEFAULTS.mistakeRate,
     spellIQ: profile.spellIQ ?? BOT_PROFILE_DEFAULTS.spellIQ,
     allowFinisher: profile.allowFinisher ?? BOT_PROFILE_DEFAULTS.allowFinisher,
+    leadWith: profile.leadWith ? [...profile.leadWith] : BOT_PROFILE_DEFAULTS.leadWith,
   };
 }
 
@@ -182,10 +190,10 @@ function isEconomyBuilding(id: CardId): boolean {
   return c.kind === "building" && c.unit.elixirInterval > 0;
 }
 
-/** The bot's own tanks/win-conditions currently on the field. */
+/** The bot's own tanks/win-conditions currently on the field (a guard holding its spot is no push). */
 function botTanks(c: Ctx): Entity[] {
   return c.s.entities.filter(
-    (e) => e.side === c.side && e.kind === "troop" && e.cardId !== null && isTankCard(e.cardId),
+    (e) => e.side === c.side && e.kind === "troop" && e.cardId !== null && !e.holdAt && isTankCard(e.cardId),
   );
 }
 
@@ -504,6 +512,14 @@ function tryPush(c: Ctx): boolean {
   }
 
   const lane = BRIDGE_XS[c.bot.rng() < 0.5 ? 0 : 1];
+  // A themed bot leads with its theme cards when it can (a building goes
+  // in front of its own King, where the usual collector spot is).
+  const theme = c.bot.leadWith.length > 0 ? affordable.filter((id) => c.bot.leadWith.includes(id)) : [];
+  if (theme.length > 0) {
+    const pick = theme[Math.floor(c.bot.rng() * theme.length)];
+    if (getCard(pick).kind === "building") return place(c, pick, lane, fy(c, RIVER_Y - 4.5));
+    return place(c, pick, lane, bridgeY);
+  }
   // Otherwise lead with a win-condition; failing that, commit the most
   // expensive troop we can (a meaningful unit, never a stray skeleton).
   const wincons = affordable.filter(isWinCondition);
