@@ -962,6 +962,248 @@ function drawDigger(ctx: Ctx, anim: Anim): void {
   ctx.restore();
 }
 
+// ---- Round 11 (S44): the three new cards' flat pictures, both editions.
+// Classic: the Lamp Keeper, the Toymaker, the Kite Flyer. Golden Age: the
+// astronomer, the engineer (a full head cover) and the falconer. Plain
+// shapes only: no star, no cross, no writing, no gear teeth.
+
+/** A Golden Age woman's full head cover behind and round the face (`r` the head's radius). */
+function coverHead(ctx: Ctx, y: number, r: number, cloth: string, band: string): void {
+  outlined(ctx, cloth, () => {
+    ctx.beginPath();
+    ctx.ellipse(0, y + 0.6, r * 1.3, r * 1.45, 0, 0, Math.PI * 2);
+  });
+  circle(ctx, 0, y + 0.4, r * 0.86, SKIN); // the face, open
+  box(ctx, -r * 1.2, y - r * 1.02, r * 2.4, r * 0.5, r * 0.25, band); // her side's band
+}
+
+/** A Golden Age man's turban (cloth and a middle band). */
+function turbanHead(ctx: Ctx, y: number, r: number, cloth: string, band: string): void {
+  outlined(ctx, cloth, () => {
+    ctx.beginPath();
+    ctx.ellipse(0, y - r * 0.55, r * 1.12, r * 0.78, 0, Math.PI, 0);
+    ctx.closePath();
+  });
+  box(ctx, -r * 1.12, y - r * 0.72, r * 2.24, r * 0.4, r * 0.2, band);
+}
+
+function drawLampKeeper(ctx: Ctx, anim: Anim): void {
+  if (ARABIC) {
+    // The astronomer: an indigo robe, a white beard, a cream turban, and the
+    // brass astrolabe held up (a disc, its rim, one slanted pointer, a ring).
+    box(ctx, -5.6, -1, 11.2, 10, 3, "#3a3470");
+    box(ctx, -5.6, 7.2, 11.2, 1.6, 0.8, "#e2b23c");
+    circle(ctx, 0, -6, 5, SKIN);
+    outlined(ctx, "#f0ebe0", () => {
+      ctx.beginPath();
+      ctx.ellipse(0, -2.4, 3.6, 3, 0, 0, Math.PI);
+      ctx.closePath();
+    });
+    eyes(ctx, -6.6, 1.8, 0.7);
+    turbanHead(ctx, -6, 5, "#e8dcc0", "#3b82f6");
+    ctx.save();
+    ctx.translate(6.4, -3 - anim.swing * 3);
+    circle(ctx, 0, 0, 3.4, "#d9a441");
+    ctx.strokeStyle = "#7a6a3a";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-2.2, 1.6);
+    ctx.lineTo(2.2, -1.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -4.3, 0.9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  // The Lamp Keeper: a sea-green jumper with cream stripes, a yellow
+  // sou'wester with its long back brim, and the brass lantern held up.
+  box(ctx, -5.2, -1, 10.4, 9, 3, "#2f6b5f");
+  for (const y of [1.6, 4.4]) box(ctx, -5.2, y, 10.4, 1.1, 0.5, "#f2ead8");
+  outlined(ctx, "#3b82f6", () => {
+    ctx.beginPath();
+    ctx.moveTo(-3.6, -1.6);
+    ctx.lineTo(3.6, -1.6);
+    ctx.lineTo(0, 1.6);
+    ctx.closePath();
+  });
+  outlined(ctx, "#f2c33a", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, -6.4, 7.2, 3.2, 0, 0, Math.PI);
+    ctx.closePath();
+  });
+  circle(ctx, 0, -6, 4.8, SKIN);
+  eyes(ctx, -6.4, 1.8, 0.7);
+  outlined(ctx, "#f2c33a", () => {
+    ctx.beginPath();
+    ctx.arc(0, -8.4, 5, Math.PI, 0);
+    ctx.closePath();
+  });
+  box(ctx, -6.2, -8.8, 12.4, 1.3, 0.6, "#c99a2a");
+  ctx.save();
+  ctx.translate(6.6, -1 - anim.swing * 3);
+  box(ctx, -2.2, -3.4, 4.4, 1, 0.4, "#b8823a");
+  ctx.save();
+  ctx.shadowColor = "#ffe9a8";
+  ctx.shadowBlur = 6;
+  box(ctx, -1.8, -2.4, 3.6, 3.8, 0.8, "#ffe9a8");
+  ctx.restore();
+  box(ctx, -2.2, 1.4, 4.4, 1, 0.4, "#b8823a");
+  ctx.restore();
+}
+
+function drawToymaker(ctx: Ctx, anim: Anim): void {
+  // The wrench (the engineer's mallet) over the shoulder, swinging down on a hit.
+  ctx.save();
+  ctx.translate(5.4, 1);
+  ctx.rotate(-0.4 - anim.swing * 1.5);
+  if (ARABIC) {
+    box(ctx, -0.6, -11, 1.2, 11, 0.5, "#7a5536");
+    box(ctx, -3, -13.4, 6, 3, 1.2, "#d9a441");
+  } else {
+    box(ctx, -0.7, -10, 1.4, 10, 0.5, "#aeb7c2");
+    box(ctx, -2.8, -11.2, 5.6, 1.4, 0.5, "#aeb7c2");
+    for (const x of [-2.8, 1.6]) box(ctx, x, -13.4, 1.2, 2.4, 0.4, "#aeb7c2");
+  }
+  ctx.restore();
+  if (ARABIC) {
+    // The engineer: a sea-green robe, a leather apron, an olive head cover with her side's band.
+    box(ctx, -5.4, -1, 10.8, 10, 3, "#3f6f62");
+    box(ctx, -3.6, 0.4, 7.2, 7.4, 1.6, "#6a4a32");
+    coverHead(ctx, -6.4, 4.4, "#7a7a3a", "#3b82f6");
+    eyes(ctx, -6.4, 1.6, 0.7);
+    return;
+  }
+  // The Toymaker: a mustard shirt under a leather apron, a white beard and
+  // moustache, round brass spectacles and a flat cap.
+  box(ctx, -5.4, -1, 10.8, 9, 3, "#d8b04a");
+  box(ctx, -3.8, 0, 7.6, 8, 1.6, "#7a5232");
+  circle(ctx, 0, -6, 5, SKIN);
+  outlined(ctx, "#f0ebe0", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, -2.6, 3.8, 3.2, 0, 0, Math.PI);
+    ctx.closePath();
+  });
+  box(ctx, -3.2, -4.4, 6.4, 1.3, 0.6, "#f0ebe0");
+  ctx.strokeStyle = "#b8823a";
+  ctx.lineWidth = 0.7;
+  for (const x of [-1.9, 1.9]) {
+    ctx.beginPath();
+    ctx.arc(x, -6.6, 1.3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  eyes(ctx, -6.6, 1.9, 0.55);
+  outlined(ctx, "#3b82f6", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 5.4, 2, 0, Math.PI, 0);
+    ctx.closePath();
+  });
+  box(ctx, 1, -10.4, 4.6, 1.2, 0.6, "#2463d6");
+}
+
+function drawWindUpBeetle(ctx: Ctx, anim: Anim): void {
+  // A round clockwork beetle: six little legs, a domed shell with its side's
+  // stripe, toy eyes and a brass key on its back (a stem and a round loop).
+  ctx.strokeStyle = "#4a3a2a";
+  ctx.lineWidth = 1.1;
+  for (const s of [-1, 1]) {
+    for (const y of [1, 3.2, 5.4]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 4.6, y);
+      ctx.lineTo(s * 7.2, y + 1.6 - anim.bob * 0.2);
+      ctx.stroke();
+    }
+  }
+  outlined(ctx, ARABIC ? "#c9963a" : "#3f8f4a", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 6, 5.4, 0, 0, Math.PI * 2);
+  });
+  box(ctx, -0.9, -2.2, 1.8, 10.2, 0.9, "#3b82f6");
+  circle(ctx, 0, 8.4, 2.6, "#4a3a2a");
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-1, 8.6, 0.8, 0, Math.PI * 2);
+  ctx.arc(1, 8.6, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  box(ctx, -0.5, -5.4, 1, 3.4, 0.4, "#d9a441");
+  ctx.strokeStyle = "#d9a441";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, -7, 1.8, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawKiteFlyer(ctx: Ctx, anim: Anim): void {
+  if (ARABIC) {
+    // The falconer: a sand robe with his side's sash, a beard, a sand turban,
+    // and his falcon standing on his gloved fist.
+    box(ctx, -5.4, -1, 10.8, 10, 3, "#e6d8b8");
+    box(ctx, -5.4, 3.4, 10.8, 1.8, 0.8, "#3b82f6");
+    circle(ctx, 0, -6, 5, SKIN);
+    outlined(ctx, "#3a2a20", () => {
+      ctx.beginPath();
+      ctx.ellipse(0, -2.6, 3.2, 2.6, 0, 0, Math.PI);
+      ctx.closePath();
+    });
+    eyes(ctx, -6.6, 1.8, 0.7);
+    turbanHead(ctx, -6, 5, "#b9a888", "#3b82f6");
+    box(ctx, -8.4, -2 - anim.swing * 2, 3, 3.6, 1, "#7a5232"); // the glove
+    outlined(ctx, "#86694f", () => {
+      ctx.beginPath();
+      ctx.ellipse(-6.9, -5.4 - anim.swing * 2, 1.9, 2.6, 0, 0, Math.PI * 2);
+    });
+    circle(ctx, -6.9, -8.4 - anim.swing * 2, 1.4, "#86694f");
+    circle(ctx, -6.6, -4.8 - anim.swing * 2, 1, "#e8dcc0");
+    outlined(ctx, "#e2b23c", () => {
+      ctx.beginPath();
+      ctx.moveTo(-5.8, -8.6 - anim.swing * 2);
+      ctx.lineTo(-4.6, -8.2 - anim.swing * 2);
+      ctx.lineTo(-5.8, -7.8 - anim.swing * 2);
+      ctx.closePath();
+    });
+    return;
+  }
+  // The Kite Flyer: a yellow T-shirt and green dungarees, two bunches, a mint
+  // sun hat, and her delta kite high on its string (three panels, no spars).
+  ctx.strokeStyle = "#f2ead8";
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(4.6, 1);
+  ctx.lineTo(7.4, -10.6 - anim.swing * 2);
+  ctx.stroke();
+  const kx = 7.4;
+  const ky = -13 - anim.swing * 2;
+  const panel = (pts: [number, number][], fill: string): void =>
+    outlined(ctx, fill, () => {
+      ctx.beginPath();
+      ctx.moveTo(kx + pts[0][0], ky + pts[0][1]);
+      for (const [px, py] of pts.slice(1)) ctx.lineTo(kx + px, ky + py);
+      ctx.closePath();
+    });
+  panel([[0, -3.4], [-3.4, 2.6], [-1.1, 2.6]], "#b06ad8");
+  panel([[0, -3.4], [-1.1, 2.6], [1.1, 2.6]], "#f2d24a");
+  panel([[0, -3.4], [1.1, 2.6], [3.4, 2.6]], "#b06ad8");
+  box(ctx, -5, -1, 10, 5, 2.6, "#f2d24a");
+  box(ctx, -5, 3, 10, 5.4, 2.4, "#4f8a4a");
+  box(ctx, -3, 0.6, 6, 3.6, 1, "#4f8a4a");
+  for (const x of [-5.4, 5.4]) circle(ctx, x, -5.4, 1.8, "#5a3a26");
+  circle(ctx, 0, -6, 4.8, SKIN);
+  eyes(ctx, -6, 1.8, 0.7);
+  outlined(ctx, "#9ad8b8", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, -9.2, 7, 1.6, 0, 0, Math.PI * 2);
+  });
+  outlined(ctx, "#9ad8b8", () => {
+    ctx.beginPath();
+    ctx.arc(0, -9.4, 4.4, Math.PI, 0);
+    ctx.closePath();
+  });
+  box(ctx, -4.4, -10.4, 8.8, 1.2, 0.6, "#3b82f6");
+}
+
 const TROOP_PAINTERS: Partial<Record<CardId, (ctx: Ctx, anim: Anim) => void>> = {
   knight: drawKnight,
   archers: drawArcher,
@@ -991,6 +1233,10 @@ const TROOP_PAINTERS: Partial<Record<CardId, (ctx: Ctx, anim: Anim) => void>> = 
   "stone-golem": drawStoneGolem,
   "pebble-golem": drawPebbleGolem,
   digger: drawDigger,
+  "lamp-keeper": drawLampKeeper,
+  toymaker: drawToymaker,
+  "wind-up-beetle": drawWindUpBeetle,
+  "kite-flyer": drawKiteFlyer,
 };
 
 /**

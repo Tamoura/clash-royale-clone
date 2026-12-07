@@ -14,8 +14,8 @@
  * A smaller Two Banners run (two decks, two opponents) opens first, for a
  * child with fewer cards. The rule for each is the fewest cards that can
  * fill its decks with no card used twice: 16 for Two Banners (two decks of
- * eight), 32 of the 41 cards for Four Banners (four decks of eight). The
- * Studio champion is not one of the 41 (it is made, not found, and its
+ * eight), 32 of the 44 cards for Four Banners (four decks of eight). The
+ * Studio champion is not one of the 44 (it is made, not found, and its
  * strength is the child's own design), so it never goes in a banner deck.
  *
  * Stored in 'cr-clone-banners' (progress class: each player's own, and it
@@ -74,7 +74,7 @@ export function freshBanners(): BannersState {
 
 // ---- Cards ------------------------------------------------------------------------
 
-/** The cards a banner deck may hold: the 41 found cards (no champion, no token). */
+/** The cards a banner deck may hold: the 44 found cards (no champion, no token). */
 export const BANNER_CARDS: readonly CardId[] = DECK.filter(isDeckable);
 
 const CARD_SET = new Set<string>(BANNER_CARDS);
@@ -86,7 +86,7 @@ export function bannerPool(owned: readonly CardId[]): CardId[] {
   return BANNER_CARDS.filter((id) => have.has(id));
 }
 
-/** How many of the 41 cards the child owns. */
+/** How many of the 44 cards the child owns. */
 export function cardsOwned(owned: readonly CardId[]): number {
   return bannerPool(owned).length;
 }

@@ -586,6 +586,8 @@ const COVER = {
   plum: 0x7a2a6a,
   /** The tower princess's and the duchess's sand silk. */
   veil: 0xd6bc86,
+  /** The engineer's olive (round 11). */
+  olive: 0x7a7a3a,
 } as const;
 
 /**
@@ -3428,6 +3430,426 @@ function buildTreasureDigger(): TroopRig {
   return { group: g, arm, armRest: -0.5, swingAmp: 1.8, height: 1.62, legs, offArm, extras: flicker };
 }
 
+// ---- Round 11 (S44): the three new cards' backup figures, both editions.
+// Classic: the Lamp Keeper (a lighthouse keeper), the Toymaker (an old
+// workshop hand) and the Kite Flyer (a girl with a kite). Golden Age: the
+// astronomer, the engineer (a woman: full head cover) and the falconer.
+// The wind-up beetle is a little clockwork creature in both. Science and
+// craft only: a lamp, a brass astrolabe, a wrench, a mallet, a kite, a
+// falcon. No sign on anything: no star, no gear teeth, no crossed bars.
+
+/** A small brass wind-up key on a node: a stem and a round bow (turns in idle). */
+function windKey(brass: number, y: number, z: number, s = 1): THREE.Group {
+  const key = new THREE.Group();
+  key.name = "wind-key";
+  key.position.set(0, y, z);
+  key.add(cyl(round3(0.03 * s), round3(0.03 * s), round3(0.16 * s), brass, 0, round3(0.08 * s), 0));
+  const bow = new THREE.Mesh(cachedGeo(`key-bow:${s}`, () => new THREE.TorusGeometry(0.09 * s, 0.025 * s, 6, 14)), toon(brass));
+  bow.position.set(0, round3(0.22 * s), 0);
+  key.add(shadowed(bow, 0, round3(0.22 * s), 0));
+  return key;
+}
+
+/**
+ * LAMP KEEPER (Classic): the lighthouse keeper. A yellow sou'wester rain hat
+ * with its long back brim, a cream-striped sea-green jumper, a team scarf,
+ * a brown plait, and a big brass lantern held up in the shooting hand (its
+ * beam is the shot).
+ */
+function buildLampKeeper(): TroopRig {
+  const g = new THREE.Group();
+  const JUMPER = 0x2f6b5f, STRIPE = 0xf2ead8, TROUSER = 0x4a4038, BOOT = 0x2b2a28, HAT = 0xf2c33a, HATDK = 0xc99a2a, BRASS = 0xd9a441, HAIR = 0x7a5a3a;
+  const legs = [makeLeg(TROUSER, -0.12, 0.27, 0.14), makeLeg(TROUSER, 0.12, 0.27, 0.14)];
+  for (const leg of legs) leg.add(box(0.17, 0.12, 0.2, BOOT, 0, -0.24, 0.02)); // sea boots
+  g.add(...legs);
+  g.add(cyl(0.24, 0.3, 0.44, JUMPER, 0, 0.5, 0));
+  g.add(cyl(0.255, 0.27, 0.07, STRIPE, 0, 0.42, 0)); // a cream stripe
+  g.add(cyl(0.245, 0.255, 0.07, STRIPE, 0, 0.58, 0)); // and another
+  g.add(teamPart(cyl(0.25, 0.28, 0.1, JUMPER, 0, 0.75, 0))); // scarf
+  g.add(teamPart(cone(0.09, 0.2, JUMPER, 0.12, 0.66, 0.22), "dark")); // its knot
+  const head = sphere(0.31, SKIN, 0, 0.98, 0);
+  addEyes(head, 0.31, 0.36, 0.08, "calm");
+  g.add(head);
+  // The sou'wester: a dome, a round brim, and the long brim down the back.
+  const hat = sphere(0.33, HAT, 0, 1.1, -0.02);
+  hat.name = "sou-wester";
+  hat.scale.set(1, 0.66, 1);
+  g.add(hat);
+  g.add(cyl(0.44, 0.44, 0.04, HATDK, 0, 1.04, -0.02));
+  const back = box(0.5, 0.05, 0.34, HAT, 0, 0.97, -0.34);
+  back.rotation.x = -0.45;
+  g.add(back);
+  const plait = cyl(0.07, 0.05, 0.4, HAIR, 0.2, 0.74, -0.18);
+  plait.name = "plait";
+  plait.rotation.z = 0.25;
+  g.add(plait);
+
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.3, 0.64, 0);
+  offArm.add(box(0.11, 0.26, 0.11, JUMPER, 0, -0.13, 0));
+  g.add(offArm);
+  // The lantern arm: a brass lantern on a bail, its glass glowing warm.
+  const arm = new THREE.Group();
+  arm.position.set(0.31, 0.68, 0.04);
+  arm.add(box(0.11, 0.26, 0.11, JUMPER, 0, -0.13, 0));
+  const lantern = new THREE.Group();
+  lantern.name = "lantern";
+  lantern.position.set(0, -0.36, 0.12);
+  lantern.add(cyl(0.12, 0.13, 0.05, BRASS, 0, 0.12, 0)); // lid
+  lantern.add(cone(0.1, 0.1, BRASS, 0, 0.2, 0));
+  lantern.add(cyl(0.13, 0.13, 0.05, BRASS, 0, -0.12, 0)); // base
+  const glass = new THREE.Mesh(cachedGeo("c:lamp-glass", () => new THREE.CylinderGeometry(0.1, 0.1, 0.2, 14)), glow(0xffe9a8, 2.0));
+  glass.name = "lamp";
+  lantern.add(glass);
+  for (const sx of [-1, 1]) lantern.add(box(0.03, 0.22, 0.03, BRASS, sx * 0.105, 0, 0)); // two posts
+  arm.add(lantern);
+  g.add(arm);
+  const shine = (time: number, phase: number) => {
+    glass.scale.setScalar(1 + Math.sin(time * 3 + phase) * 0.05);
+  };
+  return { group: g, arm, armRest: -0.7, swingAmp: 0.8, height: 1.32, legs, offArm, extras: shine };
+}
+
+/**
+ * Golden Age LAMP KEEPER: the ASTRONOMER. A team turban, a deep indigo robe
+ * with a gold hem, a white beard, and a brass astrolabe held up in the
+ * casting hand: a disc, its rim ring and hanging ring, one pointer across
+ * it. It catches the sun (the shot is its flash). No dots, no star: plain brass.
+ */
+function buildAstronomer(): TroopRig {
+  const g = new THREE.Group();
+  const ROBE = 0x3a3470, ROBEDK = 0x2a2554, HEM = THEME.goldLight, BRASS = 0xd9a441, BRASSDK = 0x7a6a3a;
+  const legs = [makeLeg(ROBEDK, -0.13, 0.28, 0.15), makeLeg(ROBEDK, 0.13, 0.28, 0.15)];
+  g.add(...legs);
+  g.add(cyl(0.27, 0.42, 0.62, ROBE, 0, 0.52, 0)); // long robe
+  g.add(cyl(0.425, 0.43, 0.06, HEM, 0, 0.24, 0)); // gold hem
+  g.add(cyl(0.3, 0.31, 0.08, HEM, 0, 0.74, 0)); // belt
+  const head = sphere(0.33, SKIN, 0, 1.08, 0);
+  addEyes(head, 0.33, 0.34, 0.08, "calm");
+  const beard = sphere(0.27, 0xf0ebe0, 0, -0.22, 0.12);
+  beard.scale.set(0.95, 0.62, 0.75);
+  beard.name = "beard";
+  head.add(beard);
+  g.add(head);
+  const t = turban(0.33, 0xe8dcc0, HEM, true);
+  t.position.y = 1.18;
+  g.add(t);
+
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.36, 0.76, 0);
+  offArm.add(box(0.12, 0.3, 0.12, ROBE, 0, -0.15, 0));
+  g.add(offArm);
+  // The astrolabe arm: the brass disc faces forward, held up to the sun.
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 0.8, 0.04);
+  arm.add(box(0.12, 0.3, 0.12, ROBE, 0, -0.15, 0));
+  const astro = new THREE.Group();
+  astro.name = "astrolabe";
+  astro.position.set(0, -0.42, 0.16);
+  const disc = cyl(0.2, 0.2, 0.04, BRASS, 0, 0, 0);
+  disc.rotation.x = Math.PI / 2;
+  astro.add(disc);
+  const rim = new THREE.Mesh(cachedGeo("astro-rim", () => new THREE.TorusGeometry(0.2, 0.025, 6, 20)), toon(BRASSDK));
+  astro.add(shadowed(rim, 0, 0, 0.01));
+  const hang = new THREE.Mesh(cachedGeo("astro-hang", () => new THREE.TorusGeometry(0.06, 0.018, 6, 12)), toon(BRASSDK));
+  astro.add(shadowed(hang, 0, 0.26, 0));
+  const pointer = box(0.36, 0.03, 0.03, BRASSDK, 0, 0, 0.03); // one pointer, turned on the slant
+  pointer.name = "alidade";
+  pointer.rotation.z = 0.6;
+  astro.add(pointer);
+  const glint = new THREE.Mesh(cachedGeo("s:0.05:glint", () => new THREE.SphereGeometry(0.05, 10, 8)), glow(0xffe08a, 2.0));
+  glint.name = "glint";
+  glint.position.set(0, 0, 0.04);
+  astro.add(glint);
+  arm.add(astro);
+  g.add(arm);
+  const turnPointer = (time: number, phase: number) => {
+    pointer.rotation.z = 0.6 + Math.sin(time * 0.8 + phase) * 0.25;
+  };
+  return { group: g, arm, armRest: -0.7, swingAmp: 0.8, height: 1.62, legs, offArm, extras: turnPointer };
+}
+
+/**
+ * TOYMAKER (Classic): an old workshop hand. A team flat cap, round brass
+ * spectacles, a big white moustache and beard, a mustard shirt under a
+ * leather apron, a wind-up key on his back, and a big wrench to swing.
+ */
+function buildToymaker(): TroopRig {
+  const g = new THREE.Group();
+  const SHIRT = 0xd8b04a, APRON = 0x7a5232, TROUSER = 0x4f4a44, BOOT = 0x3b2a1e, STEEL = 0xaeb7c2, BRASS = 0xd9a441, WHITE = 0xf0ebe0;
+  const legs = [makeLeg(TROUSER, -0.14, 0.28, 0.16), makeLeg(TROUSER, 0.14, 0.28, 0.16)];
+  for (const leg of legs) leg.add(box(0.19, 0.1, 0.23, BOOT, 0, -0.25, 0.03));
+  g.add(...legs);
+  g.add(cyl(0.3, 0.35, 0.5, SHIRT, 0, 0.54, 0));
+  const apron = box(0.46, 0.5, 0.06, APRON, 0, 0.48, 0.31);
+  apron.name = "apron";
+  g.add(apron);
+  g.add(box(0.2, 0.12, 0.04, 0x5a3a22, 0, 0.42, 0.35)); // apron pocket
+  g.add(windKey(BRASS, 0.56, -0.36, 1.2)); // the toymaker winds himself up too
+  const head = sphere(0.35, SKIN, 0, 1.14, 0);
+  addEyes(head, 0.35, 0.34, 0.12, "cute");
+  const beard = sphere(0.28, WHITE, 0, -0.22, 0.14);
+  beard.scale.set(1, 0.7, 0.75);
+  beard.name = "beard";
+  head.add(beard);
+  const stache = box(0.36, 0.09, 0.1, WHITE, 0, -0.12, 0.31);
+  stache.name = "mustache";
+  head.add(stache);
+  for (const s of [-1, 1]) {
+    const lens = new THREE.Mesh(cachedGeo("specs", () => new THREE.TorusGeometry(0.1, 0.018, 6, 14)), toon(BRASS));
+    lens.name = "spectacles";
+    head.add(shadowed(lens, s * 0.12, 0.04, 0.33));
+  }
+  g.add(head);
+  // A flat cap in the team's cloth, with its little peak.
+  const cap = sphere(0.36, SHIRT, 0, 1.32, -0.02);
+  cap.scale.set(1.05, 0.42, 1.05);
+  g.add(teamPart(cap));
+  g.add(teamPart(box(0.36, 0.04, 0.2, SHIRT, 0, 1.28, 0.32), "dark"));
+
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.4, 0.76, 0);
+  offArm.add(box(0.13, 0.3, 0.13, SHIRT, 0, -0.15, 0));
+  g.add(offArm);
+  // The wrench arm: a long handle and an open jaw (two straight jaws, no ring).
+  const arm = new THREE.Group();
+  arm.position.set(0.4, 0.78, 0);
+  arm.add(box(0.13, 0.3, 0.13, SHIRT, 0, -0.15, 0));
+  arm.add(box(0.08, 0.7, 0.05, STEEL, 0, 0.08, 0.06)); // handle
+  const jaw = new THREE.Group();
+  jaw.name = "wrench";
+  jaw.position.set(0, 0.48, 0.06);
+  jaw.add(box(0.26, 0.08, 0.06, STEEL, 0, 0, 0));
+  for (const sx of [-1, 1]) jaw.add(box(0.07, 0.16, 0.06, STEEL, sx * 0.1, 0.1, 0));
+  arm.add(jaw);
+  g.add(arm);
+  return { group: g, arm, armRest: -0.5, swingAmp: 1.7, height: 1.62, legs, offArm };
+}
+
+/**
+ * Golden Age TOYMAKER: the ENGINEER, a woman in a full head cover (modest
+ * dress) with her side's band round it, a sea-green robe under a leather
+ * apron, a little brass beetle-key at her belt, and a brass mallet.
+ */
+function buildEngineer(): TroopRig {
+  const g = new THREE.Group();
+  const ROBE = 0x3f6f62, ROBEDK = 0x2c5046, APRON = 0x6a4a32, BRASS = 0xd9a441, WOOD = 0x7a5536;
+  const legs = [makeLeg(ROBEDK, -0.13, 0.27, 0.15), makeLeg(ROBEDK, 0.13, 0.27, 0.15)];
+  g.add(...legs);
+  g.add(cyl(0.25, 0.38, 0.56, ROBE, 0, 0.5, 0));
+  const apron = box(0.4, 0.46, 0.06, APRON, 0, 0.46, 0.3);
+  apron.name = "apron";
+  g.add(apron);
+  g.add(windKey(BRASS, 0.3, 0.36, 0.8)); // a key at her belt
+  const head = sphere(0.3, SKIN, 0, 1.02, 0);
+  addEyes(head, 0.3, 0.36, 0.08, "brave");
+  g.add(head);
+  const cover = headCover(0.3, COVER.olive, { band: true });
+  cover.position.y = 1.02;
+  g.add(cover);
+
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.36, 0.72, 0);
+  offArm.add(box(0.12, 0.28, 0.12, ROBE, 0, -0.14, 0));
+  g.add(offArm);
+  // The mallet arm: a wooden handle and a round brass head.
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 0.74, 0);
+  arm.add(box(0.12, 0.28, 0.12, ROBE, 0, -0.14, 0));
+  arm.add(cyl(0.035, 0.04, 0.62, WOOD, 0, 0.06, 0.04));
+  const mallet = cyl(0.12, 0.12, 0.3, BRASS, 0, 0.42, 0.04);
+  mallet.name = "mallet";
+  mallet.rotation.z = Math.PI / 2;
+  arm.add(mallet);
+  g.add(arm);
+  return { group: g, arm, armRest: -0.5, swingAmp: 1.6, height: 1.42, legs, offArm };
+}
+
+/**
+ * The WIND-UP BEETLE (both editions): a round clockwork beetle with a domed
+ * shell, big toy eyes, six little legs and a brass key on its back that
+ * turns as it goes. Its side is ONE stripe down the shell. Classic paints it
+ * enamel green with brass trim; the Golden Age all brass with a turquoise
+ * collar.
+ */
+function buildWindUpBeetle(): TroopRig {
+  const g = new THREE.Group();
+  const SHELL = ARABIC ? 0xc9963a : 0x3f8f4a, TRIM = ARABIC ? THEME.turquoise : 0xd9a441, BELLY = 0x4a3a2a, BRASS = 0xd9a441;
+  const legs: THREE.Group[] = [];
+  for (const sx of [-1, 1]) {
+    for (const dz of [-0.14, 0, 0.14]) {
+      const leg = makeLeg(BELLY, sx * 0.22, 0.14, 0.05, dz);
+      leg.rotation.z = sx * 0.4;
+      legs.push(leg);
+    }
+  }
+  g.add(...legs);
+  g.add(cyl(0.26, 0.26, 0.06, BELLY, 0, 0.14, 0)); // belly plate
+  const shell = sphere(0.28, SHELL, 0, 0.17, 0);
+  shell.name = "shell";
+  shell.scale.set(1, 0.7, 1.2);
+  g.add(shell);
+  const stripe = teamPart(box(0.1, 0.06, 0.6, SHELL, 0, 0.35, 0));
+  stripe.userData.part = "shell-stripe";
+  g.add(stripe);
+  g.add(cyl(0.2, 0.22, 0.06, TRIM, 0, 0.2, 0.26).rotateX(Math.PI / 2)); // collar
+  const head = sphere(0.16, BELLY, 0, 0.22, 0.36);
+  addEyes(head, 0.16, 0.42, 0.25, "cute", { eyeScale: 1.4 });
+  g.add(head);
+  const key = windKey(BRASS, 0.32, -0.12, 1);
+  key.rotation.x = -0.2;
+  g.add(key);
+  // A little nipper on the front: the attack arm.
+  const arm = new THREE.Group();
+  arm.position.set(0.1, 0.18, 0.42);
+  arm.add(box(0.05, 0.05, 0.16, TRIM, 0, 0, 0.06));
+  g.add(arm);
+  const turn = (time: number, phase: number) => {
+    key.rotation.y = time * 3 + phase;
+  };
+  return { group: g, arm, armRest: -0.2, swingAmp: 0.6, height: 0.62, legs, extras: turn };
+}
+
+/**
+ * KITE FLYER (Classic): a girl with two bunches, a mint sun hat with a team
+ * band, a yellow T-shirt and green dungarees, a string spool in one hand
+ * and her delta kite riding high on its string from the other (the shot is
+ * her kite's swoop). A three-panel triangle: no spars, no cross.
+ */
+function buildKiteFlyer(): TroopRig {
+  const g = new THREE.Group();
+  const SHIRT = 0xf2d24a, DUNG = 0x4f8a4a, SHOE = 0x7a3a5a, HAIR = 0x5a3a26, HAT = 0x9ad8b8;
+  const legs = [makeLeg(DUNG, -0.1, 0.24, 0.12), makeLeg(DUNG, 0.1, 0.24, 0.12)];
+  for (const leg of legs) leg.add(box(0.14, 0.08, 0.18, SHOE, 0, -0.22, 0.02));
+  g.add(...legs);
+  g.add(cyl(0.21, 0.26, 0.38, SHIRT, 0, 0.44, 0));
+  g.add(box(0.3, 0.24, 0.05, DUNG, 0, 0.4, 0.22)); // bib
+  g.add(cyl(0.265, 0.265, 0.16, DUNG, 0, 0.3, 0));
+  const head = sphere(0.29, SKIN, 0, 0.88, 0);
+  addEyes(head, 0.29, 0.36, 0.08, "cute");
+  g.add(head);
+  for (const s of [-1, 1]) {
+    const bunch = sphere(0.1, HAIR, s * 0.3, 0.86, -0.06);
+    bunch.name = "bunches";
+    g.add(bunch);
+  }
+  const hat = sphere(0.3, HAT, 0, 0.98, -0.01);
+  hat.name = "sun-hat";
+  hat.scale.set(1, 0.6, 1);
+  g.add(hat);
+  g.add(cyl(0.42, 0.42, 0.03, HAT, 0, 0.94, 0));
+  g.add(teamPart(cyl(0.3, 0.3, 0.07, HAT, 0, 1.0, 0)));
+
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.27, 0.56, 0);
+  offArm.add(box(0.1, 0.24, 0.1, SHIRT, 0, -0.12, 0));
+  const spool = cyl(0.07, 0.07, 0.12, 0x8a5a2e, 0, -0.26, 0.06);
+  spool.rotation.z = Math.PI / 2;
+  offArm.add(spool);
+  g.add(offArm);
+  // The kite arm: the string runs up from her hand to the kite above.
+  const arm = new THREE.Group();
+  arm.position.set(0.27, 0.6, 0.04);
+  arm.add(box(0.1, 0.24, 0.1, SHIRT, 0, -0.12, 0));
+  const string = cyl(0.008, 0.008, 1.1, 0xf2ead8, 0.12, 0.42, -0.1);
+  string.rotation.z = -0.25;
+  arm.add(string);
+  const kite = new THREE.Group();
+  kite.name = "kite";
+  kite.position.set(0.28, 1.02, -0.22);
+  kite.rotation.x = -0.35;
+  kite.add(kiteSail(0.42, 0xb06ad8, 0xf2d24a));
+  for (let i = 0; i < 3; i++) {
+    const bow = box(0.08, 0.05, 0.03, i % 2 ? 0xf2d24a : 0x9ad8b8, 0, -0.32 - i * 0.12, 0);
+    bow.name = "kite-tail";
+    kite.add(bow);
+  }
+  arm.add(kite);
+  g.add(arm);
+  const flutter = (time: number, phase: number) => {
+    kite.rotation.z = Math.sin(time * 2.2 + phase) * 0.18;
+  };
+  return { group: g, arm, armRest: -0.9, swingAmp: 0.6, height: 1.22, legs, offArm, extras: flutter };
+}
+
+/**
+ * A delta kite's sail: a flat triangle point up, its middle panel one
+ * colour and its two side panels another (three triangles, no spars).
+ */
+function kiteSail(size: number, side: number, middle: number): THREE.Group {
+  const sail = new THREE.Group();
+  sail.name = "kite-sail";
+  const tri = (key: string, pts: [number, number][], color: number): THREE.Mesh => {
+    const geo = cachedGeo(`kite:${key}:${size}`, () => {
+      const shape = new THREE.Shape(pts.map(([px, py]) => new THREE.Vector2(px * size, py * size)));
+      return new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: false });
+    });
+    return shadowed(new THREE.Mesh(geo, toon(color)), 0, 0, 0);
+  };
+  sail.add(tri("l", [[0, 0.5], [-0.5, -0.4], [-0.16, -0.4]], side));
+  sail.add(tri("m", [[0, 0.5], [-0.16, -0.4], [0.16, -0.4]], middle));
+  sail.add(tri("r", [[0, 0.5], [0.16, -0.4], [0.5, -0.4]], side));
+  return sail;
+}
+
+/**
+ * Golden Age KITE FLYER: the FALCONER. A team turban, a sand robe with a
+ * team sash, a beard, a thick leather glove on his off arm with his falcon
+ * perched on it (brown back, cream breast, gold beak), and his casting arm
+ * thrown forward to send it.
+ */
+function buildFalconer(): TroopRig {
+  const g = new THREE.Group();
+  const ROBE = 0xe6d8b8, ROBEDK = 0xb9a888, GLOVE = 0x7a5232, GOLD = THEME.goldLight, PLUME = 0x86694f, BREAST = 0xe8dcc0;
+  const legs = [makeLeg(ROBEDK, -0.13, 0.28, 0.15), makeLeg(ROBEDK, 0.13, 0.28, 0.15)];
+  g.add(...legs);
+  g.add(cyl(0.27, 0.4, 0.6, ROBE, 0, 0.52, 0));
+  g.add(teamPart(cyl(0.35, 0.36, 0.14, ROBEDK, 0, 0.5, 0)));
+  const head = sphere(0.33, SKIN, 0, 1.08, 0);
+  addEyes(head, 0.33, 0.34, 0.08, "brave");
+  const beard = sphere(0.25, 0x3a2a20, 0, -0.22, 0.12);
+  beard.scale.set(0.9, 0.5, 0.75);
+  beard.name = "beard";
+  head.add(beard);
+  g.add(head);
+  const t = turban(0.33, ROBEDK, GOLD, true);
+  t.position.y = 1.18;
+  g.add(t);
+
+  // The off arm in its long glove, the falcon standing on the fist.
+  const offArm = new THREE.Group();
+  offArm.position.set(-0.36, 0.78, 0.02);
+  offArm.add(box(0.15, 0.32, 0.15, GLOVE, 0, -0.16, 0));
+  const falcon = new THREE.Group();
+  falcon.name = "falcon";
+  falcon.position.set(0, -0.2, 0.16);
+  const body = sphere(0.13, PLUME, 0, 0.12, 0);
+  body.scale.set(0.85, 1.15, 1);
+  falcon.add(body);
+  falcon.add(sphere(0.09, BREAST, 0, 0.1, 0.07));
+  falcon.add(sphere(0.08, PLUME, 0, 0.3, 0.02));
+  const beak = cone(0.025, 0.07, GOLD, 0, 0.29, 0.1);
+  beak.rotation.x = Math.PI / 2;
+  falcon.add(beak);
+  for (const s of [-1, 1]) {
+    const wing = box(0.05, 0.18, 0.14, 0x5c3c22, s * 0.11, 0.12, -0.02);
+    wing.name = "falcon-wing";
+    falcon.add(wing);
+  }
+  offArm.add(falcon);
+  g.add(offArm);
+  // The casting arm, thrown forward to send the falcon.
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 0.8, 0.04);
+  arm.add(box(0.12, 0.3, 0.12, ROBE, 0, -0.15, 0));
+  arm.add(box(0.14, 0.1, 0.14, GLOVE, 0, -0.32, 0));
+  g.add(arm);
+  const preen = (time: number, phase: number) => {
+    falcon.rotation.y = Math.sin(time * 1.3 + phase) * 0.35;
+  };
+  return { group: g, arm, armRest: -0.6, swingAmp: 0.9, height: 1.62, legs, offArm, extras: preen };
+}
+
 /**
  * The Comet's flaming rock (a spell, so it is no troop rig): a dark basalt
  * boulder split by glowing lava veins. Used by the card portrait and the
@@ -3948,6 +4370,10 @@ const BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
   "stone-golem": buildStoneGolem,
   "pebble-golem": buildPebbleGolem,
   digger: buildDigger,
+  "lamp-keeper": buildLampKeeper,
+  toymaker: buildToymaker,
+  "wind-up-beetle": buildWindUpBeetle,
+  "kite-flyer": buildKiteFlyer,
 };
 
 /**
@@ -4486,6 +4912,9 @@ const ISLAMIC_BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
   "stone-golem": buildSandstoneGolem,
   "pebble-golem": buildSandPebble,
   digger: buildTreasureDigger,
+  "lamp-keeper": buildAstronomer,
+  toymaker: buildEngineer,
+  "kite-flyer": buildFalconer,
 };
 
 /**

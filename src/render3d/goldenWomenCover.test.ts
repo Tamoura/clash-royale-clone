@@ -26,8 +26,8 @@ async function golden(): Promise<Mod> {
   }
 }
 
-/** The Golden Age's women: five troops and the two tower crews. */
-const WOMEN = ["archers", "valkyrie", "princess", "firecracker", "witch", "tower princess", "duchess"] as const;
+/** The Golden Age's women: six troops (round 11's engineer among them) and the two tower crews. */
+const WOMEN = ["archers", "valkyrie", "princess", "firecracker", "witch", "toymaker", "tower princess", "duchess"] as const;
 
 function build(m: Mod, who: (typeof WOMEN)[number]): THREE.Group {
   if (who === "tower princess") return m.buildTowerPrincess().group;
@@ -110,6 +110,7 @@ describe("the Golden Age women's backup figures wear a full head cover", () => {
       princess: 0xc9b6e4,
       firecracker: 0x2b6f6a,
       witch: 0x7a2a6a,
+      toymaker: 0x7a7a3a,
       "tower princess": 0xd6bc86,
       duchess: 0xd6bc86,
     };

@@ -276,6 +276,34 @@ export const CARD_BLURBS: Partial<Record<CardId, CardBlurb>> = {
     good: ["witch", "wizard"],
     watch: ["hog-rider"],
   },
+  // Round 11 (S44). The English is the Classic edition's (a lighthouse's
+  // lamp, a toy workshop, a kite); the Arabic is the Golden Age's (an
+  // astronomer's brass astrolabe catching the sun, an engineer's clockwork,
+  // a falconer's falcon). Science and craft, never sorcery.
+  "lamp-keeper": {
+    en: "Her lamp shines down a line and slows every enemy it touches!",
+    ar: "الفلكي يوجّه لمعة إسطرلابه النحاسي فتُبطئ كل عدوّ في طريقها!",
+    good: ["hog-rider", "balloon"],
+    watch: ["fireball", "mini-pekka"],
+  },
+  toymaker: {
+    en: "He winds up a clockwork beetle every few seconds. They march and nip!",
+    ar: "المهندسة تصنع خنفساء آلية كل بضع ثوانٍ، فتمشي وتقرص!",
+    good: ["giant", "royal-giant"],
+    watch: ["arrows", "valkyrie"],
+  },
+  "wind-up-beetle": {
+    en: "A clockwork beetle from the Toymaker's bench. It marches and nips!",
+    ar: "خنفساء آلية من ورشة المهندسة. تمشي وتقرص!",
+    good: [],
+    watch: ["zap", "arrows"],
+  },
+  "kite-flyer": {
+    en: "Her kite swoops on flying enemies first and hits them extra hard!",
+    ar: "الصقّار يطلق صقره على الطائرين أولًا، فيضربهم ضربة قوية!",
+    good: ["minions", "baby-dragon"],
+    watch: ["knight", "fireball"],
+  },
   // The Studio champion is the player's own design: one line fits them all.
   champion: {
     en: "Your very own hero, designed in the Champion Studio!",

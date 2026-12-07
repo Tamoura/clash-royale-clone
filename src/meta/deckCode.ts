@@ -65,6 +65,10 @@ export const CODE_CARDS: readonly CardId[] = [
   "skeleton-barrel",
   "comet",
   "mirror",
+  // Round 11 (version 4): the Lamp Keeper, the Toymaker and the Kite Flyer.
+  "lamp-keeper",
+  "toymaker",
+  "kite-flyer",
 ];
 
 /** Crockford base32: no I, L, O or U, so nothing looks like something else. */
