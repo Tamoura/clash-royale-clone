@@ -24,8 +24,8 @@ export const PROTOCOL_VERSION = 4;
 
 /*
  * Nicknames and "Let them in?" changed how two players meet, not what a
- * match computes, so PROTOCOL_VERSION stays 3 (it moves with SIM_VERSION,
- * and src/game/golden.test.ts pins both). Pages from before that change are
+ * match computes, so PROTOCOL_VERSION stayed 3 for them (it moves with
+ * SIM_VERSION, and src/game/golden.test.ts pins both). Pages from before that change are
  * still turned away: every one of them sends a loadout with a typed `name`,
  * and the relay answers such a handshake `update-required` (validate.ts),
  * the same update path a wrong `v` takes. Paired with a current page, an
