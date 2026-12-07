@@ -11,7 +11,7 @@ import {
 } from "./cards";
 
 describe("cards", () => {
-  it("defines the 42-card deck (41 built-ins + the Studio champion)", () => {
+  it("defines the 45-card deck (44 built-ins + the Studio champion; round 11 added three)", () => {
     expect(DECK).toEqual([
       "knight",
       "archers",
@@ -45,6 +45,9 @@ describe("cards", () => {
       "royal-giant",
       "stone-golem",
       "digger",
+      "lamp-keeper",
+      "toymaker",
+      "kite-flyer",
       "arrows",
       "zap",
       "rage",

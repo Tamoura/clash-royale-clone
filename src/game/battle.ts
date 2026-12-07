@@ -104,6 +104,8 @@ export interface Entity {
   deathSpawnCount: number;
   /** Multiplier on this entity's hits against crown towers (1 = full). */
   towerDamageFactor: number;
+  /** Multiplier on this entity's hits against flyers (absent = 1; above 1 an air hunter, sim v4). */
+  airDamageFactor?: number;
   /**
    * Seconds left tunnelling underground (a Digger on its way): while above
    * 0 the unit only counts down and nothing can see, hit, heal, push or
@@ -226,6 +228,8 @@ export interface Projectile {
   splashDamageFactor: number;
   /** The shooter's multiplier on damage to crown towers (1 = full). */
   towerDamageFactor: number;
+  /** The shooter's multiplier on damage to flyers (absent = 1, sim v4). */
+  airDamageFactor?: number;
 }
 
 /** A cast spell still on its way down (the Comet); lands when ttl runs out. */
@@ -673,6 +677,8 @@ function spawnTroops(
       deathSpawnId: card.unit.deathSpawnId,
       deathSpawnCount: card.unit.deathSpawnCount,
       towerDamageFactor: card.unit.towerDamageFactor,
+      // Only an air hunter carries the field (every other troop reads 1).
+      ...(card.unit.airDamageFactor !== undefined ? { airDamageFactor: card.unit.airDamageFactor } : {}),
       burrowTimer: 0,
       burrowTotal: 0,
       spawnInterval: card.unit.spawnInterval,

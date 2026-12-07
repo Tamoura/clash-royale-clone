@@ -206,7 +206,8 @@ describe("rebalance (sim v3)", () => {
 
 describe("tokens", () => {
   it("Pebble Golem is a token: not deckable, not in DECK", () => {
-    expect(TOKEN_IDS).toEqual(["pebble-golem"]);
+    // Round 11 adds the Toymaker's beetle (newCards.test.ts covers it).
+    expect(TOKEN_IDS).toEqual(["pebble-golem", "wind-up-beetle"]);
     expect(isDeckable("pebble-golem")).toBe(false);
     expect(isDeckable("champion")).toBe(false);
     expect(isDeckable("stone-golem")).toBe(true);
