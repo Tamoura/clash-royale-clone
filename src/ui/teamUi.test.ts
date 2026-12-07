@@ -231,6 +231,24 @@ describe("the overlay in a team game", () => {
     expect(n.at(4, false)).toBeNull();
   });
 
+  it("the notice's first sentence is its title, and Keep going! sits under it, in both editions", async () => {
+    for (const edition of ["normal", "arabic"] as const) {
+      await boot(edition);
+      const { noticeLines } = await import("./onlineOverlay");
+      const { teamWord } = await import("../match/teamPlay");
+      const left = noticeLines(teamWord("aloneLeft"));
+      const lost = noticeLines(teamWord("aloneLost"));
+      if (edition === "normal") {
+        expect(left).toEqual({ title: "Your teammate had to go.", body: "Keep going!" });
+        expect(lost).toEqual({ title: "The connection dropped.", body: "Keep going on your own!" });
+      } else {
+        expect(left).toEqual({ title: "اضطر زميلك إلى المغادرة.", body: "واصل اللعب!" });
+        expect(lost).toEqual({ title: "انقطع الاتصال.", body: "واصل اللعب وحدك!" });
+      }
+      expect(noticeLines("One line")).toEqual({ title: "One line" });
+    }
+  });
+
   it("Play again is calm: waiting for the teammate to tap it too, with Cancel", async () => {
     const c = (await card("normal", { t: "rematchWait" }))!;
     expect(c.title).toBe("Waiting for your teammate…");

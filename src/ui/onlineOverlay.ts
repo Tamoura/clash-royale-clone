@@ -37,6 +37,12 @@ const OFFER_LEAVE_MS = 10_000;
  */
 export const NOTICE_MS = 5000;
 
+/** A notice's first sentence is its title; the rest sits under it ("Keep going!"). */
+export function noticeLines(text: string): { title: string; body?: string } {
+  const [title, ...more] = text.split(/(?<=[.!?؟])\s+/);
+  return more.length > 0 ? { title, body: more.join(" ") } : { title };
+}
+
 /**
  * A calm notice's clock (pure; the overlay asks it on each frame it draws).
  * A notice waits until it is first asked for while the battle is on screen
@@ -616,7 +622,8 @@ export class OnlineOverlay {
 
   private noticeCard(ended: boolean): Card | null {
     const n = this.notes.at(performance.now(), ended);
-    return n && { key: `notice|${n.text}`, icon: n.icon, title: n.text, actions: [], blocking: false, tone: "wait" };
+    if (!n) return null;
+    return { key: `notice|${n.text}`, icon: n.icon, ...noticeLines(n.text), actions: [], blocking: false, tone: "wait" };
   }
 
   private showCard(c: Card | null): void {
