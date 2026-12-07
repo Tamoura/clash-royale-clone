@@ -146,6 +146,104 @@ joining them. One thing to look at on the joined sheet: on a phone, What's
 new's Team up line «اهزما الكمبيوتر معًا، في «العب مع صديق».» breaks the
 quoted name «العب مع صديق» across two lines (team-play noted it too).
 
+## How it was checked
+
+Every server ran on this run's ports (5891 to 5896) and was stopped by its
+process number. Every screenshot was looked at.
+
+Builds and servers: this branch's shipped build (`npm run build:all`) on
+its own relay (5891); this branch's hook build on the same relay (5892);
+e4b43cc's shipped build (built from an export of that commit) on
+`r11/relay-first`'s relay (5893); e4b43cc's hook build on `r11/relay-first`'s
+relay (5895); two test-only front doors that serve e4b43cc's pages but send
+their game connection to this branch's relay (5894 shipped, 5896 hook).
+
+**Gates** (in the worktree):
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run`: see the numbers below (exit 0, no "Unhandled").
+- `npm run build:all`: passes; no test hook (`window.__cr`) in the shipped
+  files. All 33 files in `assets/` are in the offline list (`sw.js`).
+- `npm audit`: 0 vulnerabilities.
+- `npm run tapes`, `npm run clips`: nothing changes.
+- `r11/relay-first`: tsc clean; the net and server tests (21 files, 409
+  tests, and the relay over real sockets, 22 tests) pass; its 48 shipped
+  page files are byte for byte e4b43cc's (`compare-dist.py`, build stamp
+  set aside); only its relay bundle differs (70,479 to 74,514 bytes).
+
+**Production smoke** (shipped build, real touches, no test hooks), both
+editions at 390x844 by touch, 320x640 with the biggest text, and 1024x768:
+
+- A brand-new player: the edition gate, the guided battle's first lesson,
+  Skip, Home. No What's new for a new player. (6 runs.)
+- What's new for a returning player (6 runs, plus 390x844 with the biggest
+  text in both editions): the friend line, the new cards, Team up, then
+  five tiles; it fits one screen except at 320x640 with the biggest text,
+  where it scrolls with Got it in view.
+- The three new cards in a Rookie trophy battle (6 runs): the deck with
+  the Lamp Keeper, the Toymaker and the Kite Flyer; each played by touch
+  (all three in every run); the lane shield's start card in the edition's
+  words; Shield, then a lane: the wall rises and "Shield up!" / «الدرع
+  مرفوع!»; the computer's shield mark by its name; a new enemy's "Beat it
+  with" card answered with OK like a child would.
+- The Big Finish (6 runs): Party modes, its row, its start card ("Big
+  Finish / Triple Sparks in the last minute!" / «الختام الكبير»).
+- A puzzle with a fort (The Fort, 6 runs): its row and line, the start
+  with the Cannon and the Knight standing, a card played.
+- A trail battle (Break the Fort, 6 runs): the stop, both Cannons standing
+  at the start, its start card, a card played.
+- Four Banners (6 runs): Two Banners, Start, Battle! against Wall Bot (the
+  theme bot), a card played. At 320x640 the Start button sits below the
+  fold: scrolled to, then tapped.
+- Family turns with a head start (6 runs): the switch, the hand-off line
+  "Head start: more Sparks this turn.", the battle's start card and the
+  Head start pill by the Sparks bar (7 Sparks); the new cards in the
+  family deck.
+- Team up with two pages (Classic phone maker and Golden Age 320x640
+  friend, and the other way round; Classic tablet maker and Golden Age
+  phone friend): Team up, the guide, the level, Create a team game (the
+  head start choice is hidden), the friend's found card and guide, both
+  play by touch; no head start card, pill or rabbit anywhere, no lane
+  shield, no Helper; the maker's banner shows both friends; at 320x640
+  the teammate's badge stays (the names go to the screen reader's words).
+- A version 4 page and an e4b43cc page kept apart kindly, both ways, both
+  editions at 390x844, 320x640 and 1024x768 (12 runs): the newer child
+  reads "Your friend needs to update their game. Then they can type your
+  code again." (their room keeps its code) or "… Then ask them for a new
+  code."; the older child reads "New version — reload"; nobody is asked
+  "Let them in?".
+- A returning player on a real e4b43cc save: e4b43cc's shipped build, a
+  new player, the guided battle skipped, a whole trophy battle played by
+  touch to its end (Classic phone, Golden Age 320x640), its storage then
+  opened on version 4; the same two saves also opened at the other sizes
+  (6 runs in all). Round 11's What's new; no key lost or added, only
+  `cr-clone-news-seen` and `cr-clone-last-played` changed (and the test's
+  own text size); trophies, gold and the kept battle unchanged; Watch
+  again lists the old battle as "Older version" / «إصدار أقدم» with who
+  won and the crowns and no Watch button.
+- Offline after the first load (3 runs): with the network cut, the game
+  reloads to Home, Challenges opens (a lazily loaded screen) and a battle
+  starts.
+
+**Browser checks on the hook build** (test hooks for reading, touches for
+playing):
+
+- Team up, a whole battle (Classic tablet maker, Golden Age phone friend):
+  won 3 to 1, the same checksum at the same step on both tablets, 161 of
+  161 sync checks agreed, both result cards "You won together!" /
+  «فزتما معًا!», a dropped link resumed and stayed in step, and after the
+  friend's Leave the maker played on alone.
+- A friend game between two version 4 pages: 10 of 10 sync checks, both
+  played a card, no Helper and nothing read aloud during the battle.
+- A friend game with a Big head start (Golden Age 320x640 maker, Classic
+  tablet friend): both screens show it (the card in each one's words, the
+  pill on the friend's, the rabbit by the friend's name on the maker's),
+  both build the same battle, 8 of 8 sync checks.
+- Watch again (Classic phone, Golden Age tablet): a whole Rookie trophy
+  battle, then its replay to the end: matched, the same result and time.
+- e4b43cc's own pages through `r11/relay-first`'s relay, and through this
+  branch's relay: two friend games, 10 of 10 sync checks each.
+
 ## Still open
 
 - Nothing was tried on a family tablet or with a child.
