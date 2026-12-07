@@ -67,6 +67,7 @@ import {
 import type { FxApi } from "./scene/fx/api";
 import { resetComets, syncComets } from "./scene/fx/comet";
 import { resetBurrows, syncBurrows } from "./scene/fx/burrow";
+import { resetLaneWalls, syncLaneWalls } from "./scene/fx/laneWall";
 import {
   buildBuildingMesh,
   buildGhost,
@@ -790,6 +791,8 @@ export class Battle3D {
     // Render-only telegraphs read straight off the sim: falling comets and digging Diggers.
     syncComets(this, state, dt, alpha);
     syncBurrows(this, state, dt, alpha);
+    // A standing lane shield (S44, Rookie battles) as its wall.
+    syncLaneWalls(this, state, dt);
     // The placement map follows opened lanes (a tower falling widens where
     // you can deploy, and lights that pocket up the moment it happens).
     this.still = reducedMotion();
@@ -1018,6 +1021,7 @@ export class Battle3D {
     this.fx.reset();
     resetComets(this);
     resetBurrows(this);
+    resetLaneWalls(this);
     for (const d of this.dying) {
       this.scene.remove(d.view.root);
       disposeDeep(d.view.root);

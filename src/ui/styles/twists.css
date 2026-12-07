@@ -1,0 +1,221 @@
+/* ============================================================
+   Round 11's party twists and the head start in battle (S44):
+   the lane shield's button and lane targets, the computer's shield
+   mark, and the head start's marks (ui/twistHud.ts). Nothing here
+   is smaller than 12 px, and nothing moves with reduced motion.
+   ============================================================ */
+
+/* ── Your lane shield: a pill on the tray's top edge, at its end ── */
+.twist-shield {
+  --left: 100;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  /* The tray runs left to right in both editions (Next on the left, the
+     Helper's pill there too): the shield takes the right end. */
+  right: var(--gutter-w, 8px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  padding-block: 2px;
+  padding-inline: 2px 12px;
+  border: 2px solid #8fd3ff;
+  border-radius: var(--r-pill, 999px);
+  background: rgba(10, 36, 72, 0.9);
+  color: #ffffff;
+  font-family: var(--cr-font);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(143, 211, 255, 0.6);
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: twistShieldCall 1.6s ease-in-out 3;
+}
+.twist-shield[hidden] {
+  display: none;
+}
+.twist-shield:disabled {
+  cursor: default;
+}
+.twist-shield__ring {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  width: 36px;
+  height: 36px;
+  margin-block: auto;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.twist-shield__ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.twist-shield__track {
+  stroke: rgba(255, 255, 255, 0.18);
+}
+.twist-shield__fill {
+  stroke: #8fd3ff;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+.twist-shield.is-up .twist-shield__fill {
+  stroke-dashoffset: calc(100 - var(--left));
+}
+.twist-shield__pic {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3f8fe0 0%, #164a8c 75%);
+}
+.twist-shield__pic .ui-icon {
+  width: 22px;
+  height: 22px;
+}
+.twist-shield.is-armed {
+  border-color: #ffe08a;
+  background: rgba(70, 52, 10, 0.92);
+}
+.twist-shield.is-up {
+  border-color: #3df0b8;
+}
+.twist-shield.is-up .twist-shield__word {
+  opacity: 0.85;
+}
+@keyframes twistShieldCall {
+  50% {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 0 6px rgba(143, 211, 255, 0.35);
+  }
+}
+:root[data-reduce-motion] .twist-shield {
+  animation: none;
+}
+/* A narrow phone with larger text: the picture only (a screen reader still
+   hears its name), so the pill keeps clear of the King's health number. */
+@media (max-width: 359px) {
+  :root:not([data-text-scale="normal"]) .twist-shield__word,
+  :root:not([data-text-scale="normal"]) .twist-head__word {
+    display: none;
+  }
+  :root:not([data-text-scale="normal"]) .twist-shield,
+  :root:not([data-text-scale="normal"]) .twist-head {
+    padding-inline: 2px;
+  }
+}
+
+/* ── Choosing a lane: a big target in each of your lanes ── */
+.twist-lanes {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-hud, 10) + 1);
+  pointer-events: none;
+}
+.twist-lanes[hidden],
+.twist-lane[hidden] {
+  display: none;
+}
+.twist-lane {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 104px;
+  min-height: 72px;
+  padding: 6px 12px;
+  border: 3px solid #ffffff;
+  border-radius: 18px;
+  background: rgba(34, 102, 196, 0.82);
+  color: #ffffff;
+  font-family: var(--cr-font);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: twistLaneGlow 1.2s ease-in-out infinite;
+}
+.twist-lane .ui-icon {
+  width: 28px;
+  height: 28px;
+}
+@keyframes twistLaneGlow {
+  50% {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 7px rgba(255, 255, 255, 0.28);
+  }
+}
+:root[data-reduce-motion] .twist-lane {
+  animation: none;
+}
+
+/* ── The other side's marks, by its name: its unused shield, its head start ── */
+.twist-foe-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-inline-start: 4px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #7a1d1d;
+  flex: none;
+}
+.twist-foe-mark[hidden] {
+  display: none;
+}
+.twist-foe-mark .ui-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* ── Your head start: a pill by the Sparks bar (the tray's top edge, its end) ── */
+.twist-head {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: var(--gutter-w, 8px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding-block: 2px;
+  padding-inline: 2px 10px;
+  border: 2px solid var(--cr-elixir, #3df0b8);
+  border-radius: var(--r-pill, 999px);
+  background: rgba(6, 44, 36, 0.86);
+  color: #ffffff;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.twist-head[hidden] {
+  display: none;
+}
+.twist-head .ui-icon {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #e6fff6;
+  color: #0d6b52;
+  flex: none;
+}

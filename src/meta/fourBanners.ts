@@ -448,7 +448,10 @@ export function recordBattle(state: BannersState, runId: number, index: number, 
 export function nextFoe(run: Pick<BannerRun, "size" | "planted" | "softer">): BannerFoe {
   const f = foesFor(run.size)[run.planted];
   if (!run.softer) return f;
-  return { ...f, tier: TIERS[Math.max(0, TIERS.indexOf(f.tier) - 1)] };
+  // Gentler: one step down, and it plays its cards the usual way instead of
+  // leading with its theme cards (S44: a theme lead found a deck with few
+  // air hitters too sharply for a second try).
+  return { ...f, tier: TIERS[Math.max(0, TIERS.indexOf(f.tier) - 1)], leadWith: [] };
 }
 
 /** Leave the run for good (Start over, or a finished or ended run put away). */

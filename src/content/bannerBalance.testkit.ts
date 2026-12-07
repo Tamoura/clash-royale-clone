@@ -18,10 +18,10 @@ import { createBot, tickBot } from "../game/bot";
 import type { CardId } from "../game/cards";
 import { BATTLE_DURATION, OVERTIME_DURATION, tick } from "../game/sim";
 import { levelProfile } from "../match/adventureRun";
-import { tierProfile, type Tier } from "../match/difficulty";
+import type { Tier } from "../match/difficulty";
 import { ARENAS } from "../meta/arenas";
 import { BANNER_CARDS, autoFillDecks, bannerPool, nextFoe, type RunSize } from "../meta/fourBanners";
-import { foesFor, orderForFoes, type BannerFoe } from "./bannerFoes";
+import { foeProfile, foesFor, orderForFoes, type BannerFoe } from "./bannerFoes";
 
 const DT = 1 / 30;
 export const SEEDS = 40;
@@ -78,10 +78,17 @@ export function runDecks(owned: readonly CardId[], size: RunSize): CardId[][] {
   return orderForFoes(made, foesFor(size));
 }
 
-/** One battle (no card levels) between a child at `level` and the bot at `tier`. */
-export function childWins(mine: readonly CardId[], foeDeck: readonly CardId[], tier: Tier, level: number, seed: number): boolean {
+/** One battle (no card levels) between a child at `level` and the bot at `tier`, leading with its theme cards (S44). */
+export function childWins(
+  mine: readonly CardId[],
+  foeDeck: readonly CardId[],
+  tier: Tier,
+  level: number,
+  seed: number,
+  leadWith: readonly CardId[] = [],
+): boolean {
   const b = createBattle([...mine], [...foeDeck], {}, 1);
-  const bot = createBot(100 + seed, tierProfile(tier));
+  const bot = createBot(100 + seed, foeProfile({ tier, leadWith }));
   const me = createBot(500 + seed, { ...levelProfile(level), side: "player" });
   while (!b.result && b.time < BATTLE_DURATION + OVERTIME_DURATION + 1) {
     tick(b, DT);
@@ -92,9 +99,9 @@ export function childWins(mine: readonly CardId[], foeDeck: readonly CardId[], t
   return b.result?.winner === "player";
 }
 
-export function childRate(deck: readonly CardId[], f: Pick<BannerFoe, "deck" | "tier">, level: number): number {
+export function childRate(deck: readonly CardId[], f: Pick<BannerFoe, "deck" | "tier" | "leadWith">, level: number): number {
   let n = 0;
-  for (let s = 0; s < SEEDS; s++) if (childWins(deck, f.deck, f.tier, level, FIRST_SEED + s)) n++;
+  for (let s = 0; s < SEEDS; s++) if (childWins(deck, f.deck, f.tier, level, FIRST_SEED + s, f.leadWith)) n++;
   return n / SEEDS;
 }
 

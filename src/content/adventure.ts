@@ -76,6 +76,13 @@ export interface TrailFoe {
   towerTroop?: TowerTroopId;
   /** Its King's ability (default Royal Rally, as every child starts with). */
   ability?: AbilityId;
+  /**
+   * Its theme cards (S44, round 11): a themed computer (the flyers of Sky
+   * Show, the builders of Builders' Yard) leads its pushes with one of
+   * these when it can (src/game/bot.ts leadWith). Troops and buildings of
+   * its own deck only (adventureTrail.test.ts checks).
+   */
+  leadWith?: readonly CardId[];
 }
 
 /** A puzzle battle: a fixed deck and a goal, and no computer player. */
@@ -279,7 +286,11 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Little Ones", "الصغار"],
       blurb: ["Lots of little troops. Spells sweep them!", "جنود صغار كثيرون. الحيل تكنسهم!"],
-      foe: { deck: ["skeletons", "bats", "minions", "skeleton-army", "archers", "knight", "arrows", "zap"], level: 0.35 },
+      foe: {
+        deck: ["skeletons", "bats", "minions", "skeleton-army", "archers", "knight", "arrows", "zap"],
+        level: 0.35,
+        leadWith: ["skeleton-army", "minions", "bats"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 1.1 },
     },
@@ -383,7 +394,11 @@ export const TRAIL: readonly TrailBattle[] = [
       gate: "gk2",
       name: ["Flint's Gate", "بوابة ريم"],
       blurb: ["Beat the Gatekeeper to go on!", "اهزم حارسة البوابة لتكمل رحلتك!"],
-      foe: { deck: ["hog-rider", "valkyrie", "knight", "archers", "cannon", "zap", "fireball", "skeletons"], level: 1.15 },
+      foe: {
+        deck: ["hog-rider", "valkyrie", "knight", "archers", "cannon", "zap", "fireball", "skeletons"],
+        level: 1.15,
+        leadWith: ["hog-rider"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 1.75 },
     },
@@ -396,7 +411,11 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Sky Show", "عرض السماء"],
       blurb: ["Everything flies! Bring troops that shoot up.", "كل شيء يطير! أحضر جنودًا يرمون للأعلى."],
-      foe: { deck: ["bats", "minions", "baby-dragon", "gargoyles", "balloon", "musketeer", "arrows", "zap"], level: 0.8 },
+      foe: {
+        deck: ["bats", "minions", "baby-dragon", "gargoyles", "balloon", "musketeer", "arrows", "zap"],
+        level: 0.8,
+        leadWith: ["balloon", "baby-dragon", "minions", "gargoyles", "bats"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 1.7 },
     },
@@ -428,7 +447,11 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Witch Night", "ليلة الطبول"],
       blurb: ["Witches keep calling little helpers!", "قارعات الطبول يستدعين المشاة دائمًا!"],
-      foe: { deck: ["witch", "tombstone", "skeletons", "skeleton-army", "knight", "archers", "fireball", "arrows"], level: 0.8 },
+      foe: {
+        deck: ["witch", "tombstone", "skeletons", "skeleton-army", "knight", "archers", "fireball", "arrows"],
+        level: 0.8,
+        leadWith: ["witch", "tombstone"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 1.45 },
     },
@@ -450,7 +473,11 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Builders' Yard", "ساحة البنّائين"],
       blurb: ["They build first, then wait behind.", "يبنون أولًا، ثم ينتظرون خلف المباني."],
-      foe: { deck: ["cannon", "tombstone", "elixir-collector", "archers", "musketeer", "wizard", "arrows", "knight"], level: 2 },
+      foe: {
+        deck: ["cannon", "tombstone", "elixir-collector", "archers", "musketeer", "wizard", "arrows", "knight"],
+        level: 2,
+        leadWith: ["cannon", "tombstone"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 2.6 },
     },
@@ -516,7 +543,11 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Frosty Ridge", "أرض الحسك"],
       blurb: ["They slow your troops down.", "يبطئون حركة جنودك."],
-      foe: { deck: ["ice-wizard", "freeze", "giant", "musketeer", "valkyrie", "mini-pekka", "baby-dragon", "fireball"], level: 1.3 },
+      foe: {
+        deck: ["ice-wizard", "freeze", "giant", "musketeer", "valkyrie", "mini-pekka", "baby-dragon", "fireball"],
+        level: 1.3,
+        leadWith: ["ice-wizard"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 1.9 },
     },
@@ -535,7 +566,12 @@ export const TRAIL: readonly TrailBattle[] = [
       twist: "deck",
       name: ["Big and Slow", "الكبار البطيئون"],
       blurb: ["Huge troops walk in slowly. Swarm them!", "جنود ضخام يمشون ببطء. حاصرهم بالكثرة!"],
-      foe: { deck: ["pekka", "mega-knight", "giant", "royal-giant", "musketeer", "archers", "zap", "fireball"], level: 2.3 },
+      foe: {
+        deck: ["pekka", "mega-knight", "giant", "royal-giant", "musketeer", "archers", "zap", "fireball"],
+        level: 2.3,
+        // Its two slow walkers lead; heavier leads made it a wall for the starter deck.
+        leadWith: ["giant", "royal-giant"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 3.3 },
     },
@@ -559,7 +595,12 @@ export const TRAIL: readonly TrailBattle[] = [
       gate: "gk5",
       name: ["Juniper's Gate", "بوابة رامي"],
       blurb: ["Beat the Gatekeeper to go on!", "اهزم حارس البوابة لتكمل رحلتك!"],
-      foe: { deck: ["minions", "gargoyles", "bats", "baby-dragon", "musketeer", "valkyrie", "zap", "fireball"], level: 2.65 },
+      foe: {
+        deck: ["minions", "gargoyles", "bats", "baby-dragon", "musketeer", "valkyrie", "zap", "fireball"],
+        level: 2.65,
+        // The falconer leads with his falcons (Golden Age: سرب الصقور).
+        leadWith: ["minions"],
+      },
       extras: [TOWERS, CROWNS],
       hard: { level: 3.15 },
     },

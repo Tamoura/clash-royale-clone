@@ -393,6 +393,15 @@ export function tierProfile(tier: Tier): BotProfile {
   return TIER_PROFILES[tier];
 }
 
+/**
+ * A themed computer (S44: Four Banners' bots): the tier's bot, leading its
+ * pushes with its theme cards (src/game/bot.ts leadWith). With no theme
+ * cards it is the tier's bot exactly.
+ */
+export function themedProfile(tier: Tier, leadWith: readonly CardId[]): BotProfile {
+  return leadWith.length ? { ...TIER_PROFILES[tier], leadWith: [...leadWith] } : TIER_PROFILES[tier];
+}
+
 // ---- Ladder personalities ----------------------------------------------------
 
 /** A ladder bot's personality (main.ts picks one per match). */

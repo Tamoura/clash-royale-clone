@@ -89,7 +89,8 @@ describe("the rename keeps every save", () => {
     for (const id of ["little-ones", "the-horde", "hog-rush", "sky-pirates", "mega-drop", "bridge-spam", "witch-party", "skeleton-storm"]) {
       expect(challengeIds, id).toContain(id);
     }
-    expect(GAME_MODES.map((m) => m.id)).toEqual(["classic", "triple", "mega", "mirror", "crazy", "sandbox"]);
+    // Round 11 adds the Big Finish ("finale"); every older id is kept.
+    expect(GAME_MODES.map((m) => m.id)).toEqual(["classic", "triple", "mega", "mirror", "crazy", "finale", "sandbox"]);
     expect(TOWER_TROOP_IDS).toEqual(["princess", "cannoneer", "duchess"]);
   });
 

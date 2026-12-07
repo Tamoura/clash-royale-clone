@@ -2040,6 +2040,9 @@ export class SoundEngine {
     if (wave === "boom") return this.boom();
     switch (ev.type) {
       case "ability":
+      // A lane shield rising (S44) rings out like the King's power: a moment
+      // both sides should notice.
+      case "shield":
         this.ability();
         break;
       case "deploy": {

@@ -104,12 +104,12 @@ afterEach(() => {
 });
 
 describe("the Party modes sheet lists every fun mode at once", () => {
-  it("from the start: all five fun modes and the Mixed-up deck; Mirror and Draft say what opens them, with no padlock", async () => {
+  it("from the start: all six fun modes and the Mixed-up deck; Mirror and Draft say what opens them, with no padlock", async () => {
     const p = await load();
     const c = ctxAt(0);
     p.openPartyModes(c);
     expect(doc.querySelector(".ui-sheet__title")!.textContent).toBe(uiTr("Party modes", "أنماط المرح"));
-    expect(rows()).toEqual(["triple", "mega", "mirror", "crazy", "draft", "mixed"]);
+    expect(rows()).toEqual(["triple", "finale", "mega", "mirror", "crazy", "draft", "mixed"]);
     expect(doc.querySelectorAll(".v2-party-row .v2-lock")).toHaveLength(0);
     expect(doc.querySelectorAll(".v2-party-row.is-later").map((r) => r.dataset.party)).toEqual(["mirror", "draft"]);
     const { unlockGoal } = await import("./battleSetup");
@@ -127,10 +127,10 @@ describe("the Party modes sheet lists every fun mode at once", () => {
     expect(doc.querySelector(".v2-party-next")).toBeNull();
   });
 
-  it("once every arena is reached: all six open, none waiting", async () => {
+  it("once every arena is reached: all seven open, none waiting", async () => {
     const p = await load();
     p.openPartyModes(ctxAt(3000));
-    expect(rows()).toEqual(["triple", "mega", "mirror", "crazy", "draft", "mixed"]);
+    expect(rows()).toEqual(["triple", "finale", "mega", "mirror", "crazy", "draft", "mixed"]);
     expect(doc.querySelectorAll(".v2-party-row.is-later")).toHaveLength(0);
   });
 
@@ -139,7 +139,7 @@ describe("the Party modes sheet lists every fun mode at once", () => {
     p.openPartyModes(ctxAt(3000));
     const text = doc.querySelector(".v2-party")!.textContent!;
     expect(text).not.toMatch(/month|week|today|left|hurry|last chance|ends|reward|prize|win \d|streak/i);
-    for (const id of ["triple", "mega", "mirror", "crazy", "draft", "mixed"] as const) {
+    for (const id of ["triple", "finale", "mega", "mirror", "crazy", "draft", "mixed"] as const) {
       const t = p.PARTY_TEXT[id];
       for (const s of [...t.name, ...t.line]) expect(longestSentence(s), s).toBeLessThanOrEqual(WORDS_PER_LINE);
     }
