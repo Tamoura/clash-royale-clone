@@ -8,10 +8,10 @@
  * Classic and the Golden Age share most pictures. Two are their own:
  * Rage is a war horn bursting with sparks in Classic and a pair of war
  * drums (a naqqara) in the Golden Age, where the card is حماسة (zeal);
- * Heal is a glowing plus in Classic, as the battle's heal floats them,
+ * Heal is glowing hearts in Classic, as the battle's heal floats them,
  * and a physician's flask with herbs in the Golden Age (شفاء). No picture
- * carries a rune circle, a magic sign, a star, a crescent or any writing,
- * in either edition. (An ice caltrop for the Golden Freeze, حسك, was tried
+ * carries a rune circle, a magic sign, a star, a crescent, a cross (Heal's
+ * plus signs became hearts) or any writing, in either edition. (An ice caltrop for the Golden Freeze, حسك, was tried
  * and dropped: four ice spikes seen from the front read as a star. Both
  * editions show the ice crystals the battle's freeze is made of.)
  *
@@ -64,8 +64,8 @@ export const ARROW = { feather: 0xe8dcc0, shaft: 0x7a5030, head: 0xa9b4c0 } as c
 export const BOLT = { core: 0xd2ecff, side: 0x3d93ff, halo: 0x2f8dff, flash: 0xa9dcff } as const;
 /** Freeze: the ice of the dome and the frost. */
 export const ICE = { body: 0x9fe0ff, deep: 0x5fb8e8, frost: 0xe6f7ff } as const;
-/** Heal: the plus signs and the glow they float up from. */
-export const HEAL = { plus: 0x8ff0b4, face: 0xe6fff0, glow: 0x6ee7a0 } as const;
+/** Heal: the hearts' side and face, and the glow they float up from. */
+export const HEAL = { side: 0x8ff0b4, face: 0xe6fff0, glow: 0x6ee7a0 } as const;
 /** Tornado: the swirl's light and dark greys. */
 export const SWIRL = { light: 0xe4ebf4, dark: 0xaab4c2, dust: 0xc8b896 } as const;
 /** Brass for the Classic horn, copper and skin for the Golden drums. */
@@ -519,48 +519,31 @@ function snow(g: THREE.Group, at: readonly (readonly [number, number])[]): void 
   });
 }
 
-/** A rounded plus sign, extruded. */
-function plusGeometry(arm: number, w: number, depth: number): THREE.BufferGeometry {
+/** A plump heart, its point down, about `w` across, extruded (healing, as the battle floats them). */
+function heartGeometry(w: number, depth: number): THREE.BufferGeometry {
+  const h = w * 0.92;
   const s = new THREE.Shape();
-  const r = w * 0.32; // rounded ends
-  const h = w / 2;
-  s.moveTo(-h, arm - r);
-  s.quadraticCurveTo(-h, arm, -h + r, arm);
-  s.lineTo(h - r, arm);
-  s.quadraticCurveTo(h, arm, h, arm - r);
-  s.lineTo(h, h);
-  s.lineTo(arm - r, h);
-  s.quadraticCurveTo(arm, h, arm, h - r);
-  s.lineTo(arm, -h + r);
-  s.quadraticCurveTo(arm, -h, arm - r, -h);
-  s.lineTo(h, -h);
-  s.lineTo(h, -arm + r);
-  s.quadraticCurveTo(h, -arm, h - r, -arm);
-  s.lineTo(-h + r, -arm);
-  s.quadraticCurveTo(-h, -arm, -h, -arm + r);
-  s.lineTo(-h, -h);
-  s.lineTo(-arm + r, -h);
-  s.quadraticCurveTo(-arm, -h, -arm, -h + r);
-  s.lineTo(-arm, h - r);
-  s.quadraticCurveTo(-arm, h, -arm + r, h);
-  s.lineTo(-h, h);
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: depth * 0.3, bevelSize: w * 0.08, bevelSegments: 2 });
+  s.moveTo(0, -h * 0.5);
+  s.bezierCurveTo(-w * 0.18, -h * 0.32, -w * 0.5, -h * 0.1, -w * 0.5, h * 0.12);
+  s.bezierCurveTo(-w * 0.5, h * 0.52, -w * 0.06, h * 0.58, 0, h * 0.32);
+  s.bezierCurveTo(w * 0.06, h * 0.58, w * 0.5, h * 0.52, w * 0.5, h * 0.12);
+  s.bezierCurveTo(w * 0.5, -h * 0.1, w * 0.18, -h * 0.32, 0, -h * 0.5);
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: depth * 0.3, bevelSize: w * 0.05, bevelSegments: 2, curveSegments: 8 });
   geo.translate(0, 0, -depth / 2);
   return geo;
 }
 
-/** Classic Heal: the battle's plus signs floating up off its green glow. */
-function healPlus(): SpellSubject {
+/** Classic Heal: the battle's hearts floating up off its green glow. */
+function healHearts(): SpellSubject {
   const g = new THREE.Group();
   g.name = "heal";
   const solid = new THREE.Group();
-  const big = mesh(plusGeometry(0.4, 0.3, 0.16), [toon(HEAL.face), toon(HEAL.plus)], "heal-plus");
+  const big = mesh(heartGeometry(0.78, 0.16), [toon(HEAL.face), toon(HEAL.side)], "heal-heart");
   big.position.set(0, 0.5, 0.05);
   big.rotation.set(-0.12, 0.3, 0.05);
   solid.add(big);
   for (const [x, y, s, rz] of [[-0.52, 0.98, 0.42, 0.2], [0.55, 0.88, 0.34, -0.18]] as const) {
-    const p = mesh(plusGeometry(0.4, 0.3, 0.16), [toon(HEAL.face), toon(HEAL.plus)], "heal-plus");
+    const p = mesh(heartGeometry(0.78, 0.16), [toon(HEAL.face), toon(HEAL.side)], "heal-heart");
     p.scale.setScalar(s);
     p.position.set(x, y, -0.1);
     p.rotation.set(0, 0.3, rz);
@@ -939,7 +922,7 @@ export function spellSubject(id: CardId, arabic: boolean, palette: TeamPalette =
     case "freeze":
       return freezeCrystals();
     case "heal":
-      return arabic ? healFlask() : healPlus();
+      return arabic ? healFlask() : healHearts();
     case "tornado":
       return tornado();
     case "mirror":

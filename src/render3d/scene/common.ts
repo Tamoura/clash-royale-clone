@@ -101,7 +101,7 @@ export interface EntityView extends InterpTrack {
   /** Resting scale (towers stand 1.5x for prominence). */
   baseScale?: number;
   /** Spinning stars shown while the entity is stunned (lazy). */
-  stunStars?: THREE.Sprite;
+  stunSwirls?: THREE.Sprite;
   /** Whether any emissive glow (flash/rage/charge) is applied. */
   glowing?: boolean;
   /** Character perched on a tower (princess archer / the king). */

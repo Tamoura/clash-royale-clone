@@ -2,8 +2,8 @@
  * The Golden Age edition's cast: an overlay for every Classic humanoid the
  * edition shows (turban helmets, keffiyeh-style hoods, scimitars, sashes,
  * the edition palette of turquoise, gold, sand and cream) and the edition's
- * own humanoids from characters3d.ts's ISLAMIC_BUILDERS: the Janissary,
- * Duelist, War Drummer, Alchemist, Cataphract, Mamluk Amir, Militia,
+ * own humanoids from characters3d.ts's ISLAMIC_BUILDERS: the Musket Bearer,
+ * Duelist, War Drummer, Alchemist, Cataphract, Thunder Horseman, Militia,
  * Bombardier, Treasure Digger and Camel Raider, each mirroring what it
  * wears and carries today. Respectful: no religious symbols on units.
  *
@@ -107,9 +107,29 @@ const slungQuiver = (leather: number, fletch: number, shaft: number): ReturnType
   return out;
 };
 
-/** A bow arc in the shooting hand, out past the shoulders. */
-const bowArc = (): THREE.BufferGeometry =>
-  new THREE.TorusGeometry(0.64, 0.05, 5, 16, Math.PI * 0.85).rotateZ(Math.PI * 0.575).rotateY(Math.PI / 2).translate(0, 0.15, -0.2);
+/** A bow arc in the shooting hand, out past the shoulders (`r` its radius). */
+const bowArc = (r = 0.64): THREE.BufferGeometry =>
+  new THREE.TorusGeometry(r, 0.05, 5, 16, Math.PI * 0.85).rotateZ(Math.PI * 0.575).rotateY(Math.PI / 2).translate(0, 0.15, -0.2);
+
+/**
+ * The bow princess's robe: a royal violet (her own colour block; the archers
+ * wear turquoise under their sage cover). Clear of every team hue family.
+ */
+const ROYAL_VIOLET = 0x6a3aac;
+/** Her head cover: a pale lavender silk over the violet (the archers' is sage; the duchess keeps the sand silk). */
+const LAVENDER = 0xc9b6e4;
+
+/**
+ * The bow princess's cover falls on over her shoulders round the sides and
+ * the back, flaring like a short cloak (open in front, over her arms): her
+ * own outline at a squint, wider at the shoulders than the archers' (whose
+ * quiver stands up behind instead). Its broad hem is her side's colour, so
+ * from behind her side shows on the veil as well as on her head band.
+ */
+const shoulderVeil = (cloth: number): ReturnType<typeof x>[] => [
+  x("chest", cloth, () => drape({ top: 1.4, bottom: 1.1, rx: [0.56, 0.8], rz: [0.52, 0.71], z: -0.05, arc: [1.05, Math.PI * 2 - 1.05], thick: 0.05, seg: 16, rows: 3, belly: 0.04 })),
+  x("chest", "team", () => drape({ top: 1.12, bottom: 0.98, rx: [0.8, 0.84], rz: [0.71, 0.74], z: -0.05, arc: [1.05, Math.PI * 2 - 1.05], thick: 0.05, seg: 16, rows: 1 }), { cloth: true }),
+];
 
 export const GOLDEN: Record<string, Variant> = {
   // ------------------------------------------------ overlays of the Classic roster
@@ -193,18 +213,24 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Rogue_Cape"],
     team: /Cape/,
-    paint: { "1,0": 0x4a3020, "0,1": TURQ, "1,1": "team" },
-    // Full hair cover (S62): the circlet sits up on the sand silk that covers her hair.
+    // Round 10: parted from the archers at a squint (they measured 0.81, the
+    // closest pair): her own colour block, a royal violet robe under a pale
+    // lavender head cover (they wear turquoise under sage), a bigger gold
+    // crown standing up on her cover, and a bigger bow in gold where theirs
+    // is brown wood. Her head cover is as full as before: only its colour changed.
+    paint: { "1,0": 0x4a3020, "0,1": ROYAL_VIOLET, "1,1": "team" },
+    // Full hair cover (S62): the crown sits up on the sand silk that covers her hair.
     extras: [
-      ...crown(GOLD, 0.34, HEAD_TOP + 0.02, EMERALD),
-      ...headCover(),
-      inHand(0x8a5a2e, bowArc),
+      ...crown(GOLD, 0.42, HEAD_TOP + 0.06, EMERALD),
+      ...headCover(LAVENDER),
+      ...shoulderVeil(LAVENDER),
+      inHand(GOLD, () => bowArc(0.76)),
     ],
     idle: "Idle",
     walk: "Walking_A",
     attack: "1H_Ranged_Shoot",
     strike: 0.3,
-    back: ["gold circlet on a team band", "sand silk head cover down to the shoulders, gold hem", "bow"],
+    back: ["big gold crown on a team band", "pale lavender head cover down to the shoulders, gold hem", "royal violet robe", "big gold bow"],
   },
   executioner: {
     file: "barbarian",
@@ -297,7 +323,10 @@ export const GOLDEN: Record<string, Variant> = {
 
   // ------------------------------------------------ the edition's own humanoids
   musketeer: {
-    // JANISSARY: tall white bork hat, teal coat with gold trim, a long matchlock.
+    // MUSKET BEARER (حامل البندقية): a cream turban with a gold jewel on a team
+    // middle roll, teal coat with gold trim, a long matchlock. Round 10 review:
+    // he wore a tall white felt hat, the best-known mark of the historical
+    // corps whose name the card no longer carries.
     file: "rogue",
     skin: 0xd9a06e,
     scale: 0.96,
@@ -306,15 +335,14 @@ export const GOLDEN: Record<string, Variant> = {
     paint: { "1,0": 0x4a3020, "0,1": 0x2a7f7a, "1,1": "team", "3,0": GOLD },
     extras: [
       ...musket(0x6d4c41, 0x9aa3ad, GOLD),
-      x("head", CREAM, () => cyl(0.36, 0.44, 0.66, 0, HEAD_TOP + 0.22, -0.1, 14, -0.3)),
-      headband("team", HEAD_TOP - 0.28, HEAD_TOP + 0.08, 0.49),
+      ...turban(CREAM, "team", HEAD_TOP - 0.18, 0.5, GOLD),
       ...beard(0x4a3020, 0.5),
     ],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
-    back: ["tall white bork hat on a team band", "matchlock barrel past the shoulder", "team cape"],
+    back: ["cream turban with a team middle roll and a gold jewel", "matchlock barrel past the shoulder", "team cape"],
   },
   "mini-pekka": {
     // DUELIST: a lean swordsman with twin scimitars and a spiked steel helm.
@@ -397,7 +425,7 @@ export const GOLDEN: Record<string, Variant> = {
     back: ["steel nasal helm with a spike over a team wrap", "kontos lance", "steel-barded horse under a team saddle cloth"],
   },
   "mega-knight": {
-    // MAMLUK AMIR: ornate teal-and-gold plate, a fluted helmet, spiked mace fists.
+    // THUNDER HORSEMAN (فارس الرعد): ornate teal-and-gold plate, a fluted helmet, spiked mace fists.
     file: "knight",
     skin: 0x9a6440,
     scale: 1.18,
@@ -511,13 +539,18 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.95,
     props: ["Rogue_Cape", "2H_Crossbow"],
     team: /Cape/,
-    paint: { "1,0": 0x4a3020, "1,1": "team", "0,1": CREAM },
-    extras: [x("head", GOLD, () => torus(0.5, 0.05, 0, 1.98, 0, Math.PI / 2, 16))],
+    // Round 10: her hood is her own sand silk (a full head cover, no hair
+    // shows) and her side is a broad plain team band round it, where the
+    // battle camera looks (TOP-THIRD RULE). It was a team hood with a thin
+    // gold ring round it: a thin cord ring round a head cloth reads as a
+    // man's agal, and the thin gold was the only thing on her hood.
+    paint: { "1,0": 0x4a3020, "1,1": VEIL, "0,1": CREAM },
+    extras: [headband("team", 1.84, 2.15, 0.53)],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
-    back: ["team hood with a gold band", "crossbow over the parapet"],
+    back: ["sand silk hood with a broad team band", "team cape", "crossbow over the parapet"],
   },
   "tower-king": {
     file: "knight",

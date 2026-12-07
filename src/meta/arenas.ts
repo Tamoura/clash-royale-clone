@@ -98,7 +98,8 @@ export const ARENAS: ArenaDef[] = [
   {
     id: "jungle-arena",
     name: "Sledge Hill",
-    ar: "بساتين الغوطة",
+    // Round 10: pomegranate orchards of our own (the old name recalled a real place at war for adult readers).
+    ar: "بساتين الرمّان",
     trophies: 2400,
     unlocks: ["executioner", "mega-knight", "skeleton-barrel", "mirror"],
   },

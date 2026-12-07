@@ -27,18 +27,7 @@ import { DECK, getCard, type CardId } from "../../game/cards";
 import { canPutInDeck } from "../../meta/collection";
 import { encodeDeck, lockedCards, parseDeckCode, type DeckCodeError } from "../../meta/deckCode";
 import { deckLinkFor } from "../../meta/deckLink";
-import {
-  SLOT_COUNT,
-  SLOT_NAME_MAX,
-  loadDeckSlots,
-  playableDeck,
-  renameSlot,
-  saveDeckSlots,
-  setActiveSlot,
-  setSlotCards,
-  type DeckSlotStore,
-  type DeckSlots,
-} from "../../meta/decks";
+import { SLOT_NAME_MAX, renameSlot, saveDeckSlots, setSlotCards } from "../../meta/decks";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { cardDisplayName } from "../../render/cardNames";
 import { button, toast } from "../components";
@@ -52,6 +41,7 @@ import { cardSilhouette } from "./collection";
 import { PACE_ICON, averageCost, deckPace } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { mountSubscreen, openSheet, scrollerOf, section, sfx, splitColumns } from "./frame";
+import { activateSlot, readSlots, slotName, slotSwitcher, store } from "./deckSlots";
 import "../styles/decks.css";
 
 export function openDeckPicker(ctx: AppCtx, opts: DeckPickerOpts = { mode: "deck" }): void {
@@ -255,90 +245,9 @@ export function codeErrorText(tr: AppCtx["tr"], error: DeckCodeError, detail?: s
 
 // ---- Deck slots ---------------------------------------------------------------
 
-function store(): DeckSlotStore | null {
-  try {
-    return localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** The deck slots, reconciled with the live deck (meta.playerDeck). */
-export function readSlots(ctx: AppCtx): DeckSlots {
-  return loadDeckSlots(store(), ctx.meta.playerDeck);
-}
-
-/** "Deck 2" or the slot's custom name. */
-export function slotName(ctx: AppCtx, slots: DeckSlots, i: number): string {
-  return slots.slots[i]?.name || ctx.tr(`Deck ${i + 1}`, `تشكيلة ${fmtNum(i + 1)}`);
-}
-
-/**
- * Make slot i the active deck: the next battle (bot or online) uses it.
- * Returns the new slots.
- */
-export function activateSlot(ctx: AppCtx, slots: DeckSlots, i: number): DeckSlots {
-  const { meta } = ctx;
-  const next = setActiveSlot(slots, i);
-  if (next === slots) return slots;
-  const deck = playableDeck(next, i, ownedSet(meta.profile.owned));
-  const saved = setSlotCards(next, i, deck);
-  // Save the slots before persistProfile: its mirror writes into the active slot.
-  saveDeckSlots(saved, store());
-  meta.playerDeck = deck;
-  meta.profile = { ...meta.profile, deck };
-  ctx.persistProfile();
-  return saved;
-}
-
-/**
- * The 1 / 2 / 3 slot switcher (a radio group). `onPick` gets the tapped
- * slot; arrow keys move between slots.
- */
-export function slotSwitcher(ctx: AppCtx, slots: DeckSlots, onPick: (i: number) => void): HTMLElement {
-  const { tr } = ctx;
-  const row = document.createElement("div");
-  row.className = "dq-slots";
-  row.setAttribute("role", "radiogroup");
-  row.setAttribute("aria-label", tr("Deck slots", "خانات التشكيلات"));
-  const buttons: HTMLButtonElement[] = [];
-  for (let i = 0; i < SLOT_COUNT; i++) {
-    const b = document.createElement("button");
-    b.type = "button";
-    const on = i === slots.active;
-    b.className = "dq-slot" + (on ? " is-active" : "");
-    b.dataset.slot = String(i);
-    b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(on));
-    b.tabIndex = on ? 0 : -1;
-    const num = document.createElement("span");
-    num.className = "dq-slot__num";
-    num.textContent = fmtNum(i + 1);
-    // The number is in the circle: an unnamed slot just says "Deck".
-    const name = document.createElement("span");
-    name.className = "dq-slot__name";
-    name.textContent = slots.slots[i]?.name || tr("Deck", "تشكيلة");
-    b.append(num, name);
-    b.setAttribute("aria-label", slotName(ctx, slots, i));
-    b.addEventListener("click", () => onPick(i));
-    buttons.push(b);
-    row.appendChild(b);
-  }
-  row.addEventListener("keydown", (e) => {
-    const rtl = row.closest("[dir=rtl]") !== null;
-    const fwd = rtl ? "ArrowLeft" : "ArrowRight";
-    const back = rtl ? "ArrowRight" : "ArrowLeft";
-    const dir = e.key === fwd ? 1 : e.key === back ? -1 : 0;
-    if (!dir) return;
-    e.preventDefault();
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const next = ((at < 0 ? slots.active : at) + dir + SLOT_COUNT) % SLOT_COUNT;
-    const host = row.parentElement;
-    onPick(next);
-    host?.querySelector<HTMLButtonElement>(`.dq-slot[data-slot="${next}"]`)?.focus();
-  });
-  return row;
-}
+// The 1 / 2 / 3 switcher and its helpers live in ./deckSlots.ts: Home's Cards
+// tab shows them, and this editor loads on first use (src/app/pieces.ts).
+export { activateSlot, readSlots, slotName, slotSwitcher };
 
 // ---- Clipboard ----------------------------------------------------------------
 

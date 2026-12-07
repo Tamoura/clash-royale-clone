@@ -1,0 +1,147 @@
+/* ============================================================
+   The Helper and Slower pace (S55): the pill on the child's side of the
+   board, the helper hand over its next card, and their switches in the
+   Grown-ups corner and Battle setup (ui/helperHud.ts, ui/helperSetup.ts).
+   Teal is the Helper's own colour (ui/helperArt.ts HELPER_TEAL).
+   ============================================================ */
+
+/* ── In battle: the pill on the child's side, on the tray's top edge ── */
+.helper-pill {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  /* The tray is laid out left to right in both editions (Next on the left):
+     the pill stays at its left end; each part reads in its own language. */
+  left: var(--gutter-w, 8px);
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.helper-pill[hidden],
+.helper-pill__part[hidden] {
+  display: none;
+}
+.helper-pill__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding-block: 2px;
+  padding-inline: 2px 10px;
+  border: 2px solid #14a38b;
+  border-radius: var(--r-pill);
+  background: rgba(6, 38, 34, 0.84);
+  color: #ffffff;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.helper-pill__art {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.helper-pill__pace .ui-icon {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #e6fbf6;
+  box-shadow: inset 0 0 0 2px #14a38b;
+  flex: none;
+}
+
+/* A narrow phone, or a phone with larger text: the pictures only (a screen
+   reader still says what each is), so the pill keeps clear of the King's
+   health number in the middle. */
+@media (max-width: 359px) {
+  .helper-pill__word {
+    display: none;
+  }
+  .helper-pill__part {
+    padding-inline: 2px;
+  }
+}
+/* A phone under 430 px: Slower pace shows its turtle only (the Helper keeps
+   its word), so the pill ends left of the King's health number. With both
+   words it reached 172-175 px on a 390 px phone, where the King's number
+   starts at 163-169 (round 10 integration). */
+@media (max-width: 429px) {
+  .helper-pill__pace .helper-pill__word {
+    display: none;
+  }
+  .helper-pill__pace {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 429px) {
+  :root:not([data-text-scale="normal"]) .helper-pill__word {
+    display: none;
+  }
+  :root:not([data-text-scale="normal"]) .helper-pill__part {
+    padding-inline: 2px;
+  }
+}
+
+/* ── Its next card: a thin teal frame round the card, and the helper crest
+   as a badge on its top corner. No pointing finger and no glow: the
+   guided battle's white glove over a glowing card means "tap this", and
+   this says "the Helper's next card" (round 10 review). ── */
+#hud.v2 button.card.helper-next {
+  box-shadow: 0 0 0 3px #14a38b;
+}
+.helper-badge {
+  --helper-t: 0;
+  position: absolute;
+  /* The top start corner (the hand tray runs left to right in both
+     editions): the level chip has the other top corner, the Sparks still
+     needed the middle, the cost the bottom. */
+  left: -8px;
+  top: -9px;
+  z-index: 6;
+  /* Sized to the card: 22 px on a 390 phone's card, 26 px at most. */
+  width: clamp(20px, calc(var(--cw, 64px) * 0.36), 26px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  /* It grows to its full size as the Helper's second runs. */
+  transform: scale(calc(0.7 + var(--helper-t) * 0.3));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.helper-badge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+:root[data-reduce-motion] .helper-badge {
+  transform: none;
+}
+
+/* ── The Grown-ups corner and Battle setup ── */
+.helper-corner__crest,
+.helper-setup__crest {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.helper-corner__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--on-surface);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.helper-corner__who svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.helper-setup .v2-set-row {
+  padding-inline: 0;
+}

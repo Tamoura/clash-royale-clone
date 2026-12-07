@@ -60,6 +60,12 @@ export type Hooks = {
    * field or as soon as a tap skipped it (S16).
    */
   resultShown: { battle: BattleState };
+  /**
+   * The modelled characters (the pack) are in, and card pictures drawn
+   * before now have been dropped (render3d/scene/views/troops.ts): a
+   * picture still on screen can be drawn again in its modelled look.
+   */
+  castArrived: Record<string, never>;
 };
 
 type Listener<K extends keyof Hooks> = (payload: Hooks[K]) => void;

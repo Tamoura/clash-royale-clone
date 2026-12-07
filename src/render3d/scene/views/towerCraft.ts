@@ -509,14 +509,31 @@ let bandTex: THREE.CanvasTexture | null = null;
 
 /**
  * Zellige band for the Golden Age parapet and turret drums: turquoise tile
- * with gold strapwork borders and cream eight-point stars around
- * terracotta hearts (THEME colours, never a team colour).
+ * with gold strapwork borders, cream round medallions ringed in gold around
+ * terracotta hearts, and gold lozenges between them (THEME colours, never a
+ * team colour). Owner rule: no star of any number of points, so every
+ * medallion is round (they were eight-point stars of two squares).
  */
 export function zelligeTexture(): THREE.CanvasTexture {
   if (bandTex) return bandTex;
-  const W = 128;
-  const H = 32;
-  const { c, ctx } = canvas(W, H);
+  const { c, ctx } = canvas(ZELLIGE_W, ZELLIGE_H);
+  paintZelligeBand(ctx);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  bandTex = tex;
+  return tex;
+}
+
+const ZELLIGE_W = 128;
+const ZELLIGE_H = 32;
+
+/** Paint the tile band (128 x 32) into `ctx`; exported for the ornament guard. */
+export function paintZelligeBand(ctx: CanvasRenderingContext2D): void {
+  const W = ZELLIGE_W;
+  const H = ZELLIGE_H;
   const hex = (n: number): string => "#" + n.toString(16).padStart(6, "0");
   ctx.fillStyle = hex(0x168f8c);
   ctx.fillRect(0, 0, W, H);
@@ -526,21 +543,19 @@ export function zelligeTexture(): THREE.CanvasTexture {
   ctx.fillStyle = hex(0x8a6a22);
   ctx.fillRect(0, 5, W, 1);
   ctx.fillRect(0, H - 6, W, 1);
-  const star = (cx: number, cy: number, r: number, fill: string): void => {
+  const disc = (cx: number, cy: number, r: number, fill: string): void => {
     ctx.fillStyle = fill;
-    for (const rot of [0, Math.PI / 4]) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      ctx.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
-      ctx.restore();
-    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
   };
   for (let i = 0; i < 4; i++) {
     const cx = i * 32 + 16;
-    star(cx, H / 2, 9.5, "#f4ead2");
-    star(cx, H / 2, 5, hex(0xb85c38));
-    // Small gold diamonds between the stars.
+    // A round medallion: a gold ring, a cream field, a terracotta heart.
+    disc(cx, H / 2, 9.6, hex(0xe2b84c));
+    disc(cx, H / 2, 8.2, "#f4ead2");
+    disc(cx, H / 2, 4.6, hex(0xb85c38));
+    // Small gold lozenges between the medallions.
     ctx.fillStyle = hex(0xe2b84c);
     ctx.save();
     ctx.translate(cx + 16, H / 2);
@@ -548,13 +563,6 @@ export function zelligeTexture(): THREE.CanvasTexture {
     ctx.fillRect(-3, -3, 6, 6);
     ctx.restore();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  tex.userData.shared = true;
-  bandTex = tex;
-  return tex;
 }
 
 const crackCache = new Map<number, THREE.CanvasTexture>();
@@ -1372,7 +1380,8 @@ function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: numb
     }
     return;
   }
-  // Four squares in a two-by-two block.
+  // Four squares in a two-by-two block, edge to edge: a gap between them
+  // would show the banner's own colour as a thin cross (no cross is drawn).
   const q = 0.1 * k;
   for (const [dx, dy, color] of [
     [-1, 1, PATTERN_CREAM],
@@ -1380,7 +1389,7 @@ function runPattern(c: Ctx, which: "pennants" | "quarters", cx: number, cy: numb
     [-1, -1, GOLD],
     [1, -1, PATTERN_CREAM],
   ] as const) {
-    const g = new THREE.BoxGeometry(q * 0.92, q * 0.92, 0.02);
+    const g = new THREE.BoxGeometry(q, q, 0.02);
     s.add(g, color, cx + (dx * q) / 2, cy + (dy * q) / 2, ez, 0, lit, o);
   }
 }

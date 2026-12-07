@@ -33,6 +33,7 @@ import { EDITION_COPY, editionArt, switchEdition } from "./editionGate";
 import { grownUpsGroup } from "./grownUps";
 import { ask, openSheet } from "./frame";
 import { backupGroup } from "./saveSheet";
+import { DIGIT_OPTIONS } from "../digitOptions";
 
 export interface SettingsOpts {
   onClose?: () => void;
@@ -174,17 +175,9 @@ function segRow<T>(ic: IconName, label: string, options: { value: T; label: stri
   return row;
 }
 
-/**
- * The Golden Age's Numbers choice (S65): every number it shows in ١٢٣ or
- * in 123. Each choice is the digits themselves, and its line under the
- * row shows the clock and gold as they will look. These words never go
- * through tr(), which writes numbers in the chosen digits: they must show
- * both kinds whatever is picked.
- */
-export const DIGIT_OPTIONS: readonly { value: DigitChoice; label: string; blurb: string }[] = [
-  { value: "arabic", label: "١٢٣", blurb: "الساعة ٢:٣٠ والذهب ١٬٢٥٠" },
-  { value: "western", label: "123", blurb: "الساعة 2:30 والذهب 1,250" },
-];
+// The Golden Age's Numbers choice (S65): its two choices live in
+// ../digitOptions.ts (What's new shows them too, and Settings loads on first use).
+export { DIGIT_OPTIONS };
 
 /** The Numbers row (Golden Age only; Classic always shows 123). */
 export function numbersRow(): HTMLElement {

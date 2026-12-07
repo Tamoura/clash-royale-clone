@@ -20,7 +20,10 @@ import { on } from "../app/hooks";
 import type { CardId } from "../game/cards";
 import { tutorialDone } from "../game/tutorial";
 import { deckFromSearch, withoutDeckParam } from "../meta/deckLink";
-import { openDeckLinkSheet } from "./screens/deckPicker";
+// The deck editor (and the deck link's sheet) loads on first use (src/app/pieces.ts).
+import { deckPickerPiece } from "../app/pieces";
+import { lazyCall } from "./pieceWait";
+const openDeckLinkSheet = lazyCall(deckPickerPiece, (m) => m.openDeckLinkSheet);
 
 /** While a sheet, dialog or the gift reveal is up, look again this often. */
 export const DECK_LINK_POLL_MS = 700;

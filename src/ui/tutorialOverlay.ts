@@ -31,11 +31,13 @@ import { button, confirm, sheet } from "./components";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { reducedMotion } from "./prefs";
+import { LineVoice, speakerButton, stopReading } from "./readAloud";
 import { roomCodeText } from "./roomCode";
 import { cardDisplayName } from "../render/cardNames";
 import { ARABIC } from "../render3d/theme";
 import { BLOW_MS, MOMENT_MS } from "../render3d/celebration";
 import { TEACH_LINES, teachIdleText, teachNudgeCopy, teachStepHint, teachStepText } from "./teachWords";
+import { HAND_SVG } from "./handArt";
 
 /** The latest the ending comes after the finish: once the moment on the field is over (S16). */
 const TUTORIAL_ENDING_LATEST_MS = BLOW_MS + MOMENT_MS + 250;
@@ -44,17 +46,9 @@ export { tutorialDone } from "../game/tutorial";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** An original cartoon glove; the fingertip sits at HAND_TIP in its viewBox. */
-export const HAND_SVG =
-  `<svg viewBox="0 0 64 72" aria-hidden="true" focusable="false">` +
-  `<g stroke="#1a1030" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">` +
-  `<path fill="#ffffff" d="M20 36V10a6 6 0 0 1 12 0v26z"/>` +
-  `<path fill="#ffffff" d="M14 42c0-5 3-8 7-8h22c5 0 8 3 8 8v9c0 9-7 15-16 15h-6c-8 0-15-6-15-15z"/>` +
-  `<path fill="#dfe7f2" stroke="none" d="M17 52c2 7 7 11 14 11h4c6 0 11-4 13-10-4 4-9 5-15 5s-12-2-16-6z"/>` +
-  `<path fill="none" d="M33 34v8M41 34v8"/>` +
-  `<path fill="#ffffff" d="M15 45c-5-1-8 1-8 5s3 6 8 6"/>` +
-  `<rect class="tut-hand-cuff" x="17" y="63" width="30" height="8" rx="3"/>` +
-  `</g></svg>`;
+// The glove (an original cartoon) lives in ./handArt.ts: the gift shelf points with it too,
+// and the guided battle loads on first use (src/app/pieces.ts). Its fingertip sits at HAND_TIP.
+export { HAND_SVG };
 const HAND_VIEW = { w: 64, h: 72 };
 const HAND_TIP = { x: 26, y: 5 };
 const HAND_PX = 58;
@@ -99,6 +93,8 @@ interface Session {
   dots: HTMLElement;
   /** The bubble's top row: the step dots and the Skip link. */
   skipSlot: HTMLElement;
+  /** Read-aloud (S53): the coach's words read as they change, with Auto. */
+  voice: LineVoice;
   actions: HTMLElement;
   /** Clicks on the overlay are ignored until this time (performance.now ms). */
   swallowUntil: number;
@@ -207,12 +203,16 @@ export function nudgeCopy(
   if (target) {
     const n = name(target);
     if (pressed === target) return null;
-    if (pressed) return [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم بطاقة ${n} المضيئة!`];
+    // The Arabic names the card after the glowing card, as Teach a grown-up
+    // does («البطاقة المضيئة: فارس»): «بطاقة فارس المضيئة» put the article on
+    // the adjective and not the name (round 10 review), and this reads right
+    // for every name, one word or two.
+    if (pressed) return [`Not that one. Use the glowing ${n} card!`, `ليست هذه. استخدم البطاقة المضيئة: ${n}!`];
     // Tap first (S30): the card, then the spot. With the card already
     // picked, only the spot is left to tap.
     return picked
       ? ["Now tap the glowing spot!", "الآن اضغط على البقعة المضيئة!"]
-      : [`Tap the glowing ${n} card, then the spot!`, `اضغط على بطاقة ${n} المضيئة، ثم على البقعة!`];
+      : [`Tap the glowing ${n} card, then the spot!`, `اضغط على البطاقة المضيئة: ${n}، ثم على البقعة!`];
   }
   if (step.anchor === "ability") {
     return pressed
@@ -429,6 +429,9 @@ function buildOverlay(): Pick<
   const dots = el("div", "tut-dots", head);
   dots.setAttribute("aria-hidden", "true");
   for (let i = 0; i < TUTORIAL_STEP_COUNT; i++) el("i", "", dots);
+  // Read-aloud (S53): the coach's speaker, beside the dots (only when a grown-up turned it on).
+  const say = speakerButton({ id: "tutorial.coach", read: () => [coachText, coachHint], className: "tut-say" });
+  if (say) head.appendChild(say);
   const skipSlot = el("div", "tut-skip-slot", head);
   const coachText = el("p", "tut-coach-text", body);
   const coachHint = el("div", "tut-coach-hint", body);
@@ -437,12 +440,24 @@ function buildOverlay(): Pick<
   return { root, mask, maskPath, ringPath, trail, tileGlow, hand, ghost, chip, coach, coachText, coachHint, dots, skipSlot, actions };
 }
 
-function skipLink(s: Session): HTMLButtonElement {
+export function skipLink(s: Session): HTMLButtonElement {
   const b = el("button", "tut-skip");
   b.type = "button";
   b.textContent = s.guide ? tr(...TEACH_LINES.stop) : tr("Skip tutorial", "تخطَّ الشرح");
+  // A finger's click counts only when that finger went down on this link
+  // (round 10): the coach is drawn afresh as it moves, and a tap that
+  // played the lesson's card could end on it once it had moved under the
+  // finger (the Golden Age at 320 x 640 with the biggest text). A keyboard
+  // press (no pointer: detail 0) always counts.
+  let pressed = false;
+  b.addEventListener("pointerdown", () => {
+    pressed = true;
+  });
   b.addEventListener("click", (ev) => {
     ev.stopPropagation();
+    const byPointer = ev.detail > 0;
+    if (byPointer && !pressed) return;
+    pressed = false;
     void askSkip(s);
   });
   return b;
@@ -814,7 +829,7 @@ const STEP_TEXT: Readonly<Record<string, [string, string]>> = {
   // first lesson teaches tap the card, then tap the tile; dragging still
   // works and the next lesson says so (STEP_HINT).
   deploy: ["Tap the Knight, then tap the glowing tile!", "اضغط على الفارس، ثم على المربع المضيء!"],
-  defend: ["Something big is coming! Put the Musketeer here.", "شيء ضخم قادم! ضع الإنكشاري هنا."],
+  defend: ["Something big is coming! Put the Musketeer here.", "شيء ضخم قادم! ضع حامل البندقية هنا."],
   elixir: ["These are your sparks. Every card costs some.", "هذه شراراتك. كل بطاقة تكلّف بعضها."],
   spell: ["Throw your Fireball on the bunch of enemies!", "ألقِ قذيفة نفط على الأعداء المتجمّعين!"],
   push: ["Send the Giant over the bridge to attack!", "أرسل فيل الحرب عبر الجسر لتهاجم!"],
@@ -847,7 +862,7 @@ export function stepGesture(step: Pick<TutorialStep, "id">): "tap" | "drag" {
 /** Free-play lines between lessons (the sim's idleText), as the screen shows them. */
 const IDLE_TEXT: Readonly<Record<string, [string, string]>> = {
   defend: ["Your Knight marches on. Watch the other bridge!", "فارسك يتقدّم. راقب الجسر الآخر!"],
-  spell: ["Your tower and Musketeer fight the Giant. Get ready…", "برجك والإنكشاري يتعاونان على فيل الحرب. استعد…"],
+  spell: ["Your tower and Musketeer fight the Giant. Get ready…", "برجك وحامل البندقية يتعاونان على فيل الحرب. استعد…"],
   push: ["Your Giant heads for their tower. Send more troops!", "فيل الحرب يتجه نحو برجهم. ادعمه بمزيد من الجنود!"],
 };
 
@@ -923,6 +938,17 @@ export function coachDock(step: TutorialStep, b: BattleState, holding: boolean, 
   return coachPlace(holding, tap, !!step.target?.(b), shortPhone, enemyOnYourSide(b));
 }
 
+/**
+ * Which line the coach shows, for read-aloud: its words without the "Wait
+ * for the sparks" that joins a lesson while the bar fills (the same line,
+ * not a new one), its hint, and whether it is a nudge.
+ */
+export function spokenKey(en: string, hint: readonly [string, string] | null, nudging: boolean): string {
+  const wait = ` ${TUTORIAL_LINES.waitSparks[0]}`;
+  const base = en.endsWith(wait) ? en.slice(0, -wait.length) : en;
+  return `${nudging ? "nudge" : "step"}|${base}|${hint ? hint[0] : ""}`;
+}
+
 function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: boolean): void {
   const line = nudgeLine(s.nudge, holding, performance.now());
   const nudging = line !== null;
@@ -936,12 +962,23 @@ function drawCoach(s: Session, b: BattleState, step: TutorialStep, holding: bool
   const key = `${en}|${tap}|${index}|${placement}|${hint ? hint[0] : ""}`;
   if (key === s.textKey) return;
   s.textKey = key;
+  // The bubble may move or change under a finger that just played a card
+  // (the lesson waits no more, so it docks elsewhere): the click that
+  // finger fires next must not land on it, as after a step change (feed).
+  const now = performance.now();
+  if (s.pointerIsDown || now - s.pointerDownAt < 600) {
+    s.swallowUntil = Math.max(s.swallowUntil, now + SWALLOW_MS);
+    s.swallowAfterUp = s.swallowAfterUp || s.pointerIsDown;
+  }
   s.coachText.textContent = tr(en, ar);
   s.coach.classList.toggle("nudge", nudging);
   // A callout continues with a big Next button (a tap anywhere still works).
   s.coachHint.textContent = hint ? tr(...hint) : "";
   s.coachHint.hidden = hint === null;
   s.coach.dataset.place = placement;
+  // Read-aloud: new words (a new step, a nudge) stop the last reading and, with Auto, are read.
+  // "Wait for the sparks" joining the same line is not a new line.
+  s.voice.shown(spokenKey(en, hint, nudging), () => [s.coachText, s.coachHint], s.coach);
   s.dots.querySelectorAll("i").forEach((d, i) => {
     d.className = i < index ? "done" : i === index ? "now" : "";
   });
@@ -1038,6 +1075,50 @@ function placeCoach(s: Session): void {
   s.root.style.setProperty("--tut-bottom", `${Math.max(0, window.innerHeight - floor)}px`);
 }
 
+/**
+ * The glowing tile must never sit under the coach (round 10): at 320 x 640
+ * with the biggest text, a Golden Age line waiting for Sparks grew the
+ * docked bubble down over the push lesson's tile, and a tap meant for the
+ * tile landed on the bubble. When it covers the tile, the bubble first
+ * tightens (no picture, less padding, the whole width), then tries the
+ * other dock; it keeps whichever covers the tile least (none, as measured
+ * on every phone). Measured from its layout box (its pop scales it).
+ */
+export const TILE_CLEAR_PX = 6;
+
+/** How many px of the tile circle's box (x, y, r) a coach box covers, up and down (0: clear). */
+export function coachCoversTile(box: { top: number; bottom: number; left: number; right: number }, tile: { x: number; y: number; r: number }, clear = TILE_CLEAR_PX): number {
+  const t = { top: tile.y - tile.r - clear, bottom: tile.y + tile.r + clear, left: tile.x - tile.r - clear, right: tile.x + tile.r + clear };
+  if (box.right <= t.left || box.left >= t.right) return 0;
+  return Math.max(0, Math.min(box.bottom, t.bottom) - Math.max(box.top, t.top));
+}
+
+function coachBox(s: Session): { top: number; bottom: number; left: number; right: number } {
+  const c = s.coach;
+  const p = (c.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? { top: 0, left: 0 };
+  const left = p.left + c.offsetLeft - c.offsetWidth / 2;
+  return { top: p.top + c.offsetTop, bottom: p.top + c.offsetTop + c.offsetHeight, left, right: left + c.offsetWidth };
+}
+
+function keepCoachOffTile(s: Session, tile: View["tile"]): void {
+  const c = s.coach;
+  const place = c.dataset.place;
+  if (!tile || (place !== "top" && place !== "bottom")) {
+    delete c.dataset.tight;
+    return;
+  }
+  // Loose first (the bubble as drawn), then tight, then tight at the other dock.
+  delete c.dataset.tight;
+  if (coachCoversTile(coachBox(s), tile) === 0) return;
+  c.dataset.tight = "1";
+  const tight = coachCoversTile(coachBox(s), tile);
+  if (tight === 0) return;
+  const other = place === "top" ? "bottom" : "top";
+  c.dataset.place = other;
+  const moved = coachCoversTile(coachBox(s), tile);
+  if (moved >= tight) c.dataset.place = place;
+}
+
 function render(s: Session, b: BattleState): void {
   const showing =
     !s.ended && !s.ctx.pickerRoot.classList.contains("show") && getPhase() === "playing" && !b.result;
@@ -1060,6 +1141,7 @@ function render(s: Session, b: BattleState): void {
     drawView(s, view);
   }
   drawCoach(s, b, step, view.holding);
+  keepCoachOffTile(s, view.tile);
 }
 
 /**
@@ -1140,6 +1222,7 @@ function showEnding(s: Session, won: boolean): void {
   s.coachText.textContent = won ? tr(wonEn, wonAr) : tr(lostEn, lostAr);
   s.coachHint.hidden = true;
   s.skipSlot.replaceChildren();
+  s.voice.shown(`ending|${won}`, () => [s.coachText], s.coach);
   const actions: HTMLElement[] = [];
   if (won) {
     actions.push(button({ variant: "cta", size: "lg", label: tr("Continue", "متابعة"), onClick: () => finish(s) }));
@@ -1176,6 +1259,9 @@ export function stopTutorial(): void {
   stopAnims(s);
   for (const off of s.offs) off();
   s.root.remove();
+  // Its words are gone: so is any reading of them.
+  s.voice.reset();
+  stopReading();
 }
 
 /** Advance the machine with one input; note an advance made under a finger. */
@@ -1269,6 +1355,7 @@ function runTutorial(ctx: AppCtx, guide: { done: () => void } | null = null): vo
     nudges: 0,
     offs: [],
     guide,
+    voice: new LineVoice(guide ? "teach.coach" : "tutorial.coach"),
   };
   session = s;
 
@@ -1289,7 +1376,8 @@ function runTutorial(ctx: AppCtx, guide: { done: () => void } | null = null): vo
     const b = s.battle;
     const act = overlayPress({
       live: !s.ended && b !== null,
-      onSkip: (ev.target as Element).closest(".tut-skip") !== null,
+      // The Skip link and the read-aloud speaker are their own buttons, never a tap to go on.
+      onSkip: (ev.target as Element).closest(".tut-skip, .ra-say") !== null,
       tapStep: s.root.dataset.tap === "1",
       onDim: ev.target === s.maskPath && s.mask.classList.contains("on"),
     });

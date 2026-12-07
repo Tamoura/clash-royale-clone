@@ -38,9 +38,9 @@
 // Every arena look, both editions (S10, S06): --matrix also measures each
 // edition once per arena on the Trophy Trail (each stages its own look: the
 // Golden Age's courtyard, oasis, dunes, souk, copper, Andalus, artisans,
-// palace, Atlas, Ghouta and medina; Classic's Kite Workshop up to the Kite
-// Festival, each with its own far set and landmark) at 390x844@2, against
-// the same gates, and lists them in the table by arena. --looks off leaves
+// palace, Atlas, pomegranate orchards and medina; Classic's Kite Workshop up
+// to the Kite Festival, each with its own far set and landmark) at 390x844@2,
+// against the same gates, and lists them in the table by arena. --looks off leaves
 // them out; --looks golden measures only the Golden Age's (at --view,
 // 390x844@2 unless given); --looks classic and --looks all do the same for
 // Classic's and for both editions'.

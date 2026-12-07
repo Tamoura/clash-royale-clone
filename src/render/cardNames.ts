@@ -3,7 +3,8 @@
  * (cards.ts, locked); this layer is the only place a card's name is chosen
  * for the screen. The Classic edition swaps in its own names for the cards
  * whose sim names are another game's coined words (CLASSIC_NAME); the Golden
- * Age edition shows Islamic-history names (ISLAMIC_NAME). Re-skin only: ids,
+ * Age edition shows its own names (ISLAMIC_NAME): period flavour, never a real
+ * person, corps or title (round 10 renamed the two that were). Re-skin only: ids,
  * stats and balance are untouched, so saves, deck codes and online play keep
  * working. See notes/features/islamic-rebrand.md for the historical basis of
  * each Golden Age name.
@@ -12,8 +13,8 @@ import { getCard, type CardId } from "../game/cards";
 import { ARABIC } from "../render3d/theme";
 
 /**
- * Arabic-script display names (Islamic-history flavored — same figures as
- * the old transliterations: Faris, Janissary, War Elephant…).
+ * Arabic-script display names: period flavour (a horseman, a war elephant,
+ * a musket bearer…), our own names, no real historical corps or title.
  */
 const ISLAMIC_NAME: Record<CardId, string> = {
   knight: "فارس",
@@ -21,7 +22,8 @@ const ISLAMIC_NAME: Record<CardId, string> = {
   firecracker: "نفّاطة",
   "magic-archer": "رامٍ بارع",
   giant: "فيل الحرب",
-  musketeer: "إنكشاري",
+  // Round 10: a name of our own, what he carries (it was a real historical corps).
+  musketeer: "حامل البندقية",
   "mini-pekka": "مبارز",
   skeletons: "المشاة",
   wizard: "خيميائي",
@@ -37,7 +39,8 @@ const ISLAMIC_NAME: Record<CardId, string> = {
   "electro-wizard": "نفّاط البرق",
   "ice-wizard": "زارع الحسك",
   princess: "صاحبة القوس",
-  "mega-knight": "أمير المماليك",
+  // Round 10: the Classic name's own idea, the thunder of his leap (it was a real historical title).
+  "mega-knight": "فارس الرعد",
   "royal-giant": "عملاق المدفع",
   valkyrie: "سيّافة",
   prince: "رمّاح",

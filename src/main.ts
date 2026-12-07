@@ -84,11 +84,34 @@ import {
   type TapeSetup,
 } from "./match/tape";
 import { keepTape, savedTape } from "./meta/replays";
-import { clipById } from "./content/clips";
+import type { Clip } from "./content/clips";
 import { computerMoves, countsForNobody, sandboxApplies, type SoloNow } from "./match/soloRules";
 import { turnStart, type TurnPlan } from "./match/familyTurns";
-import { familyAgainLabel, familyTakesOver, openFamily, registerFamily } from "./ui/screens/family";
-import { clipBannerText, clipEndSheet, openWatch, registerWatchAgain, type WatchSpeed } from "./ui/screens/watch";
+// Family turns and Watch load on first use (src/app/pieces.ts); their results
+// cards and battle hooks are wired from these light files. What the two
+// screens (and the guided battle, which Family turns' Teach a grown-up
+// opens, and Party modes and Draft, which Watch names) used to bring into the
+// start first still comes in here, in the same order, so the game starts up
+// exactly as before (src/app/pieces.test.ts).
+import "./ui/playerCrests";
+import "./ui/styles/tutorial.css";
+import "./game/tutorial";
+import "./match/online";
+import "./app/grownUps";
+import "./match/rewards";
+import "./ui/roomCode";
+import "./ui/screens/frame";
+import "./ui/styles/family.css";
+import { familyAgainLabel, familyTakesOver, registerFamilyWire } from "./ui/familyWire";
+import "./match/botNames";
+import "./render/challengeText";
+import "./match/party";
+import "./game/draft";
+import "./ui/screens/tileFit";
+import "./ui/screens/battleSetup";
+import "./ui/styles/party.css";
+import "./ui/styles/watch.css";
+import { clipBannerText, registerWatchAgain, type WatchSpeed } from "./ui/watchAgain";
 import { loadProfile, saveProfile } from "./meta/progress";
 import { ARENAS, arenaIndexAt, cardsAvailableAt } from "./meta/arenas";
 import { loadTowerTroop, type TowerTroopId } from "./game/towers";
@@ -109,7 +132,6 @@ import { TrailRun, trailSetup, type TrailVariant } from "./match/adventureRun";
 import { trailTapeSetup } from "./match/kindTapes";
 import { againTarget, setCurrentTrail, trailResult } from "./match/adventurePlay";
 import { registerAdventureResults, trailAgainLabel, trailOpponentName, trailOpponentNames, trailPuzzleClock, trailStartCard } from "./ui/adventureWire";
-import { openAdventure } from "./ui/screens/adventure";
 import { restingCardText } from "./ui/goalWords";
 import { challengeName } from "./render/challengeText";
 import { dailyDeck, dateKey } from "./game/daily";
@@ -125,7 +147,7 @@ import { registerNewCards } from "./ui/newCards";
 import { registerHomeSheet, settleNewsAtBoot } from "./ui/whatsNew";
 import { registerWardrobe } from "./ui/screens/wardrobe";
 import { bannersAgain, bannersAgainLabel, noteBannerBattle, registerFourBanners } from "./ui/fourBannersWire";
-import { openFourBanners, RUN_NAME } from "./ui/screens/fourBanners";
+import { RUN_NAME } from "./ui/screens/fourBannersTile";
 import { loadBanners } from "./meta/fourBanners";
 import { refreshFestive, registerFestive } from "./ui/festiveWire";
 import { parseStaged, stageFestive } from "./meta/festive";
@@ -133,6 +155,7 @@ import type { AppCtx, MetaState } from "./app/ctx";
 import { registerLifecycle } from "./app/lifecycle";
 import { onGrownUps, onlineAllowed } from "./app/grownUps";
 import { installBreakReminder } from "./ui/breakReminder";
+import { installReadAloud } from "./ui/readAloudWire";
 import {
   emit,
   on,
@@ -181,6 +204,7 @@ import {
   setBannerBoard,
   setPhase,
   showBanner,
+  showBannerAfterCountdown,
   showVersus,
   startCountdown,
   tickCountdown,
@@ -193,19 +217,38 @@ import { getPrefs, onPrefs, reducedMotion } from "./ui/prefs";
 import { convertOldSave, nudgeOlderTabs } from "./meta/giftConvert";
 import { profileSync } from "./meta/profileSync";
 import { trophyLossAt } from "./meta/economy";
-import { openChallenges } from "./ui/screens/challenges";
 import { openChests, openGiftFlow } from "./ui/screens/chests";
 import { openCollection } from "./ui/screens/collection";
-import { openDeckPicker } from "./ui/screens/deckPicker";
+// The deck editor loads on first use (openDeckPicker, above); what it used to
+// bring into the start first still comes in here, in the same order.
+import "./meta/deckCode";
+import "./meta/deckLink";
 import { handleDeckLink } from "./ui/deckLinkWire";
-import { openDraft } from "./ui/screens/draft";
 import { buildHome } from "./ui/screens/home";
 import { refreshTopBars } from "./ui/screens/frame";
-import { openFriendLobby } from "./ui/screens/lobby";
-import { openStudio } from "./ui/screens/studio";
+// The screens a child opens from Home load on first use (src/app/pieces.ts):
+// opened through openPiece() / lazyCall() (src/ui/pieceWait.ts).
+import {
+  adventurePiece,
+  bannersPiece,
+  challengesPiece,
+  deckPickerPiece,
+  draftPiece,
+  familyPiece,
+  lobbyPiece,
+  studioPiece,
+  tutorialPiece,
+  watchPiece,
+} from "./app/pieces";
+import { lazyCall, openPiece, warmUpPieces } from "./ui/pieceWait";
+// Stand-ins, so these are called as before.
+const openAdventure = lazyCall(adventurePiece, (m) => m.openAdventure);
+const openChallenges = lazyCall(challengesPiece, (m) => m.openChallenges);
+const openDeckPicker = lazyCall(deckPickerPiece, (m) => m.openDeckPicker);
+const openDraft = lazyCall(draftPiece, (m) => m.openDraft);
 import { openWhoIsPlaying, registerPlayers, setGrownUpGate, whoIsPlayingDue } from "./ui/screens/players";
 import { askGrownUp } from "./ui/grownUpGate";
-import { startTutorial, tutorialDone } from "./ui/tutorialOverlay";
+import { tutorialDone } from "./game/tutorial";
 import {
   MATCH_CLOCK,
   badSpotReason,
@@ -238,6 +281,11 @@ import { signed } from "./render3d/result";
 import { graphicsLine, installCrashShield } from "./app/shieldWire";
 import { MatchSettler, playBattleEvents, type EventStep } from "./match/battleEvents";
 import { problemLog } from "./app/problemLog";
+import { BattleHelper, FREE_HAND, type HelperTouch } from "./match/helper";
+import { SLOWER_PACE, clockRate, helperFits, slowerFits } from "./match/assist";
+import { helperOn, slowerOn } from "./meta/helperSettings";
+import { HelperHud } from "./ui/helperHud";
+import { installHelperCorner } from "./ui/helperWire";
 
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
 import "./audio/wire";
@@ -274,6 +322,25 @@ if (gallerySubject) {
   );
   throw new Error("gallery mode"); // stop the battle bootstrap
 }
+// A first-time player's guided battle loads on first use (src/app/pieces.ts):
+// start it now, while the rest of the game starts. The first frame (and so
+// the splash) waits for it (bootHold, at the end of this file), so the first
+// battle starts as before.
+//
+// It also waits for the modelled characters (the pack), up to
+// FIRST_CAST_WAIT_MS, so a new player's first battle has the real cast and
+// not the simpler backup figures (round 10 review: after the edition pick's
+// reload the pack took about 6 s, longer than a battle start's usual 3 s
+// wait, so the guided battle began with the backups). The splash stays up
+// meanwhile; its "still loading" line comes at 12 s, after this cap.
+const FIRST_CAST_WAIT_MS = 10000;
+/** The pack in, or failed, or `ms` gone by, whichever comes first. */
+function castWithin(ms: number): Promise<unknown> {
+  return Promise.race([castReady(), new Promise<void>((resolve) => window.setTimeout(resolve, ms))]);
+}
+/** What the first frame waits for when the guided battle comes first: its file, and the pack (capped). */
+const firstBattleHold = (): Promise<unknown> => Promise.all([tutorialPiece.load().catch(() => undefined), castWithin(FIRST_CAST_WAIT_MS)]);
+let bootHold: Promise<unknown> | null = EDITION_CHOSEN && !tutorialDone() ? firstBattleHold() : null;
 const topbar = document.getElementById("topbar")!;
 const hudRoot = document.getElementById("hud")!;
 const overlay = document.getElementById("overlay")!;
@@ -346,7 +413,10 @@ function triggerAbility(): void {
     audio.kingNotReady();
     return;
   }
-  if (mode() === "solo") taping?.ability(soloTick, "player");
+  if (mode() === "solo") {
+    taping?.ability(soloTick, "player");
+    battleHelper?.childPlayed(soloTick); // the child is playing: the Helper steps back (S55)
+  }
   showBanner(tr(ABILITIES[meta.abilityChoice].name, ABILITIES[meta.abilityChoice].ar));
   emit("input", { kind: "ability" });
 }
@@ -391,6 +461,24 @@ let pendingGuest = false;
 /** The Family turn being played (S42): its plan says how it plays, whatever the saved Battle setup. */
 let familyPlan: TurnPlan | null = null;
 let closeClipEnd: (() => void) | null = null;
+
+/** The Watch screen (it loads on first use, src/app/pieces.ts). */
+function openWatch(c: AppCtx): void {
+  openPiece(watchPiece, (w) => w.openWatch(c));
+}
+
+/** A show-me clip by its id: clips play only from the Watch screen, so its piece is in whenever one plays. */
+function clipById(id: string): Clip | null {
+  return watchPiece.now()?.clipById(id) ?? null;
+}
+
+// ---- The Helper and Slower pace (S55, match/helper.ts, match/assist.ts) ------
+// For a player a grown-up allowed them for (meta/helperSettings.ts), in the
+// solo battles each fits (assist.ts). Armed at each solo start (armAssist).
+/** This battle's Helper, or null (off, not allowed, or a battle it does not fit). */
+let battleHelper: BattleHelper | null = null;
+/** This battle runs at Slower pace (the same steps, run at SLOWER_PACE on the clock). */
+let slowerPace = false;
 
 /** Stop watching a tape: its world goes back to the player's own. */
 function endTape(): void {
@@ -447,7 +535,6 @@ const meta: MetaState = {
   abilityChoice: loadAbility(),
 };
 let battleCardsPlayed = 0;
-const towerTimeline: string[] = [];
 let questsBattleRef: BattleState | null = null;
 
 saveSeason(meta.season);
@@ -760,6 +847,12 @@ function selectCard(id: CardId | null): void {
 // the solo sim held, then goes ahead with whatever is in (the procedural
 // roster if the pack is still loading or failed).
 const CAST_WAIT_MS = 3000;
+/**
+ * The next start's wait: a first-time player's guided battle (the first
+ * start of the session) waits as long as the boot splash does for the pack
+ * (FIRST_CAST_WAIT_MS, see bootHold); every later start CAST_WAIT_MS.
+ */
+let castWaitMs = EDITION_CHOSEN && !tutorialDone() ? FIRST_CAST_WAIT_MS : CAST_WAIT_MS;
 let castSettled = false;
 void castReady().then(() => {
   castSettled = true;
@@ -770,6 +863,8 @@ registerSimHold(() => castWaiting !== null);
 
 /** Run a battle start now if the pack has settled, else after it settles or CAST_WAIT_MS. */
 function afterCastGate(start: () => void): void {
+  const waitMs = castWaitMs;
+  castWaitMs = CAST_WAIT_MS;
   if (castSettled) {
     start();
     return;
@@ -777,8 +872,7 @@ function afterCastGate(start: () => void): void {
   const first = castWaiting === null;
   castWaiting = start;
   if (!first) return;
-  const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, CAST_WAIT_MS));
-  void Promise.race([castReady(), timeout]).then(() => {
+  void castWithin(waitMs).then(() => {
     const go = castWaiting;
     castWaiting = null;
     go?.();
@@ -1106,11 +1200,11 @@ function startTape(tape: Tape, from: { id: number | null; clip: string | null },
   audio.restartMusic();
   startCountdown();
   const clip = from.clip ? clipById(from.clip) : null;
-  // A clip's banner: its title and the one thing to watch for (KE-7).
+  // A clip's banner: its title and the one thing to watch for (KE-7),
+  // right after FIGHT! (round 10: shown at a fixed 2.6 s, a late countdown
+  // cut it after a moment).
   const words = clip ? clipBannerText(clip) : tr("REPLAY: tap 2x or 4x", `إعادة: اضغط ${fmtNum(2)}x أو ${fmtNum(4)}x`);
-  window.setTimeout(() => {
-    if (tapePlay?.tape === tape) showBanner(words);
-  }, 2600);
+  showBannerAfterCountdown(words, () => tapePlay?.tape === tape);
   announceMatchStart();
   if (activeChallenge) hud.setClockGoal(battle, challengeClock(activeChallenge.surviveFor));
   replayAtSpeed(speed);
@@ -1126,13 +1220,14 @@ function endClip(): void {
     problemLog.record("error", new Error(`clip ${id} ended away from its tape`), "replay");
   }
   if (!clip) return;
-  closeClipEnd = clipEndSheet(clip, {
-    again: () => ctx.watchClip(id),
-    more: () => {
-      endTape();
-      openWatch(ctx);
-    },
-  });
+  closeClipEnd =
+    watchPiece.now()?.clipEndSheet(clip, {
+      again: () => ctx.watchClip(id),
+      more: () => {
+        endTape();
+        openWatch(ctx);
+      },
+    }) ?? null;
 }
 registerSimHold(() => clipEnded);
 
@@ -1191,6 +1286,9 @@ function startSpecialBattle(
       { player: meta.abilityChoice, enemy: foeLoadout.ability },
     );
   replaying = false;
+  // Steps count from this battle's start: its tape's moves (S43) and the
+  // Helper's timing (S55) are step numbers of this battle, not the last one's.
+  soloTick = 0;
   bot = createBot(Date.now() & 0xffff, tierProfile(tier ?? currentTier()));
   selectCard(null);
   hud.setReward(null);
@@ -1362,6 +1460,7 @@ function announceMatchStart(): void {
   }
   tapeSetup = null;
   tapeHead = null;
+  armAssist();
   if (battleKind !== "challenge") hud.setClockGoal(battle, MATCH_CLOCK);
   // A trophy match leaves a marker until it ends: a reload mid-battle is a loss.
   if (
@@ -1500,6 +1599,74 @@ installFoeHelp({
   tutorial: () => activeChallenge?.id === "tutorial",
 });
 
+// ---- The Helper and Slower pace (S55) on screen and in the frame loop -------
+// The crest on the child's side and the helper hand over its next card
+// (ui/helperHud.ts); the switches in the Grown-ups corner (ui/helperWire.ts)
+// and Battle setup (ui/helperSetup.ts).
+const helperHud = new HelperHud(hudRoot);
+
+/**
+ * At each solo battle's start (announceMatchStart): is the Helper on for
+ * this battle, and does it run at Slower pace? Only for a player a
+ * grown-up allowed them for, with the child's own switch on, in a battle
+ * each fits (match/assist.ts: never a friend game, a Family turn, Teach a
+ * grown-up, the guided battle or a replay; the Helper never in a puzzle).
+ */
+function armAssist(): void {
+  const b = {
+    kind: battleKind,
+    guest: guestBattle,
+    trailPuzzle: soloNow().trailPuzzle,
+    online: onlineSession() !== null,
+    tutorial: activeChallenge?.id === "tutorial",
+    watching: replaying,
+  };
+  const helping = helperFits(b) && helperOn();
+  slowerPace = slowerFits(b) && slowerOn();
+  battleHelper = helping ? new BattleHelper(localSide()) : null;
+  helperHud.setBattle({ helper: helping, slower: slowerPace });
+}
+// A friend game is never helped and never slower (its start is online.ts's, not announceMatchStart).
+on("matchStart", (m) => {
+  if (!m.online) return;
+  battleHelper = null;
+  slowerPace = false;
+  helperHud.setBattle(null);
+});
+
+/**
+ * What the child is doing with the hand now, for the Helper: the card
+ * picked up, dragged, or held (or rested on) for its info, and whether a
+ * finger is down on a card. Read once per frame, before its steps.
+ */
+function helperTouch(): HelperTouch {
+  const dragged = document.querySelector<HTMLElement>("#hud button.card.dragging");
+  const info = document.querySelector<HTMLElement>("#hud .card-bubble:not([hidden])");
+  const card = selectedCard ?? (dragged?.dataset.card as CardId | undefined) ?? (info?.dataset.card as CardId | undefined) ?? null;
+  return { card, pressing: dragged !== null || info?.dataset.via === "hold" };
+}
+
+/**
+ * Before a sim step: the Helper's move, if it makes one now. It goes
+ * through the same path as the child's tap in tryDeployAt (deployCard,
+ * the trail's card count, the battle's tape at this step), so Watch again
+ * plays it back like the child's own. It is not the child's input (no
+ * buzz, no play-time touch), but it flies from the hand and flashes where
+ * it lands, so the child sees what their Helper did.
+ */
+function helperStep(touch: HelperTouch): void {
+  const h = battleHelper;
+  if (!h || battle.result) return;
+  const m = h.beforeStep(battle, soloTick, touch);
+  if (!m || !deployCard(battle, h.side, m.card, m.x, m.y)) return;
+  const trailRun = liveTrail();
+  if (trailRun && !trailRun.puzzle) trailRun.notePlay(m.card); // a trail battle's few-cards mark counts every card played
+  taping?.deploy(soloTick, h.side, m.card, m.x, m.y);
+  const at = scene.arenaToClient(m.x, m.y, 0);
+  flyCardToField(m.card, at.x, at.y);
+  scene.deployFlash(m.x, m.y);
+}
+
 /**
  * The player is still in their first SPARKS_HINT_BATTLES battles (read once
  * per match start: the count lives in the auto-difficulty record).
@@ -1589,7 +1756,7 @@ const ctx: AppCtx = {
   // champion and cards go back to the player's own) before that screen opens.
   openFamily: () => {
     endTape();
-    openFamily(ctx);
+    openPiece(familyPiece, (f) => f.openFamily(ctx));
   },
   startReplay: () =>
     afterCastGate(() => {
@@ -1622,10 +1789,12 @@ const ctx: AppCtx = {
       startTape(kept.tape, { id, clip: null }, speed);
     }),
   watchClip: (id) =>
-    afterCastGate(() => {
-      const clip = clipById(id);
-      if (clip) startTape(clip.tape, { id: null, clip: id });
-    }),
+    openPiece(watchPiece, (w) =>
+      afterCastGate(() => {
+        const clip = w.clipById(id);
+        if (clip) startTape(clip.tape, { id: null, clip: id });
+      }),
+    ),
   openWatch: () => {
     endTape();
     openWatch(ctx);
@@ -1642,11 +1811,11 @@ const ctx: AppCtx = {
     openAdventure(ctx, (b, v) => ctx.startAdventure(b, v));
   },
   openDraft: () => openDraft(ctx),
-  openStudio: () => openStudio(ctx),
+  openStudio: () => openPiece(studioPiece, (m) => m.openStudio(ctx)),
   openBanners: () => {
     endTape();
     leaveOnline();
-    openFourBanners(ctx);
+    openPiece(bannersPiece, (m) => m.openFourBanners(ctx));
   },
   openLobby: (opts) => {
     // Friend games switched off on this tablet (the Grown-ups corner, S51): a gentle note, no lobby, nothing sent.
@@ -1655,7 +1824,7 @@ const ctx: AppCtx = {
       return;
     }
     party = null; // a friend game plays the lobby's mode
-    openFriendLobby(ctx, meta.playerDeck.slice(), opts);
+    openPiece(lobbyPiece, (m) => m.openFriendLobby(ctx, meta.playerDeck.slice(), opts));
   },
   scene,
   sound: audio,
@@ -1713,7 +1882,7 @@ on("matchStart", (m) => {
   familyPlan = null;
 });
 // Family turns (S42): each turn's result goes to the round.
-registerFamily();
+registerFamilyWire();
 // What's new and Welcome back (S37): before the New cards sheet, which waits for them.
 registerHomeSheet(ctx);
 registerNewCards(ctx);
@@ -1852,6 +2021,11 @@ ensureAutoState(meta.profile.trophies, legacyPlayed());
 installAutoDifficulty(() => meta.profile.trophies);
 // The break reminder (S51): play time counted on this tablet, a card on the results screen when it is due.
 installBreakReminder();
+// Read-aloud (S53): off until a grown-up turns it on in the Grown-ups corner; only the tablet's own voices.
+installReadAloud();
+// The Helper and Slower pace's row in the Grown-ups corner (S55), right after
+// Read aloud's: the corner's two rows for the player playing now sit together.
+installHelperCorner();
 // A missed attack puzzle's hint on the results screen, after two tries (S39).
 registerPuzzleResults();
 // The Adventure Trail's results card (S38): its marks, the next battle, a Gatekeeper's look, a gentler try.
@@ -1876,7 +2050,17 @@ function firstScreen(settle: boolean): void {
   handleDeckLink(ctx);
   // A first-time player (edition picked) learns in the guided battle first.
   if (EDITION_CHOSEN && !tutorialDone()) {
-    startTutorial(ctx); // the guided battle comes first, even for a ?join= link
+    // The guided battle comes first, even for a ?join= link. It may still be
+    // loading: the first frame and the boot splash wait for it (bootHold).
+    // If it cannot load and the child taps Back on the kind message, Home.
+    bootHold ??= firstBattleHold();
+    openPiece(
+      tutorialPiece,
+      (t) => t.startTutorial(ctx),
+      () => {
+        if (!screenNow) openHome();
+      },
+    );
   } else {
     openHome();
     // Asks the other tabs first (a few ms with Web Locks), then Home redraws.
@@ -1894,6 +2078,9 @@ if (EDITION_CHOSEN && whoIsPlayingDue()) {
 } else {
   firstScreen(true);
 }
+// The screens that load on first use (src/app/pieces.ts) come in quietly
+// from now on, in idle time and never under a battle.
+warmUpPieces();
 
 // ---- Emotes ------------------------------------------------------------
 
@@ -2147,7 +2334,10 @@ function tryDeployAt(clientX: number, clientY: number): void {
       const trailRun = liveTrail();
       if (trailRun && !trailRun.puzzle) trailRun.notePlay(selectedCard); // a trail battle's few-cards mark (S38)
       scene.dismissLaneCallout();
-      if (mode() === "solo") taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
+      if (mode() === "solo") {
+        taping?.deploy(soloTick, "player", selectedCard, pos.x, pos.y);
+        battleHelper?.childPlayed(soloTick); // the child is playing: the Helper steps back (S55)
+      }
       emit("input", { kind: "deploy", cardId: selectedCard });
       flyCardToField(selectedCard, clientX, clientY);
       scene.deployFlash(pos.x, pos.y);
@@ -2351,18 +2541,6 @@ const battleEventSteps: readonly EventStep[] = [
     if (ev.type === "death" && (ev.kind === "princess-tower" || ev.kind === "king-tower")) {
       flashImpact();
       flyCrown(ev.x, ev.y, ev.side);
-      // Report timeline: who lost which tower, and when.
-      const mm = Math.floor(battle.time / 60);
-      const ss = String(Math.floor(battle.time % 60)).padStart(2, "0");
-      const mine = ev.side === localSide();
-      const king = ev.kind === "king-tower";
-      towerTimeline.push(
-        `${mm}:${ss} — ${mine ? "🛡️" : "⚔️"} ${
-          king
-            ? mine ? tr("your King tower fell", "سقط برج الملك لديك") : tr("enemy King tower fell", "سقط برج الملك للخصم")
-            : mine ? tr("your side tower fell", "سقط البرج الجانبي لديك") : tr("enemy side tower fell", "سقط البرج الجانبي للخصم")
-        }`,
-      );
     }
   },
   (ev) => {
@@ -2439,7 +2617,9 @@ function frameBody(now: number): void {
     if (online) {
       alpha = stepOnline(dt);
     } else {
-      acc += dt * (replaying ? replaySpeed : 1);
+      // Slower pace (S55): the same steps, run at SLOWER_PACE on the clock; a replay at its pill's speed.
+      acc += dt * clockRate({ watching: replaying, watchSpeed: replaySpeed, slower: slowerPace, ended: battle.result !== null });
+      const touch = battleHelper ? helperTouch() : FREE_HAND;
       while (acc >= SIM_DT) {
         // A show-me clip at its last step holds still (endClip).
         if (clipEnded) {
@@ -2462,6 +2642,8 @@ function frameBody(now: number): void {
             useAbility(battle, "player");
           }
         }
+        // The Helper (S55): its move lands where the child's taps do, before the step.
+        else if (battleHelper) helperStep(touch);
         tick(battle, SIM_DT);
         const trail = battleKind === "adventure" ? liveTrail() : null;
         // A tape's other moves (the computer's) after the step: the bot does not play.
@@ -2501,12 +2683,10 @@ function frameBody(now: number): void {
   }
   if (!online) alpha = Math.min(1, Math.max(0, acc / SIM_DT));
   botEmoteCooldown = Math.max(0, botEmoteCooldown - dt);
-  // New battle object → fresh quest counters + report timeline.
+  // New battle object → fresh quest counters.
   if (questsBattleRef !== battle) {
     questsBattleRef = battle;
     battleCardsPlayed = 0;
-    towerTimeline.length = 0;
-    hud.setTimeline(towerTimeline);
     viewWarned = false;
   }
   // Each step of each event runs on its own, and the match always settles
@@ -2517,7 +2697,9 @@ function frameBody(now: number): void {
   if (!battle.result) {
     audio.setIntensity(battle.overtime ? 2 : isDoubleElixir(battle) ? 1 : 0);
   }
-  const scaledDt = presentDt * presentTimeScale();
+  // Slower pace (S55): everything on the board moves at the same slower speed as the battle.
+  const paced = slowerPace && !online && !battle.result && getPhase() === "playing" ? SLOWER_PACE : 1;
+  const scaledDt = presentDt * presentTimeScale() * paced;
   scene.sync(battle, scaledDt, alpha);
   // The spot under a resting pointer is re-judged every frame (a tower falls,
   // elixir arrives), and the "lane opened" label follows the board. Both
@@ -2535,11 +2717,23 @@ function frameBody(now: number): void {
   if (shouldRender(now)) scene.render(scaledDt);
   syncGfxAttr();
   hud.update(battle, localSide());
+  // The Helper's next card, with its hand over it, about a second ahead (S55).
+  const helperNext = battleHelper && !online && !battle.result && getPhase() === "playing" ? battleHelper.preview : null;
+  helperHud.frame(helperNext, helperNext ? battleHelper!.previewProgress(soloTick) : 0);
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 
-requestAnimationFrame(frame);
-requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+/** The first frame, then the boot splash goes. */
+function firstFrame(): void {
+  requestAnimationFrame(frame);
+  requestAnimationFrame(() => document.body.classList.add("booted")); // boot splash off after the first frame
+}
+// A first-time player's guided battle may still be loading (bootHold): the
+// first frame waits for it, so the battle is set up before it is drawn, as
+// before (if it cannot load, the frame comes all the same and its kind
+// message shows over it).
+if (bootHold) void bootHold.then(firstFrame);
+else firstFrame();
 
 // Dev-only hook for the lockstep determinism test (stripped from prod builds).
 if (import.meta.env.DEV) {
@@ -2569,6 +2763,14 @@ if (import.meta.env.DEV) {
       watching: watching && { ...watching, matched: tapePlay ? tapePlay.matches(battle) : null, refused: tapePlay?.refused ?? 0, ended: clipEnded },
       kept: lastKept?.id ?? null,
       sum: stateChecksum(battle),
+    }),
+    /** The Helper and Slower pace (S55): on in this battle, its card shown now, its plays, the step. */
+    helper: () => ({
+      on: battleHelper !== null,
+      slower: slowerPace,
+      next: battleHelper?.preview ?? null,
+      plays: battleHelper?.plays ?? 0,
+      step: soloTick,
     }),
     /** Stage Ramadan or Eid ("ramadan", "eid", "none", "auto"; S50) and apply it now. */
     festive: (day: string) => {

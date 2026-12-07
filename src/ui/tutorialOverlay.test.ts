@@ -122,13 +122,16 @@ describe("tutorial: the wrong card gets a nudge, not silence", () => {
     expect(en).toBe("Not that one. Use the glowing Fireball card!");
     expect(ar).toContain("Fireball"); // the name comes from the edition's own names
     const [, arGolden] = nudgeCopy({}, "fireball", "archers", () => "قذيفة نفط")!;
-    expect(arGolden).toBe("ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!");
+    expect(arGolden).toBe("ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!");
+    // Round 10 review: «بطاقة فارس المضيئة» put the article on the adjective only; the card is named after it, as Teach a grown-up does.
+    expect(nudgeCopy({}, "knight", "archers", () => "فارس")![1]).toBe("ليست هذه. استخدم البطاقة المضيئة: فارس!");
   });
 
   it("a press anywhere else on the dim screen points at the card too", () => {
     // Reworded on purpose: tap first (S30), and eight words or fewer per line (ui/wordCount.ts).
     expect(nudgeCopy({}, "musketeer", null, classicName)![0]).toBe("Tap the glowing Musketeer card, then the spot!");
-    expect(nudgeCopy({}, "musketeer", null, () => "الإنكشاري")![1]).toBe("اضغط على بطاقة الإنكشاري المضيئة، ثم على البقعة!");
+    expect(nudgeCopy({}, "musketeer", null, () => "حامل البندقية")![1]).toBe("اضغط على البطاقة المضيئة: حامل البندقية، ثم على البقعة!");
+    expect(nudgeCopy({}, "knight", null, () => "فارس")![1]).toBe("اضغط على البطاقة المضيئة: فارس، ثم على البقعة!");
   });
 
   it("with the card already picked, a press on the dim screen points at the spot only", () => {
@@ -176,9 +179,19 @@ describe("tutorial: a lesson never opens with the name of a different card", () 
     const golden = await goldenAgeNames();
     expect(golden("fireball")).not.toBe(classicName("fireball")); // really the Golden Age names
     for (const [id, card] of Object.entries(TARGETS)) {
-      const text = TUTORIAL_STEPS.find((s) => s.id === id)!.text[1];
+      // The line the screen shows (the locked sim's own longer lines still use older names).
+      const text = stepText(TUTORIAL_STEPS.find((s) => s.id === id)!)[1];
       expect(firstCardIn(text, golden), `${id}: ${text}`).toBe(card);
     }
+  });
+
+  it("no line the screen shows names a real corps or title (round 10: the sim's own lines still do, unseen)", () => {
+    const OLD = /إنكشاري|الإنكشاري|المماليك|مملوك/;
+    for (const step of TUTORIAL_STEPS) {
+      for (const line of [...stepText(step), ...(idleText(step) ?? [])]) expect(line, step.id).not.toMatch(OLD);
+    }
+    // The guard itself works: the sim's own defend line still has the old name.
+    expect(TUTORIAL_STEPS.find((s) => s.id === "defend")!.text[1]).toMatch(OLD);
   });
 
   it("the Fireball lesson no longer says 'Archers'", async () => {
@@ -272,7 +285,7 @@ describe("tutorial: a press on the dim screen during a lesson", () => {
 });
 
 describe("tutorial: the wrong press's release", () => {
-  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!"];
+  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!"];
   const pressed = (at: number, pointer = 7) => {
     const st = newNudge();
     st.text = copy;
@@ -305,7 +318,7 @@ describe("tutorial: the wrong press's release", () => {
 });
 
 describe("tutorial: a wrong drag on a touch screen that the browser takes over", () => {
-  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم بطاقة قذيفة نفط المضيئة!"];
+  const copy: [string, string] = ["Not that one. Use the glowing Fireball card!", "ليست هذه. استخدم البطاقة المضيئة: قذيفة نفط!"];
   const pressed = (at: number, pointer = 7) => {
     const st = newNudge();
     st.text = copy;

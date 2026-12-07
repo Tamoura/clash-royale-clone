@@ -373,7 +373,7 @@ function loom(k: Kit): void {
   }
 }
 
-/** Ghouta Orchards: a hand cart of fruit baskets (apricots, pomegranates, figs) and crates. */
+/** Pomegranate Orchards (the look id stays "ghouta"): a hand cart of fruit baskets (apricots, pomegranates, figs) and crates. */
 function fruitCart(k: Kit): void {
   const { s, look } = k;
   island(k, stoneOf(look));

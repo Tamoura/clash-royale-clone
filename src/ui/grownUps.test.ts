@@ -116,5 +116,13 @@ describe("the card's facts are true of the code", () => {
     // Classic shows 123 always, so only the Golden Age line names the Numbers choice.
     expect(ACCESS[1]).toContain("شكل الأرقام");
     expect(ACCESS[0]).not.toMatch(/number/i);
+    // Round 10: the corner's two rows for each player, named as their rows name them.
+    expect(ACCESS[0]).toContain("read-aloud, and a Helper and slower pace");
+    expect(ACCESS[1]).toContain("القراءة بصوت عالٍ، والمساعد والسرعة الأبطأ");
+    // Round 10 review: a new player's guided battle comes before the corner
+    // can be opened, so the card says how to hear it read aloud, with
+    // Settings' own row name.
+    expect(ACCESS[0]).toContain("turn read-aloud on, then use Settings, Replay the tutorial.");
+    expect(ACCESS[1]).toContain("«أعد الدرس التعليمي»");
   });
 });

@@ -35,7 +35,7 @@ import { emoteSvg } from "../emoteArt";
 import { icon } from "../icons";
 import { giftArt, giftName, sizeOfChest } from "../giftLook";
 import { passBarLine } from "../passText";
-import { buzz, rarityLabel, rewardSound } from "./chestReveal";
+import { buzz, rarityLabel, rewardSound } from "./rewardFeel";
 import { earnAndOpen, grantGold } from "./chests";
 
 /** The pass for the current season (the season key checked at boot). */

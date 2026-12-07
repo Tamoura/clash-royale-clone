@@ -106,6 +106,13 @@ afterEach(() => {
 });
 
 describe("Family turns", () => {
+  it("opening it takes the quiet NEW off the Trail tab's Family turns tile", async () => {
+    const { f } = await load();
+    expect(localStorage.getItem("cr-clone-tiles-seen")).toBeNull();
+    f.openFamily(ctx());
+    expect(JSON.parse(localStorage.getItem("cr-clone-tiles-seen")!)).toEqual(["family"]);
+  });
+
   it("lists the tablet's players by badge, adds guests with a free badge, each with their own gentle level", async () => {
     const roster = { v: 1, gen: 0, active: "p1", next: 3, players: [{ id: "p1", crest: 0 }, { id: "p2", crest: 3 }] };
     const { f } = await load({ [PLAYERS_KEY]: JSON.stringify(roster) });

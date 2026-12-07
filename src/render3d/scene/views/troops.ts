@@ -23,6 +23,7 @@ import { ARABIC } from "../../theme";
 import { registerTroopCaster } from "../post";
 import { castActiveForBattle, hasKitTroop, kitTroopCards, loadKitTroops, makeKitGhost, makeKitTroop, setCastPalette } from "../../cast/index";
 import { invalidatePortrait } from "../../cardportraits";
+import { emit } from "../../../app/hooks";
 import {
   ARABIC_DIGIT_FACE,
   BAR_TILT,
@@ -35,11 +36,15 @@ import {
 /**
  * Start loading the modelled cast (both editions; the loader code and the
  * pack stay out of the main bundle). Card art drawn before it arrived is
- * redrawn on next use. Kept under its old name: the scene calls it at boot.
+ * redrawn on next use, and the hook castArrived tells a picture still on
+ * screen. Kept under its old name: the scene calls it at boot.
  */
 export function loadGlbModels(): void {
   void loadKitTroops().then((ok) => {
-    if (ok) for (const id of kitTroopCards()) invalidatePortrait(id as CardId);
+    if (!ok) return;
+    for (const id of kitTroopCards()) invalidatePortrait(id as CardId);
+    // A picture still on screen (What's new's new names and new look) is drawn again.
+    emit("castArrived", {});
   });
 }
 
@@ -383,29 +388,52 @@ export function contactShadowTex(): THREE.CanvasTexture {
   return contactShadowTexture;
 }
 
-/** Shared "seeing stars" texture for stunned units. */
+/**
+ * One dizzy swirl for the stun sprite: a spiral of `turns` turns out from
+ * (cx, cy) to radius `r`, as one path (owner rule: no star of any number of
+ * points, so a stunned troop sees swirls, not stars).
+ */
+export function swirlPath(ctx: Pick<CanvasRenderingContext2D, "beginPath" | "moveTo" | "lineTo">, cx: number, cy: number, r: number, turns = 1.6): void {
+  const steps = Math.round(turns * 18);
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = t * turns * Math.PI * 2;
+    const rr = r * (0.18 + 0.82 * t);
+    if (i === 0) ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    else ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+}
+
+/** Shared "dizzy" texture for stunned units: three yellow swirls with an ink edge. */
 let stunTexture: THREE.CanvasTexture | null = null;
+
+/** Paint the stun sprite's three swirls on a 128 x 48 canvas; exported for the ornament guard. */
+export function paintStunSwirls(ctx: CanvasRenderingContext2D): void {
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const [x, y] of [
+    [24, 28],
+    [64, 22],
+    [104, 28],
+  ] as const) {
+    swirlPath(ctx, x, y, 13);
+    ctx.strokeStyle = "rgba(10,14,22,0.9)";
+    ctx.lineWidth = 7.5;
+    ctx.stroke();
+    swirlPath(ctx, x, y, 13);
+    ctx.strokeStyle = "#ffe14d";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  }
+}
 
 export function makeStunSprite(): THREE.Sprite {
   if (!stunTexture) {
     const c = document.createElement("canvas");
     c.width = 128;
     c.height = 48;
-    const ctx = c.getContext("2d")!;
-    ctx.font = `bold 30px ${GAME_FONT}`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffe14d";
-    ctx.strokeStyle = "rgba(10,14,22,0.9)";
-    ctx.lineWidth = 5;
-    ctx.lineJoin = "round";
-    for (const [x, y] of [
-      [24, 32],
-      [64, 24],
-      [104, 34],
-    ] as const) {
-      ctx.strokeText("★", x, y + 8);
-      ctx.fillText("★", x, y + 8);
-    }
+    paintStunSwirls(c.getContext("2d")!);
     stunTexture = new THREE.CanvasTexture(c);
     stunTexture.userData.shared = true;
   }

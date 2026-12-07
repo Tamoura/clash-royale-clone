@@ -14,8 +14,8 @@
  * - Removing a player is for a grown-up: main.ts plugs the grown-ups gate
  *   in (`setGrownUpGate`) with sums only, the sheet first offers that
  *   player's save code, and the last step is a hold. Their game is kept
- *   aside until the next removal, and the Grown-ups corner can bring them
- *   back (bringBackRow).
+ *   aside with the two removed before them, and the Grown-ups corner can
+ *   bring any of the three back (bringBackRows).
  *
  * No names, no accounts, nothing sent anywhere. Switching and adding write
  * through meta/players.ts and then reload the page, so every loader reads
@@ -35,7 +35,7 @@ import {
   freeCrests,
   readRoster,
   removePlayer,
-  removedPlayer,
+  removedPlayers,
   restoreRemoved,
   setPlayerCrest,
   switchPlayer,
@@ -51,7 +51,15 @@ import { PREFS_KEY } from "../prefs";
 import { GIFT_PULSE_KEY } from "./chests";
 import { holdSplashForReload } from "./editionGate";
 import { applyDir, applyMotion, section } from "./frame";
-import { openCodeSheet, saveErrorText } from "./saveSheet";
+import { saveErrorText } from "./saveWords";
+// The save sheets load on first use (src/app/pieces.ts). What they used to
+// bring into the start first still comes in here, in the same order, so the
+// game starts up exactly as before (src/app/pieces.test.ts).
+import "../../meta/saveCode";
+import "../styles/save.css";
+import { savesPiece } from "../../app/pieces";
+import { lazyCall } from "../pieceWait";
+const openCodeSheet = lazyCall(savesPiece, (m) => m.openCodeSheet);
 import "../styles/players.css";
 
 /** Set in sessionStorage once "Who is playing?" was answered (a reload does not ask again). */
@@ -143,15 +151,14 @@ export const PLAYER_WORDS = {
   removeTitle: ["Remove a player", "إزالة لاعب"],
   removePick: ["Which player should be removed?", "أي لاعب تريد إزالته؟"],
   removeBack: ["A grown-up can bring them back later.", "يمكن للكبار إعادته لاحقًا."],
-  removeOnce: ["Only until another player is removed.", "حتى إزالة لاعب آخر فقط."],
+  removeOnce: ["The last three removed can come back.", "يمكن إعادة آخر ثلاثة لاعبين أُزيلوا."],
   removeKeep: ["Copy their save code first to keep it.", "انسخ رمز حفظه أولًا للاحتفاظ بها."],
   copyCode: ["Copy their save code", "انسخ رمز حفظه"],
   holdRemove: ["Hold to remove", "اضغط مطولًا للإزالة"],
   remove: ["Remove", "إزالة"],
   removed: ["Player removed.", "أُزيل اللاعب."],
   bringBackTitle: ["Players", "اللاعبون"],
-  bringBack: ["Bring back a player", "أعِد لاعبًا"],
-  bringBackHow: ["The last one removed from this tablet.", "آخر لاعب أُزيل من هذا الجهاز."],
+  bringBackHow: ["Removed from this tablet.", "أُزيل من هذا الجهاز."],
   bringBackBtn: ["Bring back", "أعِده"],
   broughtBack: ["They are back!", "عاد اللاعب!"],
   codeIntro: ["Keep this code. Load it later to bring this game back.", "احتفظ بهذا الرمز. حمّله لاحقًا لتعود هذه اللعبة."],
@@ -301,12 +308,17 @@ export interface WhoOpts extends PlayersDeps {
 /** The screen id "Who is playing?" gives the screen hook when it is the first screen. */
 export const WHO_SCREEN = "who";
 
-function svgPlus(): string {
+/**
+ * The New player tile's picture: an empty dashed seat with a little gold
+ * figure in it (it was a big plus sign, which draws a cross: the owner's
+ * rule is that no cross is drawn anywhere).
+ */
+export function svgNewPlayer(): string {
   return (
     `<svg class="wp-plus" viewBox="0 0 64 64" aria-hidden="true" focusable="false">` +
     `<circle fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 5" cx="32" cy="32" r="28"/>` +
-    `<path fill="none" stroke="#1a1030" stroke-width="9" stroke-linecap="round" d="M32 19V45M19 32H45"/>` +
-    `<path fill="none" stroke="#ffd23f" stroke-width="5" stroke-linecap="round" d="M32 19V45M19 32H45"/>` +
+    `<path fill="#ffd23f" stroke="#1a1030" stroke-width="2.6" stroke-linejoin="round" d="M17.5 47.5c0-8.6 6.5-13.5 14.5-13.5s14.5 4.9 14.5 13.5z"/>` +
+    `<circle fill="#ffd23f" stroke="#1a1030" stroke-width="2.6" cx="32" cy="23.5" r="8"/>` +
     `</svg>`
   );
 }
@@ -439,7 +451,7 @@ export function openWhoIsPlaying(_ctx: Pick<AppCtx, "tr">, opts: WhoOpts): () =>
       const add = document.createElement("button");
       add.type = "button";
       add.className = "wp-player wp-add";
-      add.append(art(svgPlus()), el("span", "wp-name", w("newPlayer")));
+      add.append(art(svgNewPlayer()), el("span", "wp-name", w("newPlayer")));
       add.addEventListener("click", () => showAdd(true));
       grid.appendChild(add);
     }
@@ -846,43 +858,49 @@ function removeSheet(_ctx: Pick<AppCtx, "tr">, deps: PlayersDeps & { onDone?: ()
 // ---- Bringing a player back (the Grown-ups corner) --------------------------------------------
 
 /**
- * The Grown-ups corner's row for the last player removed (kept until the
- * next removal): their badge, and Bring back. Null when none is kept.
- * `after` runs once they are back.
+ * The Grown-ups corner's rows for the players removed and kept (the last
+ * three, newest first): each with their badge, their name and trophies,
+ * and Bring back. Empty when none is kept. `after` runs once one is back.
  */
-export function bringBackRow(deps: PlayersDeps & { after?: () => void } = {}): HTMLElement | null {
+export function bringBackRows(deps: PlayersDeps & { after?: () => void } = {}): HTMLElement[] {
   const r = resolve(deps);
   const store = r.store;
-  if (!store) return null;
-  const kept = removedPlayer(store);
-  if (!kept) return null;
+  if (!store) return [];
   const full = (readRoster(store)?.players.length ?? 1) >= MAX_PLAYERS;
-  const row = el("div", "v2-set-row wp-bring");
-  const label = el("span", "v2-set-label");
-  label.appendChild(art(playerCrestArt(kept.crest), "wp-art wp-bring__crest"));
-  const words = el("span", "v2-set-words", w("bringBack"));
-  words.appendChild(el("small", "v2-set-how", full ? w("fourMost") : w("bringBackHow")));
-  label.appendChild(words);
-  row.appendChild(label);
-  const go = button({
-    variant: "secondary",
-    label: w("bringBackBtn"),
-    onClick: () => {
-      const res = restoreRemoved(store, myGen());
-      if (!res.ok) {
-        if (res.reason === "stale" || res.reason === "busy") r.reload();
-        else toast(failText(res.reason), "danger");
-        return;
-      }
-      toast(w("broughtBack"), "success");
-      deps.after?.();
-    },
+  return removedPlayers(store).map((kept) => {
+    const row = el("div", "v2-set-row wp-bring");
+    row.dataset.removed = kept.id;
+    const label = el("span", "v2-set-label");
+    label.appendChild(art(playerCrestArt(kept.crest), "wp-art wp-bring__crest"));
+    const words = el("span", "v2-set-words", playerLabel(kept.crest, kept.bundle));
+    words.appendChild(el("small", "v2-set-how", full ? w("fourMost") : w("bringBackHow")));
+    label.appendChild(words);
+    row.appendChild(label);
+    const go = button({
+      variant: "secondary",
+      label: w("bringBackBtn"),
+      onClick: () => {
+        const res = restoreRemoved(store, myGen(), kept.id);
+        if (!res.ok) {
+          if (res.reason === "stale" || res.reason === "busy") r.reload();
+          else toast(failText(res.reason), "danger");
+          return;
+        }
+        toast(w("broughtBack"), "success");
+        deps.after?.();
+      },
+    });
+    go.classList.add("wp-bring__go");
+    go.setAttribute("aria-label", `${w("bringBackBtn")}: ${badgeName(kept.crest)}`);
+    if (full) go.disabled = true;
+    row.appendChild(go);
+    return row;
   });
-  go.classList.add("wp-bring__go");
-  go.setAttribute("aria-label", `${w("bringBackBtn")}: ${badgeName(kept.crest)}`);
-  if (full) go.disabled = true;
-  row.appendChild(go);
-  return row;
+}
+
+/** The newest of bringBackRows, or null (kept for callers that show one). */
+export function bringBackRow(deps: PlayersDeps & { after?: () => void } = {}): HTMLElement | null {
+  return bringBackRows(deps)[0] ?? null;
 }
 
 // ---- The Me tab's card -----------------------------------------------------------------------

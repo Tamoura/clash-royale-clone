@@ -30,11 +30,12 @@ import { BREAK_CHOICES, grownUps, onGrownUps, setGrownUps, type BreakMinutes } f
 import { segmented, toast } from "../components";
 import { ARABIC } from "../../render3d/theme";
 import { askGrownUp } from "../grownUpGate";
+import { grownUpRows } from "../grownUpRows";
 import { ACCESS, CARD_LINES, CONTACT_LEAD, type Words } from "../grownUpsWords";
 import { fmtNum, measureAr, tr } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { openSheet } from "./frame";
-import { bringBackRow, PLAYER_WORDS, type PlayersDeps } from "./players";
+import { bringBackRows, PLAYER_WORDS, type PlayersDeps } from "./players";
 import { problemReportRow } from "./problemReport";
 import { loadRows, type SaveSheetDeps } from "./saveSheet";
 import "../styles/grownups.css";
@@ -44,22 +45,10 @@ export const PRIVACY_PAGE = "privacy.html";
 /** Its Arabic half (the section's id): the Golden Age opens the page there. */
 export const PRIVACY_AR = "#ar";
 
-/**
- * More rows for the corner, from other features (a read-aloud switch, the
- * Helper): each gets the corner's body and the function that closes the
- * corner. Rendered after the built-in groups, in registration order.
- */
-export type GrownUpRows = (host: HTMLElement, closeCorner: () => void) => void;
-const extraRows: GrownUpRows[] = [];
-
-/** Add rows to the Grown-ups corner; returns the function that takes them away. */
-export function registerGrownUpRows(render: GrownUpRows): () => void {
-  extraRows.push(render);
-  return () => {
-    const i = extraRows.indexOf(render);
-    if (i >= 0) extraRows.splice(i, 1);
-  };
-}
+// More rows for the corner, from other features (a read-aloud switch, the
+// Helper): their registry is ../grownUpRows.ts, so a feature can add rows at
+// boot while the corner itself loads on first use (src/app/pieces.ts).
+export { registerGrownUpRows, type GrownUpRows } from "../grownUpRows";
 
 function group(title: string, cls = ""): HTMLElement {
   const g = document.createElement("section");
@@ -217,8 +206,23 @@ export interface CornerDeps {
   contact?: string;
   /** Whether the tablet is online now (navigator.onLine by default). */
   online?: () => boolean;
+  /** Whether the privacy page is kept for offline use (the offline store, by default). */
+  pageKept?: () => Promise<boolean>;
   /** Players: the store the Bring back row reads (tests pass their own). */
   players?: PlayersDeps;
+}
+
+/**
+ * Whether the privacy page is in the offline store (public/sw.js keeps it
+ * with the game's files, so a page that has been open online has it).
+ */
+async function privacyPageKept(): Promise<boolean> {
+  try {
+    if (typeof caches === "undefined") return false;
+    return (await caches.match(new URL(PRIVACY_PAGE, document.baseURI).href, { ignoreSearch: true })) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 function browserOnline(): boolean {
@@ -252,18 +256,30 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
       tr("Privacy page", "صفحة الخصوصية"),
       "privacy",
       () => {
-        // Offline the page cannot load (the game itself would open in its place): say where the same words are.
-        if ((deps.online ?? browserOnline)()) {
+        const askAndOpen = (): void => {
           // The way out of the game: two sums first, whichever way the corner was opened.
           close();
           // Opened inside the tap that passes the gate, so no browser counts it as a pop-up.
           void askGrownUp({ sumOnly: true, onPass: () => openPrivacyPage(deps.open) }).then(() => openGrownUps(deps));
-        } else
-          toast(
-            tr("The privacy page needs the internet. For grown-ups says the same.", "صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه."),
-            "neutral",
-            5000,
-          );
+        };
+        if ((deps.online ?? browserOnline)()) {
+          askAndOpen();
+          return;
+        }
+        // Offline: the page opens from the offline store when it is kept
+        // there (round 10 review: it is, once the game has been open online,
+        // and the corner said it needed the internet). Only when it is not
+        // kept (the game itself would open in its place): say where the same
+        // words are.
+        void (deps.pageKept ?? privacyPageKept)().then((kept) => {
+          if (kept) askAndOpen();
+          else
+            toast(
+              tr("The privacy page needs the internet. For grown-ups says the same.", "صفحة الخصوصية تحتاج إلى الإنترنت. وفي «معلومات للكبار» الكلام نفسه."),
+              "neutral",
+              5000,
+            );
+        });
       },
       tr("Opens outside the game", "تُفتح خارج اللعبة"),
     ),
@@ -295,10 +311,10 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
   saves.append(...loadRows(close, deps.saves));
   root.appendChild(saves);
 
-  const back = bringBackRow({ ...deps.players, after: () => openGrownUps(deps) });
-  if (back) {
+  const back = bringBackRows({ ...deps.players, after: () => openGrownUps(deps) });
+  if (back.length) {
     const players = group(tr(...PLAYER_WORDS.bringBackTitle));
-    players.appendChild(back);
+    players.append(...back);
     root.appendChild(players);
   }
 
@@ -306,9 +322,9 @@ export function buildGrownUps(close: () => void, deps: CornerDeps = {}): HTMLEle
   help.appendChild(problemReportRow(close));
   root.appendChild(help);
 
-  for (const render of extraRows.slice()) {
+  for (const render of grownUpRows()) {
     try {
-      render(root, close);
+      render(root, close, () => openGrownUps(deps));
     } catch (err) {
       console.error("[grown-ups] rows failed", err);
     }

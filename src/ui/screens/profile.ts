@@ -18,8 +18,9 @@ import { icon, type CrestIndex, type IconName } from "../icons";
 import { CREST_COUNT, PLAYER_NAME_MAX, getPrefs, sanitizePlayerName, setPrefs } from "../prefs";
 import { claimButton, crestIcon, goalRow, refreshTopBars, section, splitColumns, type ClaimState } from "./frame";
 import { seasonName } from "./pass";
-import { openSettings } from "./settings";
-import { startTutorial } from "../tutorialOverlay";
+// Settings loads on first use (src/app/pieces.ts).
+import { settingsPiece, tutorialPiece } from "../../app/pieces";
+import { openPiece } from "../pieceWait";
 import { wardrobeEntry } from "./wardrobe";
 import { playersCard } from "./players";
 
@@ -227,7 +228,7 @@ export function buildProfileTab(
     size: "lg",
     icon: "settings",
     label: ctx.tr("Settings", "الإعدادات"),
-    onClick: () => openSettings({ onClose: () => refreshTopBars(ctx), onReplayTutorial: () => startTutorial(ctx) }),
+    onClick: () => openPiece(settingsPiece, (m) => m.openSettings({ onClose: () => refreshTopBars(ctx), onReplayTutorial: () => openPiece(tutorialPiece, (t) => t.startTutorial(ctx)) })),
   });
   settings.classList.add("v2-wide");
   b.appendChild(settings);

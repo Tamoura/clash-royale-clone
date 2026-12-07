@@ -25,52 +25,19 @@ import { button, rewardBursts } from "../components";
 import { giftArt, giftName } from "../giftLook";
 import { fmtNum } from "../i18n";
 import { icon } from "../icons";
-import { getPrefs, reducedMotion } from "../prefs";
+import { reducedMotion } from "../prefs";
 import { mountSparkles } from "../sparkles";
+import { speakerButton } from "../readAloud";
 import { tileName } from "./common";
 import { STRIP_ARM_MS, addWithoutSwap, pickSwapOut, swapIntoDeck } from "./deckSwap";
+import { buzz, rarityLabel, rewardSound, type RewardSound } from "./rewardFeel";
 
 // ---- Feedback contracts -------------------------------------------------------
 
-/**
- * Stings the audio package adds to the sound engine. Every call goes
- * through optional chaining, so the reveal is silent (not broken) on an
- * engine without them.
- */
-export interface RewardSound {
-  chestShake?(): void;
-  chestOpen?(): void;
-  cardFlip?(rarity: Rarity): void;
-  sting?(rarity?: string): void;
-  newCard?(): void;
-  claim?(): void;
-}
-
-export function rewardSound(ctx: AppCtx): RewardSound {
-  return ctx.sound as unknown as RewardSound;
-}
-
-// The haptics module (ui/feel.ts) lands with the audio package; pick it up
-// when it exists, and fall back to a guarded navigator.vibrate otherwise.
-const feelModule = Object.values(
-  import.meta.glob<{ buzz?: (kind: string) => void }>("../feel.ts", { eager: true }),
-)[0];
-
-const FALLBACK_BUZZ: Record<string, number | number[]> = { claim: [10, 30, 10], select: 6, deploy: 12 };
-
-/** A short vibration, if the player allows haptics and the device has them. */
-export function buzz(kind: "claim" | "select" | "deploy"): void {
-  try {
-    if (feelModule?.buzz) {
-      feelModule.buzz(kind);
-      return;
-    }
-    if (!getPrefs().haptics || typeof navigator === "undefined" || !("vibrate" in navigator)) return;
-    navigator.vibrate(FALLBACK_BUZZ[kind]);
-  } catch {
-    // vibration is a nicety; never let it break a reward
-  }
-}
+// The reward stings, the short buzz and the rarity words live in
+// ./rewardFeel.ts: the Trophy Trail, the Crown Pass and the results screen
+// use them too, and this reveal loads on first use (src/app/pieces.ts).
+export { buzz, rarityLabel, rewardSound, type RewardSound };
 
 // ---- Helpers --------------------------------------------------------------------
 
@@ -82,19 +49,6 @@ const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legen
  * collected at once and the kid never saw the summary or its new-card offer.
  */
 export const COLLECT_ARM_MS = 1000;
-
-export function rarityLabel(r: Rarity, tr: AppCtx["tr"]): string {
-  switch (r) {
-    case "legendary":
-      return tr("Legendary", "أسطورية");
-    case "epic":
-      return tr("Epic", "ملحمية");
-    case "rare":
-      return tr("Rare", "نادرة");
-    default:
-      return tr("Common", "شائعة");
-  }
-}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -392,10 +346,14 @@ export function playChestReveal(ctx: AppCtx, o: RevealOpts): Promise<void> {
       },
     });
     btn.classList.add("rw-card__add");
-    box.append(
-      el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في تشكيلتك؟`)),
-      btn,
-    );
+    const offer = el("p", "rw-summary__offer-text", tr(`${cardDisplayName(id)} is new! Want it in your deck?`, `بطاقة ${cardDisplayName(id)} جديدة! أتريدها في تشكيلتك؟`));
+    // Read-aloud (S53): the new card's line, from a speaker beside it (below Collect, away from the tap-through).
+    const say = speakerButton({ id: `gift.new.${id}`, read: () => [offer] });
+    if (say) {
+      const row = el("div", "ra-line rw-offer-line");
+      row.append(offer, say);
+      box.append(row, btn);
+    } else box.append(offer, btn);
     return box;
   };
 

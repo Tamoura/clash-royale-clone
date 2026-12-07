@@ -314,13 +314,17 @@ function drawSkeleton(ctx: Ctx, anim: Anim): void {
   box(ctx, -2, -1.2, 4, 1.4, 0.7, "#bdb4a2");
   ctx.restore();
 
-  // ribcage
+  // ribcage: a spine with its ribs curving out on each side (never right
+  // across it: a straight rib across the spine drew a cross)
   ctx.strokeStyle = "#f5f2ea";
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   for (let i = 0; i < 3; i++) {
-    ctx.moveTo(-3.4, 0.5 + i * 2.2);
-    ctx.lineTo(3.4, 0.5 + i * 2.2);
+    const y = 0.5 + i * 2.2;
+    for (const side of [-1, 1]) {
+      ctx.moveTo(side * 1.1, y - 0.3);
+      ctx.quadraticCurveTo(side * 3, y - 0.5, side * 3.4, y + 0.7);
+    }
   }
   ctx.moveTo(0, -1);
   ctx.lineTo(0, 6.5); // spine
@@ -805,8 +809,8 @@ function drawCollector(ctx: Ctx, _anim: Anim): void {
   ctx.moveTo(-5.4, 4);
   ctx.lineTo(5.4, 4);
   ctx.stroke();
-  // glowing surface + the four-pointed spark it makes (the Sparks resource),
-  // in the Sparks mint
+  // glowing surface + the little flame of mint light it makes (the Sparks
+  // resource, as its icon draws it; it was a four-pointed spark: no star)
   outlined(ctx, sparksCss("main"), () => {
     ctx.beginPath();
     ctx.ellipse(0, -3, 5.6, 1.8, 0, 0, Math.PI * 2);
@@ -816,14 +820,10 @@ function drawCollector(ctx: Ctx, _anim: Anim): void {
   g.addColorStop(1, sparksCss("mid"));
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(0, -12.4);
-  ctx.lineTo(0.9, -9.4);
-  ctx.lineTo(3.4, -8.5);
-  ctx.lineTo(0.9, -7.6);
-  ctx.lineTo(0, -4.6);
-  ctx.lineTo(-0.9, -7.6);
-  ctx.lineTo(-3.4, -8.5);
-  ctx.lineTo(-0.9, -9.4);
+  ctx.moveTo(0, -13);
+  ctx.bezierCurveTo(0.8, -10.8, 3, -9.6, 3, -7.4);
+  ctx.arc(0, -7.4, 3, 0, Math.PI);
+  ctx.bezierCurveTo(-3, -9.6, -0.8, -10.8, 0, -13);
   ctx.closePath();
   ctx.fill();
 }
@@ -1232,8 +1232,21 @@ function drawFreezeArt(ctx: Ctx): void {
 }
 
 
+/** A heart, its point down, centred near (0, 0), `w` across. */
+function heartPath(ctx: Ctx, w: number): void {
+  const h = w * 0.92;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.5);
+  ctx.bezierCurveTo(-w * 0.18, h * 0.32, -w * 0.5, h * 0.1, -w * 0.5, -h * 0.12);
+  ctx.bezierCurveTo(-w * 0.5, -h * 0.52, -w * 0.06, -h * 0.58, 0, -h * 0.32);
+  ctx.bezierCurveTo(w * 0.06, -h * 0.58, w * 0.5, -h * 0.52, w * 0.5, -h * 0.12);
+  ctx.bezierCurveTo(w * 0.5, h * 0.1, w * 0.18, h * 0.32, 0, h * 0.5);
+  ctx.closePath();
+}
+
 /**
- * Heal: a soft green plus in a glowing ring. In the Golden Age (شفاء) a
+ * Heal: a soft green heart in a glowing ring (it was a plus sign: a plus is
+ * a cross, and no cross is drawn anywhere). In the Golden Age (شفاء) a
  * physician's flask with herbs instead: a round glass flask of an amber
  * draught, a cork and a tied cord, with a sprig of leaves at its side.
  */
@@ -1247,11 +1260,14 @@ function drawHealArt(ctx: Ctx): void {
   ctx.lineWidth = 1.6;
   ctx.stroke();
   ctx.fillStyle = "#6ee7a0";
-  ctx.fillRect(-2.4, -7.5, 4.8, 15);
-  ctx.fillRect(-7.5, -2.4, 15, 4.8);
+  heartPath(ctx, 15);
+  ctx.fill();
   ctx.fillStyle = "#d9ffe6";
-  ctx.fillRect(-1.2, -6.3, 2.4, 12.6);
-  ctx.fillRect(-6.3, -1.2, 12.6, 2.4);
+  ctx.save();
+  ctx.translate(-1.6, -1.4);
+  heartPath(ctx, 6.4);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Golden Age Heal (شفاء): the physician's flask with herbs. */

@@ -18,7 +18,11 @@ interface ChallengeWords {
 
 const OVERRIDES: Readonly<Record<string, ChallengeWords>> = {
   "hog-rush": { name: "Boar Rush" },
-  "mega-drop": { name: "Thunder Drop" },
+  // The sim's long Arabic line names the card by its old title: this one never does.
+  "mega-drop": {
+    name: "Thunder Drop",
+    blurbAr: "فارس الرعد يهبط عند ٠:٠٢، ثم يهبط آخر بعده! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+  },
   "bridge-spam": { name: "Bridge Rush" },
   "skeleton-storm": { nameAr: "عاصفة المشاة" },
   // The guided first battle: spells are حيل in the Golden Age edition.
@@ -58,7 +62,7 @@ const SHORT_BLURB: Readonly<Record<string, readonly [string, string]>> = {
   "the-horde": ["Waves of little ones, and Boar Riders too.", "موجات من الصغار، ومعها راكبو الجمال."],
   "hog-rush": ["Boar Riders charge a new lane each time.", "راكبو الجمال يندفعون في مسار جديد كل مرة."],
   "sky-pirates": ["Three Balloons with a crew of flyers.", "ثلاث طائرات نارية مع طاقم طائر."],
-  "mega-drop": ["A Thunder Knight lands, then another one!", "أمير المماليك يهبط، ثم يهبط آخر!"],
+  "mega-drop": ["A Thunder Knight lands, then another one!", "فارس الرعد يهبط، ثم يهبط آخر!"],
   "bridge-spam": ["Prince, Boar Rider and Little Steel Guard rush!", "رمّاح وراكب جمل ومبارز يندفعون على الجسرين."],
   "witch-party": ["Five Witches and all their Skeletons.", "خمس قارعات طبول يستنفرن المشاة."],
   "skeleton-storm": ["Four Bone Swarms, then Bats too.", "أربعة حشود من المشاة، ومعها الخفافيش."],

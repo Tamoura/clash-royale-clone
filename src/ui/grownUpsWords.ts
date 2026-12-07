@@ -45,18 +45,27 @@ export const FRIENDS_ONLY: Words = [
   "ينضم الأصدقاء فقط برمز مباراتكم، ومن أنشأ المباراة يقرّر من يدخل. ويرون لقبًا من اللعبة، لا اسم طفلكم أبدًا. ولا يرسل زر «مشاركة» إلا رابط الدعوة إلى المباراة.",
 ];
 
+/**
+ * What stays on the tablet. Read-aloud (S53, ui/readAloud.ts) speaks only
+ * with a voice whose localService is true (pickVoice), and is off until a
+ * grown-up turns it on in the corner.
+ */
 export const ON_TABLET: Words = [
-  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it. A save code holds the game and the name typed in it.",
-  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه. يحمل رمز الحفظ اللعبة والاسم المكتوب فيها.",
+  "Progress, settings and play time stay on this tablet. A save code or problem report leaves only when you copy it. A save code holds the game and the name typed in it. Read-aloud, once a grown-up turns it on, uses only the tablet's own voice.",
+  "يبقى التقدّم والإعدادات ووقت اللعب على هذا الجهاز. لا يغادره رمز الحفظ أو تقرير المشكلات إلا إذا نسختموه. يحمل رمز الحفظ اللعبة والاسم المكتوب فيها. وحين تشغّلون القراءة بصوت عالٍ، لا تستخدم إلا صوت الجهاز نفسه.",
 ];
 
 /**
- * The settings that help a child play (all in Settings). Classic always
- * shows 123, so only the Golden Age line names the Numbers choice.
+ * The settings that help a child play (all in Settings), then round 10's
+ * two per-player rows here in the corner: read-aloud (S53) and the Helper
+ * with Slower pace (S55), both off until a grown-up turns them on, and how
+ * to hear the guided battle read aloud (it comes before the corner can be
+ * opened, round 10 review). Classic always shows 123, so only the Golden
+ * Age line names the Numbers choice.
  */
 export const ACCESS: Words = [
-  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request.",
-  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام.",
+  "Helps every child: bigger text, colour-blind team colours, less motion, left-handed play, easy-reading fonts, music and effects volumes, a calm sound setting, music as rhythm only or off, card tips on request. Here in the corner, for each player: read-aloud, and a Helper and slower pace in games against the computer. To hear the first lessons read aloud, turn read-aloud on, then use Settings, Replay the tutorial.",
+  "لكل طفل: نص أكبر، وألوان للفريقين تناسب عمى الألوان، وحركة أقل، ولعب باليد اليسرى، وخطوط سهلة القراءة، وصوت للموسيقى وآخر للمؤثرات، وصوت هادئ، وموسيقى بالإيقاع فقط أو بلا موسيقى، وتلميحات البطاقات عند الطلب، واختيار شكل الأرقام. وهنا في ركن الكبار، لكل لاعب: القراءة بصوت عالٍ، والمساعد والسرعة الأبطأ في المعارك ضد الكمبيوتر. ولسماع الدروس الأولى مقروءة، شغّلوا القراءة بصوت عالٍ، ثم اختاروا من الإعدادات «أعد الدرس التعليمي».",
 ];
 
 /** The card's lines in order (the contact line, when there is one, comes last). */

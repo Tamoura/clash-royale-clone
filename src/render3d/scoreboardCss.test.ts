@@ -96,3 +96,28 @@ describe("the overtime clock on a phone", () => {
     expect(decls(css, "#topbar.v2 .clock-word[hidden]").display).toBe("none");
   });
 });
+
+describe("the opponent's name keeps whole words (round 10)", () => {
+  // Measured in the browser at 320 x 640 with the biggest text: before, the
+  // name had 27 px and read "Cycl/er…" (Classic) or «روبو/ت…» (Golden Age);
+  // now every computer's, Gatekeeper's, puzzle's and friend's name breaks
+  // only between words, and the menu button stays on the screen.
+  it("breaks only between words, and is never narrower than its longest word", () => {
+    expect(decls(css, ":root[data-layout] #topbar.v2 .crowns.enemy .pname")["overflow-wrap"]).toBe("normal");
+    expect(decls(css, ":root[data-layout] #topbar.v2 .crowns.enemy .hud-who")["min-width"]).toBe("min-content");
+    // The general rule (your own typed name, which can be anything) still may break anywhere.
+    expect(decls(css, ":root[data-layout] #topbar.v2 .pname")["overflow-wrap"]).toBe("anywhere");
+  });
+
+  it("the one-row band makes room: with bigger text the clock's sides shrink and your chip drops its shield", () => {
+    const block = media(ONE_ROW_PHONE).join("\n");
+    const big = ':root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2';
+    expect(decls(block, `${big} .clock`)["padding-inline"]).toBe("4px");
+    expect(decls(block, `${big} .crowns.player .hud-badge`).display).toBe("none");
+    // The crown and its count stay in your chip.
+    expect(block).not.toMatch(/\.crowns\.player \.(hud-crown|crown-count)[^{]*\{\s*display: none/);
+    const narrow = media("(max-width: 339px) and (min-aspect-ratio: 47/100)").join("\n");
+    expect(decls(narrow, ':root[data-layout="tall"] #topbar.v2 .clock')["padding-inline"]).toBe("4px");
+    expect(decls(narrow, `${big} .crowns`)["padding-inline-end"]).toBe("4px");
+  });
+});

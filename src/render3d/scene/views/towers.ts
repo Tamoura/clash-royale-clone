@@ -41,7 +41,7 @@ import {
   buildTowerPrincess,
   type TroopRig,
 } from "../../characters3d";
-import { teamColor, teamPalette } from "../../teamColors";
+import { applyTeam, teamColor, teamPalette } from "../../teamColors";
 import { onPrefs, type TeamPalette } from "../../../ui/prefs";
 import { bakeRig } from "../../rigBake";
 import {
@@ -337,6 +337,9 @@ function buildCrew(e: Entity, team: Side, outfit: CrewOutfit = "usual"): Crew {
           ? buildTowerDuchess()
           : buildTowerPrincess();
   if (king) shortenCrownPoints(rig);
+  // The side's colour on its team parts (the Golden Age crews' head-cover
+  // caps), as a field troop's: the bake keeps the colours painted here.
+  applyTeam(rig.group, team, teamPalette());
   articulate(rig);
   const scale = king ? FALLBACK_CREW_SCALE.king : FALLBACK_CREW_SCALE.crew;
   rig.group.scale.setScalar(scale);

@@ -103,6 +103,19 @@ describe("result extras", () => {
     expect(asked).toEqual(["pass", "watch", "family", "tip", "trail", "break"]);
   });
 
+  it("hands the lines asked to come first apart from the rest (the results card shows them under its verdict), asking each provider once", () => {
+    const asked: string[] = [];
+    const reg = (name: string, opts?: Parameters<typeof slots.registerResultExtra>[1]): (() => void) =>
+      slots.registerResultExtra(() => (asked.push(name), fakeEl(name)), opts);
+    const offs = [reg("pass"), reg("watch", { last: true }), reg("trail", { battle: true }), reg("break", { first: true })];
+    const g = slots.resultExtraGroups(summary);
+    const names = (l: HTMLElement[]) => l.map((e) => (e as unknown as { name: string }).name);
+    expect(names(g.first)).toEqual(["break"]);
+    expect(names(g.rest)).toEqual(["trail", "pass", "watch"]);
+    expect(asked).toEqual(["pass", "watch", "trail", "break"]);
+    for (const off of offs) off();
+  });
+
   it("is empty by default and after unregistering", () => {
     expect(slots.resultExtras(summary)).toEqual([]);
     const off = slots.registerResultExtra(() => fakeEl("x"));

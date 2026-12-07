@@ -157,21 +157,21 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   deployPuff: [
     { pool: "alpha", cell: SMOKE, count: 7, life: [0.45, 0.65], dir: "out", speed: [1.6, 2.4], vy: [0.2, 0.5], area: 0.3, edge: true, height: 0.15, drag: 3.5, size0: [0.28, 0.36], size1: [0.6, 0.8], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.85, alpha1: 0, push: 0.5, floor: true },
   ],
-  // The team-colour landing burst: a ring snapping out and a few stars popping up.
+  // The team-colour landing burst: a ring snapping out and a few round spark beads popping up.
   deployBurst: [
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.32, dir: "none", speed: 0, height: 0.05, size0: 0.6, size1: 2, ground: true, color0: 0x3b82f6, alpha0: 0.85, alpha1: 0 },
-    { pool: "alpha", cell: CELL.STAR5, count: 5, min: 3, life: [0.42, 0.58], dir: "up", spread: 0.9, speed: [2.2, 3.4], area: 0.25, edge: true, height: 0.2, drag: 2.5, gravity: 5, size0: [0.42, 0.5], size1: 0.18, spin: [-8, 8], color0: 0x3b82f6, alpha0: 1, alpha1: 0.2, push: 0.6, scales: false },
+    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 3, life: [0.42, 0.58], dir: "up", spread: 0.9, speed: [2.2, 3.4], area: 0.25, edge: true, height: 0.2, drag: 2.5, gravity: 5, size0: [0.42, 0.5], size1: 0.18, spin: [-8, 8], color0: 0x3b82f6, alpha0: 1, alpha1: 0.2, push: 0.6, scales: false },
   ],
-  // Contact: 4-6 inked star sprites flying off the struck target, plus a small hot core.
+  // Contact: 4-6 inked spark beads flying off the struck target, plus a small hot core.
   hitSpark: [
-    { pool: "alpha", cell: CELL.STAR5, count: 5, min: 4, life: [0.32, 0.45], dir: "sphere", speed: [2.4, 4.2], height: 0, drag: 3.5, gravity: 6, size0: [0.66, 0.78], size1: 0.34, spin: [-11, 11], color0: CREAM, alpha0: 1, alpha1: 0.3, push: 0.8, scales: false },
+    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 4, life: [0.32, 0.45], dir: "sphere", speed: [2.4, 4.2], height: 0, drag: 3.5, gravity: 6, size0: [0.66, 0.78], size1: 0.34, spin: [-11, 11], color0: CREAM, alpha0: 1, alpha1: 0.3, push: 0.8, scales: false },
     { pool: "add", cell: CELL.SOFT, count: 1, life: 0.1, dir: "none", speed: 0, size0: 0.55, size1: 0.25, color0: 0xfff1c4, hdr0: 1.3, hdr1: 0.6, alpha0: 0.9, alpha1: 0, push: 1, tint: false, scales: false },
   ],
-  // A huge hit: gold stars, a small hot core and a gold ring.
+  // A huge hit: gold spark beads, a small hot core and a gold ring.
   crit: [
     { pool: "add", cell: CELL.SOFT, count: 1, life: 0.14, dir: "none", speed: 0, size0: 1.0, size1: 0.4, color0: 0xffe7a0, hdr0: 1.6, hdr1: 0.8, alpha0: 1, alpha1: 0, push: 1 },
-    { pool: "alpha", cell: CELL.STAR5, count: 1, life: 0.3, dir: "none", speed: 0, size0: 0.9, size1: 0.35, spin: [-5, 5], color0: 0xffd23f, alpha0: 1, alpha1: 0, push: 1.2, tint: false },
-    { pool: "alpha", cell: CELL.STAR5, count: 8, min: 5, life: [0.34, 0.5], dir: "sphere", speed: [4.5, 7], drag: 3.5, gravity: 7, size0: [0.46, 0.56], size1: 0.2, spin: [-10, 10], color0: 0xffd23f, alpha0: 1, alpha1: 0.2, push: 0.8 },
+    { pool: "alpha", cell: CELL.SPARK, count: 1, life: 0.3, dir: "none", speed: 0, size0: 0.9, size1: 0.35, spin: [-5, 5], color0: 0xffd23f, alpha0: 1, alpha1: 0, push: 1.2, tint: false },
+    { pool: "alpha", cell: CELL.SPARK, count: 8, min: 5, life: [0.34, 0.5], dir: "sphere", speed: [4.5, 7], drag: 3.5, gravity: 7, size0: [0.46, 0.56], size1: 0.2, spin: [-10, 10], color0: 0xffd23f, alpha0: 1, alpha1: 0.2, push: 0.8 },
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, height: 0.06, size0: 0.4, size1: 2.2, ground: true, color0: 0xffd23f, alpha0: 0.8, alpha1: 0 },
   ],
   // Ranged shot leaving the barrel: a small hot core and three embers.
@@ -206,9 +206,9 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   "frost-mist": [
     { pool: "alpha", cell: SMOKE, count: 10, life: [1.1, 1.7], dir: "out", speed: [0.4, 0.9], vy: [0.05, 0.2], area: 0.75, height: 0.2, drag: 1.2, size0: [0.7, 0.9], size1: [1.4, 1.8], spin: [-0.4, 0.4], color0: 0xc2e6fa, color1: 0x9fd0ee, alpha0: 0.55, alpha1: 0, push: 0.35 },
   ],
-  // Green plus signs floating up.
+  // Green hearts floating up (a plus sign is a cross: the owner's rule).
   "heal-plus": [
-    { pool: "alpha", cell: CELL.PLUS, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
+    { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
     { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x7dffa8, hdr0: 0.7, alpha0: 0.6, alpha1: 0 },
   ],
   // Purple rage embers rising.
@@ -282,8 +282,12 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, size0: 0.5, size1: 2, ground: true, color0: 0xffa04a, alpha0: 0.95, alpha1: 0 },
   ],
   // Electric crackle sparks.
+  // Round 10 review: these were 14 thin streaks thrown out of one point, which
+  // read for an instant as a small white starburst; now a few round, inked
+  // spark beads in the zap's pale blue (the hit sparks' own picture), with
+  // the zap's ring under them.
   "zap-sparks": [
-    { pool: "add", cell: CELL.STREAK, count: 14, life: [0.15, 0.3], dir: "sphere", speed: [5, 9], height: 0.3, area: 0.6, drag: 4, gravity: 4, size0: [0.09, 0.13], size1: 0.05, stretch: 0.8, color0: 0xd8f6ff, hdr0: 2, hdr1: 1.1, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.2, 0.32], dir: "sphere", speed: [3.5, 6], height: 0.3, area: 0.6, drag: 4, gravity: 6, size0: [0.36, 0.44], size1: 0.16, spin: [-10, 10], color0: 0xd8f6ff, alpha0: 1, alpha1: 0.2, push: 0.8 },
   ],
   // Electric ground ring.
   "zap-ring": [
@@ -305,9 +309,11 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.6, dir: "none", speed: 0, height: 0.06, size0: 0.8, size1: 1.9, ground: true, color0: 0x76ff03, alpha0: 0.9, alpha1: 0 },
     { pool: "add", cell: CELL.EMBER, count: 6, life: [0.4, 0.6], dir: "up", spread: 0.3, speed: [1.2, 2], area: 0.45, edge: true, height: 0.05, size0: 0.16, size1: 0.05, color0: 0x76ff03, hdr0: 1.6, alpha0: 1, alpha1: 0 },
   ],
-  // A broken war machine: streaky electric burst, a small core and a ring.
+  // A broken war machine: an electric burst of round, inked spark beads (round
+  // 10 review: thin streaks out of one point read as a starburst), a small
+  // core and a ring.
   "spark-burst": [
-    { pool: "add", cell: CELL.STREAK, count: 10, life: [0.3, 0.45], dir: "sphere", speed: [3.5, 6], height: 0.7, drag: 2.5, gravity: 6, size0: [0.1, 0.14], size1: 0.05, stretch: 0.9, color0: 0x8c7bff, hdr0: 2, hdr1: 1, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.3, 0.45], dir: "sphere", speed: [3, 5], height: 0.7, drag: 2.5, gravity: 6, size0: [0.42, 0.5], size1: 0.18, spin: [-10, 10], color0: 0x8c7bff, alpha0: 1, alpha1: 0.2, push: 0.8 },
     { pool: "add", cell: CELL.SOFT, count: 1, life: 0.16, dir: "none", speed: 0, height: 0.7, size0: 0.9, size1: 0.45, color0: 0x8c7bff, hdr0: 1.4, alpha0: 1, alpha1: 0, push: 1 },
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.3, dir: "none", speed: 0, height: 0.06, size0: 0.4, size1: 1.8, ground: true, color0: 0x8c7bff, alpha0: 0.8, alpha1: 0 },
   ],

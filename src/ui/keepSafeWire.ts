@@ -40,8 +40,12 @@ import { EDITION_CHOSEN } from "../render3d/theme";
 import { toast } from "./components";
 import { tr } from "./i18n";
 import { holdSplashForReload } from "./screens/editionGate";
-import { openHomeScreenTip, openStandaloneHint } from "./screens/keepSafeSheet";
-import { SAVE_LOADED_KEY } from "./screens/saveSheet";
+import { SAVE_LOADED_KEY } from "./screens/saveWords";
+// The keep-safe sheets load on first use (src/app/pieces.ts).
+import { keepSafePiece } from "../app/pieces";
+import { lazyCall } from "./pieceWait";
+const openHomeScreenTip = lazyCall(keepSafePiece, (m) => m.openHomeScreenTip);
+const openStandaloneHint = lazyCall(keepSafePiece, (m) => m.openStandaloneHint);
 
 /** After another tab's load starts, wait this long so all of its writes have arrived. */
 export const OTHER_TAB_RELOAD_MS = 250;

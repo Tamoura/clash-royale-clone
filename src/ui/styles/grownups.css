@@ -136,12 +136,18 @@
 .gu-card__item p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-xs); }
 
 /* ── The break reminder (results screen) ──────────────────── */
+/* Compact (round 10): the picture and the title on one row with the X in
+   its corner, the sentence across the whole card under them. It was a
+   picture, a narrow column of words and the X side by side, 127 px tall in
+   the Golden Age on a 390 phone (now 84). */
 .gu-break {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-areas: "art title" "line line";
   align-items: center;
-  gap: var(--sp-2);
+  gap: 2px var(--sp-2);
   padding: var(--sp-2);
-  padding-inline-end: 0;
   border-radius: var(--r-md);
   background: color-mix(in srgb, #4f8cff 16%, transparent);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, #4f8cff 45%, transparent);
@@ -151,11 +157,17 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.gu-break__art { flex: none; width: 64px; height: 48px; }
-.gu-break__text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; text-align: start; }
-.gu-break__text b { font-size: var(--fs-md); line-height: var(--lh-sm); }
-.gu-break__text span { color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.gu-break__close { flex: none; }
+.gu-break__art { grid-area: art; width: 48px; height: 36px; }
+.gu-break__text { display: contents; text-align: start; }
+/* The title keeps the X's room at its end, and a row at least as tall as the X. */
+.gu-break__text b { grid-area: title; display: flex; align-items: center; min-height: 40px; padding-inline-end: 40px; font-size: var(--fs-md); line-height: var(--lh-sm); text-align: start; }
+.gu-break__text span { grid-area: line; color: var(--on-surface-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); text-align: start; }
+.gu-break__close { position: absolute; top: 2px; inset-inline-end: 2px; }
+/* A phone under 360 px with bigger text: the words take the picture's room too. */
+@media (max-width: 359px) {
+  :root:not([data-text-scale="normal"]) .gu-break { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "line"; }
+  :root:not([data-text-scale="normal"]) .gu-break__art { display: none; }
+}
 
 /* Home with friend games off: Battle has the whole row. */
 .home-play-row.home-play-row--solo { grid-template-columns: minmax(0, 1fr); }

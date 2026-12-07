@@ -1,6 +1,7 @@
 /* ============================================================
    The level-up moment in card info (src/ui/levelUp.ts): the card hops,
-   a ring of gold stars bursts around it, and the new level and the
+   a ring of round gold beads bursts around it (no stars: the owner's
+   rule), and the new level and the
    numbers that grew swell for a moment in green. All of it is over in
    1.1 s. With reduced motion none of that moves: a still "Level 2!"
    stamp sits over the card instead, shown by a class and taken away by
@@ -46,22 +47,23 @@
 }
 .v2-ci-art.is-levelup { animation: lvlHop 0.55s ease-out; }
 
-/* ── The ring of stars: each flies out from the card's edge and fades ── */
-@keyframes lvlStar {
+/* ── The ring of gold beads: each flies out from the card's edge and fades ── */
+@keyframes lvlBead {
   0% { opacity: 1; transform: translate(-50%, -50%) translate(calc(var(--x) * 0.45), calc(var(--y) * 0.45)) scale(0.5); }
   65% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1); }
 }
-.v2-lvl-star {
+.v2-lvl-bead {
   position: absolute;
   left: 50%;
   top: 50%;
   width: var(--s, 16px);
   height: var(--s, 16px);
   opacity: 0;
-  background: #ffd23f;
-  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  animation: lvlStar 0.75s ease-out var(--delay, 0ms) both;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff6c9 0 18%, #ffd23f 24% 62%, #d89a1c 70%);
+  box-shadow: 0 0 0 1.5px rgba(26, 16, 48, 0.55);
+  animation: lvlBead 0.75s ease-out var(--delay, 0ms) both;
 }
 
 /* ── The new level and the numbers that grew: a swell in green, from
@@ -109,8 +111,8 @@
   display: block;
 }
 /* The tablet asks for less motion even though the game's own setting is
-   off: the stars and the swell would be cut to nothing, so the stamp shows. */
+   off: the beads and the swell would be cut to nothing, so the stamp shows. */
 @media (prefers-reduced-motion: reduce) {
   .v2-lvl-stamp { display: block; }
-  .v2-lvl-star { display: none; }
+  .v2-lvl-bead { display: none; }
 }

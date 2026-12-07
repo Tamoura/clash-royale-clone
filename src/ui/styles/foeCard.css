@@ -129,6 +129,20 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+/* Read-aloud (S53): the name with its speaker beside it (the line below keeps its width);
+   the King tip with its speaker at the tip's end. */
+.fc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fc-head > .fc-name {
+  min-width: 0;
+}
+.fc-head.ra-line {
+  align-items: center;
+}
 .fc-line {
   margin: 0;
   display: flex;

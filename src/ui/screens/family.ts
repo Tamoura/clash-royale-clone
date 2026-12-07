@@ -18,7 +18,7 @@
  * Nothing is saved: a reload ends the round, and no one's game changes.
  */
 import type { AppCtx } from "../../app/ctx";
-import { on } from "../../app/hooks";
+import { on, type MatchEndPayload, type MatchStartPayload } from "../../app/hooks";
 import { registerResultExtra } from "../../app/slots";
 import type { BattleState } from "../../game/battle";
 import type { CardId } from "../../game/cards";
@@ -45,8 +45,11 @@ import { button, confirm, segmented, sheet } from "../components";
 import { fmtNum, tr } from "../i18n";
 import { icon } from "../icons";
 import { PLAYER_CRESTS, playerCrestArt } from "../playerCrests";
-import { startTeachGrownUp } from "../tutorialOverlay";
+// The guided battle loads on first use (src/app/pieces.ts).
+import { tutorialPiece } from "../../app/pieces";
+import { openPiece } from "../pieceWait";
 import { mountSubscreen } from "./frame";
+import { markTileSeen } from "../../meta/tilesSeen";
 import "../styles/family.css";
 
 // ---- Words -----------------------------------------------------------------------
@@ -136,6 +139,7 @@ function tabletBadges(): number[] {
 
 /** The Family turns screen: the round's next step, or a new round's setup. */
 export function openFamily(ctx: AppCtx): void {
+  markTileSeen("family");
   if (round && !roundOver(round)) {
     openHandOff(ctx);
     return;
@@ -214,7 +218,7 @@ function openSetup(ctx: AppCtx): void {
         variant: "secondary",
         icon: "play",
         label: tr("Teach", "علِّم"),
-        onClick: () => startTeachGrownUp(ctx, () => openFamily(ctx)),
+        onClick: () => openPiece(tutorialPiece, (t) => t.startTeachGrownUp(ctx, () => openFamily(ctx))),
       });
       go.classList.add("fam-teach__go");
       teach.appendChild(go);
@@ -500,25 +504,40 @@ export function familyTakesOver(ctx: AppCtx): boolean {
   return true;
 }
 
-/** Wire the round to the battles main.ts plays for it. Call once. */
-export function registerFamily(): void {
-  on("matchStart", (m) => {
-    if (starting && playing && !m.online && !m.replay) {
-      starting = false;
-      playing.battle = m.battle;
-      return;
-    }
+/** A battle started: the turn being played takes it, or another battle took over. */
+export function familyMatchStart(m: MatchStartPayload): void {
+  if (starting && playing && !m.online && !m.replay) {
     starting = false;
-    // Another battle took over (a friend's invite): the round waits on its Trail tile.
-    if (playing && m.battle !== playing.battle) playing = null;
-  });
-  on("matchEnd", (m) => {
-    const p = playing;
-    if (!p || !round || m.battle !== p.battle) return;
-    round = noteTurn(round, p.index, { crowns: m.myCrowns, moment: goodMoment(m.battle, m.mySide) });
-    ended = { battle: m.battle, index: p.index };
-  });
-  registerResultExtra((s) => (ended && s.battle === ended.battle ? resultCard(ended.index) : null), { battle: true });
+    playing.battle = m.battle;
+    return;
+  }
+  starting = false;
+  // Another battle took over (a friend's invite): the round waits on its Trail tile.
+  if (playing && m.battle !== playing.battle) playing = null;
+}
+
+/** A battle ended: a turn's crowns and best moment go to the round. */
+export function familyMatchEnd(m: MatchEndPayload): void {
+  const p = playing;
+  if (!p || !round || m.battle !== p.battle) return;
+  round = noteTurn(round, p.index, { crowns: m.myCrowns, moment: goodMoment(m.battle, m.mySide) });
+  ended = { battle: m.battle, index: p.index };
+}
+
+/** The results screen's card for the turn that just ended, else null. */
+export function familyResultCard(s: { battle: BattleState }): HTMLElement | null {
+  return ended && s.battle === ended.battle ? resultCard(ended.index) : null;
+}
+
+/**
+ * Wire the round to the battles main.ts plays for it. Call once. The game
+ * itself wires it through ../familyWire.ts (this screen loads on first use);
+ * the tests call this.
+ */
+export function registerFamily(): void {
+  on("matchStart", familyMatchStart);
+  on("matchEnd", familyMatchEnd);
+  registerResultExtra(familyResultCard, { battle: true });
 }
 
 /** Tests: forget the round. */

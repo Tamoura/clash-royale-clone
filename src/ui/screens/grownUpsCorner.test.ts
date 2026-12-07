@@ -154,7 +154,8 @@ describe("inside the corner", () => {
     const open = vi.fn();
     const close = vi.fn();
     let online = true;
-    const root = buildGrownUps(close, { open, online: () => online }) as unknown as FakeElement;
+    let kept = false;
+    const root = buildGrownUps(close, { open, online: () => online, pageKept: () => Promise.resolve(kept) }) as unknown as FakeElement;
     (root.querySelector('[data-act="privacy"]') as FakeElement).click();
     // The way out of the game: the corner closes and a sum-only gate asks first (no hold to follow).
     expect(close).toHaveBeenCalledTimes(1);
@@ -176,8 +177,32 @@ describe("inside the corner", () => {
     expect(doc.querySelector(".gu-corner")).not.toBeNull();
     online = false;
     (root.querySelector('[data-act="privacy"]') as FakeElement).click();
+    await vi.advanceTimersByTimeAsync(0);
     expect(open).toHaveBeenCalledTimes(1);
     expect(doc.querySelector(".ui-toast")!.textContent).toContain("needs the internet");
+  });
+
+  // Round 10 review: offline, the corner said the page needed the internet,
+  // though the offline store keeps it once the game has been open online.
+  it("offline with the page kept for offline use: the same two sums, then it opens from the offline store", async () => {
+    const { buildGrownUps } = await import("./grownUps");
+    vi.spyOn(Math, "random").mockReturnValue(0); // every sum is 21 + 3
+    const open = vi.fn();
+    const close = vi.fn();
+    const root = buildGrownUps(close, { open, online: () => false, pageKept: () => Promise.resolve(true) }) as unknown as FakeElement;
+    (root.querySelector('[data-act="privacy"]') as FakeElement).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.querySelector(".ui-toast")).toBeNull();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(doc.querySelector(".gu-gate--sums")).not.toBeNull();
+    const submit = (v: string): void => {
+      (doc.querySelector(".gu-sum__input") as FakeElement & { value: string }).value = v;
+      doc.querySelector(".gu-sum")!.dispatchEvent(new FakeEvent("submit"));
+    };
+    submit("24");
+    submit("24");
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0][0]).toMatch(/privacy\.html$/);
   });
 
   it("offers to bring back the last player removed, and nothing while none is kept", async () => {

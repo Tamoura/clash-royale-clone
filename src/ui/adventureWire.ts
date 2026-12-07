@@ -34,7 +34,8 @@ import { button } from "./components";
 import { aimIcon, aimShort, aimText, missText, rulesShort, rulesText, solvedText } from "./goalWords";
 import { tr } from "./i18n";
 import { icon } from "./icons";
-import { flyerTip, markWords } from "./screens/adventure";
+import { speakerButton } from "./readAloud";
+import { flyerTip, markWords } from "./screens/adventureTile";
 import "./styles/adventure.css";
 
 /**
@@ -137,18 +138,28 @@ export function trailResultCard(
     head.className = "adv-result-gate";
     head.insertAdjacentHTML("beforeend", gatekeeperPortrait(g.id, ARABIC));
     const words = document.createElement("div");
-    words.append(line("b", tr(...RESULT_WORDS.beat(g))), line("span", tr(...gatekeeperFull(g))));
+    const beat = line("b", tr(...RESULT_WORDS.beat(g)));
+    const who = line("span", tr(...gatekeeperFull(g)));
+    words.append(beat, who);
     head.appendChild(words);
     card.appendChild(head);
+    const said: HTMLElement[] = [beat, who];
     const look = lookDef(g.look.slot, g.look.id);
     if (look) {
-      card.appendChild(line("span", tr(...RESULT_WORDS.newLook)));
+      // Beside the portrait, under the name (round 10): the new look and its
+      // chip come a line higher, in view on a phone with the break reminder.
+      const newLook = line("span", tr(...RESULT_WORDS.newLook));
+      words.appendChild(newLook);
       const kind = LOOK_SLOT_WORDS[look.slot];
       const chip = line("span", `${tr(...kind)}: ${tr(...look.name)}`);
       chip.className = "adv-result-look";
-      card.appendChild(chip);
-      card.appendChild(line("span", tr(...RESULT_WORDS.findLook)));
+      const lines = [chip, line("span", tr(...RESULT_WORDS.findLook))];
+      card.append(...lines);
+      said.push(newLook, ...lines);
     }
+    // Read-aloud (S53): a Gatekeeper beaten, their name and the look they gave, from a speaker beside them.
+    const say = speakerButton({ id: `trail.gate.${g.id}`, read: () => said });
+    if (say) head.appendChild(say);
   }
   // The banner marks this battle can give, the ones earned now in colour.
   const marks = document.createElement("div");

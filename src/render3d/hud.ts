@@ -12,12 +12,13 @@ import { CARD_COLOR } from "../render/cardcolors";
 import { drawCardArt } from "../render/characters";
 import { cardPortrait, kingPortrait } from "./cardportraits";
 import { emit, on, pendingSpend, setPresentTimeScale, type MatchEndPayload } from "../app/hooks";
-import { resultExtras } from "../app/slots";
+import { resultExtraGroups } from "../app/slots";
 import { battleMenuOpen, battleMenuPausing, closeBattleMenu, openBattleMenu } from "../ui/battleMenu";
 import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import { rarityPips } from "../ui/rarityPips";
+import { isReading, speakerButton } from "../ui/readAloud";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -50,6 +51,8 @@ import { SPARKS_HINT_MS, SparksHintClock, cheapestPlayable, meets, pickHintSpot,
 import { teamCss } from "./teamColors";
 import { ARABIC } from "./theme";
 import { CHIP_FIT_MS, chipFitLevel, chipFloor, type FitBox } from "./chipFit";
+import { START_CARD_GAP, countdownBox, startCardTop, type SpotBox } from "./startCardSpot";
+import { getPhase } from "../ui/banner";
 import { INFO_EDGE, INFO_NARROW_W, cardInfoSpot, infoCovers, type Box } from "./cardInfoSpot";
 
 const ABILITY_ICON: Record<AbilityId, IconName> = { rally: "sword", restore: "heart", salvo: "bomb" };
@@ -146,6 +149,8 @@ const LANE_PILL_NARROW = 150;
 const GOAL_CARD_MS = 5200;
 /** A goal card with a hint on it stays longer, to be read. */
 const GOAL_HINT_MS = 9000;
+/** While read-aloud reads the start card, it looks again this often before it goes. */
+const GOAL_READ_WAIT_MS = 300;
 /** Replay speeds offered by the pill under the clock. */
 export const REPLAY_SPEEDS = [1, 2, 4] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
@@ -231,6 +236,23 @@ function labelReplaySpeed(b: HTMLButtonElement, speed: number): void {
 }
 
 /** DOM HUD layered over the 3D stage: clock, crowns, cards, elixir. */
+/**
+ * The replay pill's top: from `top`, pushed down past every box in `parts`
+ * it would cover (8 px under each), for a pill `w` x `h` at `left`.
+ */
+export function pillTop(top: number, left: number, w: number, h: number, parts: readonly FitBox[]): number {
+  for (let moved = true, guard = 0; moved && guard < 12; guard++) {
+    moved = false;
+    for (const r of parts) {
+      if (left < r.x1 && left + w > r.x0 && top < r.y1 && top + h > r.y0) {
+        top = r.y1 + 8;
+        moved = true;
+      }
+    }
+  }
+  return top;
+}
+
 export class Hud {
   private readonly clock: HTMLElement;
   private readonly playerCrowns: HTMLElement;
@@ -297,6 +319,8 @@ export class Hud {
   /** The replay battle the speed pill belongs to; any other battle hides it. */
   private replayBattle: BattleState | null = null;
   private pillPlacedAt = 0;
+  /** When the start card's spot was last checked (it keeps its spot while that stays clear). */
+  private goalCheckedAt = -Infinity;
   private chargingTimer = 0;
   /** The placement verdict pip and the "lane opened" label (one element each, made on first use). */
   private pipEl: HTMLDivElement | null = null;
@@ -654,6 +678,7 @@ export class Hud {
     window.addEventListener("resize", () => {
       this.chipFitDirty = true;
       this.placeReplayPill(true);
+      this.placeGoalCard(false, false);
       if (this.infoBtn && !this.cardBubble.hidden) this.placeCardBubble(this.infoBtn);
     });
 
@@ -1195,11 +1220,16 @@ export class Hud {
       t.dir = "auto";
       t.textContent = goalText(mode.seconds);
       this.goalCard.appendChild(t);
+      const say = this.goalSpeaker("battle.goal", () => [t]);
       this.goalCard.hidden = false;
+      this.placeGoalCard(true);
       this.restartAnim(this.goalCard, "pop");
-      this.goalTimer = window.setTimeout(() => {
-        this.goalCard.hidden = true;
-      }, GOAL_CARD_MS);
+      this.goalTimer = window.setTimeout(
+        this.hideGoalCard(say, () => {
+          this.goalCard.hidden = true;
+        }),
+        GOAL_CARD_MS,
+      );
     } else if (mode.kind === "goal") {
       // The goal at the start: its picture and words, the rules, and after
       // two missed tries the hint (it stays a little longer to be read).
@@ -1227,13 +1257,38 @@ export class Hud {
       el("span", "", hint).textContent = start.hint;
     }
     this.goalCard.appendChild(words);
+    // Read-aloud (S53): the goal, or the Gatekeeper's name and line, each part its own piece.
+    const say = this.goalSpeaker("battle.start", () => Array.from(words.children));
     this.goalCard.classList.add("is-puzzle");
     this.goalCard.hidden = false;
+    this.placeGoalCard(true);
     this.restartAnim(this.goalCard, "pop");
-    this.goalTimer = window.setTimeout(() => {
-      this.goalCard.hidden = true;
-      this.goalCard.classList.remove("is-puzzle");
-    }, start.hint ? GOAL_HINT_MS : GOAL_CARD_MS);
+    this.goalTimer = window.setTimeout(
+      this.hideGoalCard(say, () => {
+        this.goalCard.hidden = true;
+        this.goalCard.classList.remove("is-puzzle");
+      }),
+      start.hint ? GOAL_HINT_MS : GOAL_CARD_MS,
+    );
+  }
+
+  /** A read-aloud speaker at the start card's end (null while read-aloud is off). */
+  private goalSpeaker(id: string, read: () => readonly Element[]): HTMLButtonElement | null {
+    const say = speakerButton({ id, read, className: "hud-goal__say" });
+    if (say) this.goalCard.appendChild(say);
+    return say;
+  }
+
+  /** The start card's hide, which waits while its words are being read aloud (then goes at once). */
+  private hideGoalCard(say: HTMLElement | null, hide: () => void): () => void {
+    const later = (): void => {
+      if (say && say.isConnected && isReading(say)) {
+        this.goalTimer = window.setTimeout(later, GOAL_READ_WAIT_MS);
+        return;
+      }
+      hide();
+    };
+    return later;
   }
 
   /**
@@ -1293,25 +1348,92 @@ export class Hud {
     const left = Math.max(8, Math.min(window.innerWidth - 8 - w, c.left + c.width / 2 - w / 2));
     // Under the clock, then below anything of the top bar it would cover
     // (the menu button, the overtime tie hint; in the wide side panel, the
-    // two scoreboards).
+    // two scoreboards), and below any tower's bar or number (round 10: on a
+    // phone it sat on the far King's number).
     let top = c.bottom + 8;
-    const parts: HTMLElement[] = [];
-    this.clock.parentElement
-      ?.querySelectorAll<HTMLElement>(".crowns, .menu-toggle, .phase-chip")
-      .forEach((n) => parts.push(n));
-    for (let moved = true, guard = 0; moved && guard < 4; guard++) {
-      moved = false;
-      for (const part of parts) {
-        const r = part.getBoundingClientRect();
-        if (r.width === 0) continue;
-        if (left < r.right && left + w > r.left && top < r.bottom && top + h > r.top) {
-          top = r.bottom + 8;
-          moved = true;
-        }
-      }
-    }
+    const parts: FitBox[] = [];
+    const add = (n: Element): void => {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) parts.push({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom });
+    };
+    this.clock.parentElement?.querySelectorAll(".crowns, .menu-toggle, .phase-chip").forEach(add);
+    document.querySelectorAll("#tower-hp .tower-hp").forEach(add);
+    parts.push(...(this.barBoxes?.() ?? []));
+    top = pillTop(top, left, w, h, parts);
     this.replayPill.style.left = `${Math.round(left)}px`;
     this.replayPill.style.top = `${Math.round(top)}px`;
+  }
+
+  /**
+   * Keep the start card off every tower's bar and number and the top band's
+   * chips (render3d/startCardSpot.ts), and off the countdown while it runs
+   * when there is room. `fresh`: it was just shown, so it starts from its
+   * spot in the CSS. Otherwise (every 250 ms, or the screen changed) it
+   * stays where it is while that is clear, and moves the least it can when
+   * something it must keep off has come under it (a tower's number
+   * settling beside its bar).
+   */
+  private placeGoalCard(fresh = false, wait = true): void {
+    const card = this.goalCard;
+    if (card.hidden) return;
+    const now = performance.now();
+    if (!fresh && wait && now - this.goalCheckedAt < 250) return;
+    this.goalCheckedAt = now;
+    const parent = card.offsetParent as HTMLElement | null;
+    if (!parent) return;
+    const pr = parent.getBoundingClientRect();
+    // Read its layout box, not its drawn one: the pop animation scales it.
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    if (w === 0 || h === 0) return;
+    const visible = (e: Element): boolean => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && !(e as HTMLElement).hidden && getComputedStyle(e).display !== "none";
+    };
+    const boxOf = (e: Element): SpotBox => {
+      const r = e.getBoundingClientRect();
+      return { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom };
+    };
+    const hard: SpotBox[] = [...(this.barBoxes?.() ?? [])];
+    document.querySelectorAll("#tower-hp .tower-hp").forEach((e) => {
+      if (visible(e)) hard.push(boxOf(e));
+    });
+    this.clock.parentElement?.querySelectorAll(":scope > *, .phase-chip").forEach((e) => {
+      if (visible(e)) hard.push(boxOf(e));
+    });
+    const at = (top: number): SpotBox => {
+      const x0 = pr.left + card.offsetLeft - w / 2;
+      return { x0, x1: x0 + w, y0: top, y1: top + h };
+    };
+    const current = at(pr.top + card.offsetTop);
+    const g = START_CARD_GAP;
+    const clear = !hard.some((b) => b.x0 < current.x1 && b.x1 > current.x0 && b.y0 < current.y1 + g && b.y1 > current.y0 - g);
+    // Still clear of everything it must keep off: it stays where it is.
+    if (!fresh && clear && current.y0 >= 0 && current.y1 <= window.innerHeight) return;
+    const soft: SpotBox[] = [];
+    const banner = document.getElementById("banner");
+    const layer = banner?.offsetParent as HTMLElement | null;
+    if (banner && layer && getPhase() === "countdown") {
+      const lr = layer.getBoundingClientRect();
+      soft.push(
+        countdownBox({
+          viewW: window.innerWidth,
+          bannerTop: lr.top + banner.offsetTop,
+          bannerLeft: lr.left + banner.offsetLeft,
+          bannerWidth: banner.offsetWidth,
+          textScale: getPrefs().textScale,
+        }),
+      );
+    }
+    const tray = document.documentElement.dataset.layout === "tall" ? document.getElementById("hud")?.getBoundingClientRect() : null;
+    const bottom = (tray && tray.height > 0 ? tray.top : window.innerHeight) - START_CARD_GAP;
+    const bars = this.barBoxes?.() ?? [];
+    const middle = bars.length ? (Math.min(...bars.map((b) => b.y0)) + Math.max(...bars.map((b) => b.y1))) / 2 : window.innerHeight / 2;
+    // Its spot in the CSS when just shown, else where it is now: the one it would rather keep.
+    if (fresh) card.style.top = "";
+    const want = fresh ? at(pr.top + card.offsetTop) : current;
+    const top = startCardTop({ card: want, hard, soft, top: Math.max(pr.top, 0) + START_CARD_GAP, bottom, middle });
+    card.style.top = `${Math.round(top - pr.top)}px`;
   }
 
   /** Tell the HUD where the towers' health bars are on screen (page px), so the phase chip keeps off them. */
@@ -1350,9 +1472,6 @@ export class Hud {
     this.opponentName = name;
     this.refreshLabels();
   }
-
-  /** @deprecated The HUD builds its own tower timeline from the battle events. */
-  setTimeline(_lines: string[]): void {}
 
   /**
    * Let a feature module supply or replace callbacks after construction
@@ -1515,6 +1634,7 @@ export class Hud {
     }
     this.fitChip();
     this.placeReplayPill();
+    this.placeGoalCard();
 
     // Crown counters: a new crown shows, and pops, when its flying crown
     // lands on the scoreboard (crownFlying); with none flying (less motion), at once.
@@ -1700,6 +1820,7 @@ export class Hud {
     const goldDelta = now && this.walletAtStart ? now.gold - this.walletAtStart.gold : null;
     const online = this.cb.isOnline?.() ?? end?.online ?? false;
     const gift = this.rewardGift;
+    const lines = end ? resultExtraGroups(end) : { first: [], rest: [] };
     this.result.show(
       {
         outcome: m.result.outcome,
@@ -1715,7 +1836,8 @@ export class Hud {
         note: ladder ? null : rewardWords(this.reward),
         reason: this.reason,
         cheer,
-        extras: end ? resultExtras(end) : [],
+        lead: lines.first,
+        extras: lines.rest,
         stats,
         timeline,
         tip,

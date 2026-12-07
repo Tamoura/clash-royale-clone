@@ -8,7 +8,8 @@ const ALL = [...CHALLENGES, ...TRIAL_CHALLENGES, TUTORIAL_CHALLENGE];
 
 /** Old card and challenge names the screens must not show. */
 const OLD_EN = /P\.?E\.?K\.?K\.?A|Hog Rider|Hog Rush|Mega Knight|Mega Drop|Minions|Skeleton Arm(y|ies)|Bridge Spam|elixir/i;
-const OLD_AR = /ميليشيا|إكسير|تعاويذ|تعويذ|الكشّافة/;
+// Round 10: a real historical corps and title are not card names any more.
+const OLD_AR = /ميليشيا|إكسير|تعاويذ|تعويذ|الكشّافة|إنكشاري|المماليك|مملوك/;
 
 describe("challenge text on screen", () => {
   it("never shows a replaced name, in either edition", () => {

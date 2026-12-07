@@ -8,10 +8,9 @@
 import type { AppCtx } from "../../app/ctx";
 import { getCard, type CardId, type Rarity } from "../../game/cards";
 import { trialFor } from "../../game/challenges";
-import { ARENAS, unlockTrophiesFor } from "../../meta/arenas";
 import { addShards } from "../../meta/collection";
-import { shardGoldPrice, spendGold, upgradeCost } from "../../meta/economy";
-import { ownedSet, tryUpgradeCard } from "../../meta/progress";
+import { shardGoldPrice, spendGold } from "../../meta/economy";
+import { tryUpgradeCard } from "../../meta/progress";
 import { cardStatLines, cardStatsAtLevel, type CardLevelStats } from "../../render/cardinfo";
 import { cardDisplayName } from "../../render/cardNames";
 import { cardBlurb } from "../../render/cardBlurbs";
@@ -22,10 +21,12 @@ import { countAr, fmtNum, measureAr, sparks } from "../i18n";
 import { icon, type IconName } from "../icons";
 import { grownStats, playLevelUp, type LevelUpMoment } from "../levelUp";
 import { reducedMotion } from "../prefs";
+import { speakerButton } from "../readAloud";
 import { RARITY_LINE, rarityPips } from "../rarityPips";
 import { PACE_ICON, STAT_STEPS, TARGET_ICONS, statIcon, statKeysFor, statStep, type StatKey } from "./cardStats";
 import { cardTileCanvas, tileName } from "./common";
 import { arenaLabel, ask, openSheet, refreshTopBars, sfx } from "./frame";
+import { cardProgress, unlockArena } from "./cardProgress";
 
 /** Upgrades at or above this many gold ask before spending. */
 export const CONFIRM_GOLD = 1000;
@@ -41,36 +42,10 @@ export function rarityLabel(ctx: AppCtx, r: Rarity): string {
   return ctx.tr(...RARITY[r]);
 }
 
-/** Level and upgrade state for a card in the player's save. */
-export function cardProgress(ctx: AppCtx, id: CardId): {
-  owned: boolean;
-  level: number;
-  shards: number;
-  need: number | null;
-  gold: number | null;
-  canUpgrade: boolean;
-} {
-  const { meta } = ctx;
-  const owned = ownedSet(meta.profile.owned).has(id);
-  const level = meta.cardLevels[id] ?? 1;
-  const shards = meta.profile.shards[id] ?? 0;
-  const cost = upgradeCost(getCard(id).rarity, level);
-  return {
-    owned,
-    level,
-    shards,
-    need: cost?.shards ?? null,
-    gold: cost?.gold ?? null,
-    canUpgrade: owned && !!cost && shards >= cost.shards && meta.profile.gold >= cost.gold,
-  };
-}
-
-/** The arena (index, names and trophies) where a card becomes findable. */
-export function unlockArena(id: CardId): { index: number; name: string; ar: string; trophies: number } {
-  const need = unlockTrophiesFor(id);
-  const index = Math.max(0, ARENAS.findIndex((a) => a.trophies === need));
-  return { index, name: ARENAS[index].name, ar: ARENAS[index].ar, trophies: ARENAS[index].trophies };
-}
+// A card's level and upgrade state, and where it becomes findable, live in
+// ./cardProgress.ts: the collection's tiles show them, and this sheet loads
+// on first use (src/app/pieces.ts).
+export { cardProgress, unlockArena };
 
 const SPEED_WORD: Record<string, [string, string]> = { slow: ["Slow", "بطيء"], medium: ["Medium", "متوسط"], fast: ["Fast", "سريع"] };
 const TARGET_WORD: Record<CardLevelStats["targets"], [string, string]> = {
@@ -373,7 +348,8 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.profile = { ...meta.profile, deck };
     ctx.persistProfile();
     swapping = false;
-    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت ${cardDisplayName(id)} إلى تشكيلتك`), "success");
+    // «انضمت بطاقة …»: the verb agrees with بطاقة whatever the name (round 10 review: «انضمت حامل البندقية» did not).
+    toast(tr(`${cardDisplayName(id)} joined your deck`, `انضمت بطاقة ${cardDisplayName(id)} إلى تشكيلتك`), "success");
     changed();
   }
 
@@ -417,7 +393,7 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
     meta.appendChild(rl);
     const lvl = document.createElement("div");
     lvl.className = "v2-ci-level";
-    lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تُعثر عليها بعد");
+    lvl.textContent = p.owned ? tr(`Level ${fmtNum(p.level)}`, `المستوى ${fmtNum(p.level)}`) : tr("Not found yet", "لم تجدها بعد");
     meta.appendChild(lvl);
     if (p.owned) {
       meta.appendChild(
@@ -441,7 +417,17 @@ export function openCardInfo(ctx: AppCtx, id: CardId, opts: CardInfoOpts = {}): 
       const line = document.createElement("p");
       line.dir = "auto";
       line.textContent = tr(blurb.en, blurb.ar);
-      what.appendChild(line);
+      // Read-aloud (S53): the card's name (the sheet's title) and what it does, from a speaker at the line's end.
+      const say = speakerButton({
+        id: `card.${id}`,
+        read: () => [sheetRef.el.querySelector<HTMLElement>(".ui-sheet__title"), line],
+      });
+      if (say) {
+        const row = document.createElement("div");
+        row.className = "ra-line";
+        row.append(line, say);
+        what.appendChild(row);
+      } else what.appendChild(line);
       // Good vs / Watch out: small card pictures, the same row the battle's
       // long-press bubble shows. Tapping one opens that card.
       const openRef = (ref: CardId): void => {

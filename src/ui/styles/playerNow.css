@@ -1,0 +1,19 @@
+/*
+ * Whose setting a Grown-ups corner row changes (ui/playerNow.ts): the badge
+ * and "For the player playing now: Lion", the same in Read aloud's row and
+ * the Helper's row (round 10).
+ */
+.gu-player-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--on-surface);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+.gu-player-now svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}

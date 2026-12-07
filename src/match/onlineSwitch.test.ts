@@ -78,6 +78,8 @@ async function load(opts: { online: boolean; search?: string }) {
     },
   );
   const online = await import("./online");
+  // The session and its overlay load with the lobby (./onlineKit.ts), as when a child opens it.
+  await import("./onlineKit");
   const grown = await import("../app/grownUps");
   const openLobby = vi.fn();
   const ctx = {

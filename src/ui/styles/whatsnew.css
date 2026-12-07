@@ -309,6 +309,13 @@
 .wn-pic--spells { gap: 3px; }
 .wn-pic--spells canvas { width: 28px; height: 28px; border-radius: 6px; }
 .wn-item--small .wn-pic--spells canvas { width: 20px; height: 20px; }
+/* The two renamed cards (round 10), side by side. */
+.wn-pic--names { gap: 3px; }
+.wn-pic--names canvas { width: 28px; height: 28px; border-radius: 6px; }
+/* Round 10: the bow lady's own card picture, filling its small tile's
+   picture box (as the camp card fills its row's). */
+.wn-pic--bowlook { overflow: hidden; }
+.wn-pic--bowlook canvas { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-sm, 8px); }
 
 /* Welcome back: the new cards' pictures, and new names. */
 .wn-cards {

@@ -568,6 +568,74 @@ function turban(r: number, cloth: number, gem = 0xe8c45f, team = false): THREE.G
   return g;
 }
 
+/**
+ * The Golden Age women's head-cover colours in these backup figures: each
+ * the same as her modelled cover (cast/variants.golden.ts), so the two
+ * looks agree.
+ */
+const COVER = {
+  /** The bow princess's pale lavender silk. */
+  lavender: 0xc9b6e4,
+  /** The archers' sage green. */
+  sage: 0x8fae7a,
+  /** The swordswoman's leather brown. */
+  leather: 0x8a6a4a,
+  /** The firecracker's deep teal. */
+  deepTeal: 0x2b6f6a,
+  /** The war drummer's plum. */
+  plum: 0x7a2a6a,
+  /** The tower princess's and the duchess's sand silk. */
+  veil: 0xd6bc86,
+} as const;
+
+/**
+ * A FULL head cover for a Golden Age woman in these backup figures (S62,
+ * modest dress). The backups show whenever a battle starts before the
+ * modelled characters are in (round 10 review: a new player's first battle
+ * did, and showed bare hair), so they wear what the modelled women wear: a
+ * shell round the sides and the back of the head (`r` its radius, the cover
+ * centred on it) open only at the face, from the brow to below the chin; a
+ * collar round the neck and out onto the shoulders; and a cap over the
+ * crown unless a turban sits there (`cap: false`). `band` adds her side as a
+ * plain team band round it (TOP-THIRD RULE); `cap: "team"` makes the cap
+ * itself her side's cloth instead (the tower crews: from the battle camera
+ * high above a small figure on a tower, a sand cap read like a bare head,
+ * so the side's colour is what shows there). No hair is built under it.
+ * Only cloth and a band: no sign.
+ */
+function headCover(r: number, cloth: number, o: { cap?: boolean | "team"; band?: boolean; collar?: number } = {}): THREE.Group {
+  const g = new THREE.Group();
+  g.name = "head-cover";
+  const R = round3(r * 1.1);
+  // The face stays open between the cheeks: 0.75 rad either side of the front (+z).
+  const open = 0.75;
+  const sides = new THREE.Mesh(
+    cachedGeo(`hood-sides:${R}`, () => new THREE.SphereGeometry(R, 22, 12, Math.PI / 2 + open, Math.PI * 2 - 2 * open, Math.PI * 0.27, Math.PI * 0.61)),
+    toon(cloth),
+  );
+  sides.name = "head-cover-sides";
+  g.add(shadowed(sides, 0, 0, 0));
+  if (o.cap !== false) {
+    const cap = new THREE.Mesh(cachedGeo(`hood-cap:${R}`, () => new THREE.SphereGeometry(R, 22, 8, 0, Math.PI * 2, 0, Math.PI * 0.36)), toon(cloth));
+    cap.name = "head-cover-cap";
+    g.add(shadowed(cap, 0, 0, 0));
+    if (o.cap === "team") {
+      teamPart(cap);
+      cap.userData.part = "head-cover-cap";
+    }
+  }
+  // Round the neck under the chin, flaring out over the shoulders.
+  const collar = cyl(round3(r * 0.8), round3(r * (o.collar ?? 1.25)), round3(r * 0.7), cloth, 0, -r * 1.02, -r * 0.04);
+  collar.name = "head-cover-collar";
+  g.add(collar);
+  if (o.band) {
+    const band = teamPart(cyl(round3(R * 1.03), round3(R * 1.03), round3(r * 0.22), cloth, 0, r * 0.48, 0));
+    band.userData.part = "head-cover-band";
+    g.add(band);
+  }
+  return g;
+}
+
 /** A curved scimitar: gold hilt + crossguard and a swept steel blade. */
 function scimitar(): THREE.Group {
   const g = new THREE.Group();
@@ -695,6 +763,10 @@ function buildArcher(): TroopRig {
     const t = turban(0.32, 0x9c3848, undefined, true);
     t.position.y = 0.96;
     g.add(t);
+    // Her full head cover under the turban, down the sides and the nape.
+    const cover = headCover(0.32, COVER.sage, { cap: false });
+    cover.position.y = 0.96;
+    g.add(cover);
   } else {
     // Magenta bob: blunt fringe + side braid (signature hair).
     const hair = sphere(0.34, 0xec5fa3, 0, 1.04, -0.02);
@@ -754,7 +826,8 @@ function buildArcher(): TroopRig {
 function buildPrincess(): TroopRig {
   // A regal archer: long cream-and-rose gown, golden crown, and a
   // golden longbow that looses a flaming arrow.
-  const GOWN = 0xf6e7ef, GOWNDK = 0xe39ec4, GOLD = 0xf2c14e, HAIR = 0xffe082;
+  // The Golden Age's bow princess wears her modelled colours: a royal violet robe (cast/variants.golden.ts).
+  const GOWN = ARABIC ? 0x6a3aac : 0xf6e7ef, GOWNDK = ARABIC ? 0x4e2a86 : 0xe39ec4, GOLD = 0xf2c14e, HAIR = 0xffe082;
   const g = new THREE.Group();
   g.add(cyl(0.18, 0.46, 0.9, GOWN, 0, 0.46, 0)); // flowing gown
   g.add(teamPart(cyl(0.46, 0.48, 0.1, GOWNDK, 0, 0.05, 0), "dark")); // hem
@@ -763,17 +836,21 @@ function buildPrincess(): TroopRig {
   const head = sphere(0.27, SKIN, 0, 1.12, 0);
   addEyes(head, 0.27, 0.36, 0.1, "calm");
   g.add(head);
-  // Long blonde hair flowing down her back.
-  const hair = sphere(0.29, HAIR, 0, 1.18, -0.04);
-  hair.scale.set(1, 0.7, 1);
-  g.add(hair);
-  const braid = cyl(0.09, 0.05, 0.6, HAIR, 0, 0.92, -0.2);
-  g.add(braid);
   if (ARABIC) {
-    const t = turban(0.27, 0xc2185b, GOLD);
-    t.position.y = 1.12;
-    g.add(t);
+    // A full head cover in pale lavender (no hair under it), her side on a
+    // team band, and her gold crown on top, as the modelled bow princess.
+    const cover = headCover(0.27, COVER.lavender, { band: true, collar: 1.45 });
+    cover.position.y = 1.12;
+    g.add(cover);
+    g.add(cyl(0.2, 0.22, 0.1, GOLD, 0, 1.43, 0));
+    for (const dx of [-0.13, 0, 0.13]) g.add(cone(0.045, 0.13, GOLD, dx, 1.53, 0));
   } else {
+    // Long blonde hair flowing down her back.
+    const hair = sphere(0.29, HAIR, 0, 1.18, -0.04);
+    hair.scale.set(1, 0.7, 1);
+    g.add(hair);
+    const braid = cyl(0.09, 0.05, 0.6, HAIR, 0, 0.92, -0.2);
+    g.add(braid);
     // Golden three-point crown.
     g.add(cyl(0.28, 0.3, 0.1, GOLD, 0, 1.34, 0));
     for (const dx of [-0.18, 0, 0.18]) g.add(cone(0.05, 0.16, GOLD, dx, 1.46, 0));
@@ -1907,6 +1984,10 @@ function buildValkyrie(): TroopRig {
     const t = turban(0.3, 0x9c3848, 0xf2c14e, true); // team headscarf, gold band
     t.position.y = 1.04;
     g.add(t);
+    // Her full head cover under it, in the brown of her leather, down the sides and the nape.
+    const cover = headCover(0.3, COVER.leather, { cap: false });
+    cover.position.y = 1.04;
+    g.add(cover);
   } else {
     // Big wild mane with heavy outswept braids — her head outline stops
     // matching the Knight's smooth steel dome.
@@ -2280,13 +2361,14 @@ export function yawTowardCamera(rig: THREE.Object3D): number {
 
 function buildFireKite(): TroopRig {
   const g = new THREE.Group();
-  // Turquoise silk on gold spars (the edition's colours, never a team hue);
+  // Turquoise silk with a gold boss (the edition's colours, never a team hue;
+  // no crossed spars: an upright spar and a cross spar drew a cross);
   // the team slots are the pair of cloth tails and a plain diamond panel
   // inset on the sail, which faces the camera (TOP-THIRD RULE, cast/rules.ts).
   const PAPER = THEME.turquoise;
   const GOLD = THEME.goldLight, CLOTH = 0xffffff;
 
-  // Diamond canopy: a flattened octahedron with gold spars.
+  // Diamond canopy: a flattened octahedron.
   const canopy = new THREE.Mesh(
     cachedGeo("kite-canopy", () => new THREE.OctahedronGeometry(0.72)),
     toon(PAPER),
@@ -2308,8 +2390,6 @@ function buildFireKite(): TroopRig {
   sail.name = "kite-sail";
   sail.rotation.x = -KITE_TILT;
   sail.add(canopy);
-  sail.add(box(0.06, 1.5, 0.05, GOLD, 0, 0, 0.1)); // vertical spar
-  sail.add(box(1.1, 0.06, 0.05, GOLD, 0, 0, 0.1)); // cross spar
   // The team panel: a smaller plain diamond raised on the sail's face.
   const panel = new THREE.Mesh(cachedGeo("kite-canopy", () => new THREE.OctahedronGeometry(0.72)), toon(0xffffff));
   panel.name = "kite-panel";
@@ -2446,14 +2526,23 @@ export function buildTowerPrincess(): TroopRig {
   const head = sphere(0.28, SKIN, 0, 0.84, 0);
   addEyes(head, 0.28, 0.36, 0.1, "cute");
   g.add(head);
-  const hair = sphere(0.3, 0xf6a13b, 0, 0.92, -0.03);
-  hair.scale.set(1, 0.66, 1);
-  g.add(hair);
-  const braid = cyl(0.07, 0.045, 0.5, 0xf6a13b, 0.22, 0.62, -0.12);
-  braid.rotation.z = 0.3;
-  g.add(braid);
-  g.add(cyl(0.12, 0.14, 0.12, 0xf2c14e, 0, 1.1, 0)); // tiara
-  g.add(sphere(0.045, 0x4fd8ff, 0, 1.16, 0.1)); // tiara gem
+  if (ARABIC) {
+    // The Golden Age: her sand silk hood, a full head cover (no hair under
+    // it), with her side's cloth over the crown, where the battle camera
+    // sees a figure this small (a sand crown read like a bare head).
+    const cover = headCover(0.28, COVER.veil, { cap: "team" });
+    cover.position.y = 0.84;
+    g.add(cover);
+  } else {
+    const hair = sphere(0.3, 0xf6a13b, 0, 0.92, -0.03);
+    hair.scale.set(1, 0.66, 1);
+    g.add(hair);
+    const braid = cyl(0.07, 0.045, 0.5, 0xf6a13b, 0.22, 0.62, -0.12);
+    braid.rotation.z = 0.3;
+    g.add(braid);
+    g.add(cyl(0.12, 0.14, 0.12, 0xf2c14e, 0, 1.1, 0)); // tiara
+    g.add(sphere(0.045, 0x4fd8ff, 0, 1.16, 0.1)); // tiara gem
+  }
 
   const offArm = new THREE.Group();
   offArm.position.set(0.26, 0.54, 0);
@@ -2537,14 +2626,24 @@ export function buildTowerDuchess(): TroopRig {
   const head = sphere(0.27, SKIN, 0, 0.84, 0);
   addEyes(head, 0.27, 0.36, 0.1, "wicked");
   g.add(head);
-  const hair = sphere(0.3, 0x1c1226, 0, 0.9, -0.04);
-  hair.scale.set(1, 0.8, 1.05);
-  g.add(hair);
-  const fall = cyl(0.12, 0.08, 0.5, 0x1c1226, 0, 0.62, -0.2); // long hair fall
-  fall.rotation.x = 0.2;
-  g.add(fall);
-  g.add(cyl(0.14, 0.16, 0.08, GOLD, 0, 1.1, 0)); // tiara
-  g.add(sphere(0.04, 0xff4fd8, 0, 1.15, 0.12)); // tiara gem
+  if (ARABIC) {
+    // The Golden Age: a full head cover of sand silk (no hair under it), her
+    // side's cloth over the crown (as the tower princess's), and a gold
+    // circlet on top, as the modelled duchess.
+    const cover = headCover(0.27, COVER.veil, { cap: "team" });
+    cover.position.y = 0.84;
+    g.add(cover);
+    g.add(cyl(0.16, 0.17, 0.07, GOLD, 0, 1.13, 0)); // circlet
+  } else {
+    const hair = sphere(0.3, 0x1c1226, 0, 0.9, -0.04);
+    hair.scale.set(1, 0.8, 1.05);
+    g.add(hair);
+    const fall = cyl(0.12, 0.08, 0.5, 0x1c1226, 0, 0.62, -0.2); // long hair fall
+    fall.rotation.x = 0.2;
+    g.add(fall);
+    g.add(cyl(0.14, 0.16, 0.08, GOLD, 0, 1.1, 0)); // tiara
+    g.add(sphere(0.04, 0xff4fd8, 0, 1.15, 0.12)); // tiara gem
+  }
 
   const offArm = new THREE.Group();
   offArm.position.set(-0.26, 0.56, 0);
@@ -2611,18 +2710,30 @@ function buildFirecracker(): TroopRig {
   const head = sphere(0.3, SKIN, 0, 0.94, 0);
   addEyes(head, 0.3, 0.36, 0.08, "brave");
   g.add(head);
-  // Magenta-pink ponytail under a blue sweatband.
-  const hair = sphere(0.31, 0xe0559d, 0, 1.02, -0.02);
-  hair.scale.set(1, 0.62, 1);
-  g.add(hair);
-  const pony = cyl(0.1, 0.055, 0.5, 0xe0559d, 0, 1.12, -0.28);
-  pony.name = "ponytail";
-  pony.rotation.x = 0.55;
-  g.add(pony);
-  const band = cyl(0.31, 0.31, 0.1, 0x2f6bd8, 0, 1.0, 0);
-  band.name = "headband";
-  teamPart(band);
-  g.add(band);
+  if (ARABIC) {
+    // The Golden Age: a full head cover in deep teal (no hair under it), with
+    // her broad team headband round it, as the modelled firecracker.
+    const cover = headCover(0.3, COVER.deepTeal);
+    cover.position.y = 0.94;
+    g.add(cover);
+    const band = cyl(0.35, 0.35, 0.1, 0x2f6bd8, 0, 1.08, 0);
+    band.name = "headband";
+    teamPart(band);
+    g.add(band);
+  } else {
+    // Magenta-pink ponytail under a blue sweatband.
+    const hair = sphere(0.31, 0xe0559d, 0, 1.02, -0.02);
+    hair.scale.set(1, 0.62, 1);
+    g.add(hair);
+    const pony = cyl(0.1, 0.055, 0.5, 0xe0559d, 0, 1.12, -0.28);
+    pony.name = "ponytail";
+    pony.rotation.x = 0.55;
+    g.add(pony);
+    const band = cyl(0.31, 0.31, 0.1, 0x2f6bd8, 0, 1.0, 0);
+    band.name = "headband";
+    teamPart(band);
+    g.add(band);
+  }
 
   // Rocket backpack — spare fireworks poking over her shoulders give a
   // spiky back silhouette no other small troop has.
@@ -2714,7 +2825,7 @@ function buildMagicArcher(): TroopRig {
   return { group: g, arm, armRest: -1.0, swingAmp: 0.7, height: 1.5, legs, offArm };
 }
 
-/** BATS (art bible 7): violet, with big ears, membrane wings and amber eyes; a team collar. */
+/** BATS (art bible 7): violet, with big ears, membrane wings and amber eyes; a team collar (and in the Golden Age a team cap on top). */
 function buildBat(): TroopRig {
   const g = new THREE.Group();
   const VIOLET = 0x8257c4, VIOLETDK = 0x55388f, EAR = 0xe8a6cf;
@@ -2734,6 +2845,16 @@ function buildBat(): TroopRig {
     g.add(box(0.025, 0.055, 0.02, 0xf0e8d6, s * 0.035, 0.22, 0.14)); // fang
   }
   g.add(...teamCollar(0.12, 0.2, 0.0, 0.1));
+  if (ARABIC) {
+    // TOP-THIRD RULE (round 10): a little team cap on the crown of the head,
+    // between the ears, where the battle camera looks down on a bat (the
+    // collar alone showed the side a few pixels tall, under the wings).
+    const cap = new THREE.Mesh(cachedGeo("bat-cap", () => new THREE.SphereGeometry(0.155, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), toon(0xffffff));
+    cap.scale.set(1.22, 0.62, 1.12);
+    shadowed(cap, 0, 0.415, -0.01);
+    cap.name = "bat-cap";
+    g.add(teamPart(cap));
+  }
   const wings: Wing[] = [];
   for (const s of [-1, 1]) {
     const wing = membraneWing(s, 0.36, 0.28, VIOLETDK, 0x3e2870);
@@ -3562,7 +3683,8 @@ function buildCollectorRig(): BuildingRig {
   rim.name = "rim-band";
   g.add(teamPart(rim));
   // The well's glow (the Sparks mint, under the bloom threshold) and the
-  // spark it makes: a four-pointed crystal (the Sparks resource), not a drop.
+  // spark it makes: a lozenge-shaped crystal (the Sparks resource), convex
+  // all round (never a pointed star).
   const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18), glow(SPARKS.main, 2));
   brew.name = "sparks-brew";
   brew.position.y = 0.96;
@@ -3829,13 +3951,15 @@ const BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
 };
 
 /**
- * Islamic musketeer → JANISSARY: tall white börk hat, teal coat with gold
- * trim, and a long matchlock — Ottoman elite gunner silhouette.
+ * Islamic musketeer → MUSKET BEARER (حامل البندقية): a cream turban with a
+ * gold jewel, teal coat with gold trim, and a long matchlock: a gunner of
+ * our own. Round 10 review: he wore a tall white felt hat, the best-known
+ * mark of the historical corps whose name the card no longer carries.
  */
-function buildJanissary(): TroopRig {
+function buildMusketBearer(): TroopRig {
   const g = new THREE.Group();
   // Teal coat (deep blue read as the blue team); the sash is the team colour.
-  const COAT = 0x2a7f7a, TRIM = THEME.goldLight, HAT = 0xf5f0e6;
+  const COAT = 0x2a7f7a, TRIM = THEME.goldLight, CLOTH = 0xf5f0e6;
   const legs = [makeLeg(COAT, -0.12, 0.28, 0.14), makeLeg(COAT, 0.12, 0.28, 0.14)];
   g.add(...legs);
   g.add(cyl(0.26, 0.4, 0.5, COAT, 0, 0.52, 0));
@@ -3844,18 +3968,13 @@ function buildJanissary(): TroopRig {
   const head = sphere(0.3, SKIN, 0, 1.02, 0);
   addEyes(head, 0.3, 0.36, 0.1, "brave");
   g.add(head);
-  // Signature tall white börk with a dangling cloth sleeve.
-  const bork = cyl(0.22, 0.28, 0.55, HAT, 0, 1.42, -0.02);
-  bork.name = "bork";
-  g.add(bork);
-  g.add(teamPart(cyl(0.3, 0.3, 0.08, TRIM, 0, 1.16, 0))); // hat band
-  // Its side up on the börk too, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
-  g.add(teamPart(cyl(0.268, 0.274, 0.15, TRIM, 0, 1.3, -0.02)));
-  const sleeve = box(0.12, 0.5, 0.08, HAT, 0.22, 1.55, -0.1);
-  sleeve.name = "bork-sleeve";
-  sleeve.rotation.z = -0.45;
-  g.add(sleeve);
-  g.add(diamond(0.07, THEME.emerald, 0, 1.16, 0.3));
+  // A cream turban with a gold jewel at the front.
+  const t = turban(0.3, CLOTH, TRIM);
+  t.name = "turban";
+  t.position.y = 1.02;
+  g.add(t);
+  // A team middle roll round it, where the battle camera looks (TOP-THIRD RULE, cast/rules.ts).
+  g.add(teamPart(cyl(0.35, 0.35, 0.12, TRIM, 0, 1.16, 0)));
 
   const offArm = new THREE.Group();
   offArm.position.set(-0.34, 0.72, 0);
@@ -3872,7 +3991,7 @@ function buildJanissary(): TroopRig {
   arm.add(barrel);
   arm.add(cyl(0.055, 0.055, 0.06, TRIM, 0, -0.24, 1.12));
   g.add(arm);
-  return { group: g, arm, armRest: -0.18, swingAmp: 0.4, height: 1.75, legs, offArm };
+  return { group: g, arm, armRest: -0.18, swingAmp: 0.4, height: 1.55, legs, offArm };
 }
 
 /**
@@ -3931,6 +4050,10 @@ function buildWarDrummer(): TroopRig {
   const t = turban(0.3, THEME.emerald, GOLD);
   t.position.y = 1.02;
   g.add(t);
+  // Her full head cover under the turban, in plum, down the sides and the nape.
+  const cover = headCover(0.3, COVER.plum, { cap: false });
+  cover.position.y = 1.02;
+  g.add(cover);
   // A team middle roll round the turban (TOP-THIRD RULE, cast/rules.ts).
   g.add(teamPart(cyl(0.35, 0.35, 0.12, GOLD, 0, 1.16, 0)));
   // Great brass drum strapped to the chest (bright copper read as the
@@ -4085,10 +4208,10 @@ function buildCataphract(): TroopRig {
 }
 
 /**
- * Islamic mega-knight → MAMLUK AMIR: ornate teal-and-gold plate, fluted
- * helmet with nasal, and spiked mace fists — elite commander on foot.
+ * Islamic mega-knight → THUNDER HORSEMAN (فارس الرعد): ornate teal-and-gold plate, fluted
+ * helmet with nasal, and spiked mace fists: a heavy fighter on foot.
  */
-function buildMamlukAmir(): TroopRig {
+function buildThunderHorseman(): TroopRig {
   const g = new THREE.Group();
   // Teal plate (deep blue read as the blue team); skirt and pauldrons carry it.
   const PLATE = 0x1d6f74, STEEL = 0x9aa6b5, GOLD = THEME.goldLight;
@@ -4106,7 +4229,7 @@ function buildMamlukAmir(): TroopRig {
   addEyes(head, 0.32, 0.3, 0.06, "angry");
   g.add(head);
   const helm = sphere(0.34, PLATE, 0, 1.3, -0.02);
-  helm.name = "mamluk-helm";
+  helm.name = "fluted-helm";
   helm.scale.y = 0.8;
   g.add(helm);
   g.add(box(0.08, 0.2, 0.08, STEEL, 0, 1.14, 0.28)); // nasal
@@ -4346,12 +4469,12 @@ const ISLAMIC_BUILDERS: Partial<Record<CardId, () => TroopRig>> = {
   giant: buildWarElephant,
   "hog-rider": buildCamelRaider,
   balloon: buildFireKite,
-  musketeer: buildJanissary,
+  musketeer: buildMusketBearer,
   "mini-pekka": buildDuelist,
   witch: buildWarDrummer,
   wizard: buildAlchemist,
   pekka: buildCataphract,
-  "mega-knight": buildMamlukAmir,
+  "mega-knight": buildThunderHorseman,
   "baby-dragon": buildRocHatchling,
   gargoyles: buildWarFalcon,
   minions: buildWarFalcon,

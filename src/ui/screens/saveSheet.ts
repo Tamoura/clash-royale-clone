@@ -22,7 +22,6 @@
  * migrations read it. Nothing is ever sent anywhere: the code leaves the
  * tablet only when someone copies it or saves the file.
  */
-import { GAME_NAME, GAME_NAME_AR } from "../../app/brand";
 import { ARENAS } from "../../meta/arenas";
 import { playerCount } from "../../meta/players";
 import {
@@ -38,7 +37,6 @@ import {
   type BackupKind,
   type SaveBackup,
   type SaveData,
-  type SaveError,
   type SaveStore,
   type SaveSummary,
 } from "../../meta/saveCode";
@@ -49,12 +47,16 @@ import { icon, type IconName } from "../icons";
 import { EDITION_COPY, holdSplashForReload } from "./editionGate";
 import { openSheet } from "./frame";
 import "../styles/save.css";
+import { LOAD_ICON, SAVE_LOADED_KEY, saveErrorText } from "./saveWords";
+
+// The session flag after a load, the error words and Load a save's picture
+// live in ./saveWords.ts: Home, the players screen and What's new use them,
+// and this sheet loads on first use (src/app/pieces.ts).
+export { LOAD_ICON, SAVE_LOADED_KEY, saveErrorText };
 
 /** The confirm screen's buttons: "Keep my progress" is the big yellow default. */
 export const SAVE_LOOK = confirmLook({ emphasis: "cancel" });
 
-/** Set (this session) just before the reload, so Home can say it worked. */
-export const SAVE_LOADED_KEY = "cr-clone-save-loaded";
 
 /** What just happened, for the toast after the reload (SAVE_LOADED_KEY). */
 export type SaveSwitch = "load" | "undo" | "redo";
@@ -114,63 +116,9 @@ function resolve(deps: SaveSheetDeps): Resolved {
 
 // ---- Words ----------------------------------------------------------------------------
 
-/** What to tell the kid when a code does not load (or storage is full). */
-export function saveErrorText(reason: SaveError | "storage" | "no-backup" | "file"): string {
-  switch (reason) {
-    case "empty":
-      return tr("Paste a save code first, or pick a save file.", "الصق رمز الحفظ أولًا، أو اختر ملف الحفظ.");
-    case "too-big":
-      return tr("That is much too long to be a save code.", "هذا أطول بكثير من رمز الحفظ.");
-    case "not-a-code":
-      return tr(
-        `That isn't a ${GAME_NAME} save code. Check you copied all of it.`,
-        `هذا ليس رمز حفظ من ${GAME_NAME_AR}. تأكد أنك نسخته كاملًا.`,
-      );
-    case "deck-code":
-      return tr("That's a deck code, not a save code.", "هذا رمز تشكيلة، وليس رمز حفظ.");
-    case "typo":
-      return tr(
-        "Part of this code is wrong or missing. Copy the whole code again and paste it.",
-        "جزء من هذا الرمز خطأ أو ناقص. انسخ الرمز كاملًا مرة أخرى والصقه.",
-      );
-    case "newer":
-      return tr(
-        `This save is from a newer ${GAME_NAME}. Update the game, then try again.`,
-        `هذا الحفظ من نسخة أحدث من ${GAME_NAME_AR}. حدّث اللعبة ثم حاول مرة أخرى.`,
-      );
-    case "wrong-game":
-      return tr("This code is for a different game.", "هذا الرمز للعبة أخرى.");
-    case "damaged":
-      return tr(
-        "This code is broken. Make a new one on the other tablet and try again.",
-        "هذا الرمز تالف. اصنع رمزًا جديدًا في الجهاز الآخر وحاول مرة أخرى.",
-      );
-    case "empty-save":
-      return tr("This save has no progress in it yet.", "لا يوجد تقدّم في هذا الحفظ بعد.");
-    case "storage":
-      return tr(
-        "There is no room to save on this tablet. Nothing was changed.",
-        "لا توجد مساحة للحفظ في هذا الجهاز. لم يتغيّر شيء.",
-      );
-    case "no-backup":
-      return tr("There is nothing to undo.", "لا يوجد شيء للتراجع عنه.");
-    case "file":
-      return tr("That file could not be read. Try pasting the code.", "تعذّرت قراءة هذا الملف. جرّب لصق الرمز.");
-  }
-}
 
 // ---- Settings group -------------------------------------------------------------------
 
-const INK = 'stroke="#1a1030" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
-/**
- * 'Load a save': an arrow going down into a tray (the shared icon set has
- * no download glyph; drawn in its style: ink outline, flat fills).
- */
-/** Load a save's own picture (a tray and a green arrow in); What's new shows it too. */
-export const LOAD_ICON =
-  `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">` +
-  `<path ${INK} fill="#4f8cff" d="M2.5 13.5h5.2l1.6 2.6h5.4l1.6-2.6h5.2v7.5h-19z"/>` +
-  `<path ${INK} fill="#3ee07a" d="M12 14.2 6.6 8.8h3.5V2.6h3.8v6.2h3.5z"/></svg>`;
 
 function actionRow(ic: IconName | "load", label: string, act: string, onClick: () => void): HTMLButtonElement {
   const b = document.createElement("button");

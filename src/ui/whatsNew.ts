@@ -29,6 +29,7 @@
 import type { AppCtx } from "../app/ctx";
 import { onlineAllowed } from "../app/grownUps";
 import { on } from "../app/hooks";
+import { castLoaded } from "../render3d/cast/index";
 import { registerHomeSlot } from "../app/slots";
 import { DECK, type CardId } from "../game/cards";
 import { dateKey } from "../game/daily";
@@ -53,9 +54,10 @@ import { giftArt } from "./giftLook";
 import { playerCrestArt } from "./playerCrests";
 import { icon, type IconName } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
+import { speakerButton } from "./readAloud";
 import { giftGuideShowing } from "./screens/chests";
-import { LOAD_ICON } from "./screens/saveSheet";
-import { DIGIT_OPTIONS } from "./screens/settings";
+import { LOAD_ICON } from "./screens/saveWords";
+import { DIGIT_OPTIONS } from "./digitOptions";
 import { codeAnimalSvg } from "./codeAnimals";
 import { emoteSvg } from "./emoteArt";
 import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
@@ -93,7 +95,13 @@ export type NewsPic =
   // Round 9 (both editions): the celebration on the field after a match.
   | "cheer"
   // Round 9 (both editions): Watch again on the Trail tab, Family turns.
-  | "watch" | "family";
+  | "watch" | "family"
+  // Round 10 (the Golden Age): two cards and an arena with names of our own.
+  | "names"
+  // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
+  // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
+  // lady's new look.
+  | "effects" | "keepers" | "bowlook";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -252,6 +260,43 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       // S43 Watch again, S42 Family turns.
       { pic: "watch", title: ["Watch your battles again", "شاهد معاركك مجددًا"] },
       { pic: "family", title: ["Family turns in Trail", "أدوار العائلة في الرحلة"] },
+    ],
+  },
+  {
+    // Round 10, one sheet for the whole round (what a child will see). The
+    // Golden Age's two cards and its orchard arena have names of our own
+    // (never a real corps, title or place at war); in both editions the
+    // Sparks picture is a little flame of mint light (it was a four-point
+    // spark: the game draws no star), a heal floats up as hearts and a
+    // stunned troop shows yellow swirls (they were a plus and stars);
+    // Classic's Gatekeepers live in the round 9 places, each portrait drawn
+    // there; the Golden Age's bow lady has a new look (a lavender head
+    // cover and a violet robe). Small tiles, so the sheet fits one phone
+    // screen.
+    //
+    // Not here, on purpose: read-aloud and the Helper (both off until a
+    // grown-up turns them on: a child would read about something they
+    // cannot use, and ask for it), the lighter start and the rough spots
+    // smoothed (nothing new to find), the quiet NEW marks (they say
+    // themselves).
+    id: "2026-12-round-10",
+    items: [
+      {
+        pic: "names",
+        title: ["New names", "أسماء جديدة"],
+        line: ["Musket Bearer, Thunder Horseman, Pomegranate Orchards.", "حامل البندقية، فارس الرعد، بساتين الرمّان."],
+        edition: "golden",
+      },
+      { pic: "sparks", title: ["A new Sparks picture", "صورة جديدة للشرارات"] },
+      // A heart for a heal, swirls for a stunned troop. الدُّوار carries its
+      // damma so it never reads as دوّار (spinning around).
+      { pic: "effects", title: ["Healing hearts, dizzy swirls", "قلوب الشفاء ودوّامات الدُّوار"] },
+      // Classic: Hazel keeps the lighthouse, Flint farms lavender, Cobb builds
+      // treehouses, Wren mends boats. The Arabic is never shown (Classic only).
+      // Each Gatekeeper's title now fits their place (Hazel, the Lighthouse Keeper): "new jobs" says what changed (round 10 review: "in the new places" did not).
+      { pic: "keepers", title: ["Gatekeepers have new jobs", "لحرّاس البوابات أعمال جديدة"], edition: "classic" },
+      // The Golden Age: the bow lady's new head cover and robe.
+      { pic: "bowlook", title: ["A new look for the Bow Lady", "صاحبة القوس بحلّة جديدة"], edition: "golden" },
     ],
   },
 ] as NewsUpdate[]);
@@ -453,6 +498,51 @@ const SQUARE_CODE_SVG = ((): string => {
   );
 })();
 
+/**
+ * A stunned troop's yellow swirl (round 10; it was three stars): one line
+ * curling in, drawn with curves (no arc-only ring, no star).
+ */
+export const DIZZY_SWIRL_SVG =
+  `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">` +
+  `<path fill="none" stroke="#1a1030" stroke-width="4.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
+  `<path fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
+  `</svg>`;
+
+/** How long a picture of the modelled characters waits for them before it shows the simpler figures (ms). */
+export const CAST_PICTURE_WAIT_MS = 2500;
+
+/**
+ * Card pictures that show a modelled character's look (the bow lady's new
+ * look, the renamed cards). Round 10 review: the sheet was drawn before the
+ * modelled characters (the pack) were in, so it showed the simpler backup
+ * figures, the bow lady in her old colours, and kept them. Now, while the
+ * pack is still coming, the picture waits for it (up to
+ * CAST_PICTURE_WAIT_MS, then the simpler figure shows), and is drawn again
+ * the moment it lands (castArrived) while the sheet is still up. A sheet
+ * closed meanwhile is left alone.
+ */
+function castPictures(box: HTMLElement, draw: () => HTMLElement[]): void {
+  const show = (): void => box.replaceChildren(...draw());
+  if (castLoaded()) {
+    show();
+    return;
+  }
+  let shown = false;
+  const timer = setTimeout(() => {
+    if (shown || !box.isConnected) return;
+    shown = true;
+    show();
+  }, CAST_PICTURE_WAIT_MS);
+  const off = on("castArrived", () => {
+    off();
+    clearTimeout(timer);
+    // Only while the sheet is up (it is on the page from right after it is built).
+    if (!box.isConnected) return;
+    shown = true;
+    show();
+  });
+}
+
 function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLElement, tr: (en: string, ar: string) => string): HTMLElement {
   const box = document.createElement("span");
   box.className = `wn-pic wn-pic--${pic}`;
@@ -479,6 +569,18 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "camp") {
     // The card's own new picture: the camp tent.
     box.appendChild(portrait("tombstone", 80));
+  } else if (pic === "names") {
+    // The two renamed cards, side by side, as their cards show them.
+    castPictures(box, () => (["musketeer", "mega-knight"] as CardId[]).map((id) => portrait(id, 30)));
+  } else if (pic === "effects") {
+    // A heal's heart beside a stunned troop's swirl, as a battle shows them.
+    box.innerHTML = `<i class="wn-big">${icon("heart")}</i><i class="wn-big">${DIZZY_SWIRL_SVG}</i>`;
+  } else if (pic === "keepers") {
+    // The first Gatekeeper (Hazel) at her lighthouse, as the Trail draws her now.
+    box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i>`;
+  } else if (pic === "bowlook") {
+    // The bow lady's own card picture, in her new look.
+    castPictures(box, () => [portrait("princess", 30)]);
   } else if (pic === "courts") {
     // The first three Golden Age courts in their new colours, each with your team's circle.
     for (const id of COURT_PICS) {
@@ -668,19 +770,25 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   x.setAttribute("aria-label", w("close"));
   x.innerHTML = icon("close");
   x.addEventListener("click", () => close());
-  head.append(mark, title, x);
+  // Read-aloud (S53): one speaker by the title reads the whole sheet, each line in turn.
+  const said: Element[] = [title];
+  const say = speakerButton({ id: `sheet.${plan.kind}`, read: () => said, className: "wn-say" });
+  head.append(...(say ? [mark, title, say, x] : [mark, title, x]));
   sheet.appendChild(head);
 
   if (plan.kind === "festive") {
-    sheet.appendChild(festiveBody(plan.greet, tr));
+    const body = festiveBody(plan.greet, tr);
+    said.push(body);
+    sheet.appendChild(body);
   } else if (plan.kind === "welcome") {
     const lead = document.createElement("p");
     lead.className = "wn-lead";
     lead.textContent = w("welcomeLead");
     sheet.appendChild(lead);
+    said.push(lead);
     const { newCards, renamed } = plan.comeback;
     if (newCards.length > 0) {
-      sheet.appendChild(subhead(w("newCards")));
+      sheet.appendChild(subhead(w("newCards"), said));
       const row = document.createElement("ul");
       row.className = "wn-cards";
       for (const id of newCards.slice(0, 4) as CardId[]) {
@@ -691,12 +799,13 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
         const name = document.createElement("span");
         name.textContent = cardNameIn(id, ARABIC);
         li.appendChild(name);
+        said.push(name);
         row.appendChild(li);
       }
       sheet.appendChild(row);
     }
     if (renamed.length > 0) {
-      sheet.appendChild(subhead(w("newNames")));
+      sheet.appendChild(subhead(w("newNames"), said));
       const list = document.createElement("ul");
       list.className = "wn-names";
       for (const r of renamed.slice(0, 4)) {
@@ -711,6 +820,7 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
         const was = document.createElement("small");
         was.textContent = `${w("wasName")}: ${r.from}`;
         text.append(now, was);
+        said.push(now, was);
         li.appendChild(text);
         list.appendChild(li);
       }
@@ -736,11 +846,13 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
       const b = document.createElement("b");
       b.textContent = tr(...item.title);
       text.appendChild(b);
+      said.push(b);
       if (wide) text.appendChild(pic); // under its title, across the row
       if (item.line) {
         const p = document.createElement("span");
         p.textContent = tr(...item.line);
         text.appendChild(p);
+        said.push(p);
       }
       li.appendChild(text);
       (item.line ? list : more).appendChild(li);
@@ -767,6 +879,7 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
     line.className = "wn-warm-line";
     line.textContent = w("warmUpLine");
     foot.append(warm, line);
+    said.push(line);
   }
   const wearsCrest = festive?.kind === "eid" && !!deps.wearCrest;
   if (wearsCrest) {
@@ -792,10 +905,11 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   return { root, dispose: () => void takeDown() };
 }
 
-function subhead(text: string): HTMLElement {
+function subhead(text: string, said?: Element[]): HTMLElement {
   const h = document.createElement("h3");
   h.className = "wn-sub";
   h.textContent = text;
+  said?.push(h);
   return h;
 }
 

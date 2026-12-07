@@ -109,10 +109,17 @@ export function comebackNews(rec: LastPlayed | null, now: ReadonlyArray<readonly
   for (const [id, name] of now) {
     const was = rec.names[id];
     if (was === undefined) out.newCards.push(id);
-    else if (rec.ed === ed && was !== name) out.renamed.push({ id, from: was, to: name });
+    else if (rec.ed === ed && was !== name && !RETIRED_NAMES.includes(was)) out.renamed.push({ id, from: was, to: name });
   }
   return out;
 }
+
+/**
+ * Names taken away because they named a real corps or title (round 10):
+ * a sheet that says "was: …" would show them once more, so a card that
+ * carried one is not listed as renamed (round 10's What's new names it).
+ */
+export const RETIRED_NAMES: readonly string[] = ["إنكشاري", "أمير المماليك"];
 
 /** The record for today: the day, the edition and the names the child sees now. */
 export function lastPlayedNow(today: string, now: ReadonlyArray<readonly [string, string]>, ed: "normal" | "arabic"): LastPlayed {

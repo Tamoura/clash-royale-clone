@@ -38,8 +38,17 @@ import { badge, confirm, screenHeader, sheet, toast, type ConfirmOpts, type Shee
 import { fmtNum } from "../i18n";
 import { icon, type CrestIndex } from "../icons";
 import { getPrefs, reducedMotion } from "../prefs";
-import { openSettings } from "./settings";
-import { startTutorial } from "../tutorialOverlay";
+// Settings loads on first use (src/app/pieces.ts). What it used to bring
+// into the start first still comes in here, in the same order, so the game
+// starts up exactly as before (src/app/pieces.test.ts).
+import { settingsPiece, tutorialPiece } from "../../app/pieces";
+import { openPiece } from "../pieceWait";
+import "../../app/brand";
+import "./editionGate";
+import "../grownUpGate";
+import "./players";
+import "../styles/problems.css";
+import "../styles/grownups.css";
 import "../styles/home.css";
 import "../styles/decks.css";
 
@@ -210,6 +219,17 @@ export const newBadge = (ctx: AppCtx): HTMLElement => {
   return b;
 };
 
+/**
+ * The quiet NEW: the same word, standing still (no bob), for a tile the
+ * child has not opened yet (meta/tilesSeen.ts). It goes after the first
+ * visit and asks nothing.
+ */
+export const quietNewBadge = (ctx: AppCtx): HTMLElement => {
+  const b = newBadge(ctx);
+  b.classList.add("v2-new--quiet");
+  return b;
+};
+
 /** A lock pill: lock icon plus "Arena N". */
 export function lockBadge(ctx: AppCtx, f: Feature): HTMLElement {
   const b = document.createElement("span");
@@ -253,7 +273,7 @@ export function buildTopBar(ctx: AppCtx, goTab: (t: HomeTab) => void): HTMLEleme
   gear.setAttribute("aria-label", tr("Settings", "الإعدادات"));
   gear.addEventListener("click", () => {
     sfx(ctx, "uiTap");
-    openSettings({ onClose: () => refreshTopBars(ctx), onReplayTutorial: () => startTutorial(ctx) });
+    openPiece(settingsPiece, (m) => m.openSettings({ onClose: () => refreshTopBars(ctx), onReplayTutorial: () => openPiece(tutorialPiece, (t) => t.startTutorial(ctx)) }));
   });
   bar.appendChild(gear);
 

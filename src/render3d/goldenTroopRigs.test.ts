@@ -114,7 +114,7 @@ describe("the Golden Age fallback rigs wear their side in the top third too (S02
   // CAST_WAIT_MS), so they keep the TOP-THIRD RULE like the pack's troops:
   // a turban's middle roll, a helmet's wrap, a band on the hat.
   const MIN_SHARE = 0.06;
-  it("the janissary, war drummer, cataphract, Mamluk amir and camel raider, front and back", async () => {
+  it("the musket bearer, war drummer, cataphract, thunder horseman and camel raider, front and back", async () => {
     const m = await golden();
     for (const id of ["musketeer", "witch", "pekka", "mega-knight", "hog-rider"] as CardId[]) {
       for (const from of ["front", "back"] as const) {

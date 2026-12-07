@@ -31,8 +31,14 @@ import { giftArt, giftCount, giftInside, giftName, insideWords } from "../giftLo
 import { countAr, fmtNum } from "../i18n";
 import { icon } from "../icons";
 import { reducedMotion } from "../prefs";
-import { HAND_SVG } from "../tutorialOverlay";
-import { playChestReveal } from "./chestReveal";
+import { HAND_SVG } from "../handArt";
+// The reveal loads on first use (src/app/pieces.ts). What it used to bring
+// into the start first still comes in here, in the same order, so the game
+// starts up exactly as before (src/app/pieces.test.ts).
+import "../feel";
+import "../styles/deckSwap.css";
+import { revealPiece } from "../../app/pieces";
+import { pieceReady } from "../pieceWait";
 
 // ---- Paying and opening ------------------------------------------------------------
 
@@ -85,12 +91,16 @@ export function payShelfGift(ctx: AppCtx, id: string): { gift: Gift; paid: Retur
  */
 export async function openGiftFlow(ctx: AppCtx, id: string, title?: string): Promise<boolean> {
   const { tr } = ctx;
+  // The reveal is in before the gift is paid: a gift is never opened unseen
+  // (if it cannot load, the gift stays on the shelf for later).
+  const reveal = await pieceReady(revealPiece);
+  if (!reveal) return false;
   const res = payShelfGift(ctx, id);
   if (!res) {
     toast(tr("Already opened", "فُتحت من قبل"), "accent");
     return false;
   }
-  await playChestReveal(ctx, { size: res.gift.size, rewards: res.paid, title });
+  await reveal.playChestReveal(ctx, { size: res.gift.size, rewards: res.paid, title });
   if (res.paid.newCard) toast(`${tr("New:", "جديد:")} ${cardDisplayName(res.paid.newCard)}`, "success");
   return true;
 }

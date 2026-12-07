@@ -54,6 +54,7 @@ import { makeCardCanvas } from "./cardFrame";
 import { tr } from "./i18n";
 import { icon } from "./icons";
 import { getPrefs, reducedMotion } from "./prefs";
+import { autoRead, isReading, speakerButton } from "./readAloud";
 
 /** A finger (or mouse) held this long, and this still, on an enemy opens its card (the hand cards' hold). */
 export const FOE_HOLD_MS = 800;
@@ -127,13 +128,28 @@ export function buildFoeCard(o: { kind: "new" | "hold" | "king"; foe: CardId | n
     const p = document.createElement("p");
     p.className = "fc-line fc-tip";
     p.textContent = tr(...KING_TIP);
-    body.appendChild(p);
+    // Read-aloud (S53): a speaker at the tip's end reads it (the battle is stopped, so nothing is missed).
+    const say = speakerButton({ id: "battlehelp.king", read: () => cardWords(card) });
+    if (say) {
+      const row = document.createElement("div");
+      row.className = "fc-head ra-line";
+      row.append(p, say);
+      body.appendChild(row);
+    } else body.appendChild(p);
     card.setAttribute("aria-label", tr(...KING_TIP));
   } else {
     const name = document.createElement("b");
     name.className = "fc-name";
     name.textContent = cardDisplayName(o.foe);
-    body.appendChild(name);
+    // Read-aloud (S53): a speaker beside the name reads "New!", the name and
+    // "Beat it with:" and its card, so the line below keeps its width.
+    const say = speakerButton({ id: `battlehelp.${o.kind}`, read: () => cardWords(card) });
+    if (say) {
+      const head = document.createElement("div");
+      head.className = "fc-head";
+      head.append(name, say);
+      body.appendChild(head);
+    } else body.appendChild(name);
     const line = document.createElement("p");
     line.className = "fc-line";
     const lead = document.createElement("span");
@@ -261,6 +277,8 @@ export function installFoeHelp(deps: FoeHelpDeps): () => void {
   let replay = false;
   /** A long press under way. */
   let press: { id: number; x: number; y: number; timer: number } | null = null;
+  /** The King tip on a results card, for read-aloud's Auto. */
+  const kingNotes = new WeakMap<BattleState, HTMLElement>();
 
   const foeSide = (): Side => (mySide === "player" ? "enemy" : "player");
   const live = (): boolean =>
@@ -359,6 +377,10 @@ export function installFoeHelp(deps: FoeHelpDeps): () => void {
     card.querySelector<HTMLButtonElement>(".fc-ok")?.addEventListener("click", () => close());
     window.addEventListener("keydown", onKey, true);
     card.querySelector<HTMLButtonElement>(".fc-ok")?.focus({ preventScroll: true });
+    // Read-aloud's Auto: the card is read as it opens. The battle is stopped
+    // until OK, so the child misses nothing while it reads; the reading
+    // stops when the card goes (it is the reading's owner).
+    autoRead(`battlehelp.${kind}`, cardWords(card), card);
     if (foe && !memory.met.includes(foe) && !deps.owned().includes(foe)) {
       memory = { ...memory, met: [...memory.met, foe] };
       saveHelpMemory(memory);
@@ -489,7 +511,21 @@ export function installFoeHelp(deps: FoeHelpDeps): () => void {
       memory = { ...memory, kingTip: true };
       saveHelpMemory(memory);
       kingDue = null;
-      return kingTipNote();
+      const box = kingTipNote();
+      kingNotes.set(s.battle, box);
+      return box;
+    }),
+    // Read-aloud's Auto: the King tip on the results card is read as the card
+    // comes up, like the coach's tip. A lost battle's own coach tip is read
+    // first (it is about that battle): this one waits its turn and is read
+    // only when nothing else is being read (the speaker reads it any time).
+    on("resultShown", ({ battle: b }) => {
+      const box = kingNotes.get(b);
+      if (!box) return;
+      queueMicrotask(() => {
+        const text = box.isConnected ? box.querySelector<HTMLElement>(".ui-coach-tip__text") : null;
+        if (text && !isReading()) autoRead("coach.king-wake", [text], box);
+      });
     }),
   ];
   return () => {
@@ -516,7 +552,15 @@ function kingTipNote(): HTMLElement {
   text.className = "ui-coach-tip__text";
   const head = document.createElement("b");
   head.textContent = tr("Coach tip", "نصيحة المدرب");
-  text.append(head, document.createElement("br"), document.createTextNode(tr(...KING_TIP)));
+  // Read-aloud (S53): a speaker beside "Coach tip" reads it and the tip, as on the lost battle's coach tip.
+  const say = speakerButton({ id: "coach.king-wake", read: () => [text] });
+  text.append(head, ...(say ? [say] : []), document.createElement("br"), document.createTextNode(tr(...KING_TIP)));
   box.appendChild(text);
   return box;
+}
+
+/** What the battle help card says, in the order the eye meets it ("New!", the name, its line; or the King tip). */
+function cardWords(card: HTMLElement): HTMLElement[] {
+  const parts = [".fc-new", ".fc-name", ".fc-line"].map((q) => card.querySelector<HTMLElement>(q));
+  return parts.filter((e): e is HTMLElement => e !== null);
 }

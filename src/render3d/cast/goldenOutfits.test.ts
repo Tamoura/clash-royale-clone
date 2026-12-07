@@ -31,7 +31,7 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
   const v = GOLDEN.princess;
   const extras = v.extras ?? [];
   /** The cloth over her head: the sand silk, its gold hem and the team band (not the gold circlet or its jewel). */
-  const SILK = 0xd6bc86;
+  const SILK = 0xc9b6e4; // her head cover: pale lavender silk (round 10; it was the sand silk)
   const cloth = headMeshes(extras, (x) => x.color === SILK || x.color === "team" || (x.color === THEME.goldLight && !x.open && x.geo().getAttribute("position").count > 200));
 
   it("covers the crown, the sides and the back of the head, down to the nape: no hair shows", () => {
@@ -56,14 +56,16 @@ describe("S62: the Golden Age bow princess wears a full hair cover", () => {
     }
   });
 
-  it("keeps her look and colours: sand silk with a gold hem, the gold circlet with its emerald, her bow and dress", () => {
+  it("keeps her full cover with a gold hem (lavender silk since round 10), the gold crown with its emerald and her bow; her robe is royal violet", () => {
     expect(extras.some((x) => x.color === SILK)).toBe(true);
     expect(extras.filter((x) => x.color === THEME.goldLight).length).toBeGreaterThanOrEqual(7); // circlet band, rim, five points, hem
     expect(extras.some((x) => x.color === THEME.emerald || x.color === 0x1f9e6a)).toBe(true);
     expect(extras.some((x) => x.local && x.bone === "handslotr")).toBe(true); // the bow
     expect(v.file).toBe("rogue");
     expect(v.props).toEqual(["Rogue_Cape"]);
-    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": THEME.turquoise, "1,1": "team" });
+    // Round 10: a royal violet robe parts her from the archers, who wear turquoise under their sage cover.
+    expect(v.paint).toEqual({ "1,0": 0x4a3020, "0,1": 0x6a3aac, "1,1": "team" });
+    expect(GOLDEN.archers.paint?.["0,1"]).toBe(THEME.turquoise);
     expect(v.attack).toBe("1H_Ranged_Shoot");
   });
 });
@@ -217,5 +219,33 @@ describe("S62: the Golden Age Axe Bearer wears a period turban", () => {
     expect(v.paint).toEqual({ "0,1": 0x3a3f4a, "1,1": 0x3a3f4a, "7,0": 0x2e2a2a, "1,0": 0x2e2a2a });
     expect(v.propPaint).toEqual({ "2,2": 0x6a4a3a });
     expect(v.attack).toBe("2H_Melee_Attack_Spin");
+  });
+});
+
+/**
+ * Round 10 review: the musket bearer (حامل البندقية) wore a tall white felt
+ * hat, the best-known mark of the historical corps whose name the card no
+ * longer carries. He wears a turban now, no higher than the other turbans
+ * in the edition, with his side on its middle roll (TOP-THIRD RULE).
+ */
+describe("the musket bearer wears a turban, not the old corps' tall hat", () => {
+  /** The highest point of a figure's head extras (rest pose). */
+  const top = (id: string): number => {
+    let y = -Infinity;
+    for (const x of (GOLDEN[id].extras ?? []).filter((e) => e.bone === "head")) {
+      const g = x.geo();
+      g.computeBoundingBox();
+      y = Math.max(y, g.boundingBox!.max.y);
+      g.dispose();
+    }
+    return y;
+  };
+
+  it("nothing on his head stands higher than the war drummer's turban, and his side is on it", () => {
+    expect(top("musketeer")).toBeLessThanOrEqual(top("witch") + 1e-6);
+    expect(top("musketeer")).toBeLessThan(HEAD_TOP + 0.45);
+    expect((GOLDEN.musketeer.extras ?? []).some((x) => x.bone === "head" && x.color === "team")).toBe(true);
+    expect(GOLDEN.musketeer.back?.join(" ")).toMatch(/turban/);
+    expect(GOLDEN.musketeer.back?.join(" ")).not.toMatch(/hat|bork/i);
   });
 });

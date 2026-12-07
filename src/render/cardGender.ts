@@ -26,7 +26,7 @@ export const GOLDEN_GENDER: Record<CardId, ArGender> = {
   firecracker: "f", // نفّاطة
   "magic-archer": "m", // رامٍ بارع
   giant: "m", // فيل الحرب
-  musketeer: "m", // إنكشاري
+  musketeer: "m", // حامل البندقية
   "mini-pekka": "m", // مبارز
   skeletons: "mp", // المشاة
   wizard: "m", // خيميائي
@@ -42,7 +42,7 @@ export const GOLDEN_GENDER: Record<CardId, ArGender> = {
   "electro-wizard": "m", // نفّاط البرق
   "ice-wizard": "m", // زارع الحسك
   princess: "f", // صاحبة القوس
-  "mega-knight": "m", // أمير المماليك
+  "mega-knight": "m", // فارس الرعد
   "royal-giant": "m", // عملاق المدفع
   valkyrie: "f", // سيّافة
   prince: "m", // رمّاح

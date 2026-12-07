@@ -4,6 +4,9 @@
  * a countdown, never in a battle. A fixed fake clock: never the real date.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// Vitest blanks stylesheet imports, so the file is read from disk (no Node typings here).
+// @ts-expect-error -- "node:fs" has no type declarations here; Vitest runs in Node.
+import { readFileSync } from "node:fs";
 import type { MatchEndPayload } from "../app/hooks";
 import type { BattleState } from "../game/battle";
 import { memoryKV } from "../meta/kv";
@@ -179,5 +182,31 @@ describe("the break reminder", () => {
     const { battle, local } = await setup();
     battle(5);
     expect(Object.keys(local.data).sort()).toEqual(["cr-clone-arena-theme", "cr-clone-play-clock"]);
+  });
+});
+
+describe("the card is compact (round 10)", () => {
+  const css: string = readFileSync(new URL("./styles/grownups.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (sel: string): string => {
+    const m = new RegExp(`(?:^|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css);
+    return m ? m[1] : "";
+  };
+
+  it("picture and title share a row with the X in its corner; the sentence runs under them across the card", () => {
+    expect(rule(".gu-break")).toContain('grid-template-areas: "art title" "line line"');
+    expect(rule(".gu-break")).toContain("position: relative");
+    expect(rule(".gu-break__text")).toContain("display: contents");
+    expect(rule(".gu-break__text b")).toContain("grid-area: title");
+    expect(rule(".gu-break__text b")).toContain("padding-inline-end: 40px");
+    expect(rule(".gu-break__text span")).toContain("grid-area: line");
+    expect(rule(".gu-break__close")).toContain("position: absolute");
+    // Under 360 px with bigger text the words take the picture's room.
+    expect(css).toMatch(/@media \(max-width: 359px\) \{\s*:root:not\(\[data-text-scale="normal"\]\) \.gu-break \{ grid-template-columns: minmax\(0, 1fr\); grid-template-areas: "title" "line"; \}\s*:root:not\(\[data-text-scale="normal"\]\) \.gu-break__art \{ display: none; \}/);
+  });
+
+  it("still names itself, its two sentences and its one X", () => {
+    const words: string = readFileSync(new URL("./breakReminder.ts", import.meta.url), "utf8");
+    expect(words).toContain('tr("Good time for a break?", "ما رأيك في استراحة قصيرة؟")');
+    expect(words).toContain('tr("Stand up, have a drink, rest your eyes.", "قم وتحرّك، واشرب ماءً، وأرِح عينيك.")');
   });
 });

@@ -172,6 +172,44 @@ const endOf = (battle: MatchEndPayload["battle"], o: Partial<MatchEndPayload> = 
   ...o,
 });
 
+describe("the Trail tab's quiet NEW (round 10)", () => {
+  for (const ed of ["normal", "arabic"] as const) {
+    it(`${ed}: the tile says NEW, standing still, until the Adventure first opens`, async () => {
+      const t = await load(ed);
+      const tile = t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement;
+      const mark = tile.querySelector(".v2-new") as FakeElement;
+      expect(mark.textContent).toBe(ed === "arabic" ? "جديد" : "NEW");
+      expect(mark.className).toContain("v2-new--quiet");
+      t.screen.openAdventure(t.ctx, vi.fn());
+      expect(JSON.parse(store.data["cr-clone-tiles-seen"])).toEqual(["adventure"]);
+      expect((t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+    });
+  }
+
+  it("round 10 together: the tile lives in the start (adventureTile.ts) and the screen loads on first use; opening it through its piece clears the NEW", async () => {
+    const t = await load("arabic");
+    const tileMod = await import("./adventureTile");
+    const tile = tileMod.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement;
+    expect((tile.querySelector(".v2-new") as FakeElement).className).toContain("v2-new--quiet");
+    const { adventurePiece } = await import("../../app/pieces");
+    const screen = await adventurePiece.load();
+    // The screen's own tile is the light file's (one function, wherever it is called from).
+    expect(screen.adventureTile).toBe(tileMod.adventureTile);
+    screen.openAdventure(t.ctx, vi.fn());
+    expect((tileMod.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+  });
+
+  it("a player who already played the trail sees no NEW", async () => {
+    for (const progress of [
+      { won: ["adv-first-steps"], hard: [], marks: {}, misses: {} },
+      { won: [], hard: [], marks: {}, misses: { "adv-first-steps": 1 } },
+    ]) {
+      const t = await load("normal", { "cr-clone-adventure": JSON.stringify(progress) });
+      expect((t.screen.adventureTile(t.ctx, vi.fn()) as unknown as FakeElement).querySelector(".v2-new")).toBeNull();
+    }
+  });
+});
+
 describe("the end of a trail battle", () => {
   async function runOf(t: Awaited<ReturnType<typeof load>>, id: string, v: "normal" | "hard" | "gentle" = "normal") {
     const b = t.content.trailBattle(id)!;
@@ -247,6 +285,12 @@ describe("the end of a trail battle", () => {
         expect(text).toContain("You beat Hazel!");
         expect(text).toContain("Crew outfit: Olive");
       }
+      // "A new look for your towers!" sits beside the portrait, under the name,
+      // and its chip right under the portrait (round 10: a line higher, so a
+      // phone shows it with the break reminder above).
+      const head = card.querySelector(".adv-result-gate")!;
+      expect(head.textContent).toContain(ed === "arabic" ? "مظهر جديد لأبراجك!" : t.i18n.tr(...t.words.RESULT_WORDS.newLook));
+      expect(card.children.indexOf(card.querySelector(".adv-result-look")!)).toBe(card.children.indexOf(head) + 1);
       // The look is owned now: the wardrobe reads the Gatekeepers beaten.
       expect(t.progress.loadGatesBeaten()).toEqual(["gk1"]);
     });

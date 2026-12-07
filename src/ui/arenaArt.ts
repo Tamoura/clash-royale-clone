@@ -128,7 +128,8 @@ const SCENES: Readonly<Record<string, (L: ArenaLook) => string>> = {
     const b = hex(L.tree.leafB);
     let out = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => circle(i * 22 + 8, 34, 9, i % 2 ? a : b)).join("");
     for (const [x, c] of [[40, "#d8603a"], [120, "#4a8ac8"]] as const) {
-      out += rect(x - 3, 14, 6, 26, "#6a4a2a") + circle(x - 6, 10, 9, b) + circle(x + 7, 9, 8, b) + circle(x, 4, 9, b);
+      // The trunk stands under the platform only (running up past it, the trunk and the platform drew a cross).
+      out += rect(x - 3, 21, 6, 19, "#6a4a2a") + circle(x - 6, 10, 9, b) + circle(x + 7, 9, 8, b) + circle(x, 4, 9, b);
       out += rect(x - 9, 21, 18, 2, "#9a6a3a") + house(x, 21, 12, 7, c, "#6a4426");
       out += rect(x + 7, 23, 3, 17, "#c8a060");
     }

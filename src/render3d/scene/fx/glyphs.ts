@@ -1,5 +1,5 @@
 /**
- * Damage numbers without a canvas per hit: the glyphs 0-9 - + ! and a star
+ * Damage numbers without a canvas per hit: the glyphs 0-9 - + ! and a lightning bolt
  * are pre-rendered once, in the game font, into a 1024x256 atlas (8x2 cells
  * of 128px). The Golden Age edition paints its digit cells with the
  * Arabic-Indic digits (٠-٩), like the HP plates and the clock, or with 0-9
@@ -28,7 +28,7 @@ import { arabicDigits, formatInt } from "../../../ui/i18n";
 import { ARABIC } from "../../theme";
 import { ARABIC_DIGIT_FACE, GAME_FONT } from "../common";
 
-/** Glyph order in the atlas; '*' is drawn as a star. */
+/** Glyph order in the atlas; '*' is drawn as a lightning bolt (the crit mark: the game draws no stars). */
 export const GLYPHS = "0123456789-+!*";
 const COLS = 8;
 const ROWS = 2;
@@ -239,16 +239,14 @@ export function admit(
   return outranks(scale, value, low) ? { ok: true, drop: low } : { ok: false, drop: null };
 }
 
-function paintStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+/** The crit mark's outline (a chunky lightning bolt, centre and half-height `r`; owner rule: no star). */
+export const CRIT_BOLT: ReadonlyArray<readonly [number, number]> = [
+  [0.22, -1], [-0.52, 0.12], [-0.04, 0.12], [-0.24, 1], [0.54, -0.18], [0.06, -0.18], [0.3, -1],
+];
+
+function paintCritBolt(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const rr = i % 2 === 0 ? r : r * 0.48;
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    const x = cx + Math.cos(a) * rr;
-    const y = cy + Math.sin(a) * rr;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
+  CRIT_BOLT.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(cx + x * r, cy + y * r) : ctx.lineTo(cx + x * r, cy + y * r)));
   ctx.closePath();
 }
 
@@ -280,7 +278,7 @@ export function paintGlyphs(ctx: CanvasRenderingContext2D, advances: number[], a
   const shape = (i: number, x: number, y: number, mode: "stroke" | "fill", width = 0): void => {
     const ch = glyphFace(GLYPHS[i], arabic);
     if (ch === "*") {
-      paintStar(ctx, x, y, 34);
+      paintCritBolt(ctx, x, y, 36);
       if (mode === "stroke") {
         ctx.lineWidth = width;
         ctx.stroke();
@@ -484,7 +482,7 @@ export class GlyphLayer {
     return Math.min(this.total, GLYPH_CAP);
   }
 
-  /** Lay out quads for `text` (plus a leading star for crits); exposed for tests. */
+  /** Lay out quads for `text` (plus a leading bolt for crits); exposed for tests. */
   layout(text: string, crit: boolean): GlyphQuad[] {
     return layoutGlyphs(crit ? `*${text}` : text, this.advanceOf, this.quads);
   }
