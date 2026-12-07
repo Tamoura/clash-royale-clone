@@ -343,7 +343,8 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       // sheet still fits one phone screen.
       { pic: "shieldlane", title: ["A lane shield against gentle bots", "درع المسار أمام الروبوت اللطيف"] },
       { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
-      { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"] },
+      // A head start is given in Play a friend: only while friend games are on.
+      { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"], online: true },
       { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائريه أولًا"] },
       // The content track (S44): new attack puzzles, and forts to break in
       // puzzles and on the Adventure Trail. A small tile.

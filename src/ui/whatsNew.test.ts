@@ -453,6 +453,32 @@ describe("What's new", () => {
     }
   });
 
+  it("round 11's one sheet: every track's news once, in order; friend-game news only while friend games are on", async () => {
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
+      // With friend games on: what the update means for friend games, the
+      // new cards and Team up in rows; the twists and the forts as tiles.
+      expect(wn.newsItemsFor(r11, golden, true).map((i) => i.pic), ed).toEqual(["friend", "newcards", "team", "shieldlane", "finale", "headstart", "themebots", "fort"]);
+      // With friend games off, nothing about them: no friend line, no Team
+      // up, no head start for a friend. Four tiles, two full rows.
+      expect(wn.newsItemsFor(r11, golden, false).map((i) => i.pic), ed).toEqual(["newcards", "shieldlane", "finale", "themebots", "fort"]);
+      for (const item of r11.items) {
+        expect(item.edition, item.pic).toBeUndefined();
+        for (const t of item.title) expect(longestSentence(t), t).toBeLessThanOrEqual(WORDS_PER_LINE);
+        for (const l of item.line ?? []) expect(longestSentence(l), l).toBeLessThanOrEqual(WORDS_PER_LINE);
+      }
+      visit();
+      const s = sheet()!;
+      expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["friend", "newcards", "team"]);
+      expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic), ed).toEqual(["shieldlane", "finale", "headstart", "themebots", "fort"]);
+      for (const i of s.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic"), `${ed} ${i.dataset.pic}`).not.toBeNull();
+      if (golden) expect(textOf(s)).not.toMatch(/[A-Za-z]/);
+      (s.querySelector(".wn-done") as FakeElement).click();
+    }
+  });
+
   it("round 11's three new cards: their pictures and names, in both editions (also with friend games off)", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
