@@ -101,7 +101,9 @@ export type NewsPic =
   // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
   // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
-  | "effects" | "keepers" | "bowlook";
+  | "effects" | "keepers" | "bowlook"
+  // Round 11 (both editions): Team up, two friends against the computer.
+  | "team";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -312,6 +314,13 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "friend",
         title: ["Playing a friend?", "تلعب مع صديق؟"],
         line: ["You both need the newest version.", "يحتاج كلاكما إلى أحدث إصدار."],
+        online: true,
+      },
+      {
+        // Team up (S44): two friends' crests and a handshake, as Play a friend shows it.
+        pic: "team",
+        title: ["Team up with a friend", "العبا معًا كفريق"],
+        line: ["Beat the computer together, in Play a friend.", "اهزما الكمبيوتر معًا، في «العب مع صديق»."],
         online: true,
       },
     ],
@@ -684,6 +693,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "family") {
     // Two of the players' own badges (the flower and the boat) and the family's crown.
     box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
+  } else if (pic === "team") {
+    // Two friends' crests side by side, with Team up's handshake.
+    box.innerHTML = `<i class="wn-big">${icon("crest-3")}</i><i class="wn-big">${icon("crest-8")}</i><i class="wn-lockbadge">${icon("handshake")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

@@ -491,6 +491,25 @@
 #topbar.v2 .ptrophies[hidden] {
   display: none;
 }
+/* Team up (S44): the teammate's crest overlaps ours a little, and their
+   nickname sits under our name. The crest stays on the smallest phones,
+   where the names give way. */
+#topbar.v2 .hud-badge.hud-mate {
+  margin-inline-start: -12px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+#topbar.v2 .pmate {
+  max-width: 12ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.9);
+}
+#topbar.v2 .pmate[hidden],
+#topbar.v2 .hud-mate[hidden] {
+  display: none;
+}
 #topbar.v2 .ptrophies .ui-icon {
   width: 12px;
   height: 12px;

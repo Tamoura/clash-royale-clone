@@ -1,6 +1,6 @@
 import "../ui/styles/hud.css";
 import { fmtNum, sparks, sparksAr, sparksEn, tr } from "../ui/i18n";
-import type { BattleState } from "../game/battle";
+import type { BattleState, Seat } from "../game/battle";
 import { ABILITIES, type AbilityId } from "../game/abilities";
 import { icon, type CrestIndex, type IconName } from "../ui/icons";
 import type { Side } from "../game/arena";
@@ -100,6 +100,13 @@ export interface HudCallbacks {
   isOnline?(): boolean;
   /** The opponent's banner; null falls back to setOpponentName() or "Bot". */
   opponentLabel?(): OpponentLabel | null;
+  /**
+   * Team up (S44): the teammate on our banner (crest and nickname), or null
+   * in every other battle.
+   */
+  teammateLabel?(): OpponentLabel | null;
+  /** Whose hand and Sparks the HUD shows: 1 for the friend in a team game (S44), else 0. */
+  seat?(): Seat;
   /** The player confirmed Forfeit in the battle menu. */
   onForfeit?(): void;
   /** Trophies shown on the player's banner (null hides them). */
@@ -262,6 +269,9 @@ export class Hud {
   private readonly playerBadge: HTMLElement;
   private readonly playerName: HTMLElement;
   private readonly playerTrophies: HTMLElement;
+  /** Team up (S44): the teammate's crest beside ours, and their nickname under our name. */
+  private readonly mateBadge: HTMLElement;
+  private readonly mateName: HTMLElement;
   private readonly enemyBadge: HTMLElement;
   private readonly enemyName: HTMLElement;
   private readonly enemyTrophies: HTMLElement;
@@ -378,19 +388,28 @@ export class Hud {
       name: HTMLElement;
       trophies: HTMLElement;
       count: HTMLElement;
+      mateBadge: HTMLElement;
+      mateName: HTMLElement;
     } => {
       const wrap = el("div", `crowns ${side}`, topbar);
       const badge = el("span", "hud-badge", wrap);
       badge.setAttribute("aria-hidden", "true");
+      // Team up (S44): the teammate's crest beside ours (kept on the smallest
+      // phones, where the names give way), their nickname under our name.
+      const mateBadge = el("span", "hud-badge hud-mate", wrap);
+      mateBadge.setAttribute("aria-hidden", "true");
+      mateBadge.hidden = true;
       const text = el("span", "hud-who", wrap);
       const name = el("span", "pname", text);
       const trophies = el("span", "ptrophies", text);
+      const mateName = el("span", "pmate", text);
+      mateName.hidden = true;
       const crown = el("span", "hud-crown", wrap);
       crown.innerHTML = icon("crown");
       crown.setAttribute("aria-hidden", "true");
       const count = el("span", "crown-count", wrap);
       count.textContent = fmtNum(0);
-      return { wrap, badge, name, trophies, count };
+      return { wrap, badge, name, trophies, count, mateBadge, mateName };
     };
     const foe = banner("enemy");
     const me = banner("player");
@@ -404,6 +423,8 @@ export class Hud {
     this.playerName = me.name;
     this.playerTrophies = me.trophies;
     this.playerCrowns = me.count;
+    this.mateBadge = me.mateBadge;
+    this.mateName = me.mateName;
 
     this.clock = el("div", "clock", topbar);
     this.clock.setAttribute("role", "timer");
@@ -1510,6 +1531,19 @@ export class Hud {
     this.playerBadge.innerHTML = icon(`crest-${prefs.crest as CrestIndex}`);
     this.playerName.textContent = prefs.playerName || tr("You", "أنت");
     this.setTrophies(this.playerTrophies, this.cb.playerTrophies?.() ?? null);
+    const mate = this.cb.teammateLabel?.() ?? null;
+    const mateCrest = mate?.crest;
+    this.mateBadge.hidden = !mate;
+    this.mateName.hidden = !mate;
+    this.playerCrownsWrap.classList.toggle("team", !!mate);
+    if (mate) {
+      this.mateBadge.innerHTML =
+        mateCrest !== undefined && Number.isInteger(mateCrest) && mateCrest >= 0 && mateCrest < 12 ? icon(`crest-${mateCrest as CrestIndex}`) : icon("users");
+      const full = mate.name ?? tr("Teammate", "زميلك");
+      this.mateName.textContent = "";
+      el("span", "pname-full", this.mateName).textContent = full;
+      el("span", "pname-short", this.mateName).textContent = mate.short ?? full;
+    }
     const label = this.cb.opponentLabel?.() ?? null;
     const foeName = label?.name || this.opponentName || tr("Bot", "الروبوت");
     const short = label?.name && label.short && label.short !== foeName ? label.short : null;
@@ -1533,7 +1567,8 @@ export class Hud {
       this.enemyBadge.hidden = !label?.badge;
     }
     this.setTrophies(this.enemyTrophies, label?.trophies ?? null);
-    this.playerCrownsWrap.setAttribute("aria-label", tr(`${this.playerName.textContent}: crowns`, `${this.playerName.textContent}: التيجان`));
+    const mine = mate?.name ? tr(`${this.playerName.textContent} and ${mate.name}`, `${this.playerName.textContent} و${mate.name}`) : this.playerName.textContent;
+    this.playerCrownsWrap.setAttribute("aria-label", tr(`${mine}: crowns`, `${mine}: التيجان`));
     this.enemyCrownsWrap.setAttribute("aria-label", tr(`${foeName}: crowns`, `${foeName}: التيجان`));
   }
 
@@ -1585,7 +1620,7 @@ export class Hud {
   update(state: BattleState, mySide: Side = "player"): void {
     if (state !== this.battle || mySide !== this.mySide) this.beginBattle(state, mySide, false);
     this.tracker.observe(state);
-    const m = hudModel(state, mySide, pendingSpend(), this.clockMode(state));
+    const m = hudModel(state, mySide, pendingSpend(), this.clockMode(state), this.cb.seat?.() ?? 0);
     const p = this.prev;
     this.prev = m;
 
@@ -1666,7 +1701,7 @@ export class Hud {
     // Not while a card is picked or dragged (the child is already playing one):
     // the clock waits, and the hint can come once the card is put down.
     const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false) && this.selected === null;
-    if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
+    if (this.sparksClock.step(state, mySide, hintOk, this.cb.seat?.() ?? 0)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.
     if (m.ability.id !== p?.ability.id) {
@@ -1846,8 +1881,9 @@ export class Hud {
         // A missed puzzle: try again, with no cost (S39). An Adventure Trail
         // battle (S38) or a Four Banners run (S41) names its own: "Next
         // battle" after a win.
+        // Online: a team game's calm Play again (S44); a friend game's Rematch.
         again: online
-          ? null
+          ? (this.cb.againLabel?.() ?? null)
           : (this.cb.againLabel?.() ??
             (this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null)),
       },

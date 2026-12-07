@@ -15,7 +15,7 @@
  * Pure: no DOM. The Hud draws the words and pulses the cheapest card.
  */
 import type { Side } from "../game/arena";
-import type { BattleState } from "../game/battle";
+import { seatState, type BattleState, type Seat } from "../game/battle";
 import { ELIXIR_MAX } from "../game/elixir";
 import { effectiveElixirMultiplier } from "../game/sim";
 import { tr } from "../ui/i18n";
@@ -115,14 +115,15 @@ export class SparksHintClock {
    * player's switch and the early-battles rule. True on the one frame the
    * hint should appear.
    */
-  step(battle: BattleState, side: Side, allowed: boolean): boolean {
+  step(battle: BattleState, side: Side, allowed: boolean, seat: Seat = 0): boolean {
     if (battle !== this.battle) {
       this.battle = battle;
       this.shown = 0;
       this.fullSince = null;
       this.armed = true;
     }
-    const me = side === "player" ? battle.player : battle.enemy;
+    // A team game's friend (S44): their own bar.
+    const me = seatState(battle, side, seat) ?? (side === "player" ? battle.player : battle.enemy);
     const full = me.elixir.amount >= ELIXIR_MAX && !battle.result;
     if (!full) {
       this.fullSince = null;

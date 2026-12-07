@@ -14,6 +14,14 @@
  * in every friend game (friendEmotesMuted), and nothing here opens a
  * connection to the game server.
  *
+ * Team up (S44): the same session plays a team game when the room's maker
+ * chose one (two friends against the computer, ./teamPlay.ts). The
+ * computer's level comes with the start; both friends sit on the player
+ * side, each with their own hand and Sparks; the HUD shows the teammate's
+ * crest and nickname beside ours, and the computer as the opponent. Leaving
+ * a team game is never a loss, and a teammate who goes leaves the other
+ * playing on alone, with a kind banner. A team win counts for both.
+ *
  * A forfeit leaves the room at once but keeps the session (and its seat)
  * until one of those exits, so main.ts settles it as an online loss. The
  * result screen gets a live line from the overlay: the other player's
@@ -47,9 +55,14 @@ import { nickname, nicknameShort } from "../ui/nickname";
 import type { OnlineOverlay, opponentLeftBanner } from "../ui/onlineOverlay";
 // The session and its overlay load with Play a friend's lobby (./onlineKit.ts),
 // the only place a session is made; their stylesheet stays where it always
-// came into the start, so the one stylesheet is unchanged.
+// came into the start, so the one stylesheet is unchanged. Team up's (S44)
+// comes in with it, for the same reason.
 import "../ui/styles/online.css";
+import "../ui/styles/team.css";
 import { GAME_MODES, type GameMode } from "./modes";
+import { teamFoeName, teamFoeProfile, teamWord, withAgainst, youAnd } from "./teamPlay";
+import type { AloneReason } from "../net/session";
+import { icon, type CrestIndex } from "../ui/icons";
 
 /** Key of the friendly-win counter (online wins, never trophies). */
 export const FRIENDLY_WINS_KEY = "cr-clone-friendly-wins";
@@ -181,12 +194,13 @@ export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   // The machinery comes with the lobby (./onlineKit.ts), which is what calls this.
   if (!kit) return null;
   const { OnlineSession } = kit;
-  const s = new OnlineSession({ url, loadout: myLoadout(ctx) });
+  const s = new OnlineSession({ url, loadout: myLoadout(ctx), teamFoe: teamFoeProfile });
   s.onChange = (x) => {
     for (const fn of [...listeners]) fn(x);
   };
   s.onMatch = (m) => beginOnlineMatch(ctx, m);
-  s.onEmote = (side, e) => showOnlineEmote(ctx, side, e);
+  s.onEmote = (side, e, mine) => showOnlineEmote(ctx, side, e, mine);
+  s.onTeamAlone = (why) => teamAloneBanner(why);
   session = s;
   ensureOverlay(ctx, kit).attach(s);
   return s;
@@ -210,6 +224,7 @@ export function leaveOnline(): void {
   session = null;
   s.onMatch = null;
   s.onEmote = null;
+  s.onTeamAlone = null;
   s.leave();
   s.onChange = null;
   overlay?.detach();
@@ -231,19 +246,45 @@ export function opponentDisplayName(loadout: { nick: number } | null | undefined
   return (loadout ? nickname(loadout.nick) : null) ?? opponentFallbackName(quick);
 }
 
-/** Who we are playing: the opponent's nickname, or "Friend" ("Opponent" for a quick match). */
+/**
+ * Who we are playing: the opponent's nickname, or "Friend" ("Opponent" for
+ * a quick match). In a team game, the computer ("Friendly Bot").
+ */
 export function onlineOpponentName(): string | null {
   const s = onlineSession();
   if (!s) return null;
+  const level = s.teamLevel;
+  if (level !== null) return teamFoeName(level);
   return opponentDisplayName(s.opponent, s.quickMatch);
 }
 
-/** The HUD banner for the online opponent (name and crest), or null off-line. */
+/** The HUD banner for the online opponent (name and crest), or null off-line. A team game's is the computer's name alone. */
 export function onlineOpponentLabel(): OpponentLabel | null {
   const s = onlineSession();
   if (!s) return null;
+  if (s.team) return { name: onlineOpponentName() ?? undefined };
   const short = s.opponent ? nicknameShort(s.opponent.nick) : null;
   return { name: onlineOpponentName() ?? undefined, crest: s.opponent?.crest, ...(short ? { short } : {}) };
+}
+
+/** A team game is on screen (Team up, S44). */
+export function onlineTeam(): boolean {
+  return onlineSession()?.team ?? false;
+}
+
+/** Team up: the teammate on our HUD banner (crest and nickname), or null in every other battle. */
+export function onlineTeammateLabel(): OpponentLabel | null {
+  const s = onlineSession();
+  if (!s?.team) return null;
+  const mate = s.opponent;
+  const short = mate ? nicknameShort(mate.nick) : null;
+  return { name: opponentDisplayName(mate), crest: mate?.crest, ...(short ? { short } : {}) };
+}
+
+/** The kind banner when a team game goes on without the teammate (once the battle is on screen). */
+function teamAloneBanner(why: AloneReason): void {
+  if (typeof document !== "undefined" && document.getElementById("deckpicker")?.classList.contains("show")) return;
+  showBanner(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"));
 }
 
 /**
@@ -255,6 +296,8 @@ export function beginOnlineMatch(ctx: AppCtx, m: MatchInfo): void {
   if (!session) return;
   const { hud, scene, sound: audio, meta } = ctx;
   const label = onlineOpponentName() ?? opponentFallbackName(session.quickMatch);
+  // Team up: we and our teammate on the splash, against the computer.
+  const team = m.team;
   ctx.hideSandboxReset();
   ctx.closeDeckPicker();
   ctx.setBattle(m.battle);
@@ -266,13 +309,23 @@ export function beginOnlineMatch(ctx: AppCtx, m: MatchInfo): void {
   scene.reset();
   audio.setIntensity(0);
   audio.restartMusic();
-  showVersus(escapeHtml(label), {
-    trophies: meta.profile.trophies,
-    towerTroop: m.me?.tower ?? meta.towerTroop,
-    ability: m.me?.ability ?? meta.abilityChoice,
-  });
+  showVersus(
+    escapeHtml(label),
+    {
+      // A team plays with the room maker's tower troop and King's power.
+      trophies: meta.profile.trophies,
+      towerTroop: (team && team.seat === 1 ? m.opponent?.tower : m.me?.tower) ?? meta.towerTroop,
+      ability: (team ? m.battle.player.ability : m.me?.ability) ?? meta.abilityChoice,
+    },
+    undefined,
+    // The splash writes names as text, never as markup.
+    team ? youAnd(opponentDisplayName(team.mate)) : undefined,
+  );
   startCountdown(true, true);
-  if (m.round > 1) window.setTimeout(() => showBanner(tr("Rematch!", "مباراة إعادة!")), 1700);
+  if (m.round > 1) window.setTimeout(() => showBanner(team ? teamWord("playAgain") : tr("Rematch!", "مباراة إعادة!")), 1700);
+  // A teammate who went while this tablet was still on the guide: say so once the battle shows.
+  const alone = session.playingAlone;
+  if (team && alone) window.setTimeout(() => teamAloneBanner(alone), 1700);
   emit("matchStart", { kind: "ladder", battle: m.battle, mySide: m.side, online: true, replay: false });
 }
 
@@ -340,16 +393,18 @@ export function emoteGlyphFor<T extends string>(glyphs: readonly T[], e: unknown
 
 /**
  * Whether an emote from `side` shows: the friend's stay hidden while a
- * grown-up has muted them (every friend game); our own always show.
+ * grown-up has muted them (every friend game, a teammate's too); our own
+ * always show. `mine`: whose it is, when the side cannot tell (a team game).
  */
 export function emoteShows(side: Side, mySide: Side, muted: boolean = friendEmotesMuted()): boolean {
   return side === mySide || !muted;
 }
 
-function showOnlineEmote(ctx: AppCtx, side: Side, e: number): void {
+function showOnlineEmote(ctx: AppCtx, side: Side, e: number, mine?: boolean): void {
   const glyph = emoteGlyphFor(emoteGlyphs, e);
   if (!glyph) return;
-  if (session && !emoteShows(side, session.side)) return;
+  // A team game says whose it is (both friends are on one side): the teammate's follows the same switch.
+  if (session && !(mine === undefined || !session.team ? emoteShows(side, session.side) : mine || !friendEmotesMuted())) return;
   ctx.scene.showEmote(side, glyph);
   ctx.sound.emotePop(glyph);
 }
@@ -452,6 +507,54 @@ registerResultExtra((end) => {
   if (!end.online || !overlay || !s?.inMatch || s.battle !== end.battle) return null;
   return overlay.resultLine();
 });
+
+/**
+ * Team up's own card on the result screen (S44): both crests, "You won
+ * together!" (or a kind word), who with and against which computer, and
+ * that a team win counts for both friends (each tablet counts it, below).
+ * When the teammate went before the end: "You finished on your own."
+ */
+registerResultExtra(
+  (end) => {
+    const s = session;
+    const level = s?.teamLevel ?? null;
+    if (!end.online || !s?.inMatch || s.battle !== end.battle || level === null) return null;
+    return teamResultCard(end.winner === "draw" ? "draw" : end.winner === end.mySide ? "win" : "loss", s.opponent, level, s.playingAlone !== null);
+  },
+  { battle: true },
+);
+
+/** The team's result card (pure DOM; tested in teamOnline.test.ts). */
+export function teamResultCard(
+  outcome: "win" | "loss" | "draw",
+  mate: Loadout | null,
+  level: number,
+  alone: boolean,
+): HTMLElement {
+  const card = document.createElement("div");
+  card.className = "res-team";
+  card.dataset.outcome = outcome;
+  const crests = document.createElement("span");
+  crests.className = "res-team__crests";
+  crests.setAttribute("aria-hidden", "true");
+  const mine = getPrefs().crest % 12;
+  crests.innerHTML = icon(`crest-${mine as CrestIndex}`) + icon(`crest-${((mate?.crest ?? 0) % 12) as CrestIndex}`);
+  const words = document.createElement("span");
+  words.className = "res-team__words";
+  const head = document.createElement("b");
+  head.textContent = teamWord(outcome === "win" ? "wonTogether" : outcome === "loss" ? "lostTogether" : "drawTogether");
+  const who = document.createElement("span");
+  who.textContent = withAgainst(opponentDisplayName(mate), level);
+  words.append(head, who);
+  const more = alone ? teamWord("playedAlone") : outcome === "win" ? teamWord("countsForBoth") : null;
+  if (more) {
+    const m = document.createElement("span");
+    m.textContent = more;
+    words.appendChild(m);
+  }
+  card.append(crests, words);
+  return card;
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
