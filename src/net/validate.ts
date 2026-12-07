@@ -13,7 +13,6 @@ import {
   type Visitor,
 } from "./protocol";
 import type { StartPayload } from "./roomClient";
-import { GAME_VERSIONS } from "./gameVersions";
 
 /**
  * Untrusted-input gate for the relay. Everything a socket sends passes through
@@ -246,14 +245,18 @@ const HANDSHAKES = new Set(["create", "join", "quick"]);
  * `name` and no `nick` comes from a page older than nicknames and "Let them
  * in?" (protocol.ts), and gets `update-required` too. In-match messages
  * carry no `v`; the handshake already vouched for the connection.
+ * `headStarts`: the head start sizes a room's maker may give (S44), none
+ * unless given (the in-memory test relay passes its version's from
+ * gameVersions.ts). It is a parameter, not an import of that table, so the
+ * page, which bundles this file, does not carry the table.
  */
-export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): ClientMsg | ParseError {
+export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>, headStarts: readonly number[] = []): ClientMsg | ParseError {
   const own: VersionSets = {
     cards: cardIds,
     towers: new Set(TOWER_TROOP_IDS),
     abilities: new Set(ABILITY_IDS),
     sparksRates: ONLINE_ELIXIR_RATES,
-    headStarts: GAME_VERSIONS.get(PROTOCOL_VERSION)?.headStarts ?? [],
+    headStarts: [...headStarts],
   };
   return parseWith(raw, (v) => (v === PROTOCOL_VERSION ? own : undefined), cardIds);
 }

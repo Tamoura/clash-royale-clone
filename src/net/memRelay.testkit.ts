@@ -5,7 +5,8 @@
  */
 import { vi } from "vitest";
 import type { CardId } from "../game/cards";
-import type { ClientMsg, Loadout, MatchMode } from "./protocol";
+import { GAME_VERSIONS } from "./gameVersions";
+import { PROTOCOL_VERSION, type ClientMsg, type Loadout, type MatchMode } from "./protocol";
 import type { NetSocket } from "./roomClient";
 import { RoomHub, type Outbound } from "./rooms";
 import { parseClientMsg, playableCardIds } from "./validate";
@@ -110,7 +111,7 @@ export class MemRelay {
       if (msg) {
         if (msg.data === null) this.dropped(msg.from);
         else if (this.sockets.has(msg.from)) {
-          const parsed = parseClientMsg(msg.data, playableCardIds());
+          const parsed = parseClientMsg(msg.data, playableCardIds(), GAME_VERSIONS.get(PROTOCOL_VERSION)?.headStarts ?? []);
           if ("error" in parsed) this.rejected.push(`${parsed.error}: ${msg.data.slice(0, 120)}`);
           else this.outbox.push(...this.handle(msg.from, JSON.parse(msg.data) as ClientMsg));
         }
