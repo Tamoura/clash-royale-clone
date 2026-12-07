@@ -431,9 +431,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
 
 * **Additive changes** (a new optional field or a new message the other side
   can ignore) keep the version. Old pages keep working.
-* **Breaking changes** bump the version. The relay then answers older pages
-  with `update-required`, and the page asks players to refresh. (A page that
-  still sends a typed name gets it too, so nicknames kept the version at 3.)
+* **Breaking changes** bump the version. The relay answers other pages with
+  `update-required` (so does a page that still sends a typed name).
 * **Always deploy the relay first, then Pages.** A new relay accepts older
   messages; an old relay does not understand new ones. `/healthz` shows the
   relay's `v`. (On Render the game and the relay always ship together.)
@@ -441,6 +440,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   until its build ends (minutes; a refresh won't help) a new page reads "New
   version — reload" after a version bump, or "The game server may be
   updating…" (`bad-message`) if the version stayed. Push when nobody plays.
+* **One relay, two versions** (`src/net/gameVersions.ts`): each meets only its
+  own, and hears who must update. Ship it first; add new cards to its lists.
 
 ---
 
@@ -514,8 +515,7 @@ On Fly, `min_machines_running = 1` in `fly.toml` avoids it (about $2/month).
 address keeps its own save. Copy the save code where the progress is and
 load it here ("Two addresses, two saves" above).
 
-**"update-required".** The page and the relay speak different protocol
-versions. Deploy the relay, re-run the Pages workflow, hard-refresh the phones.
+**"update-required".** Deploy the relay, re-run Pages, hard-refresh the phones.
 
 **Stuck on "waiting for friend".**
 * The code expired (10 minutes) or the relay restarted (a deploy). Create a

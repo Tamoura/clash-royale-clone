@@ -118,20 +118,90 @@ function mode(v: unknown): MatchMode {
 }
 
 /**
- * A loadout from a page: a nickname id (a whole number in 0..NICK_COUNT-1),
- * a crest, a tower troop and an ability, and nothing else. Any other field
- * (a typed `name` most of all) refuses the whole message, so no words a
- * child typed can be stored or passed on.
+ * What one game version may bring to a friend game (src/net/gameVersions.ts),
+ * as sets for checking: deck cards, tower troops, King's powers, Sparks rates.
  */
-function loadout(v: unknown): Loadout {
+export interface VersionSets {
+  cards: ReadonlySet<string>;
+  towers: ReadonlySet<string>;
+  abilities: ReadonlySet<string>;
+  sparksRates: readonly number[];
+  /** Head start sizes a room's maker may give (none before version 4). */
+  headStarts: readonly number[];
+  /** The computer's levels a team game may choose (none before version 4). */
+  teamFoes?: readonly number[];
+}
+
+/** A version's plain lists as {@link VersionSets}. */
+export function versionSets(rules: {
+  cards: readonly string[];
+  towers: readonly string[];
+  abilities: readonly string[];
+  sparksRates: readonly number[];
+  headStarts?: readonly number[];
+  teamFoes?: readonly number[];
+}): VersionSets {
+  return {
+    cards: new Set(rules.cards),
+    towers: new Set(rules.towers),
+    abilities: new Set(rules.abilities),
+    sparksRates: [...rules.sparksRates],
+    headStarts: [...(rules.headStarts ?? [])],
+    teamFoes: [...(rules.teamFoes ?? [])],
+  };
+}
+
+/**
+ * A handshake's mode, by its version's Sparks rates (the relay's own check
+ * of {@link mode}). `headStarts`: the head start sizes this handshake may
+ * give the friend (S44); a version without any (version 3) never keeps
+ * one, so its rooms play exactly as before. 0 means none. `teamFoes`: the
+ * computer's levels a team game (S44) of this version may choose; a
+ * version without any (version 3), and a quick match, never keeps one, so
+ * those rooms play exactly as before. A team game plays at the normal rate
+ * with no mirror or crazy cards and no head start (the two friends are on
+ * one side): anything else is a bad message.
+ */
+function modeIn(
+  v: unknown,
+  rates: readonly number[],
+  headStarts: readonly number[] = [],
+  teamFoes: readonly number[] = [],
+): MatchMode {
+  if (!isObj(v)) fail();
+  const elixirRate = num(v.elixirRate, 1, 7);
+  if (!rates.includes(elixirRate)) fail();
+  const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
+  if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  if (headStarts.length > 0 && v.guestHeadStart !== undefined && v.guestHeadStart !== 0) {
+    const h = int(v.guestHeadStart, 1, 2);
+    if (!headStarts.includes(h)) fail();
+    out.guestHeadStart = h as 1 | 2;
+  }
+  if (teamFoes.length > 0 && v.teamFoe !== undefined) {
+    const foe = int(v.teamFoe, 0, 9);
+    if (!teamFoes.includes(foe) || elixirRate !== 1 || out.mirror || out.crazy) fail();
+    // Two friends on one side: a team game never carries a head start.
+    if (out.guestHeadStart !== undefined) fail();
+    out.teamFoe = foe;
+  }
+  // Any client seed is dropped: the relay picks the match seed.
+  return out;
+}
+
+/**
+ * A loadout from a page: a nickname id (a whole number in 0..NICK_COUNT-1),
+ * a crest, a tower troop and an ability its version knows, and nothing
+ * else. Any other field (a typed `name` most of all) refuses the whole
+ * message, so no words a child typed can be stored or passed on.
+ */
+function loadout(v: unknown, rules: VersionSets): Loadout {
   if (!isObj(v)) fail();
   for (const key of Object.keys(v)) if (!LOADOUT_KEYS.has(key)) fail();
   const tower = v.tower;
-  if (typeof tower !== "string" || !(TOWER_TROOP_IDS as string[]).includes(tower)) fail();
+  if (typeof tower !== "string" || !rules.towers.has(tower)) fail();
   const ability = v.ability;
-  if (ability !== null && (typeof ability !== "string" || !(ABILITY_IDS as string[]).includes(ability))) {
-    fail();
-  }
+  if (ability !== null && (typeof ability !== "string" || !rules.abilities.has(ability))) fail();
   return {
     nick: int(v.nick, 0, NICK_COUNT - 1),
     crest: int(v.crest, 0, CREST_COUNT - 1),
@@ -196,8 +266,66 @@ const HANDSHAKES = new Set(["create", "join", "quick"]);
  * `name` and no `nick` comes from a page older than nicknames and "Let them
  * in?" (protocol.ts), and gets `update-required` too. In-match messages
  * carry no `v`; the handshake already vouched for the connection.
+ * `headStarts`: the head start sizes a room's maker may give (S44), none
+ * unless given (the in-memory test relay passes its version's from
+ * gameVersions.ts). It is a parameter, not an import of that table, so the
+ * page, which bundles this file, does not carry the table.
  */
-export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): ClientMsg | ParseError {
+export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>, headStarts: readonly number[] = []): ClientMsg | ParseError {
+  const own: VersionSets = {
+    cards: cardIds,
+    towers: new Set(TOWER_TROOP_IDS),
+    abilities: new Set(ABILITY_IDS),
+    sparksRates: ONLINE_ELIXIR_RATES,
+    headStarts: [...headStarts],
+  };
+  return parseWith(raw, (v) => (v === PROTOCOL_VERSION ? own : undefined), cardIds);
+}
+
+/**
+ * The relay's gate when it welcomes more than one game version (the server
+ * is published before a new version of the game, so it takes both). A
+ * handshake's `v` must be one of `versions`, and its deck, loadout and mode
+ * are checked by that version's own lists: a version 3 page is held to
+ * exactly version 3's rules, whatever later versions add. Any other `v`
+ * (or none) gets `update-required`, as {@link parseClientMsg} answers.
+ * In-match messages carry no `v`: a frame's cards are checked against every
+ * welcomed version's, and the room then keeps each player to their own
+ * deck (rooms.ts relayFrame), which their version's lists already checked.
+ */
+export function parseRelayMsg(raw: string, versions: ReadonlyMap<number, VersionSets>): ClientMsg | ParseError {
+  return parseWith(raw, (v) => versions.get(v), frameCardsOf(versions));
+}
+
+/**
+ * Every welcomed version's cards, per version table (a relay makes its table
+ * once, at its start). Made on first use, so a page that never relays leaves
+ * it out of its bundle.
+ */
+let FRAME_CARDS: WeakMap<ReadonlyMap<number, VersionSets>, ReadonlySet<string>> | null = null;
+
+/**
+ * The cards a frame may name: every welcomed version's, built once per
+ * version table and kept (round 11 review: it was built again for every
+ * message, about 30 a second per player).
+ */
+export function frameCardsOf(versions: ReadonlyMap<number, VersionSets>): ReadonlySet<string> {
+  FRAME_CARDS ??= new WeakMap();
+  let cards = FRAME_CARDS.get(versions);
+  if (!cards) {
+    const all = new Set<string>();
+    for (const rules of versions.values()) for (const id of rules.cards) all.add(id);
+    cards = all;
+    FRAME_CARDS.set(versions, cards);
+  }
+  return cards;
+}
+
+function parseWith(
+  raw: string,
+  rulesFor: (v: number) => VersionSets | undefined,
+  frameCards: ReadonlySet<string>,
+): ClientMsg | ParseError {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return { error: "bad-message" };
   let m: unknown;
   try {
@@ -206,33 +334,44 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): Clien
     return { error: "bad-message" };
   }
   if (!isObj(m) || typeof m.t !== "string") return { error: "bad-message" };
+  let rules: VersionSets | undefined;
   if (m.v !== undefined) {
     if (typeof m.v !== "number") return { error: "bad-message" };
-    if (m.v !== PROTOCOL_VERSION) return { error: "update-required" };
+    rules = rulesFor(m.v);
+    if (!rules) return { error: "update-required" };
   } else if (HANDSHAKES.has(m.t)) {
     return { error: "update-required" };
   }
   if (HANDSHAKES.has(m.t) && isOldLoadout(m.loadout)) return { error: "update-required" };
   const v = m.v as number | undefined;
   try {
+    // A handshake always has its version's rules (checked above).
+    const own = (): VersionSets => rules ?? fail();
     switch (m.t) {
       case "create": {
-        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, cardIds), mode: mode(m.mode) }, v);
-        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout);
+        const r = own();
+        const msg: ClientMsg = withV(
+          { t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates, r.headStarts, r.teamFoes) },
+          v,
+        );
+        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }
       case "join": {
-        const msg: ClientMsg = withV({ t: "join" as const, code: code(m.code), deck: deck(m.deck, cardIds) }, v);
-        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout);
+        const r = own();
+        const msg: ClientMsg = withV({ t: "join" as const, code: code(m.code), deck: deck(m.deck, r.cards) }, v);
+        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }
-      case "quick":
+      case "quick": {
+        const r = own();
         return withV(
-          { t: "quick" as const, deck: deck(m.deck, cardIds), loadout: loadout(m.loadout), mode: mode(m.mode) },
+          { t: "quick" as const, deck: deck(m.deck, r.cards), loadout: loadout(m.loadout, r), mode: modeIn(m.mode, r.sparksRates) },
           v,
         );
+      }
       case "frame":
-        return withV({ t: "frame" as const, frame: frame(m.frame, cardIds) }, v);
+        return withV({ t: "frame" as const, frame: frame(m.frame, frameCards) }, v);
       case "sync":
         return withV({ t: "sync" as const, tick: int(m.tick, 0, MAX_TICK), checksum: int(m.checksum, 0, 0xffffffff) }, v);
       case "ping": {

@@ -284,6 +284,164 @@ describe("relay: Let them in?", () => {
   });
 });
 
+describe("relay: two game versions at once (3 and 4)", () => {
+  const createV = (v: number) => ({ ...create, v });
+  const joinV = (v: number, code: string) => ({ ...joinMsg(code), v });
+
+  async function roomOn(v: number, address: string): Promise<Client & { code: string }> {
+    const host = await client(address);
+    host.send(createV(v));
+    const created = await host.next();
+    if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+    return { ...host, code: created.code };
+  }
+
+  async function joinOn(v: number, address: string, code: string): Promise<{ guest: Client; first: ServerMsg }> {
+    const guest = await client(address);
+    guest.send(joinV(v, code));
+    return { guest, first: await guest.next() };
+  }
+
+  it("says which versions it welcomes", async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/healthz`);
+    expect(await res.json()).toMatchObject({ ok: true, versions: [3, 4] });
+  });
+
+  for (const v of [3, 4]) {
+    it(`version ${v} meets version ${v}: Let them in?, then the start for both`, async () => {
+      const room = await roomOn(v, `198.51.100.${v}0`);
+      const { guest, first } = await joinOn(v, `198.51.100.${v}1`, room.code);
+      expect(first).toEqual({ t: "knock-wait" });
+      await answer(room, true);
+      expect(await room.next()).toMatchObject({ t: "start", role: "host" });
+      expect(await guest.next()).toMatchObject({ t: "start", role: "guest" });
+    });
+  }
+
+  it("a version 4 room and a version 3 friend: the friend is told to update, the room keeps its code", async () => {
+    const room = await roomOn(4, "198.51.100.50");
+    expect((await joinOn(3, "198.51.100.51", room.code)).first).toEqual({ t: "error", reason: "update-required" });
+    expect(await room.next()).toEqual({ t: "knock-older" });
+    // Updated, the friend types the same code again.
+    const { guest, first } = await joinOn(4, "198.51.100.52", room.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    expect(await guest.next()).toMatchObject({ t: "start", role: "guest" });
+  });
+
+  it("a version 3 room and a version 4 friend: the friend hears their friend needs to update, the maker is told to update", async () => {
+    const room = await roomOn(3, "198.51.100.60");
+    expect((await joinOn(4, "198.51.100.61", room.code)).first).toEqual({ t: "error", reason: "friend-update" });
+    expect(await room.next()).toEqual({ t: "error", reason: "update-required" });
+    expect((await joinOn(3, "198.51.100.62", room.code)).first).toEqual({ t: "error", reason: "no-such-room" });
+  });
+
+  it("a friend on the other version is never counted as a wrong code: nine typos, then version misses, and the right code still knocks", async () => {
+    // Round 11 review: only a code with no room behind it counts towards the
+    // ten wrong codes; a friend on the other version typed a real code.
+    for (let i = 0; i < 9; i++) {
+      expect(await tryJoin(`2001:db8:e:1::${i + 1}`, "ZZZ999")).toEqual({ t: "error", reason: "no-such-room" });
+    }
+    // An older friend at a newer room, three times (the room keeps its code)...
+    const newer = await roomOn(4, "198.51.100.80");
+    for (let i = 0; i < 3; i++) {
+      expect((await joinOn(3, `2001:db8:e:1::a${i}`, newer.code)).first).toEqual({ t: "error", reason: "update-required" });
+      expect(await newer.next()).toEqual({ t: "knock-older" });
+    }
+    // ...and a newer friend at two older rooms (each closes and asks its maker to update).
+    for (let i = 0; i < 2; i++) {
+      const older = await roomOn(3, `198.51.100.8${i + 1}`);
+      expect((await joinOn(4, `2001:db8:e:1::b${i}`, older.code)).first).toEqual({ t: "error", reason: "friend-update" });
+      expect(await older.next()).toEqual({ t: "error", reason: "update-required" });
+    }
+    // The same home, the right version: it reaches the door, never "rate-limited".
+    const { first } = await joinOn(4, "2001:db8:e:1::c0", newer.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    expect((await newer.next()).t).toBe("knock");
+  });
+
+  it("a version 4 room passes its maker's head start for the friend to both; a version 3 room never carries one", async () => {
+    for (const [v, want] of [[4, 1], [3, undefined]] as const) {
+      const host = await client(`198.51.100.8${v}`);
+      host.send({ ...createV(v), mode: { ...create.mode, guestHeadStart: 1 } });
+      const created = await host.next();
+      if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+      const { guest } = await joinOn(v, `198.51.100.9${v}`, created.code);
+      await answer(host, true);
+      const a = await host.next();
+      const b = await guest.next();
+      for (const start of [a, b]) {
+        expect(start.t).toBe("start");
+        expect((start as { mode: { guestHeadStart?: number } }).mode.guestHeadStart).toBe(want);
+      }
+    }
+  });
+
+  it("any other version is told to update", async () => {
+    const c = await client("198.51.100.70");
+    c.send(createV(5));
+    expect(await c.next()).toEqual({ t: "error", reason: "update-required" });
+    c.send(createV(2));
+    expect(await c.next()).toEqual({ t: "error", reason: "update-required" });
+  });
+});
+
+describe("relay: Team up, two friends against the computer (version 4 only)", () => {
+  const TEAM = { elixirRate: 1, mirror: false, teamFoe: 2 };
+
+  async function teamRoom(v: number, mode: object, address: string): Promise<Client & { code: string }> {
+    const host = await client(address);
+    host.send({ t: "create", v, deck: HOST_DECK, mode, loadout: HOST });
+    const created = await host.next();
+    if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+    return { ...host, code: created.code };
+  }
+
+  it("a version 4 team room: both friends' start names the computer's level, and the friend's moves reach the maker", async () => {
+    const room = await teamRoom(4, TEAM, "198.51.100.80");
+    const guest = await client("198.51.100.81");
+    guest.send({ t: "join", v: 4, code: room.code, deck: GUEST_DECK, loadout: GUEST });
+    expect(await guest.next()).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    const hostStart = await room.next();
+    const guestStart = await guest.next();
+    expect(hostStart).toMatchObject({ t: "start", role: "host", mode: { elixirRate: 1, mirror: false, teamFoe: 2 } });
+    expect(guestStart).toMatchObject({ t: "start", role: "guest", mode: { teamFoe: 2 } });
+    // The friend's frame reaches the maker as the friend's (the relay names the sender's seat).
+    guest.send({ t: "frame", frame: { tick: 0, side: "player", commands: [{ side: "player", cardId: GUEST_DECK[0], x: 4, y: 26 }] } });
+    expect(await room.next()).toEqual({
+      t: "frame",
+      frame: { tick: 0, side: "enemy", commands: [{ side: "enemy", cardId: GUEST_DECK[0], x: 4, y: 26 }] },
+    });
+  });
+
+  it("a version 3 game never becomes a team game: its room plays as before", async () => {
+    const room = await teamRoom(3, TEAM, "198.51.100.82");
+    const guest = await client("198.51.100.83");
+    guest.send({ t: "join", v: 3, code: room.code, deck: GUEST_DECK, loadout: GUEST });
+    expect(await guest.next()).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    const start = await room.next();
+    expect(start).toMatchObject({ t: "start", mode: { elixirRate: 1, mirror: false } });
+    expect((start as Extract<ServerMsg, { t: "start" }>).mode).not.toHaveProperty("teamFoe");
+  });
+
+  it("a team game only at the normal Sparks rate, with a level the version knows", async () => {
+    for (const [i, mode] of [
+      { elixirRate: 3, mirror: false, teamFoe: 1 },
+      { elixirRate: 1, mirror: true, teamFoe: 1 },
+      { elixirRate: 1, mirror: false, crazy: true, teamFoe: 1 },
+      { elixirRate: 1, mirror: false, teamFoe: 7 },
+      { elixirRate: 1, mirror: false, teamFoe: "1" },
+    ].entries()) {
+      const c = await client(`198.51.100.9${i}`);
+      c.send({ t: "create", v: 4, deck: HOST_DECK, mode, loadout: HOST });
+      expect(await c.next(), JSON.stringify(mode)).toEqual({ t: "error", reason: "bad-message" });
+      c.close();
+    }
+  });
+});
+
 // Last, after every test above has talked to the relay.
 describe("relay: logs", () => {
   it("never write down a name, a nickname or a loadout, even at debug level", () => {
