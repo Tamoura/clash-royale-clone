@@ -167,6 +167,12 @@ This branch is the Trail track's base. To give a trail battle an extra goal:
 
 ### Needs the rules release (S44)
 
+Done in round 11 (notes/features/content-retune.md): Break Through has a
+Bone Camp standing, Just Three Cards has shooters holding their spot by
+the tower, and two new puzzles use the rest (The Final Spell: a side tower
+that starts nearly down; The Fort: a Cannon standing and a Knight
+holding the bridge). What follows is how it read before.
+
 1. Enemy buildings standing at the start (an enemy Bone Camp or Cannon
    guarding a tower) for a real "break through a defence": a solo-puzzle
    setup step in `src/game/challenges.ts` that places buildings at t=0
