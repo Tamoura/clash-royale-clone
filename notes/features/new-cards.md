@@ -2,7 +2,8 @@
 
 Track `r11/new-cards`, from `r11/rules-core` (b9ae4b0). Part of the one
 battle-rules update (sim version 4, friend-game version 4, set once by the
-rules core). Status: in progress (this file is kept current in each commit).
+rules core). Status: done on this branch; see "Hand-off" at the end for what the
+integrator must re-run.
 
 ## What children will notice
 
@@ -79,18 +80,22 @@ to `CODE_CARDS` (old codes keep their cards).
     back, a big wrench (an open jaw: two straight prongs, never a ring or a
     cross).
   - Classic Kite Flyer: mint sun hat, two bunches, green dungarees, her delta
-    kite high over her shoulder on its string (three panels, no spars).
+    kite flying beside her head on its string (three panels, no spars), so
+    it shows inside her card picture too.
   - Golden astronomer: cream turban on a team middle roll, white beard,
     indigo robe, brass astrolabe (a disc, its rim, one slanted pointer, a
     hanging ring).
   - Golden engineer: full olive head cover with her side's band, sea-green
     robe, leather apron, brass key at her hip, brass mallet.
   - Golden falconer: sand turban on a team middle roll, dark beard, sand
-    robe, leather glove on his left fist with his falcon standing on it.
+    robe, a leather glove on his left fist and his falcon perched on his left
+    shoulder (body, folded wings, fanned tail, cream breast, small gold beak).
+    On the fist the bird hung out of sight in his pose, so it moved up.
 - Backup figures (`src/render3d/characters3d.ts`, shown before the cast is
   in): the same six people, plus the beetle in both editions (Classic enamel
   green with brass trim, Golden all brass with a turquoise collar; its side
-  is one stripe down the shell; its key turns as it walks).
+  is one stripe down the shell; its key turns as it walks; it nips with a
+  pair of small pincers under its face).
 - Shots (`src/render3d/projectiles.ts`, `scene/fx/effects.ts`): the beam is a
   flat glowing streak (lamp white in Classic, sun gold in the Golden Age);
   the Kite Flyer's shot is her little delta kite swooping in (new form
@@ -141,7 +146,96 @@ First stats against tuned stats (random decks; about 1,750 games per card per
 
 The Toymaker then took a beetle every 4 s. Final numbers: see "Final lab" below.
 
-(The Giant pass and the final lab table are filled in below as they finish.)
+### Final lab (the stats as shipped)
+
+`npm run lab` style random decks, offsets 10 and 11, 6,000 matches (about
+1,780 games per card):
+
+| Card | Win rate | Place of 44 |
+|---|---:|---:|
+| Lamp Keeper | 55.0% | 11 |
+| Toymaker | 50.6% | 22 |
+| Kite Flyer | 46.3% | 30 |
+
+All three sit inside the 42-58% band the roster is tuned to (top: Little
+Steel Guard 63.8%, as before this round; bottom: the Giant 36.5%). Pooled
+over every run with the tuned stats, the Lamp Keeper is about 53%.
+
+### `npm run balance` (each card swapped into the starter deck's Giant slot)
+
+`npm run balance -- 32` (64 games each, against the unchanged starter deck):
+Lamp Keeper 62.5%, Toymaker 84.4%, Kite Flyer 68.8%. Their neighbours: Wizard
+68.8%, Ice Wizard 67.2%, Valkyrie 87.5%, Witch 92.2%, Bone Camp 87.5%. No new
+card stands out. The same run is also the Giant's first number below: almost
+every troop does better than the Giant in that slot (mirror 50.0%).
+
+## The Giant pass (فيل الحرب in the Golden Age)
+
+Before: 3600 HP, 240 damage every 1.5 s, slow, 5 Sparks.
+
+How it was measured:
+- the random-deck lab above: the Giant is last of 44 (36.5%; it was 39.3%
+  pooled in round 9's 12,000 matches);
+- `npm run balance`: nearly every other troop beats the Giant as the starter
+  deck's win card (Skeletons 89%, Valkyrie 87.5%); only the Boar Rider
+  45.3%, the Princess 42.2% and the Stone Golem 45.3% do worse;
+- a forced lab: random decks that hold the Giant against random decks
+  without it, 1,200 games per run, three seed sets (one run is about +/-1.4);
+- the bot ladder for children: the near-random beginner (the novice
+  stand-in) with the starter deck against each computer level, 200 games.
+
+| Giant | Seeds 0 | Seeds 1 | Seeds 2 | Beginner wins vs Practice / Friendly / Steady / Fair / Hard |
+|---|---:|---:|---:|---|
+| as now (3600 HP, 240, 1.5 s) | 37.0% | 39.3% | 39.2% | 96% / 64.5% / 35.5% / 15% / 0% |
+| 3800 HP | 37.6% | 39.0% | | |
+| 4000 HP | 39.2% | 39.9% | 40.6% | 96.5% / 65.5% / 29.5% / 15% / 0% |
+| 280 damage | 38.2% | | | 96.5% / 63.5% / 34.5% / 16% / 0% |
+| 300 damage | | 40.1% | 38.9% | 96% / 61.5% / 35% / 15.5% / 0% |
+| a hit every 1.3 s | 38.0% | 39.9% | 39.2% | 96.5% / 65% / 34.5% / 16.5% / 0% |
+| a hit every 1.2 s | | 40.3% | 39.2% | 96% / 63.5% / 35% / 14.5% / 0% |
+| 3800 HP and 1.35 s | | 38.5% | 38.1% | 96% / 64.5% / 32% / 18% / 0% |
+| 3900 HP and 260 damage | 39.5% | | | 96.5% / 64% / 28.5% / 17.5% / 0% |
+| walks at medium speed | | 40.6% | 41.8% | 94.5% / 53% / 29.5% / 14.5% / 0% |
+
+What the numbers show:
+- No stat change in a sensible range lifts the Giant by more than one run's
+  noise (+0.5 to +1.5 points; only medium speed reaches +2.5).
+- The changes that lift it most make the computer's own Giant harder for a
+  beginner: 4000 HP takes the beginner's wins against Steady from 35.5% to
+  29.5%; medium speed takes them against Friendly from 64.5% to 53%.
+- So the Giant stays as it is: 3600 HP, 240 damage every 1.5 s, slow.
+  After: unchanged (the same numbers as "as now").
+- What would help is how the computer plays a slow tank (it sends the
+  Giant alone more often than with support), not the Giant's numbers. That is
+  a bot change for a later round, measured the same way; it would change
+  every recorded battle, so it does not belong in this release.
+
+## Four Banners with the new cards
+
+The new cards join the collections children own early (the Lamp Keeper at
+the second arena, the Kite Flyer at the third), so the Four Banners checks
+met new decks. Four checks went out of their bands; the fix was one card in
+four computer decks (`src/content/bannerFoes.ts`), never a level:
+
+| Bot | Change | Was out of band | Before | After |
+|---|---|---|---|---|
+| Wall Bot (Two Banners) | Lamp Keeper for Skeletons | beginner, 16 cards | 20/20 (a walkover) | 17/20 |
+| Sky Bot (Two Banners) | Skeletons for the Boar Rider (its flyers lead) | Friendly child after a loss, random 16 #3 | 28% | 63% |
+| Swift Bot (Four Banners) | Kite Flyer for the Archers | beginner, 32 cards | 19/20 (a walkover) | 17/20 |
+| Giant Bot (Four Banners) | Lamp Keeper for the Musketeer | Steady child, random 32 #1 | 25% | 40% |
+
+Every other number stays in its band (all of `bannerFoes.test.ts`,
+`bannerBalance2.test.ts` and `bannerBalance4.test.ts` pass). Sky Bot is now
+gentler for a Steady child (40-70% became 70-80% on first tries), still
+the harder of the two Two Banners bots for the beginner in total.
+
+## Recordings
+
+`npm run tapes` and `npm run clips` were re-run after every rules change:
+the four version 4 tapes and `src/content/clipData.ts` came out identical
+(none of them plays a new card, and no older card changed), and the golden
+battle numbers in `src/game/golden.test.ts` are unchanged (simVersion 4).
+`SIM_VERSION` and `PROTOCOL_VERSION` stay 4.
 
 ## For the family's Arabic reader
 
@@ -181,9 +275,55 @@ could be said.
 - The Kite Flyer's air bonus is 3x (easy to say on the card); her ground hit
   is light.
 - The round 11 trials come before card wave 3's in "Try the new cards".
+- The Giant keeps its stats (see "The Giant pass"): a buff the numbers can
+  see makes the computer's Giant harder for beginners. If the family would
+  rather older children's Giant be a little stronger, 4000 HP is the
+  smallest change that shows (+1.4 points), at about 6 points of the
+  beginner's wins against Steady.
+- Four Banners: one card in four computer decks, never a computer level, so
+  each bot keeps its theme and its place in the run.
 
-## Still open
+## How it was checked
 
-- The Giant pass, the final lab table, the re-recorded tapes, clips and golden
-  numbers, the Four Banners and trail checks, the browser checks and the owner
-  pictures (in progress).
+- Tests: `src/game/newCards.test.ts` (rules, server list, deck codes, bot
+  answer, a whole deterministic battle), `src/audio/newCardsSound.test.ts`,
+  the challenge, card info, blurb, names, What's new, arenas, Four Banners,
+  cast, rig, ornament and Golden head-cover tests; then the full suite.
+- Pictures I looked at myself (`?gallery=` on the dev server, front and back,
+  modelled and backup figures, both editions), which led to the fixes in
+  "Looks": hand props shown in the idle pose, no painted hair bun on the
+  mage figures, the Toymaker's cap seated on his head (a thin floating arc
+  could read as a crescent), the astrolabe held upright, the wind-up keys
+  with flat oval grips (a ring on a stem could read as a sign), the kite
+  beside her head, the falcon on his shoulder, the beetle's two pincers.
+- Browser checks on a hook build served by the friend-game server, both
+  editions, at 320x640 with the biggest text, 1024x768 and 1440x900 (and
+  the phone size for the owner pictures): What's new, the card list, each
+  new card's info, a hand of the new cards, and a battle with all three
+  (and a beetle) against knights and a flyer. No page errors, no text under
+  12 px, no sideways scroll at any size.
+
+## Pictures for the family (twice the pixels)
+
+In the scratch folder `owner-new-cards/`, for each edition (`classic-*`,
+`golden-*`): 1 the battle deck with the three cards, 2 each card's info,
+3 the three on the far side walking in (the beetle beside the Toymaker),
+4 a fight at the river, 5 the whole battle screen, 6 each figure on its
+stand.
+
+## Hand-off (for whoever joins the round 11 branches)
+
+- `src/content/bannerFoes.ts`: the twists track gives every computer a
+  `leadWith` list on the same lines this track changed (one card each in
+  four decks). Keep both: their `leadWith` cards are all still in the
+  decks. Then re-run `bannerFoes.test.ts`, `bannerBalance2.test.ts` and
+  `bannerBalance4.test.ts`, because the two changes together move those
+  numbers (bots that lead with their theme play differently).
+- `src/game/bot.ts`: this track adds one rule (an air hunter answers a
+  flyer first, the same single random draw, in `tryDefend`); the twists
+  track adds the lane shield (`tryShield`). They touch different functions.
+- `src/ui/whatsNew.ts`: both tracks add lines to the round 11 entry.
+- `src/net/gameVersions.ts`: the server list came from `r11/relay-first`
+  (merged, not copied); keep `newCards.test.ts`'s exact check.
+- After joining: `npm run tapes`, `npm run clips` and the golden numbers
+  again (they did not change on this branch).
