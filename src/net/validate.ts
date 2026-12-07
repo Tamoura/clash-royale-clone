@@ -309,9 +309,26 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>, headSt
  * deck (rooms.ts relayFrame), which their version's lists already checked.
  */
 export function parseRelayMsg(raw: string, versions: ReadonlyMap<number, VersionSets>): ClientMsg | ParseError {
-  const anyCard = new Set<string>();
-  for (const rules of versions.values()) for (const id of rules.cards) anyCard.add(id);
-  return parseWith(raw, (v) => versions.get(v), anyCard);
+  return parseWith(raw, (v) => versions.get(v), frameCardsOf(versions));
+}
+
+/** Every welcomed version's cards, per version table (a relay makes its table once, at its start). */
+const FRAME_CARDS = new WeakMap<ReadonlyMap<number, VersionSets>, ReadonlySet<string>>();
+
+/**
+ * The cards a frame may name: every welcomed version's, built once per
+ * version table and kept (round 11 review: it was built again for every
+ * message, about 30 a second per player).
+ */
+export function frameCardsOf(versions: ReadonlyMap<number, VersionSets>): ReadonlySet<string> {
+  let cards = FRAME_CARDS.get(versions);
+  if (!cards) {
+    const all = new Set<string>();
+    for (const rules of versions.values()) for (const id of rules.cards) all.add(id);
+    cards = all;
+    FRAME_CARDS.set(versions, cards);
+  }
+  return cards;
 }
 
 function parseWith(

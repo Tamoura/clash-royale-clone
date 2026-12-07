@@ -336,6 +336,30 @@ describe("relay: two game versions at once (3 and 4)", () => {
     expect((await joinOn(3, "198.51.100.62", room.code)).first).toEqual({ t: "error", reason: "no-such-room" });
   });
 
+  it("a friend on the other version is never counted as a wrong code: nine typos, then version misses, and the right code still knocks", async () => {
+    // Round 11 review: only a code with no room behind it counts towards the
+    // ten wrong codes; a friend on the other version typed a real code.
+    for (let i = 0; i < 9; i++) {
+      expect(await tryJoin(`2001:db8:e:1::${i + 1}`, "ZZZ999")).toEqual({ t: "error", reason: "no-such-room" });
+    }
+    // An older friend at a newer room, three times (the room keeps its code)...
+    const newer = await roomOn(4, "198.51.100.80");
+    for (let i = 0; i < 3; i++) {
+      expect((await joinOn(3, `2001:db8:e:1::a${i}`, newer.code)).first).toEqual({ t: "error", reason: "update-required" });
+      expect(await newer.next()).toEqual({ t: "knock-older" });
+    }
+    // ...and a newer friend at two older rooms (each closes and asks its maker to update).
+    for (let i = 0; i < 2; i++) {
+      const older = await roomOn(3, `198.51.100.8${i + 1}`);
+      expect((await joinOn(4, `2001:db8:e:1::b${i}`, older.code)).first).toEqual({ t: "error", reason: "friend-update" });
+      expect(await older.next()).toEqual({ t: "error", reason: "update-required" });
+    }
+    // The same home, the right version: it reaches the door, never "rate-limited".
+    const { first } = await joinOn(4, "2001:db8:e:1::c0", newer.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    expect((await newer.next()).t).toBe("knock");
+  });
+
   it("a version 4 room passes its maker's head start for the friend to both; a version 3 room never carries one", async () => {
     for (const [v, want] of [[4, 1], [3, undefined]] as const) {
       const host = await client(`198.51.100.8${v}`);

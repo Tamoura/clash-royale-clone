@@ -180,11 +180,8 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
   if (e.targetsBuildingsOnly) {
     return nearest(e, enemies.filter(isBuilding));
   }
-  // An air hunter looks up first: a flyer in its sight before anything else.
-  if (huntsAir(e)) {
-    const flyer = flyerInSight(state, e);
-    if (flyer) return flyer;
-  }
+  // (An air hunter has already looked up first, in retarget, the only way
+  // here: round 11 review, the same look here was never the one that chose.)
   // Head for the genuinely nearest enemy: any troop within sight plus
   // every building/tower (which troops always march toward).
   const candidates = enemies.filter(
@@ -197,7 +194,9 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
 
 function retarget(state: BattleState, e: Entity): Entity | null {
   const current = findById(state, e.targetId);
-  // An air hunter leaves a ground foe for a flyer that comes into sight.
+  // An air hunter looks up first: a flyer in her sight before anything
+  // else, and she leaves a ground foe (or a tower) for a flyer that comes
+  // into sight. Every new target goes through here first.
   if (huntsAir(e) && !e.holdAt && !(current && current.flying)) {
     const flyer = flyerInSight(state, e);
     if (flyer) return flyer;
