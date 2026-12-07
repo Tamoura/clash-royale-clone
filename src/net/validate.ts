@@ -13,6 +13,7 @@ import {
   type Visitor,
 } from "./protocol";
 import type { StartPayload } from "./roomClient";
+import { GAME_VERSIONS } from "./gameVersions";
 
 /**
  * Untrusted-input gate for the relay. Everything a socket sends passes through
@@ -126,6 +127,8 @@ export interface VersionSets {
   towers: ReadonlySet<string>;
   abilities: ReadonlySet<string>;
   sparksRates: readonly number[];
+  /** Head start sizes a room's maker may give (none before version 4). */
+  headStarts: readonly number[];
 }
 
 /** A version's plain lists as {@link VersionSets}. */
@@ -134,22 +137,34 @@ export function versionSets(rules: {
   towers: readonly string[];
   abilities: readonly string[];
   sparksRates: readonly number[];
+  headStarts?: readonly number[];
 }): VersionSets {
   return {
     cards: new Set(rules.cards),
     towers: new Set(rules.towers),
     abilities: new Set(rules.abilities),
     sparksRates: [...rules.sparksRates],
+    headStarts: [...(rules.headStarts ?? [])],
   };
 }
 
-/** A handshake's mode, by its version's Sparks rates (the relay's own check of {@link mode}). */
-function modeIn(v: unknown, rates: readonly number[]): MatchMode {
+/**
+ * A handshake's mode, by its version's Sparks rates (the relay's own check
+ * of {@link mode}). `headStarts`: the head start sizes this handshake may
+ * give the friend (S44); a version without any (version 3) never keeps
+ * one, so its rooms play exactly as before. 0 means none.
+ */
+function modeIn(v: unknown, rates: readonly number[], headStarts: readonly number[] = []): MatchMode {
   if (!isObj(v)) fail();
   const elixirRate = num(v.elixirRate, 1, 7);
   if (!rates.includes(elixirRate)) fail();
   const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
   if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  if (headStarts.length > 0 && v.guestHeadStart !== undefined && v.guestHeadStart !== 0) {
+    const h = int(v.guestHeadStart, 1, 2);
+    if (!headStarts.includes(h)) fail();
+    out.guestHeadStart = h as 1 | 2;
+  }
   // Any client seed is dropped: the relay picks the match seed.
   return out;
 }
@@ -238,6 +253,7 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): Clien
     towers: new Set(TOWER_TROOP_IDS),
     abilities: new Set(ABILITY_IDS),
     sparksRates: ONLINE_ELIXIR_RATES,
+    headStarts: GAME_VERSIONS.get(PROTOCOL_VERSION)?.headStarts ?? [],
   };
   return parseWith(raw, (v) => (v === PROTOCOL_VERSION ? own : undefined), cardIds);
 }
@@ -288,7 +304,7 @@ function parseWith(
     switch (m.t) {
       case "create": {
         const r = own();
-        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates) }, v);
+        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates, r.headStarts) }, v);
         if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }
