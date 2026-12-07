@@ -100,13 +100,54 @@ Then on `r11/integrate`, each with `git merge --no-ff`:
   progress, carried by save codes. Test: `src/meta/roundElevenKeys.test.ts`.
 - **Recordings**: `npm run tapes` and `npm run clips` on the joined code
   change nothing; the golden battle passes unchanged.
+- **What's new, one sheet** for round 11, in both languages: "Playing a
+  friend? You both need the newest version.", the three new cards, Team
+  up, then five small tiles (lane shield, Big Finish, a head start for a
+  friend, theme bots, forts). Everything about friend games (the newest
+  version, Team up, "Give a friend a head start") shows only while a
+  grown-up has friend games on, as round 8 decided for every Play a friend
+  news: the head start tile was shown always, but its words name a friend
+  game, so it now follows that rule (`online: true`; Family turns' own
+  head start is on its screen). It fits one screen at 390x844 at every
+  text size and on a 1024x768 tablet; at 320x640 with the biggest text it
+  scrolls and its Got it stays pinned in view, as round 9's sheet does.
+  Test: `src/ui/whatsNew.test.ts` (the whole round 11 sheet, both
+  editions, friend games on and off).
+- **Read-aloud**: every new line sits where round 10 put speakers or has
+  its own: the start card (lane shield, Big Finish, a head start) through
+  the HUD's start card speaker; puzzle and trail rows and goals; card info
+  and the new cards' unlock moments; the team guide and the level line;
+  What's new's one speaker reads every row and tile. Read-aloud still never
+  speaks during a friend game's battle (Team up included).
+- **Lazy screens**: no new screen. The team guide is part of Play a
+  friend's lazily loaded piece; the twists' HUD and words are in the start
+  (they are battle pieces). The precache list test passes on a real build.
+- **The server**: `src/net/gameVersions.ts`, `rooms.ts` and
+  `server/relay.ts` here are byte for byte `r11/relay-first`'s. The two
+  relay bundles differ in two places only: the version number the status
+  page reports, and the new cards' rules, which the bundle carries along
+  with the page's card table but never uses (the relay checks decks by
+  each version's own lists).
+
+## Choices made while joining (easy to change)
+
+- Two Banners' Wall Bot leads with its Cannon only (the content track's
+  measure), so Four Banners stays fair with the new cards and theme bots.
+- What's new: "Give a friend a head start" only while friend games are on.
+- A team game never shows a head start: the computer's double Sparks is
+  explained by the team guide ("It gets double Sparks, because you are
+  two."), never as "Your friend has more Sparks".
 
 ## For the family's Arabic reader
 
 Every track's list is in its own notes (rules-core 6 lines, new-cards 9,
-twists 19, team-play 39, content 15). Nothing new was written while
-joining them.
+twists 19, team-play 39, content 15). No new Arabic was written while
+joining them. One thing to look at on the joined sheet: on a phone, What's
+new's Team up line «اهزما الكمبيوتر معًا، في «العب مع صديق».» breaks the
+quoted name «العب مع صديق» across two lines (team-play noted it too).
 
 ## Still open
 
 - Nothing was tried on a family tablet or with a child.
+- `r11/relay-first` must be published (the friend-game server) before the
+  game itself, as the deploy guide says.
