@@ -53,6 +53,9 @@ export const TWIST_WORDS: Readonly<Record<Twist, Pair>> = {
   mirror: ["The same cards", "البطاقات نفسها"],
   ability: ["Their King's power", "قوة ملكهم"],
   gate: ["A Gatekeeper", "حارس البوابة"],
+  // Round 11: their fort is standing when the battle starts; they start with fewer Sparks.
+  fort: ["A fort to break", "حصن للاقتحام"],
+  less: ["They start with fewer Sparks", "يبدؤون بشرارات أقل"],
 };
 
 export const PLAY: Pair = ["Play", "العب"];

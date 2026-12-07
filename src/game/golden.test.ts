@@ -77,9 +77,13 @@ function playGolden() {
 }
 
 const FIXTURE = {
-  // Sim v3 (src/game/version.ts). A re-capture must bump SIM_VERSION, and
-  // with it PROTOCOL_VERSION and the replay tape version.
-  simVersion: 3,
+  // Sim v4 (src/game/version.ts), round 11's one rules update (S44). The
+  // update's setup options change nothing in an ordinary battle, so these
+  // numbers are v3's, re-captured under v4. Round 11's other battle changes
+  // re-capture them again under the same v4: every change of the update
+  // ships at once, so SIM_VERSION moves once for all of them. A later
+  // update must bump SIM_VERSION, and with it PROTOCOL_VERSION.
+  simVersion: 4,
   checksums: [
     2620067684, 1787666345, 3815984180, 805091827, 239512399, 3720312089, 1563065559, 1540624968,
     1224906761, 3407687827, 1319925697, 3789842323, 250994524, 404345784, 1649678491, 1649678491,
@@ -99,9 +103,9 @@ describe("golden match", () => {
 
   it("was recorded by the current sim version (re-capture means a version bump)", () => {
     expect(FIXTURE.simVersion).toBe(SIM_VERSION);
-    expect(SIM_VERSION).toBe(3);
-    // A sim bump is a protocol bump: v2 pages must never meet v3 pages online.
-    expect(PROTOCOL_VERSION).toBe(3);
+    expect(SIM_VERSION).toBe(4);
+    // A sim bump is a protocol bump: v3 pages must never meet v4 pages online.
+    expect(PROTOCOL_VERSION).toBe(4);
   });
 
   it("is reproducible run to run", () => {

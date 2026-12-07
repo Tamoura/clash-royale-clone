@@ -1,6 +1,7 @@
 import type { CardId } from "../game/cards";
 import type { TowerTroopId } from "../game/towers";
 import type { EntityKind } from "../game/battle";
+import { ARABIC } from "./theme";
 
 /**
  * Visual recipe for one ranged attack's projectile (art bible 8: modelled
@@ -12,9 +13,11 @@ import type { EntityKind } from "../game/battle";
  * - tracer: a musket ball with a hot streak behind it;
  * - bolt: an electric core that crackles along its path;
  * - shard: a pale ice crystal shedding frost;
- * - orb: a plain ball (cannonballs, magic orbs).
+ * - orb: a plain ball (cannonballs, magic orbs);
+ * - kite: the Kite Flyer's little delta kite swooping in (round 11);
+ * - falcon: the falconer's falcon, wings spread, diving (round 11).
  */
-export type ProjectileForm = "arrow" | "orb" | "fireball" | "tracer" | "bolt" | "shard";
+export type ProjectileForm = "arrow" | "orb" | "fireball" | "tracer" | "bolt" | "shard" | "kite" | "falcon";
 
 export interface ProjectileStyle {
   form: ProjectileForm;
@@ -99,6 +102,15 @@ export function projectileStyle(
     case "princess":
       // A long, high flaming arrow lobbed across the arena.
       return { ...ORB_DEFAULTS, form: "arrow", color: 0x6b3a1e, fletch: 0xffb347, impactColor: 0xffd54f, trail: "embers", glow: true, arc: 1.1, duration: 0.34 };
+    case "lamp-keeper":
+      // A beam of light down the line: the lamp's warm white (Classic), the
+      // astrolabe's sun-gold flash (the Golden Age). Flat and straight.
+      return { ...ORB_DEFAULTS, form: "tracer", color: ARABIC ? 0xffd27a : 0xffe9a8, impactColor: 0xfff3c4, trail: "streak", size: 0.12, glow: true, arc: 0.05, duration: 0.3 };
+    case "kite-flyer":
+      // Her kite swoops in (Classic); his falcon dives (the Golden Age).
+      return ARABIC
+        ? { ...ORB_DEFAULTS, form: "falcon", color: 0x86694f, impactColor: 0xf2ead8, trail: "none", size: 0.3, arc: 0.7, duration: 0.3 }
+        : { ...ORB_DEFAULTS, form: "kite", color: 0xb06ad8, impactColor: 0xf2d24a, trail: "streak", size: 0.3, arc: 0.6, duration: 0.3 };
     case "royal-giant":
       // Heavy dark cannonball with a puff of smoke behind.
       return { ...ORB_DEFAULTS, color: 0x20262b, size: 0.3, arc: 0.5, duration: 0.2, trail: "smoke" };

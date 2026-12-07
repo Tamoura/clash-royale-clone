@@ -2,10 +2,12 @@
  * Running an Adventure Trail battle (S38), the same way in the game
  * (main.ts) and in the tests' player: the battle is set up only with what
  * the game already sets up for its special battles (the decks, the Sparks
- * rate, each side's tower troop and King's ability, a weaker enemy King
- * through the challenges' own setup step), the enemy waves come at their
- * times, and a puzzle battle runs through the attack puzzles' own run
- * (match/puzzleRun.ts) with its goal checker.
+ * rate, each side's tower troop and King's ability, and its start through
+ * the challenges' own setup step: a weaker enemy King, and since round 11
+ * a fort standing, troops holding their spot or fewer Sparks for them,
+ * src/game/setup.ts), the enemy waves come at their times, and a puzzle
+ * battle runs through the attack puzzles' own run (match/puzzleRun.ts)
+ * with its goal checker.
  *
  * Nothing here changes a battle rule: the sim's own step, deploy, wave and
  * bot code run unchanged. Extra goals (banner marks) are read from the
@@ -16,6 +18,7 @@ import { createBattle, type BattleState } from "../game/battle";
 import type { BotProfile } from "../game/bot";
 import type { CardId } from "../game/cards";
 import { applyWaves, type Challenge } from "../game/challenges";
+import { isEmptySetup, type BattleSetup } from "../game/setup";
 import type { TowerTroopId } from "../game/towers";
 import { prepareTutorialBattle } from "../game/tutorial";
 import type { Puzzle } from "../content/puzzles";
@@ -100,8 +103,27 @@ export interface TrailSetup {
   towers: { player: TowerTroopId; enemy: TowerTroopId };
   abilities: { player: AbilityId | null; enemy: AbilityId | null };
   enemyKingHp: number | null;
+  /**
+   * How the battle starts for this version (src/game/setup.ts): the
+   * battle's setup (or its harder version's), with the weaker King in it.
+   * null: the ordinary start. A tape keeps it, so Watch again rebuilds it.
+   */
+  start: BattleSetup | null;
   /** A puzzle's goal rules for this version. */
   rules: GoalRules | undefined;
+}
+
+/**
+ * A battle's start for a version: its own setup (the harder version's
+ * instead, when it names one), with the enemy King's health folded in.
+ * null when it starts as an ordinary battle.
+ */
+export function trailStart(b: TrailBattle, variant: TrailVariant, kingHp: number | null): BattleSetup | null {
+  const own = variant === "hard" && b.hard.setup !== undefined ? b.hard.setup : (b.setup ?? null);
+  const base = own && !isEmptySetup(own) ? own : null;
+  if (kingHp === null) return base;
+  const enemy = base?.enemy ?? {};
+  return { ...(base ?? {}), enemy: { ...enemy, towerHp: { ...(enemy.towerHp ?? {}), king: kingHp } } };
 }
 
 /**
@@ -149,6 +171,7 @@ export function trailSetup(b: TrailBattle, variant: TrailVariant, me: TrailPlaye
       towers: { player: "princess", enemy: "princess" },
       abilities: { player: null, enemy: null },
       enemyKingHp: kingHp,
+      start: trailStart(b, variant, kingHp),
       rules,
     };
   }
@@ -157,18 +180,20 @@ export function trailSetup(b: TrailBattle, variant: TrailVariant, me: TrailPlaye
     battle: b,
     variant,
     level,
-    profile: levelProfile(level ?? 0),
+    // A themed computer leads its pushes with its theme cards (S44).
+    profile: foe.leadWith?.length ? { ...levelProfile(level ?? 0), leadWith: [...foe.leadWith] } : levelProfile(level ?? 0),
     myDeck: b.mirror ? [...foe.deck] : [...me.deck],
     foeDeck: [...foe.deck],
     elixirRate: b.elixirRate ?? 1,
     towers: { player: me.towerTroop, enemy: foe.towerTroop ?? "princess" },
     abilities: { player: me.ability, enemy: foe.ability ?? "rally" },
     enemyKingHp: kingHp,
+    start: trailStart(b, variant, kingHp),
     rules: undefined,
   };
 }
 
-/** The challenge a trail battle's waves and weakened King run as (the challenges' own format). */
+/** The challenge a trail battle's waves and start run as (the challenges' own format: its setup holds the weaker King). */
 export function trailChallenge(s: TrailSetup): Challenge {
   const b = s.battle;
   // A gentler try of a battle with a computer player has no extra troops marching out.
@@ -183,7 +208,7 @@ export function trailChallenge(s: TrailSetup): Challenge {
     surviveFor: 1e9,
     waves,
     goldReward: 0,
-    enemyKingHp: s.enemyKingHp ?? undefined,
+    ...(s.start ? { setup: s.start } : {}),
   };
 }
 
@@ -199,7 +224,8 @@ export function trailPuzzle(s: TrailSetup): Puzzle {
     goal: { aim: p.goal.aim, rules: s.rules },
     deck: [...p.deck],
     waves: b.waves ? [...b.waves] : undefined,
-    enemyKingHp: s.enemyKingHp ?? undefined,
+    // The weaker King is in the start, with the puzzle's fort and guards.
+    ...(s.start ? { setup: s.start } : {}),
     clock: false,
     hint: p.hint,
     goldReward: 0,
@@ -210,7 +236,7 @@ export function trailPuzzle(s: TrailSetup): Puzzle {
 export function createTrailBattle(s: TrailSetup): BattleState {
   // Card levels never count on the trail: both sides play level 1.
   const b = createBattle([...s.myDeck], [...s.foeDeck], {}, s.elixirRate, s.towers, s.abilities);
-  // The challenges' own setup step: the weaker enemy King, when there is one.
+  // The challenges' own setup step: the battle's start (its weaker King, its fort, their Sparks).
   prepareTutorialBattle(b, trailChallenge(s));
   return b;
 }

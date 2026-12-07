@@ -691,8 +691,25 @@ describe("modelled projectiles", () => {
     let meshes = 0;
     arrow.traverse((o) => (meshes += (o as THREE.Mesh).isMesh ? 1 : 0));
     expect(meshes).toBe(1);
-    for (const id of ["musketeer", "electro-wizard", "ice-wizard", "witch", "cannon", "magic-archer", "princess"] as CardId[]) {
+    for (const id of ["musketeer", "electro-wizard", "ice-wizard", "witch", "cannon", "magic-archer", "princess", "lamp-keeper", "kite-flyer"] as CardId[]) {
       expect(buildProjectileView(projectileStyle(id, "troop")), id).toBeDefined();
+    }
+  });
+
+  it("round 11: the Lamp Keeper's beam is a flat glowing streak; the Kite Flyer's shot is her kite (Classic) or his falcon (the Golden Age), one draw", async () => {
+    const { buildProjectileView } = await import("./effects");
+    const { projectileStyle } = await import("../../projectiles");
+    const beam = projectileStyle("lamp-keeper", "troop");
+    expect(beam.form).toBe("tracer");
+    expect(beam.glow).toBe(true);
+    const kite = projectileStyle("kite-flyer", "troop");
+    expect(["kite", "falcon"]).toContain(kite.form);
+    let meshes = 0;
+    buildProjectileView(kite).traverse((o) => (meshes += (o as THREE.Mesh).isMesh ? 1 : 0));
+    expect(meshes).toBe(1);
+    for (const form of ["kite", "falcon"] as const) {
+      const view = buildProjectileView({ ...kite, form });
+      expect(view, form).toBeDefined();
     }
   });
 });

@@ -9,10 +9,11 @@
  * - Four Banners (S41): always. Two decks, plain rules; the computer's
  *   moves are on the tape. main.ts tapes it like any special battle.
  * - Adventure Trail (S38): a battle against its computer with no marching
- *   troops and a full King (most of the trail: special decks, faster
- *   Sparks, other towers, the King's power, Mirror Match, Gatekeepers).
- *   trailTapeSetup below. Not kept: its puzzle battles, its battles with
- *   marching troops, and those with a weaker enemy King.
+ *   troops (most of the trail: special decks, faster Sparks, other towers,
+ *   the King's power, Mirror Match, Gatekeepers, and since round 11 a
+ *   weaker King, a fort or fewer Sparks for them: the tape's start setup
+ *   rebuilds them, src/game/setup.ts). trailTapeSetup below. Not kept: its
+ *   puzzle battles and its battles with marching troops.
  * - Attack puzzles (S39): never. The goal checker (src/meta/goals.ts) ends
  *   a try outside the battle rules, and the puzzle's King starts weaker.
  * - Family turns and Teach a grown-up (S42): never. They count for nobody,
@@ -27,7 +28,6 @@ import type { TapeSetup } from "./tape";
 export function trailTapeSetup(s: TrailSetup, champion?: ChampionDef): TapeSetup | null {
   if (s.battle.puzzle || s.profile === null) return null;
   if (trailChallenge(s).waves.length > 0) return null;
-  if (s.enemyKingHp !== null) return null;
   const decks: [CardId[], CardId[]] = [[...s.myDeck], [...s.foeDeck]];
   return {
     decks,
@@ -36,5 +36,6 @@ export function trailTapeSetup(s: TrailSetup, champion?: ChampionDef): TapeSetup
     towers: [s.towers.player, s.towers.enemy],
     abilities: [s.abilities.player, s.abilities.enemy],
     ...(champion && decks.some((d) => d.includes("champion")) ? { champion } : {}),
+    ...(s.start ? { start: s.start } : {}),
   };
 }

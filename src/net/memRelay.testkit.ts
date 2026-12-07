@@ -4,12 +4,13 @@
  * network. Shared by session*.test.ts and rematch.test.ts; never shipped.
  */
 import { vi } from "vitest";
+import type { BotProfile } from "../game/bot";
 import type { CardId } from "../game/cards";
-import { GAME_VERSIONS } from "./gameVersions";
-import { PROTOCOL_VERSION, type ClientMsg, type Loadout, type MatchMode } from "./protocol";
+import type { ClientMsg, Loadout, MatchMode } from "./protocol";
 import type { NetSocket } from "./roomClient";
 import { RoomHub, type Outbound } from "./rooms";
-import { parseClientMsg, playableCardIds } from "./validate";
+import { parseRelayMsg, versionSets, type VersionSets } from "./validate";
+import { GAME_VERSIONS } from "./gameVersions";
 import { OnlineSession, SIM_DT, mulberry32, type MatchInfo } from "./session";
 
 export const HOST_DECK: CardId[] = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"];
@@ -17,6 +18,11 @@ export const GUEST_DECK: CardId[] = ["wizard", "witch", "skeletons", "gargoyles"
 export const MODE: MatchMode = { elixirRate: 1, mirror: false };
 export const HOST: Loadout = { nick: 4321, crest: 3, tower: "princess", ability: "salvo" };
 export const GUEST: Loadout = { nick: 17, crest: 7, tower: "cannoneer", ability: "restore" };
+
+/** The versions the production relay welcomes, as it checks them (server/relay.ts). */
+const RELAY_VERSIONS: ReadonlyMap<number, VersionSets> = new Map(
+  [...GAME_VERSIONS].map(([v, rules]) => [v, versionSets(rules)] as const),
+);
 
 /** A socket wired to the in-memory relay. */
 export class MemSocket implements NetSocket {
@@ -111,7 +117,7 @@ export class MemRelay {
       if (msg) {
         if (msg.data === null) this.dropped(msg.from);
         else if (this.sockets.has(msg.from)) {
-          const parsed = parseClientMsg(msg.data, playableCardIds(), GAME_VERSIONS.get(PROTOCOL_VERSION)?.headStarts ?? []);
+          const parsed = parseRelayMsg(msg.data, RELAY_VERSIONS);
           if ("error" in parsed) this.rejected.push(`${parsed.error}: ${msg.data.slice(0, 120)}`);
           else this.outbox.push(...this.handle(msg.from, JSON.parse(msg.data) as ClientMsg));
         }
@@ -175,10 +181,15 @@ export interface Pair {
  * room, the guest typed its code and the host let them in. `letIn: false`
  * stops with the host still being asked ("Let them in?").
  */
-export function pair(mode: MatchMode = MODE, hostDeck: CardId[] = HOST_DECK, opts: { letIn?: boolean } = {}): Pair {
+export function pair(
+  mode: MatchMode = MODE,
+  hostDeck: CardId[] = HOST_DECK,
+  opts: { letIn?: boolean; teamFoe?: (level: number) => BotProfile } = {},
+): Pair {
   const relay = new MemRelay();
-  const host = new OnlineSession({ url: "mem", loadout: HOST, connect: relay.connect, now: () => relay.clock });
-  const guest = new OnlineSession({ url: "mem", loadout: GUEST, connect: relay.connect, now: () => relay.clock });
+  const teamFoe = opts.teamFoe;
+  const host = new OnlineSession({ url: "mem", loadout: HOST, connect: relay.connect, now: () => relay.clock, teamFoe });
+  const guest = new OnlineSession({ url: "mem", loadout: GUEST, connect: relay.connect, now: () => relay.clock, teamFoe });
   const matches = { host: [] as MatchInfo[], guest: [] as MatchInfo[] };
   host.onMatch = (m) => matches.host.push(m);
   guest.onMatch = (m) => matches.guest.push(m);

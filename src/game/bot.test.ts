@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ARENA_HEIGHT, RIVER_Y } from "./arena";
 import { createBattle, spawnUnits } from "./battle";
-import { BOT_PROFILE_DEFAULTS, botThink, createBot, tickBot } from "./bot";
+import { BOT_PROFILE_DEFAULTS, botThink, createBot, plansTankPush, tickBot } from "./bot";
 import { createHand } from "./hand";
 import { DEFAULT_DECK, type CardId } from "./cards";
 import { createPilot, tickPilot } from "./pilot";
 import { BATTLE_DURATION, OVERTIME_DURATION, tick } from "./sim";
 import { stateChecksum } from "../net/checksum";
+import { DIFFICULTIES, SOLVER_PROFILE } from "../match/difficulty";
 
 function troopsOf(b: ReturnType<typeof createBattle>, side: "player" | "enemy") {
   return b.entities.filter((e) => e.side === side && e.kind === "troop");
@@ -373,7 +374,9 @@ describe("side-aware bot", () => {
         }
         b.events.length = 0;
       }
-      expect(plays).toBeGreaterThan(5);
+      // Five or more: against a side that plays nothing, the computer (its
+      // Giant now going in with support) can win the whole battle in under a minute.
+      expect(plays, side).toBeGreaterThanOrEqual(5);
     }
   });
 });
@@ -418,23 +421,25 @@ describe("bot snapshot", () => {
 
   // Re-captured for sim v3 (src/game/version.ts): the death-loop and
   // spawner-level fixes, even spell trades, the rebalance and the pacing
-  // (including overtime's 3x troop hits on crown towers).
+  // (including overtime's 3x troop hits on crown towers). Re-captured for
+  // sim v4 (round 11, the Giant pass): a slow tank with too few Sparks to
+  // follow it starts at the back, and its support goes down behind it.
   const FIXTURE: Record<string, { sums: number[]; winner: string; ticks: number }> = {
     "normal-0": {
       sums: [
-        1029307406, 2831811955, 2923548150, 1701563393, 187634357, 2251132623,
-        1378520751, 2243168087, 1369360207, 2184943689, 987075422, 858838233,
-        1609771816, 2823734409, 103911671, 2317885212, 1362212104, 2835235342,
-        2638061982, 106166472, 699160138,
+        1029307406, 2831811955, 2923548150, 1701563393, 187634357, 2531653221,
+        2074594472, 2721343019, 544378387, 3559806215, 2008283980, 3730181343,
+        3132328664, 216164059, 1552432962, 734822409, 308728128, 1610510225,
+        3932688329,
       ],
       winner: "enemy",
-      ticks: 6018,
+      ticks: 5401,
     },
     "normal-1": {
       sums: [
-        2448010963, 3894003430, 881845253, 2489412430, 581566612, 3051323695,
-        2103181604, 205030646, 1993105920, 4084343932, 268447961, 2152542310,
-        3250837131, 1611155533, 943386774, 1706899974,
+        2448010963, 1877996088, 2529490378, 2321973024, 1431561360, 3669234127,
+        3594277811, 2364683366, 2639969420, 3096320692, 2436482101, 2048052058,
+        2940912463, 254377897, 1465798246, 3164631210,
       ],
       winner: "player",
       ticks: 4665,
@@ -451,19 +456,19 @@ describe("bot snapshot", () => {
     },
     "hard-0": {
       sums: [
-        3523008723, 1729588236, 2664527469, 2921386611, 3416031973, 2037292796,
-        3576195460, 232826336, 153620412, 888369847, 196740036, 4234657589,
-        2572927651, 1367283412, 1419781659, 2766084038, 1261975363, 1717683560,
-        3440120970, 2857182673,
+        404857901, 2420579017, 662905802, 3528783223, 966373714, 1014517428,
+        4194662299, 1839746983, 1615946661, 3497571902, 3383988796, 2928115097,
+        1279290498, 460377270, 2119997709, 2610566129, 2001446150, 1948386596,
+        1950618326,
       ],
       winner: "enemy",
-      ticks: 5713,
+      ticks: 5401,
     },
     "hard-1": {
       sums: [
-        283912332, 459788594, 764141117, 2788610558, 237498309, 4001523948,
-        2321841652, 4188148634, 2033691420, 349030276, 819354981, 4060446474,
-        4206389791, 463908936, 448206782, 985494876,
+        283912332, 3673641312, 487548353, 1029376233, 4129826565, 1931570748,
+        2682587066, 1359447943, 2781080475, 3370303512, 3392907736, 2862891435,
+        2234859866, 4267394903, 2454854520, 3399509693,
       ],
       winner: "player",
       ticks: 4711,
@@ -486,5 +491,62 @@ describe("bot snapshot", () => {
       for (let i = 0; i < 3; i++) got[`${tier}-${i}`] = trace(i, tier);
     }
     expect(got).toEqual(FIXTURE);
+  });
+});
+
+describe("the Giant pass (round 11): a slow tank is not sent alone", () => {
+  it("a Giant that would leave too few Sparks for support starts at the back, beside its King's tower", () => {
+    const b = createBattle();
+    b.enemy.hand = createHand(["giant", "knight", "archers", "musketeer", "arrows", "fireball", "zap", "valkyrie"] as CardId[]);
+    b.enemy.elixir = { amount: 8 };
+    const bot = createBot(42, { pushAt: 8, mistakeRate: 0 });
+    botThink(b, bot);
+    const giant = troopsOf(b, "enemy").find((e) => e.cardId === "giant")!;
+    expect(giant).toBeDefined();
+    // The enemy's own back line is y 0; the bridge is at RIVER_Y - 4.
+    expect(giant.y).toBeLessThan(6);
+  });
+
+  it("with Sparks to follow it, the Giant still goes to the bridge", () => {
+    const b = createBattle();
+    b.enemy.hand = createHand(["giant", "knight", "archers", "musketeer", "arrows", "fireball", "zap", "valkyrie"] as CardId[]);
+    b.enemy.elixir = { amount: 10 };
+    const bot = createBot(42, { pushAt: 8, mistakeRate: 0 });
+    botThink(b, bot);
+    const giant = troopsOf(b, "enemy").find((e) => e.cardId === "giant")!;
+    expect(giant.y).toBeGreaterThan(RIVER_Y - 6);
+  });
+
+  it("its support goes down just behind it while it walks up its own half, so the two arrive together", () => {
+    const b = createBattle();
+    b.enemy.hand = createHand(["giant", "knight", "archers", "musketeer", "arrows", "fireball", "zap", "valkyrie"] as CardId[]);
+    b.enemy.elixir = { amount: 8 };
+    const bot = createBot(42, { pushAt: 8, mistakeRate: 0 });
+    botThink(b, bot);
+    const giant = troopsOf(b, "enemy").find((e) => e.cardId === "giant")!;
+    b.enemy.elixir = { amount: 8 };
+    botThink(b, bot);
+    const support = troopsOf(b, "enemy").find((e) => e.cardId !== "giant")!;
+    expect(support).toBeDefined();
+    // Behind the Giant (nearer its own King), in its lane.
+    expect(support.y).toBeLessThan(giant.y);
+    expect(Math.abs(support.x - giant.x)).toBeLessThan(1.5);
+  });
+
+  it("only a careful computer plans it: Warm-up, Friendly and Steady keep the bridge drop", () => {
+    for (const tier of ["practice", "rookie", "easy"]) expect(plansTankPush(createBot(1, DIFFICULTIES[tier])), tier).toBe(false);
+    for (const tier of ["normal", "hard"]) expect(plansTankPush(createBot(1, DIFFICULTIES[tier])), tier).toBe(true);
+    expect(plansTankPush(createBot(1))).toBe(true);
+    expect(plansTankPush(createBot(1, SOLVER_PROFILE))).toBe(true);
+    // A sleepy bot short of Sparks never starts its Giant at the back (a
+    // slip moves it at most 4 tiles from the bridge).
+    for (let seed = 0; seed < 30; seed++) {
+      const b = createBattle();
+      b.enemy.hand = createHand(["giant", "knight", "archers", "musketeer", "arrows", "fireball", "zap", "valkyrie"] as CardId[]);
+      b.enemy.elixir = { amount: 8 };
+      botThink(b, createBot(seed, { pushAt: 8, mistakeRate: 0.45 }));
+      const giant = troopsOf(b, "enemy").find((e) => e.cardId === "giant");
+      if (giant) expect(giant.y, `seed ${seed}`).toBeGreaterThan(6);
+    }
   });
 });

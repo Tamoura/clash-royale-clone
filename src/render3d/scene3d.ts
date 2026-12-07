@@ -67,6 +67,7 @@ import {
 import type { FxApi } from "./scene/fx/api";
 import { resetComets, syncComets } from "./scene/fx/comet";
 import { resetBurrows, syncBurrows } from "./scene/fx/burrow";
+import { resetLaneWalls, syncLaneWalls } from "./scene/fx/laneWall";
 import {
   buildBuildingMesh,
   buildGhost,
@@ -777,7 +778,15 @@ export class Battle3D {
   sync(state: BattleState, dt: number, alpha = 1): void {
     if (state !== this.syncState) {
       // A new battle: bake both decks' troop rigs now, while the countdown runs.
-      prewarmBakes([...state.player.hand.cards, ...state.player.hand.queue, ...state.enemy.hand.cards, ...state.enemy.hand.queue]);
+      // A team game's second player (S44) brings their own deck.
+      const mate = state.player.mate;
+      prewarmBakes([
+        ...state.player.hand.cards,
+        ...state.player.hand.queue,
+        ...state.enemy.hand.cards,
+        ...state.enemy.hand.queue,
+        ...(mate ? [...mate.hand.cards, ...mate.hand.queue] : []),
+      ]);
     }
     this.syncState = state;
     // The cast leans toward THIS frame's camera (the guest's flipped view
@@ -790,6 +799,8 @@ export class Battle3D {
     // Render-only telegraphs read straight off the sim: falling comets and digging Diggers.
     syncComets(this, state, dt, alpha);
     syncBurrows(this, state, dt, alpha);
+    // A standing lane shield (S44, Rookie battles) as its wall.
+    syncLaneWalls(this, state, dt);
     // The placement map follows opened lanes (a tower falling widens where
     // you can deploy, and lights that pocket up the moment it happens).
     this.still = reducedMotion();
@@ -1018,6 +1029,7 @@ export class Battle3D {
     this.fx.reset();
     resetComets(this);
     resetBurrows(this);
+    resetLaneWalls(this);
     for (const d of this.dying) {
       this.scene.remove(d.view.root);
       disposeDeep(d.view.root);

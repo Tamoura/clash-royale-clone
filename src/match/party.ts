@@ -25,8 +25,12 @@ export interface PartyPlay {
   deck: CardId[] | null;
 }
 
-/** The party modes in the order the sheet lists them. "mixed" is the Mixed-up deck. */
-export const PARTY_IDS = ["triple", "mega", "mirror", "crazy", "draft", "mixed"] as const;
+/**
+ * The party modes in the order the sheet lists them. "mixed" is the
+ * Mixed-up deck; "finale" is round 11's Big Finish (triple Sparks in the
+ * last minute), open from the start like Triple.
+ */
+export const PARTY_IDS = ["triple", "finale", "mega", "mirror", "crazy", "draft", "mixed"] as const;
 export type PartyId = (typeof PARTY_IDS)[number];
 
 /** The unlock (meta/unlocks.ts) each party mode waits for; null = open from the start. */

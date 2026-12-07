@@ -6,21 +6,25 @@
  * lighter start reworked main.ts (fixtures/tape-helped-r10-integrated.json:
  * 12 and 15, some taps on the very card the Helper showed). Each tape has
  * the child's and the Helper's plays as the same kind of move (nothing
- * marks which was whose), and plays back to the same end: every move
- * accepted, the same winner, crowns, steps and checksum. A later change
- * that would break a helped battle's Watch again fails here.
+ * marks which was whose).
+ *
+ * Both were kept under the rules before round 11's update (sim 3), so they
+ * read "Older version" now and are never played with the new rules. Their
+ * re-recordings under today's rules (tape-v4-helped-*.json) play back
+ * exactly: rerecordedTapes.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { playTape, tapeAge, type Tape } from "./tape";
+import { tapeAge, type Tape } from "./tape";
 import track from "./fixtures/tape-helped-r10.json";
 import integrated from "./fixtures/tape-helped-r10-integrated.json";
 
 for (const fixture of [track, integrated]) {
   const tape = fixture.tape as unknown as Tape;
 
-  describe(`a helped battle kept on ${fixture.build} plays back exactly`, () => {
-    it("is a current tape: the battle rules it was played under are this build's", () => {
-      expect(tapeAge(tape)).toBe("current");
+  describe(`a helped battle kept on ${fixture.build}`, () => {
+    it("reads Older version: it was played under the rules before the update", () => {
+      expect(tape.sim).toBe(3);
+      expect(tapeAge(tape)).toBe("older");
     });
 
     it("holds the child's and the Helper's plays alike, as the bottom side's moves before a step", () => {
@@ -31,16 +35,6 @@ for (const fixture of [track, integrated]) {
       expect(
         tape.moves.filter((m) => m[1] === 1).every((m) => m[0] % 2 === 1),
       ).toBe(true);
-    });
-
-    it("ends the same: every move accepted, the same winner, crowns and checksum", () => {
-      const back = playTape(tape);
-      expect(back.refused).toBe(0);
-      expect(back.matched).toBe(true);
-      expect(back.battle.result?.winner).toBe(tape.end.winner);
-      expect([back.battle.player.crowns, back.battle.enemy.crowns]).toEqual(
-        tape.end.crowns,
-      );
     });
   });
 }

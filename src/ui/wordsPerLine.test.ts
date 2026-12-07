@@ -125,6 +125,7 @@ const FAIL_REASONS = Object.keys({
   "quick-disabled": 1,
   "not-now": 1,
   "room-closed": 1,
+  "friend-update": 1,
   unreachable: 1,
 } satisfies Record<FailReason, 1>) as FailReason[];
 
@@ -161,6 +162,7 @@ describe("eight words or fewer on the Play a friend screen", () => {
         { t: "waiting", code: "LION123", after: "letting-in" },
         { t: "waiting", code: "LION123", after: "not-now" },
         { t: "waiting", code: "LION123", after: "left" },
+        { t: "waiting", code: "LION123", after: "older" },
       ] as const;
       for (const v of views) expectShort([lobby.waitLine(v)], `wait ${v.t}`);
     });

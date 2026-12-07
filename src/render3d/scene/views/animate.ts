@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { DEPLOY_DELAY, distance, type BattleEvent, type Entity } from "../../../game/battle";
 import { getCard } from "../../../game/cards";
-import { RAGE_BOOST, isRaged, moveGoal } from "../../../game/sim";
+import { HOLD_SLACK, RAGE_BOOST, isRaged, moveGoal } from "../../../game/sim";
 import { reducedMotion } from "../../../ui/prefs";
 import { animateTroop, toon, type TroopRig } from "../../characters3d";
 import { damageLabel } from "../../popups";
@@ -993,6 +993,11 @@ function turnToward(
     if (Math.hypot(gw.x - w.x, gw.z - w.z) > 1e-3) {
       targetYaw = Math.atan2(gw.x - w.x, gw.z - w.z);
     }
+  } else if (e.holdAt && Math.hypot(e.x - e.holdAt.x, e.y - e.holdAt.y) > HOLD_SLACK) {
+    // A guard walking back to its post (src/game/setup.ts) faces the way it walks.
+    const goal = moveGoal(e, e.holdAt);
+    const gw = toWorld(goal.x, goal.y);
+    targetYaw = Math.atan2(gw.x - w.x, gw.z - w.z);
   } else {
     targetYaw = e.side === "player" ? Math.PI : 0;
   }

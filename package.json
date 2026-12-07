@@ -24,7 +24,8 @@
     "arabic-marks": "node tools/arabic-marks.mjs",
     "tile-names": "node tools/tile-names.mjs",
     "perf:budget": "node tools/perf-budget.mjs --matrix",
-    "clips": "vite-node tools/build-clips.ts"
+    "clips": "vite-node tools/build-clips.ts",
+    "tapes": "vite-node tools/record-tapes.ts"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

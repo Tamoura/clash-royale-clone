@@ -5,7 +5,7 @@
  * and to drive the bot through a whole match (bot snapshot test).
  */
 import { ARENA_HEIGHT, ARENA_WIDTH, RIVER_Y, type Side } from "./arena";
-import { checkDeploy, deployCard, effectiveCard, sideState, type BattleState } from "./battle";
+import { checkDeploy, deployCard, effectiveCard, seatState, type BattleState, type Seat } from "./battle";
 import type { CardId } from "./cards";
 
 export interface Pilot {
@@ -16,6 +16,8 @@ export interface Pilot {
   minGap: number;
   maxGap: number;
   plays: number;
+  /** Whose hand and Sparks it plays: 0, or 1 for a teammate (team play, S44). */
+  seat: Seat;
 }
 
 /** mulberry32, the same seeded PRNG the bot uses. */
@@ -34,6 +36,7 @@ export function createPilot(
   seed: number,
   side: Side = "player",
   gap: { min: number; max: number } = { min: 3, max: 5 },
+  seat: Seat = 0,
 ): Pilot {
   const rng = seededRng(seed);
   return {
@@ -43,6 +46,7 @@ export function createPilot(
     minGap: gap.min,
     maxGap: gap.max,
     plays: 0,
+    seat,
   };
 }
 
@@ -56,17 +60,18 @@ function randomTile(p: Pilot, spell: boolean): { x: number; y: number } {
 
 /** Try one random play right now; true when a card went down. */
 export function pilotPlay(state: BattleState, p: Pilot): boolean {
-  const me = sideState(state, p.side);
+  const me = seatState(state, p.side, p.seat);
+  if (!me) return false;
   const affordable = me.hand.cards.filter((id) => {
-    const eff = effectiveCard(state, p.side, id);
+    const eff = effectiveCard(state, p.side, id, p.seat);
     return eff !== null && eff.cost <= me.elixir.amount;
   });
   if (affordable.length === 0) return false;
   const id: CardId = affordable[Math.floor(p.rng() * affordable.length)];
-  const spell = effectiveCard(state, p.side, id)!.card.kind === "spell";
+  const spell = effectiveCard(state, p.side, id, p.seat)!.card.kind === "spell";
   for (let tries = 0; tries < 8; tries++) {
     const { x, y } = randomTile(p, spell);
-    if (checkDeploy(state, p.side, id, x, y) === "ok") return deployCard(state, p.side, id, x, y);
+    if (checkDeploy(state, p.side, id, x, y, p.seat) === "ok") return deployCard(state, p.side, id, x, y, p.seat);
   }
   return false;
 }

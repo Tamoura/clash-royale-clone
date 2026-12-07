@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppCtx } from "../../app/ctx";
 import { SIM_VERSION } from "../../game/version";
+import helpedR10 from "../../match/fixtures/tape-helped-r10.json";
 import type { Tape } from "../../match/tape";
 import { REPLAYS_KEY } from "../../meta/replays";
 import { installFakeDom, type FakeDocument, type FakeElement } from "../fakeDom.testkit";
@@ -133,6 +134,26 @@ describe("the Watch screen", () => {
     const row = host.querySelector('.watch-row[data-tape="3"]')!;
     expect(row.textContent).toContain(uiTr("Older version", "إصدار أقدم"));
     expect(row.querySelector("button")).toBeNull();
+  });
+
+  it("battles kept before the rules update (sim 3, a real kept tape) are labelled Older version, kept, and never played; this build's own play", async () => {
+    const old = helpedR10.tape as unknown as Tape;
+    expect(old.sim).toBe(3);
+    const w = await load([
+      { id: 5, tape: tape() },
+      { id: 4, tape: old },
+    ]);
+    const c = ctx();
+    w.openWatch(c);
+    const older = host.querySelector('.watch-row[data-tape="4"]')!;
+    expect(older.textContent).toContain(uiTr("Older version", "إصدار أقدم"));
+    expect(older.textContent).toContain(uiTr("Played with older rules, so it can't be shown.", "لُعبت بقواعد أقدم، فلا يمكن عرضها."));
+    // Still shown as it ended: who won, and the crowns.
+    expect(older.textContent).toContain(uiTr("You won", "فزت"));
+    expect(older.querySelector("button")).toBeNull();
+    const current = host.querySelector('.watch-row[data-tape="5"]')!;
+    (current.querySelector("button") as FakeElement).click();
+    expect(calls(c.watchTape)).toEqual([[5, 1]]);
   });
 
   it("with nothing kept: a gentle line, and the clips are always there", async () => {

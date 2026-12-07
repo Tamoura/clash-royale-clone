@@ -16,7 +16,8 @@
  *   defending is what those puzzles ask the child to do (and an attack
  *   puzzle counts the cards played), so it would solve them; a slower
  *   clock solves nothing, it only gives time to think.
- * - Neither: friend games (both players must meet the same game), Family
+ * - Neither: friend games, Team up included (both players must meet the
+ *   same game; a team game is never offered either one), Family
  *   turns (every turn must be fair to the others), Teach a grown-up (the
  *   child is the teacher), the guided first battle (the coach holds and
  *   frees the battle step by step), and anything being watched (a replay

@@ -15,10 +15,12 @@ import {
   effectiveCard,
   isBuilding,
   openLanes,
+  seatState,
   type BattleEvent,
   type BattleState,
   type DeployCheck,
   type Entity,
+  type Seat,
 } from "../game/battle";
 import { getCard, type CardId } from "../game/cards";
 import { ELIXIR_MAX } from "../game/elixir";
@@ -149,11 +151,14 @@ export function clockSeconds(state: BattleState): number {
 /**
  * The HUD for `side` (the local player). `pendingSpend` is elixir already
  * promised to plays that have not executed yet (online lockstep), so a card
- * the player cannot actually afford never lights up.
+ * the player cannot actually afford never lights up. `seat` 1: the second
+ * player of a team game (S44), whose hand and Sparks are their own; the
+ * crowns and the King's power are the side's.
  */
-export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock: ClockMode = MATCH_CLOCK): HudModel {
-  const me = side === "player" ? state.player : state.enemy;
+export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock: ClockMode = MATCH_CLOCK, seat: Seat = 0): HudModel {
+  const team = side === "player" ? state.player : state.enemy;
   const foe = side === "player" ? state.enemy : state.player;
+  const me = seatState(state, side, seat) ?? team;
   const survive = clock.kind === "survive";
   const goal = clock.kind === "goal" ? clock : null;
   const time = fmtTime(
@@ -163,7 +168,7 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
   const available = Math.max(0, amount - Math.max(0, pendingSpend));
   const multValue = effectiveElixirMultiplier(state);
   const hand = me.hand.cards.map((id): HandSlotModel => {
-    const eff = effectiveCard(state, side, id);
+    const eff = effectiveCard(state, side, id, me === team ? 0 : seat);
     if (!eff) return { id, cost: null, affordable: false, chargePct: 0, need: 0 };
     const affordable = eff.cost <= available;
     return {
@@ -189,14 +194,14 @@ export function hudModel(state: BattleState, side: Side, pendingSpend = 0, clock
     hint: !survive && !goal && state.overtime && !state.result ? overtimeHint() : null,
     chip: goal ? goalChipFor(goal) : chipFor(state, survive),
     clockIcon: goal && !goal.clock ? goal.icon : null,
-    crowns: { me: me.crowns, them: foe.crowns },
+    crowns: { me: team.crowns, them: foe.crowns },
     elixirInt: Math.floor(amount),
     elixirPct: quantiseElixirPct(amount),
     // In the edition's own digits ("×٢"), like the banner above the bar.
     mult: multValue >= SANDBOX_ELIXIR_RATE ? "∞" : multValue >= 2 && !state.result ? tr(`x${multValue}`, `×${fmtNum(multValue)}`) : "",
     leak: amount >= ELIXIR_MAX && !state.result,
-    ability: me.ability
-      ? { id: me.ability, pct: Math.floor(clamp01(me.abilityCharge) * 100), ready: me.abilityCharge >= 1 }
+    ability: team.ability
+      ? { id: team.ability, pct: Math.floor(clamp01(team.abilityCharge) * 100), ready: team.abilityCharge >= 1 }
       : { id: null, pct: 0, ready: false },
     hand,
     next: me.hand.queue[0] ?? null,
@@ -366,9 +371,9 @@ export type BadSpotReason = "side" | "lane" | "river" | "king" | "tower" | "dig"
  * Null when the spot is fine or the refusal is not about the spot (spells, a
  * Mirror with nothing to copy).
  */
-export function badSpotReason(state: BattleState, side: Side, cardId: CardId, x: number, y: number): BadSpotReason | null {
-  if (checkDeploy(state, side, cardId, x, y) !== "bad-spot") return null;
-  const eff = effectiveCard(state, side, cardId);
+export function badSpotReason(state: BattleState, side: Side, cardId: CardId, x: number, y: number, seat: Seat = 0): BadSpotReason | null {
+  if (checkDeploy(state, side, cardId, x, y, seat) !== "bad-spot") return null;
+  const eff = effectiveCard(state, side, cardId, seat);
   if (!eff || eff.card.kind === "spell") return null;
   if (eff.card.kind === "troop" && eff.card.deployAnywhere === true) return inRiver(y) && !onBridge(x) ? "river" : "dig";
   const open = openLanes(state, side);

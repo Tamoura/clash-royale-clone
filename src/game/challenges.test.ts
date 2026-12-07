@@ -14,8 +14,9 @@ import {
   trialFor,
   type Challenge,
 } from "./challenges";
-import { isDeckable, type CardId } from "./cards";
+import { getCard, isDeckable, type CardId } from "./cards";
 import { formatTime } from "../ui/i18n";
+import { cardNameIn } from "../render/cardNames";
 import { SOLVER_PROFILE } from "../match/difficulty";
 import { tick } from "./sim";
 
@@ -56,7 +57,8 @@ describe("challenge definitions", () => {
     expect(byId("witch-party").nameAr).toContain("الطبول"); // witch: قارعة الطبول
     expect(byId("skeleton-storm").nameAr).toContain("الميليشيا"); // skeletons: ميليشيا
     expect(byId("tank-stop").nameAr).toContain("فيل الحرب"); // giant: فيل الحرب
-    expect(byId("mega-drop").blurbAr).toContain("أمير المماليك"); // mega-knight
+    expect(byId("mega-drop").blurbAr).toContain("فارس الرعد"); // mega-knight (round 10's name)
+    expect(byId("mega-drop").blurbAr).not.toContain("المماليك");
     expect(byId("little-ones").blurbAr).toContain("وابل السهام"); // arrows
     expect(byId("little-ones").blurbAr).toContain("مسحوق الوميض"); // zap
   });
@@ -103,7 +105,8 @@ describe("challenge definitions", () => {
 });
 
 describe("card trials", () => {
-  const NEW_CARDS: CardId[] = ["stone-golem", "digger", "comet"];
+  // Round 11's trials lead the list (newest first), then card wave 3's.
+  const NEW_CARDS: CardId[] = ["lamp-keeper", "toymaker", "kite-flyer", "stone-golem", "digger", "comet"];
 
   it("one gentle trial per new card, its deck built around that card", () => {
     expect(TRIAL_CHALLENGES.map((c) => c.trial)).toEqual(NEW_CARDS);
@@ -126,6 +129,13 @@ describe("card trials", () => {
     expect(trialFor("digger")!.nameAr).toContain("حفّار الرمال");
     expect(trialFor("comet")!.nameAr).toContain("الشهاب");
     expect(trialFor("digger")!.blurb).toMatch(/next to an enemy tower/);
+    // Round 11: the Golden Age's science and craft names.
+    expect(trialFor("lamp-keeper")!.nameAr).toBe("جرّب عالم الفلك!");
+    // Round 11 review: «الفلكي» alone can read as a horoscope reader; «عالم الفلك» is only ever the scientist.
+    expect(cardNameIn("lamp-keeper", true)).toBe("عالم الفلك");
+    expect(trialFor("toymaker")!.nameAr).toContain("المهندسة");
+    expect(trialFor("kite-flyer")!.nameAr).toContain("الصقّار");
+    expect(trialFor("kite-flyer")!.waves.every((w) => getCard(w.cardId).kind === "troop")).toBe(true);
   });
 });
 

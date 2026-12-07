@@ -44,9 +44,12 @@ import {
   createBattle,
   deployCard,
   effectiveCard,
+  seatState,
   spawnUnits,
   type BattleState,
   type CardLevels,
+  type Seat,
+  type SeatState,
 } from "./game/battle";
 import { BOT_PROFILE_DEFAULTS, createBot, tickBot, type BotProfile, type BotState } from "./game/bot";
 import {
@@ -176,10 +179,13 @@ import {
   loadAutoState,
   loadDifficulty,
   resolveTier,
+  themedProfile,
   tierProfile,
   type Tier,
 } from "./match/difficulty";
 import { GAME_MODES, loadMode, type GameMode } from "./match/modes";
+import { ladderStart } from "./match/twists";
+import { applySetup } from "./game/setup";
 import type { PartyPlay } from "./match/party";
 import { ARCHETYPE_NAMES, archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
@@ -190,11 +196,14 @@ import {
   leaveOnline,
   onlineOpponentLabel,
   onlineSession,
+  onlineTeam,
+  onlineTeammateLabel,
   restartOnline,
   sendOnlineEmote,
   setOnlineEmotes,
   stepOnline,
 } from "./match/online";
+import { teamWord } from "./match/teamPlay";
 import { CHAMPION_BONUS_GOLD, currentStreak, settleMatch } from "./match/rewards";
 import {
   botTrophies,
@@ -285,6 +294,9 @@ import { BattleHelper, FREE_HAND, type HelperTouch } from "./match/helper";
 import { SLOWER_PACE, clockRate, helperFits, slowerFits } from "./match/assist";
 import { helperOn, slowerOn } from "./meta/helperSettings";
 import { HelperHud } from "./ui/helperHud";
+import { TwistHud, twistStart } from "./ui/twistHud";
+import { TWIST_WORDS } from "./ui/twistWords";
+import { raiseShield } from "./game/shield";
 import { installHelperCorner } from "./ui/helperWire";
 
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
@@ -722,9 +734,14 @@ function localSide(): Side {
   return onlineSession()?.side ?? "player";
 }
 
-/** The local player's side-state (hand, elixir) in the current battle. */
-function mySideState(): BattleState["player"] {
-  return localSide() === "player" ? battle.player : battle.enemy;
+/** Whose hand and Sparks the local player plays: 1 for the friend in a team game (S44), else 0. */
+function localSeat(): Seat {
+  return onlineSession()?.seat ?? 0;
+}
+
+/** The local player's hand and Sparks in the current battle (a team game's friend: their own seat's). */
+function mySideState(): SeatState {
+  return seatState(battle, localSide(), localSeat()) ?? battle.player;
 }
 
 let scene: Battle3D;
@@ -826,11 +843,14 @@ function selectCard(id: CardId | null): void {
     id = null;
   }
   selectedCard = id;
-  if (id !== null) emit("input", { kind: "select", cardId: id });
+  if (id !== null) {
+    emit("input", { kind: "select", cardId: id });
+    twistHud.disarm(); // a card picked up puts the lane shield's targets away (S44)
+  }
   hud.setSelected(id);
   // Troops and buildings show where they may go (the Mirror as what it copies);
   // the placement map picks the lane map or the Digger's dig map from the card.
-  const plays = id === null ? null : (effectiveCard(battle, localSide(), id)?.card ?? getCard(id));
+  const plays = id === null ? null : (effectiveCard(battle, localSide(), id, localSeat())?.card ?? getCard(id));
   scene.setZoneVisible(plays !== null && plays.kind !== "spell", plays);
   // Nothing selected, nothing previewed: a ghost never outlives its card. A
   // card picked with a key previews at a resting mouse at once.
@@ -989,6 +1009,9 @@ function startLadder(): void {
   const foeLoadout = botLoadout();
   const towers = { player: meta.towerTroop, enemy: foeLoadout.towerTroop };
   const abilities = { player: meta.abilityChoice, enemy: foeLoadout.ability };
+  // Round 11's twists (S44, match/twists.ts): the Big Finish's last minute,
+  // and a lane shield for each side in a Rookie battle.
+  const start = ladderStart(gameMode, tier);
   tapeSetup = {
     decks: [[...myDeck], [...foeDeck]],
     levels: [{ ...meta.cardLevels }, { ...foeLevels }],
@@ -997,6 +1020,7 @@ function startLadder(): void {
     abilities: [abilities.player, abilities.enemy],
     crazySeed,
     champion: championIn(myDeck, foeDeck),
+    ...(start ? { start } : {}),
   };
   tapeHead = { kind: "ladder", mode: gameMode.id, party: party ? (party.deck ? "mixed" : party.mode.id) : undefined, foe: archetype };
   battle = createBattle(
@@ -1007,6 +1031,7 @@ function startLadder(): void {
     towers,
     abilities,
   );
+  applySetup(battle, start);
   // Personality tweaks (match/difficulty.ts archetypeTweak): beatdown banks
   // bigger pushes, cycle plays faster, siege turtles behind buildings and
   // only commits when fully loaded. Practice to normal are calibrated as a
@@ -1059,6 +1084,7 @@ function startLadder(): void {
   }
   startCountdown(!isSandbox());
   announceMatchStart();
+  showTwistStart(); // the Big Finish and a Rookie battle's lane shields, in words
 }
 
 /** Rewatch the saved recording: same decks, same bot seed, same deploys. */
@@ -1432,6 +1458,7 @@ function startFamilyTurn(plan: TurnPlan, foeName: string): void {
   closeDeckPicker();
   startCountdown();
   announceMatchStart();
+  showTwistStart(); // a head start chosen for this member (S44), in words
 }
 
 /** Instant sandbox restart — no countdown between experiments. */
@@ -1539,9 +1566,12 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     else openHome();
   },
   // A Family turn's Play again moves the round on, and says so (S42).
+  // A team game's is a calm Play again (S44), never a rematch against anyone.
   againLabel: () =>
     onlineSession()
-      ? null
+      ? onlineTeam()
+        ? teamWord("playAgain")
+        : null
       : guestBattle
         ? familyAgainLabel(battle)
         : battleKind === "adventure"
@@ -1557,6 +1587,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     });
   },
   isOnline: () => onlineSession() !== null,
+  // Team up (S44): the teammate beside us on our banner, and whose hand and Sparks this tablet plays.
+  teammateLabel: () => onlineTeammateLabel(),
+  seat: () => localSeat(),
   // Online opponents are labelled by the online module (hud.setCallbacks).
   opponentLabel: () =>
     onlineSession()
@@ -1575,8 +1608,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   // A puzzle (S39) or a trail battle (S38) is left freely: no "counts as a
   // loss" question, nothing counted.
+  // Leaving a team game (S44) is never a loss: the teammate plays on.
   leaveCost: () =>
-    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail()
+    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail() || onlineTeam()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -1605,6 +1639,55 @@ installFoeHelp({
 // and Battle setup (ui/helperSetup.ts).
 const helperHud = new HelperHud(hudRoot);
 
+// ---- Round 11's twists and the head start (S44) on screen -------------------
+// The lane shield's button, its lane targets and the computer's shield mark;
+// the head start's marks (ui/twistHud.ts). The raise itself is the child's
+// tap, like a card: the sim (game/shield.ts), the battle's tape, a banner.
+const twistHud = new TwistHud({
+  tray: hudRoot,
+  topbar,
+  toPage: (x, y) => (screenNow === "battle" ? scene.arenaToClient(x, y, 0) : null),
+  onArm: () => {
+    selectCard(null);
+    // The start card said to tap Shield: it has done its job, and the lane targets would cover it.
+    hud.dismissStartCard();
+  },
+  onRaise: (lane) => {
+    if (replaying || battle.result || getPhase() !== "playing" || onlineSession()) return false;
+    if (!raiseShield(battle, "player", lane)) return false;
+    taping?.shield(soloTick, "player", lane);
+    emit("input", { kind: "ability" });
+    return true;
+  },
+  onShieldUp: (whose) => {
+    const w = whose === "mine" ? TWIST_WORDS.mineUp : TWIST_WORDS.theirsUp;
+    showBanner(tr(w[0], w[1]));
+  },
+});
+
+/** The twists' start card (S44): the battle's rules in words, with its read-aloud speaker. */
+function showTwistStart(): void {
+  const card = twistStart(battle, localSide());
+  if (card) hud.showStartCard(icon(card.icon), card);
+}
+
+/**
+ * A friend game's start card once its countdown is over (it waits for the
+ * friend, so it runs longer than the card stays up), and only while that
+ * same battle is on.
+ */
+function showTwistStartAfterCountdown(b: BattleState): void {
+  const go = (): void => {
+    if (battle !== b || b.result) return;
+    if (getPhase() === "countdown") {
+      window.setTimeout(go, 200);
+      return;
+    }
+    showTwistStart();
+  };
+  go();
+}
+
 /**
  * At each solo battle's start (announceMatchStart): is the Helper on for
  * this battle, and does it run at Slower pace? Only for a player a
@@ -1625,6 +1708,7 @@ function armAssist(): void {
   slowerPace = slowerFits(b) && slowerOn();
   battleHelper = helping ? new BattleHelper(localSide()) : null;
   helperHud.setBattle({ helper: helping, slower: slowerPace });
+  twistHud.setBattle({ side: localSide(), watching: replaying });
 }
 // A friend game is never helped and never slower (its start is online.ts's, not announceMatchStart).
 on("matchStart", (m) => {
@@ -1632,6 +1716,10 @@ on("matchStart", (m) => {
   battleHelper = null;
   slowerPace = false;
   helperHud.setBattle(null);
+  // A friend game's head start (S44) shows on both screens: the marks, and
+  // the start card in words.
+  twistHud.setBattle({ side: m.mySide, watching: false });
+  showTwistStartAfterCountdown(m.battle);
 });
 
 /**
@@ -1777,6 +1865,9 @@ const ctx: AppCtx = {
         title: bannersTapeTitle(),
         foe: [b.foe.name[0], b.foe.name[1]],
       });
+      // Its computer leads with its theme cards (S44), at the run's level for
+      // it (content/bannerFoes.ts foeProfile, the same call).
+      bot = createBot(Date.now() & 0xffff, themedProfile(b.foe.tier, b.foe.leadWith));
     }),
   watchTape: (id, speed = 1) =>
     afterCastGate(() => {
@@ -2161,10 +2252,10 @@ function refreshPreview(): void {
   // Preview what will actually happen: the Mirror aims and ghosts as the
   // card it would copy (blast radius, troop ghost), not as itself.
   const card =
-    effectiveCard(battle, localSide(), selectedCard)?.card ?? getCard(selectedCard);
+    effectiveCard(battle, localSide(), selectedCard, localSeat())?.card ?? getCard(selectedCard);
   const rect = canvasRect();
   const pos = scene.pick(lastPointer.x, lastPointer.y, rect);
-  const check = pos === null ? null : checkDeploy(battle, localSide(), selectedCard, pos.x, pos.y);
+  const check = pos === null ? null : checkDeploy(battle, localSide(), selectedCard, pos.x, pos.y, localSeat());
   const placing = card.kind !== "spell";
   const badSpot = check === "bad-spot";
   const radius =
@@ -2300,7 +2391,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
   const pos = scene.pick(clientX, clientY);
   if (!pos) return;
   const side = localSide();
-  const verdict = checkDeploy(battle, side, selectedCard, pos.x, pos.y);
+  const verdict = checkDeploy(battle, side, selectedCard, pos.x, pos.y, localSeat());
   if (verdict === "ok") {
     const online = onlineSession();
     if (online) {
@@ -2359,7 +2450,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
     // The answer is on the field, not in the hand: say why at the finger,
     // flash the region the words mean, and drop the ghost there and then.
     audio.cantPlaceHere();
-    const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y);
+    const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y, localSeat());
     if (why) {
       scene.badSpotPulse(pos.x, pos.y);
       hud.dropHint(badSpotText(why), clientX, clientY);
@@ -2519,8 +2610,15 @@ const battleEventSteps: readonly EventStep[] = [
   (ev) => scene.onEvent(ev),
   (ev) => emit("battleEvent", { ev, mySide: localSide() }),
   (ev) => {
-    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide()) {
+    // Our own plays only (a team game's teammate plays their own, S44).
+    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide() && (ev.seat ?? 0) === localSeat()) {
       battleCardsPlayed++;
+    }
+  },
+  (ev) => {
+    // Team up (S44): where our teammate's card landed flashes, so a child sees who played it.
+    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide() && (ev.seat ?? 0) !== localSeat()) {
+      scene.deployFlash(ev.x, ev.y);
     }
   },
   (ev) => {
@@ -2720,6 +2818,7 @@ function frameBody(now: number): void {
   // The Helper's next card, with its hand over it, about a second ahead (S55).
   const helperNext = battleHelper && !online && !battle.result && getPhase() === "playing" ? battleHelper.preview : null;
   helperHud.frame(helperNext, helperNext ? battleHelper!.previewProgress(soloTick) : 0);
+  twistHud.frame(battle, screenNow === "battle" && getPhase() === "playing");
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 
@@ -2742,7 +2841,7 @@ if (import.meta.env.DEV) {
     tick: () => onlineSession()?.tick ?? 0,
     net: () => {
       const s = onlineSession();
-      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved() };
+      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved(), seat: s.seat, team: s.team, alone: s.playingAlone };
     },
     mode: () => mode(),
     entities: () => battle.entities.length,
@@ -2756,7 +2855,7 @@ if (import.meta.env.DEV) {
     /** The field's tiles 0..18 x 0..32 on screen (page px; either viewpoint). */
     fieldRect: () => fieldRect(),
     /** The sim's verdict for the local player dropping `cardId` at (x, y). */
-    check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y),
+    check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y, localSeat()),
     /** Watch again (S43): taping now, the tape being watched (and whether it still matches), the last kept number. */
     tape: () => ({
       taping: taping !== null,

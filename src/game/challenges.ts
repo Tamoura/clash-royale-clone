@@ -1,5 +1,6 @@
 import { spawnUnits, type BattleState } from "./battle";
 import type { CardId } from "./cards";
+import { holdSpot, type BattleSetup } from "./setup";
 
 /** One scripted enemy deploy inside a challenge. */
 export interface ChallengeWave {
@@ -8,6 +9,11 @@ export interface ChallengeWave {
   cardId: CardId;
   x: number;
   y: number;
+  /**
+   * The wave holds the spot it lands on instead of marching (src/game/setup.ts
+   * guards): it fights whatever comes near, then walks back to its spot.
+   */
+  hold?: boolean;
 }
 
 /** A "defend this push" puzzle: survive the scripted waves. */
@@ -27,7 +33,7 @@ export interface Challenge {
   deck: CardId[];
   /** Seconds to survive (all your towers standing) to win. */
   surviveFor: number;
-  /** Troop waves only: spawnUnits throws for buildings and spells. */
+  /** Troop waves only: spawnUnits throws for buildings and spells (buildings standing at the start go in `setup`). */
   waves: ChallengeWave[];
   /** Gold granted the first time the challenge is beaten. */
   goldReward: number;
@@ -35,6 +41,12 @@ export interface Challenge {
   stars?: 1 | 2 | 3;
   /** Scripted battles only: the opponent's King tower starts with this much HP. */
   enemyKingHp?: number;
+  /**
+   * How the battle starts (src/game/setup.ts): enemy buildings standing,
+   * a damaged side tower, guards that hold a spot, each side's own Sparks.
+   * Applied with the weakened King by prepareTutorialBattle (tutorial.ts).
+   */
+  setup?: BattleSetup;
   /**
    * A card trial: the card this battle is built around. Its fixed deck holds
    * the card, so a trial plays even while the card is still locked.
@@ -209,7 +221,7 @@ export const CHALLENGES: Challenge[] = [
     name: "Mega Drop",
     nameAr: "الهبوط الكبير",
     blurb: "A Mega Knight lands at 0:02, and another one later! Keep all 3 towers standing for 0:40!",
-    blurbAr: "أمير المماليك يهبط عند ٠:٠٢، ثم يهبط آخر بعده! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+    blurbAr: "فارس الرعد يهبط عند ٠:٠٢، ثم يهبط آخر بعده! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
     deck: ["pekka", "mini-pekka", "skeleton-army", "knight", "cannon", "musketeer", "fireball", "zap"],
     surviveFor: 40,
     waves: [
@@ -290,6 +302,66 @@ export const CHALLENGES: Challenge[] = [
  * "New cards!" sheet's "Try it" buttons start them.
  */
 export const TRIAL_CHALLENGES: Challenge[] = [
+  // Round 11 (S44): the newest cards lead "Try the new cards". The Arabic
+  // uses the Golden Age names (the astronomer, the engineer, the falconer)
+  // and تشكيلة for the deck (src/ui/deckWords.test.ts).
+  {
+    id: "trial-lamp-keeper",
+    trial: "lamp-keeper",
+    name: "Try the Lamp Keeper!",
+    nameAr: "جرّب عالم الفلك!",
+    blurb: "Your deck has the Lamp Keeper. Her beam slows a whole line of enemies! Keep all 3 towers standing for 0:45!",
+    blurbAr: "تشكيلتك فيها عالم الفلك. لمعة إسطرلابه تُبطئ صفًّا كاملًا من الأعداء! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٥!",
+    deck: ["lamp-keeper", "knight", "archers", "musketeer", "fireball", "zap", "mini-pekka", "skeletons"],
+    surviveFor: 45,
+    // Troops walking one behind another down a lane: one beam slows them all.
+    waves: [
+      { at: 4, cardId: "knight", x: L, y: 10 },
+      { at: 4.5, cardId: "archers", x: L, y: 8.6 },
+      { at: 18, cardId: "hog-rider", x: R, y: 11 },
+      { at: 30, cardId: "valkyrie", x: L, y: 10 },
+      { at: 30.5, cardId: "musketeer", x: L, y: 8.6 },
+    ],
+    goldReward: 30,
+    stars: 1,
+  },
+  {
+    id: "trial-toymaker",
+    trial: "toymaker",
+    name: "Try the Toymaker!",
+    nameAr: "جرّب المهندسة!",
+    blurb: "Your deck has the Toymaker. He winds up clockwork beetles that march and nip! Keep all 3 towers standing for 0:45!",
+    blurbAr: "تشكيلتك فيها المهندسة. تصنع خنافس آلية تمشي وتقرص! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٥!",
+    deck: ["toymaker", "knight", "archers", "musketeer", "fireball", "arrows", "giant", "skeletons"],
+    surviveFor: 45,
+    waves: [
+      { at: 4, cardId: "knight", x: R, y: 11 },
+      { at: 16, cardId: "archers", x: L, y: 12 },
+      { at: 26, cardId: "giant", x: R, y: 10 },
+      { at: 36, cardId: "mini-pekka", x: L, y: 12 },
+    ],
+    goldReward: 30,
+    stars: 1,
+  },
+  {
+    id: "trial-kite-flyer",
+    trial: "kite-flyer",
+    name: "Try the Kite Flyer!",
+    nameAr: "جرّب الصقّار!",
+    blurb: "Your deck has the Kite Flyer. Her kite swoops hard on flying enemies! Keep all 3 towers standing for 0:40!",
+    blurbAr: "تشكيلتك فيها الصقّار. صقره ينقضّ بقوة على الأعداء الطائرين! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+    deck: ["kite-flyer", "knight", "archers", "musketeer", "fireball", "zap", "valkyrie", "skeletons"],
+    surviveFor: 40,
+    // Flyers, one kind after another: what her kite is for.
+    waves: [
+      { at: 4, cardId: "minions", x: L, y: 12 },
+      { at: 14, cardId: "baby-dragon", x: R, y: 11 },
+      { at: 24, cardId: "bats", x: L, y: 12 },
+      { at: 32, cardId: "balloon", x: R, y: 10 },
+    ],
+    goldReward: 30,
+    stars: 1,
+  },
   {
     id: "trial-stone-golem",
     trial: "stone-golem",
@@ -405,7 +477,8 @@ export function applyWaves(
 ): void {
   while (cursor.next < ch.waves.length && ch.waves[cursor.next].at <= state.time) {
     const w = ch.waves[cursor.next++];
-    spawnUnits(state, "enemy", w.cardId, w.x, w.y);
+    const units = spawnUnits(state, "enemy", w.cardId, w.x, w.y);
+    if (w.hold) holdSpot(units);
   }
 }
 

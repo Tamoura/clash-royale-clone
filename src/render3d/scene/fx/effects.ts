@@ -390,6 +390,40 @@ function shardGeometry(size: number, color: number): THREE.BufferGeometry {
   ]);
 }
 
+/**
+ * The Kite Flyer's swooping kite (round 11): a delta sail pointing along its
+ * flight, three panels (no spars, never a cross) and a short tail of bows.
+ */
+function kiteGeometry(size: number, color: number): THREE.BufferGeometry {
+  return merged(`kite|${size}|${color}`, () => {
+    const tri = (pts: [number, number][], hex: number): THREE.BufferGeometry => {
+      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * size, y * size)));
+      // Lying flat, nose forward along +z (the flight).
+      return paint(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }), hex, 1, xform(0, 0, 0, -Math.PI / 2));
+    };
+    return [
+      tri([[0, 1], [-1, -0.8], [-0.3, -0.8]], color),
+      tri([[0, 1], [-0.3, -0.8], [0.3, -0.8]], 0xf2d24a),
+      tri([[0, 1], [0.3, -0.8], [1, -0.8]], color),
+      ...[0, 1, 2].map((i) => paint(new THREE.SphereGeometry(size * 0.16, 6, 5), i % 2 ? 0xf2d24a : 0x9ad8b8, 1, xform(0, 0.01, -size * (1.05 + i * 0.35)))),
+    ];
+  });
+}
+
+/** The falconer's falcon diving (round 11): a brown body, cream breast, wings spread wide, gold beak forward. */
+function falconGeometry(size: number, color: number): THREE.BufferGeometry {
+  return merged(`falcon|${size}|${color}`, () => [
+    paint(new THREE.SphereGeometry(size * 0.5, 10, 8), color, 1, xform(0, 0, 0, 0, 0, 0, 0.8, 0.7, 1.5)),
+    paint(new THREE.SphereGeometry(size * 0.36, 8, 6), 0xe8dcc0, 1, xform(0, -size * 0.12, size * 0.15, 0, 0, 0, 0.8, 0.6, 1.2)),
+    paint(new THREE.SphereGeometry(size * 0.3, 8, 6), color, 1, xform(0, size * 0.05, size * 0.75)),
+    paint(new THREE.ConeGeometry(size * 0.1, size * 0.3, 6), 0xf2c14e, 1, xform(0, 0, size * 1.05, Math.PI / 2)),
+    // The wings: long rounded feathers swept back a little.
+    paint(new THREE.SphereGeometry(size * 0.5, 10, 6), 0x5c3c22, 1, xform(size * 0.85, size * 0.05, -size * 0.1, 0, 0.35, 0, 1.6, 0.14, 0.6)),
+    paint(new THREE.SphereGeometry(size * 0.5, 10, 6), 0x5c3c22, 1, xform(-size * 0.85, size * 0.05, -size * 0.1, 0, -0.35, 0, 1.6, 0.14, 0.6)),
+    paint(new THREE.ConeGeometry(size * 0.3, size * 0.5, 6), color, 1, xform(0, 0, -size * 0.85, -Math.PI / 2, 0, 0, 1, 1, 0.35)),
+  ]);
+}
+
 /** A small arrow-shaped missile oriented along its flight path (one draw). */
 export function makeArrow(color: number, length = 0.7, fletch = FLETCH_CREAM): THREE.Group {
   const g = new THREE.Group();
@@ -439,6 +473,10 @@ function buildProjectile(style: ProjectileStyle): THREE.Object3D {
       m.userData.spin = m;
       return m;
     }
+    case "kite":
+      return new THREE.Mesh(kiteGeometry(style.size, style.color), vcMat("plain", false));
+    case "falcon":
+      return new THREE.Mesh(falconGeometry(style.size, style.color), vcMat("plain", false));
     default: {
       // A magic orb keeps its hue (never a white blob): under the bloom threshold, lit only by its trail.
       const mat = sharedMat(`basic|${style.color}`, () => new THREE.MeshBasicMaterial({ color: style.color }));

@@ -23,6 +23,7 @@ import {
 } from "./battle";
 import { getCard, type CardId } from "./cards";
 import { useAbility } from "./abilities";
+import { canRaiseShield, laneAt, laneSpan, raiseShield, wallY, type Lane } from "./shield";
 
 /** Seconds between bot decisions. */
 export const THINK_INTERVAL = 1.0;
@@ -49,6 +50,12 @@ export interface BotProfile {
   spellIQ?: number;
   /** May finish a low tower with a spell (default true). */
   allowFinisher?: boolean;
+  /**
+   * Its theme cards (S44): a new push leads with one of these when it can
+   * (a Sky Bot with its flyers, a Builder with its buildings), before the
+   * usual win-condition. Empty (the default): the usual choice.
+   */
+  leadWith?: readonly CardId[];
 }
 
 /** Every knob resolved: what createBot fills in for a missing field. */
@@ -58,6 +65,7 @@ export const BOT_PROFILE_DEFAULTS: Readonly<Required<Omit<BotProfile, "thinkInte
   mistakeRate: 0,
   spellIQ: 1,
   allowFinisher: true,
+  leadWith: [],
 };
 
 export interface BotState extends Required<BotProfile> {
@@ -94,6 +102,7 @@ export function createBot(
     mistakeRate: profile.mistakeRate ?? BOT_PROFILE_DEFAULTS.mistakeRate,
     spellIQ: profile.spellIQ ?? BOT_PROFILE_DEFAULTS.spellIQ,
     allowFinisher: profile.allowFinisher ?? BOT_PROFILE_DEFAULTS.allowFinisher,
+    leadWith: profile.leadWith ? [...profile.leadWith] : BOT_PROFILE_DEFAULTS.leadWith,
   };
 }
 
@@ -170,6 +179,43 @@ function isTankCard(id: CardId): boolean {
   return c.kind === "troop" && (c.unit.targetsBuildingsOnly || c.unit.maxHp >= TANK_HP);
 }
 
+/**
+ * A slow tank win-condition (the Giant, the Royal Giant, the Stone Golem):
+ * sent to the bridge with too few Sparks left to follow it, it walks into
+ * the defence alone. Round 11 (S44, the Giant pass): such a tank goes down
+ * at the back, beside its own King's tower, when the Sparks left after it
+ * would not pay for a support card; its long walk refills the Sparks, and
+ * the support goes down just behind it (tryPush). Only a careful bot plans
+ * this (plansTankPush); a sleepy one still sends its tank to the bridge.
+ */
+function isSlowTank(id: CardId): boolean {
+  const c = getCard(id);
+  return c.kind === "troop" && c.unit.targetsBuildingsOnly && c.unit.speed === "slow" && !c.unit.flying;
+}
+
+/** Sparks a slow tank wants left over to be supported at once (a support card's price). */
+export const SLOW_TANK_SUPPORT = 4;
+/** Where a slow tank starts its long walk: beside its own King's tower (own frame). */
+const BACK_Y = 4;
+/**
+ * Slips (mistakeRate) at or above this: the bot is too sleepy to plan a
+ * tank's walk. Warm-up, Friendly and Steady keep the old bridge drop, so
+ * a beginner's computer stays as gentle as before; Fair, Tough, the lab's
+ * and the puzzle solver's bots plan it.
+ */
+export const TANK_PLAN_SLIPS = 0.3;
+
+/** Does this bot plan a slow tank's walk (the Giant pass)? */
+export function plansTankPush(bot: Pick<BotState, "mistakeRate">): boolean {
+  return bot.mistakeRate < TANK_PLAN_SLIPS;
+}
+
+/** An air hunter: a troop whose hits on flyers count extra (the Kite Flyer). */
+function huntsAirCard(id: CardId): boolean {
+  const c = getCard(id);
+  return c.kind === "troop" && (c.unit.airDamageFactor ?? 1) > 1;
+}
+
 /** A defensive building (Cannon, Tombstone) — anything but the collector. */
 function isDefensiveBuilding(id: CardId): boolean {
   const c = getCard(id);
@@ -182,10 +228,10 @@ function isEconomyBuilding(id: CardId): boolean {
   return c.kind === "building" && c.unit.elixirInterval > 0;
 }
 
-/** The bot's own tanks/win-conditions currently on the field. */
+/** The bot's own tanks/win-conditions currently on the field (a guard holding its spot is no push). */
 function botTanks(c: Ctx): Entity[] {
   return c.s.entities.filter(
-    (e) => e.side === c.side && e.kind === "troop" && e.cardId !== null && isTankCard(e.cardId),
+    (e) => e.side === c.side && e.kind === "troop" && e.cardId !== null && !e.holdAt && isTankCard(e.cardId),
   );
 }
 
@@ -457,7 +503,11 @@ function tryDefend(c: Ctx): boolean {
   }
   const cards = defenseCandidates(c, threat);
   if (cards.length === 0) return false;
-  const card = cards[Math.floor(c.bot.rng() * cards.length)];
+  // An air hunter (the Kite Flyer, sim v4) answers a flyer first: it is
+  // what it is for. One draw either way, so a hand without one plays as before.
+  const hunters = threat.flying ? cards.filter(huntsAirCard) : [];
+  const pool = hunters.length > 0 ? hunters : cards;
+  const card = pool[Math.floor(c.bot.rng() * pool.length)];
   const spot = defenseSpot(c, threat);
   return place(c, card, spot.x, fy(c, spot.y));
 }
@@ -500,10 +550,24 @@ function tryPush(c: Ctx): boolean {
       .filter((id) => getCard(id).kind === "troop" && !isWinCondition(id))
       .sort(byCostAsc);
     const pick = flyer ?? support[0] ?? affordable[0];
+    // A slow tank still walking up its own half: the support goes down just
+    // behind it, so the two arrive together (at the bridge it ran on ahead).
+    const leadY = fy(c, lead.y);
+    if (plansTankPush(c.bot) && lead.cardId !== null && isSlowTank(lead.cardId) && leadY < bridgeY - 1) {
+      if (place(c, pick, clamp(lead.x, 1, ARENA_WIDTH - 1), fy(c, Math.max(1.5, leadY - 1.5)))) return true;
+    }
     return place(c, pick, nearestBridgeX(lead.x), bridgeY);
   }
 
   const lane = BRIDGE_XS[c.bot.rng() < 0.5 ? 0 : 1];
+  // A themed bot leads with its theme cards when it can (a building goes
+  // in front of its own King, where the usual collector spot is).
+  const theme = c.bot.leadWith.length > 0 ? affordable.filter((id) => c.bot.leadWith.includes(id)) : [];
+  if (theme.length > 0) {
+    const pick = theme[Math.floor(c.bot.rng() * theme.length)];
+    if (getCard(pick).kind === "building") return place(c, pick, lane, fy(c, RIVER_Y - 4.5));
+    return place(c, pick, lane, bridgeY);
+  }
   // Otherwise lead with a win-condition; failing that, commit the most
   // expensive troop we can (a meaningful unit, never a stray skeleton).
   const wincons = affordable.filter(isWinCondition);
@@ -511,6 +575,10 @@ function tryPush(c: Ctx): boolean {
     // Random among win-cons: a fixed tie-break (e.g. always the priciest)
     // left equal-cost cards rotting in hand for whole matches.
     const pick = wincons[Math.floor(c.bot.rng() * wincons.length)];
+    // A slow tank that would leave too few Sparks to follow it starts at the back.
+    if (plansTankPush(c.bot) && isSlowTank(pick) && c.me.elixir.amount - getCard(pick).cost < SLOW_TANK_SUPPORT) {
+      if (place(c, pick, lane < ARENA_WIDTH / 2 ? lane + 2.5 : lane - 2.5, fy(c, BACK_Y))) return true;
+    }
     return place(c, pick, lane, bridgeY);
   }
   const troops = affordable.filter((id) => getCard(id).kind === "troop");
@@ -623,11 +691,60 @@ function tryMirror(c: Ctx): boolean {
   return place(c, "mirror", nearestBridgeX(lead.x), fy(c, RIVER_Y - 4));
 }
 
+/** Sparks' worth of the other side's troops coming at one lane before the bot raises its shield. */
+export const SHIELD_THREAT = 7;
+/**
+ * ...and only to save a tower: that lane's side tower under this share of
+ * its health, or, with it gone, the King's tower under SHIELD_KING_SHARE.
+ * Round 11 review: at 60% (or any fallen tower) the computer raised its
+ * shield in about 9 Rookie battles in 10, just as a child's push reached a
+ * hurt tower; the twist is the child's tool, and the computer's is rare.
+ */
+export const SHIELD_TOWER_SHARE = 0.3;
+/** With the lane's side tower gone: the King's tower under this share of its health. */
+export const SHIELD_KING_SHARE = 0.3;
+/** How far past the river (on the other side's half) a troop counts as coming at the lane. */
+const SHIELD_LOOK = 5;
+
+/**
+ * The lane shield (src/game/shield.ts, Rookie battles only): the computer
+ * raises its one shield in a lane where a big push (SHIELD_THREAT Sparks'
+ * worth, each card counted once) is crossing toward a tower that is nearly
+ * down (under SHIELD_TOWER_SHARE), or, with that tower fallen, toward a hurt
+ * King (under SHIELD_KING_SHARE). Gentle on purpose: it keeps its shield
+ * for a last stand, and the battle's banner says when it is up.
+ */
+function tryShield(c: Ctx): boolean {
+  if (!canRaiseShield(c.s, c.side)) return false;
+  const line = fy(c, wallY(c.side)); // the wall in the bot's own frame
+  for (const lane of ["left", "right"] as Lane[]) {
+    const { x0, x1 } = laneSpan(lane);
+    const coming = oppTroops(c).filter((e) => {
+      const y = fy(c, e.y);
+      return e.x >= x0 && e.x <= x1 && y > line && y <= RIVER_Y + SHIELD_LOOK;
+    });
+    if (coming.length === 0) continue;
+    const cards = new Set(coming.map((e) => e.sourceCardId ?? e.cardId).filter((id): id is CardId => id !== null));
+    let worth = 0;
+    for (const id of cards) worth += getCard(id).cost;
+    if (worth < SHIELD_THREAT) continue;
+    const tower = c.s.entities.find((e) => e.side === c.side && e.kind === "princess-tower" && laneAt(e.x) === lane);
+    if (tower && tower.hp >= tower.maxHp * SHIELD_TOWER_SHARE) continue;
+    if (!tower) {
+      const king = c.s.entities.find((e) => e.side === c.side && e.kind === "king-tower");
+      if (!king || king.hp >= king.maxHp * SHIELD_KING_SHARE) continue;
+    }
+    if (raiseShield(c.s, c.side, lane)) return true;
+  }
+  return false;
+}
+
 /** Make at most one play right now. */
 export function botThink(state: BattleState, bot: BotState): void {
   if (state.result) return;
   const c = makeCtx(state, bot);
   if (bot.allowFinisher && tryFinisher(c)) return;
+  if (state.shields && tryShield(c)) return;
   if (tryAbility(c)) return;
   if (tryFreeze(c)) return;
   if (trySpellCluster(c)) return;

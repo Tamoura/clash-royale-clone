@@ -19,6 +19,12 @@
  * link and Share send, so the other tablet's own camera app opens the game
  * and joins; the game never asks for a camera.
  *
+ * Team up (S44): "How do you want to play?" offers Each other (as
+ * before) or Team up, the two friends on one side against the computer at
+ * a level they choose together (the room's maker sets it). The first time
+ * a player picks Team up, and before a friend's first team battle, a
+ * short guide shows (ui/teamGuide.ts); the battle waits for it.
+ *
  * The game server may be asleep (S22, match/wakeUp.ts). Opening this screen
  * sends it one plain wake-up request. A try that never reaches it, in about
  * the first 75 seconds, shows "Waking up the game server…" with a gentle
@@ -58,6 +64,9 @@ import { cardDisplayName } from "../../render/cardNames";
 import { wakeRetry, wakeServer } from "../../match/wakeUp";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { ARABIC } from "../../render3d/theme";
+import type { MatchMode } from "../../net/protocol";
+import type { HeadStart } from "../../match/twists";
+import { TWIST_WORDS } from "../twistWords";
 import { button, holdToasts, screenHeader, segmented, toast } from "../components";
 import { codeAnimalSvg } from "../codeAnimals";
 import { codeDigits, tr } from "../i18n";
@@ -66,6 +75,20 @@ import { nickname } from "../nickname";
 import { getPrefs, newNick, ownNick, reducedMotion } from "../prefs";
 import { qrSvg } from "../qr";
 import { fillRoomCode, roomCodeShared, roomCodeText } from "../roomCode";
+import { speakerButton } from "../readAloud";
+import { teamGuide } from "../teamGuide";
+import {
+  TEAM_LEVELS,
+  markTeamGuideSeen,
+  saveTeamLevel,
+  savedTeamLevel,
+  teamGuideSeen,
+  teamLevelBlurb,
+  teamLevelName,
+  teamWord,
+  withAgainst,
+} from "../../match/teamPlay";
+import "../styles/team.css";
 
 /**
  * The lobby once remembered its last tab ("quick" or "friend") here. There
@@ -77,6 +100,8 @@ const OLD_TAB_KEY = "cr-clone-lobby-tab";
 const FOUND_MS = 1100;
 
 type Flow = "create" | "join";
+/** Play each other (as before) or Team up against the computer (S44). */
+type Way = "versus" | "team";
 /** The four steps every attempt walks through. */
 type Step = 0 | 1 | 2 | 3;
 
@@ -136,6 +161,11 @@ export function codeBoxEcho(raw: string): { word: string; number: string; svg: s
   return word ? { word: CODE_WORD_AR[word], number: codeDigits(rest, true), svg: codeAnimalSvg(word, "lobby-echo__animal") } : null;
 }
 
+/** A friend game's mode with the head start its maker gives the friend (S44; none is left out). */
+export function withHeadStart(mode: MatchMode, headStart: HeadStart): MatchMode {
+  return headStart === 0 ? mode : { ...mode, guestHeadStart: headStart };
+}
+
 /** Every relay refusal, in words a kid understands. */
 export function failText(reason: FailReason, flow: Flow): string {
   switch (reason) {
@@ -185,6 +215,16 @@ export function failText(reason: FailReason, flow: Flow): string {
       );
     case "room-closed":
       return tr("That game was closed. Ask your friend to make a new one.", "أُغلقت تلك المباراة. اطلب من صديقك أن ينشئ واحدة جديدة.");
+    case "friend-update":
+      // Our game is newer than the friend's who made the room (S44): they
+      // need to update, and their room closed (it was told to update), so a
+      // new code comes after. Round 11 review: name the button their screen
+      // shows ("Reload", «أعد التحميل»), not "update", which a young child
+      // does not know. A plain fact, no blame.
+      return tr(
+        "Your friend's game is older. Ask them to tap Reload. Then ask them for a new code.",
+        "لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم اطلب منه رمزًا جديدًا.",
+      );
   }
 }
 
@@ -226,6 +266,13 @@ export function waitLine(v: SessionView): string {
           return tr("OK, not now. Your code still works for your friend.", "حسنًا، ليس الآن. رمزك ما زال يعمل لصديقك.");
         case "left":
           return tr("They left. Waiting for your friend to join…", "غادر. بانتظار انضمام صديقك…");
+        case "older":
+          // A friend with an older game typed the code and was told to
+          // update (S44); the room and its code still wait for them.
+          return tr(
+            "Your friend's game is older. Ask them to tap Reload. Then they can type your code again.",
+            "لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم يكتب رمزك مرة أخرى.",
+          );
         default:
           return tr("Waiting for your friend to join…", "بانتظار انضمام صديقك…");
       }
@@ -291,12 +338,17 @@ export function answerButtons(onYes: () => void, onNo: () => void): HTMLButtonEl
   return [yes, no];
 }
 
-/** Labels for the four status steps (step 2 depends on the flow). */
-function stepLabels(flow: Flow): [string, string, string, string] {
+/** Labels for the four status steps (step 2 depends on the flow; a team game says teammate). */
+/** The friend (or, in Team up, the teammate) went before the battle began. */
+export function leftBeforeStart(team: boolean): string {
+  return team ? teamWord("mateLeftBefore") : tr("Your opponent left before the match started.", "غادر خصمك قبل بدء المباراة.");
+}
+
+export function stepLabels(flow: Flow, team = false): [string, string, string, string] {
   return [
     tr("Connecting", "الاتصال"),
-    flow === "join" ? tr("Joining", "الانضمام") : tr("Waiting for friend", "بانتظار صديقك"),
-    tr("Opponent found", "وجدنا خصمًا"),
+    flow === "join" ? tr("Joining", "الانضمام") : team ? teamWord("waitMate") : tr("Waiting for friend", "بانتظار صديقك"),
+    team ? teamWord("mateFound") : tr("Opponent found", "وجدنا خصمًا"),
     tr("Syncing", "المزامنة"),
   ];
 }
@@ -334,6 +386,11 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   let found: MatchInfo | null = null;
   let foundTimer = 0;
   let disposed = false;
+  // Team up (S44): the way to play, the computer's level, and the guide on screen.
+  let way: Way = "versus";
+  let teamLevel = savedTeamLevel();
+  /** The first-time guide over the lobby's choices (picked Team up), or in the status card (a first team battle). */
+  let guide: { el: HTMLElement; dispose(): void; where: "choose" | "found" } | null = null;
 
   pickerRoot.innerHTML = "";
   const root = el("div", "lobby-v2");
@@ -377,6 +434,30 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   paintNick();
   me.append(crest, meText);
   root.appendChild(me);
+
+  // ---- How do you want to play? Each other, or Team up (S44)
+  const wayWrap = el("section", "lobby-way");
+  wayWrap.appendChild(el("h3", "lobby-label", teamWord("playLabel")));
+  const waySeg = segmented<Way>({
+    options: [
+      { value: "versus", label: teamWord("versus"), icon: "sword", blurb: teamWord("versusBlurb") },
+      { value: "team", label: teamWord("team"), icon: "handshake", blurb: teamWord("teamBlurb") },
+    ],
+    value: way,
+    ariaLabel: teamWord("playLabel"),
+    onChange: (w) => {
+      way = w;
+      // The first time a player picks Team up, the short guide shows.
+      if (w === "team" && !teamGuideSeen()) openGuide("choose");
+      paintWay();
+    },
+  });
+  wayWrap.appendChild(waySeg);
+  root.appendChild(wayWrap);
+  // Where the guide shows over the choices (Team up picked, or "How we play together").
+  const choiceGuide = el("div", "lobby-guide lobby-guide--choose");
+  choiceGuide.hidden = true;
+  root.appendChild(choiceGuide);
 
   // ---- Not set up on this site
   if (!configured) {
@@ -422,7 +503,50 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     },
   });
   modeWrap.appendChild(modeSeg);
+  // A head start for the friend who joins (S44): chosen by whoever makes the
+  // game, never for themselves, and shown on both screens in the battle.
+  // It reaches the battle only through a game made here (Create a game).
+  let headStart: HeadStart = 0;
+  modeWrap.appendChild(el("h3", "lobby-label lobby-label--head", tr(...TWIST_WORDS.lobbyLabel)));
+  const headSeg = segmented<string>({
+    options: [
+      { value: "0", label: tr(...TWIST_WORDS.sizeNone) },
+      { value: "1", label: tr(...TWIST_WORDS.sizeSmall), icon: "rabbit" },
+      { value: "2", label: tr(...TWIST_WORDS.sizeBig), icon: "rabbit" },
+    ],
+    value: "0",
+    ariaLabel: tr(...TWIST_WORDS.lobbyLabel),
+    onChange: (v) => {
+      headStart = v === "2" ? 2 : v === "1" ? 1 : 0;
+    },
+  });
+  headSeg.classList.add("lobby-headstart");
+  modeWrap.appendChild(headSeg);
+  modeWrap.appendChild(el("p", "lobby-note lobby-note--head", tr(...TWIST_WORDS.lobbyNote)));
   root.appendChild(modeWrap);
+
+  // ---- Team up: the computer's level, chosen together (the room's maker sets it)
+  const levelWrap = el("section", "lobby-level");
+  levelWrap.appendChild(el("h3", "lobby-label", teamWord("levelLabel")));
+  const levelSeg = segmented<number>({
+    options: TEAM_LEVELS.map((lv) => ({ value: lv, label: teamLevelName(lv), blurb: teamLevelBlurb(lv) })),
+    value: teamLevel,
+    ariaLabel: teamWord("levelLabel"),
+    onChange: (lv) => {
+      teamLevel = lv;
+      saveTeamLevel(lv);
+    },
+  });
+  levelWrap.appendChild(levelSeg);
+  const levelLine = el("p", "lobby-level__line");
+  const levelWords = el("span", "", teamWord("levelLine"));
+  const levelSay = speakerButton({ id: "team.level", read: () => [levelWords] });
+  levelLine.append(levelWords, ...(levelSay ? [levelSay] : []));
+  levelWrap.appendChild(levelLine);
+  const howBtn = button({ variant: "ghost", icon: "info", label: teamWord("how"), onClick: () => openGuide("choose") });
+  howBtn.classList.add("lobby-how");
+  levelWrap.appendChild(howBtn);
+  root.appendChild(levelWrap);
 
   // ---- Create or join
   const friendPanel = el("section", "lobby-panel lobby-panel--friend");
@@ -433,6 +557,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     label: tr("Create a game", "أنشئ مباراة"),
     onClick: () => startCreate(),
   });
+  const createLabel = createBtn.querySelector<HTMLElement>(".ui-btn__label");
   createBtn.classList.add("lobby-wide");
   const orLine = el("div", "lobby-or", tr("or join with a code", "أو انضم برمز"));
   const joinRow = el("form", "lobby-join");
@@ -541,7 +666,10 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   const wakeArt = el("div", "lobby-wake");
   wakeArt.innerHTML = WAKE_ART;
   wakeArt.hidden = true;
-  status.append(steps, wakeArt, foundCard, statusLine, statusSub, statusActions);
+  // A first team battle's guide waits here (S44): the battle starts on its last button.
+  const guideSlot = el("div", "lobby-guide");
+  guideSlot.hidden = true;
+  status.append(steps, wakeArt, foundCard, guideSlot, statusLine, statusSub, statusActions);
 
   root.append(friendPanel, invite, status);
 
@@ -607,6 +735,12 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     s.onMatch = (m) => {
       if (disposed || session !== s) return;
       found = m;
+      // A first team battle: the guide first; the battle (and the teammate's tablet) waits for it.
+      if (m.team && !teamGuideSeen()) {
+        openGuide("found");
+        render();
+        return;
+      }
       render();
       foundTimer = window.setTimeout(
         () => {
@@ -617,7 +751,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
             leaveOnline();
             session = null;
             found = null;
-            showProblem(tr("Your opponent left before the match started.", "غادر خصمك قبل بدء المباراة."));
+            showProblem(leftBeforeStart(!!m.team));
             return;
           }
           s.onMatch = (next) => beginOnlineMatch(ctx, next);
@@ -644,7 +778,13 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   /** One try of the current run: a new game, or the code the child typed (kept as it was). */
   function tryNow(): void {
     if (!tries) return;
-    if (tries.flow === "create") begin("create")?.create(netDeck, onlineMode(modeId).match);
+    if (tries.flow === "create") {
+      // Team up: the normal pace, the level chosen together (the relay keeps it for version 4 games).
+      // A team game never carries a head start: the two friends are on one side,
+      // and the head start's choice is hidden with the modes while Team up is picked.
+      const mode = way === "team" ? { elixirRate: 1, mirror: false, teamFoe: teamLevel } : withHeadStart(onlineMode(modeId).match, headStart);
+      begin("create")?.create(netDeck, mode);
+    }
     else if (tries.code) begin("join")?.join(tries.code, netDeck);
   }
 
@@ -724,10 +864,74 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     tryNow();
   }
 
+  /**
+   * The first-time guide to team play (ui/teamGuide.ts). "choose": over the
+   * lobby's choices (Team up picked, or "How we play together"), closed by
+   * Got it. "found": in the status card before a first team battle, whose
+   * Let's go! starts it.
+   */
+  function openGuide(where: "choose" | "found"): void {
+    closeGuide();
+    const g = teamGuide({
+      crest: getPrefs().crest,
+      finish: where === "found" ? "go" : "gotIt",
+      onDone: () => {
+        markTeamGuideSeen();
+        closeGuide();
+        if (where === "found") startFound();
+        else render();
+      },
+    });
+    guide = { ...g, where };
+    if (where === "found") {
+      guideSlot.replaceChildren(g.el);
+      guideSlot.hidden = false;
+    } else {
+      choiceGuide.replaceChildren(g.el);
+      choiceGuide.hidden = false;
+      scrollToTop(g.el, "nearest");
+    }
+    render();
+  }
+
+  function closeGuide(): void {
+    const g = guide;
+    guide = null;
+    if (!g) return;
+    g.dispose();
+    g.el.remove();
+    guideSlot.hidden = true;
+    choiceGuide.hidden = true;
+  }
+
+  /** The team we found: after the guide, the match takes over (as after "Opponent found"). */
+  function startFound(): void {
+    const s = session;
+    const m = found;
+    if (disposed || !s || !m) return;
+    if (s.view().t === "ended") {
+      leaveOnline();
+      session = null;
+      found = null;
+      showProblem(leftBeforeStart(!!m.team));
+      return;
+    }
+    s.onMatch = (next) => beginOnlineMatch(ctx, next);
+    beginOnlineMatch(ctx, m);
+  }
+
+  /** Each other or Team up: their own choices and their own Create button. */
+  function paintWay(): void {
+    const team = way === "team";
+    if (createLabel) createLabel.textContent = team ? teamWord("create") : tr("Create a game", "أنشئ مباراة");
+    render();
+  }
+
   /** Leave the current attempt's session (any step). */
   function stopAttempt(): void {
     if (foundTimer) window.clearTimeout(foundTimer);
     foundTimer = 0;
+    if (guide?.where === "found") closeGuide();
     if (session) leaveOnline();
     session = null;
     found = null;
@@ -796,8 +1000,12 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     const asked = v?.t === "asked" ? v : null;
     // The calm "still waking up" card stands alone too, so it never drops
     // below Create / Join on a small phone (its OK brings them back).
-    friendPanel.hidden = active || wake === "asleep";
-    modeWrap.hidden = active || wake === "asleep";
+    // The guide over the choices stands alone until Got it.
+    const choosing = guide?.where === "choose";
+    friendPanel.hidden = active || wake === "asleep" || choosing;
+    wayWrap.hidden = active || wake === "asleep";
+    modeWrap.hidden = active || wake === "asleep" || way === "team" || choosing;
+    levelWrap.hidden = active || wake === "asleep" || way !== "team" || choosing;
     // The nickname is sent with each attempt: no new one mid-attempt.
     reroll.disabled = active;
 
@@ -834,13 +1042,14 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
     // Which step are we on?
     let step: Step = 0;
-    if (found) step = foundTimer ? 2 : 3;
+    if (found) step = foundTimer || guide?.where === "found" ? 2 : 3;
     else if (v?.t === "waiting" || v?.t === "asked" || v?.t === "knocking") step = 1;
     // A join has no "waiting" reply: the first pong says the socket is up,
     // and any refusal other than "unreachable" came from the relay itself.
     else if (flow === "join" && (session?.rtt != null || (failed && failed !== "unreachable"))) step = 1;
     else if (failed && failed !== "unreachable") step = 1;
-    const labels = stepLabels(flow);
+    const teamGame = found ? found.team !== null : flow === "create" && way === "team";
+    const labels = stepLabels(flow, teamGame);
     stepEls.forEach((li, i) => {
       if (stepLabelEls[i].textContent !== labels[i]) stepLabelEls[i].textContent = labels[i];
       li.dataset.state = failed || problem ? (i < step ? "done" : i === step ? "error" : "todo") : i < step ? "done" : i === step ? "now" : "todo";
@@ -852,6 +1061,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     const shown = found ? found.opponent : asked ? asked.guest : null;
     foundCard.hidden = !found && !asked;
     foundCard.classList.toggle("lobby-found--knock", !!asked && !found);
+    foundCard.classList.toggle("lobby-found--team", !!found?.team);
     if (!foundCard.hidden) {
       foundCrest.innerHTML = icon(`crest-${((shown?.crest ?? 0) % 12) as CrestIndex}`);
       foundName.textContent = opponentDisplayName(shown);
@@ -862,10 +1072,13 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (failed) line = failText(failed, flow);
     else if (problem) line = problem;
     else if (wake) line = wakeLines(wake).line;
+    else if (found && guide?.where === "found") line = "";
     else if (found) line = foundTimer ? tr("Get ready!", "استعد!") : tr("Setting up the arena…", "نجهّز الساحة…");
     else if (v) line = waitLine(v);
     if (statusLine.textContent !== line) statusLine.textContent = line;
     let sub = "";
+    // A team we found: who with, and against which computer.
+    if (!failed && !problem && found?.team) sub = withAgainst(opponentDisplayName(found.team.mate), found.team.level);
     if (!failed && !problem && !found) {
       if (wake) sub = wakeLines(wake).sub;
       else if (asked) sub = tr("Only let in a friend you know.", "أدخِل فقط صديقًا تعرفه.");
@@ -876,7 +1089,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
 
     // Actions: cancel while busy; retry/reload when it failed; the two
     // answers while someone is at the door.
-    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}|${wake ?? ""}`;
+    const key = `${failed ?? ""}|${problem ?? ""}|${active}|${found ? 1 : 0}|${asked?.id ?? ""}|${wake ?? ""}|${guide?.where ?? ""}`;
     if (statusActions.dataset.key !== key) {
       const changed = statusActions.dataset.key !== undefined && statusActions.dataset.key !== "";
       statusActions.dataset.key = key;
@@ -944,6 +1157,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     disposed = true;
     if (disposeOpen === dispose) disposeOpen = null;
     if (foundTimer) window.clearTimeout(foundTimer);
+    guide?.dispose();
     // Leaving the screen stops the tries (S22), and lets any waiting message out.
     stopTrying();
     letToastsOut();

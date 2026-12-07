@@ -267,3 +267,37 @@ describe("Play a friend: no clock", () => {
     expect(lobbySource).not.toMatch(/setInterval|fmtTime|formatTime|lobby-status__time/);
   });
 });
+
+describe("Play a friend: a head start for the friend (S44)", () => {
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) the maker chooses None, Small or Big; the friend who joins starts with it`, async () => {
+      const s = await openLobby(edition);
+      const { TWIST_WORDS: W } = await import("../twistWords");
+      const { HEAD_STARTS } = await import("../../match/twists");
+      const say = (w: readonly [string, string]): string => (edition === "arabic" ? w[1] : w[0]);
+      expect(s.root.querySelector(".lobby-label--head")!.textContent).toBe(say(W.lobbyLabel));
+      expect(s.root.querySelector(".lobby-note--head")!.textContent).toBe(say(W.lobbyNote));
+      // Round 11 review: it says how to get one yourself (only the room's maker gives one).
+      expect(s.root.querySelector(".lobby-note--head")!.textContent).toContain(edition === "arabic" ? "ليُنشئ صديقك المباراة" : "Your friend makes the game.");
+      const opts = s.root.querySelectorAll(".lobby-headstart .ui-seg__opt");
+      expect(opts.map((o) => o.textContent)).toEqual([say(W.sizeNone), say(W.sizeSmall), say(W.sizeBig)]);
+      expect(opts[0].getAttribute("aria-checked")).toBe("true"); // none until chosen
+      opts[2].click();
+      const code = create(s);
+      const guest = knock(s, code);
+      const got: { sparks: number; rate: number | undefined }[] = [];
+      guest.onMatch = (m) => got.push({ sparks: m.battle.enemy.elixir.amount, rate: m.battle.enemy.sparksRate });
+      s.buttons()[0].click(); // Let them in
+      s.relay.pump();
+      expect(s.relay.rejected).toEqual([]);
+      expect(got).toEqual([{ sparks: HEAD_STARTS[2].sparks, rate: HEAD_STARTS[2].sparksRate }]);
+    });
+  }
+
+  it("with None, the friend game is the ordinary one (nothing extra is sent)", async () => {
+    const s = await openLobby("normal");
+    const { withHeadStart } = s.lobby;
+    expect(withHeadStart({ elixirRate: 1, mirror: false }, 0)).toEqual({ elixirRate: 1, mirror: false });
+    expect(withHeadStart({ elixirRate: 3, mirror: false }, 1)).toEqual({ elixirRate: 3, mirror: false, guestHeadStart: 1 });
+  });
+});

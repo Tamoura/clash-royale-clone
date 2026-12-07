@@ -101,7 +101,17 @@ export type NewsPic =
   // Round 10 (both editions): the battle's healing hearts and dizzy swirls;
   // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
-  | "effects" | "keepers" | "bowlook";
+  | "effects" | "keepers" | "bowlook"
+  | "newcards"
+  // Round 11 (both editions): the lane shield of Friendly battles, the Big
+  // Finish in Party modes, a head start a grown-up can give, and the theme
+  // bots that lead with their own cards.
+  | "shieldlane" | "finale" | "headstart" | "themebots"
+  // Round 11 (both editions): Team up, two friends against the computer.
+  | "team"
+  // Round 11 (both editions): puzzles and a trail battle that start with a
+  // fort standing (a tower with the builder's hammer).
+  | "fort";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -299,7 +309,52 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "bowlook", title: ["A new look for the Bow Lady", "صاحبة القوس بحلّة جديدة"], edition: "golden" },
     ],
   },
+  {
+    // Round 11, the one battle-rules update (S44). Each round 11 track adds
+    // what a child will notice here; this one says what the update means
+    // for friend games: a friend on the older game cannot play this one
+    // until they update too (the lobby says so kindly when it happens).
+    // Only while friend games are on, like Play a friend's own news.
+    id: "2026-12-round-11",
+    items: [
+      {
+        // The picture is Play a friend's (Home's two buttons and the square code).
+        pic: "friend",
+        title: ["Playing a friend?", "تلعب مع صديق؟"],
+        line: ["You both need the newest version.", "يحتاج كلاكما إلى أحدث إصدار."],
+        online: true,
+      },
+      {
+        // The three new cards' own pictures (S44, the new-cards track): the
+        // Lamp Keeper, the Toymaker and the Kite Flyer in Classic; the
+        // astronomer, the engineer and the falconer in the Golden Age.
+        pic: "newcards",
+        title: ["Three new cards", "ثلاث بطاقات جديدة"],
+        line: ["Lamp Keeper, Toymaker and Kite Flyer.", "عالم الفلك والمهندسة والصقّار."],
+      },
+      {
+        // Team up (S44): two friends' crests and a handshake, as Play a friend shows it.
+        pic: "team",
+        title: ["Team up with a friend", "العبا معًا كفريق"],
+        line: ["Beat the computer together, in Play a friend.", "اهزما الكمبيوتر معًا، في «العب مع صديق»."],
+        online: true,
+      },
+      // The twists-and-head-start track (S44): four small tiles, so the
+      // sheet still fits one phone screen.
+      { pic: "shieldlane", title: ["A lane shield against gentle bots", "درع المسار أمام الروبوت اللطيف"] },
+      { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
+      // A head start is given in Play a friend: only while friend games are on.
+      { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"], online: true },
+      { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائراته أولًا"] },
+      // The content track (S44): new attack puzzles, and forts to break in
+      // puzzles and on the Adventure Trail. A small tile.
+      { pic: "fort", title: ["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"] },
+    ],
+  },
 ] as NewsUpdate[]);
+
+/** Round 11's new cards, as the What's new picture shows them (S44). */
+export const ROUND_11_CARDS: readonly CardId[] = Object.freeze(["lamp-keeper", "toymaker", "kite-flyer"] as CardId[]);
 
 /** An update's items for one edition, in order (Play a friend's only while friend games are on). */
 export function newsItemsFor(update: NewsUpdate, arabic: boolean = ARABIC, online: boolean = onlineAllowed()): NewsItem[] {
@@ -578,6 +633,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "keepers") {
     // The first Gatekeeper (Hazel) at her lighthouse, as the Trail draws her now.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i>`;
+  } else if (pic === "newcards") {
+    // Round 11's three new cards, side by side, as their cards show them.
+    castPictures(box, () => ROUND_11_CARDS.map((id) => portrait(id, 30)));
   } else if (pic === "bowlook") {
     // The bow lady's own card picture, in her new look.
     castPictures(box, () => [portrait("princess", 30)]);
@@ -652,6 +710,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "puzzles") {
     // A tower with the Challenges' puzzle piece on it.
     box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "fort") {
+    // A tower with the builder's hammer on it (the trail's fort picture).
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("hammer")}</i>`;
   } else if (pic === "adventure") {
     // The first Gatekeeper (this edition's own), with the trail's flag.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;
@@ -667,6 +728,23 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "family") {
     // Two of the players' own badges (the flower and the boat) and the family's crown.
     box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
+  } else if (pic === "shieldlane") {
+    // The lane shield's own button picture: a round shield.
+    box.innerHTML = `<i class="wn-big">${icon("shield")}</i>`;
+  } else if (pic === "finale") {
+    // The Big Finish's party picture (an hourglass) with the Sparks drop.
+    box.innerHTML = `<i class="wn-big">${icon("hourglass")}</i><i class="wn-lockbadge">${icon("elixir")}</i>`;
+  } else if (pic === "headstart") {
+    // The head start's white running rabbit on its own, as the lobby's
+    // choice, the battle's pill and Family turns show it (round 11 review:
+    // a Sparks badge covered all but its ears).
+    box.innerHTML = `<i class="wn-big">${icon("rabbit")}</i>`;
+  } else if (pic === "themebots") {
+    // A wing, for the Sky Bot's flyers.
+    box.innerHTML = `<i class="wn-big">${icon("wing")}</i>`;
+  } else if (pic === "team") {
+    // Two friends' crests side by side, with Team up's handshake.
+    box.innerHTML = `<i class="wn-big">${icon("crest-3")}</i><i class="wn-big">${icon("crest-8")}</i><i class="wn-lockbadge">${icon("handshake")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
@@ -675,6 +753,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     const ic: IconName = pic === "party" ? "bunting" : "tower";
     box.innerHTML = `<i class="wn-big">${icon(ic)}</i>`;
   }
+  // A picture with a badge: the badge sits small in its corner, so the
+  // picture behind it shows (round 11 review: on a small tile it hid most of it).
+  if (box.innerHTML.includes("wn-lockbadge")) box.classList.add("wn-pic--badged");
   return box;
 }
 
@@ -900,9 +981,49 @@ export function buildHomeSheet(deps: SheetDeps, plan: NonNullable<SheetPlan>, on
   const done = button({ variant: welcome || wearsCrest ? "secondary" : "cta", label: w("gotIt"), onClick: () => close() });
   done.classList.add("wn-done");
   foot.appendChild(done);
+  // Round 11 review: while the sheet can still scroll (a small phone at the
+  // biggest text), a soft fade and a small arrow over Got it say there is more.
+  const hint = document.createElement("span");
+  hint.className = "wn-more-hint";
+  hint.setAttribute("aria-hidden", "true");
+  hint.innerHTML = MORE_ARROW_SVG;
+  foot.prepend(hint);
   sheet.appendChild(foot);
+  watchMoreBelow(sheet);
   queueMicrotask(() => sheet.querySelector<HTMLButtonElement>(".wn-warm, .wn-done")?.focus({ preventScroll: true }));
   return { root, dispose: () => void takeDown() };
+}
+
+/** A small down arrow (a plain chevron), drawn, never a glyph. */
+const MORE_ARROW_SVG = '<svg viewBox="0 0 24 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8 8-8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/** Is there more of `el` below what shows (more than a few pixels)? */
+export function hasMoreBelow(el: { scrollHeight: number; scrollTop: number; clientHeight: number }): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight > 8;
+}
+
+/**
+ * Keep the sheet's "more below" mark (class is-more) in step with its
+ * scroll: after it is laid out, as it scrolls, and as it changes size (the
+ * new cards' pictures land a moment later). Nothing runs once it is gone.
+ */
+function watchMoreBelow(sheet: HTMLElement): void {
+  const check = (): void => {
+    if (!sheet.isConnected) return;
+    sheet.classList.toggle("is-more", hasMoreBelow(sheet));
+  };
+  sheet.addEventListener("scroll", check, { passive: true });
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(check);
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(() => {
+      if (!sheet.isConnected) {
+        ro.disconnect();
+        return;
+      }
+      check();
+    });
+    ro.observe(sheet);
+  }
 }
 
 function subhead(text: string, said?: Element[]): HTMLElement {

@@ -143,6 +143,44 @@ describe("Family turns", () => {
     expect(plan.setup.decks).toEqual([DEFAULT_DECK, FOE]);
   });
 
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) a head start is chosen for one member: shown on their hand-off card and built into their turn only (S44)`, async () => {
+      const roster = { v: 1, gen: 0, active: "p1", next: 3, players: [{ id: "p1", crest: 0 }, { id: "p2", crest: 3 }] };
+      const { f, hooks } = await load({ [PLAYERS_KEY]: JSON.stringify(roster), "cr-clone-arena-theme": edition });
+      const { TWIST_WORDS: W } = await import("../twistWords");
+      const { HEAD_STARTS } = await import("../../match/twists");
+      const { battleFromSetup } = await import("../../match/tape");
+      const c = ctx();
+      f.openFamily(c);
+      const members = () => host.querySelectorAll(".fam-member");
+      // Off for everyone until chosen.
+      expect(members().map((m) => m.querySelector(".fam-head")!.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+      const second = members()[1].querySelector(".fam-head")!;
+      expect(second.textContent).toBe(uiTr(...W.familyToggle));
+      tap(second);
+      expect(second.getAttribute("aria-pressed")).toBe("true");
+      tap(button(uiTr("Start the turns", "ابدأ الأدوار")));
+      // The first member has none: no line, an ordinary battle.
+      expect(host.querySelector(".fam-turn__head")).toBeNull();
+      tap(button(uiTr("Play", "العب")));
+      const [first] = calls(c.startFamilyTurn)[0] as [{ setup: Parameters<typeof battleFromSetup>[0] }];
+      expect(first.setup.start).toBeUndefined();
+      expect(battleFromSetup(first.setup).player.sparksRate).toBeUndefined();
+      // The second member's turn says it, and their battle has it.
+      f.registerFamily();
+      playTurn(hooks, 1);
+      expect(f.familyTakesOver(c)).toBe(true);
+      expect(host.querySelector(".fam-turn__head")!.textContent).toBe(uiTr(...W.familyHandOff));
+      tap(button(uiTr("Play", "العب")));
+      const [second2] = calls(c.startFamilyTurn)[1] as [{ setup: Parameters<typeof battleFromSetup>[0] }];
+      expect(second2.setup.start).toEqual({ player: HEAD_STARTS[1] });
+      const b = battleFromSetup(second2.setup);
+      expect(b.player.elixir.amount).toBe(HEAD_STARTS[1].sparks);
+      expect(b.player.sparksRate).toBe(HEAD_STARTS[1].sparksRate);
+      expect(b.enemy.sparksRate).toBeUndefined();
+    });
+  }
+
   it("each turn's crowns join one family total; the end shows it and one kind moment each, no ranking", async () => {
     const { f, hooks, slots } = await load();
     const c = ctx();

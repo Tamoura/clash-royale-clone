@@ -55,11 +55,28 @@ export function stateChecksum(state: BattleState): number {
   };
   mixSide(state.player, "player");
   mixSide(state.enemy, "enemy");
+  // A team battle's second player (S44): their own bar and hand. Only when
+  // there is one, so every other battle's digest is as before.
+  for (const side of [state.player, state.enemy]) {
+    const mate = side.mate;
+    if (!mate) continue;
+    mix(Math.round(mate.elixir.amount * 1000));
+    for (const id of mate.hand.cards) mixStr(id);
+    mixStr(mate.hand.queue[0] ?? "");
+  }
   mix(state.projectiles.length);
   mix(state.buffZones.length);
   mix(state.pendingSpells.length);
   const w = state.result?.winner;
   mix(w === "player" ? 1 : w === "enemy" ? 2 : w === "draw" ? 3 : 0);
   mix(state.overtime ? 1 : 0);
+  // Lane shields (src/game/shield.ts), only in a battle that has them, so
+  // every other battle's digest is the same as before.
+  if (state.shields) {
+    for (const s of [state.shields.player, state.shields.enemy]) {
+      mix(s.lane === "left" ? 1 : s.lane === "right" ? 2 : 0);
+      mix(Math.round(s.left * 30));
+    }
+  }
   return h >>> 0;
 }

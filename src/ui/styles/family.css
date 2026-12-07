@@ -92,6 +92,52 @@
 .fam-level .ui-seg__blurb {
   display: none;
 }
+/* A head start for this member's turn (S44): a plain toggle under the level. */
+.fam-head {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1, 4px);
+  min-height: 44px;
+  padding: 4px var(--sp-3, 12px) 4px 6px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--r-pill, 999px);
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  cursor: pointer;
+}
+.fam-head .ui-icon {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+}
+.fam-head.is-on {
+  border-color: var(--cr-elixir, #3df0b8);
+  background: rgba(61, 240, 184, 0.16);
+}
+.fam-head.is-on .ui-icon {
+  background: #e6fff6;
+  color: #0d6b52;
+}
+.fam-turn__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--sp-1, 4px) 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+.fam-turn__head .ui-icon {
+  width: 24px;
+  height: 24px;
+}
 .fam-add {
   width: 100%;
   margin-top: var(--sp-2);

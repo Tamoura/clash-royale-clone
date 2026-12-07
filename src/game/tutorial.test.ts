@@ -232,3 +232,13 @@ describe("replaying the tutorial", () => {
     ).not.toThrow();
   });
 });
+
+describe("the guided battle's own lines use today's Golden Age names (round 10's renames)", () => {
+  it("the Musket Bearer is حامل البندقية in every step, never the retired name", () => {
+    const all = TUTORIAL_STEPS.flatMap((s) => [...(s.text ?? []), ...(s.idleText ?? [])]).join(" ");
+    expect(all).not.toMatch(/إنكشاري|المماليك|مملوك/);
+    const ar = (id: string) => TUTORIAL_STEPS.find((s) => s.id === id)!;
+    expect(ar("defend").text[1]).toBe("شيء ضخم يتجه نحو برجك! ضع حامل البندقية هنا ليُسقطه.");
+    expect(ar("spell").idleText![1]).toBe("برجك وحامل البندقية يتعاونان على فيل الحرب. استعد…");
+  });
+});

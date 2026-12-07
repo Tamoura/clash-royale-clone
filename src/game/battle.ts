@@ -104,6 +104,8 @@ export interface Entity {
   deathSpawnCount: number;
   /** Multiplier on this entity's hits against crown towers (1 = full). */
   towerDamageFactor: number;
+  /** Multiplier on this entity's hits against flyers (absent = 1; above 1 an air hunter, sim v4). */
+  airDamageFactor?: number;
   /**
    * Seconds left tunnelling underground (a Digger on its way): while above
    * 0 the unit only counts down and nothing can see, hit, heal, push or
@@ -128,6 +130,17 @@ export interface Entity {
   active: boolean;
   /** Defender stationed on a princess tower (null elsewhere). */
   towerTroop?: TowerTroopId | null;
+  /**
+   * A guard's post (src/game/setup.ts): the troop holds this spot instead of
+   * marching. It fights enemies that come within its sight of the post and
+   * walks back to it when none are left. Absent for every other troop.
+   */
+  holdAt?: { x: number; y: number };
+  /**
+   * Played by the side's second player (team play, S44: src/game/team.ts).
+   * An Elixir Collector pays that player. Absent for seat 0 and towers.
+   */
+  seat?: 1;
   /** Magazine: shots left / capacity (undefined or 0 capacity = unlimited). */
   ammo?: number;
   ammoMax?: number;
@@ -151,17 +164,42 @@ export interface SideStats {
 /** Card upgrade levels (absent = level 1). */
 export type CardLevels = Partial<Record<CardId, number>>;
 
-export interface SideState {
+/**
+ * Who plays a side's cards: seat 0, the side's own player, and seat 1, a
+ * second player on the same side (team play, S44: src/game/team.ts). A
+ * side without a teammate has only seat 0.
+ */
+export type Seat = 0 | 1;
+
+/** One player's own hand and Sparks: what a seat plays its cards from. */
+export interface SeatState {
   elixir: ElixirState;
   hand: HandState;
-  crowns: number;
+  /** This seat's Sparks spent and leaked (a side's seat 0 also keeps the side's damage). */
   stats: SideStats;
   levels: CardLevels;
-  /** Last non-Mirror card this side played — what a Mirror would copy. */
+  /** Last non-Mirror card this seat played — what a Mirror would copy. */
   lastPlayed: CardId | null;
+  /**
+   * This seat's own Sparks pace, times the battle's (src/game/setup.ts: a
+   * head start, or "they start with less"). Absent = 1, the same pace as
+   * the other side.
+   */
+  sparksRate?: number;
+}
+
+/** A side: its seat 0 player's hand and Sparks, its crowns and its King's power. */
+export interface SideState extends SeatState {
+  crowns: number;
   /** King's Ability chosen for this match (null = none) and its meter 0..1. */
   ability: AbilityId | null;
   abilityCharge: number;
+  /**
+   * The second player on this side (team play, S44: src/game/team.ts), with
+   * their own hand and Sparks. The side's towers, crowns and King's power
+   * are shared. Absent in every other battle.
+   */
+  mate?: SeatState;
 }
 
 export interface SpellEffect {
@@ -214,6 +252,8 @@ export interface Projectile {
   splashDamageFactor: number;
   /** The shooter's multiplier on damage to crown towers (1 = full). */
   towerDamageFactor: number;
+  /** The shooter's multiplier on damage to flyers (absent = 1, sim v4). */
+  airDamageFactor?: number;
 }
 
 /** A cast spell still on its way down (the Comet); lands when ttl runs out. */
@@ -251,8 +291,9 @@ export interface BattleResult {
  * layer drains this list each frame to trigger sounds and effects.
  */
 export type BattleEvent =
-  | { type: "deploy"; side: Side; cardId: CardId; x: number; y: number }
-  | { type: "spell"; side: Side; cardId: CardId; x: number; y: number }
+  /** `seat` 1: a teammate's play (team play, S44); render only. */
+  | { type: "deploy"; side: Side; cardId: CardId; x: number; y: number; seat?: 1 }
+  | { type: "spell"; side: Side; cardId: CardId; x: number; y: number; seat?: 1 }
   | {
       type: "attack";
       kind: EntityKind;
@@ -278,6 +319,8 @@ export type BattleEvent =
   | { type: "emerge"; side: Side; cardId: CardId; x: number; y: number }
   /** A delayed spell (the Comet) hits the ground. Render-only. */
   | { type: "spell-land"; side: Side; cardId: CardId; x: number; y: number }
+  /** A side raised its one lane shield (src/game/shield.ts); x, y: the middle of the wall. */
+  | { type: "shield"; side: Side; lane: "left" | "right"; x: number; y: number }
   | { type: "finish"; winner: Side | "draw" };
 
 export interface BattleState {
@@ -297,6 +340,24 @@ export interface BattleState {
   nextEntityId: number;
   /** Flat elixir-rate multiplier for game modes (1 = normal, 3 = triple, 7 = mega). */
   elixirRate: number;
+  /**
+   * How fast Sparks come in the last regular minute (src/game/setup.ts
+   * rules): 3 in the Big Finish party twist. Absent = 2, the usual double.
+   */
+  finalMinuteRate?: 2 | 3;
+  /**
+   * Each side's one lane shield (src/game/shield.ts), when this battle has
+   * them (Rookie battles). Absent = no lane shields at all.
+   */
+  shields?: { player: LaneShield; enemy: LaneShield };
+}
+
+/** One side's lane shield (src/game/shield.ts): used once, then gone. */
+export interface LaneShield {
+  /** The lane it stands in, or null before it is raised. */
+  lane: "left" | "right" | null;
+  /** Seconds it still stands (0 before it is raised and after it is down). */
+  left: number;
 }
 
 interface TowerStats {
@@ -319,6 +380,11 @@ const TOWER_STATS: Record<TowerKind, TowerStats> = {
   princess: { hp: 2534, damage: 100, hitSpeed: 0.8, range: 7.5, radius: 1.0 },
   king: { hp: 4008, damage: 130, hitSpeed: 1.0, range: 7.0, radius: 1.3 },
 };
+
+/** A crown tower's full health: a princess (side) tower's, or the King's. */
+export function towerFullHp(kind: TowerKind): number {
+  return TOWER_STATS[kind].hp;
+}
 
 /** Spells hit crown towers for a fraction of their listed damage. */
 export const TOWER_SPELL_DAMAGE_FACTOR = 0.4;
@@ -460,6 +526,15 @@ export function createBattle(
 
 export function sideState(state: BattleState, side: Side): SideState {
   return side === "player" ? state.player : state.enemy;
+}
+
+/**
+ * The hand and Sparks a seat plays from: seat 0 is the side itself, seat 1
+ * its teammate (team play, S44). Null for seat 1 on a side with no teammate.
+ */
+export function seatState(state: BattleState, side: Side, seat: Seat = 0): SeatState | null {
+  const s = sideState(state, side);
+  return seat === 0 ? s : (s.mate ?? null);
 }
 
 export function isBuilding(e: Entity): boolean {
@@ -656,6 +731,8 @@ function spawnTroops(
       deathSpawnId: card.unit.deathSpawnId,
       deathSpawnCount: card.unit.deathSpawnCount,
       towerDamageFactor: card.unit.towerDamageFactor,
+      // Only an air hunter carries the field (every other troop reads 1).
+      ...(card.unit.airDamageFactor !== undefined ? { airDamageFactor: card.unit.airDamageFactor } : {}),
       burrowTimer: 0,
       burrowTotal: 0,
       spawnInterval: card.unit.spawnInterval,
@@ -689,10 +766,10 @@ export function spawnDeathUnits(state: BattleState, e: Entity): Entity[] {
   return units;
 }
 
-function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: number, y: number): void {
+function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: number, y: number): Entity {
   const mult = levelMultiplier(sideState(state, side).levels, card.id);
   const u = card.unit;
-  state.entities.push({
+  const e: Entity = {
     id: state.nextEntityId++,
     side,
     kind: "building",
@@ -742,7 +819,20 @@ function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: nu
     cooldown: 0,
     targetId: null,
     active: true,
-  });
+  };
+  state.entities.push(e);
+  return e;
+}
+
+/**
+ * Put a building card's building on the field directly, bypassing the
+ * hand, Sparks and spot checks (src/game/setup.ts: buildings standing at a
+ * battle's start). It takes `side`'s level for the card, as a played one.
+ */
+export function spawnBuildingCard(state: BattleState, side: Side, cardId: CardId, x: number, y: number): Entity {
+  const card = getCard(cardId);
+  if (card.kind !== "building") throw new Error(`${cardId} is not a building card`);
+  return spawnBuilding(state, side, card, x, y);
 }
 
 /** Credit damage to a side's total and (when a card caused it) that card. */
@@ -876,10 +966,11 @@ export function effectiveCard(
   state: BattleState,
   side: Side,
   cardId: CardId,
+  seat: Seat = 0,
 ): { card: ReturnType<typeof getCard>; cost: number } | null {
   const card = getCard(cardId);
   if (cardId !== "mirror") return { card, cost: card.cost };
-  const last = sideState(state, side).lastPlayed;
+  const last = seatState(state, side, seat)?.lastPlayed ?? null;
   if (!last) return null;
   const copied = getCard(last);
   return { card: copied, cost: copied.cost + 1 };
@@ -892,13 +983,15 @@ export function checkDeploy(
   cardId: CardId,
   x: number,
   y: number,
+  seat: Seat = 0,
 ): DeployCheck {
   if (state.result) return "finished";
-  const me = sideState(state, side);
-  if (!me.hand.cards.includes(cardId)) return "not-in-hand";
+  // A seat plays from its own hand and Sparks (team play, S44).
+  const me = seatState(state, side, seat);
+  if (!me || !me.hand.cards.includes(cardId)) return "not-in-hand";
   // The Mirror validates as the card it would copy (spot rules and cost
   // both come from the copied card); with nothing to copy it's dead.
-  const eff = effectiveCard(state, side, cardId);
+  const eff = effectiveCard(state, side, cardId, seat);
   if (!eff) return "bad-spot";
   const { card, cost } = eff;
   // A Digger tunnels: any dry tile (or bridge) clear of tower and building
@@ -919,7 +1012,8 @@ export function checkDeploy(
 }
 
 /**
- * Attempt to play a card for `side` at (x, y).
+ * Attempt to play a card for `side` at (x, y), from `seat`'s hand and
+ * Sparks (seat 1: a teammate's, team play S44; seat 0 otherwise).
  * Returns false (with no state change) if the card is not in hand,
  * unaffordable, or the position is invalid.
  */
@@ -929,12 +1023,15 @@ export function deployCard(
   cardId: CardId,
   x: number,
   y: number,
+  seat: Seat = 0,
 ): boolean {
-  if (checkDeploy(state, side, cardId, x, y) !== "ok") return false;
-  const me = sideState(state, side);
+  if (checkDeploy(state, side, cardId, x, y, seat) !== "ok") return false;
+  const me = seatState(state, side, seat)!;
+  const firstId = state.nextEntityId;
+  const eventsAt = state.events.length;
   // The hand rotates the card that was PLAYED (mirror stays a mirror in
   // the cycle), but everything else executes the EFFECTIVE card.
-  const { card, cost } = effectiveCard(state, side, cardId)!;
+  const { card, cost } = effectiveCard(state, side, cardId, seat)!;
   me.elixir = trySpend(me.elixir, cost)!;
   me.stats.elixirSpent += cost;
   me.hand = playCard(me.hand, cardId);
@@ -1004,5 +1101,17 @@ export function deployCard(
       applySpell(state, side, "mega-knight", x, y, 140, 3, 0, 1.8);
     }
   }
+  // A teammate's play (team play, S44): what it put on the field is theirs
+  // (an Elixir Collector pays them), and its moments say so (render only).
+  if (seat === 1) markSeat(state, firstId, eventsAt);
   return true;
+}
+
+/** Mark the entities and events a seat 1 play made (ids from `firstId`, events from `eventsAt`). */
+function markSeat(state: BattleState, firstId: number, eventsAt: number): void {
+  for (const e of state.entities) if (e.id >= firstId) e.seat = 1;
+  for (let i = eventsAt; i < state.events.length; i++) {
+    const ev = state.events[i];
+    if (ev.type === "deploy" || ev.type === "spell") ev.seat = 1;
+  }
 }

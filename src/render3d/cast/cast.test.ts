@@ -224,6 +224,8 @@ const HUMANOIDS = [
   "knight", "archers", "firecracker", "magic-archer", "musketeer", "mini-pekka", "skeletons", "skeleton-army",
   "wizard", "witch", "executioner", "electro-wizard", "ice-wizard", "princess", "mega-knight", "royal-giant",
   "valkyrie", "pekka", "digger", "prince", "hog-rider",
+  // Round 11: the Lamp Keeper (astronomer), the Toymaker (engineer), the Kite Flyer (falconer).
+  "lamp-keeper", "toymaker", "kite-flyer",
 ];
 const CREWS = ["tower-princess", "tower-king", "cannoneer", "duchess"];
 /** Golden Age: the Giant is a war elephant (a creature), not a humanoid. */
@@ -486,7 +488,7 @@ describe("cast side reads from the body", () => {
       ...Object.entries(GOLDEN).filter(([id]) => id in CARDS),
       ...championLooks("golden").map((v, i): [string, Variant] => [`champion#${i}`, v]),
     ];
-    expect(troops.length).toBeGreaterThanOrEqual(21 + 18);
+    expect(troops.length).toBeGreaterThanOrEqual(24 + 18);
     for (const [id, v] of troops) {
       expect(teamArea(v, "front", TOP_THIRD), `golden:${id} front`).toBeGreaterThan(waist);
       expect(teamArea(v, "back", TOP_THIRD), `golden:${id} back`).toBeGreaterThan(waist);

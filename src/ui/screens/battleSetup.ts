@@ -62,6 +62,7 @@ const MODE_TEXT: Record<string, { en: string; ar: string; icon: IconName }> = {
   mega: { en: "Mega", ar: "هائل", icon: "bolt" },
   mirror: { en: "Mirror", ar: "مرآة", icon: "users" },
   crazy: { en: "Crazy", ar: "جنون", icon: "shuffle" },
+  finale: { en: "Big Finish", ar: "الختام الكبير", icon: "hourglass" },
   sandbox: { en: "Sandbox", ar: "تجربة", icon: "wrench" },
 };
 const TOWER_ICON: Record<TowerTroopId, IconName> = { princess: "arrow", cannoneer: "burst", duchess: "sword" };

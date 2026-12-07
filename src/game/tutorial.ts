@@ -9,6 +9,7 @@
  * in, and draws the pointer, mask and coach bubble from the current step.
  */
 import { ARENA_HEIGHT, RIVER_Y } from "./arena";
+import { applySetup } from "./setup";
 import { effectiveCard, type BattleEvent, type BattleState, type Entity } from "./battle";
 import type { CardId } from "./cards";
 import { TUTORIAL_CHALLENGE, type Challenge } from "./challenges";
@@ -119,7 +120,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     idleText: ["Your Knight marches on. Keep an eye on the other bridge!", "فارسك يتقدّم. راقب الجسر الآخر!"],
     text: [
       "Something big is coming for your tower! Drop the Musketeer here to shoot it down.",
-      "شيء ضخم يتجه نحو برجك! ضع الإنكشاري هنا ليُسقطه.",
+      "شيء ضخم يتجه نحو برجك! ضع حامل البندقية هنا ليُسقطه.",
     ],
   },
   {
@@ -144,7 +145,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
       const c = clusterCentre(s);
       return c ? { cardId: "fireball", ...c } : null;
     },
-    idleText: ["Your tower and Musketeer team up on the Giant. Get ready…", "برجك والإنكشاري يتعاونان على فيل الحرب. استعد…"],
+    idleText: ["Your tower and Musketeer team up on the Giant. Get ready…", "برجك وحامل البندقية يتعاونان على فيل الحرب. استعد…"],
     text: [
       "Throw your Fireball on that bunch of enemies to hit them all at once!",
       "ألقِ قذيفة نفط على الأعداء المتجمّعين لتصيبهم جميعًا دفعة واحدة!",
@@ -341,8 +342,13 @@ export function tutorialChallenge(from: number): Challenge {
   };
 }
 
-/** Battle tweaks the challenge format cannot express (the weakened King). */
+/**
+ * Battle tweaks a challenge holds beyond its deck and waves: its setup
+ * (src/game/setup.ts: buildings standing, a damaged tower, guards, each
+ * side's Sparks) and the weakened King. Call it right after createBattle.
+ */
 export function prepareTutorialBattle(s: BattleState, ch: Challenge = TUTORIAL_CHALLENGE): void {
+  applySetup(s, ch.setup);
   if (ch.enemyKingHp === undefined) return;
   for (const e of s.entities) {
     if (e.side === "enemy" && e.kind === "king-tower") {

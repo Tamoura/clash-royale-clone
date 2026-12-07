@@ -53,10 +53,10 @@ const cardsUpTo = (arena: number): CardId[] => ARENAS.slice(0, arena + 1).flatMa
 const ALL = cardsUpTo(10);
 
 describe("which runs a collection opens", () => {
-  it("counts the 41 found cards: never the Studio champion", () => {
-    expect(BANNER_CARDS).toHaveLength(41);
+  it("counts the 44 found cards: never the Studio champion (round 11 added three)", () => {
+    expect(BANNER_CARDS).toHaveLength(44);
     expect(BANNER_CARDS).not.toContain("champion");
-    expect(cardsOwned([...ALL, "champion"])).toBe(41);
+    expect(cardsOwned([...ALL, "champion"])).toBe(44);
   });
 
   it("Two Banners at 16 cards, Four Banners at 32: enough for every deck with no card twice", () => {
@@ -111,7 +111,9 @@ describe("Auto-fill", () => {
   });
 });
 
-const OWNED = cardsUpTo(7); // 33 cards
+/** Round 11's new cards: left out of OWNED, so these runs keep the 33-card collection they were written for. */
+const ROUND_11: readonly CardId[] = ["lamp-keeper", "toymaker", "kite-flyer"];
+const OWNED = cardsUpTo(7).filter((id) => !ROUND_11.includes(id)); // 33 cards
 
 function newRun(size: 2 | 4 = 4): BannerRun {
   const s = startRun(freshBanners(), size, OWNED);

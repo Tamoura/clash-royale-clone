@@ -4,8 +4,9 @@
  * its banner and the lasting chip under the clock. banner.ts shows the
  * banner, hud.ts draws the chip, and both say only what the sim really does:
  *
- * - last minute: Sparks come twice as fast (unless the mode runs one flat
- *   rate all match, Triple or Mega Sparks, or the sandbox);
+ * - last minute: Sparks come twice as fast (three times in the Big Finish
+ *   party twist; unless the mode runs one flat rate all match, Triple or
+ *   Mega Sparks, or the sandbox);
  * - overtime: Sparks come three times as fast, troop and building hits on
  *   a tower land three times harder (spells keep their usual damage), and
  *   the next tower to fall wins. If none falls, the weakest tower loses.
@@ -32,10 +33,13 @@ export function flatSparks(state: Pick<BattleState, "elixirRate">): boolean {
   return state.elixirRate > 1;
 }
 
-/** The sim's own Sparks rate in a phase (2 in the last minute, 3 in overtime). */
-export function phaseSparksRate(kind: PhaseKind): number {
+/**
+ * The sim's own Sparks rate in a phase (2 in the last minute, 3 in the Big
+ * Finish's; 3 in overtime), for a battle with `state`'s rules.
+ */
+export function phaseSparksRate(kind: PhaseKind, state: Pick<BattleState, "finalMinuteRate"> = {}): number {
   const at = kind === "overtime" ? { overtime: true, time: BATTLE_DURATION } : { overtime: false, time: DOUBLE_ELIXIR_AT };
-  return elixirMultiplier(at as BattleState);
+  return elixirMultiplier({ ...at, finalMinuteRate: state.finalMinuteRate });
 }
 
 /** "x2 Sparks" in the edition's own digits ("الشرارات ×٢"). */
@@ -47,10 +51,13 @@ function sparksTimes(n: number): string {
  * The phase banner: a headline, then short lines ("\n" splits them, see
  * bannerLines). The overtime lines say every rule that changes.
  */
-export function phaseBannerText(kind: PhaseKind, state: Pick<BattleState, "elixirRate">): string {
+export function phaseBannerText(kind: PhaseKind, state: Pick<BattleState, "elixirRate" | "finalMinuteRate">): string {
   const flat = flatSparks(state);
   if (kind === "double") {
-    return flat ? tr("Last minute!", "آخر دقيقة!") : tr("Last minute!\nDouble Sparks!", "آخر دقيقة!\nشرارات مضاعفة!");
+    if (flat) return tr("Last minute!", "آخر دقيقة!");
+    // The Big Finish (S44): the last minute is triple.
+    if (phaseSparksRate("double", state) === 3) return tr("Last minute!\nTriple Sparks!", "آخر دقيقة!\nشرارات ثلاثية!");
+    return tr("Last minute!\nDouble Sparks!", "آخر دقيقة!\nشرارات مضاعفة!");
   }
   const lines = [
     tr("OVERTIME!", "وقت إضافي!"),
@@ -77,10 +84,10 @@ export interface PhaseChip {
  * ("x2 Sparks", "x3 Sparks"); a flat-rate mode (whose rate never changes)
  * names the phase instead.
  */
-export function phaseChip(kind: PhaseKind, state: Pick<BattleState, "elixirRate">): PhaseChip {
+export function phaseChip(kind: PhaseKind, state: Pick<BattleState, "elixirRate" | "finalMinuteRate">): PhaseChip {
   const flat = flatSparks(state);
   if (kind === "double") {
-    return { kind, head: flat ? tr("Last minute", "آخر دقيقة") : sparksTimes(phaseSparksRate("double")), sub: null };
+    return { kind, head: flat ? tr("Last minute", "آخر دقيقة") : sparksTimes(phaseSparksRate("double", state)), sub: null };
   }
   return {
     kind,

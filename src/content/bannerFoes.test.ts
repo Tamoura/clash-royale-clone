@@ -13,7 +13,7 @@
  *
  * Typical collections: Two Banners opens at 16 cards and a child has 19 by
  * the fourth arena; Four Banners opens at 32 cards (the eighth arena at
- * the earliest) and ends with all 41. The sim is deterministic, so the
+ * the earliest) and ends with all 44. The sim is deterministic, so the
  * same seeds always give the same games (the numbers are in
  * notes/features/four-banners.md).
  */
@@ -23,12 +23,13 @@ import { createBot, tickBot } from "../game/bot";
 import type { CardId } from "../game/cards";
 import { createPilot, tickPilot } from "../game/pilot";
 import { BATTLE_DURATION, OVERTIME_DURATION, tick } from "../game/sim";
-import { SOLVER_PROFILE, TIERS, tierProfile } from "../match/difficulty";
+import { SOLVER_PROFILE, TIERS } from "../match/difficulty";
 import { ARENAS } from "../meta/arenas";
 import { autoFillDecks, bannerPool, type RunSize } from "../meta/fourBanners";
 import {
   FOUR_BANNER_FOES,
   TWO_BANNER_FOES,
+  foeProfile,
   foesFor,
   orderForFoes,
   suitScore,
@@ -45,7 +46,7 @@ const arenaOf = (id: CardId): number => ARENAS.findIndex((a) => a.unlocks.includ
 /** One battle with no card levels, as every special battle is played. */
 function play(mine: readonly CardId[], f: BannerFoe, who: "beginner" | "capable", seed: number): boolean {
   const b = createBattle([...mine], [...f.deck], {}, 1);
-  const bot = createBot(100 + seed, tierProfile(f.tier));
+  const bot = createBot(100 + seed, foeProfile(f));
   const pilot = who === "beginner" ? createPilot(7000 + seed) : null;
   const me = who === "capable" ? createBot(500 + seed, { ...SOLVER_PROFILE, side: "player" }) : null;
   while (!b.result && b.time < BATTLE_DURATION + OVERTIME_DURATION + 1) {
@@ -146,10 +147,10 @@ describe("Four Banners opponents", () => {
     ]);
   }, 240_000);
 
-  it("Four Banners, at 32 cards and with all 41: winnable, no wall, no walkover, rising", () => {
+  it("Four Banners, at 32 cards and with all 44: winnable, no wall, no walkover, rising", () => {
     checkRuns(4, [
       ["32 cards", cardsUpTo(7).slice(0, 32)],
-      ["41 cards", cardsUpTo(10)],
+      ["44 cards", cardsUpTo(10)],
     ]);
   }, 360_000);
 });

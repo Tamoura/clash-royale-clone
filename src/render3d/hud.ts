@@ -1,6 +1,6 @@
 import "../ui/styles/hud.css";
 import { fmtNum, sparks, sparksAr, sparksEn, tr } from "../ui/i18n";
-import type { BattleState } from "../game/battle";
+import type { BattleState, Seat } from "../game/battle";
 import { ABILITIES, type AbilityId } from "../game/abilities";
 import { icon, type CrestIndex, type IconName } from "../ui/icons";
 import type { Side } from "../game/arena";
@@ -18,7 +18,7 @@ import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import { rarityPips } from "../ui/rarityPips";
-import { isReading, speakerButton } from "../ui/readAloud";
+import { isReading, speakerButton, stopReading } from "../ui/readAloud";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -67,6 +67,8 @@ export interface OpponentLabel {
   trophies?: number;
   /** Short badge text shown when there is no crest (the arena number). */
   badge?: string;
+  /** A team game's teammate who has gone (S44): their crest and name dim. */
+  away?: boolean;
 }
 
 export interface HudCallbacks {
@@ -100,6 +102,13 @@ export interface HudCallbacks {
   isOnline?(): boolean;
   /** The opponent's banner; null falls back to setOpponentName() or "Bot". */
   opponentLabel?(): OpponentLabel | null;
+  /**
+   * Team up (S44): the teammate on our banner (crest and nickname), or null
+   * in every other battle.
+   */
+  teammateLabel?(): OpponentLabel | null;
+  /** Whose hand and Sparks the HUD shows: 1 for the friend in a team game (S44), else 0. */
+  seat?(): Seat;
   /** The player confirmed Forfeit in the battle menu. */
   onForfeit?(): void;
   /** Trophies shown on the player's banner (null hides them). */
@@ -145,10 +154,16 @@ const DROP_HINT_MS = 1200;
 const CHARGING_MS = 1500;
 /** A lane label narrower than this (px) stacks its padlock over the words. */
 const LANE_PILL_NARROW = 150;
-/** How long the challenge goal card stays up after the match starts. */
-const GOAL_CARD_MS = 5200;
+/**
+ * How long the challenge goal card stays up after the match starts. Counted
+ * from the first frame it is drawn on (round 11): while the battle is still
+ * being built (a slow tablet, the characters loading) the time does not run.
+ */
+export const GOAL_CARD_MS = 5200;
 /** A goal card with a hint on it stays longer, to be read. */
-const GOAL_HINT_MS = 9000;
+export const GOAL_HINT_MS = 9000;
+/** One frame counts for at most this long towards the start card's time (a stall while the battle is built counts for little). */
+export const GOAL_FRAME_CAP_MS = 250;
 /** While read-aloud reads the start card, it looks again this often before it goes. */
 const GOAL_READ_WAIT_MS = 300;
 /** Replay speeds offered by the pill under the clock. */
@@ -253,6 +268,34 @@ export function pillTop(top: number, left: number, w: number, h: number, parts: 
   return top;
 }
 
+
+/** The start card's words: a line in bold, a line under it, and a hint. */
+export interface StartCardWords {
+  head: string;
+  sub: string | null;
+  hint: string | null;
+  /**
+   * A picture inside the hint, in place of its "{pic}" (round 11: the lane
+   * shield's own picture and word, as on its button, which shows only the
+   * picture on a small phone with bigger text).
+   */
+  hintPic?: { icon: IconName; word: string };
+}
+
+/** Fill a hint's span: its words, with the picture and its word where "{pic}" stands. */
+export function hintWords(into: HTMLElement, text: string, pic?: { icon: IconName; word: string }): void {
+  const at = pic ? text.indexOf("{pic}") : -1;
+  if (!pic || at < 0) {
+    into.textContent = text.replace("{pic}", pic?.word ?? "");
+    return;
+  }
+  into.append(document.createTextNode(text.slice(0, at)));
+  const chip = el("span", "hud-goal__pic", into);
+  chip.innerHTML = icon(pic.icon);
+  el("span", "", chip).textContent = pic.word;
+  into.append(document.createTextNode(text.slice(at + "{pic}".length)));
+}
+
 export class Hud {
   private readonly clock: HTMLElement;
   private readonly playerCrowns: HTMLElement;
@@ -262,6 +305,9 @@ export class Hud {
   private readonly playerBadge: HTMLElement;
   private readonly playerName: HTMLElement;
   private readonly playerTrophies: HTMLElement;
+  /** Team up (S44): the teammate's crest beside ours, and their nickname under our name. */
+  private readonly mateBadge: HTMLElement;
+  private readonly mateName: HTMLElement;
   private readonly enemyBadge: HTMLElement;
   private readonly enemyName: HTMLElement;
   private readonly enemyTrophies: HTMLElement;
@@ -331,6 +377,9 @@ export class Hud {
   private pillW = 0;
   private pillH = 0;
   private goalTimer = 0;
+  /** The start card's time on screen so far (ms, from the frames it was drawn on), and its last frame (0: none yet). */
+  private goalShownMs = 0;
+  private goalLastFrame = 0;
   private reason: string | null = null;
 
   private prev: HudModel | null = null;
@@ -378,19 +427,28 @@ export class Hud {
       name: HTMLElement;
       trophies: HTMLElement;
       count: HTMLElement;
+      mateBadge: HTMLElement;
+      mateName: HTMLElement;
     } => {
       const wrap = el("div", `crowns ${side}`, topbar);
       const badge = el("span", "hud-badge", wrap);
       badge.setAttribute("aria-hidden", "true");
+      // Team up (S44): the teammate's crest beside ours (kept on the smallest
+      // phones, where the names give way), their nickname under our name.
+      const mateBadge = el("span", "hud-badge hud-mate", wrap);
+      mateBadge.setAttribute("aria-hidden", "true");
+      mateBadge.hidden = true;
       const text = el("span", "hud-who", wrap);
       const name = el("span", "pname", text);
       const trophies = el("span", "ptrophies", text);
+      const mateName = el("span", "pmate", text);
+      mateName.hidden = true;
       const crown = el("span", "hud-crown", wrap);
       crown.innerHTML = icon("crown");
       crown.setAttribute("aria-hidden", "true");
       const count = el("span", "crown-count", wrap);
       count.textContent = fmtNum(0);
-      return { wrap, badge, name, trophies, count };
+      return { wrap, badge, name, trophies, count, mateBadge, mateName };
     };
     const foe = banner("enemy");
     const me = banner("player");
@@ -404,6 +462,8 @@ export class Hud {
     this.playerName = me.name;
     this.playerTrophies = me.trophies;
     this.playerCrowns = me.count;
+    this.mateBadge = me.mateBadge;
+    this.mateName = me.mateName;
 
     this.clock = el("div", "clock", topbar);
     this.clock.setAttribute("role", "timer");
@@ -1224,10 +1284,16 @@ export class Hud {
       this.goalCard.hidden = false;
       this.placeGoalCard(true);
       this.restartAnim(this.goalCard, "pop");
+      this.goalShownMs = 0;
+      this.goalLastFrame = 0;
       this.goalTimer = window.setTimeout(
-        this.hideGoalCard(say, () => {
-          this.goalCard.hidden = true;
-        }),
+        this.hideGoalCard(
+          say,
+          () => {
+            this.goalCard.hidden = true;
+          },
+          GOAL_CARD_MS,
+        ),
         GOAL_CARD_MS,
       );
     } else if (mode.kind === "goal") {
@@ -1243,7 +1309,7 @@ export class Hud {
    * and a hint. It goes by itself; a hint keeps it up a little longer. A
    * battle that keeps the match clock can show one too (setClockGoal first).
    */
-  showStartCard(art: string, start: { head: string; sub: string | null; hint: string | null }): void {
+  showStartCard(art: string, start: StartCardWords): void {
     window.clearTimeout(this.goalTimer);
     this.goalCard.innerHTML = art;
     const words = document.createElement("span");
@@ -1254,7 +1320,7 @@ export class Hud {
     if (start.hint) {
       const hint = el("span", "hud-goal__hint", words);
       hint.innerHTML = icon("info");
-      el("span", "", hint).textContent = start.hint;
+      hintWords(el("span", "", hint), start.hint, start.hintPic);
     }
     this.goalCard.appendChild(words);
     // Read-aloud (S53): the goal, or the Gatekeeper's name and line, each part its own piece.
@@ -1263,13 +1329,34 @@ export class Hud {
     this.goalCard.hidden = false;
     this.placeGoalCard(true);
     this.restartAnim(this.goalCard, "pop");
+    this.goalShownMs = 0;
+    this.goalLastFrame = 0;
+    const ms = start.hint ? GOAL_HINT_MS : GOAL_CARD_MS;
     this.goalTimer = window.setTimeout(
-      this.hideGoalCard(say, () => {
-        this.goalCard.hidden = true;
-        this.goalCard.classList.remove("is-puzzle");
-      }),
-      start.hint ? GOAL_HINT_MS : GOAL_CARD_MS,
+      this.hideGoalCard(
+        say,
+        () => {
+          this.goalCard.hidden = true;
+          this.goalCard.classList.remove("is-puzzle");
+        },
+        ms,
+      ),
+      ms,
     );
+  }
+
+  /**
+   * Put away the start card now (round 11: the child tapped the lane shield,
+   * which the card was telling them to do, and the lane targets would
+   * otherwise sit on its words). A reading of it stops too.
+   */
+  dismissStartCard(): void {
+    if (this.goalCard.hidden) return;
+    window.clearTimeout(this.goalTimer);
+    const say = this.goalCard.querySelector<HTMLElement>(".hud-goal__say");
+    if (say && isReading(say)) stopReading();
+    this.goalCard.hidden = true;
+    this.goalCard.classList.remove("is-puzzle");
   }
 
   /** A read-aloud speaker at the start card's end (null while read-aloud is off). */
@@ -1279,11 +1366,26 @@ export class Hud {
     return say;
   }
 
-  /** The start card's hide, which waits while its words are being read aloud (then goes at once). */
-  private hideGoalCard(say: HTMLElement | null, hide: () => void): () => void {
+  /**
+   * The start card's hide, which waits while its words are being read aloud
+   * (then goes at once), and until it has been on screen for `ms`: its time
+   * counts over the frames it was drawn on (update(), each frame at most
+   * GOAL_FRAME_CAP_MS), so a battle that took a while to build does not eat
+   * the time to read it. With no frame drawn at all it goes on time, as
+   * before; once something else has hidden it, it only tidies up.
+   */
+  private hideGoalCard(say: HTMLElement | null, hide: () => void, ms: number): () => void {
     const later = (): void => {
+      if (this.goalCard.hidden) {
+        hide();
+        return;
+      }
       if (say && say.isConnected && isReading(say)) {
         this.goalTimer = window.setTimeout(later, GOAL_READ_WAIT_MS);
+        return;
+      }
+      if (this.goalLastFrame > 0 && this.goalShownMs < ms - 50) {
+        this.goalTimer = window.setTimeout(later, ms - this.goalShownMs);
         return;
       }
       hide();
@@ -1510,6 +1612,20 @@ export class Hud {
     this.playerBadge.innerHTML = icon(`crest-${prefs.crest as CrestIndex}`);
     this.playerName.textContent = prefs.playerName || tr("You", "أنت");
     this.setTrophies(this.playerTrophies, this.cb.playerTrophies?.() ?? null);
+    const mate = this.cb.teammateLabel?.() ?? null;
+    const mateCrest = mate?.crest;
+    this.mateBadge.hidden = !mate;
+    this.mateName.hidden = !mate;
+    this.playerCrownsWrap.classList.toggle("team", !!mate);
+    this.playerCrownsWrap.classList.toggle("mate-away", !!mate?.away);
+    if (mate) {
+      this.mateBadge.innerHTML =
+        mateCrest !== undefined && Number.isInteger(mateCrest) && mateCrest >= 0 && mateCrest < 12 ? icon(`crest-${mateCrest as CrestIndex}`) : icon("users");
+      const full = mate.name ?? tr("Teammate", "زميلك");
+      this.mateName.textContent = "";
+      el("span", "pname-full", this.mateName).textContent = full;
+      el("span", "pname-short", this.mateName).textContent = mate.short ?? full;
+    }
     const label = this.cb.opponentLabel?.() ?? null;
     const foeName = label?.name || this.opponentName || tr("Bot", "الروبوت");
     const short = label?.name && label.short && label.short !== foeName ? label.short : null;
@@ -1533,7 +1649,8 @@ export class Hud {
       this.enemyBadge.hidden = !label?.badge;
     }
     this.setTrophies(this.enemyTrophies, label?.trophies ?? null);
-    this.playerCrownsWrap.setAttribute("aria-label", tr(`${this.playerName.textContent}: crowns`, `${this.playerName.textContent}: التيجان`));
+    const mine = mate?.name ? tr(`${this.playerName.textContent} and ${mate.name}`, `${this.playerName.textContent} و${mate.name}`) : this.playerName.textContent;
+    this.playerCrownsWrap.setAttribute("aria-label", tr(`${mine}: crowns`, `${mine}: التيجان`));
     this.enemyCrownsWrap.setAttribute("aria-label", tr(`${foeName}: crowns`, `${foeName}: التيجان`));
   }
 
@@ -1584,8 +1701,14 @@ export class Hud {
 
   update(state: BattleState, mySide: Side = "player"): void {
     if (state !== this.battle || mySide !== this.mySide) this.beginBattle(state, mySide, false);
+    // The start card's time to read counts over the frames it is drawn on.
+    if (!this.goalCard.hidden) {
+      const now = performance.now();
+      if (this.goalLastFrame > 0) this.goalShownMs += Math.min(Math.max(0, now - this.goalLastFrame), GOAL_FRAME_CAP_MS);
+      this.goalLastFrame = now;
+    }
     this.tracker.observe(state);
-    const m = hudModel(state, mySide, pendingSpend(), this.clockMode(state));
+    const m = hudModel(state, mySide, pendingSpend(), this.clockMode(state), this.cb.seat?.() ?? 0);
     const p = this.prev;
     this.prev = m;
 
@@ -1666,7 +1789,7 @@ export class Hud {
     // Not while a card is picked or dragged (the child is already playing one):
     // the clock waits, and the hint can come once the card is put down.
     const hintOk = getPrefs().sparksHint && (this.cb.sparksHintAllowed?.() ?? false) && this.selected === null;
-    if (this.sparksClock.step(state, mySide, hintOk)) this.showSparksHint(cheapestPlayable(m.hand));
+    if (this.sparksClock.step(state, mySide, hintOk, this.cb.seat?.() ?? 0)) this.showSparksHint(cheapestPlayable(m.hand));
 
     // King's Ability.
     if (m.ability.id !== p?.ability.id) {
@@ -1846,8 +1969,9 @@ export class Hud {
         // A missed puzzle: try again, with no cost (S39). An Adventure Trail
         // battle (S38) or a Four Banners run (S41) names its own: "Next
         // battle" after a win.
+        // Online: a team game's calm Play again (S44); a friend game's Rematch.
         again: online
-          ? null
+          ? (this.cb.againLabel?.() ?? null)
           : (this.cb.againLabel?.() ??
             (this.clockMode(state).kind === "goal" && m.result.outcome !== "win" ? tr("Try again", "حاول مجددًا") : null)),
       },

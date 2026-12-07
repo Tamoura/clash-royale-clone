@@ -25,6 +25,11 @@
 // a loss's King on his tower's rubble. It is gated like the 12-card fight
 // (calls, triangles, textures), whose troops are still on the field.
 //
+// Round 11: each run also reads a second fight, 5 s in: the field cleared,
+// both lane shields' walls up, and the round 11 cards on both sides (four
+// Toymakers winding up beetles, Lamp Keepers, Kite Flyers), gated like the
+// 12-card fight ("newFight" in the output).
+//
 // --zone (report only, never a gate) also reads the empty battle with the
 // placement map up (setZoneVisible(true) for a troop, as holding a Knight
 // does) and reports emptyZone and its delta against the empty frame.
@@ -115,6 +120,19 @@ const PLAYER = [
 const ENEMY = [
   ["valkyrie", 4, 11], ["pekka", 14, 11], ["archers", 6, 7],
   ["baby-dragon", 12, 7], ["hog-rider", 3, 12], ["witch", 15, 8],
+];
+
+// Round 11 review: a second fight with the round 11 cards (the Toymakers
+// winding up their beetles, the Lamp Keepers, the Kite Flyers) and both
+// lane shields' walls standing, measured 5 s in, gated like the first, so
+// the gates cover what the newest cards and the wall cost to draw.
+const NEW_PLAYER = [
+  ["toymaker", 4, 21], ["toymaker", 14, 21], ["lamp-keeper", 6, 25],
+  ["kite-flyer", 12, 25], ["toymaker", 3, 19], ["kite-flyer", 15, 24],
+];
+const NEW_ENEMY = [
+  ["toymaker", 4, 11], ["lamp-keeper", 14, 11], ["kite-flyer", 6, 7],
+  ["toymaker", 12, 7], ["lamp-keeper", 3, 12], ["kite-flyer", 15, 8],
 ];
 
 const trailLooks = (edition, view) => TRAIL.map((arena) => ({ edition, view, arena }));
@@ -236,6 +254,24 @@ async function measure(browser, { edition, view, arena }, errors) {
       polling: 50,
     });
     const fight = await frame();
+    // The round 11 fight: the field cleared of troops, both lane walls up, then the new cards.
+    await page.evaluate(
+      (player, enemy) => {
+        const b = window.__cr.battle();
+        b.entities = b.entities.filter((e) => e.kind !== "troop");
+        b.shields = { player: { lane: "left", left: 60 }, enemy: { lane: "right", left: 60 } };
+        for (const [id, x, y] of player) window.__cr.spawn("player", id, x, y);
+        for (const [id, x, y] of enemy) window.__cr.spawn("enemy", id, x, y);
+        window.__perfT1 = b.time;
+      },
+      NEW_PLAYER,
+      NEW_ENEMY,
+    );
+    await page.waitForFunction(() => window.__cr.battle().time >= window.__perfT1 + 5, {
+      timeout: 180000,
+      polling: 50,
+    });
+    const newFight = await frame();
     let moment = null;
     if (MOMENT) {
       // End the fight: a King falls (the enemy's for a win, yours for a loss), then the moment plays.
@@ -283,7 +319,7 @@ async function measure(browser, { edition, view, arena }, errors) {
       frameTime.cpu = FRAME_TIME;
       await page.emulateCPUThrottling(1);
     }
-    return { edition, view: viewName(view), ...(arena ? { arena } : {}), look, quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight, ...(moment ? { moment } : {}), ...(frameTime ? { frameTime } : {}) };
+    return { edition, view: viewName(view), ...(arena ? { arena } : {}), look, quality: QUALITY, cast: castState ?? "timeout", festive, empty, ...(emptyZone ? { emptyZone } : {}), fight, newFight, ...(moment ? { moment } : {}), ...(frameTime ? { frameTime } : {}) };
   } finally {
     await ctx.close();
   }
@@ -305,6 +341,9 @@ function overBudget(r) {
   }
   check(GATES.fightTriangles, r.fight.triangles, "12-card fight triangles");
   check(GATES.fightTextures, r.fight.textures, "12-card fight textures");
+  check(GATES.fightCalls, r.newFight.calls, "round 11 fight (new cards, walls up) draw calls");
+  check(GATES.fightTriangles, r.newFight.triangles, "round 11 fight (new cards, walls up) triangles");
+  check(GATES.fightTextures, r.newFight.textures, "round 11 fight (new cards, walls up) textures");
   return out;
 }
 
@@ -331,11 +370,11 @@ if (MATRIX || (LOOKS && LOOKS !== "off")) {
   const mark = (v, target) => (v > target ? `${fmt(v)} (over target)` : fmt(v));
   const lines = [
     "",
-    `| View | Edition | Arena (look) | Roster | Empty calls | Empty tris | Fight calls | Fight tris | Fight textures |${FRAME_TIME ? " Render ms (CPU /" + FRAME_TIME + ") |" : ""}`,
-    `|---|---|---|---|---|---|---|---|---|${FRAME_TIME ? "---|" : ""}`,
+    `| View | Edition | Arena (look) | Roster | Empty calls | Empty tris | Fight calls | Fight tris | Fight textures | New-card fight calls / tris / textures |${FRAME_TIME ? " Render ms (CPU /" + FRAME_TIME + ") |" : ""}`,
+    `|---|---|---|---|---|---|---|---|---|---|${FRAME_TIME ? "---|" : ""}`,
     ...results.map(
       (r) =>
-        `| ${r.view} | ${r.edition === "arabic" ? "Golden Age" : "Classic"} | ${r.arena ? `${r.arena} (${r.look})` : "trophies' own"} | ${r.cast} | ${mark(r.empty.calls, TARGETS.emptyCalls)} | ${mark(r.empty.triangles, TARGETS.emptyTriangles)} | ${mark(r.fight.calls, TARGETS.fightCalls)} | ${mark(r.fight.triangles, TARGETS.fightTriangles)} | ${r.fight.textures} |${r.frameTime ? ` ${r.frameTime.renderMs} |` : ""}`,
+        `| ${r.view} | ${r.edition === "arabic" ? "Golden Age" : "Classic"} | ${r.arena ? `${r.arena} (${r.look})` : "trophies' own"} | ${r.cast} | ${mark(r.empty.calls, TARGETS.emptyCalls)} | ${mark(r.empty.triangles, TARGETS.emptyTriangles)} | ${mark(r.fight.calls, TARGETS.fightCalls)} | ${mark(r.fight.triangles, TARGETS.fightTriangles)} | ${r.fight.textures} | ${fmt(r.newFight.calls)} / ${fmt(r.newFight.triangles)} / ${r.newFight.textures} |${r.frameTime ? ` ${r.frameTime.renderMs} |` : ""}`,
     ),
     "",
     ...(MOMENT

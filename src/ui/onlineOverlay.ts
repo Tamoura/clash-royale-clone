@@ -24,11 +24,55 @@ import { button } from "./components";
 import { fmtNum, fmtTime, tr } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { reducedMotion } from "./prefs";
+import { teamWord } from "../match/teamPlay";
 
 /** A stall shorter than this is ordinary jitter and shows nothing. */
 export const STALL_SHOW_MS = 400;
 /** Waits longer than this offer a way out. */
 const OFFER_LEAVE_MS = 10_000;
+/**
+ * How long a notice stays over the battle once it shows (Team up, S44: "Your
+ * teammate had to go. Keep going!"): long enough for a child to read it
+ * twice, where a battle banner is up for under two seconds.
+ */
+export const NOTICE_MS = 5000;
+
+/** A notice's first sentence is its title; the rest sits under it ("Keep going!"). */
+export function noticeLines(text: string): { title: string; body?: string } {
+  const [title, ...more] = text.split(/(?<=[.!?؟])\s+/);
+  return more.length > 0 ? { title, body: more.join(" ") } : { title };
+}
+
+/**
+ * A calm notice's clock (pure; the overlay asks it on each frame it draws).
+ * A notice waits until it is first asked for while the battle is on screen
+ * (a friend still on the first-time guide sees it when the battle starts),
+ * then stays NOTICE_MS. A battle that has ended drops it, so it never sits
+ * over the result screen. Nothing here sets a timer.
+ */
+export class NoticeClock {
+  private n: { text: string; icon: IconName; at: number | null } | null = null;
+
+  set(text: string, ic: IconName): void {
+    this.n = { text, icon: ic, at: null };
+  }
+
+  clear(): void {
+    this.n = null;
+  }
+
+  /** The notice to show at `now` (ms), or null. */
+  at(now: number, ended: boolean): { text: string; icon: IconName } | null {
+    const n = this.n;
+    if (!n) return null;
+    n.at ??= now;
+    if (ended || now - n.at >= NOTICE_MS) {
+      this.n = null;
+      return null;
+    }
+    return { text: n.text, icon: n.icon };
+  }
+}
 
 export interface OverlayActions {
   onHome(): void;
@@ -99,11 +143,30 @@ export function resultRematchOpen(i: { view: SessionView; canRematch: boolean })
   return i.canRematch || i.view.t === "rematchWait";
 }
 
-/** Words, icon and button for a result line; quick = a quick-match stranger. */
+/**
+ * Words, icon and button for a result line; quick = a quick-match stranger;
+ * team = a team game (S44), whose words are about the teammate and Play
+ * again, calm, never a rematch against anyone.
+ */
 export function offerContent(
   o: ResultOffer,
   quick: boolean,
+  team = false,
 ): { text: string; icon: IconName; button: string; action: "rematch" | "lobby" } | null {
+  if (team) {
+    switch (o) {
+      case "rematch":
+        return { text: teamWord("wantsAgain"), icon: "handshake", button: teamWord("playAgain"), action: "rematch" };
+      case "gave-up":
+      case "left":
+        return { text: teamWord("mateLeft"), icon: "users", button: teamWord("newTeamGame"), action: "lobby" };
+      case "forfeit":
+      case "closed":
+        return { text: tr("This game room closed", "أُغلقت غرفة اللعب هذه"), icon: "wifi", button: teamWord("newTeamGame"), action: "lobby" };
+      case "none":
+        return null;
+    }
+  }
   // "New friend game" (S21): it opens the friends-only lobby, never a stranger.
   const newFriendGame = tr("New friend game", "مباراة جديدة مع صديق");
   switch (o) {
@@ -183,8 +246,14 @@ export function connectionWords(bars: 0 | 1 | 2 | 3): string {
 /**
  * What the overlay card shows for a session view (null: no card). quick: a
  * quick-match stranger ("your opponent"); a friend game says "your friend".
+ * team: a team game (S44) says "your teammate", and its waits show no
+ * clock (nothing to hurry: the computer waits too).
  */
-export function overlayCard(v: SessionView, prev: SessionView["t"] | null, quick = false): Card | null {
+export function overlayCard(v: SessionView, prev: SessionView["t"] | null, quick = false, team = false): Card | null {
+  if (team) {
+    const t = teamCard(v);
+    if (t !== undefined) return t;
+  }
   switch (v.t) {
     case "stalled": {
       if (v.ms < STALL_SHOW_MS) return null;
@@ -321,6 +390,36 @@ export function overlayCard(v: SessionView, prev: SessionView["t"] | null, quick
   }
 }
 
+/** A team game's own cards (undefined: the same card as any friend game). */
+function teamCard(v: SessionView): Card | null | undefined {
+  const wait = (key: string, title: string, actions: Action[], body?: string, ic: IconName | "spinner" = "spinner"): Card => ({
+    key,
+    icon: ic,
+    title,
+    ...(body ? { body } : {}),
+    actions,
+    blocking: false,
+    tone: "wait",
+  });
+  switch (v.t) {
+    case "teamWait":
+      // The teammate is reading the guide or getting ready: calm, and a way out after a while.
+      if (v.ms < STALL_SHOW_MS) return null;
+      return wait(`team-ready${v.ms >= OFFER_LEAVE_MS ? "+" : ""}`, teamWord("gettingReady"), v.ms >= OFFER_LEAVE_MS ? ["leave"] : []);
+    case "stalled":
+      if (v.ms < STALL_SHOW_MS) return null;
+      return wait(`team-stalled${v.ms >= OFFER_LEAVE_MS ? "+" : ""}`, teamWord("waiting"), v.ms >= OFFER_LEAVE_MS ? ["leave"] : []);
+    case "peerDropped":
+      return wait("team-dropped", teamWord("reconnecting"), ["leave"]);
+    case "peerPaused":
+      return wait("team-paused", teamWord("paused"), ["leave"], tr("They left the game for a moment.", "خرج من اللعبة للحظة."), "pause");
+    case "rematchWait":
+      return { key: "team-again", icon: "spinner", title: teamWord("waiting"), body: teamWord("againToo"), actions: ["cancel"], blocking: true, tone: "wait" };
+    default:
+      return undefined;
+  }
+}
+
 function actionLabel(a: Action): string {
   switch (a) {
     case "home":
@@ -335,7 +434,7 @@ function actionLabel(a: Action): string {
 }
 
 /** The views in which the RTT pip shows (a match is on screen). */
-const PIP_VIEWS = new Set<SessionView["t"]>(["playing", "stalled", "peerDropped", "peerPaused", "reconnecting"]);
+const PIP_VIEWS = new Set<SessionView["t"]>(["playing", "stalled", "teamWait", "peerDropped", "peerPaused", "reconnecting"]);
 
 export class OnlineOverlay {
   private readonly root: HTMLElement;
@@ -353,6 +452,8 @@ export class OnlineOverlay {
   private pipKey = "";
   private lastView: SessionView["t"] | null = null;
   private prevView: SessionView["t"] | null = null;
+  /** A calm notice waiting to show, or showing (see {@link notice}). */
+  private readonly notes = new NoticeClock();
   private topbarH = 0;
   private topbarCheckedAt = 0;
   /** The result screen's online line (see {@link resultLine}). */
@@ -397,6 +498,7 @@ export class OnlineOverlay {
     this.unsub?.();
     this.unsub = null;
     this.session = null;
+    this.notes.clear();
     this.showOffer("none", false);
     this.showRematch(true);
     this.cardKey = "";
@@ -441,7 +543,7 @@ export class OnlineOverlay {
     const view = s.view();
     const canRematch = s.canRematch();
     const offer = resultOffer({ view, peerWantsRematch: s.peerWantsRematch, opponentExit: s.opponentExit, canRematch });
-    this.showOffer(offer, s.quickMatch);
+    this.showOffer(offer, s.quickMatch, s.team);
     this.showRematch(resultRematchOpen({ view, canRematch }));
   }
 
@@ -454,12 +556,12 @@ export class OnlineOverlay {
     el.dataset.rematch = key;
   }
 
-  private showOffer(offer: ResultOffer, quick: boolean): void {
+  private showOffer(offer: ResultOffer, quick: boolean, team = false): void {
     const el = this.offerEl;
-    const key = `${offer}:${quick ? 1 : 0}`;
+    const key = `${offer}:${quick ? 1 : 0}:${team ? 1 : 0}`;
     if (!el || key === this.offerKey) return;
     this.offerKey = key;
-    const c = offerContent(offer, quick);
+    const c = offerContent(offer, quick, team);
     el.hidden = !c;
     el.dataset.kind = offer;
     el.classList.toggle("is-still", reducedMotion());
@@ -504,8 +606,24 @@ export class OnlineOverlay {
         this.actions.onOpponentLeft(s.opponentExit, s.quickMatch);
       }
     }
-    this.showCard(overlayCard(v, this.prevView, s.quickMatch));
+    // A card the session needs comes first; a notice shows when there is none.
+    this.showCard(overlayCard(v, this.prevView, s.quickMatch, s.team) ?? this.noticeCard(!!s.battle?.result));
     this.showPip(PIP_VIEWS.has(v.t) ? (v.t === "reconnecting" ? -1 : s.rtt) : null);
+  }
+
+  /**
+   * A short, calm card over the battle that needs no answer (Team up: the
+   * teammate had to go and this tablet plays on), timed by {@link NoticeClock}.
+   * A card the session needs (reconnecting, paused) shows first.
+   */
+  notice(text: string, ic: IconName = "users"): void {
+    this.notes.set(text, ic);
+  }
+
+  private noticeCard(ended: boolean): Card | null {
+    const n = this.notes.at(performance.now(), ended);
+    if (!n) return null;
+    return { key: `notice|${n.text}`, icon: n.icon, ...noticeLines(n.text), actions: [], blocking: false, tone: "wait" };
   }
 
   private showCard(c: Card | null): void {

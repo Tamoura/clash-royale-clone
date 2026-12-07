@@ -156,3 +156,24 @@ describe("Golden Age creatures wear their side in the top third (S02)", () => {
     }
   });
 });
+
+describe("the astronomer's astrolabe never reads as a 'no entry' sign (round 11)", () => {
+  it("its one pointer runs from the middle of the disc out to the rim, like a clock's hand, never rim to rim", async () => {
+    const m = await golden();
+    const rig = m.buildTroop("lamp-keeper");
+    let pointer: THREE.Mesh | undefined;
+    rig.group.traverse((o) => {
+      if (o.name === "alidade") pointer = o as THREE.Mesh;
+    });
+    expect(pointer).toBeDefined();
+    const g = pointer!.geometry as THREE.BoxGeometry;
+    const half = (g.parameters.width * pointer!.scale.x) / 2;
+    // Its two ends, along its slant, in the astrolabe's own frame (the disc's middle is 0,0).
+    const dir = new THREE.Vector2(Math.cos(pointer!.rotation.z), Math.sin(pointer!.rotation.z));
+    const mid = new THREE.Vector2(pointer!.position.x, pointer!.position.y);
+    const ends = [mid.clone().addScaledVector(dir, -half), mid.clone().addScaledVector(dir, half)].map((p) => p.length());
+    // One end at the middle, the other inside the disc's 0.2 radius.
+    expect(Math.min(...ends)).toBeLessThan(0.02);
+    expect(Math.max(...ends)).toBeLessThanOrEqual(0.2);
+  });
+});

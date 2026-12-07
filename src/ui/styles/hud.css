@@ -491,6 +491,31 @@
 #topbar.v2 .ptrophies[hidden] {
   display: none;
 }
+/* Team up (S44): the teammate's crest overlaps ours a little, and their
+   nickname sits under our name. The crest stays on the smallest phones,
+   where the names give way, and with the biggest text, where our own
+   shield goes (the one-row band below). */
+#topbar.v2 .hud-badge.hud-mate {
+  margin-inline-start: -12px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+#topbar.v2 .pmate {
+  max-width: 12ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.9);
+}
+/* A teammate who has gone (the game plays on alone): their crest and name dim. */
+#topbar.v2 .crowns.mate-away .hud-mate,
+#topbar.v2 .crowns.mate-away .pmate {
+  opacity: 0.45;
+}
+#topbar.v2 .pmate[hidden],
+#topbar.v2 .hud-mate[hidden] {
+  display: none;
+}
 #topbar.v2 .ptrophies .ui-icon {
   width: 12px;
   height: 12px;
@@ -1117,6 +1142,12 @@
 @media (max-width: 599px) and (min-aspect-ratio: 47/100) {
   :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .clock { padding-inline: 4px; }
   :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns.player .hud-badge { display: none; }
+  /* Team up (S44): your teammate's crest stays in your chip, the one sign
+     on this band of who plays beside you (your own shield still goes). */
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns.player .hud-badge.hud-mate:not([hidden]) {
+    display: grid;
+    margin-inline-start: 0;
+  }
 }
 @media (max-width: 599px) and (min-aspect-ratio: 47/100) {
   /* No room for both names on one row: the opponent's stays (as much of it
@@ -2514,4 +2545,24 @@
 :root[data-hand="left"][data-layout="wide"] .sandbox-reset {
   inset-inline-start: auto;
   inset-inline-end: max(var(--hug), env(safe-area-inset-right));
+}
+/* A picture inside the start card's hint (round 11): the lane shield as on
+   its button, with its word, so "Tap [shield] Shield" matches the button at
+   every size (a small phone with bigger text shows the button's picture only). */
+.hud-goal__pic {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 2px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 35%, #3f8fe0 0%, #164a8c 75%);
+  color: #fff;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.hud-goal .hud-goal__hint .hud-goal__pic .ui-icon {
+  width: 16px;
+  height: 16px;
 }

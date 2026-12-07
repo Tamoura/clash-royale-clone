@@ -11,6 +11,7 @@ import type { InputFrame } from "./lockstep";
  * changes before client changes. v3 is a hard break: sim v3
  * (src/game/version.ts) changed what a match computes, so a v2 page would
  * desync against a v3 one. Any SIM_VERSION change must bump this too.
+ * v4 is sim v4 (round 11's rules update, S44).
  *
  * The relay welcomes more than one version at once (src/net/gameVersions.ts,
  * validate.ts parseRelayMsg): each room remembers its maker's version, and
@@ -19,12 +20,12 @@ import type { InputFrame } from "./lockstep";
  * when it made the room, `knock-older`), so each child is told kindly who
  * needs to update (rooms.ts join).
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /*
  * Nicknames and "Let them in?" changed how two players meet, not what a
- * match computes, so PROTOCOL_VERSION stays 3 (it moves with SIM_VERSION,
- * and src/game/golden.test.ts pins both). Pages from before that change are
+ * match computes, so PROTOCOL_VERSION stayed 3 for them (it moves with
+ * SIM_VERSION, and src/game/golden.test.ts pins both). Pages from before that change are
  * still turned away: every one of them sends a loadout with a typed `name`,
  * and the relay answers such a handshake `update-required` (validate.ts),
  * the same update path a wrong `v` takes. Paired with a current page, an
@@ -91,7 +92,9 @@ export type ErrorReason =
   /** The player who made the room said "Not now" (only the guest hears it). */
   | "not-now"
   /** The room closed while the guest waited to be let in. */
-  | "room-closed";
+  | "room-closed"
+  /** Our friend's game is older: they need to update before we can play (v4 pages and newer). */
+  | "friend-update";
 
 /**
  * Refusals the relay sends only to a page newer than version 3 (which

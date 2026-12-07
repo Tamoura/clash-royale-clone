@@ -107,12 +107,27 @@ function deck(v: unknown, cardIds: ReadonlySet<string>): CardId[] {
   return [...v] as CardId[];
 }
 
+/** Team up's computer levels (S44): 0 Warm-up to 4 Tough (gameVersions.ts V4.teamFoes). */
+export const TEAM_FOE_LEVELS = 5;
+
 function mode(v: unknown): MatchMode {
   if (!isObj(v)) fail();
   const elixirRate = num(v.elixirRate, 1, 7);
   if (!ONLINE_ELIXIR_RATES.includes(elixirRate)) fail();
   const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
   if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  // The head start the room's maker gave the friend (S44): only the sizes
+  // this game knows, else none. Both pages clean the same start the same
+  // way, so both build the same battle.
+  if (v.guestHeadStart === 1 || v.guestHeadStart === 2) out.guestHeadStart = v.guestHeadStart;
+  // Team up (S44): a level this game knows, at the normal rate, as the relay keeps it.
+  if (v.teamFoe !== undefined) {
+    const foe = int(v.teamFoe, 0, TEAM_FOE_LEVELS - 1);
+    if (elixirRate !== 1 || out.mirror || out.crazy) fail();
+    // Two friends on one side: a team game never carries a head start (the relay never sends one).
+    if (out.guestHeadStart !== undefined) fail();
+    out.teamFoe = foe;
+  }
   // Any client seed is dropped: the relay picks the match seed.
   return out;
 }
@@ -437,6 +452,7 @@ const ERROR_REASONS: ReadonlySet<string> = new Set<ErrorReason>([
   "quick-disabled",
   "not-now",
   "room-closed",
+  "friend-update",
 ]);
 
 /** Run a validator; null instead of the internal failure. */

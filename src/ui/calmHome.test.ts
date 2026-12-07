@@ -294,10 +294,11 @@ describe("More on the road, and locks that match", () => {
     // Difficulty and mode only: tower troops and King's ability wait for their arenas.
     expect(visible.length).toBe(2);
     expect(sheet.querySelectorAll(".v2-lock").length).toBe(0);
-    // Modes: the ones a friend game offers, and Sandbox after the guided battle; not Mirror yet.
+    // Modes: the ones a friend game offers, round 11's Big Finish (open from
+    // the start, like Triple), and Sandbox after the guided battle; not Mirror yet.
     const modes = sheet.querySelector(".v2-setup-group--modes")!;
     const labels = modes.querySelectorAll(".ui-seg__opt").filter((b) => !b.hidden).map((b) => b.dataset.value ?? b.textContent);
-    expect(labels.length).toBe(5);
+    expect(labels.length).toBe(6);
     expect(sheet.querySelector(".v2-road-strip")!.dataset.feature).toBe("challenges");
   });
 

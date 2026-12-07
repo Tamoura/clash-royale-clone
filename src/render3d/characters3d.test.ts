@@ -817,6 +817,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     gargoyles: "collar",
     "stone-golem": "chest-crystal",
     "pebble-golem": "chest-gem",
+    // Round 11: the Toymaker's clockwork beetle.
+    "wind-up-beetle": "shell-stripe",
   },
   islamic: {
     giant: ["saddle-cloth", "howdah-valance"],
@@ -828,6 +830,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
     "pebble-golem": ["plinth-band", "pebble-band"],
     // Round 10: the bats' cap on top, after their collar.
     bats: ["collar", "bat-cap"],
+    // Round 11: the engineer's brass beetle.
+    "wind-up-beetle": "shell-stripe",
   },
 };
 
@@ -1051,5 +1055,21 @@ describe("swarm rule on the fallback rigs (cast/rules.ts)", () => {
       if (isTeamPart(o)) team++;
     });
     expect(team).toBeGreaterThan(0);
+  });
+});
+
+describe("eyes never draw a plus (round 11, the wind-up beetle)", () => {
+  it("every eye's rim, white and pupil is a fine sphere, however small the creature's eye", () => {
+    for (const id of ["wind-up-beetle", "toymaker", "knight", "skeletons"] as CardId[]) {
+      const rig = buildTroop(id, "player");
+      const eyes: THREE.SphereGeometry[] = [];
+      rig.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && ["eyerim", "eye", "pupil"].includes(m.name) && m.geometry instanceof THREE.SphereGeometry) eyes.push(m.geometry);
+      });
+      if (id === "wind-up-beetle") expect(eyes.length, id).toBeGreaterThanOrEqual(6);
+      // Built coarse (10 x 8), the white of a small eye poked through its dark rim in four arms: a white plus.
+      for (const g of eyes) expect(g.parameters.widthSegments, id).toBeGreaterThanOrEqual(16);
+    }
   });
 });

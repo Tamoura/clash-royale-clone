@@ -876,3 +876,46 @@
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+
+/* The head start for the friend (S44): its own label under the mode's line. */
+.lobby-modes .lobby-label--head {
+  margin-top: var(--sp-3, 12px);
+}
+
+/* Team up's result card (S44, match/online.ts teamResultCard): both
+   friends' crests, the team's word, who with and against which computer. */
+.res-team {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 2px var(--team-player);
+  text-align: start;
+}
+.res-team__crests {
+  flex: none;
+  display: flex;
+}
+.res-team__crests .ui-icon {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.res-team__crests .ui-icon + .ui-icon {
+  margin-inline-start: -10px;
+}
+.res-team__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  overflow-wrap: anywhere;
+}
+.res-team__words b {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}

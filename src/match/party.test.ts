@@ -62,8 +62,13 @@ describe("the Mixed-up deck is made only of cards the child has met", () => {
 });
 
 describe("the party list", () => {
-  it("lists every fun mode once: Triple, Mega, Mirror, Crazy, Draft and the Mixed-up deck", () => {
-    expect([...PARTY_IDS]).toEqual(["triple", "mega", "mirror", "crazy", "draft", "mixed"]);
+  it("lists every fun mode once: Triple, the Big Finish, Mega, Mirror, Crazy, Draft and the Mixed-up deck", () => {
+    expect([...PARTY_IDS]).toEqual(["triple", "finale", "mega", "mirror", "crazy", "draft", "mixed"]);
+  });
+
+  it("the Big Finish (round 11) is open from the start and plays the saved deck with a triple last minute", () => {
+    expect(partyFeature("finale")).toBeNull();
+    expect(partyGameMode("finale")).toMatchObject({ id: "finale", elixirRate: 1, mirror: false, finale: true });
   });
 
   it("each mode waits for the same unlock as everywhere else; the Mixed-up deck is open from the start", () => {

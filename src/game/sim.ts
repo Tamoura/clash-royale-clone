@@ -14,6 +14,7 @@ import {
   isBuilding,
   isBurrowed,
   isCrownTower,
+  seatState,
   sideState,
   spawnDeathUnits,
   spawnUnits,
@@ -23,6 +24,7 @@ import {
   type Projectile,
 } from "./battle";
 import { ELIXIR_MAX, SECONDS_PER_ELIXIR, tickElixir } from "./elixir";
+import { endShieldStep, wallHolds } from "./shield";
 
 /** Regular time length; the final minute of it is double elixir. */
 export const BATTLE_DURATION = 180;
@@ -49,11 +51,12 @@ export const SANDBOX_ELIXIR_RATE = 1000;
 
 /**
  * The elixir curve: 1x for the first two minutes, 2x for the last regular
- * minute, 3x for all of overtime.
+ * minute (3x in the Big Finish party twist, `finalMinuteRate`), 3x for all
+ * of overtime.
  */
-export function elixirMultiplier(state: BattleState): 1 | 2 | 3 {
+export function elixirMultiplier(state: Pick<BattleState, "overtime" | "time" | "finalMinuteRate">): 1 | 2 | 3 {
   if (state.overtime) return 3;
-  if (state.time >= DOUBLE_ELIXIR_AT) return 2;
+  if (state.time >= DOUBLE_ELIXIR_AT) return state.finalMinuteRate ?? 2;
   return 1;
 }
 
@@ -67,6 +70,16 @@ export function isDoubleElixir(state: BattleState): boolean {
  */
 export function effectiveElixirMultiplier(state: BattleState): number {
   return state.elixirRate > 1 ? state.elixirRate : elixirMultiplier(state);
+}
+
+/**
+ * The pace one side's Sparks fill at right now: the battle's, times the
+ * side's own (a head start, src/game/setup.ts). The Sparks bar shows it.
+ */
+export function sideSparksMultiplier(state: BattleState, side: "player" | "enemy"): number {
+  const own = (side === "player" ? state.player : state.enemy).sparksRate;
+  const mult = effectiveElixirMultiplier(state);
+  return own === undefined ? mult : mult * own;
 }
 
 /** Enemies that can be seen and hit right now (a burrowing Digger can't). */
@@ -83,8 +96,23 @@ function towerHitScale(state: BattleState): number {
  * Damage a hit deals to `target`: chip units (the Digger) hit crown towers
  * softly, and every hit on a crown tower lands 3x in overtime.
  */
-function hitDamage(state: BattleState, damage: number, towerDamageFactor: number, target: Entity): number {
-  return isCrownTower(target) ? damage * towerDamageFactor * towerHitScale(state) : damage;
+function hitDamage(state: BattleState, damage: number, towerDamageFactor: number, target: Entity, airDamageFactor = 1): number {
+  if (isCrownTower(target)) return damage * towerDamageFactor * towerHitScale(state);
+  // An air hunter (the Kite Flyer, sim v4) hits flyers harder.
+  return target.flying && airDamageFactor !== 1 ? damage * airDamageFactor : damage;
+}
+
+/** An air hunter (sim v4): its hits on flyers count extra, and it looks up first. */
+function huntsAir(e: Entity): boolean {
+  return (e.airDamageFactor ?? 1) > 1;
+}
+
+/** The nearest flying troop an air hunter can see, or null. */
+function flyerInSight(state: BattleState, e: Entity): Entity | null {
+  return nearest(
+    e,
+    livingEnemiesOf(state, e).filter((o) => o.flying && o.kind === "troop" && gap(e, o) <= e.sightRange),
+  );
 }
 
 /** Distance between hull edges, used for both range and sight checks. */
@@ -138,9 +166,22 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
     );
     return nearest(e, inRange);
   }
+  if (e.holdAt) {
+    // A guard (src/game/setup.ts) only answers enemies within its sight of
+    // its post: it holds the spot instead of marching on the towers.
+    const post = e.holdAt;
+    return nearest(
+      e,
+      enemies.filter(
+        (o) => canHit(e, o) && (!e.targetsBuildingsOnly || isBuilding(o)) && distance(post, o) - o.radius <= e.sightRange,
+      ),
+    );
+  }
   if (e.targetsBuildingsOnly) {
     return nearest(e, enemies.filter(isBuilding));
   }
+  // (An air hunter has already looked up first, in retarget, the only way
+  // here: round 11 review, the same look here was never the one that chose.)
   // Head for the genuinely nearest enemy: any troop within sight plus
   // every building/tower (which troops always march toward).
   const candidates = enemies.filter(
@@ -153,6 +194,13 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
 
 function retarget(state: BattleState, e: Entity): Entity | null {
   const current = findById(state, e.targetId);
+  // An air hunter looks up first: a flyer in her sight before anything
+  // else, and she leaves a ground foe (or a tower) for a flyer that comes
+  // into sight. Every new target goes through here first.
+  if (huntsAir(e) && !e.holdAt && !(current && current.flying)) {
+    const flyer = flyerInSight(state, e);
+    if (flyer) return flyer;
+  }
   // Once engaged (the current target is within attack range), stay locked
   // onto it until it dies or leaves range — a newly deployed nearer enemy
   // can't pull an attacker off the foe it's already trading blows with.
@@ -166,6 +214,8 @@ function retarget(state: BattleState, e: Entity): Entity | null {
     }
     return acquireTarget(state, e);
   }
+  // A guard never chases past its post's reach: it looks again each step.
+  if (e.holdAt) return acquireTarget(state, e);
   // Troops stay locked onto enemy troops, but a troop that is merely
   // walking toward a building re-checks for closer threats.
   if (current && current.kind === "troop") return current;
@@ -176,7 +226,7 @@ function retarget(state: BattleState, e: Entity): Entity | null {
  * Where should a troop walk to reach its target? Straight at it on the
  * same half; via the nearest bridge when the river is in the way.
  */
-export function moveGoal(e: Entity, target: Entity): { x: number; y: number } {
+export function moveGoal(e: Entity, target: { x: number; y: number }): { x: number; y: number } {
   if (e.flying || e.jumpsRiver) return target; // straight over the river
   const crossesRiver =
     (e.y - RIVER_Y) * (target.y - RIVER_Y) < 0 ||
@@ -201,6 +251,9 @@ function moveToward(e: Entity, goal: { x: number; y: number }, dt: number): numb
   e.y += ((goal.y - e.y) / d) * step;
   return step;
 }
+
+/** How far (tiles) a guard may stand from its post before it walks back. */
+export const HOLD_SLACK = 0.1;
 
 /** Tiles per second a ranged shot travels. */
 export const PROJECTILE_SPEED = 9;
@@ -243,11 +296,12 @@ function dealDamage(state: BattleState, e: Entity, target: Entity): void {
         slowOnHit: e.slowOnHit,
         splashDamageFactor: e.splashDamageFactor,
         towerDamageFactor: e.towerDamageFactor,
+        airDamageFactor: e.airDamageFactor ?? 1,
       });
     }
   } else {
     for (const t of targets) {
-      const dealt = hitDamage(state, damage, e.towerDamageFactor, t);
+      const dealt = hitDamage(state, damage, e.towerDamageFactor, t, e.airDamageFactor);
       t.hp -= dealt;
       creditDamage(state, e.side, e.sourceCardId, dealt);
       if (e.stunOnHit > 0) t.stunTimer = Math.max(t.stunTimer, e.stunOnHit);
@@ -257,7 +311,7 @@ function dealDamage(state: BattleState, e: Entity, target: Entity): void {
       for (const o of livingEnemiesOf(state, e)) {
         if (targets.includes(o) || !canHit(e, o)) continue;
         if (distance(o, target) <= e.splashRadius + o.radius) {
-          const splashDmg = hitDamage(state, damage * e.splashDamageFactor, e.towerDamageFactor, o);
+          const splashDmg = hitDamage(state, damage * e.splashDamageFactor, e.towerDamageFactor, o, e.airDamageFactor);
           o.hp -= splashDmg;
           creditDamage(state, e.side, e.sourceCardId, splashDmg);
           if (e.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, e.stunOnHit);
@@ -322,9 +376,12 @@ function tickPierce(state: BattleState, p: Projectile, dt: number): boolean {
     if (o.side === p.side || o.hp <= 0 || isBurrowed(o) || p.hitIds.includes(o.id)) continue;
     if (o.flying && !p.targetsAir) continue;
     if (segmentDistance(fromX, fromY, p.x, p.y, o.x, o.y) <= o.radius + PIERCE_HALF_WIDTH) {
-      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, o);
+      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, o, p.airDamageFactor);
       o.hp -= dealt;
       creditDamage(state, p.side, p.sourceCardId, dealt);
+      // A slowing beam (the Lamp Keeper, sim v4) chills everyone it crosses.
+      if (p.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, p.stunOnHit);
+      if (p.slowOnHit > 0) o.slowTimer = Math.max(o.slowTimer, p.slowOnHit);
       p.hitIds.push(o.id);
     }
   }
@@ -343,7 +400,7 @@ function tickProjectiles(state: BattleState, dt: number): void {
     const step = p.speed * dt;
     if (d <= step + target.radius * 0.5) {
       // Impact: damage the target, splash around it.
-      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, target);
+      const dealt = hitDamage(state, p.damage, p.towerDamageFactor, target, p.airDamageFactor);
       target.hp -= dealt;
       creditDamage(state, p.side, p.sourceCardId, dealt);
       if (p.stunOnHit > 0) target.stunTimer = Math.max(target.stunTimer, p.stunOnHit);
@@ -353,7 +410,7 @@ function tickProjectiles(state: BattleState, dt: number): void {
           if (o.side === p.side || o.hp <= 0 || o === target || isBurrowed(o)) continue;
           if (o.flying && !p.targetsAir) continue;
           if (distance(o, target) <= p.splashRadius + o.radius) {
-            const splashDmg = hitDamage(state, p.damage * p.splashDamageFactor, p.towerDamageFactor, o);
+            const splashDmg = hitDamage(state, p.damage * p.splashDamageFactor, p.towerDamageFactor, o, p.airDamageFactor);
             o.hp -= splashDmg;
             creditDamage(state, p.side, p.sourceCardId, splashDmg);
             if (p.stunOnHit > 0) o.stunTimer = Math.max(o.stunTimer, p.stunOnHit);
@@ -419,7 +476,8 @@ function tickCollector(state: BattleState, e: Entity, dt: number): void {
   e.elixirTimer -= dt;
   if (e.elixirTimer > 0) return;
   e.elixirTimer += e.elixirInterval;
-  const owner = sideState(state, e.side);
+  // A teammate's collector pays the teammate (team play, S44).
+  const owner = (e.seat === 1 ? seatState(state, e.side, 1) : null) ?? sideState(state, e.side);
   const before = owner.elixir.amount;
   owner.elixir = { amount: Math.min(ELIXIR_MAX, before + 1) };
   // Result-screen accounting: harvested income (a full bar wastes the drop).
@@ -472,7 +530,11 @@ function actEntity(state: BattleState, e: Entity, dt: number): void {
   tickSpawner(state, e, dt);
   tickCollector(state, e, dt);
   if (e.jumpCooldown > 0) e.jumpCooldown -= dt;
-  if (!target) return;
+  if (!target) {
+    // A guard with nobody to fight walks back to its post.
+    if (e.holdAt && e.kind === "troop" && distance(e, e.holdAt) > HOLD_SLACK) moveToward(e, moveGoal(e, e.holdAt), boostedDt);
+    return;
+  }
 
   if (gap(e, target) <= e.attackRange) {
     const loaded = !e.ammoMax || (e.ammo ?? 0) > 0;
@@ -678,14 +740,19 @@ export function tick(state: BattleState, dt: number): void {
 
   tickAbilities(state, dt);
   const mult = effectiveElixirMultiplier(state);
-  // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
-  // the result screen uses it to explain spending gaps honestly.
-  const potential = (dt * mult) / SECONDS_PER_ELIXIR;
-  for (const me of [state.player, state.enemy]) {
-    const before = me.elixir.amount;
-    me.elixir = tickElixir(me.elixir, dt, mult);
-    if (mult < 50) {
-      me.stats.elixirLeaked += Math.max(0, potential - (me.elixir.amount - before));
+  for (const side of [state.player, state.enemy]) {
+    // A teammate's own bar fills too (team play, S44), at the same pace.
+    for (const me of side.mate ? [side, side.mate] : [side]) {
+      // A seat's own pace (a head start, src/game/setup.ts) on top of the battle's.
+      const m = me.sparksRate === undefined ? mult : mult * me.sparksRate;
+      // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
+      // the result screen uses it to explain spending gaps honestly.
+      const potential = (dt * m) / SECONDS_PER_ELIXIR;
+      const before = me.elixir.amount;
+      me.elixir = tickElixir(me.elixir, dt, m);
+      if (mult < 50) {
+        me.stats.elixirLeaked += Math.max(0, potential - (me.elixir.amount - before));
+      }
     }
   }
 
@@ -702,12 +769,16 @@ export function tick(state: BattleState, dt: number): void {
   }
 
   wakeDamagedKings(state);
+  // A standing lane shield (src/game/shield.ts) holds the other side's
+  // troops in front of it: who it holds is read before anyone moves.
+  const held = wallHolds(state);
   for (const e of [...state.entities]) {
     if (e.hp > 0) actEntity(state, e, dt);
   }
   tickProjectiles(state, dt);
   resolveCollisions(state);
   clampToArena(state);
+  endShieldStep(state, held, dt);
   wakeDamagedKings(state);
   processDeaths(state);
   checkClock(state);
