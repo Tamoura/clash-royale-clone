@@ -13,7 +13,7 @@
  *
  * Typical collections: Two Banners opens at 16 cards and a child has 19 by
  * the fourth arena; Four Banners opens at 32 cards (the eighth arena at
- * the earliest) and ends with all 41. The sim is deterministic, so the
+ * the earliest) and ends with all 44. The sim is deterministic, so the
  * same seeds always give the same games (the numbers are in
  * notes/features/four-banners.md).
  */
@@ -146,10 +146,10 @@ describe("Four Banners opponents", () => {
     ]);
   }, 240_000);
 
-  it("Four Banners, at 32 cards and with all 41: winnable, no wall, no walkover, rising", () => {
+  it("Four Banners, at 32 cards and with all 44: winnable, no wall, no walkover, rising", () => {
     checkRuns(4, [
       ["32 cards", cardsUpTo(7).slice(0, 32)],
-      ["41 cards", cardsUpTo(10)],
+      ["44 cards", cardsUpTo(10)],
     ]);
   }, 360_000);
 });

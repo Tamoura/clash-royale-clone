@@ -59,18 +59,28 @@ function foe(id: string, theme: FoeTheme, tier: Tier, deck: CardId[]): BannerFoe
   return { id, theme, name: NAMES[theme], blurb: BLURBS[theme], deck, tier };
 }
 
-/** Two Banners: the first cards a child finds (arenas 1 to 4). */
+/**
+ * Two Banners: the first cards a child finds (arenas 1 to 4). Round 11
+ * (the new cards): Wall Bot keeps a Lamp Keeper behind its walls instead
+ * of Skeletons, and Sky Bot lets its flyers lead (Skeletons for its Boar
+ * Rider), so a child's new cards meet a fair fight
+ * (notes/features/new-cards.md).
+ */
 export const TWO_BANNER_FOES: readonly BannerFoe[] = [
-  foe("walls-2", "walls", "rookie", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "skeletons", "giant"]),
-  foe("sky-2", "sky", "easy", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "hog-rider", "knight"]),
+  foe("walls-2", "walls", "rookie", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "lamp-keeper", "giant"]),
+  foe("sky-2", "sky", "easy", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "skeletons", "knight"]),
 ];
 
-/** Four Banners: the cards up to the eighth arena (Castle Court). */
+/**
+ * Four Banners: the cards up to the eighth arena (Castle Court). Round 11:
+ * Swift Bot plays a Kite Flyer for its Archers, and Giant Bot a Lamp Keeper
+ * for its Musketeer.
+ */
 export const FOUR_BANNER_FOES: readonly BannerFoe[] = [
-  foe("swift-4", "swift", "easy", ["skeletons", "bats", "zap", "knight", "archers", "hog-rider", "firecracker", "ice-wizard"]),
+  foe("swift-4", "swift", "easy", ["skeletons", "bats", "zap", "knight", "kite-flyer", "hog-rider", "firecracker", "ice-wizard"]),
   foe("walls-4", "walls", "easy", ["cannon", "tombstone", "fireball", "archers", "musketeer", "knight", "arrows", "royal-giant"]),
   foe("sky-4", "sky", "rookie", ["balloon", "minions", "baby-dragon", "gargoyles", "musketeer", "zap", "valkyrie", "arrows"]),
-  foe("giants-4", "giants", "easy", ["giant", "royal-giant", "knight", "valkyrie", "musketeer", "mini-pekka", "arrows", "skeletons"]),
+  foe("giants-4", "giants", "easy", ["giant", "royal-giant", "knight", "valkyrie", "lamp-keeper", "mini-pekka", "arrows", "skeletons"]),
 ];
 
 export function foesFor(size: RunSize): readonly BannerFoe[] {
