@@ -14,7 +14,7 @@ import { CARDS, isDeckable } from "../game/cards";
 import { TOWER_TROOP_IDS } from "../game/towers";
 import { ABILITY_IDS } from "../game/abilities";
 import type { Loadout, ServerMsg } from "./protocol";
-import { ONLINE_ELIXIR_RATES, parseRelayMsg, playableCardIds, versionSets, type VersionSets } from "./validate";
+import { ONLINE_ELIXIR_RATES, frameCardsOf, parseRelayMsg, playableCardIds, versionSets, type VersionSets } from "./validate";
 
 const DECK_A = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"] as CardId[];
 const DECK_B = ["wizard", "witch", "skeletons", "gargoyles", "valkyrie", "hog-rider", "cannon", "zap"] as CardId[];
@@ -323,5 +323,17 @@ describe("a head start in a friend game", () => {
     h.rematch("host1");
     const again = h.rematch("guest1");
     expect(to(again, "guest1").find((m) => m.t === "start")).toMatchObject({ mode: { guestHeadStart: 2 } });
+  });
+});
+
+describe("the cards a frame may name, built once (round 11 review)", () => {
+  it("is every welcomed version's cards, and the same set for every message", () => {
+    const a = frameCardsOf(VERSIONS);
+    expect(frameCardsOf(VERSIONS)).toBe(a);
+    for (const id of [...V3_CARDS, ...V4_NEW_CARDS]) expect(a.has(id), id).toBe(true);
+    // Another table has its own.
+    const v3only = new Map<number, VersionSets>([...VERSIONS].filter(([v]) => v === 3));
+    expect(frameCardsOf(v3only)).not.toBe(a);
+    for (const id of V4_NEW_CARDS) expect(frameCardsOf(v3only).has(id), id).toBe(false);
   });
 });
