@@ -585,8 +585,9 @@ export const GOLDEN: Record<string, Variant> = {
   },
   "kite-flyer": {
     // The FALCONER (الصقّار): a sand turban on a team middle roll, a dark
-    // beard, a sand robe, a thick leather glove on his left fist with his
-    // falcon standing on it, and his right arm thrown out to send it.
+    // beard, a sand robe, a thick leather glove on his left fist, his
+    // falcon perched on his left shoulder, and his right arm thrown out to
+    // send it.
     file: "rogue",
     skin: 0xc68a5e,
     scale: 1.0,
@@ -597,16 +598,22 @@ export const GOLDEN: Record<string, Variant> = {
       ...turban(0xb9a888, "team", HEAD_TOP - 0.18, 0.5, GOLD),
       ...beard(0x3a2a20, 0.55),
       inHand(0x7a5232, () => cyl(0.13, 0.15, 0.36, 0, 0.06, 0, 10), true),
-      inHand(0x86694f, () => ball(0.2, 0, 0.42, 0, 0.85, 1.2, 1, 10), true),
-      inHand(0xe8dcc0, () => ball(0.13, 0, 0.42, 0.1, 1, 1.1, 0.7, 8), true),
-      inHand(0x86694f, () => ball(0.12, 0, 0.66, 0.02, 1, 1, 1, 8), true),
-      inHand(GOLD, () => cone(0.035, 0.1, 0, 0.66, 0.15, 0, Math.PI / 2, 6), true),
+      // His falcon perches on his left shoulder, beside his face (a bird on
+      // the fist hangs out of sight in his pose): body, folded wings, a
+      // fanned tail, a cream breast, its head and a small gold beak.
+      x("chest", 0x86694f, () => ball(0.18, 0.64, 1.8, -0.02, 0.85, 1.2, 0.95, 10)),
+      x("chest", 0x5a4a3a, () => ball(0.14, 0.78, 1.78, -0.05, 0.4, 1.3, 0.95, 8)),
+      x("chest", 0x5a4a3a, () => ball(0.14, 0.5, 1.78, -0.05, 0.4, 1.3, 0.95, 8)),
+      x("chest", 0x5a4a3a, () => ball(0.1, 0.64, 1.56, -0.14, 1.1, 1.5, 0.35, 8)),
+      x("chest", 0xe8dcc0, () => ball(0.11, 0.64, 1.8, 0.09, 1, 1.1, 0.7, 8)),
+      x("chest", 0x86694f, () => ball(0.11, 0.64, 2.04, 0.01, 1, 1, 1, 8)),
+      x("chest", GOLD, () => cone(0.032, 0.1, 0.64, 2.02, 0.13, 0, Math.PI / 2, 6)),
     ],
     idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "Throw",
     strike: 0.45,
-    back: ["sand turban with a team middle roll", "falcon standing on his gloved left fist", "team cape"],
+    back: ["sand turban with a team middle roll", "falcon perched on his left shoulder", "team cape"],
   },
 
   // ------------------------------------------------ crews
