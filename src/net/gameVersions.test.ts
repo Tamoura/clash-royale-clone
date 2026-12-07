@@ -194,3 +194,64 @@ describe("rooms by version", () => {
     expect(to(h.quick("d", DECK_B, MODE, { loadout: GUEST, v: 3 }), "d")[0]).toMatchObject({ t: "start", role: "guest" });
   });
 });
+
+/**
+ * A head start (S44): the room's maker may give the friend who joins one,
+ * in a version 4 game only. The server passes it on to both in the start
+ * (both screens show it, and both build the same battle from it); a version
+ * 3 game never carries one, so version 3 plays exactly as before.
+ */
+describe("a head start in a friend game", () => {
+  const createMsg = (v: number, guestHeadStart?: unknown) => ({
+    t: "create",
+    v,
+    deck: DECK_A,
+    mode: { ...MODE, ...(guestHeadStart === undefined ? {} : { guestHeadStart }) },
+    loadout: HOST,
+  });
+
+  it("version 3 has no head start sizes; version 4 has two (frozen)", () => {
+    expect(V3.headStarts).toEqual([]);
+    expect(Object.isFrozen(V3.headStarts)).toBe(true);
+    expect(V4.headStarts).toEqual([1, 2]);
+    expect(Object.isFrozen(V4.headStarts)).toBe(true);
+  });
+
+  it("a version 4 room keeps the head start its maker chose; none is none", () => {
+    for (const h of [1, 2]) expect(parse(createMsg(4, h))).toMatchObject({ t: "create", mode: { guestHeadStart: h } });
+    for (const h of [undefined, 0]) {
+      const m = parse(createMsg(4, h)) as { mode: Record<string, unknown> };
+      expect("guestHeadStart" in m.mode).toBe(false);
+    }
+  });
+
+  it("a version 4 room with a size it does not know is refused as a bad message", () => {
+    for (const h of [3, -1, 1.5, "2", true, null]) expect(parse(createMsg(4, h))).toEqual({ error: "bad-message" });
+  });
+
+  it("a version 3 room never keeps one, whatever it sends: it plays exactly as before", () => {
+    for (const h of [1, 2, 3, "x"]) {
+      const m = parse(createMsg(3, h)) as { mode: Record<string, unknown> };
+      expect(m.mode).toEqual(MODE);
+    }
+  });
+
+  it("quick match never carries one (nobody chose it for a stranger)", () => {
+    const m = parse({ t: "quick", v: 4, deck: DECK_A, loadout: HOST, mode: { ...MODE, guestHeadStart: 2 } }) as { mode: Record<string, unknown> };
+    expect(m.mode).toEqual(MODE);
+  });
+
+  it("both sides' start carries it, and a rematch keeps it", () => {
+    const h = hub();
+    const parsed = parse(createMsg(4, 2)) as { mode: typeof MODE & { guestHeadStart: 2 } };
+    const created = h.create("host1", DECK_A, parsed.mode, { loadout: HOST, v: 4 });
+    const code = (created[0].msg as { code: string }).code;
+    h.join("guest1", code, DECK_B, { loadout: GUEST, v: 4 });
+    const started = h.letIn("host1", 1, true);
+    expect(to(started, "host1")[0]).toMatchObject({ t: "start", mode: { guestHeadStart: 2 } });
+    expect(to(started, "guest1")[0]).toMatchObject({ t: "start", mode: { guestHeadStart: 2 } });
+    h.rematch("host1");
+    const again = h.rematch("guest1");
+    expect(to(again, "guest1").find((m) => m.t === "start")).toMatchObject({ mode: { guestHeadStart: 2 } });
+  });
+});

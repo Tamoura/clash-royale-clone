@@ -336,6 +336,23 @@ describe("relay: two game versions at once (3 and 4)", () => {
     expect((await joinOn(3, "198.51.100.62", room.code)).first).toEqual({ t: "error", reason: "no-such-room" });
   });
 
+  it("a version 4 room passes its maker's head start for the friend to both; a version 3 room never carries one", async () => {
+    for (const [v, want] of [[4, 1], [3, undefined]] as const) {
+      const host = await client(`198.51.100.8${v}`);
+      host.send({ ...createV(v), mode: { ...create.mode, guestHeadStart: 1 } });
+      const created = await host.next();
+      if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+      const { guest } = await joinOn(v, `198.51.100.9${v}`, created.code);
+      await answer(host, true);
+      const a = await host.next();
+      const b = await guest.next();
+      for (const start of [a, b]) {
+        expect(start.t).toBe("start");
+        expect((start as { mode: { guestHeadStart?: number } }).mode.guestHeadStart).toBe(want);
+      }
+    }
+  });
+
   it("any other version is told to update", async () => {
     const c = await client("198.51.100.70");
     c.send(createV(5));

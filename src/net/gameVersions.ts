@@ -28,6 +28,12 @@ export interface VersionRules {
   readonly abilities: readonly string[];
   /** Flat Sparks rates a friend game's mode may use. */
   readonly sparksRates: readonly number[];
+  /**
+   * Head start sizes the room's maker may give the friend who joins (a
+   * mode's `guestHeadStart`, S44). Version 3 has none: any it sent would be
+   * dropped, so a version 3 game plays exactly as before.
+   */
+  readonly headStarts: readonly number[];
 }
 
 /** Every card a version 3 deck may hold (the 41 deckable cards of round 10). Frozen. */
@@ -83,6 +89,7 @@ export const V3: VersionRules = Object.freeze({
   towers: Object.freeze(["princess", "cannoneer", "duchess"]),
   abilities: Object.freeze(["rally", "restore", "salvo"]),
   sparksRates: Object.freeze([1, 3, 7]),
+  headStarts: Object.freeze([]),
 });
 
 export const V4: VersionRules = Object.freeze({
@@ -90,6 +97,8 @@ export const V4: VersionRules = Object.freeze({
   towers: V3.towers,
   abilities: V3.abilities,
   sparksRates: V3.sparksRates,
+  // A head start the room's maker gives the friend (S44): 1 a head start, 2 a big one.
+  headStarts: Object.freeze([1, 2]),
 });
 
 /** The versions this server welcomes, oldest first. */
