@@ -249,4 +249,90 @@ else could be said.
 
 ## Still open
 
-- (Filled in at the end of the track: gates, browser checks, numbers.)
+- The head start itself (who chooses it, how the bar shows it) is the
+  head-start track's: this track gives the setup it builds on.
+- The other tracks' rule changes will move the golden match, the replay
+  fixtures and the clips: re-record them (`npm run tapes`, `npm run clips`,
+  the golden numbers) once those changes land; the tests say when.
+- `r11/relay-first` must take every new version 4 card id (and any other
+  server change) before it is published; today its version 4 card list is
+  version 3's (no new cards yet).
+- Nothing here was tried on a real tablet; the checks below ran in headless
+  Chromium.
+
+## Numbers
+
+- Tests (`r11/rules-core`): 365 files, 5,312 tests, all passing (e4b43cc:
+  359 files, 5,241). `r11/relay-first`: 360 files, 5,264.
+- Shipped size (`npm run build:all`, bytes), e4b43cc then this branch: all
+  files 3,725,281 then 3,728,982 (48 files each); main script 1,369,474
+  then 1,372,512 (gzip -9 480,012 then 481,004); the relay bundle 70,479
+  then 73,537. Only three game files differ from e4b43cc once the build id
+  is set aside: the main script, the lobby and Watch again (the clips' rules
+  number).
+- `r11/relay-first`: every game file the same as e4b43cc's once the build
+  id is set aside (48 of 48); only the relay bundle differs. Its relay
+  bundle and this branch's differ only in `PROTOCOL_VERSION` (3 there, 4
+  here: what `/healthz` reports as `v`).
+- Drawing (`tools/perf-budget.mjs --matrix --url`, a hook build served by
+  the production relay on this track's ports): 26 runs, all within every
+  gate, the same counts as round 10's (Classic 390x844@2 empty 95 calls /
+  254,568 triangles, fight 175 / 637,804; Golden Age 92 / 251,740 and 186 /
+  663,940; at 1440x900 101 / 279,660 and 178 / 662,800, Golden Age 100 /
+  269,944 and 192 / 682,116). The same four empty boards as round 10 are over
+  the 260,000-triangle target (a target, not a gate).
+
+## How it was checked
+
+Every server ran on this track's ports (5811 to 5815) and was stopped by its
+process number. Screenshots were looked at.
+
+**Gates** (both worktrees): `npx tsc --noEmit` clean; `npx vitest run` exit
+0, no "Unhandled"; `npm run build:all` passes (no test hooks in
+`dist/assets`); `npm audit` 0 vulnerabilities; the speed check above.
+
+**Servers**: 5811 this branch's relay serving this branch's shipped game;
+5812 e4b43cc's shipped game (pages only); 5813 a test-only front door that
+serves 5812's pages and sends their game socket to 5811, so an e4b43cc page
+and a version 4 page meet in one room on this branch's relay; 5814
+`r11/relay-first`'s relay serving an e4b43cc hook build; 5815 this branch's
+relay serving this branch's hook build.
+
+- **Version 4 meets version 3, both ways** (shipped builds, real touches;
+  both editions at 390x844, at 320x640 with the biggest text and at
+  1024x768; Classic at 1440x900 with a mouse; 14 runs): the room was made on
+  one, the code typed on the other. Version 4 made the room: its lobby said
+  "Your friend needs to update their game. Then they can type your code
+  again." (Arabic: «يحتاج صديقك إلى تحديث لعبته. ثم يكتب رمزك مرة أخرى.»)
+  with Cancel, its code still showing, and no "Let them in?"; the e4b43cc
+  page said "New version — reload" with Reload. e4b43cc made the room: it
+  said "New version — reload"; the version 4 page said "Your friend needs to
+  update their game. Then ask them for a new code." (Arabic: «يحتاج صديقك
+  إلى تحديث لعبته. ثم اطلب منه رمزًا جديدًا.») with OK. No text under 12 px,
+  no sideways scroll, no page or console error.
+- **Two version 4 pages play a friend game** (hook build, Classic host,
+  Golden Age guest, 390x844): Let them in, both playing, a card played by
+  touch on each side (6 to 8 things on the field on both screens), 391 to
+  395 steps, 13 sync checks agreed on both, no Helper or read-aloud in the
+  battle, no errors.
+- **Two e4b43cc pages through `r11/relay-first`'s relay** (the server that
+  is published first): the same friend game, 13 sync checks agreed, no
+  errors. Version 3 games keep playing each other as today.
+- **A real e4b43cc save opened on version 4** (Classic 390x844, Golden Age
+  320x640 with the biggest text): on e4b43cc's shipped build a new player
+  chose the edition, skipped the guided battle and played a trophy battle
+  by touches to its end (about 3 minutes; the game kept it, sim 3). That
+  storage (30 keys) opened on this build: round 11's What's new ("Playing a
+  friend?", one screen, «تلعب مع صديق؟»); only `cr-clone-news-seen` changed,
+  no key lost or added, trophies, gold and the kept battle unchanged; Watch
+  again lists it: "Trophy battle, You won 2 - 0, Older version, Against
+  Builder Bot, Played with older rules, so it can't be shown." with no
+  Watch button (Arabic: «معركة كؤوس، فزت ٢ - ١، إصدار أقدم…»).
+- **A new battle plays back identically** (hook build, Classic 390x844): a
+  whole trophy battle by touches (180 s, kept with sim 4), then Watch again
+  from its results card, at normal speed then 4x: every move accepted, the
+  same verdict and crowns, and the tape's checksum matched at the end.
+
+**Owner pictures** (twice the pixels): the four lobby lines in each edition,
+in the round's scratch folder `r11/owner-shots` (`01` to `08`, with
+`captions.txt`).
