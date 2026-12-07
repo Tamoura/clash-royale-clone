@@ -1,11 +1,15 @@
 /**
  * Attack puzzles (S39): short battles that teach breaking in and taking
- * towers. Each one is DATA built only from what a challenge can already set
- * up (src/game/challenges.ts): a fixed deck, enemy troop waves, the enemy
- * King's starting health. Nothing here changes a battle rule. The goal is
- * checked outside the battle by the goal checker (src/meta/goals.ts), and
- * main.ts runs a puzzle through src/match/puzzleRun.ts, the same code the
- * tests' scripted player runs.
+ * towers. Each one is DATA built only from what a challenge can set up
+ * (src/game/challenges.ts): a fixed deck, enemy troop waves, the enemy
+ * King's starting health, and since round 11's rules update (S44) how the
+ * battle starts (src/game/setup.ts): enemy buildings standing (a fort to
+ * break through), a side tower that starts damaged (finish it with a
+ * spell), enemy troops that hold their spot (a defence that waits for you,
+ * whenever you come), the child's own Sparks at the start. Nothing here
+ * changes a battle rule. The goal is checked outside the battle by the
+ * goal checker (src/meta/goals.ts), and main.ts runs a puzzle through
+ * src/match/puzzleRun.ts, the same code the tests' scripted player runs.
  *
  * Words: [English, Arabic]. English shows in the Classic edition, Arabic in
  * the Golden Age, so the Arabic uses the Golden Age card names
@@ -14,15 +18,12 @@
  * would have to agree with it in Arabic.
  *
  * The ids are stored in 'cr-clone-puzzles' (meta/puzzleProgress.ts): never
- * change one.
- *
- * What a puzzle cannot have yet (the rules release, S44): enemy buildings
- * standing at the start, a weakened side tower, enemy troops that hold a
- * spot instead of marching. The nearest versions are here: troops that
- * march out to meet the push, a weakened King.
+ * change one. A puzzle changed by an update keeps its id, so a child who
+ * solved it keeps it solved.
  */
 import type { CardId } from "../game/cards";
 import type { ChallengeWave } from "../game/challenges";
+import type { BattleSetup } from "../game/setup";
 import type { Goal } from "../meta/goals";
 
 export type Words = readonly [en: string, ar: string];
@@ -42,6 +43,12 @@ export interface Puzzle {
   waves?: readonly ChallengeWave[];
   /** The enemy King's starting health (a weakened King). */
   enemyKingHp?: number;
+  /**
+   * How the battle starts (src/game/setup.ts, round 11): enemy buildings
+   * standing (a fort), a side tower that starts damaged, enemy troops that
+   * hold their spot (guards), the child's own Sparks at the start.
+   */
+  setup?: BattleSetup;
   /** Show the battle clock. Off on every one-star puzzle; no puzzle counts down. */
   clock: boolean;
   /** Shown after two tries that missed. */
@@ -96,16 +103,45 @@ export const PUZZLES: readonly Puzzle[] = [
     goldReward: 30,
   },
   {
+    // Round 11: finish it with a spell. Their right tower starts nearly
+    // down, and troops that hold the bridge stop a lone push.
+    id: "atk-last-spell",
+    stars: 1,
+    name: ["The Final Spell", "الضربة الأخيرة"],
+    blurb: ["Their tower is almost down. Use spells!", "برجهم على وشك السقوط. استعمل الحيل!"],
+    goal: { aim: { kind: "tower", lane: "right" } },
+    deck: ["fireball", "arrows", "zap", "knight", "giant", "archers", "musketeer", "valkyrie"],
+    setup: {
+      enemy: {
+        towerHp: { right: 300 },
+        guards: [
+          { cardId: "mini-pekka", x: R, y: 12 },
+          { cardId: "musketeer", x: R - 1.5, y: 9 },
+        ],
+      },
+    },
+    clock: false,
+    hint: ["Fireball on the tower. Then Arrows too.", "قذيفة النفط على البرج. ثم وابل السهام أيضًا."],
+    goldReward: 30,
+  },
+  {
     id: "atk-three-cards",
     stars: 2,
     name: ["Just Three Cards", "ثلاث بطاقات فقط"],
-    blurb: ["Win with exactly these three cards.", "اربح بهذه البطاقات الثلاث فقط."],
+    blurb: ["Full Sparks! Win with exactly these three cards.", "شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط."],
     goal: { aim: { kind: "tower", lane: "left" }, rules: { onlyCards: ["giant", "musketeer", "fireball"], maxPlays: 3 } },
     deck: ["giant", "musketeer", "fireball", "knight", "archers", "arrows", "mini-pekka", "valkyrie"],
-    waves: [
-      { at: 20, cardId: "archers", x: L, y: 8 },
-      { at: 20.5, cardId: "musketeer", x: L, y: 8.5 },
-    ],
+    // Round 11: their shooters wait by the tower (guards), and your Sparks
+    // start full, so the Giant and the Musketeer can go together.
+    setup: {
+      player: { sparks: 10 },
+      enemy: {
+        guards: [
+          { cardId: "archers", x: L, y: 9 },
+          { cardId: "musketeer", x: L + 1, y: 8.5 },
+        ],
+      },
+    },
     clock: false,
     hint: ["Giant, then Musketeer behind. Fireball the shooters by the tower.", "فيل الحرب، ثم حامل البندقية خلفه. قذيفة النفط على الرماة قرب البرج."],
     goldReward: 40,
@@ -114,14 +150,17 @@ export const PUZZLES: readonly Puzzle[] = [
     id: "atk-break-through",
     stars: 2,
     name: ["Break Through", "اخترق الصفوف"],
-    blurb: ["Bone Swarms guard the left. Get past them!", "حشود المشاة تحرس اليسار. تجاوزها!"],
+    blurb: ["A Bone Camp guards the left. Get past it!", "المعسكر يحرس اليسار. تجاوزه!"],
     goal: { aim: { kind: "tower", lane: "left" }, rules: { maxPlays: 5 } },
     deck: ["giant", "valkyrie", "arrows", "musketeer", "knight", "archers", "zap", "baby-dragon"],
-    waves: [
-      { at: 8, cardId: "skeletons", x: L, y: 8 },
-      { at: 16, cardId: "skeleton-army", x: L, y: 8 },
-      { at: 26, cardId: "skeletons", x: L, y: 8 },
-    ],
+    // Round 11: a real defence. The Bone Camp stands until it is broken and
+    // keeps sending Skeletons; more Skeletons hold the bridge.
+    setup: {
+      enemy: {
+        buildings: [{ cardId: "tombstone", x: L, y: 9.5, wears: false }],
+        guards: [{ cardId: "skeletons", x: L, y: 12 }],
+      },
+    },
     clock: false,
     hint: ["Valkyrie first: her spin clears them. Then the Giant.", "السيّافة أولًا: دورانها يزيح المشاة. ثم فيل الحرب."],
     goldReward: 40,
@@ -171,6 +210,25 @@ export const PUZZLES: readonly Puzzle[] = [
     ],
     clock: false,
     hint: ["Little Steel Guard stops their Giant. Then attack right.", "المبارز يوقف فيل الحرب. ثم اهجم يمينًا."],
+    goldReward: 50,
+  },
+  {
+    // Round 11: break the fort. A Cannon that never wears down pulls your
+    // big troops, and a Knight holds the bridge. Six cards are just enough.
+    id: "atk-the-fort",
+    stars: 3,
+    name: ["The Fort", "الحصن"],
+    blurb: ["A Cannon and a Knight guard the right.", "منجنيق وفارس يحرسان اليمين."],
+    goal: { aim: { kind: "tower", lane: "right" }, rules: { maxPlays: 6 } },
+    deck: ["giant", "musketeer", "fireball", "valkyrie", "archers", "knight", "arrows", "hog-rider"],
+    setup: {
+      enemy: {
+        buildings: [{ cardId: "cannon", x: R - 1, y: 10.5, wears: false }],
+        guards: [{ cardId: "knight", x: R, y: 12 }],
+      },
+    },
+    clock: false,
+    hint: ["Giant in front. Fireball the Cannon and the Knight.", "فيل الحرب في المقدمة. قذيفة النفط على المنجنيق والفارس."],
     goldReward: 50,
   },
 ];

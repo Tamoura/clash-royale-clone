@@ -46,6 +46,7 @@ export function puzzleChallenge(p: Puzzle): Challenge {
     goldReward: p.goldReward,
     stars: p.stars,
     enemyKingHp: p.enemyKingHp,
+    ...(p.setup ? { setup: p.setup } : {}),
   };
 }
 
