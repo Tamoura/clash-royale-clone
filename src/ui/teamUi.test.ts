@@ -93,6 +93,15 @@ describe("the words", () => {
     expect(teamFoeProfile(4)).toBe(DIFFICULTIES.hard);
     expect(teamFoeProfile(99)).toBe(DIFFICULTIES.hard);
   });
+
+  it("a team game is a friend game: never the Helper, never Slower pace", async () => {
+    await boot("normal");
+    const { helperFits, slowerFits } = await import("../match/assist");
+    // main.ts armAssist asks with online true for every friend game, Team up included.
+    const team = { kind: "ladder" as const, guest: false, trailPuzzle: null, online: true, tutorial: false, watching: false };
+    expect(helperFits(team)).toBe(false);
+    expect(slowerFits(team)).toBe(false);
+  });
 });
 
 describe("the first-time guide", () => {
