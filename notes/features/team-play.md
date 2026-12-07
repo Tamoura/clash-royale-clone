@@ -406,8 +406,8 @@ switches on, to prove neither shows):
    the same step on both tablets, 139 of 139 checks, the result cards, the
    calm Play again, a reconnect in step and the five-second card.
 
-Owner pictures (deviceScaleFactor 2) are in
-`/tmp/claude-0/s/115529143769/scratchpad/r11/owner-team` with captions.
+Owner pictures (deviceScaleFactor 2), eleven with captions, were handed
+over outside the repo (the round's `owner-team` folder).
 
 ## Left / not done
 
