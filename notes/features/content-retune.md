@@ -197,13 +197,42 @@ with a card's name; a verb or pronoun after a card name follows its gender.
 - «ألغاز جديدة: اقتحم الحصن!» (What's new tile). Alternatives: «ألغاز
   جديدة وحصون للاقتحام», «حصون تقتحمها في الألغاز».
 
+## Trial merge with the other round 11 tracks
+
+So the bands are known to hold with the re-tuned computers, this branch
+(7c29229) was merged with `r11/twists-and-head-start` (e23935b: themed
+computers, lane shield, Big Finish, head start) and `r11/new-cards`
+(d93b083: Lamp Keeper, Toymaker, Kite Flyer) in a scratch worktree on no
+branch (nothing of it is committed anywhere). The conflicts and how they
+were settled there (the integrator meets the same ones):
+
+- `src/content/adventure.ts`, Break the Fort: this branch's twist, name,
+  line, level 1.7 and fort, with the twists track's
+  `leadWith: ["cannon", "tombstone"]` inside `foe`.
+- `src/ui/whatsNew.ts` and its test: every track's tiles and tests kept
+  (this track's `fort` tile last).
+- `src/content/bannerFoes.ts` (new-cards against twists): the new-cards
+  decks with the twists track's theme lists, **except Two Banners' Wall Bot
+  (`walls-2`), which leads with `["cannon"]` only**: with the Bone Camp
+  leading too, a beginner with the new cards beat it 19 times in 20 (the
+  walkover rule allows 18). With the Cannon alone, or no theme, every Four
+  Banners test passes.
+
+Results on the merged code: every puzzle test passes (the scripted plans,
+naive and near-random players, the stars). Every trail battle stays in its
+band; Break the Fort 63% / 38% / 100% / 75%, Race to the King 84% / 63% /
+92% / 75%; the Gatekeepers 83%, 80%, 73%, 68%, 68%, 55% (the twists track's
+curve); every gentlest try at least 50% for a Friendly-level child and at
+least 45% for a ground-only deck. Four Banners passes with the Wall Bot
+change above. The golden battle, the replay fixtures and the clips were not
+re-recorded there: the other tracks' rule changes do that.
+
 ## What is left
 
 - Measured by the game's own bot standing in for a child, never by
   children: a few real tries would tell whether The Fort feels like three
   suns and Break Through like two.
-- Merging with the other round 11 tracks: see the trial merge (below, once
-  run) and the hand-off.
+- The merge itself is the integrator's (see above).
 
 ## How it was checked
 
