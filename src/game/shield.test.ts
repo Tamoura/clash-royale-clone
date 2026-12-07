@@ -7,6 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { createBattle, deployCard, spawnUnits, type BattleState, type Entity } from "./battle";
 import { createBot, tickBot } from "./bot";
+import { createPilot, tickPilot } from "./pilot";
+import { DIFFICULTIES } from "../match/difficulty";
 import { DEFAULT_DECK, type CardId } from "./cards";
 import { SECONDS_PER_ELIXIR } from "./elixir";
 import { applySetup, isEmptySetup, setupProblems, type BattleSetup } from "./setup";
@@ -137,11 +139,11 @@ describe("the lane shield", () => {
     expect(sums()).toEqual(sums());
   });
 
-  it("the computer raises its shield only for a big push at a hurt tower", () => {
-    // Its right tower is hurt and a Giant with a Musketeer crosses at it.
+  it("the computer raises its shield only for a big push at a tower that is nearly down", () => {
+    // Its right tower is nearly down and a Giant with a Musketeer crosses at it.
     const b = fresh(SHIELDS);
     const tower = b.entities.find((e) => e.side === "enemy" && e.kind === "princess-tower" && e.x > 9)!;
-    tower.hp = tower.maxHp * 0.5;
+    tower.hp = tower.maxHp * 0.25;
     spawnUnits(b, "player", "giant", 14.5, 18.5);
     spawnUnits(b, "player", "musketeer", 14.5, 20.5);
     const bot = createBot(7, { thinkInterval: 1, pushAt: 10 });
@@ -153,6 +155,44 @@ describe("the lane shield", () => {
     });
     expect(raised).toBe("enemy:right");
   });
+
+  it("round 11 review: the computer keeps its shield for a tower at half health, and for a fallen tower while its King is well", () => {
+    for (const hurt of ["half", "fallen"] as const) {
+      const b = fresh(SHIELDS);
+      const tower = b.entities.find((e) => e.side === "enemy" && e.kind === "princess-tower" && e.x > 9)!;
+      if (hurt === "half") tower.hp = tower.maxHp * 0.5;
+      else b.entities = b.entities.filter((e) => e !== tower);
+      spawnUnits(b, "player", "giant", 14.5, 18.5);
+      spawnUnits(b, "player", "musketeer", 14.5, 20.5);
+      const bot = createBot(7, { thinkInterval: 1, pushAt: 10 });
+      let raised = false;
+      run(b, 3, (s) => {
+        tickBot(s, bot, DT);
+        if (s.events.some((e) => e.type === "shield")) raised = true;
+      });
+      expect(raised, hurt).toBe(false);
+    }
+  });
+
+  it("round 11 review: in Rookie battles a near-random child's computer raises its shield in a few battles, not nearly all", () => {
+    // At 60% (or any fallen tower) it rose in about 9 battles in 10.
+    let raises = 0;
+    const N = 20;
+    for (let i = 0; i < N; i++) {
+      const b = createBattle(DEFAULT_DECK, DEFAULT_DECK);
+      applySetup(b, SHIELDS);
+      const bot = createBot(100 + i, DIFFICULTIES.rookie);
+      const pilot = createPilot(7000 + i);
+      while (!b.result && b.time < BATTLE_DURATION + 61) {
+        tickPilot(b, pilot, DT);
+        tick(b, DT);
+        tickBot(b, bot, DT);
+        if (b.events.some((e) => e.type === "shield" && e.side === "enemy")) raises++;
+        b.events.length = 0;
+      }
+    }
+    expect(raises / N).toBeLessThanOrEqual(0.5);
+  }, 120_000);
 
   it("the computer keeps its shield while its tower is healthy, or in a battle without shields", () => {
     for (const setup of [SHIELDS, undefined]) {

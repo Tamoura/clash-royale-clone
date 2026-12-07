@@ -125,8 +125,10 @@ tested). `BOT_RULES` stays 1: no play of a deck without the new cards changed.
 
 ## Show-me clip: none added, on purpose
 
-Each card's one move is taught by its own trial battle (Try it), which plays
-before the card unlocks. The show-me clips are capped at five, one per arena
+Each card can be tried in its own trial battle (Try it), which plays before
+the card unlocks. Round 11 review: the trials let a child try a card; they do
+not teach it (the Toymaker and Kite Flyer trials are won by playing nothing,
+like the older trials of the Stone Golem, the Digger and the Comet). The show-me clips are capped at five, one per arena
 (round 9's rule, `clips.test.ts`), and all five are taken; the Lamp Keeper's
 arena already shows the Cannon's pull. A clip would only repeat the trial.
 
@@ -206,9 +208,51 @@ What the numbers show:
 - So the Giant stays as it is: 3600 HP, 240 damage every 1.5 s, slow.
   After: unchanged (the same numbers as "as now").
 - What would help is how the computer plays a slow tank (it sends the
-  Giant alone more often than with support), not the Giant's numbers. That is
-  a bot change for a later round, measured the same way; it would change
-  every recorded battle, so it does not belong in this release.
+  Giant alone more often than with support), not the Giant's numbers.
+
+### The Giant pass, done in this release (round 11 review, GD-2)
+
+The review pointed out that this release is the one rules update, so a
+later bot change would mean another version both friends must install. So
+the bot change is in this release (`src/game/bot.ts`, `isSlowTank`):
+
+- A slow tank (the Giant, the Royal Giant, the Stone Golem) that would
+  leave fewer than 4 Sparks (`SLOW_TANK_SUPPORT`) starts at the back,
+  beside its own King's tower, instead of at the bridge alone; its long
+  walk refills the Sparks.
+- While it walks up its own half, the support goes down just behind it, so
+  the two arrive together (at the bridge, the support ran on ahead).
+- Only a careful computer plans this (`plansTankPush`: slips under 30% of
+  its plays, `TANK_PLAN_SLIPS`). Warm-up, Friendly and Steady keep the old
+  bridge drop; Fair, Tough, the lab's and the puzzle solver's computers
+  plan it.
+- The Giant's numbers stay 3600 HP, 240 every 1.5 s, slow.
+
+Measured with `npm run lab` (bot against bot, random decks, 6,000 matches
+on seeds 30 to 32; about +/-1.2 points per card):
+
+| Card | Before | After |
+|---|---:|---:|
+| Giant | 42.4% (39th of 44) | 47.9% (27th) |
+| Royal Giant | 39.4% (44th) | 46.2% (32nd) |
+| Stone Golem | 46.0% | 53.3% |
+| Lamp Keeper / Toymaker / Kite Flyer | 52.1 / 49.8 / 46.9% | 49.8 / 48.2 / 47.2% |
+
+(With a threshold of 3 Sparks instead of 4 the Giant did not move, 42.6%:
+the lab's computer pushes at 8 Sparks, so a Giant left exactly 3.)
+
+For children nothing changes at the ladder: every ladder level pushes at a
+full bar (10 Sparks), so its Giant always leaves 5 and still goes to the
+bridge. The near-random beginner with the starter deck, 200 battles per
+level, before and after: Warm-up 193 and 193 wins, Friendly 119 and 119,
+Steady 74 and 74, Fair 24 and 24, Tough 0 and 0. A first try without the
+careful-computer rule made a sleepy computer that pushes early (Warm-up
+with the quick personality's tweak, a test's what-if) harder: the beginner
+won 135 of 200 instead of 154 (Friendly with it: 33 instead of 41). With
+the rule both are back to 154 and 41 (`novice.test.ts` caught it). The
+tapes, the clips and the golden battle came out the same (`npm run tapes`,
+`npm run clips`, `golden.test.ts`); the bot test's whole-match snapshot was
+re-captured.
 
 ## Four Banners with the new cards
 

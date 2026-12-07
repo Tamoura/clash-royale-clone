@@ -119,9 +119,12 @@ Party modes" («الختام الكبير في أنماط المرح»), "Give a
   `WALL_GAP` in `src/game/shield.ts`). It holds back troops and flyers but
   not spells, tower shots or a Digger underground. Round shields with a
   plain boss: no stars, crosses or writing. The computer raises its own
-  only for a big push at a hurt tower (`SHIELD_THREAT` 5 Sparks,
-  `SHIELD_TOWER_SHARE` 60%, in `src/game/bot.ts`), so it rarely surprises a
-  child and never takes their win away early.
+  only as a last stand: a big push (`SHIELD_THREAT` 7 Sparks) at a side
+  tower under `SHIELD_TOWER_SHARE` 30%, or, with that tower gone, at a King
+  under `SHIELD_KING_SHARE` 30% (`src/game/bot.ts`). Round 11 review: at 5
+  Sparks and 60% (or any fallen tower) it rose in about 9 Rookie battles in
+  10 (measured 88 to 92 in 100); now in about 1 in 4 at Warm-up and 1 in 3
+  at Friendly (24 to 34 in 100, near-random child, starter deck).
 - **Big Finish is a party mode only**: friend games keep their four modes
   (a fifth chip does not fit a 320 px phone, and the S44 card asks for it
   as a Party modes twist).
