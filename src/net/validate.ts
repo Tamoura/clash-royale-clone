@@ -126,6 +126,8 @@ export interface VersionSets {
   towers: ReadonlySet<string>;
   abilities: ReadonlySet<string>;
   sparksRates: readonly number[];
+  /** The computer's levels a team game may choose (none before version 4). */
+  teamFoes?: readonly number[];
 }
 
 /** A version's plain lists as {@link VersionSets}. */
@@ -134,22 +136,36 @@ export function versionSets(rules: {
   towers: readonly string[];
   abilities: readonly string[];
   sparksRates: readonly number[];
+  teamFoes?: readonly number[];
 }): VersionSets {
   return {
     cards: new Set(rules.cards),
     towers: new Set(rules.towers),
     abilities: new Set(rules.abilities),
     sparksRates: [...rules.sparksRates],
+    teamFoes: [...(rules.teamFoes ?? [])],
   };
 }
 
-/** A handshake's mode, by its version's Sparks rates (the relay's own check of {@link mode}). */
-function modeIn(v: unknown, rates: readonly number[]): MatchMode {
+/**
+ * A handshake's mode, by its version's Sparks rates (the relay's own check
+ * of {@link mode}). `teamFoes`: the computer's levels a team game (S44) of
+ * this version may choose; a version without any (version 3), and a quick
+ * match, never keeps one, so those rooms play exactly as before. A team
+ * game plays at the normal rate with no mirror or crazy cards: anything
+ * else is a bad message.
+ */
+function modeIn(v: unknown, rates: readonly number[], teamFoes: readonly number[] = []): MatchMode {
   if (!isObj(v)) fail();
   const elixirRate = num(v.elixirRate, 1, 7);
   if (!rates.includes(elixirRate)) fail();
   const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
   if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  if (teamFoes.length > 0 && v.teamFoe !== undefined) {
+    const foe = int(v.teamFoe, 0, 9);
+    if (!teamFoes.includes(foe) || elixirRate !== 1 || out.mirror || out.crazy) fail();
+    out.teamFoe = foe;
+  }
   // Any client seed is dropped: the relay picks the match seed.
   return out;
 }
@@ -288,7 +304,7 @@ function parseWith(
     switch (m.t) {
       case "create": {
         const r = own();
-        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates) }, v);
+        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates, r.teamFoes) }, v);
         if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }

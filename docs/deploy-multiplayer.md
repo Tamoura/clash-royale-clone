@@ -442,6 +442,8 @@ The page and the relay must speak the same protocol. `PROTOCOL_VERSION` in
   updating…" (`bad-message`) if the version stayed. Push when nobody plays.
 * **One relay, two versions** (`src/net/gameVersions.ts`): each meets only its
   own, and hears who must update. Ship it first; add new cards to its lists.
+* **Team up** (two friends against the computer) is version 4 only: the relay
+  keeps a version 4 room's `teamFoe` (the computer's level) and passes it on.
 
 ---
 
