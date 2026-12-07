@@ -1650,6 +1650,23 @@ function showTwistStart(): void {
 }
 
 /**
+ * A friend game's start card once its countdown is over (it waits for the
+ * friend, so it runs longer than the card stays up), and only while that
+ * same battle is on.
+ */
+function showTwistStartAfterCountdown(b: BattleState): void {
+  const go = (): void => {
+    if (battle !== b || b.result) return;
+    if (getPhase() === "countdown") {
+      window.setTimeout(go, 200);
+      return;
+    }
+    showTwistStart();
+  };
+  go();
+}
+
+/**
  * At each solo battle's start (announceMatchStart): is the Helper on for
  * this battle, and does it run at Slower pace? Only for a player a
  * grown-up allowed them for, with the child's own switch on, in a battle
@@ -1680,7 +1697,7 @@ on("matchStart", (m) => {
   // A friend game's head start (S44) shows on both screens: the marks, and
   // the start card in words.
   twistHud.setBattle({ side: m.mySide, watching: false });
-  showTwistStart();
+  showTwistStartAfterCountdown(m.battle);
 });
 
 /**

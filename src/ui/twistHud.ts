@@ -94,7 +94,7 @@ export function twistStart(state: BattleState, side: Side): TwistStart | null {
 /** The point a lane's target stands on: the lane's middle, a little behind the wall on your side. */
 export function laneTargetSpot(side: Side, lane: Lane): { x: number; y: number } {
   const { x0, x1 } = laneSpan(lane);
-  const behind = side === "player" ? 3 : -3;
+  const behind = side === "player" ? 2.2 : -2.2;
   return { x: (x0 + x1) / 2, y: wallY(side) + behind };
 }
 

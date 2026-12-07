@@ -25,8 +25,8 @@ import { arabic, disposeDeep, toWorld } from "../common";
 /** Shields across one lane. */
 export const WALL_SHIELDS = 9;
 /** A shield's radius and its middle's height above the ground (world units = tiles). */
-const SHIELD_R = 0.56;
-const SHIELD_Y = 0.78;
+const SHIELD_R = 0.62;
+const SHIELD_Y = 0.86;
 /** Seconds the wall takes to rise when raised, and to sink at its end. */
 export const WALL_RISE = 0.35;
 const WALL_SINK = 0.5;
@@ -89,7 +89,7 @@ function buildWall(side: Side): Wall {
   const boss = new THREE.SphereGeometry(0.15, 12, 8);
   const bosses = new THREE.InstancedMesh(boss, toon(BOSS), WALL_SHIELDS);
   const bandMat = new THREE.MeshBasicMaterial({ color: bandColor(side), transparent: true, opacity: 0.7, depthWrite: false });
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 0.08), bandMat);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1, 0.36, 0.08), bandMat);
   root.add(shields, bosses, band);
   return { root, shields, bosses, band, bandMat, shieldMat, t: 0 };
 }
