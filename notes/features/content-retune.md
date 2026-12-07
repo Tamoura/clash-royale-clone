@@ -1,0 +1,218 @@
+# Round 11 content re-tune (S44 with S39 and S38)
+
+Track `r11/content-retune`, from `r11/rules-core` (b9ae4b0). It uses the
+rules core's setup options (`src/game/setup.ts`: buildings standing at the
+start, a side tower that starts damaged, troops that hold their spot, each
+side's own Sparks) to build the real versions of what rounds 9 and 10 could
+only approximate, and re-checks the puzzles, the trail, Four Banners, the
+clips and the saved test battles. No battle rule changes here: everything is
+content (`src/content`), its runner (`src/match`), its words and its tests.
+
+Status: built in both editions (see "What is left" and "How it was checked").
+
+## What children will notice
+
+### Attack puzzles (Challenges, Attack puzzles), now ten
+
+- **Break Through** (2 suns, changed): a Bone Camp (Golden Age «المعسكر»)
+  stands before their left tower from the start and never wears down; it
+  keeps sending Skeletons, and more Skeletons hold the bridge. "A Bone Camp
+  guards the left. Get past it!" / «المعسكر يحرس اليسار. تجاوزه!». The hint
+  is the same (Valkyrie first, then the Giant). Before, three waves of
+  Skeletons marched out at set times.
+- **Just Three Cards** (2 suns, changed): their Archers and Musketeer wait by
+  the left tower (they hold their spot), and your Sparks start full, so the
+  Giant and the Musketeer can go together. "Full Sparks! Win with exactly
+  these three cards." / «شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط.».
+  Before, the shooters marched out at 0:20, so a slow child met them on
+  their own side.
+- **The Final Spell** (1 sun, new): their right tower starts nearly down
+  (300 of 2,534) and a Little Steel Guard and a Musketeer hold the bridge,
+  so a lone troop push fails; two spells finish it. "Their tower is almost
+  down. Use spells!" / «برجهم على وشك السقوط. استعمل الحيل!». Gold 30.
+- **The Fort** (3 suns, new): a Cannon that never wears down stands before
+  their right tower and a Knight holds the bridge; six cards are just
+  enough. "A Cannon and a Knight guard the right." / «منجنيق وفارس يحرسان
+  اليمين.». Gold 50.
+- The other six puzzles are unchanged.
+
+### The Adventure Trail
+
+- **Break the Fort** (part 4, was Builders' Yard; id `adv-builders`): a
+  Cannon stands before each of their side towers from the start and never
+  wears down. "Their fort stands from the start. Break in!" / «حصنهم قائم
+  منذ البداية. اقتحمه!». Its picture is the builder's hammer ("A fort to
+  break" / «حصن للاقتحام»). The computer plays a little gentler (level 2 →
+  1.7, its harder battle 2.6 → 2.3) so the battle stays in its band.
+- **Race to the King** (part 3, id `adv-race`): they start with an empty
+  Sparks bar instead of a weaker King. "They start with no Sparks. Race
+  them!" / «يبدؤون بلا شرارات. سابِقهم!». Its picture is the turtle ("They
+  start with fewer Sparks" / «يبدؤون بشرارات أقل»). Their computer plays a
+  little quicker (1.25 → 1.7); the harder battle starts as usual (both
+  sides with 5 Sparks) at 2.4 (was 2.1 with a King of 2,400).
+- **Watch again** now keeps trail battles with a weaker King, a fort or
+  fewer Sparks for them (First Steps, Break the Fort, Race to the King):
+  the replay rebuilds how the battle started. Puzzle battles and battles
+  with marching troops are still not kept.
+
+### What's new (round 11's sheet)
+
+A small tile: "New puzzles: break a fort!" / «ألغاز جديدة: اقتحم الحصن!»,
+a tower with the builder's hammer, in both editions, with friend games on or
+off.
+
+### Progress is kept
+
+Every changed puzzle and battle kept its id, so a child who solved or won
+it keeps it solved or won, with its banner marks and its harder battle, and
+never gets first-win gold twice (`src/content/retunedProgress.test.ts`
+reads the stores exactly as e4b43cc wrote them). The two new puzzles start
+unsolved.
+
+## What changed underneath
+
+- `Puzzle.setup` (`src/content/puzzles.ts`), passed to the challenge's
+  `setup` by `puzzleChallenge` (`src/match/puzzleRun.ts`), so
+  `prepareTutorialBattle` applies it (the rules core's own step).
+- `TrailBattle.setup` and `HardVersion.setup` (null: the ordinary start)
+  in `src/content/adventure.ts`; new twists `fort` (hammer) and `less`
+  (turtle) with their words in `src/ui/adventureWords.ts`.
+- `src/match/adventureRun.ts`: `TrailSetup.start` = the battle's setup for
+  its version with the weaker King folded in (`trailStart`). Bot battles and
+  puzzle battles both start from it (the weaker King is now a setup's
+  `towerHp.king`, which does exactly what `enemyKingHp` did: health and bar
+  both smaller, asleep). The gentler try keeps the start (the computer is
+  what gets gentler).
+- `src/match/kindTapes.ts`: a trail battle's tape carries `start`, so a
+  weaker King, a fort or fewer Sparks no longer stop a battle being kept;
+  `sameStart` still checks every start before taping.
+- What's new: the `fort` picture and the small tile (`src/ui/whatsNew.ts`).
+- Tests: `src/content/puzzles.test.ts` (the two new plans; round 11's
+  goals: a fort, a never-wearing building, a damaged tower, guards, full
+  Sparks; every setup has no `setupProblems`; hints may name the fort's and
+  the guards' cards), `src/content/adventureTrail.test.ts` (fort and less
+  twists set up what they say, the fort never wears down, the gentler try
+  keeps it, the race's harder battle starts as usual, no `setupProblems`),
+  `src/match/kindTapes.test.ts` (kept exactly when no marching troops or
+  goal; the three round 11 starts taped and played back to the same end),
+  `src/ui/readAloudScreens.test.ts` (each new or changed puzzle and trail
+  row reads its name and its new line, both editions),
+  `src/ui/whatsNew.test.ts` (the tile), `src/content/retunedProgress.test.ts`.
+
+## Choices made (easy to change), and why
+
+- **Which puzzles changed.** Only where the old version was an
+  approximation of a defence: Break Through (marching Skeletons → a Bone
+  Camp fort and Skeleton guards) and Just Three Cards (shooters at 0:20 →
+  shooters waiting by the tower, as its hint always said). The other
+  puzzles' marching troops were tried as guards too: most plans then
+  failed and every puzzle needed new plans, so they stay as children know
+  them. Defend, Then Strike keeps its marching push (that is the puzzle).
+- **Full Sparks in Just Three Cards.** With the shooters waiting by the
+  tower from the start, the Giant needs the Musketeer right behind him; the
+  three cards cost 13 Sparks, so the puzzle starts with a full bar (shown
+  by the bar itself and said in the line).
+- **Ten puzzles** (the card asks 8 to 10): 4 with one sun, 3 with two, 3
+  with three.
+- **The fort never wears down** (`wears: false`) in Break Through, The Fort
+  and Break the Fort: a fort that crumbles on its own in 30 s would teach
+  waiting, not breaking in.
+- **Break the Fort: two Cannons.** A Cannon and a Bone Camp made the
+  battle a wall for the starter deck (17% to 25%); two Cannons keep every
+  band. The trail's name changed from Builders' Yard to Break the Fort (the
+  card's words); its deck still builds.
+- **Race to the King: "they start with less" as no Sparks at the start,
+  the same pace after.** A slower pace for them all battle made it a
+  walkover (91% to 100%); an empty bar at the start keeps the old battle's
+  feel (84% against 75% before). The weaker King went, so the battle has one
+  twist.
+- **No guards on the trail's puzzle battles.** With guards instead of
+  marching troops their harder battle ("keep your towers") would be no
+  harder, so they keep their marching troops.
+- **The gentler try keeps the fort and the empty bar**: the twist is the
+  battle; the computer is what gets gentler.
+- **Round 11's other tracks**: this track does not lead the trail's or Four
+  Banners' computers with theme cards (the twists track's `leadWith`), and
+  does not change cards (the new-cards track). The trial merge below
+  checks the bands with their branches as they stood.
+
+## Rates (the tests' seeds; typical / harder / gentler / starter deck)
+
+| battle | before | now |
+|---|---|---|
+| adv-race | 75% / 63% / 92% / 75% | 84% / 63% / 92% / 75% |
+| adv-builders | 72% / 38% / 100% / 67% | 59% / 19% / 67% / 75% |
+
+Gentlest try for a Friendly-level child: 85% both. Ground-only deck's
+gentlest try: Race 100%, Fort 85%. Every other battle and the Gatekeepers'
+curve unchanged (gk 83%, 80%, 73%, 68%, 60%, 55%).
+
+Puzzles (scripted plan, also 2 and 4 s late; three naive players down the
+goal's lane; 20 near-random children):
+
+| puzzle | plan | naive | random |
+|---|---|---|---|
+| atk-last-spell (1) | won at 5.7 s | 3 of 3 | 20/20 |
+| atk-three-cards (2) | won at 19-23 s | 3 of 3 | 2/20 |
+| atk-break-through (2) | won at 39 s | 0 of 3 | 0/20 |
+| atk-the-fort (3) | won at 55-57 s | 3 of 3 | 3/20 |
+
+## For the family's Arabic reader
+
+Every Arabic line is best effort; each says where it shows, why, and what
+else could be said. Card names are the Golden Age's (المعسكر, منجنيق، فارس،
+مبارز، حامل البندقية، قذيفة النفط، وابل السهام). No line pairs an adjective
+with a card's name; a verb or pronoun after a card name follows its gender.
+
+- «المعسكر يحرس اليسار. تجاوزه!» (Break Through's line). المعسكر is
+  masculine, so يحرس and تجاوزه. Alternatives: «المعسكر يحمي اليسار.
+  تخطَّه!», «معسكرهم يحرس اليسار. تجاوزه!».
+- «شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط.» (Just Three Cards'
+  line: "Full Sparks!"). Alternatives: «تبدأ بشرارات كاملة! …», «شراراتك
+  كاملة! …».
+- «الضربة الأخيرة» (The Final Spell's name: "the final blow"; the game's
+  word for spells, الحيل, would read «الحيلة الأخيرة», "the last trick").
+  Alternatives: «الحيلة الأخيرة», «اللمسة الأخيرة».
+- «برجهم على وشك السقوط. استعمل الحيل!» (its line). Alternatives: «برجهم
+  يكاد يسقط. استعمل الحيل!», «… استخدم الحيل!».
+- «قذيفة النفط على البرج. ثم وابل السهام أيضًا.» (its hint, after two
+  misses). Alternative: «… ثم أضف وابل السهام.».
+- «الحصن» (The Fort's name). Alternatives: «القلعة» (a castle; الحصن is
+  smaller, a fort), «الحصن الصغير».
+- «منجنيق وفارس يحرسان اليمين.» (its line). Both masculine, so the dual
+  يحرسان. Alternative: «يحرس اليمينَ منجنيقٌ وفارس.».
+- «فيل الحرب في المقدمة. قذيفة النفط على المنجنيق والفارس.» (its hint).
+  Alternative: «… ثم قذيفة النفط على المنجنيق والفارس.».
+- «اقتحم الحصن» (the trail's Break the Fort). Alternatives: «اكسر الحصن»,
+  «حصن البنّائين».
+- «حصنهم قائم منذ البداية. اقتحمه!» (its line). Alternatives: «حصنهم مبنيّ
+  من قبل. اقتحمه!», «حصنهم جاهز منذ البداية…».
+- «يبدؤون بلا شرارات. سابِقهم!» (Race to the King's new line). The kasra on
+  سابِقهم keeps it from reading as سابقُهم ("their former"). Alternatives:
+  «شراراتهم فارغة في البداية. سابقهم!», «يبدؤون بلا شرارات. أسرِع!».
+- «حصن للاقتحام» (the fort picture's words, for a screen reader).
+  Alternatives: «حصن تقتحمه», «حصنهم».
+- «يبدؤون بشرارات أقل» (the turtle picture's words). Alternative:
+  «شراراتهم أقل».
+- «ألغاز جديدة: اقتحم الحصن!» (What's new tile). Alternatives: «ألغاز
+  جديدة وحصون للاقتحام», «حصون تقتحمها في الألغاز».
+
+## What is left
+
+- Measured by the game's own bot standing in for a child, never by
+  children: a few real tries would tell whether The Fort feels like three
+  suns and Break Through like two.
+- Merging with the other round 11 tracks: see the trial merge (below, once
+  run) and the hand-off.
+
+## How it was checked
+
+(Filled in as each check is done.)
+
+- Puzzles: `src/content/puzzles.test.ts` 63 tests pass.
+- Trail: `src/content/adventureBalance1-5.test.ts` and
+  `adventureGates.test.ts`, 79 tests pass (rates above, `ADVENTURE_RATES=1`).
+- Four Banners (`bannerBalance2/4`, `bannerFoes`), the defense puzzles
+  (`src/game/challenges.test.ts`), the clips (`clips.test.ts`) and the
+  golden battle pass unchanged. `npm run clips` and `npm run tapes` change
+  nothing (no battle rule changed here).
