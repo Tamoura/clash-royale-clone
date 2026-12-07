@@ -28,6 +28,13 @@ export interface VersionRules {
   readonly abilities: readonly string[];
   /** Flat Sparks rates a friend game's mode may use. */
   readonly sparksRates: readonly number[];
+  /**
+   * The computer's levels a team game may choose (a mode's `teamFoe`,
+   * S44: two friends on one side against the computer). Version 3 has
+   * none: any it sent would be dropped, so a version 3 game plays exactly
+   * as before.
+   */
+  readonly teamFoes: readonly number[];
 }
 
 /** Every card a version 3 deck may hold (the 41 deckable cards of round 10). Frozen. */
@@ -83,6 +90,7 @@ export const V3: VersionRules = Object.freeze({
   towers: Object.freeze(["princess", "cannoneer", "duchess"]),
   abilities: Object.freeze(["rally", "restore", "salvo"]),
   sparksRates: Object.freeze([1, 3, 7]),
+  teamFoes: Object.freeze([]),
 });
 
 export const V4: VersionRules = Object.freeze({
@@ -90,6 +98,8 @@ export const V4: VersionRules = Object.freeze({
   towers: V3.towers,
   abilities: V3.abilities,
   sparksRates: V3.sparksRates,
+  // Team up (S44): the computer's five levels, Warm-up (0) to Tough (4).
+  teamFoes: Object.freeze([0, 1, 2, 3, 4]),
 });
 
 /** The versions this server welcomes, oldest first. */

@@ -345,6 +345,62 @@ describe("relay: two game versions at once (3 and 4)", () => {
   });
 });
 
+describe("relay: Team up, two friends against the computer (version 4 only)", () => {
+  const TEAM = { elixirRate: 1, mirror: false, teamFoe: 2 };
+
+  async function teamRoom(v: number, mode: object, address: string): Promise<Client & { code: string }> {
+    const host = await client(address);
+    host.send({ t: "create", v, deck: HOST_DECK, mode, loadout: HOST });
+    const created = await host.next();
+    if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+    return { ...host, code: created.code };
+  }
+
+  it("a version 4 team room: both friends' start names the computer's level, and the friend's moves reach the maker", async () => {
+    const room = await teamRoom(4, TEAM, "198.51.100.80");
+    const guest = await client("198.51.100.81");
+    guest.send({ t: "join", v: 4, code: room.code, deck: GUEST_DECK, loadout: GUEST });
+    expect(await guest.next()).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    const hostStart = await room.next();
+    const guestStart = await guest.next();
+    expect(hostStart).toMatchObject({ t: "start", role: "host", mode: { elixirRate: 1, mirror: false, teamFoe: 2 } });
+    expect(guestStart).toMatchObject({ t: "start", role: "guest", mode: { teamFoe: 2 } });
+    // The friend's frame reaches the maker as the friend's (the relay names the sender's seat).
+    guest.send({ t: "frame", frame: { tick: 0, side: "player", commands: [{ side: "player", cardId: GUEST_DECK[0], x: 4, y: 26 }] } });
+    expect(await room.next()).toEqual({
+      t: "frame",
+      frame: { tick: 0, side: "enemy", commands: [{ side: "enemy", cardId: GUEST_DECK[0], x: 4, y: 26 }] },
+    });
+  });
+
+  it("a version 3 game never becomes a team game: its room plays as before", async () => {
+    const room = await teamRoom(3, TEAM, "198.51.100.82");
+    const guest = await client("198.51.100.83");
+    guest.send({ t: "join", v: 3, code: room.code, deck: GUEST_DECK, loadout: GUEST });
+    expect(await guest.next()).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    const start = await room.next();
+    expect(start).toMatchObject({ t: "start", mode: { elixirRate: 1, mirror: false } });
+    expect((start as Extract<ServerMsg, { t: "start" }>).mode).not.toHaveProperty("teamFoe");
+  });
+
+  it("a team game only at the normal Sparks rate, with a level the version knows", async () => {
+    for (const [i, mode] of [
+      { elixirRate: 3, mirror: false, teamFoe: 1 },
+      { elixirRate: 1, mirror: true, teamFoe: 1 },
+      { elixirRate: 1, mirror: false, crazy: true, teamFoe: 1 },
+      { elixirRate: 1, mirror: false, teamFoe: 7 },
+      { elixirRate: 1, mirror: false, teamFoe: "1" },
+    ].entries()) {
+      const c = await client(`198.51.100.9${i}`);
+      c.send({ t: "create", v: 4, deck: HOST_DECK, mode, loadout: HOST });
+      expect(await c.next(), JSON.stringify(mode)).toEqual({ t: "error", reason: "bad-message" });
+      c.close();
+    }
+  });
+});
+
 // Last, after every test above has talked to the relay.
 describe("relay: logs", () => {
   it("never write down a name, a nickname or a loadout, even at debug level", () => {
