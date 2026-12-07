@@ -3704,10 +3704,10 @@ function buildWindUpBeetle(): TroopRig {
   const key = windKey(BRASS, 0.32, -0.12, 1);
   key.rotation.x = -0.2;
   g.add(key);
-  // A little nipper on the front: the attack arm.
+  // Two little nippers under its face (a pair, so never a thumb): the attack arm.
   const arm = new THREE.Group();
-  arm.position.set(0.1, 0.18, 0.42);
-  arm.add(box(0.05, 0.05, 0.16, TRIM, 0, 0, 0.06));
+  arm.position.set(0, 0.12, 0.44);
+  for (const s of [-1, 1]) arm.add(box(0.04, 0.04, 0.14, TRIM, s * 0.06, 0, 0.06).rotateY(-s * 0.35));
   g.add(arm);
   const turn = (time: number, phase: number) => {
     key.rotation.y = time * 3 + phase;
