@@ -3696,13 +3696,22 @@ function buildWindUpBeetle(): TroopRig {
   // Golden: a brass shell with a bronze collar (round 11: gold and turquoise
   // together are an old scarab amulet's colours; this is a toy).
   const SHELL = ARABIC ? 0xc9963a : 0x3f8f4a, TRIM = ARABIC ? 0x8a6a3a : 0xd9a441, BELLY = 0x4a3a2a, BRASS = 0xd9a441;
+  // Six legs on two tripods (front and back on one side, the middle on the
+  // other), each swinging as one: a beetle's scuttle, and two animated nodes
+  // where six were (round 11 review: each Toymaker winds one up every 4 s,
+  // and every node is its own draw and outline).
   const legs: THREE.Group[] = [];
-  for (const sx of [-1, 1]) {
-    for (const dz of [-0.14, 0, 0.14]) {
+  for (const side of [-1, 1]) {
+    const tripod = new THREE.Group();
+    tripod.position.set(0, 0.14, 0);
+    for (const [k, dz] of [[1, -0.14], [-1, 0], [1, 0.14]] as const) {
+      const sx = side * k;
       const leg = makeLeg(BELLY, sx * 0.22, 0.14, 0.05, dz);
+      leg.position.y = 0;
       leg.rotation.z = sx * 0.4;
-      legs.push(leg);
+      tripod.add(leg);
     }
+    legs.push(tripod);
   }
   g.add(...legs);
   g.add(cyl(0.26, 0.26, 0.06, BELLY, 0, 0.14, 0)); // belly plate

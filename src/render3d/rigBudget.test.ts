@@ -89,3 +89,22 @@ for (const edition of ["normal", "arabic"] as const) {
     });
   });
 }
+
+describe("the wind-up beetle is cheap to draw (round 11 review: each Toymaker winds one up every 4 s)", () => {
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) its six legs swing on two tripods, and it bakes to 11 meshes or fewer`, async () => {
+      vi.resetModules();
+      vi.stubGlobal("localStorage", storage(edition));
+      const { buildTroop } = await import("./characters3d");
+      const { bakeRig, countMeshes } = await import("./rigBake");
+      const rig = buildTroop("wind-up-beetle", "player");
+      expect(rig.legs?.length).toBe(2);
+      let feet = 0;
+      for (const tripod of rig.legs ?? []) feet += tripod.children.length;
+      expect(feet).toBe(6);
+      bakeRig(rig, `wind-up-beetle:player:${edition}:budget`);
+      // Six legs swinging one by one baked to 14: each leg its own node.
+      expect(countMeshes(rig.group, false)).toBeLessThanOrEqual(11);
+    });
+  }
+});
