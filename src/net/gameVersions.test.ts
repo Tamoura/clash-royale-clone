@@ -70,9 +70,16 @@ describe("the versions the server welcomes", () => {
     }
   });
 
-  it("version 4's card list is exactly the game's own deck cards (add a new card's id to V4_NEW_CARDS)", () => {
-    expect([...V4.cards].sort()).toEqual([...playableCardIds()].sort());
+  it("version 4's card list holds every deck card the game has, and only new cards past them (add a new card's id to V4_NEW_CARDS)", () => {
+    // The server is published before the game that brings version 4's new
+    // cards, so here the list may run ahead of the game's own cards, never
+    // behind it. The game's branch checks the two lists are exactly equal
+    // (src/game/newCards.test.ts).
+    const game = [...playableCardIds()];
+    for (const id of game) expect(V4.cards, id).toContain(id);
+    for (const id of V4.cards) if (!game.includes(id)) expect(V4_NEW_CARDS, id).toContain(id);
     expect(V4.cards).toEqual([...V3_CARDS, ...V4_NEW_CARDS]);
+    expect(new Set(V4.cards).size).toBe(V4.cards.length);
     for (const id of V4_NEW_CARDS) expect(V3_CARDS, id).not.toContain(id);
   });
 
