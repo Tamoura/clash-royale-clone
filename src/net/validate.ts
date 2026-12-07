@@ -107,12 +107,21 @@ function deck(v: unknown, cardIds: ReadonlySet<string>): CardId[] {
   return [...v] as CardId[];
 }
 
+/** Team up's computer levels (S44): 0 Warm-up to 4 Tough (gameVersions.ts V4.teamFoes). */
+export const TEAM_FOE_LEVELS = 5;
+
 function mode(v: unknown): MatchMode {
   if (!isObj(v)) fail();
   const elixirRate = num(v.elixirRate, 1, 7);
   if (!ONLINE_ELIXIR_RATES.includes(elixirRate)) fail();
   const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
   if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  // Team up (S44): a level this game knows, at the normal rate, as the relay keeps it.
+  if (v.teamFoe !== undefined) {
+    const foe = int(v.teamFoe, 0, TEAM_FOE_LEVELS - 1);
+    if (elixirRate !== 1 || out.mirror || out.crazy) fail();
+    out.teamFoe = foe;
+  }
   // Any client seed is dropped: the relay picks the match seed.
   return out;
 }
