@@ -145,10 +145,16 @@ const DROP_HINT_MS = 1200;
 const CHARGING_MS = 1500;
 /** A lane label narrower than this (px) stacks its padlock over the words. */
 const LANE_PILL_NARROW = 150;
-/** How long the challenge goal card stays up after the match starts. */
-const GOAL_CARD_MS = 5200;
+/**
+ * How long the challenge goal card stays up after the match starts. Counted
+ * from the first frame it is drawn on (round 11): while the battle is still
+ * being built (a slow tablet, the characters loading) the time does not run.
+ */
+export const GOAL_CARD_MS = 5200;
 /** A goal card with a hint on it stays longer, to be read. */
-const GOAL_HINT_MS = 9000;
+export const GOAL_HINT_MS = 9000;
+/** One frame counts for at most this long towards the start card's time (a stall while the battle is built counts for little). */
+export const GOAL_FRAME_CAP_MS = 250;
 /** While read-aloud reads the start card, it looks again this often before it goes. */
 const GOAL_READ_WAIT_MS = 300;
 /** Replay speeds offered by the pill under the clock. */
@@ -331,6 +337,9 @@ export class Hud {
   private pillW = 0;
   private pillH = 0;
   private goalTimer = 0;
+  /** The start card's time on screen so far (ms, from the frames it was drawn on), and its last frame (0: none yet). */
+  private goalShownMs = 0;
+  private goalLastFrame = 0;
   private reason: string | null = null;
 
   private prev: HudModel | null = null;
@@ -1224,10 +1233,16 @@ export class Hud {
       this.goalCard.hidden = false;
       this.placeGoalCard(true);
       this.restartAnim(this.goalCard, "pop");
+      this.goalShownMs = 0;
+      this.goalLastFrame = 0;
       this.goalTimer = window.setTimeout(
-        this.hideGoalCard(say, () => {
-          this.goalCard.hidden = true;
-        }),
+        this.hideGoalCard(
+          say,
+          () => {
+            this.goalCard.hidden = true;
+          },
+          GOAL_CARD_MS,
+        ),
         GOAL_CARD_MS,
       );
     } else if (mode.kind === "goal") {
@@ -1263,12 +1278,19 @@ export class Hud {
     this.goalCard.hidden = false;
     this.placeGoalCard(true);
     this.restartAnim(this.goalCard, "pop");
+    this.goalShownMs = 0;
+    this.goalLastFrame = 0;
+    const ms = start.hint ? GOAL_HINT_MS : GOAL_CARD_MS;
     this.goalTimer = window.setTimeout(
-      this.hideGoalCard(say, () => {
-        this.goalCard.hidden = true;
-        this.goalCard.classList.remove("is-puzzle");
-      }),
-      start.hint ? GOAL_HINT_MS : GOAL_CARD_MS,
+      this.hideGoalCard(
+        say,
+        () => {
+          this.goalCard.hidden = true;
+          this.goalCard.classList.remove("is-puzzle");
+        },
+        ms,
+      ),
+      ms,
     );
   }
 
@@ -1279,11 +1301,26 @@ export class Hud {
     return say;
   }
 
-  /** The start card's hide, which waits while its words are being read aloud (then goes at once). */
-  private hideGoalCard(say: HTMLElement | null, hide: () => void): () => void {
+  /**
+   * The start card's hide, which waits while its words are being read aloud
+   * (then goes at once), and until it has been on screen for `ms`: its time
+   * counts over the frames it was drawn on (update(), each frame at most
+   * GOAL_FRAME_CAP_MS), so a battle that took a while to build does not eat
+   * the time to read it. With no frame drawn at all it goes on time, as
+   * before; once something else has hidden it, it only tidies up.
+   */
+  private hideGoalCard(say: HTMLElement | null, hide: () => void, ms: number): () => void {
     const later = (): void => {
+      if (this.goalCard.hidden) {
+        hide();
+        return;
+      }
       if (say && say.isConnected && isReading(say)) {
         this.goalTimer = window.setTimeout(later, GOAL_READ_WAIT_MS);
+        return;
+      }
+      if (this.goalLastFrame > 0 && this.goalShownMs < ms - 50) {
+        this.goalTimer = window.setTimeout(later, ms - this.goalShownMs);
         return;
       }
       hide();
@@ -1584,6 +1621,12 @@ export class Hud {
 
   update(state: BattleState, mySide: Side = "player"): void {
     if (state !== this.battle || mySide !== this.mySide) this.beginBattle(state, mySide, false);
+    // The start card's time to read counts over the frames it is drawn on.
+    if (!this.goalCard.hidden) {
+      const now = performance.now();
+      if (this.goalLastFrame > 0) this.goalShownMs += Math.min(Math.max(0, now - this.goalLastFrame), GOAL_FRAME_CAP_MS);
+      this.goalLastFrame = now;
+    }
     this.tracker.observe(state);
     const m = hudModel(state, mySide, pendingSpend(), this.clockMode(state));
     const p = this.prev;
