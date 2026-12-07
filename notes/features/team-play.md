@@ -187,6 +187,13 @@ seeds.
 8. No head start inside Team up (see "For the integrator"): the two
    friends are on one side, and the computer's level is how a team makes
    it easier.
+9. When a teammate has to go, a calm card at the top says so for five
+   seconds (`OnlineOverlay.notice`, timed on the frames that draw it, so
+   no timer outlives the page), instead of the battle banner a friend
+   game uses for "Your friend left", which is up for 1.6 s. A friend who
+   was still on the guide sees it when the battle starts.
+10. The friend who joins does not choose Each other or Team up: the room
+   is what its maker made. The found card and the splash say which.
 
 ## Arabic checklist (for the family's native Arabic reader)
 
