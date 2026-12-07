@@ -16,10 +16,10 @@ Status: built in both editions (see "What is left" and "How it was checked").
 
 - **Break Through** (2 suns, changed): a Bone Camp (Golden Age «المعسكر»)
   stands before their left tower from the start and never wears down; it
-  keeps sending Skeletons, and more Skeletons hold the bridge. "A Bone Camp
-  guards the left. Get past it!" / «المعسكر يحرس اليسار. تجاوزه!». The hint
-  is the same (Valkyrie first, then the Giant). Before, three waves of
-  Skeletons marched out at set times.
+  keeps sending Skeletons. "A Bone Camp guards the left. Get past it!" /
+  «المعسكر يحرس اليسار. تجاوزه!». The hint is the same (Valkyrie first,
+  then the Giant). Before, three waves of Skeletons marched out at set
+  times.
 - **Just Three Cards** (2 suns, changed): their Archers and Musketeer wait by
   the left tower (they hold their spot), and your Sparks start full, so the
   Giant and the Musketeer can go together. "Full Sparks! Win with exactly
@@ -31,8 +31,8 @@ Status: built in both editions (see "What is left" and "How it was checked").
   so a lone troop push fails; two spells finish it. "Their tower is almost
   down. Use spells!" / «برجهم على وشك السقوط. استعمل الحيل!». Gold 30.
 - **The Fort** (3 suns, new): a Cannon that never wears down stands before
-  their right tower and a Knight holds the bridge; six cards are just
-  enough. "A Cannon and a Knight guard the right." / «منجنيق وفارس يحرسان
+  their right tower and a Knight holds the bridge; seven cards are enough.
+  "A Cannon and a Knight guard the right." / «منجنيق وفارس يحرسان
   اليمين.». Gold 50.
 - The other six puzzles are unchanged.
 
@@ -114,6 +114,16 @@ unsolved.
   by the bar itself and said in the line).
 - **Ten puzzles** (the card asks 8 to 10): 4 with one sun, 3 with two, 3
   with three.
+- **Forgiving a child's timing.** The first versions of Break Through (a
+  Bone Camp right in the lane with Skeletons holding the bridge) and The
+  Fort (six cards) were won by their exact plans but by only two children
+  in three who followed the hint with their own pauses and aim: the camp's
+  Skeletons come every 6 s, so when the Valkyrie arrived mattered too much.
+  Now the Bone Camp stands alone, a tile towards the middle, and The Fort
+  allows seven cards: such a child wins 97% and 100% of tries. A test now
+  plays every puzzle's plan that way (`childLike` in
+  `puzzleSolver.testkit.ts`): at least 70% for every puzzle (Six Cards,
+  from round 9, is the lowest at 73%), at least 90% for round 11's.
 - **The fort never wears down** (`wears: false`) in Break Through, The Fort
   and Break the Fort: a fort that crumbles on its own in 30 s would teach
   waiting, not breaking in.
@@ -150,12 +160,17 @@ curve unchanged (gk 83%, 80%, 73%, 68%, 60%, 55%).
 Puzzles (scripted plan, also 2 and 4 s late; three naive players down the
 goal's lane; 20 near-random children):
 
-| puzzle | plan | naive | random |
-|---|---|---|---|
-| atk-last-spell (1) | won at 5.7 s | 3 of 3 | 20/20 |
-| atk-three-cards (2) | won at 19-23 s | 3 of 3 | 2/20 |
-| atk-break-through (2) | won at 39 s | 0 of 3 | 0/20 |
-| atk-the-fort (3) | won at 55-57 s | 3 of 3 | 3/20 |
+| puzzle | plan | a child following the hint | naive | random |
+|---|---|---|---|---|
+| atk-last-spell (1) | won at 5.7 s | 100% | 3 of 3 | 20/20 |
+| atk-three-cards (2) | won at 19-23 s | 100% | 3 of 3 | 2/20 |
+| atk-break-through (2) | won at 39-41 s | 97% | 0 of 3 | 0/20 |
+| atk-the-fort (3) | won at 55 s | 100% | 3 of 3 | 4/20 |
+
+"A child following the hint": 30 tries, a look at the start card first
+(0.5 to 3.5 s), a pause of 0.6 to 3.1 s after each card, each dropped up to
+0.6 tiles off the spot. The other puzzles: First Crown, Four Cards, The
+Tired King and Defend, Then Strike 100%, Both Towers 93%, Six Cards 73%.
 
 ## For the family's Arabic reader
 
