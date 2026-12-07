@@ -18,7 +18,7 @@ import { setupProblems } from "../game/setup";
 import { createPuzzleBattle } from "../match/puzzleRun";
 import { cardNameIn } from "../render/cardNames";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
-import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, slowChild, type Move } from "./puzzleSolver.testkit";
+import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, slowChild, type Move, type Player } from "./puzzleSolver.testkit";
 import { PUZZLES, puzzleById, puzzlesByStars, type Puzzle } from "./puzzles";
 
 const L = 3.5;
@@ -301,6 +301,33 @@ describe("playing the puzzles", () => {
       });
     });
   }
+
+  it("round 11 review: a three-star puzzle is never won by every child who just plays cards down its own lane", () => {
+    for (const p of PUZZLES.filter((q) => q.stars === 3)) {
+      const wins = lanesFor(p).flatMap((lane) => (["hand", "cheap", "big"] as const).map((style) => runPuzzle(p, naive(style, lane)).status.state === "won"));
+      expect(wins.filter(Boolean).length, `${p.id}: naive down its lane`).toBeLessThan(wins.length);
+    }
+  });
+
+  it("round 11 review: Just Three Cards needs a plan and its Fireball (a child who plays cards down the lane, or never the Fireball, misses)", () => {
+    const p = puzzleById("atk-three-cards")!;
+    for (const style of ["hand", "cheap", "big"] as const) expect(runPuzzle(p, naive(style, "left")).status.state, style).toBe("lost");
+    // A child who never plays the Fireball misses too.
+    const noSpell = (run: Parameters<Player>[0]): void => {
+      for (const c of run.battle.player.hand.cards) if (run.allows(c) && getCard(c).kind !== "spell" && run.play(c, L, 18.5)) return;
+    };
+    expect(runPuzzle(p, noSpell).status.state).toBe("lost");
+  });
+
+  it("round 11 review: The Final Blow forgives a child who never plays a spell, so its words never promise a spell lesson", () => {
+    const p = puzzleById("atk-last-spell")!;
+    // Troops only, down the right lane, as they come to hand.
+    const troops = (run: Parameters<Player>[0]): void => {
+      for (const c of run.battle.player.hand.cards) if (getCard(c).kind !== "spell" && run.play(c, R, 18.5)) return;
+    };
+    expect(runPuzzle(p, troops).status.state).toBe("won");
+    for (const w of [...p.name, ...p.blurb]) expect(w).not.toMatch(/spell|الحيل|حيلة/i);
+  });
 
   it("a lane puzzle that needs a plan is solved in its own lane: pushing the other lane to the King never counts", () => {
     for (const p of PUZZLES) {

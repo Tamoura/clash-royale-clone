@@ -103,12 +103,14 @@ export const PUZZLES: readonly Puzzle[] = [
     goldReward: 30,
   },
   {
-    // Round 11: finish it with a spell. Their right tower starts nearly
-    // down, and troops that hold the bridge stop a lone push.
+    // Round 11: finish a tower that starts nearly down. Two spells do it at
+    // once (the hint); troops do it too, a little later (one star forgives
+    // a child who just plays cards). Round 11 review: its name and line said
+    // "use spells", which the puzzle never needed, so they name the goal.
     id: "atk-last-spell",
     stars: 1,
-    name: ["The Final Spell", "الضربة الأخيرة"],
-    blurb: ["Their tower is almost down. Use spells!", "برجهم على وشك السقوط. استعمل الحيل!"],
+    name: ["The Final Blow", "الضربة الأخيرة"],
+    blurb: ["Their tower is almost down. Finish it!", "برجهم على وشك السقوط. أسقِطه!"],
     goal: { aim: { kind: "tower", lane: "right" } },
     deck: ["fireball", "arrows", "zap", "knight", "giant", "archers", "musketeer", "valkyrie"],
     setup: {
@@ -131,14 +133,18 @@ export const PUZZLES: readonly Puzzle[] = [
     blurb: ["Full Sparks! Win with exactly these three cards.", "شراراتك ممتلئة! اربح بهذه البطاقات الثلاث فقط."],
     goal: { aim: { kind: "tower", lane: "left" }, rules: { onlyCards: ["giant", "musketeer", "fireball"], maxPlays: 3 } },
     deck: ["giant", "musketeer", "fireball", "knight", "archers", "arrows", "mini-pekka", "valkyrie"],
-    // Round 11: their Archers wait by the tower (guards), and your Sparks
-    // start full, so the Giant and the Musketeer can go together. Archers
-    // alone, so a child who waits to watch the Giant before the Fireball
-    // still wins (with a Musketeer too, a Fireball a few seconds late lost).
+    // Round 11: their Archers wait by the tower and a Musketeer behind them
+    // (guards), and your Sparks start full, so the Giant and the Musketeer
+    // can go together. Round 11 review: with the Archers alone, any order
+    // and no Fireball won; the Musketeer far enough back that a child who
+    // watches the Giant before the Fireball still wins most tries.
     setup: {
       player: { sparks: 10 },
       enemy: {
-        guards: [{ cardId: "archers", x: L, y: 8.5 }],
+        guards: [
+          { cardId: "archers", x: L, y: 8.5 },
+          { cardId: "musketeer", x: L, y: 5 },
+        ],
       },
     },
     clock: false,
@@ -216,17 +222,23 @@ export const PUZZLES: readonly Puzzle[] = [
     id: "atk-the-fort",
     stars: 3,
     name: ["The Fort", "الحصن"],
-    blurb: ["A Cannon and a Knight guard the right.", "منجنيق وفارس يحرسان اليمين."],
+    // Round 11 review: with one Cannon, any child who played cards down the
+    // right lane won; two Cannons, one each side of the lane, make the fort
+    // matter (a Giant in front, a Fireball on a Cannon and the Knight).
+    blurb: ["Two Cannons and a Knight guard the right.", "منجنيقان وفارس يحرسون اليمين."],
     goal: { aim: { kind: "tower", lane: "right" }, rules: { maxPlays: 7 } },
     deck: ["giant", "musketeer", "fireball", "valkyrie", "archers", "knight", "arrows", "hog-rider"],
     setup: {
       enemy: {
-        buildings: [{ cardId: "cannon", x: R - 1, y: 10.5, wears: false }],
+        buildings: [
+          { cardId: "cannon", x: R - 1.5, y: 10.5, wears: false },
+          { cardId: "cannon", x: R + 1.5, y: 10.5, wears: false },
+        ],
         guards: [{ cardId: "knight", x: R, y: 12 }],
       },
     },
     clock: false,
-    hint: ["Giant in front. Fireball the Cannon and the Knight.", "فيل الحرب في المقدمة. قذيفة النفط على المنجنيق والفارس."],
+    hint: ["Giant in front. Fireball a Cannon and the Knight.", "فيل الحرب في المقدمة. قذيفة النفط على منجنيق والفارس."],
     goldReward: 50,
   },
 ];
