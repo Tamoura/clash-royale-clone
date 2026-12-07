@@ -153,12 +153,11 @@ export const PUZZLES: readonly Puzzle[] = [
     blurb: ["A Bone Camp guards the left. Get past it!", "المعسكر يحرس اليسار. تجاوزه!"],
     goal: { aim: { kind: "tower", lane: "left" }, rules: { maxPlays: 5 } },
     deck: ["giant", "valkyrie", "arrows", "musketeer", "knight", "archers", "zap", "baby-dragon"],
-    // Round 11: a real defence. The Bone Camp stands until it is broken and
-    // keeps sending Skeletons; more Skeletons hold the bridge.
+    // Round 11: a real defence. The Bone Camp stands before their left
+    // tower until it is broken, and keeps sending Skeletons.
     setup: {
       enemy: {
-        buildings: [{ cardId: "tombstone", x: L, y: 9.5, wears: false }],
-        guards: [{ cardId: "skeletons", x: L, y: 12 }],
+        buildings: [{ cardId: "tombstone", x: L + 1, y: 9.5, wears: false }],
       },
     },
     clock: false,
@@ -214,12 +213,12 @@ export const PUZZLES: readonly Puzzle[] = [
   },
   {
     // Round 11: break the fort. A Cannon that never wears down pulls your
-    // big troops, and a Knight holds the bridge. Six cards are just enough.
+    // big troops, and a Knight holds the bridge. Seven cards are enough.
     id: "atk-the-fort",
     stars: 3,
     name: ["The Fort", "الحصن"],
     blurb: ["A Cannon and a Knight guard the right.", "منجنيق وفارس يحرسان اليمين."],
-    goal: { aim: { kind: "tower", lane: "right" }, rules: { maxPlays: 6 } },
+    goal: { aim: { kind: "tower", lane: "right" }, rules: { maxPlays: 7 } },
     deck: ["giant", "musketeer", "fireball", "valkyrie", "archers", "knight", "arrows", "hog-rider"],
     setup: {
       enemy: {

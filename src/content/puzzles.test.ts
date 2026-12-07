@@ -18,7 +18,7 @@ import { setupProblems } from "../game/setup";
 import { createPuzzleBattle } from "../match/puzzleRun";
 import { cardNameIn } from "../render/cardNames";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
-import { naive, playPuzzle, randomChild, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
+import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
 import { PUZZLES, puzzleById, puzzlesByStars, type Puzzle } from "./puzzles";
 
 const L = 3.5;
@@ -72,13 +72,19 @@ const PLANS: Record<string, Move[]> = {
     mv("valkyrie", R, 19),
     mv("archers", R, 19),
     mv("arrows", R, 7),
+    mv("knight", R, 18),
   ],
 };
 
-/** The cards a puzzle puts on the field for the enemy: its waves, its fort and its guards. */
+/** The cards a puzzle puts on the field for the enemy: its waves, its fort (and the troops it sends) and its guards. */
 function enemyCards(p: Puzzle): CardId[] {
   const e = p.setup?.enemy;
-  return [...(p.waves ?? []).map((w) => w.cardId), ...(e?.buildings ?? []).map((b) => b.cardId), ...(e?.guards ?? []).map((g) => g.cardId)];
+  const fort = (e?.buildings ?? []).flatMap((b) => {
+    const c = CARDS[b.cardId];
+    const sent = c.kind === "building" ? [c.unit.spawnUnitId, c.unit.deathSpawnId] : [];
+    return [b.cardId, ...sent.filter((id): id is CardId => !!id)];
+  });
+  return [...(p.waves ?? []).map((w) => w.cardId), ...fort, ...(e?.guards ?? []).map((g) => g.cardId)];
 }
 
 const won = (p: Puzzle, moves: Move[]): boolean => playPuzzle(p, moves).status.state === "won";
@@ -320,6 +326,21 @@ describe("playing the puzzles", () => {
       // Two or three: playing anything rarely does it.
       else expect(rate, line).toBeLessThan(0.5);
       if (p.stars === 3) expect(rate, line).toBeLessThanOrEqual(0.25);
+    }
+  }, 120_000);
+
+  it("each plan forgives a child's own timing and aim: won in at least 70% of 30 tries (round 11)", () => {
+    // A child follows the hint, but looks at the start card for a while,
+    // waits between cards and drops each one a little off the spot.
+    const rates = PUZZLES.map((p) => {
+      let wins = 0;
+      for (let s = 0; s < 30; s++) if (runPuzzle(p, childLike(PLANS[p.id], s)).status.state === "won") wins++;
+      return { p, rate: wins / 30 };
+    });
+    for (const { p, rate } of rates) expect(rate, `${p.id}: ${Math.round(rate * 100)}%`).toBeGreaterThanOrEqual(0.7);
+    // The round 11 puzzles are at least as forgiving as the round 9 ones were.
+    for (const { p, rate } of rates.filter((r) => ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"].includes(r.p.id))) {
+      expect(rate, `${p.id}: ${Math.round(rate * 100)}%`).toBeGreaterThanOrEqual(0.9);
     }
   }, 120_000);
 
