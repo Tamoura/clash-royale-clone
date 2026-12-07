@@ -14,7 +14,7 @@ the foundation set them. The server part is on its own branch,
   teammate, leaving and reconnecting.
 - [x] Screens: Team up in Play a friend, the guided first time, the
   battle's badges, results, the calm Play again, What's new, read-aloud.
-- [ ] Gates, browser checks, owner pictures (see "How it was checked").
+- [x] Gates, browser checks, owner pictures (see "How it was checked").
 
 ## What children see
 
@@ -316,7 +316,81 @@ The lines:
 
 ## How it was checked
 
-(Filled in below as each check finishes.)
+Every server ran on this track's ports (5841 to 5843) and was stopped by
+its process number. Every screenshot was looked at.
+
+**Gates** (this worktree): `npx tsc --noEmit` clean; `npx vitest run`
+exit 0 with no "Unhandled" (369 files and 5,381 tests before the last
+three small commits; the final count is below); `npm run build:all`
+passes and no test hook is in `dist/assets`; `npm audit` 0
+vulnerabilities; `tools/perf-budget.mjs --matrix --url` against the hook
+build served by the production relay on 5841: 26 runs, all within every
+gate, the same as the rules core within a few draw calls (Classic
+390x844@2 empty 97 calls / 254,592 triangles, fight 175 / 637,812; Golden
+Age 92 / 251,740 and 186 / 663,940; the same four empty boards over the
+260,000-triangle target, a target and not a gate). Shipped size against
+`r11/rules-core`: the main script +8,630 bytes (+2,841 gzipped), the
+lazily loaded lobby +9,924 bytes (+2,971 gzipped, the guide is in it), the
+relay bundle 73,537 to 73,960 bytes.
+
+**Browser** (hook build, `NODE_ENV=development VITE_RELAY_URL=same-origin`,
+served by `NODE_ENV=production node dist-server/relay.mjs` on 5841; two
+pages per run, each its own tablet; a fake local voice so read-aloud can
+be heard; read-aloud on "Tap to hear" and the Helper allowed with both its
+switches on, to prove neither shows):
+
+1. Phones 390x844 by touch, Classic maker and Golden Age friend, a whole
+   battle. The first-time guide over the choices (three steps; its speaker
+   read "Side by side" and its line), Got it, the level, Create a team
+   game ("Waiting for teammate"). The friend typed the code and was let
+   in; their first team game showed the guide in the status card ("Next",
+   then "Let's go!") while the maker's battle waited with "Your teammate is
+   getting ready…" and no clock. Both played: seats 0 and 1, each card
+   spent only its own player's Sparks (3 and 3 on both tablets), the field
+   went from 6 to 8 things on both. Banners: our crest with the teammate's
+   beside it and their nickname under ours, "Warm-up Bot" / «روبوت إحماء»
+   as the other side. No Helper sign and nothing read during the battle.
+   The battle ran to its end (280 s, 17 plays each): 3 crowns to 1, the
+   same result and the same checksum (6388779) at the same step on both,
+   140 of 140 drift checks agreed. Result: "You won together!", "With …
+   against the Warm-up Bot.", "The win counts for both of you." and
+   «فزتما معًا!»…; the friend-game win counted on both tablets. Play again:
+   the maker read "Waiting for your teammate… They need to tap Play again
+   too." with Cancel; the friend read «زميلك يريد اللعب مجددًا!» with «العب
+   مجددًا»; the second battle started on both. The friend's connection was
+   then cut: the maker read "Your teammate is reconnecting…" (no clock), the
+   friend's game reconnected by itself, both played on in step (drift
+   checks 6 to 9, nobody alone). The friend then left from the battle menu
+   (Leave, no word about losing): the maker played on alone with the
+   teammate's crest dimmed.
+2. 320x640 with the biggest text, Golden Age maker (level Steady) and
+   Classic friend, by touch: guide, lobby, the friend's guide, battle,
+   leave. No text under 12 px, nothing wider than the screen. Found here
+   and fixed: the biggest text hid our whole chip's crests, so the
+   teammate's crest stays now; the top band was measured after the fix
+   (chips, clock and menu do not overlap and stay on screen).
+3. 1024x768 tablets, Classic maker (Friendly) and Golden Age friend.
+4. 1440x900 with a mouse (Classic maker, Fair) and a Golden Age tablet
+   friend.
+5. The "teammate had to go" card: measured in the maker's own page, it
+   showed about 0.12 s after the friend's game sent its leave and stayed
+   5.1 s, a title and "Keep going!" under it, in both editions. (A quick
+   battle banner was used before; see choices.)
+6. A version 4 team room and a friend on the older game (e4b43cc's pages
+   through a test-only front door to this relay): the older game said
+   «إصدار جديد — أعد التحميل» with Reload; the maker read "Your friend needs
+   to update their game. Then they can type your code again." and kept the
+   code, with no "Let them in?". A version 4 friend then typed the same
+   code and the team game began (seats 0 and 1).
+7. What's new on a returning player's tablet (round 10 seen), phones in
+   both editions and 320x640 with the biggest text: the sheet fits one
+   screen with "Playing a friend?" and "Team up with a friend"; its speaker
+   read all five lines in order in each language. With friend games
+   switched off in the Grown-ups corner the sheet did not appear (both of
+   round 11's lines here are for friend games) and Play a friend was gone.
+
+Owner pictures (deviceScaleFactor 2) are in
+`/tmp/claude-0/s/115529143769/scratchpad/r11/owner-team` with captions.
 
 ## Left / not done
 
