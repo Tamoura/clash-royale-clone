@@ -209,7 +209,7 @@ export const CHALLENGES: Challenge[] = [
     name: "Mega Drop",
     nameAr: "الهبوط الكبير",
     blurb: "A Mega Knight lands at 0:02, and another one later! Keep all 3 towers standing for 0:40!",
-    blurbAr: "أمير المماليك يهبط عند ٠:٠٢، ثم يهبط آخر بعده! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
+    blurbAr: "فارس الرعد يهبط عند ٠:٠٢، ثم يهبط آخر بعده! حافظ على أبراجك الثلاثة صامدة لمدة ٠:٤٠!",
     deck: ["pekka", "mini-pekka", "skeleton-army", "knight", "cannon", "musketeer", "fireball", "zap"],
     surviveFor: 40,
     waves: [

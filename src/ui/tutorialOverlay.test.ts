@@ -179,19 +179,20 @@ describe("tutorial: a lesson never opens with the name of a different card", () 
     const golden = await goldenAgeNames();
     expect(golden("fireball")).not.toBe(classicName("fireball")); // really the Golden Age names
     for (const [id, card] of Object.entries(TARGETS)) {
-      // The line the screen shows (the locked sim's own longer lines still use older names).
+      // The line the screen shows (the sim keeps its own longer lines).
       const text = stepText(TUTORIAL_STEPS.find((s) => s.id === id)!)[1];
       expect(firstCardIn(text, golden), `${id}: ${text}`).toBe(card);
     }
   });
 
-  it("no line the screen shows names a real corps or title (round 10: the sim's own lines still do, unseen)", () => {
+  it("no line names a real corps or title, on screen or in the sim's own lines (fixed in round 11's rules update)", () => {
     const OLD = /إنكشاري|الإنكشاري|المماليك|مملوك/;
     for (const step of TUTORIAL_STEPS) {
       for (const line of [...stepText(step), ...(idleText(step) ?? [])]) expect(line, step.id).not.toMatch(OLD);
+      for (const line of [...step.text, ...(step.idleText ?? [])]) expect(line, step.id).not.toMatch(OLD);
     }
-    // The guard itself works: the sim's own defend line still has the old name.
-    expect(TUTORIAL_STEPS.find((s) => s.id === "defend")!.text[1]).toMatch(OLD);
+    // The guard itself works.
+    expect("ضع الإنكشاري هنا").toMatch(OLD);
   });
 
   it("the Fireball lesson no longer says 'Archers'", async () => {

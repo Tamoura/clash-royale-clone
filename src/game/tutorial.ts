@@ -119,7 +119,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     idleText: ["Your Knight marches on. Keep an eye on the other bridge!", "فارسك يتقدّم. راقب الجسر الآخر!"],
     text: [
       "Something big is coming for your tower! Drop the Musketeer here to shoot it down.",
-      "شيء ضخم يتجه نحو برجك! ضع الإنكشاري هنا ليُسقطه.",
+      "شيء ضخم يتجه نحو برجك! ضع حامل البندقية هنا ليُسقطه.",
     ],
   },
   {
@@ -144,7 +144,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
       const c = clusterCentre(s);
       return c ? { cardId: "fireball", ...c } : null;
     },
-    idleText: ["Your tower and Musketeer team up on the Giant. Get ready…", "برجك والإنكشاري يتعاونان على فيل الحرب. استعد…"],
+    idleText: ["Your tower and Musketeer team up on the Giant. Get ready…", "برجك وحامل البندقية يتعاونان على فيل الحرب. استعد…"],
     text: [
       "Throw your Fireball on that bunch of enemies to hit them all at once!",
       "ألقِ قذيفة نفط على الأعداء المتجمّعين لتصيبهم جميعًا دفعة واحدة!",

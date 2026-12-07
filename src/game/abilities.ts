@@ -12,7 +12,6 @@ export interface AbilityDef {
   id: AbilityId;
   name: string;
   ar: string;
-  icon: string;
   blurb: string;
   blurbAr: string;
   /** Seconds for the meter to fill from empty. */
@@ -24,7 +23,6 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "rally",
     name: "Royal Rally",
     ar: "النفير الملكي",
-    icon: "⚔️",
     blurb: "Every troop you own rages for 5 seconds.",
     blurbAr: "كل وحداتك تغضب لمدة ٥ ثوانٍ.",
     chargeSeconds: 55,
@@ -33,7 +31,6 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "restore",
     name: "Royal Restore",
     ar: "الترميم الملكي",
-    icon: "💖",
     blurb: "Heal your towers 250 and your troops 300.",
     blurbAr: "اشفِ أبراجك ٢٥٠ ووحداتك ٣٠٠.",
     chargeSeconds: 55,
@@ -42,7 +39,6 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "salvo",
     name: "King's Salvo",
     ar: "وابل الملك",
-    icon: "💣",
     blurb: "The King bombards the 4 nearest enemies for 180 each.",
     blurbAr: "الملك يقصف أقرب ٤ أعداء بـ ١٨٠ لكل منهم.",
     chargeSeconds: 55,

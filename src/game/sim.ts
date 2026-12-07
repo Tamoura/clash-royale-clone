@@ -69,6 +69,16 @@ export function effectiveElixirMultiplier(state: BattleState): number {
   return state.elixirRate > 1 ? state.elixirRate : elixirMultiplier(state);
 }
 
+/**
+ * The pace one side's Sparks fill at right now: the battle's, times the
+ * side's own (a head start, src/game/setup.ts). The Sparks bar shows it.
+ */
+export function sideSparksMultiplier(state: BattleState, side: "player" | "enemy"): number {
+  const own = (side === "player" ? state.player : state.enemy).sparksRate;
+  const mult = effectiveElixirMultiplier(state);
+  return own === undefined ? mult : mult * own;
+}
+
 /** Enemies that can be seen and hit right now (a burrowing Digger can't). */
 function livingEnemiesOf(state: BattleState, e: Entity): Entity[] {
   return state.entities.filter((o) => o.side !== e.side && o.hp > 0 && !isBurrowed(o));
@@ -138,6 +148,17 @@ function acquireTarget(state: BattleState, e: Entity): Entity | null {
     );
     return nearest(e, inRange);
   }
+  if (e.holdAt) {
+    // A guard (src/game/setup.ts) only answers enemies within its sight of
+    // its post: it holds the spot instead of marching on the towers.
+    const post = e.holdAt;
+    return nearest(
+      e,
+      enemies.filter(
+        (o) => canHit(e, o) && (!e.targetsBuildingsOnly || isBuilding(o)) && distance(post, o) - o.radius <= e.sightRange,
+      ),
+    );
+  }
   if (e.targetsBuildingsOnly) {
     return nearest(e, enemies.filter(isBuilding));
   }
@@ -166,6 +187,8 @@ function retarget(state: BattleState, e: Entity): Entity | null {
     }
     return acquireTarget(state, e);
   }
+  // A guard never chases past its post's reach: it looks again each step.
+  if (e.holdAt) return acquireTarget(state, e);
   // Troops stay locked onto enemy troops, but a troop that is merely
   // walking toward a building re-checks for closer threats.
   if (current && current.kind === "troop") return current;
@@ -176,7 +199,7 @@ function retarget(state: BattleState, e: Entity): Entity | null {
  * Where should a troop walk to reach its target? Straight at it on the
  * same half; via the nearest bridge when the river is in the way.
  */
-export function moveGoal(e: Entity, target: Entity): { x: number; y: number } {
+export function moveGoal(e: Entity, target: { x: number; y: number }): { x: number; y: number } {
   if (e.flying || e.jumpsRiver) return target; // straight over the river
   const crossesRiver =
     (e.y - RIVER_Y) * (target.y - RIVER_Y) < 0 ||
@@ -201,6 +224,9 @@ function moveToward(e: Entity, goal: { x: number; y: number }, dt: number): numb
   e.y += ((goal.y - e.y) / d) * step;
   return step;
 }
+
+/** How far (tiles) a guard may stand from its post before it walks back. */
+export const HOLD_SLACK = 0.1;
 
 /** Tiles per second a ranged shot travels. */
 export const PROJECTILE_SPEED = 9;
@@ -472,7 +498,11 @@ function actEntity(state: BattleState, e: Entity, dt: number): void {
   tickSpawner(state, e, dt);
   tickCollector(state, e, dt);
   if (e.jumpCooldown > 0) e.jumpCooldown -= dt;
-  if (!target) return;
+  if (!target) {
+    // A guard with nobody to fight walks back to its post.
+    if (e.holdAt && e.kind === "troop" && distance(e, e.holdAt) > HOLD_SLACK) moveToward(e, moveGoal(e, e.holdAt), boostedDt);
+    return;
+  }
 
   if (gap(e, target) <= e.attackRange) {
     const loaded = !e.ammoMax || (e.ammo ?? 0) > 0;
@@ -678,12 +708,14 @@ export function tick(state: BattleState, dt: number): void {
 
   tickAbilities(state, dt);
   const mult = effectiveElixirMultiplier(state);
-  // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
-  // the result screen uses it to explain spending gaps honestly.
-  const potential = (dt * mult) / SECONDS_PER_ELIXIR;
   for (const me of [state.player, state.enemy]) {
+    // A side's own pace (a head start, src/game/setup.ts) on top of the battle's.
+    const m = me.sparksRate === undefined ? mult : mult * me.sparksRate;
+    // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
+    // the result screen uses it to explain spending gaps honestly.
+    const potential = (dt * m) / SECONDS_PER_ELIXIR;
     const before = me.elixir.amount;
-    me.elixir = tickElixir(me.elixir, dt, mult);
+    me.elixir = tickElixir(me.elixir, dt, m);
     if (mult < 50) {
       me.stats.elixirLeaked += Math.max(0, potential - (me.elixir.amount - before));
     }

@@ -56,7 +56,8 @@ describe("challenge definitions", () => {
     expect(byId("witch-party").nameAr).toContain("الطبول"); // witch: قارعة الطبول
     expect(byId("skeleton-storm").nameAr).toContain("الميليشيا"); // skeletons: ميليشيا
     expect(byId("tank-stop").nameAr).toContain("فيل الحرب"); // giant: فيل الحرب
-    expect(byId("mega-drop").blurbAr).toContain("أمير المماليك"); // mega-knight
+    expect(byId("mega-drop").blurbAr).toContain("فارس الرعد"); // mega-knight (round 10's name)
+    expect(byId("mega-drop").blurbAr).not.toContain("المماليك");
     expect(byId("little-ones").blurbAr).toContain("وابل السهام"); // arrows
     expect(byId("little-ones").blurbAr).toContain("مسحوق الوميض"); // zap
   });

@@ -128,6 +128,12 @@ export interface Entity {
   active: boolean;
   /** Defender stationed on a princess tower (null elsewhere). */
   towerTroop?: TowerTroopId | null;
+  /**
+   * A guard's post (src/game/setup.ts): the troop holds this spot instead of
+   * marching. It fights enemies that come within its sight of the post and
+   * walks back to it when none are left. Absent for every other troop.
+   */
+  holdAt?: { x: number; y: number };
   /** Magazine: shots left / capacity (undefined or 0 capacity = unlimited). */
   ammo?: number;
   ammoMax?: number;
@@ -162,6 +168,12 @@ export interface SideState {
   /** King's Ability chosen for this match (null = none) and its meter 0..1. */
   ability: AbilityId | null;
   abilityCharge: number;
+  /**
+   * This side's own Sparks pace, times the battle's (src/game/setup.ts: a
+   * head start, or "they start with less"). Absent = 1, the same pace as
+   * the other side.
+   */
+  sparksRate?: number;
 }
 
 export interface SpellEffect {
@@ -319,6 +331,11 @@ const TOWER_STATS: Record<TowerKind, TowerStats> = {
   princess: { hp: 2534, damage: 100, hitSpeed: 0.8, range: 7.5, radius: 1.0 },
   king: { hp: 4008, damage: 130, hitSpeed: 1.0, range: 7.0, radius: 1.3 },
 };
+
+/** A crown tower's full health: a princess (side) tower's, or the King's. */
+export function towerFullHp(kind: TowerKind): number {
+  return TOWER_STATS[kind].hp;
+}
 
 /** Spells hit crown towers for a fraction of their listed damage. */
 export const TOWER_SPELL_DAMAGE_FACTOR = 0.4;
@@ -689,10 +706,10 @@ export function spawnDeathUnits(state: BattleState, e: Entity): Entity[] {
   return units;
 }
 
-function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: number, y: number): void {
+function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: number, y: number): Entity {
   const mult = levelMultiplier(sideState(state, side).levels, card.id);
   const u = card.unit;
-  state.entities.push({
+  const e: Entity = {
     id: state.nextEntityId++,
     side,
     kind: "building",
@@ -742,7 +759,20 @@ function spawnBuilding(state: BattleState, side: Side, card: BuildingCard, x: nu
     cooldown: 0,
     targetId: null,
     active: true,
-  });
+  };
+  state.entities.push(e);
+  return e;
+}
+
+/**
+ * Put a building card's building on the field directly, bypassing the
+ * hand, Sparks and spot checks (src/game/setup.ts: buildings standing at a
+ * battle's start). It takes `side`'s level for the card, as a played one.
+ */
+export function spawnBuildingCard(state: BattleState, side: Side, cardId: CardId, x: number, y: number): Entity {
+  const card = getCard(cardId);
+  if (card.kind !== "building") throw new Error(`${cardId} is not a building card`);
+  return spawnBuilding(state, side, card, x, y);
 }
 
 /** Credit damage to a side's total and (when a card caused it) that card. */
