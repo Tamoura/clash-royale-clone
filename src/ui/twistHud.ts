@@ -22,6 +22,7 @@
 import type { Side } from "../game/arena";
 import type { BattleState } from "../game/battle";
 import { SHIELD_SECONDS, laneSpan, shieldOf, wallY, type Lane } from "../game/shield";
+import { isTeamBattle } from "../game/team";
 import { ARABIC } from "../render3d/theme";
 import { tr } from "./i18n";
 import { icon, type IconName } from "./icons";
@@ -46,8 +47,14 @@ function phaseOf(state: BattleState, side: Side): ShieldPhase {
   return s.left > 0 ? "up" : "spent";
 }
 
-/** A side has a head start when its Sparks fill faster than the battle's own pace (match/twists.ts). */
+/**
+ * A side has a head start when its Sparks fill faster than the battle's own
+ * pace (match/twists.ts). Never in a team game (Team up, S44): there the
+ * computer's faster pace is it playing for two friends, which the team
+ * guide says plainly, and a team game never carries a head start.
+ */
 export function hasHeadStart(state: BattleState, side: Side): boolean {
+  if (isTeamBattle(state)) return false;
   const r = (side === "player" ? state.player : state.enemy).sparksRate;
   return r !== undefined && r > 1;
 }
