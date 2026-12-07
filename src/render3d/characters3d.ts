@@ -3438,15 +3438,20 @@ function buildTreasureDigger(): TroopRig {
 // craft only: a lamp, a brass astrolabe, a wrench, a mallet, a kite, a
 // falcon. No sign on anything: no star, no gear teeth, no crossed bars.
 
-/** A small brass wind-up key on a node: a stem and a round bow (turns in idle). */
+/**
+ * A small brass wind-up key on a node: a stem and a flat oval grip, the
+ * way a toy's key is shaped (a solid paddle, never a ring on a stem, which
+ * could read as a sign). It turns in idle.
+ */
 function windKey(brass: number, y: number, z: number, s = 1): THREE.Group {
   const key = new THREE.Group();
   key.name = "wind-key";
   key.position.set(0, y, z);
   key.add(cyl(round3(0.03 * s), round3(0.03 * s), round3(0.16 * s), brass, 0, round3(0.08 * s), 0));
-  const bow = new THREE.Mesh(cachedGeo(`key-bow:${s}`, () => new THREE.TorusGeometry(0.09 * s, 0.025 * s, 6, 14)), toon(brass));
-  bow.position.set(0, round3(0.22 * s), 0);
-  key.add(shadowed(bow, 0, round3(0.22 * s), 0));
+  const grip = sphere(round3(0.1 * s), brass, 0, round3(0.22 * s), 0);
+  grip.name = "key-grip";
+  grip.scale.set(1.3, 0.8, 0.35);
+  key.add(grip);
   return key;
 }
 

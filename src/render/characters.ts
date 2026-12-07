@@ -1106,7 +1106,7 @@ function drawToymaker(ctx: Ctx, anim: Anim): void {
 
 function drawWindUpBeetle(ctx: Ctx, anim: Anim): void {
   // A round clockwork beetle: six little legs, a domed shell with its side's
-  // stripe, toy eyes and a brass key on its back (a stem and a round loop).
+  // stripe, toy eyes and a brass key on its back (a stem and a flat grip).
   ctx.strokeStyle = "#4a3a2a";
   ctx.lineWidth = 1.1;
   for (const s of [-1, 1]) {
@@ -1129,11 +1129,11 @@ function drawWindUpBeetle(ctx: Ctx, anim: Anim): void {
   ctx.arc(1, 8.6, 0.8, 0, Math.PI * 2);
   ctx.fill();
   box(ctx, -0.5, -5.4, 1, 3.4, 0.4, "#d9a441");
-  ctx.strokeStyle = "#d9a441";
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.arc(0, -7, 1.8, 0, Math.PI * 2);
-  ctx.stroke();
+  // The key's flat grip: a solid oval (never a ring on a stem).
+  outlined(ctx, "#d9a441", () => {
+    ctx.beginPath();
+    ctx.ellipse(0, -6.8, 2.4, 1.4, 0, 0, Math.PI * 2);
+  });
 }
 
 function drawKiteFlyer(ctx: Ctx, anim: Anim): void {

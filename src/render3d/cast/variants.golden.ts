@@ -544,17 +544,17 @@ export const GOLDEN: Record<string, Variant> = {
     scale: 0.94,
     props: ["Mage_Cape"],
     team: /Cape/,
-    hairBack: "1,1",
     paint: { "0,1": 0x3a3470, "1,1": 0x3a3470, "7,1": 0x2a2554, "5,0": GOLD, "1,0": 0xe8e2d4, "2,1": "team" },
     extras: [
       ...turban(0xe8dcc0, "team", HEAD_TOP - 0.18, 0.5, GOLD),
       ...beard(0xe8e2d4, 0.85),
-      inHand(0xd9a441, () => cyl(0.3, 0.3, 0.05, 0, 0.62, 0, 18, Math.PI / 2)),
-      inHand(0x8a6a3a, () => torus(0.3, 0.035, 0, 0.62, 0.02, 0, 20)),
-      inHand(0x8a6a3a, () => box(0.5, 0.04, 0.04, 0, 0.62, 0.05, 0, 0, 0.6)),
-      inHand(0x8a6a3a, () => torus(0.08, 0.025, 0, 0.98, 0, 0, 12)),
+      // The disc faces out of his fist (its axis along the grip), so it shows its face.
+      inHand(0xd9a441, () => cyl(0.3, 0.3, 0.05, 0, 0.62, 0, 18)),
+      inHand(0x8a6a3a, () => torus(0.3, 0.035, 0, 0.62, 0, Math.PI / 2, 20)),
+      inHand(0x8a6a3a, () => box(0.5, 0.04, 0.04, 0, 0.66, 0, 0, 0.6, 0)),
+      inHand(0x8a6a3a, () => torus(0.08, 0.025, 0, 0.62, 0.38, 0, 12)),
     ],
-    idle: "Idle",
+    idle: "1H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "Spellcast_Raise",
     strike: 0.5,
@@ -563,7 +563,7 @@ export const GOLDEN: Record<string, Variant> = {
   toymaker: {
     // The ENGINEER (المهندسة): a full head cover in olive (no hair shows)
     // with her side's band round it, a sea-green robe under a leather apron,
-    // a brass wind-up key at her hip and a brass mallet.
+    // a brass wind-up key at her hip (a stem and a flat grip) and a brass mallet.
     file: "rogue",
     scale: 0.98,
     props: ["Rogue_Cape"],
@@ -572,11 +572,12 @@ export const GOLDEN: Record<string, Variant> = {
     extras: [
       ...headCover(OLIVE, "band", GOLD),
       x("chest", 0x6a4a32, () => drape({ top: 1.1, bottom: 0.45, rx: [0.32, 0.42], rz: [0.33, 0.43], arc: [-0.66, 0.66], thick: 0.05, belly: 0.03 })),
-      x("hips", 0xd9a441, () => torus(0.09, 0.025, 0.44, 0.92, 0.18, 0, 12)),
+      x("hips", 0xd9a441, () => cyl(0.03, 0.03, 0.16, 0.44, 0.84, 0.18, 6)),
+      x("hips", 0xd9a441, () => ball(0.1, 0.44, 0.98, 0.18, 1.3, 0.8, 0.35, 8)),
       inHand(0x7a5536, () => cyl(0.04, 0.045, 0.8, 0, 0.38, 0, 8)),
       inHand(0xd9a441, () => cyl(0.15, 0.15, 0.38, 0, 0.84, 0, 12, 0, Math.PI / 2)),
     ],
-    idle: "Idle",
+    idle: "2H_Melee_Idle",
     walk: "Walking_A",
     attack: "1H_Melee_Attack_Chop",
     strike: 0.42,
@@ -601,7 +602,7 @@ export const GOLDEN: Record<string, Variant> = {
       inHand(0x86694f, () => ball(0.12, 0, 0.66, 0.02, 1, 1, 1, 8), true),
       inHand(GOLD, () => cone(0.035, 0.1, 0, 0.66, 0.15, 0, Math.PI / 2, 6), true),
     ],
-    idle: "Idle",
+    idle: "2H_Ranged_Aiming",
     walk: "Walking_A",
     attack: "Throw",
     strike: 0.45,
