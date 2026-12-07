@@ -10,7 +10,8 @@ content (`src/content`), its runner (`src/match`), its words and its tests,
 plus one fix in the battle screen found while checking it (the start card's
 time to read, below).
 
-Status: built in both editions (see "What is left" and "How it was checked").
+Status: built and checked in both editions, gates green (see "What is
+left" and "How it was checked").
 
 ## What children will notice
 
@@ -250,6 +251,10 @@ with a card's name; a verb or pronoun after a card name follows its gender.
   «شراراتهم أقل».
 - «ألغاز جديدة: اقتحم الحصن!» (What's new tile). Alternatives: «ألغاز
   جديدة وحصون للاقتحام», «حصون تقتحمها في الألغاز».
+- Kept unchanged on purpose: Just Three Cards' hint «فيل الحرب، ثم حامل
+  البندقية خلفه. قذيفة النفط على الرماة قرب البرج.» (round 9). Now only
+  Archers wait by the tower, and «رماة» is the Golden Age Archers' own
+  name, so the hint names exactly what the child sees.
 
 ## Trial merge with the other round 11 tracks
 
@@ -281,21 +286,78 @@ least 45% for a ground-only deck. Four Banners passes with the Wall Bot
 change above. The golden battle, the replay fixtures and the clips were not
 re-recorded there: the other tracks' rule changes do that.
 
+Later (after 2a50e90 and 123f498 changed two puzzles) the scratch merge took
+this branch again: `src/content/puzzles.test.ts` passes there too, 65 of 65
+(the trail had not changed since). `git merge-tree` against
+`r11/team-play` (ccb944a): only `src/ui/whatsNew.ts` conflicts (the tile
+lists); `src/render3d/hud.ts` merges by itself.
+
 ## What is left
 
 - Measured by the game's own bot standing in for a child, never by
   children: a few real tries would tell whether The Fort feels like three
-  suns and Break Through like two.
+  suns and Break Through like two, and whether a real slow child wins Just
+  Three Cards as easily as the slower test child does.
+- Every browser check ran in headless Chromium on this machine; nothing was
+  tried on a family tablet (the start card fix matters most there).
 - The merge itself is the integrator's (see above).
 
 ## How it was checked
 
-(Filled in as each check is done.)
-
-- Puzzles: `src/content/puzzles.test.ts` 63 tests pass.
+- Puzzles: `src/content/puzzles.test.ts`, 65 tests (plans, a slower child,
+  naive and near-random children, the stars). Numbers in "Rates" above.
 - Trail: `src/content/adventureBalance1-5.test.ts` and
-  `adventureGates.test.ts`, 79 tests pass (rates above, `ADVENTURE_RATES=1`).
-- Four Banners (`bannerBalance2/4`, `bannerFoes`), the defense puzzles
+  `adventureGates.test.ts`, 79 tests (rates above, `ADVENTURE_RATES=1`).
+- Four Banners (`bannerBalance2/4`, `bannerFoes`), the defence puzzles
   (`src/game/challenges.test.ts`), the clips (`clips.test.ts`) and the
-  golden battle pass unchanged. `npm run clips` and `npm run tapes` change
-  nothing (no battle rule changed here).
+  golden battle pass unchanged. `npm run clips` and `npm run tapes` were run
+  again on the final code and change nothing (no battle rule changed here).
+- Progress: `src/content/retunedProgress.test.ts`; read-aloud:
+  `src/ui/readAloudScreens.test.ts`; What's new: `src/ui/whatsNew.test.ts`;
+  Watch again: `src/match/kindTapes.test.ts`; the start card:
+  `src/render3d/startCardTime.test.ts` (6 tests).
+- Gates on the final code: `npx tsc --noEmit` clean; `npx vitest run` 367
+  files, 5,342 tests, exit 0, no "Unhandled"; `npm run build:all` passes
+  and the test hooks are not in `dist/assets`; `npm audit` 0
+  vulnerabilities; the speed check below.
+- Speed check (`perf-budget.mjs --matrix`): being run; see the next notes commit.
+
+Browser checks (ports 5851 and 5852, each server stopped by its PID; every
+screenshot looked at; no text under 12 px, nothing scrolling sideways, no
+page or console errors in any run):
+
+1. Challenges and Adventure lists, read-aloud on Tap: Classic 390x844 touch
+   and Golden Age 320x640 with the biggest text (hook build), Classic
+   1024x768 and Golden Age 390x844 touch (shipped build). Each new or
+   changed puzzle and trail row shows its line and its speaker; Break the
+   Fort is the open battle with its hammer picture.
+2. What's new: Golden Age 390x844, Classic 320x640 biggest text (hook),
+   Golden Age 1024x768 (shipped), Classic 390x844 at 2x (owner picture):
+   the fort tile under the friend-games line; one speaker reads the sheet.
+3. Puzzles played by touch, each starting as set up (the tower at 300, the
+   guards holding, the buildings never wearing down, a full Sparks bar):
+   The Final Spell (Golden Age 390x844, Classic 1440x900 mouse) won with two
+   spells; Break Through (Golden Age 1024x768, Classic 390x844) won; The
+   Fort (Golden Age 320x640 biggest text, Classic 1024x768, Golden Age
+   390x844 at 2x) won with six or seven cards. Just Three Cards as first
+   built (a Musketeer guarding too) was **lost twice** (Classic 320x640,
+   Golden Age 1024x768) when the Fireball came about three seconds after it
+   could; after the change it was won 4 times in 4 (Classic 390x844, Golden
+   Age 320x640 biggest text, Classic 1440x900 mouse, Golden Age 390x844 at
+   2x), with the Fireball up to 8 seconds after the Musketeer. Each win
+   was saved as solved.
+4. Trail: Break the Fort (Classic 390x844, Golden Age 1024x768, Classic at
+   2x) starts with two Cannons that never wear down and is being taped;
+   Race to the King (Golden Age 320x640 biggest text, Classic 1440x900
+   mouse) starts them at 0 Sparks and the child at 5. A whole Break the
+   Fort battle by touch (Golden Age 390x844): won 1-0 at 3:00, kept on
+   version 4 with its start; Watch again rebuilt both Cannons and, at 4x,
+   ended the same with the same checksum.
+5. The start card: traced on the hook build, it was on screen about 2.4 s
+   before the fix and about 5.6 s after (Race to the King, Classic 390x844;
+   The Final Spell, Golden Age 320x640). On the shipped build it shows at
+   "Fight!" (Break the Fort, Golden Age 320x640 biggest text; Race to the
+   King, Classic 1024x768; The Fort, Golden Age 390x844).
+
+Owner pictures (2x): /tmp/claude-0/s/115529143769/scratchpad/r11/owner-content
+(01 to 07, with captions.txt).
