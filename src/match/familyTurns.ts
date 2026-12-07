@@ -10,7 +10,9 @@
  * abilities. Only the opponent's level is each player's own choice, from
  * the gentle levels (Warm-up to Fair): it is the normal computer opponent
  * at that level, and it plays (match/soloRules.ts botPlays; the test runs
- * every level and counts its cards).
+ * every level and counts its cards). A member may also be given a head
+ * start (S44, match/twists.ts), chosen on the setup screen and shown on
+ * the hand-off card and in the battle: never hidden help.
  *
  * Nothing here is saved and nothing changes anyone's game: no trophies,
  * gold, gifts, quests, Crown Pass, achievements, replays or the automatic
@@ -27,6 +29,7 @@ import { GAME_MODES, type GameMode } from "./modes";
 import { botPlays } from "./soloRules";
 import type { TapeSetup } from "./tape";
 import { tierProfile, type Tier } from "./difficulty";
+import { familyStart, type HeadStart } from "./twists";
 
 /** The levels a family member can pick: the gentle ones, by how they feel (difficulty.ts DIFF_NAMES). */
 export const FAMILY_LEVELS: readonly Tier[] = ["practice", "rookie", "easy", "normal"];
@@ -41,6 +44,12 @@ export interface FamilyMember {
   /** A tablet player (on "Who is playing?"), or a guest without one. */
   guest: boolean;
   tier: Tier;
+  /**
+   * A head start chosen for this member's turn (S44): more Sparks at the
+   * start and a faster bar, shown on the hand-off card and in the battle.
+   * Never given by the game on its own. Absent or 0: none.
+   */
+  headStart?: HeadStart;
 }
 
 /** What one turn left behind for the end screen. */
@@ -114,6 +123,8 @@ export function turnPlan(r: FamilyRound, i: number = r.turn): TurnPlan {
       elixirRate: 1,
       towers: [...r.towers],
       abilities: [...r.abilities],
+      // This member's head start, if one was chosen for them (S44).
+      ...(member.headStart ? { start: familyStart(member.headStart) } : {}),
     },
     seed: r.seed,
     tier: member.tier,

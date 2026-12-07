@@ -114,6 +114,10 @@ function mode(v: unknown): MatchMode {
   if (!ONLINE_ELIXIR_RATES.includes(elixirRate)) fail();
   const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
   if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  // The head start the room's maker gave the friend (S44): only the sizes
+  // this game knows, else none. Both pages clean the same start the same
+  // way, so both build the same battle.
+  if (v.guestHeadStart === 1 || v.guestHeadStart === 2) out.guestHeadStart = v.guestHeadStart;
   // Any client seed is dropped: the relay picks the match seed.
   return out;
 }

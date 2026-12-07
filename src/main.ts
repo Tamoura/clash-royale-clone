@@ -1447,6 +1447,7 @@ function startFamilyTurn(plan: TurnPlan, foeName: string): void {
   closeDeckPicker();
   startCountdown();
   announceMatchStart();
+  showTwistStart(); // a head start chosen for this member (S44), in words
 }
 
 /** Instant sandbox restart — no countdown between experiments. */
@@ -1676,8 +1677,10 @@ on("matchStart", (m) => {
   battleHelper = null;
   slowerPace = false;
   helperHud.setBattle(null);
-  // A friend game's head start (S44) shows on both screens.
+  // A friend game's head start (S44) shows on both screens: the marks, and
+  // the start card in words.
   twistHud.setBattle({ side: m.mySide, watching: false });
+  showTwistStart();
 });
 
 /**

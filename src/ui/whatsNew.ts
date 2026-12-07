@@ -320,7 +320,7 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
       // The twists-and-head-start track (S44): four small tiles, so the
       // sheet still fits one phone screen.
-      { pic: "shieldlane", title: ["A lane shield in Friendly battles", "درع المسار في المعارك الودودة"] },
+      { pic: "shieldlane", title: ["A lane shield against gentle bots", "درع المسار أمام الروبوت اللطيف"] },
       { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
       { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"] },
       { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائريه أولًا"] },

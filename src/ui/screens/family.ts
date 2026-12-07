@@ -50,6 +50,7 @@ import { tutorialPiece } from "../../app/pieces";
 import { openPiece } from "../pieceWait";
 import { mountSubscreen } from "./frame";
 import { markTileSeen } from "../../meta/tilesSeen";
+import { TWIST_WORDS } from "../twistWords";
 import "../styles/family.css";
 
 // ---- Words -----------------------------------------------------------------------
@@ -278,6 +279,23 @@ function memberRow(m: FamilyMember, inRound: boolean, toggle: (on: boolean) => v
     });
     level.classList.add("fam-level");
     row.appendChild(level);
+    // A head start for this member's turn (S44): chosen here, never given
+    // by the game on its own, and shown on the hand-off card and in battle.
+    const head = el("button", "fam-head");
+    head.type = "button";
+    head.innerHTML = icon("rabbit");
+    head.appendChild(el("span", "", tr(...TWIST_WORDS.familyToggle)));
+    head.setAttribute("aria-label", `${tr(...TWIST_WORDS.familyToggleSaid)}: ${tr(...badgeName(m.crest))}`);
+    const paint = (): void => {
+      head.setAttribute("aria-pressed", m.headStart ? "true" : "false");
+      head.classList.toggle("is-on", !!m.headStart);
+    };
+    paint();
+    head.addEventListener("click", () => {
+      m.headStart = m.headStart ? 0 : 1;
+      paint();
+    });
+    row.appendChild(head);
   }
   return row;
 }
@@ -344,6 +362,13 @@ function openHandOff(ctx: AppCtx): void {
       card.appendChild(el("p", "fam-turn__pass", tr("Pass the tablet, then tap Play.", "مرّروا الجهاز، ثم اضغطوا «العب».")));
       const lvl = el("p", "fam-turn__level", tr(`Opponent: ${levelName(m.tier)[0]}`, `الخصم: ${levelName(m.tier)[1]}`));
       card.appendChild(lvl);
+      if (m.headStart) {
+        // The head start chosen for this turn, said before the battle (S44).
+        const head = el("p", "fam-turn__head");
+        head.innerHTML = icon("rabbit");
+        head.appendChild(el("span", "", tr(...TWIST_WORDS.familyHandOff)));
+        card.appendChild(head);
+      }
       body.appendChild(card);
       body.appendChild(crownsLine(familyTotal(r), "fam-sofar"));
       const skip = button({
