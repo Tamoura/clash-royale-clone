@@ -27,7 +27,9 @@ import { useAbility } from "../game/abilities";
 import type { Side } from "../game/arena";
 import { createBattle, deployCard, effectiveCard, type BattleState } from "../game/battle";
 import { crazyCards, setCardOverrides, type CardId } from "../game/cards";
+import { applySetup } from "../game/setup";
 import { tick } from "../game/sim";
+import { friendStart } from "../match/twists";
 import { stateChecksum } from "./checksum";
 import { Lockstep, type DeployCommand, type InputFrame } from "./lockstep";
 import { sideForRole, type ErrorReason, type Loadout, type MatchMode, type Role, type Visitor } from "./protocol";
@@ -166,7 +168,8 @@ export function mulberry32(seed: number): () => number {
 /**
  * Build the canonical battle both peers simulate: host = player, guest =
  * enemy, no card levels, each side's tower troop and ability from its
- * loadout, and Crazy's scramble rolled from the relay's seed.
+ * loadout, Crazy's scramble rolled from the relay's seed, and the head
+ * start the host gave the guest, if any (S44).
  */
 export function buildOnlineBattle(start: StartPayload): BattleState {
   const mode = start.mode;
@@ -174,7 +177,7 @@ export function buildOnlineBattle(start: StartPayload): BattleState {
   const enemyDeck = mode.mirror ? start.hostDeck : start.guestDeck;
   const host = start.hostLoadout;
   const guest = start.guestLoadout;
-  return createBattle(
+  const battle = createBattle(
     start.hostDeck,
     enemyDeck,
     {},
@@ -182,6 +185,9 @@ export function buildOnlineBattle(start: StartPayload): BattleState {
     { player: host?.tower, enemy: guest?.tower },
     { player: host?.ability ?? null, enemy: guest?.ability ?? null },
   );
+  // A head start the host gave the guest (S44, match/twists.ts): shown on both screens.
+  applySetup(battle, friendStart(mode.guestHeadStart ?? 0));
+  return battle;
 }
 
 const defaultConnect = (url: string): NetSocket => new WebSocket(url) as unknown as NetSocket;

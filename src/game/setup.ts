@@ -26,6 +26,13 @@
  *   and walks back to the post when none are left (src/game/sim.ts). A
  *   spawner guard's summons march as usual.
  *
+ * For the whole battle (`rules`, round 11's party twists):
+ *
+ * - `finalMinuteRate`: how fast Sparks come in the last regular minute (3
+ *   in the Big Finish party twist; 2 otherwise, the usual double).
+ * - `laneShields`: each side has one lane shield (src/game/shield.ts), the
+ *   twist of Rookie battles.
+ *
  * Where it is used: {@link applySetup} right after createBattle (before the
  * first step); a challenge's `setup` (src/game/challenges.ts) is applied by
  * prepareTutorialBattle (src/game/tutorial.ts), as its weakened King is; a
@@ -50,6 +57,7 @@ import {
 } from "./battle";
 import { CARDS, type CardId } from "./cards";
 import { ELIXIR_MAX } from "./elixir";
+import { freshShields } from "./shield";
 
 /** A card's unit(s) placed at a spot when the battle starts. */
 export interface SetupPiece {
@@ -77,10 +85,19 @@ export interface SideSetup {
   guards?: readonly SetupPiece[];
 }
 
-/** Each side's setup ("player" is the bottom side, the child's). */
+/** Rules for the whole battle (round 11's party twists). */
+export interface BattleRules {
+  /** Sparks pace in the last regular minute: 3 in the Big Finish twist (2 otherwise). */
+  finalMinuteRate?: 2 | 3;
+  /** Each side has one lane shield (src/game/shield.ts). */
+  laneShields?: boolean;
+}
+
+/** Each side's setup ("player" is the bottom side, the child's), and the battle's own rules. */
 export interface BattleSetup {
   player?: SideSetup;
   enemy?: SideSetup;
+  rules?: BattleRules;
 }
 
 /** The fastest a side's own Sparks pace may be, times the battle's. */
@@ -91,6 +108,8 @@ const SIDES: readonly Side[] = ["player", "enemy"];
 /** Is there anything in this setup at all? */
 export function isEmptySetup(setup: BattleSetup | null | undefined): boolean {
   if (!setup) return true;
+  const r = setup.rules;
+  if (r && (r.finalMinuteRate !== undefined || r.laneShields !== undefined)) return false;
   return SIDES.every((side) => {
     const s = setup[side];
     if (!s) return true;
@@ -133,6 +152,11 @@ function towerAt(state: BattleState, side: Side, which: "left" | "right" | "king
  */
 export function setupProblems(setup: BattleSetup, state?: BattleState): string[] {
   const out: string[] = [];
+  const r = setup.rules;
+  if (r?.finalMinuteRate !== undefined && r.finalMinuteRate !== 2 && r.finalMinuteRate !== 3) {
+    out.push(`rules: finalMinuteRate ${r.finalMinuteRate} is not 2 or 3`);
+  }
+  if (r?.laneShields !== undefined && typeof r.laneShields !== "boolean") out.push(`rules: laneShields ${String(r.laneShields)} is not true or false`);
   for (const side of SIDES) {
     const s = setup[side];
     if (!s) continue;
@@ -189,6 +213,9 @@ export function holdSpot(units: readonly Entity[]): void {
  */
 export function applySetup(state: BattleState, setup: BattleSetup | null | undefined): void {
   if (!setup || isEmptySetup(setup)) return;
+  const r = setup.rules;
+  if (r?.finalMinuteRate === 3) state.finalMinuteRate = 3;
+  if (r?.laneShields === true) state.shields = freshShields();
   for (const side of SIDES) {
     const s = setup[side];
     if (!s) continue;

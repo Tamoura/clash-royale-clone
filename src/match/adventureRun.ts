@@ -157,7 +157,8 @@ export function trailSetup(b: TrailBattle, variant: TrailVariant, me: TrailPlaye
     battle: b,
     variant,
     level,
-    profile: levelProfile(level ?? 0),
+    // A themed computer leads its pushes with its theme cards (S44).
+    profile: foe.leadWith?.length ? { ...levelProfile(level ?? 0), leadWith: [...foe.leadWith] } : levelProfile(level ?? 0),
     myDeck: b.mirror ? [...foe.deck] : [...me.deck],
     foeDeck: [...foe.deck],
     elixirRate: b.elixirRate ?? 1,

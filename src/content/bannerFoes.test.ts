@@ -23,12 +23,13 @@ import { createBot, tickBot } from "../game/bot";
 import type { CardId } from "../game/cards";
 import { createPilot, tickPilot } from "../game/pilot";
 import { BATTLE_DURATION, OVERTIME_DURATION, tick } from "../game/sim";
-import { SOLVER_PROFILE, TIERS, tierProfile } from "../match/difficulty";
+import { SOLVER_PROFILE, TIERS } from "../match/difficulty";
 import { ARENAS } from "../meta/arenas";
 import { autoFillDecks, bannerPool, type RunSize } from "../meta/fourBanners";
 import {
   FOUR_BANNER_FOES,
   TWO_BANNER_FOES,
+  foeProfile,
   foesFor,
   orderForFoes,
   suitScore,
@@ -45,7 +46,7 @@ const arenaOf = (id: CardId): number => ARENAS.findIndex((a) => a.unlocks.includ
 /** One battle with no card levels, as every special battle is played. */
 function play(mine: readonly CardId[], f: BannerFoe, who: "beginner" | "capable", seed: number): boolean {
   const b = createBattle([...mine], [...f.deck], {}, 1);
-  const bot = createBot(100 + seed, tierProfile(f.tier));
+  const bot = createBot(100 + seed, foeProfile(f));
   const pilot = who === "beginner" ? createPilot(7000 + seed) : null;
   const me = who === "capable" ? createBot(500 + seed, { ...SOLVER_PROFILE, side: "player" }) : null;
   while (!b.result && b.time < BATTLE_DURATION + OVERTIME_DURATION + 1) {

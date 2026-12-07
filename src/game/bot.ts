@@ -23,6 +23,7 @@ import {
 } from "./battle";
 import { getCard, type CardId } from "./cards";
 import { useAbility } from "./abilities";
+import { canRaiseShield, laneAt, laneSpan, raiseShield, wallY, type Lane } from "./shield";
 
 /** Seconds between bot decisions. */
 export const THINK_INTERVAL = 1.0;
@@ -649,11 +650,47 @@ function tryMirror(c: Ctx): boolean {
   return place(c, "mirror", nearestBridgeX(lead.x), fy(c, RIVER_Y - 4));
 }
 
+/** Sparks' worth of the other side's troops coming at one lane before the bot raises its shield. */
+export const SHIELD_THREAT = 5;
+/** ...and only once that lane's side tower is under this share of its health (or gone). */
+export const SHIELD_TOWER_SHARE = 0.6;
+/** How far past the river (on the other side's half) a troop counts as coming at the lane. */
+const SHIELD_LOOK = 5;
+
+/**
+ * The lane shield (src/game/shield.ts, Rookie battles only): the computer
+ * raises its one shield in a lane where a big push (SHIELD_THREAT Sparks'
+ * worth, each card counted once) is crossing toward a tower that is already
+ * hurt (under SHIELD_TOWER_SHARE) or fallen. Gentle on purpose: it keeps
+ * its shield for a real need, and the battle's banner says when it is up.
+ */
+function tryShield(c: Ctx): boolean {
+  if (!canRaiseShield(c.s, c.side)) return false;
+  const line = fy(c, wallY(c.side)); // the wall in the bot's own frame
+  for (const lane of ["left", "right"] as Lane[]) {
+    const { x0, x1 } = laneSpan(lane);
+    const coming = oppTroops(c).filter((e) => {
+      const y = fy(c, e.y);
+      return e.x >= x0 && e.x <= x1 && y > line && y <= RIVER_Y + SHIELD_LOOK;
+    });
+    if (coming.length === 0) continue;
+    const cards = new Set(coming.map((e) => e.sourceCardId ?? e.cardId).filter((id): id is CardId => id !== null));
+    let worth = 0;
+    for (const id of cards) worth += getCard(id).cost;
+    if (worth < SHIELD_THREAT) continue;
+    const tower = c.s.entities.find((e) => e.side === c.side && e.kind === "princess-tower" && laneAt(e.x) === lane);
+    if (tower && tower.hp >= tower.maxHp * SHIELD_TOWER_SHARE) continue;
+    if (raiseShield(c.s, c.side, lane)) return true;
+  }
+  return false;
+}
+
 /** Make at most one play right now. */
 export function botThink(state: BattleState, bot: BotState): void {
   if (state.result) return;
   const c = makeCtx(state, bot);
   if (bot.allowFinisher && tryFinisher(c)) return;
+  if (state.shields && tryShield(c)) return;
   if (tryAbility(c)) return;
   if (tryFreeze(c)) return;
   if (trySpellCluster(c)) return;

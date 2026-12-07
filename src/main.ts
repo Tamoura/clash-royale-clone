@@ -176,10 +176,13 @@ import {
   loadAutoState,
   loadDifficulty,
   resolveTier,
+  themedProfile,
   tierProfile,
   type Tier,
 } from "./match/difficulty";
 import { GAME_MODES, loadMode, type GameMode } from "./match/modes";
+import { ladderStart } from "./match/twists";
+import { applySetup } from "./game/setup";
 import type { PartyPlay } from "./match/party";
 import { ARCHETYPE_NAMES, archetypeName, dailyBotName, draftBotName, replayOpponentName, type ArchetypeId } from "./match/botNames";
 import {
@@ -285,6 +288,9 @@ import { BattleHelper, FREE_HAND, type HelperTouch } from "./match/helper";
 import { SLOWER_PACE, clockRate, helperFits, slowerFits } from "./match/assist";
 import { helperOn, slowerOn } from "./meta/helperSettings";
 import { HelperHud } from "./ui/helperHud";
+import { TwistHud, twistStart } from "./ui/twistHud";
+import { TWIST_WORDS } from "./ui/twistWords";
+import { raiseShield } from "./game/shield";
 import { installHelperCorner } from "./ui/helperWire";
 
 // ---- Feature registration: side-effect modules that subscribe to src/app/hooks.
@@ -826,7 +832,10 @@ function selectCard(id: CardId | null): void {
     id = null;
   }
   selectedCard = id;
-  if (id !== null) emit("input", { kind: "select", cardId: id });
+  if (id !== null) {
+    emit("input", { kind: "select", cardId: id });
+    twistHud.disarm(); // a card picked up puts the lane shield's targets away (S44)
+  }
   hud.setSelected(id);
   // Troops and buildings show where they may go (the Mirror as what it copies);
   // the placement map picks the lane map or the Digger's dig map from the card.
@@ -989,6 +998,9 @@ function startLadder(): void {
   const foeLoadout = botLoadout();
   const towers = { player: meta.towerTroop, enemy: foeLoadout.towerTroop };
   const abilities = { player: meta.abilityChoice, enemy: foeLoadout.ability };
+  // Round 11's twists (S44, match/twists.ts): the Big Finish's last minute,
+  // and a lane shield for each side in a Rookie battle.
+  const start = ladderStart(gameMode, tier);
   tapeSetup = {
     decks: [[...myDeck], [...foeDeck]],
     levels: [{ ...meta.cardLevels }, { ...foeLevels }],
@@ -997,6 +1009,7 @@ function startLadder(): void {
     abilities: [abilities.player, abilities.enemy],
     crazySeed,
     champion: championIn(myDeck, foeDeck),
+    ...(start ? { start } : {}),
   };
   tapeHead = { kind: "ladder", mode: gameMode.id, party: party ? (party.deck ? "mixed" : party.mode.id) : undefined, foe: archetype };
   battle = createBattle(
@@ -1007,6 +1020,7 @@ function startLadder(): void {
     towers,
     abilities,
   );
+  applySetup(battle, start);
   // Personality tweaks (match/difficulty.ts archetypeTweak): beatdown banks
   // bigger pushes, cycle plays faster, siege turtles behind buildings and
   // only commits when fully loaded. Practice to normal are calibrated as a
@@ -1059,6 +1073,7 @@ function startLadder(): void {
   }
   startCountdown(!isSandbox());
   announceMatchStart();
+  showTwistStart(); // the Big Finish and a Rookie battle's lane shields, in words
 }
 
 /** Rewatch the saved recording: same decks, same bot seed, same deploys. */
@@ -1432,6 +1447,7 @@ function startFamilyTurn(plan: TurnPlan, foeName: string): void {
   closeDeckPicker();
   startCountdown();
   announceMatchStart();
+  showTwistStart(); // a head start chosen for this member (S44), in words
 }
 
 /** Instant sandbox restart — no countdown between experiments. */
@@ -1605,6 +1621,51 @@ installFoeHelp({
 // and Battle setup (ui/helperSetup.ts).
 const helperHud = new HelperHud(hudRoot);
 
+// ---- Round 11's twists and the head start (S44) on screen -------------------
+// The lane shield's button, its lane targets and the computer's shield mark;
+// the head start's marks (ui/twistHud.ts). The raise itself is the child's
+// tap, like a card: the sim (game/shield.ts), the battle's tape, a banner.
+const twistHud = new TwistHud({
+  tray: hudRoot,
+  topbar,
+  toPage: (x, y) => (screenNow === "battle" ? scene.arenaToClient(x, y, 0) : null),
+  onArm: () => selectCard(null),
+  onRaise: (lane) => {
+    if (replaying || battle.result || getPhase() !== "playing" || onlineSession()) return false;
+    if (!raiseShield(battle, "player", lane)) return false;
+    taping?.shield(soloTick, "player", lane);
+    emit("input", { kind: "ability" });
+    return true;
+  },
+  onShieldUp: (whose) => {
+    const w = whose === "mine" ? TWIST_WORDS.mineUp : TWIST_WORDS.theirsUp;
+    showBanner(tr(w[0], w[1]));
+  },
+});
+
+/** The twists' start card (S44): the battle's rules in words, with its read-aloud speaker. */
+function showTwistStart(): void {
+  const card = twistStart(battle, localSide());
+  if (card) hud.showStartCard(icon(card.icon), card);
+}
+
+/**
+ * A friend game's start card once its countdown is over (it waits for the
+ * friend, so it runs longer than the card stays up), and only while that
+ * same battle is on.
+ */
+function showTwistStartAfterCountdown(b: BattleState): void {
+  const go = (): void => {
+    if (battle !== b || b.result) return;
+    if (getPhase() === "countdown") {
+      window.setTimeout(go, 200);
+      return;
+    }
+    showTwistStart();
+  };
+  go();
+}
+
 /**
  * At each solo battle's start (announceMatchStart): is the Helper on for
  * this battle, and does it run at Slower pace? Only for a player a
@@ -1625,6 +1686,7 @@ function armAssist(): void {
   slowerPace = slowerFits(b) && slowerOn();
   battleHelper = helping ? new BattleHelper(localSide()) : null;
   helperHud.setBattle({ helper: helping, slower: slowerPace });
+  twistHud.setBattle({ side: localSide(), watching: replaying });
 }
 // A friend game is never helped and never slower (its start is online.ts's, not announceMatchStart).
 on("matchStart", (m) => {
@@ -1632,6 +1694,10 @@ on("matchStart", (m) => {
   battleHelper = null;
   slowerPace = false;
   helperHud.setBattle(null);
+  // A friend game's head start (S44) shows on both screens: the marks, and
+  // the start card in words.
+  twistHud.setBattle({ side: m.mySide, watching: false });
+  showTwistStartAfterCountdown(m.battle);
 });
 
 /**
@@ -1777,6 +1843,9 @@ const ctx: AppCtx = {
         title: bannersTapeTitle(),
         foe: [b.foe.name[0], b.foe.name[1]],
       });
+      // Its computer leads with its theme cards (S44), at the run's level for
+      // it (content/bannerFoes.ts foeProfile, the same call).
+      bot = createBot(Date.now() & 0xffff, themedProfile(b.foe.tier, b.foe.leadWith));
     }),
   watchTape: (id, speed = 1) =>
     afterCastGate(() => {
@@ -2720,6 +2789,7 @@ function frameBody(now: number): void {
   // The Helper's next card, with its hand over it, about a second ahead (S55).
   const helperNext = battleHelper && !online && !battle.result && getPhase() === "playing" ? battleHelper.preview : null;
   helperHud.frame(helperNext, helperNext ? battleHelper!.previewProgress(soloTick) : 0);
+  twistHud.frame(battle, screenNow === "battle" && getPhase() === "playing");
   emit("frame", { dt, presentDt, alpha, phase: getPhase(), battle });
 }
 

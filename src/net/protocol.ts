@@ -43,6 +43,13 @@ export interface MatchMode {
   mirror: boolean;
   /** Crazy mode: cards are scrambled from `seed`, identically on both peers. */
   crazy?: boolean;
+  /**
+   * A head start the room's maker gives the friend who joins (S44, version
+   * 4 games): 1 a head start, 2 a big one; absent for none. It is shown on
+   * both screens. The relay keeps it only for a version that knows it
+   * (src/net/gameVersions.ts headStarts) and never in a quick match.
+   */
+  guestHeadStart?: 1 | 2;
   /** Match seed. The relay always fills it (any client value is replaced). */
   seed?: number;
 }

@@ -20,7 +20,8 @@
  * same order, so tests prove a recording plays back to the same end.
  *
  * A tape only calls createBattle (and its start setup), deployCard,
- * useAbility, tick and the challenge waves, as a live battle does.
+ * useAbility, raiseShield, tick and the challenge waves, as a live battle
+ * does.
  */
 import type { Side } from "../game/arena";
 import { createBattle, deployCard, sideState, type BattleState, type CardLevels } from "../game/battle";
@@ -30,6 +31,7 @@ import { crazyCards, setCardOverrides, type CardId } from "../game/cards";
 import { applyChampion, loadChampion, type ChampionDef } from "../game/customcard";
 import { applyWaves, challengeStatus, type Challenge } from "../game/challenges";
 import { applySetup, type BattleSetup } from "../game/setup";
+import { raiseShield } from "../game/shield";
 import { tick } from "../game/sim";
 import type { TowerTroopId } from "../game/towers";
 import { SIM_VERSION } from "../game/version";
@@ -82,8 +84,15 @@ export interface TapeSetup {
   start?: BattleSetup;
 }
 
-/** One move: [half step, side (0 bottom, 1 top), card id or "!" for the King's ability, x, y]. */
+/**
+ * One move: [half step, side (0 bottom, 1 top), card id, x, y]. In place
+ * of a card id: "!" is the King's ability (x and y 0), "#" the side's lane
+ * shield (S44: x 0 the left lane, 1 the right; y 0).
+ */
 export type TapeMove = [number, 0 | 1, string, number, number];
+
+/** A tape move's mark for raising the lane shield (src/game/shield.ts). */
+export const SHIELD_MOVE = "#";
 
 export interface TapeEnd {
   winner: Side | "draw" | null;
@@ -223,13 +232,18 @@ export class TapeRecorder {
     this.moves.push([step * 2 + (after ? 1 : 0), sideIndex(side), "!", 0, 0]);
   }
 
+  /** A lane shield raised before step `step` (S44). */
+  shield(step: number, side: Side, lane: "left" | "right", after = false): void {
+    this.moves.push([step * 2 + (after ? 1 : 0), sideIndex(side), SHIELD_MOVE, lane === "left" ? 0 : 1, 0]);
+  }
+
   /**
    * Run the computer opponent's step (`run`, which calls tickBot) and note
    * the play it made, if any. The bot makes at most one play per step
    * (botThink): a card (its hand changed: the card played is the one that
    * went to the back of the queue, the first deploy or spell event it
-   * pushed holds the exact spot it asked for), or its King's ability (an
-   * ability event).
+   * pushed holds the exact spot it asked for), its King's ability (an
+   * ability event), or its lane shield (a shield event).
    */
   botStep(battle: BattleState, side: Side, step: number, run: () => void): void {
     const before = sideState(battle, side).hand;
@@ -246,6 +260,8 @@ export class TapeRecorder {
       return;
     }
     if (fresh.some((e) => e.type === "ability" && e.side === side)) this.ability(step, side, true);
+    const raised = fresh.find((e) => e.type === "shield" && e.side === side) as { lane: "left" | "right" } | undefined;
+    if (raised) this.shield(step, side, raised.lane, true);
   }
 
   /** The finished tape (both sides' moves and how it ended). */
@@ -292,9 +308,16 @@ export class TapePlayer {
     while (this.next < moves.length && moves[this.next][0] === half) {
       const [, s, card, x, y] = moves[this.next++];
       const side = SIDES[s];
-      const ok = card === "!" ? useAbility(battle, side) : deployCard(battle, side, card as CardId, x, y);
+      const lane = x === 0 ? "left" : "right";
+      const ok =
+        card === "!"
+          ? useAbility(battle, side)
+          : card === SHIELD_MOVE
+            ? raiseShield(battle, side, lane)
+            : deployCard(battle, side, card as CardId, x, y);
       if (!ok) this.refused++;
       else if (card === "!") this.rec?.ability(step, side, after);
+      else if (card === SHIELD_MOVE) this.rec?.shield(step, side, lane, after);
       else this.rec?.deploy(step, side, card as CardId, x, y, after);
     }
   }

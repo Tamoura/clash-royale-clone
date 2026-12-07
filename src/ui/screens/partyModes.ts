@@ -1,7 +1,7 @@
 /**
  * Party modes (S40): one always-open sheet, from its tile on the Events
- * tab, that lists every fun mode at once (Triple, Mega, Mirror, Crazy,
- * Draft) and the Mixed-up deck. There is no "this month", no rotation, no
+ * tab, that lists every fun mode at once (Triple, Big Finish, Mega,
+ * Mirror, Crazy, Draft) and the Mixed-up deck. There is no "this month", no rotation, no
  * reward track and no clock: a party battle pays what that battle pays
  * from Battle setup (match/party.ts), and Battle setup keeps its modes.
  *
@@ -32,6 +32,11 @@ export const PARTY_TEXT: Readonly<Record<PartyId, { icon: IconName; name: [strin
     icon: "elixir",
     name: [FEATURE_LABEL.triple[0], FEATURE_LABEL.triple[1]],
     line: ["Sparks fill three times as fast.", "الشرارات تمتلئ أسرع بثلاث مرات."],
+  },
+  finale: {
+    icon: "hourglass",
+    name: ["Big Finish", "الختام الكبير"],
+    line: ["Triple Sparks in the last minute!", "شرارات ثلاثية في الدقيقة الأخيرة!"],
   },
   mega: {
     icon: "bolt",

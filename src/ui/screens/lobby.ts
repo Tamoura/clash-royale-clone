@@ -58,6 +58,9 @@ import { cardDisplayName } from "../../render/cardNames";
 import { wakeRetry, wakeServer } from "../../match/wakeUp";
 import { isOwnedDeck, ownedSet } from "../../meta/progress";
 import { ARABIC } from "../../render3d/theme";
+import type { MatchMode } from "../../net/protocol";
+import type { HeadStart } from "../../match/twists";
+import { TWIST_WORDS } from "../twistWords";
 import { button, holdToasts, screenHeader, segmented, toast } from "../components";
 import { codeAnimalSvg } from "../codeAnimals";
 import { codeDigits, tr } from "../i18n";
@@ -134,6 +137,11 @@ export function codeBoxEcho(raw: string): { word: string; number: string; svg: s
   if (!raw.trim()) return null;
   const { word, rest } = codeParts(readRoomCode(raw));
   return word ? { word: CODE_WORD_AR[word], number: codeDigits(rest, true), svg: codeAnimalSvg(word, "lobby-echo__animal") } : null;
+}
+
+/** A friend game's mode with the head start its maker gives the friend (S44; none is left out). */
+export function withHeadStart(mode: MatchMode, headStart: HeadStart): MatchMode {
+  return headStart === 0 ? mode : { ...mode, guestHeadStart: headStart };
 }
 
 /** Every relay refusal, in words a kid understands. */
@@ -437,6 +445,26 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     },
   });
   modeWrap.appendChild(modeSeg);
+  // A head start for the friend who joins (S44): chosen by whoever makes the
+  // game, never for themselves, and shown on both screens in the battle.
+  // It reaches the battle only through a game made here (Create a game).
+  let headStart: HeadStart = 0;
+  modeWrap.appendChild(el("h3", "lobby-label lobby-label--head", tr(...TWIST_WORDS.lobbyLabel)));
+  const headSeg = segmented<string>({
+    options: [
+      { value: "0", label: tr(...TWIST_WORDS.sizeNone) },
+      { value: "1", label: tr(...TWIST_WORDS.sizeSmall), icon: "rabbit" },
+      { value: "2", label: tr(...TWIST_WORDS.sizeBig), icon: "rabbit" },
+    ],
+    value: "0",
+    ariaLabel: tr(...TWIST_WORDS.lobbyLabel),
+    onChange: (v) => {
+      headStart = v === "2" ? 2 : v === "1" ? 1 : 0;
+    },
+  });
+  headSeg.classList.add("lobby-headstart");
+  modeWrap.appendChild(headSeg);
+  modeWrap.appendChild(el("p", "lobby-note lobby-note--head", tr(...TWIST_WORDS.lobbyNote)));
   root.appendChild(modeWrap);
 
   // ---- Create or join
@@ -659,7 +687,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   /** One try of the current run: a new game, or the code the child typed (kept as it was). */
   function tryNow(): void {
     if (!tries) return;
-    if (tries.flow === "create") begin("create")?.create(netDeck, onlineMode(modeId).match);
+    if (tries.flow === "create") begin("create")?.create(netDeck, withHeadStart(onlineMode(modeId).match, headStart));
     else if (tries.code) begin("join")?.join(tries.code, netDeck);
   }
 

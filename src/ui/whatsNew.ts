@@ -102,7 +102,11 @@ export type NewsPic =
   // (Classic) the Gatekeepers' new jobs; (the Golden Age) the bow
   // lady's new look.
   | "effects" | "keepers" | "bowlook"
-  | "newcards";
+  | "newcards"
+  // Round 11 (both editions): the lane shield of Friendly battles, the Big
+  // Finish in Party modes, a head start a grown-up can give, and the theme
+  // bots that lead with their own cards.
+  | "shieldlane" | "finale" | "headstart" | "themebots";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -323,6 +327,12 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         title: ["Three new cards", "ثلاث بطاقات جديدة"],
         line: ["Lamp Keeper, Toymaker and Kite Flyer.", "الفلكي والمهندسة والصقّار."],
       },
+      // The twists-and-head-start track (S44): four small tiles, so the
+      // sheet still fits one phone screen.
+      { pic: "shieldlane", title: ["A lane shield against gentle bots", "درع المسار أمام الروبوت اللطيف"] },
+      { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
+      { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"] },
+      { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائريه أولًا"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -699,6 +709,18 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "family") {
     // Two of the players' own badges (the flower and the boat) and the family's crown.
     box.innerHTML = playerCrestArt(1, "wn-crest") + playerCrestArt(6, "wn-crest") + `<i class="wn-lockbadge">${icon("crown-filled")}</i>`;
+  } else if (pic === "shieldlane") {
+    // The lane shield's own button picture: a round shield.
+    box.innerHTML = `<i class="wn-big">${icon("shield")}</i>`;
+  } else if (pic === "finale") {
+    // The Big Finish's party picture (an hourglass) with the Sparks drop.
+    box.innerHTML = `<i class="wn-big">${icon("hourglass")}</i><i class="wn-lockbadge">${icon("elixir")}</i>`;
+  } else if (pic === "headstart") {
+    // The head start's running rabbit, as its mark by the Sparks bar shows it.
+    box.innerHTML = `<i class="wn-big">${icon("rabbit")}</i><i class="wn-lockbadge">${icon("elixir")}</i>`;
+  } else if (pic === "themebots") {
+    // A wing, for the Sky Bot's flyers.
+    box.innerHTML = `<i class="wn-big">${icon("wing")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

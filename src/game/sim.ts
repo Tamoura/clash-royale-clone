@@ -23,6 +23,7 @@ import {
   type Projectile,
 } from "./battle";
 import { ELIXIR_MAX, SECONDS_PER_ELIXIR, tickElixir } from "./elixir";
+import { endShieldStep, wallHolds } from "./shield";
 
 /** Regular time length; the final minute of it is double elixir. */
 export const BATTLE_DURATION = 180;
@@ -49,11 +50,12 @@ export const SANDBOX_ELIXIR_RATE = 1000;
 
 /**
  * The elixir curve: 1x for the first two minutes, 2x for the last regular
- * minute, 3x for all of overtime.
+ * minute (3x in the Big Finish party twist, `finalMinuteRate`), 3x for all
+ * of overtime.
  */
-export function elixirMultiplier(state: BattleState): 1 | 2 | 3 {
+export function elixirMultiplier(state: Pick<BattleState, "overtime" | "time" | "finalMinuteRate">): 1 | 2 | 3 {
   if (state.overtime) return 3;
-  if (state.time >= DOUBLE_ELIXIR_AT) return 2;
+  if (state.time >= DOUBLE_ELIXIR_AT) return state.finalMinuteRate ?? 2;
   return 1;
 }
 
@@ -763,12 +765,16 @@ export function tick(state: BattleState, dt: number): void {
   }
 
   wakeDamagedKings(state);
+  // A standing lane shield (src/game/shield.ts) holds the other side's
+  // troops in front of it: who it holds is read before anyone moves.
+  const held = wallHolds(state);
   for (const e of [...state.entities]) {
     if (e.hp > 0) actEntity(state, e, dt);
   }
   tickProjectiles(state, dt);
   resolveCollisions(state);
   clampToArena(state);
+  endShieldStep(state, held, dt);
   wakeDamagedKings(state);
   processDeaths(state);
   checkClock(state);

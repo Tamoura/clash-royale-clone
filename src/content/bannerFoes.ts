@@ -22,8 +22,9 @@
  * Steady, Steady, Friendly, Steady; after a loss the same bot plays one
  * step gentler (meta/fourBanners.ts nextFoe).
  */
+import type { BotProfile } from "../game/bot";
 import { getCard, type CardId } from "../game/cards";
-import type { Tier } from "../match/difficulty";
+import { themedProfile, type Tier } from "../match/difficulty";
 import type { RunSize } from "../meta/fourBanners";
 
 export type FoeTheme = "walls" | "swift" | "sky" | "giants";
@@ -39,6 +40,12 @@ export interface BannerFoe {
   deck: readonly CardId[];
   /** The bot's level (match/difficulty.ts). */
   tier: Tier;
+  /**
+   * Its theme cards (S44, round 11): it leads its pushes with one of these
+   * when it can (src/game/bot.ts leadWith), so it plays the way its line
+   * says. Troops and buildings of its own deck (bannerFoes.test.ts).
+   */
+  leadWith: readonly CardId[];
 }
 
 const NAMES: Readonly<Record<FoeTheme, readonly [string, string]>> = {
@@ -55,8 +62,8 @@ const BLURBS: Readonly<Record<FoeTheme, readonly [string, string]>> = {
   giants: ["Big, slow troops. Stop them early!", "جنود كبار وبطيئون. أوقفهم مبكرًا!"],
 };
 
-function foe(id: string, theme: FoeTheme, tier: Tier, deck: CardId[]): BannerFoe {
-  return { id, theme, name: NAMES[theme], blurb: BLURBS[theme], deck, tier };
+function foe(id: string, theme: FoeTheme, tier: Tier, deck: CardId[], leadWith: CardId[]): BannerFoe {
+  return { id, theme, name: NAMES[theme], blurb: BLURBS[theme], deck, tier, leadWith };
 }
 
 /**
@@ -67,8 +74,8 @@ function foe(id: string, theme: FoeTheme, tier: Tier, deck: CardId[]): BannerFoe
  * (notes/features/new-cards.md).
  */
 export const TWO_BANNER_FOES: readonly BannerFoe[] = [
-  foe("walls-2", "walls", "rookie", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "lamp-keeper", "giant"]),
-  foe("sky-2", "sky", "easy", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "skeletons", "knight"]),
+  foe("walls-2", "walls", "rookie", ["cannon", "tombstone", "archers", "knight", "musketeer", "arrows", "lamp-keeper", "giant"], ["cannon"]),
+  foe("sky-2", "sky", "easy", ["baby-dragon", "bats", "gargoyles", "musketeer", "archers", "zap", "skeletons", "knight"], ["gargoyles"]),
 ];
 
 /**
@@ -77,11 +84,20 @@ export const TWO_BANNER_FOES: readonly BannerFoe[] = [
  * for its Musketeer.
  */
 export const FOUR_BANNER_FOES: readonly BannerFoe[] = [
-  foe("swift-4", "swift", "easy", ["skeletons", "bats", "zap", "knight", "kite-flyer", "hog-rider", "firecracker", "ice-wizard"]),
-  foe("walls-4", "walls", "easy", ["cannon", "tombstone", "fireball", "archers", "musketeer", "knight", "arrows", "royal-giant"]),
-  foe("sky-4", "sky", "rookie", ["balloon", "minions", "baby-dragon", "gargoyles", "musketeer", "zap", "valkyrie", "arrows"]),
-  foe("giants-4", "giants", "easy", ["giant", "royal-giant", "knight", "valkyrie", "lamp-keeper", "mini-pekka", "arrows", "skeletons"]),
+  foe("swift-4", "swift", "easy", ["skeletons", "bats", "zap", "knight", "kite-flyer", "hog-rider", "firecracker", "ice-wizard"], ["hog-rider", "bats", "firecracker"]),
+  foe("walls-4", "walls", "easy", ["cannon", "tombstone", "fireball", "archers", "musketeer", "knight", "arrows", "royal-giant"], ["cannon", "tombstone"]),
+  foe("sky-4", "sky", "rookie", ["balloon", "minions", "baby-dragon", "gargoyles", "musketeer", "zap", "valkyrie", "arrows"], ["balloon", "baby-dragon", "minions", "gargoyles"]),
+  foe("giants-4", "giants", "easy", ["giant", "royal-giant", "knight", "valkyrie", "lamp-keeper", "mini-pekka", "arrows", "skeletons"], ["giant", "royal-giant"]),
 ];
+
+/**
+ * The computer a banner battle meets: the normal bot at the foe's level,
+ * leading its pushes with its theme cards (S44). The game (main.ts) and
+ * the balance tests (bannerBalance.testkit.ts) both play this one.
+ */
+export function foeProfile(f: Pick<BannerFoe, "tier" | "leadWith">): BotProfile {
+  return themedProfile(f.tier, f.leadWith);
+}
 
 export function foesFor(size: RunSize): readonly BannerFoe[] {
   return size === 4 ? FOUR_BANNER_FOES : TWO_BANNER_FOES;
