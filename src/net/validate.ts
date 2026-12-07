@@ -128,6 +128,8 @@ export interface VersionSets {
   sparksRates: readonly number[];
   /** Head start sizes a room's maker may give (none before version 4). */
   headStarts: readonly number[];
+  /** The computer's levels a team game may choose (none before version 4). */
+  teamFoes?: readonly number[];
 }
 
 /** A version's plain lists as {@link VersionSets}. */
@@ -137,6 +139,7 @@ export function versionSets(rules: {
   abilities: readonly string[];
   sparksRates: readonly number[];
   headStarts?: readonly number[];
+  teamFoes?: readonly number[];
 }): VersionSets {
   return {
     cards: new Set(rules.cards),
@@ -144,6 +147,7 @@ export function versionSets(rules: {
     abilities: new Set(rules.abilities),
     sparksRates: [...rules.sparksRates],
     headStarts: [...(rules.headStarts ?? [])],
+    teamFoes: [...(rules.teamFoes ?? [])],
   };
 }
 
@@ -151,9 +155,19 @@ export function versionSets(rules: {
  * A handshake's mode, by its version's Sparks rates (the relay's own check
  * of {@link mode}). `headStarts`: the head start sizes this handshake may
  * give the friend (S44); a version without any (version 3) never keeps
- * one, so its rooms play exactly as before. 0 means none.
+ * one, so its rooms play exactly as before. 0 means none. `teamFoes`: the
+ * computer's levels a team game (S44) of this version may choose; a
+ * version without any (version 3), and a quick match, never keeps one, so
+ * those rooms play exactly as before. A team game plays at the normal rate
+ * with no mirror or crazy cards and no head start (the two friends are on
+ * one side): anything else is a bad message.
  */
-function modeIn(v: unknown, rates: readonly number[], headStarts: readonly number[] = []): MatchMode {
+function modeIn(
+  v: unknown,
+  rates: readonly number[],
+  headStarts: readonly number[] = [],
+  teamFoes: readonly number[] = [],
+): MatchMode {
   if (!isObj(v)) fail();
   const elixirRate = num(v.elixirRate, 1, 7);
   if (!rates.includes(elixirRate)) fail();
@@ -163,6 +177,13 @@ function modeIn(v: unknown, rates: readonly number[], headStarts: readonly numbe
     const h = int(v.guestHeadStart, 1, 2);
     if (!headStarts.includes(h)) fail();
     out.guestHeadStart = h as 1 | 2;
+  }
+  if (teamFoes.length > 0 && v.teamFoe !== undefined) {
+    const foe = int(v.teamFoe, 0, 9);
+    if (!teamFoes.includes(foe) || elixirRate !== 1 || out.mirror || out.crazy) fail();
+    // Two friends on one side: a team game never carries a head start.
+    if (out.guestHeadStart !== undefined) fail();
+    out.teamFoe = foe;
   }
   // Any client seed is dropped: the relay picks the match seed.
   return out;
@@ -307,7 +328,10 @@ function parseWith(
     switch (m.t) {
       case "create": {
         const r = own();
-        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates, r.headStarts) }, v);
+        const msg: ClientMsg = withV(
+          { t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates, r.headStarts, r.teamFoes) },
+          v,
+        );
         if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }

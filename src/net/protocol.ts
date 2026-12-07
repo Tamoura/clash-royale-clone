@@ -49,6 +49,16 @@ export interface MatchMode {
    * (src/net/gameVersions.ts headStarts) and never in a quick match.
    */
   guestHeadStart?: 1 | 2;
+  /**
+   * Team up (S44, version 4 games): the two friends play on one side
+   * against the computer, at this level (0 Warm-up to 4 Tough), chosen by
+   * the room's maker. Absent in a game against each other. The relay keeps
+   * it only for a version that knows it (src/net/gameVersions.ts
+   * teamFoes), only at the normal Sparks rate with no mirror or crazy
+   * cards and no head start (both friends are on one side), and never in
+   * a quick match.
+   */
+  teamFoe?: number;
   /** Match seed. The relay always fills it (any client value is replaced). */
   seed?: number;
 }
