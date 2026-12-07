@@ -443,6 +443,65 @@ Reload. The second line is also in `docs/deploy-multiplayer.md` (its
 "One relay, two versions" line); the first is on the lobby's own note
 ("Want one yourself? Your friend makes the game.").
 
+**How this pass was checked**
+
+- Gates in the worktree: `npx tsc --noEmit` clean; `npx vitest run` 380
+  files, 5,554 tests, all passing, exit 0, no "Unhandled" (the guards and
+  the golden battle inside it); `npm audit` 0 vulnerabilities;
+  `npm run build:all` passes, no test hook in the shipped files, all 33
+  files in `assets/` in the offline list, the main script 1,425,426 bytes
+  (497,369 with gzip -9; was 1,421,754 and 496,061); `npm run tapes` and
+  `npm run clips` change nothing. The shipped build's What's new opens in
+  both editions with no page errors.
+- `r11/relay-first` (f4a63de): tsc clean; 360 files, 5,282 tests, exit 0,
+  no "Unhandled"; 0 vulnerabilities; its 48 shipped page files byte for
+  byte e4b43cc's (build stamp set aside); only its relay differs.
+- The first full run failed one test, `novice.test.ts` (a beginner against
+  Warm-up with the quick personality's tweak won 13 of 20, under 14): the
+  Giant pass had made sleepy computers stronger. The careful-computer rule
+  put it back (154 of 200 wins, as before the change).
+- The speed check (`tools/perf-budget.mjs --matrix` with `--url` at a dev
+  server on this run's port), now two fights per run: all 26 runs within
+  every gate. First fight at most 191 calls and 682,912 triangles (Golden
+  Age 1440x900), 72 textures (Classic neon look); the new-card fight with
+  both lane walls at most 299 calls and 668,500 triangles (Golden Age souk
+  look, phone), 71 textures; empty boards at most 101 calls and 279,660
+  triangles. Gates 450 calls, 850,000 triangles, 110 textures (empty 220
+  and 300,000). The matrix now takes about 30 minutes; the last five
+  Classic looks were run one by one after a time limit stopped it at 21.
+- Browser checks on a hook build (test hooks for reading, real touches),
+  both editions, own pictures at scale 1, owner pictures at scale 2:
+  - What's new at 390x844, 320x640 (biggest text) and 1024x768: the three
+    new cards' faces sit inside their box; the head start row shows the
+    rabbit alone; on 320x640 the "more below" arrow shows, and goes once
+    scrolled to the end; on the larger screens the sheet fits, no arrow.
+  - The lane shield's start card (Friendly, three sizes): "It stops their
+    troops in one lane." with the shield's picture and word in the hint;
+    one tap on Shield hides the card and shows the two "Shield here" lanes.
+  - Card info for the Lamp Keeper and the Toymaker (390x844, 320x640):
+    «عالم الفلك», «المهندسة تصنع خنفساء آلية…», "winds up Wind-up Beetles".
+  - Puzzles (390x844, 1024x768): The Final Blow, The Fort with two Cannons
+    and a Knight on the right (read from the battle), Just Three Cards.
+  - Team up, Classic tablet maker with a Golden phone friend, and a Golden
+    phone maker with a Classic 320x640 friend: the friend leaves from the
+    battle menu; the maker's card reads "Keep going! The computer slows
+    down too." / «واصل اللعب! والكمبيوتر يبطئ أيضًا.», shown about 0.1 s
+    after the leave and for 5 s; the computer's Sparks go back to the usual
+    pace (read from the battle); the maker plays on.
+  - Older and newer friends, through the relay with a version 3 client: a
+    newer child typing an older game's code reads "Your friend's game is
+    older. Ask them to tap Reload. Then ask them for a new code." (and the
+    older game is told to update); a maker whose code an older game typed
+    reads "… Then they can type your code again." Both editions.
+  - Golden women's heads in the 3D gallery (seven women, front, 30 degrees
+    and behind): the cover's edge sits at the brows, no fringe, nothing at
+    the nape. The beetle (tripod legs, smooth eyes, bronze collar on the
+    Golden one) and the astrolabe's pointer from its middle, both editions.
+- Seen while checking, left for the next screens pass: on 320x640 with the
+  biggest text, the waiting maker's "older game" line sits below the code
+  and its QR picture, so a child must scroll to read it (390x844 shows it).
+  Scrolling to it would push the code away, which the friend still needs.
+
 ## Still open
 
 - Nothing was tried on a family tablet or with a child.
