@@ -320,7 +320,11 @@ lists); `src/render3d/hud.ts` merges by itself.
   files, 5,342 tests, exit 0, no "Unhandled"; `npm run build:all` passes
   and the test hooks are not in `dist/assets`; `npm audit` 0
   vulnerabilities; the speed check below.
-- Speed check (`perf-budget.mjs --matrix`): being run; see the next notes commit.
+- Speed check: `node tools/perf-budget.mjs --matrix --url` against a hook
+  build of the final code served by the production relay (port 5851): 26
+  runs, all within every gate (fight at most 191 calls and 681,932
+  triangles; empty at most 101 calls and 279,660 triangles; at most 72
+  textures). Content and a start card add nothing to draw.
 
 Browser checks (ports 5851 and 5852, each server stopped by its PID; every
 screenshot looked at; no text under 12 px, nothing scrolling sideways, no
