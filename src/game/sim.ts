@@ -14,6 +14,7 @@ import {
   isBuilding,
   isBurrowed,
   isCrownTower,
+  seatState,
   sideState,
   spawnDeathUnits,
   spawnUnits,
@@ -445,7 +446,8 @@ function tickCollector(state: BattleState, e: Entity, dt: number): void {
   e.elixirTimer -= dt;
   if (e.elixirTimer > 0) return;
   e.elixirTimer += e.elixirInterval;
-  const owner = sideState(state, e.side);
+  // A teammate's collector pays the teammate (team play, S44).
+  const owner = (e.seat === 1 ? seatState(state, e.side, 1) : null) ?? sideState(state, e.side);
   const before = owner.elixir.amount;
   owner.elixir = { amount: Math.min(ELIXIR_MAX, before + 1) };
   // Result-screen accounting: harvested income (a full bar wastes the drop).
@@ -708,16 +710,19 @@ export function tick(state: BattleState, dt: number): void {
 
   tickAbilities(state, dt);
   const mult = effectiveElixirMultiplier(state);
-  for (const me of [state.player, state.enemy]) {
-    // A side's own pace (a head start, src/game/setup.ts) on top of the battle's.
-    const m = me.sparksRate === undefined ? mult : mult * me.sparksRate;
-    // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
-    // the result screen uses it to explain spending gaps honestly.
-    const potential = (dt * m) / SECONDS_PER_ELIXIR;
-    const before = me.elixir.amount;
-    me.elixir = tickElixir(me.elixir, dt, m);
-    if (mult < 50) {
-      me.stats.elixirLeaked += Math.max(0, potential - (me.elixir.amount - before));
+  for (const side of [state.player, state.enemy]) {
+    // A teammate's own bar fills too (team play, S44), at the same pace.
+    for (const me of side.mate ? [side, side.mate] : [side]) {
+      // A seat's own pace (a head start, src/game/setup.ts) on top of the battle's.
+      const m = me.sparksRate === undefined ? mult : mult * me.sparksRate;
+      // Track elixir wasted at a capped bar (skip sandbox's firehose rate) —
+      // the result screen uses it to explain spending gaps honestly.
+      const potential = (dt * m) / SECONDS_PER_ELIXIR;
+      const before = me.elixir.amount;
+      me.elixir = tickElixir(me.elixir, dt, m);
+      if (mult < 50) {
+        me.stats.elixirLeaked += Math.max(0, potential - (me.elixir.amount - before));
+      }
     }
   }
 
