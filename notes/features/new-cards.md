@@ -302,6 +302,18 @@ could be said.
   new card's info, a hand of the new cards, and a battle with all three
   (and a beetle) against knights and a flyer. No page errors, no text under
   12 px, no sideways scroll at any size.
+- The same battle at the lowest graphics level (`?quality=low`), both
+  editions at 1024x768: the figures and shots draw, no errors.
+- The shipped build (`npm run build:all`, served by the friend-game server):
+  both editions show "Three new cards" in What's new and the three cards in
+  the card list, with no page errors.
+- Gates on the last commit: `npx tsc --noEmit` clean; `npx vitest run` 367
+  files, 5,342 tests, all passing, no unhandled errors; `npm run build:all`
+  done; `npm audit` 0 vulnerabilities; the perf budget (`--matrix` against
+  a hook build on this track's own port) 26 runs within every gate (fight
+  at most 191 calls and 681,928 triangles; the empty-field triangle targets
+  that read "over target" at 1440x900 and in the Classic ice and snow looks
+  are as before this round: targets, not gates).
 
 ## Pictures for the family (twice the pixels)
 
