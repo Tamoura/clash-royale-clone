@@ -67,6 +67,8 @@ interface Seat {
   token: string;
   /** A v1 client: short word codes and no resume (a drop ends the match). */
   legacy: boolean;
+  /** The game version the page said it runs (`v`), or undefined for a v1 client. */
+  v: number | undefined;
   droppedAt: number | null;
   /** Last tick this side sent; frames must follow it within the window. */
   lastTick: number;
@@ -171,6 +173,10 @@ export class RoomHub {
    * second joiner meanwhile hears `room-full`. A host with no protocol
    * version (v1, only in tests and tools; the relay refuses such pages)
    * cannot answer, so its room starts at once as before.
+   *
+   * A room only takes a page of its maker's game version: two versions
+   * would build different battles. When they differ, nobody waits at the
+   * door, and each side hears who needs to update ({@link versionMiss}).
    */
   join(conn: string, code: string, deck: CardId[], opts: SeatOpts = {}): Outbound[] {
     const out = this.leave(conn);
@@ -178,6 +184,9 @@ export class RoomHub {
     if (!room) return [...out, { to: conn, msg: { t: "error", reason: "no-such-room" } }];
     if (room.guest || room.knock || !room.host.conn) {
       return [...out, { to: conn, msg: { t: "error", reason: "room-full" } }];
+    }
+    if (room.host.v !== undefined && opts.v !== undefined && room.host.v !== opts.v) {
+      return [...out, ...this.versionMiss(room, conn, opts.v)];
     }
     const seat = this.seat(conn, deck, opts);
     if (room.host.legacy) {
@@ -215,13 +224,15 @@ export class RoomHub {
   }
 
   /**
-   * Quick match: a FIFO per mode (elixir rate plus mirror/crazy flags, so no
-   * one gets a mode they did not ask for). The first two waiting connections
-   * are paired into a fresh room; the earlier one hosts.
+   * Quick match: a FIFO per game version and mode (elixir rate plus
+   * mirror/crazy flags, so no one gets a mode they did not ask for). The
+   * first two waiting connections are paired into a fresh room; the earlier
+   * one hosts.
    */
   quick(conn: string, deck: CardId[], mode: MatchMode, opts: SeatOpts = {}): Outbound[] {
     const out = this.leave(conn);
-    const key = `${mode.elixirRate}:${mode.mirror ? 1 : 0}:${mode.crazy ? 1 : 0}`;
+    // The game version too: two versions never meet.
+    const key = `${opts.v ?? 1}:${mode.elixirRate}:${mode.mirror ? 1 : 0}:${mode.crazy ? 1 : 0}`;
     const i = this.queue.findIndex((e) => e.key === key);
     if (i < 0) {
       this.queue.push({ conn, key, deck, mode, opts, at: this.deps.now() });
@@ -466,6 +477,36 @@ export class RoomHub {
     return { rooms: this.rooms.size, queue: this.queue.length, knocks: this.knocking.size };
   }
 
+  /**
+   * A joiner whose game version is not the room's. The older side is told
+   * to update (`update-required`, which every version's page shows as its
+   * update message), the newer side that their friend needs to update:
+   *
+   * - the joiner is older: they hear `update-required`; the host hears
+   *   `knock-older`, and the room keeps waiting with its code, so the friend
+   *   can update and type the same code again;
+   * - the joiner is newer: they hear `friend-update`; the host hears
+   *   `update-required`, which ends their wait (an older page gives up its
+   *   room on it), so the room is closed here too.
+   *
+   * Nothing about the host reaches the joiner beyond that, and a version
+   * miss is never counted as a wrong code (the room exists).
+   */
+  private versionMiss(room: Room, conn: string, v: number): Outbound[] {
+    const host = room.host.conn!;
+    if (v < (room.host.v ?? 1)) {
+      return [
+        { to: conn, msg: { t: "error", reason: "update-required" } },
+        { to: host, msg: { t: "knock-older" } },
+      ];
+    }
+    this.close(room);
+    return [
+      { to: conn, msg: { t: "error", reason: "friend-update" } },
+      { to: host, msg: { t: "error", reason: "update-required" } },
+    ];
+  }
+
   /** Stop waiting at a room's door, if this connection was: the host hears `knock-gone`. */
   private withdraw(conn: string): Outbound[] {
     const code = this.knocking.get(conn);
@@ -525,6 +566,7 @@ export class RoomHub {
       loadout: opts.loadout ?? null,
       token: this.deps.token(),
       legacy: opts.v === undefined,
+      v: opts.v,
       droppedAt: null,
       lastTick: -1,
     };

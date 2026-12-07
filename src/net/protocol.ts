@@ -11,6 +11,13 @@ import type { InputFrame } from "./lockstep";
  * changes before client changes. v3 is a hard break: sim v3
  * (src/game/version.ts) changed what a match computes, so a v2 page would
  * desync against a v3 one. Any SIM_VERSION change must bump this too.
+ *
+ * The relay welcomes more than one version at once (src/net/gameVersions.ts,
+ * validate.ts parseRelayMsg): each room remembers its maker's version, and
+ * only a page of the same version may join it. When versions differ, the
+ * older page hears `update-required` and the newer one `friend-update` (or,
+ * when it made the room, `knock-older`), so each child is told kindly who
+ * needs to update (rooms.ts join).
  */
 export const PROTOCOL_VERSION = 3;
 
@@ -69,6 +76,16 @@ export type ErrorReason =
   /** The room closed while the guest waited to be let in. */
   | "room-closed";
 
+/**
+ * Refusals the relay sends only to a page newer than version 3 (which
+ * knows them; a version 3 page never hears one):
+ *
+ * - `friend-update`: to someone who typed a code whose room was made on an
+ *   older game. The friend needs to update before the two can play; the
+ *   friend, on the older game, hears `update-required`.
+ */
+export type NewerErrorReason = "friend-update";
+
 /** What the host is shown about someone waiting at the door: nickname and crest only. */
 export interface Visitor {
   nick: number;
@@ -121,6 +138,12 @@ export type ServerMsg =
   | { t: "knock-gone" }
   /** To the guest: the room exists and its host is being asked. */
   | { t: "knock-wait" }
+  /**
+   * To the host: a friend typed the code with an older game, and was told
+   * to update. The room keeps waiting, so they can update and type the
+   * code again. Only ever sent to a page newer than version 3.
+   */
+  | { t: "knock-older" }
   | StartMsg
   | { t: "queued"; position: number }
   | { t: "frame"; frame: InputFrame }
@@ -133,7 +156,7 @@ export type ServerMsg =
   | { t: "resumed"; frames: InputFrame[]; start: StartMsg }
   | { t: "rematch-wait" }
   | { t: "peer-rematch" }
-  | { t: "error"; reason: ErrorReason };
+  | { t: "error"; reason: ErrorReason | NewerErrorReason };
 
 /** Both peers build the same canonical battle: host = player, guest = enemy. */
 export function sideForRole(role: Role): Side {

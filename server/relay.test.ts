@@ -284,6 +284,67 @@ describe("relay: Let them in?", () => {
   });
 });
 
+describe("relay: two game versions at once (3 and 4)", () => {
+  const createV = (v: number) => ({ ...create, v });
+  const joinV = (v: number, code: string) => ({ ...joinMsg(code), v });
+
+  async function roomOn(v: number, address: string): Promise<Client & { code: string }> {
+    const host = await client(address);
+    host.send(createV(v));
+    const created = await host.next();
+    if (created.t !== "created") throw new Error(`expected created, got ${JSON.stringify(created)}`);
+    return { ...host, code: created.code };
+  }
+
+  async function joinOn(v: number, address: string, code: string): Promise<{ guest: Client; first: ServerMsg }> {
+    const guest = await client(address);
+    guest.send(joinV(v, code));
+    return { guest, first: await guest.next() };
+  }
+
+  it("says which versions it welcomes", async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/healthz`);
+    expect(await res.json()).toMatchObject({ ok: true, versions: [3, 4] });
+  });
+
+  for (const v of [3, 4]) {
+    it(`version ${v} meets version ${v}: Let them in?, then the start for both`, async () => {
+      const room = await roomOn(v, `198.51.100.${v}0`);
+      const { guest, first } = await joinOn(v, `198.51.100.${v}1`, room.code);
+      expect(first).toEqual({ t: "knock-wait" });
+      await answer(room, true);
+      expect(await room.next()).toMatchObject({ t: "start", role: "host" });
+      expect(await guest.next()).toMatchObject({ t: "start", role: "guest" });
+    });
+  }
+
+  it("a version 4 room and a version 3 friend: the friend is told to update, the room keeps its code", async () => {
+    const room = await roomOn(4, "198.51.100.50");
+    expect((await joinOn(3, "198.51.100.51", room.code)).first).toEqual({ t: "error", reason: "update-required" });
+    expect(await room.next()).toEqual({ t: "knock-older" });
+    // Updated, the friend types the same code again.
+    const { guest, first } = await joinOn(4, "198.51.100.52", room.code);
+    expect(first).toEqual({ t: "knock-wait" });
+    await answer(room, true);
+    expect(await guest.next()).toMatchObject({ t: "start", role: "guest" });
+  });
+
+  it("a version 3 room and a version 4 friend: the friend hears their friend needs to update, the maker is told to update", async () => {
+    const room = await roomOn(3, "198.51.100.60");
+    expect((await joinOn(4, "198.51.100.61", room.code)).first).toEqual({ t: "error", reason: "friend-update" });
+    expect(await room.next()).toEqual({ t: "error", reason: "update-required" });
+    expect((await joinOn(3, "198.51.100.62", room.code)).first).toEqual({ t: "error", reason: "no-such-room" });
+  });
+
+  it("any other version is told to update", async () => {
+    const c = await client("198.51.100.70");
+    c.send(createV(5));
+    expect(await c.next()).toEqual({ t: "error", reason: "update-required" });
+    c.send(createV(2));
+    expect(await c.next()).toEqual({ t: "error", reason: "update-required" });
+  });
+});
+
 // Last, after every test above has talked to the relay.
 describe("relay: logs", () => {
   it("never write down a name, a nickname or a loadout, even at debug level", () => {

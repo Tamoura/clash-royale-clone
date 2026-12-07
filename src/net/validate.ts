@@ -118,20 +118,55 @@ function mode(v: unknown): MatchMode {
 }
 
 /**
- * A loadout from a page: a nickname id (a whole number in 0..NICK_COUNT-1),
- * a crest, a tower troop and an ability, and nothing else. Any other field
- * (a typed `name` most of all) refuses the whole message, so no words a
- * child typed can be stored or passed on.
+ * What one game version may bring to a friend game (src/net/gameVersions.ts),
+ * as sets for checking: deck cards, tower troops, King's powers, Sparks rates.
  */
-function loadout(v: unknown): Loadout {
+export interface VersionSets {
+  cards: ReadonlySet<string>;
+  towers: ReadonlySet<string>;
+  abilities: ReadonlySet<string>;
+  sparksRates: readonly number[];
+}
+
+/** A version's plain lists as {@link VersionSets}. */
+export function versionSets(rules: {
+  cards: readonly string[];
+  towers: readonly string[];
+  abilities: readonly string[];
+  sparksRates: readonly number[];
+}): VersionSets {
+  return {
+    cards: new Set(rules.cards),
+    towers: new Set(rules.towers),
+    abilities: new Set(rules.abilities),
+    sparksRates: [...rules.sparksRates],
+  };
+}
+
+/** A handshake's mode, by its version's Sparks rates (the relay's own check of {@link mode}). */
+function modeIn(v: unknown, rates: readonly number[]): MatchMode {
+  if (!isObj(v)) fail();
+  const elixirRate = num(v.elixirRate, 1, 7);
+  if (!rates.includes(elixirRate)) fail();
+  const out: MatchMode = { elixirRate, mirror: bool(v.mirror) };
+  if (v.crazy !== undefined) out.crazy = bool(v.crazy);
+  // Any client seed is dropped: the relay picks the match seed.
+  return out;
+}
+
+/**
+ * A loadout from a page: a nickname id (a whole number in 0..NICK_COUNT-1),
+ * a crest, a tower troop and an ability its version knows, and nothing
+ * else. Any other field (a typed `name` most of all) refuses the whole
+ * message, so no words a child typed can be stored or passed on.
+ */
+function loadout(v: unknown, rules: VersionSets): Loadout {
   if (!isObj(v)) fail();
   for (const key of Object.keys(v)) if (!LOADOUT_KEYS.has(key)) fail();
   const tower = v.tower;
-  if (typeof tower !== "string" || !(TOWER_TROOP_IDS as string[]).includes(tower)) fail();
+  if (typeof tower !== "string" || !rules.towers.has(tower)) fail();
   const ability = v.ability;
-  if (ability !== null && (typeof ability !== "string" || !(ABILITY_IDS as string[]).includes(ability))) {
-    fail();
-  }
+  if (ability !== null && (typeof ability !== "string" || !rules.abilities.has(ability))) fail();
   return {
     nick: int(v.nick, 0, NICK_COUNT - 1),
     crest: int(v.crest, 0, CREST_COUNT - 1),
@@ -198,6 +233,37 @@ const HANDSHAKES = new Set(["create", "join", "quick"]);
  * carry no `v`; the handshake already vouched for the connection.
  */
 export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): ClientMsg | ParseError {
+  const own: VersionSets = {
+    cards: cardIds,
+    towers: new Set(TOWER_TROOP_IDS),
+    abilities: new Set(ABILITY_IDS),
+    sparksRates: ONLINE_ELIXIR_RATES,
+  };
+  return parseWith(raw, (v) => (v === PROTOCOL_VERSION ? own : undefined), cardIds);
+}
+
+/**
+ * The relay's gate when it welcomes more than one game version (the server
+ * is published before a new version of the game, so it takes both). A
+ * handshake's `v` must be one of `versions`, and its deck, loadout and mode
+ * are checked by that version's own lists: a version 3 page is held to
+ * exactly version 3's rules, whatever later versions add. Any other `v`
+ * (or none) gets `update-required`, as {@link parseClientMsg} answers.
+ * In-match messages carry no `v`: a frame's cards are checked against every
+ * welcomed version's, and the room then keeps each player to their own
+ * deck (rooms.ts relayFrame), which their version's lists already checked.
+ */
+export function parseRelayMsg(raw: string, versions: ReadonlyMap<number, VersionSets>): ClientMsg | ParseError {
+  const anyCard = new Set<string>();
+  for (const rules of versions.values()) for (const id of rules.cards) anyCard.add(id);
+  return parseWith(raw, (v) => versions.get(v), anyCard);
+}
+
+function parseWith(
+  raw: string,
+  rulesFor: (v: number) => VersionSets | undefined,
+  frameCards: ReadonlySet<string>,
+): ClientMsg | ParseError {
   if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return { error: "bad-message" };
   let m: unknown;
   try {
@@ -206,33 +272,41 @@ export function parseClientMsg(raw: string, cardIds: ReadonlySet<string>): Clien
     return { error: "bad-message" };
   }
   if (!isObj(m) || typeof m.t !== "string") return { error: "bad-message" };
+  let rules: VersionSets | undefined;
   if (m.v !== undefined) {
     if (typeof m.v !== "number") return { error: "bad-message" };
-    if (m.v !== PROTOCOL_VERSION) return { error: "update-required" };
+    rules = rulesFor(m.v);
+    if (!rules) return { error: "update-required" };
   } else if (HANDSHAKES.has(m.t)) {
     return { error: "update-required" };
   }
   if (HANDSHAKES.has(m.t) && isOldLoadout(m.loadout)) return { error: "update-required" };
   const v = m.v as number | undefined;
   try {
+    // A handshake always has its version's rules (checked above).
+    const own = (): VersionSets => rules ?? fail();
     switch (m.t) {
       case "create": {
-        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, cardIds), mode: mode(m.mode) }, v);
-        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout);
+        const r = own();
+        const msg: ClientMsg = withV({ t: "create" as const, deck: deck(m.deck, r.cards), mode: modeIn(m.mode, r.sparksRates) }, v);
+        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }
       case "join": {
-        const msg: ClientMsg = withV({ t: "join" as const, code: code(m.code), deck: deck(m.deck, cardIds) }, v);
-        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout);
+        const r = own();
+        const msg: ClientMsg = withV({ t: "join" as const, code: code(m.code), deck: deck(m.deck, r.cards) }, v);
+        if (m.loadout !== undefined) msg.loadout = loadout(m.loadout, r);
         return msg;
       }
-      case "quick":
+      case "quick": {
+        const r = own();
         return withV(
-          { t: "quick" as const, deck: deck(m.deck, cardIds), loadout: loadout(m.loadout), mode: mode(m.mode) },
+          { t: "quick" as const, deck: deck(m.deck, r.cards), loadout: loadout(m.loadout, r), mode: modeIn(m.mode, r.sparksRates) },
           v,
         );
+      }
       case "frame":
-        return withV({ t: "frame" as const, frame: frame(m.frame, cardIds) }, v);
+        return withV({ t: "frame" as const, frame: frame(m.frame, frameCards) }, v);
       case "sync":
         return withV({ t: "sync" as const, tick: int(m.tick, 0, MAX_TICK), checksum: int(m.checksum, 0, 0xffffffff) }, v);
       case "ping": {
