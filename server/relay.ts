@@ -7,8 +7,11 @@
 // Online play is friends-only: rooms are met by code, and the stranger
 // queue (Quick match) stays off unless QUICK_MATCH=on (developers only).
 // Someone who types a code waits at the door until the player who made the
-// room says "Let them in?" yes. Players are shown as a nickname id and a
-// crest: the relay never receives, stores or logs a typed name.
+// room says "Let them in?" yes. It welcomes more than one game version at a
+// time (src/net/gameVersions.ts): each version meets only its own, and when
+// two would meet, each side is told kindly who needs to update. Players are
+// shown as a nickname id and a crest: the relay never receives, stores or
+// logs a typed name.
 //
 // When a built game is next to it (dist/, see STATIC_DIR) it also serves the
 // game itself (server/static.ts), so one process at one address is the whole
@@ -26,7 +29,8 @@ import { RoomHub, type Outbound } from "../src/net/rooms";
 import { makeCodeGen } from "../src/net/codewords";
 import { originAllowed, relayOriginPolicy } from "../src/net/origins";
 import { PROTOCOL_VERSION, type ErrorReason, type ServerMsg } from "../src/net/protocol";
-import { MAX_MESSAGE_BYTES, isParseError, parseClientMsg, playableCardIds } from "../src/net/validate";
+import { MAX_MESSAGE_BYTES, isParseError, parseRelayMsg, versionSets, type VersionSets } from "../src/net/validate";
+import { GAME_VERSIONS } from "../src/net/gameVersions";
 import { JoinGuard, addressKeys } from "./joinGuard";
 import { openStaticSite } from "./static";
 
@@ -97,7 +101,10 @@ function log(level: Level, event: string, fields: Record<string, unknown> = {}):
   else console.log(line);
 }
 
-const CARD_IDS = playableCardIds();
+/** Each welcomed game version's lists, as sets (checked once, here). */
+const VERSIONS: ReadonlyMap<number, VersionSets> = new Map(
+  [...GAME_VERSIONS].map(([v, rules]) => [v, versionSets(rules)] as const),
+);
 const cryptoRandom = (): number => randomInt(2 ** 47) / 2 ** 47;
 const hub = new RoomHub(makeCodeGen(cryptoRandom), {
   now: Date.now,
@@ -198,7 +205,7 @@ function handle(conn: Conn, data: RawData, isBinary: boolean): void {
     }
     return;
   }
-  const parsed = isBinary ? ({ error: "bad-message" } as const) : parseClientMsg(rawText(data), CARD_IDS);
+  const parsed = isBinary ? ({ error: "bad-message" } as const) : parseRelayMsg(rawText(data), VERSIONS);
   if (isParseError(parsed)) {
     conn.invalid++;
     sendError(conn, parsed.error);
@@ -333,6 +340,7 @@ const server = createServer((req, res) => {
     const body = {
       ok: true,
       v: PROTOCOL_VERSION,
+      versions: [...VERSIONS.keys()],
       rooms,
       conns: conns.size,
       queue,
@@ -470,6 +478,7 @@ server.listen(PORT, () => {
   log("info", "listening", {
     port: PORT,
     v: PROTOCOL_VERSION,
+    versions: [...VERSIONS.keys()],
     origins: ORIGINS.any ? ["*"] : [...ORIGINS.allowed, "(same host)"],
     quickMatch: QUICK_MATCH,
     trustProxy: TRUST_PROXY || "off",

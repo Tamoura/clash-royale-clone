@@ -1,0 +1,196 @@
+/**
+ * The server welcomes two game versions at once (S44): version 3 (the game
+ * up to round 10) and version 4 (the rules update). Each version meets only
+ * its own; when a room's maker and the friend who typed its code run
+ * different versions, nobody waits at the door and each side is told who
+ * needs to update. Version 3 is held to exactly version 3's lists, whatever
+ * version 4 adds.
+ */
+import { describe, expect, it } from "vitest";
+import { GAME_VERSIONS, V3, V3_CARDS, V4, V4_NEW_CARDS } from "./gameVersions";
+import { RoomHub, type Outbound } from "./rooms";
+import type { CardId } from "../game/cards";
+import { CARDS, isDeckable } from "../game/cards";
+import { TOWER_TROOP_IDS } from "../game/towers";
+import { ABILITY_IDS } from "../game/abilities";
+import type { Loadout, ServerMsg } from "./protocol";
+import { ONLINE_ELIXIR_RATES, parseRelayMsg, playableCardIds, versionSets, type VersionSets } from "./validate";
+
+const DECK_A = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"] as CardId[];
+const DECK_B = ["wizard", "witch", "skeletons", "gargoyles", "valkyrie", "hog-rider", "cannon", "zap"] as CardId[];
+const MODE = { elixirRate: 1, mirror: false };
+const HOST: Loadout = { nick: 777, crest: 2, tower: "duchess", ability: "rally" };
+const GUEST: Loadout = { nick: 12, crest: 9, tower: "cannoneer", ability: null };
+
+const VERSIONS: ReadonlyMap<number, VersionSets> = new Map([...GAME_VERSIONS].map(([v, r]) => [v, versionSets(r)] as const));
+const parse = (m: unknown) => parseRelayMsg(JSON.stringify(m), VERSIONS);
+
+function hub(): RoomHub {
+  let n = 0;
+  let t = 0;
+  return new RoomHub(() => ["LION42", "BEAR17", "WOLF88"][n++ % 3], {
+    now: () => 1_000_000,
+    rng: () => 0.5,
+    token: () => (++t).toString(16).padStart(32, "0"),
+    seed: () => 4242,
+  });
+}
+
+const to = (out: Outbound[], conn: string): ServerMsg[] => out.filter((o) => o.to === conn).map((o) => o.msg);
+
+/** host1 makes a room on version `hv`; guest1 types its code on version `gv`. */
+function meet(hv: number, gv: number) {
+  const h = hub();
+  const created = h.create("host1", DECK_A, MODE, { loadout: HOST, v: hv });
+  const code = (created[0].msg as { code: string }).code;
+  const joined = h.join("guest1", code, DECK_B, { loadout: GUEST, v: gv });
+  return { h, code, joined };
+}
+
+describe("the versions the server welcomes", () => {
+  it("are 3 and 4, oldest first", () => {
+    expect([...GAME_VERSIONS.keys()]).toEqual([3, 4]);
+    expect(GAME_VERSIONS.get(3)).toBe(V3);
+    expect(GAME_VERSIONS.get(4)).toBe(V4);
+  });
+
+  it("version 3's lists are frozen: round 10's 41 deckable cards, three tower troops, three King's powers, rates 1, 3, 7", () => {
+    expect(V3_CARDS).toHaveLength(41);
+    expect(new Set(V3_CARDS).size).toBe(41);
+    expect(Object.isFrozen(V3_CARDS)).toBe(true);
+    expect(V3.towers).toEqual(["princess", "cannoneer", "duchess"]);
+    expect(V3.abilities).toEqual(["rally", "restore", "salvo"]);
+    expect(V3.sparksRates).toEqual([1, 3, 7]);
+  });
+
+  it("every version 3 card is still in the game, and can still be put in a deck (cards are never taken away)", () => {
+    for (const id of V3_CARDS) {
+      expect(CARDS[id as CardId], id).toBeDefined();
+      expect(isDeckable(id as CardId), id).toBe(true);
+    }
+  });
+
+  it("version 4's card list is exactly the game's own deck cards (add a new card's id to V4_NEW_CARDS)", () => {
+    expect([...V4.cards].sort()).toEqual([...playableCardIds()].sort());
+    expect(V4.cards).toEqual([...V3_CARDS, ...V4_NEW_CARDS]);
+    for (const id of V4_NEW_CARDS) expect(V3_CARDS, id).not.toContain(id);
+  });
+
+  it("version 4's tower troops, King's powers and rates are the game's own", () => {
+    expect([...V4.towers]).toEqual([...TOWER_TROOP_IDS]);
+    expect([...V4.abilities]).toEqual([...ABILITY_IDS]);
+    expect([...V4.sparksRates]).toEqual([...ONLINE_ELIXIR_RATES]);
+  });
+});
+
+describe("the server's gate takes each version by its own lists", () => {
+  for (const v of [3, 4]) {
+    it(`a version ${v} create, join and quick pass, stamped with their version`, () => {
+      expect(parse({ t: "create", v, deck: DECK_A, mode: MODE, loadout: HOST })).toEqual({ t: "create", v, deck: DECK_A, mode: MODE, loadout: HOST });
+      expect(parse({ t: "join", v, code: "lion42", deck: DECK_B, loadout: GUEST })).toEqual({ t: "join", v, code: "LION42", deck: DECK_B, loadout: GUEST });
+      expect(parse({ t: "quick", v, deck: DECK_A, mode: MODE, loadout: HOST })).toEqual({ t: "quick", v, deck: DECK_A, mode: MODE, loadout: HOST });
+    });
+  }
+
+  it("any other version (or none) is told to update, as before", () => {
+    for (const v of [1, 2, 5, 99]) {
+      expect(parse({ t: "create", v, deck: DECK_A, mode: MODE, loadout: HOST })).toEqual({ error: "update-required" });
+      expect(parse({ t: "join", v, code: "LION42", deck: DECK_B, loadout: GUEST })).toEqual({ error: "update-required" });
+    }
+    expect(parse({ t: "create", deck: DECK_A, mode: MODE, loadout: HOST })).toEqual({ error: "update-required" });
+    expect(parse({ t: "create", v: "4", deck: DECK_A, mode: MODE, loadout: HOST })).toEqual({ error: "bad-message" });
+  });
+
+  it("a card only version 4 knows is refused in a version 3 deck, and taken in a version 4 deck", () => {
+    // A stand-in: a version 4 list with one more card than version 3's.
+    const v4 = versionSets({ ...V4, cards: [...V4.cards, "astronomer"] });
+    const versions = new Map([[3, versionSets(V3)], [4, v4]]);
+    const deck = [...DECK_A.slice(0, 7), "astronomer"];
+    expect(parseRelayMsg(JSON.stringify({ t: "create", v: 3, deck, mode: MODE, loadout: HOST }), versions)).toEqual({ error: "bad-message" });
+    expect(parseRelayMsg(JSON.stringify({ t: "create", v: 4, deck, mode: MODE, loadout: HOST }), versions)).toMatchObject({ t: "create", v: 4, deck });
+    // A frame carries no version: any welcomed version's card passes the
+    // gate, and the room then keeps each player to their own deck.
+    const f = { t: "frame", frame: { tick: 3, side: "player", commands: [{ side: "player", cardId: "astronomer", x: 4, y: 20 }] } };
+    expect(parseRelayMsg(JSON.stringify(f), versions)).toMatchObject({ t: "frame" });
+    expect(parseRelayMsg(JSON.stringify({ ...f, frame: { ...f.frame, commands: [{ side: "player", cardId: "dragon-king", x: 4, y: 20 }] } }), versions)).toEqual({
+      error: "bad-message",
+    });
+  });
+
+  it("a tower troop or King's power only version 4 knows is refused in a version 3 loadout", () => {
+    const v4 = versionSets({ ...V4, towers: [...V4.towers, "falconer"], abilities: [...V4.abilities, "lane-shield"] });
+    const versions = new Map([[3, versionSets(V3)], [4, v4]]);
+    for (const loadout of [{ ...HOST, tower: "falconer" }, { ...HOST, ability: "lane-shield" }]) {
+      expect(parseRelayMsg(JSON.stringify({ t: "create", v: 3, deck: DECK_A, mode: MODE, loadout }), versions)).toEqual({ error: "bad-message" });
+      expect(parseRelayMsg(JSON.stringify({ t: "create", v: 4, deck: DECK_A, mode: MODE, loadout }), versions)).toMatchObject({ t: "create", loadout });
+    }
+  });
+
+  it("keeps every check it had: sizes, typed names, extra loadout fields, the champion, rates", () => {
+    const bad: unknown[] = [
+      { t: "create", v: 4, deck: [...DECK_A.slice(0, 7), "champion"], mode: MODE, loadout: HOST },
+      { t: "create", v: 3, deck: DECK_A.slice(0, 7), mode: MODE, loadout: HOST },
+      { t: "create", v: 4, deck: DECK_A, mode: { elixirRate: 2, mirror: false }, loadout: HOST },
+      { t: "join", v: 3, code: "LION42", deck: DECK_B, loadout: { ...GUEST, title: "Sara" } },
+      { t: "join", v: 4, code: "LI ON", deck: DECK_B, loadout: GUEST },
+    ];
+    for (const m of bad) expect(parse(m), JSON.stringify(m)).toEqual({ error: "bad-message" });
+    expect(parse({ t: "join", v: 4, code: "LION42", deck: DECK_B, loadout: { name: "Sara", crest: 1, tower: "princess", ability: null } })).toEqual({
+      error: "update-required",
+    });
+    expect(parseRelayMsg("x".repeat(5000), VERSIONS)).toEqual({ error: "bad-message" });
+  });
+});
+
+describe("rooms by version", () => {
+  it("version 3 meets version 3 exactly as before: a knock, Let them in?, then the start", () => {
+    const { h, code, joined } = meet(3, 3);
+    expect(to(joined, "host1")).toEqual([{ t: "knock", id: 1, guest: { nick: 12, crest: 9 } }]);
+    expect(to(joined, "guest1")).toEqual([{ t: "knock-wait" }]);
+    const start = h.letIn("host1", 1, true);
+    expect(to(start, "host1")[0]).toMatchObject({ t: "start", role: "host", hostDeck: DECK_A, guestDeck: DECK_B, code });
+    expect(to(start, "guest1")[0]).toMatchObject({ t: "start", role: "guest" });
+  });
+
+  it("version 4 meets version 4 the same way", () => {
+    const { h, joined } = meet(4, 4);
+    expect(to(joined, "host1")[0]).toMatchObject({ t: "knock", id: 1 });
+    expect(to(joined, "guest1")).toEqual([{ t: "knock-wait" }]);
+    expect(to(h.letIn("host1", 1, true), "guest1")[0]).toMatchObject({ t: "start", role: "guest" });
+  });
+
+  it("a version 4 room and a version 3 friend: the friend is told to update, the room keeps waiting with its code", () => {
+    const { h, code, joined } = meet(4, 3);
+    expect(to(joined, "guest1")).toEqual([{ t: "error", reason: "update-required" }]);
+    expect(to(joined, "host1")).toEqual([{ t: "knock-older" }]);
+    expect(h.stats()).toMatchObject({ rooms: 1, knocks: 0 });
+    // The friend updates and types the same code again: now they knock.
+    const again = h.join("guest2", code, DECK_B, { loadout: GUEST, v: 4 });
+    expect(to(again, "host1")[0]).toMatchObject({ t: "knock" });
+    expect(to(h.letIn("host1", 1, true), "guest2")[0]).toMatchObject({ t: "start", role: "guest" });
+  });
+
+  it("a version 3 room and a version 4 friend: the friend hears their friend needs to update, the room's maker is told to update", () => {
+    const { h, code, joined } = meet(3, 4);
+    expect(to(joined, "guest1")).toEqual([{ t: "error", reason: "friend-update" }]);
+    expect(to(joined, "host1")).toEqual([{ t: "error", reason: "update-required" }]);
+    // The older page gives up its room on update-required; the server closes it too.
+    expect(h.stats()).toMatchObject({ rooms: 0, knocks: 0 });
+    expect(to(h.join("guest2", code, DECK_B, { loadout: GUEST, v: 3 }), "guest2")).toEqual([{ t: "error", reason: "no-such-room" }]);
+    // The maker's own goodbye afterwards changes nothing.
+    expect(h.leave("host1")).toEqual([]);
+  });
+
+  it("a version miss never reaches the door: no knock, and a full room still says full", () => {
+    const { h, code } = meet(4, 4);
+    expect(to(h.join("guest2", code, DECK_B, { loadout: GUEST, v: 3 }), "guest2")).toEqual([{ t: "error", reason: "room-full" }]);
+  });
+
+  it("quick match only pairs the same version", () => {
+    const h = hub();
+    expect(to(h.quick("a", DECK_A, MODE, { loadout: HOST, v: 3 }), "a")).toEqual([{ t: "queued", position: 1 }]);
+    expect(to(h.quick("b", DECK_B, MODE, { loadout: GUEST, v: 4 }), "b")).toEqual([{ t: "queued", position: 1 }]);
+    expect(to(h.quick("c", DECK_B, MODE, { loadout: GUEST, v: 4 }), "c")[0]).toMatchObject({ t: "start", role: "guest" });
+    expect(to(h.quick("d", DECK_B, MODE, { loadout: GUEST, v: 3 }), "d")[0]).toMatchObject({ t: "start", role: "guest" });
+  });
+});
