@@ -106,7 +106,9 @@ export type NewsPic =
   // Round 11 (both editions): the lane shield of Friendly battles, the Big
   // Finish in Party modes, a head start a grown-up can give, and the theme
   // bots that lead with their own cards.
-  | "shieldlane" | "finale" | "headstart" | "themebots";
+  | "shieldlane" | "finale" | "headstart" | "themebots"
+  // Round 11 (both editions): Team up, two friends against the computer.
+  | "team";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -326,6 +328,13 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "newcards",
         title: ["Three new cards", "ثلاث بطاقات جديدة"],
         line: ["Lamp Keeper, Toymaker and Kite Flyer.", "الفلكي والمهندسة والصقّار."],
+      },
+      {
+        // Team up (S44): two friends' crests and a handshake, as Play a friend shows it.
+        pic: "team",
+        title: ["Team up with a friend", "العبا معًا كفريق"],
+        line: ["Beat the computer together, in Play a friend.", "اهزما الكمبيوتر معًا، في «العب مع صديق»."],
+        online: true,
       },
       // The twists-and-head-start track (S44): four small tiles, so the
       // sheet still fits one phone screen.
@@ -721,6 +730,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "themebots") {
     // A wing, for the Sky Bot's flyers.
     box.innerHTML = `<i class="wn-big">${icon("wing")}</i>`;
+  } else if (pic === "team") {
+    // Two friends' crests side by side, with Team up's handshake.
+    box.innerHTML = `<i class="wn-big">${icon("crest-3")}</i><i class="wn-big">${icon("crest-8")}</i><i class="wn-lockbadge">${icon("handshake")}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

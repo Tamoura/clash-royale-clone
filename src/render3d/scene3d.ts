@@ -778,7 +778,15 @@ export class Battle3D {
   sync(state: BattleState, dt: number, alpha = 1): void {
     if (state !== this.syncState) {
       // A new battle: bake both decks' troop rigs now, while the countdown runs.
-      prewarmBakes([...state.player.hand.cards, ...state.player.hand.queue, ...state.enemy.hand.cards, ...state.enemy.hand.queue]);
+      // A team game's second player (S44) brings their own deck.
+      const mate = state.player.mate;
+      prewarmBakes([
+        ...state.player.hand.cards,
+        ...state.player.hand.queue,
+        ...state.enemy.hand.cards,
+        ...state.enemy.hand.queue,
+        ...(mate ? [...mate.hand.cards, ...mate.hand.queue] : []),
+      ]);
     }
     this.syncState = state;
     // The cast leans toward THIS frame's camera (the guest's flipped view

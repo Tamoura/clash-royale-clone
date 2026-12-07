@@ -179,6 +179,8 @@ export const SAVE_KEYS: readonly SaveKeyDef[] = [
   { key: "cr-clone-chest-tapped", cls: P, shape: "text", note: "the kid has opened a gift from the shelf: no pointer hand (ui/screens/chests.ts)" },
   { key: "cr-clone-newcards-seen", cls: P, shape: "text", note: "the new-cards sheet was seen (newCards.ts)" },
   { key: "cr-clone-difficulty", cls: P, shape: "text", note: "bot difficulty choice (difficulty.ts)" },
+  { key: "cr-clone-team-level", cls: P, shape: "number", note: "Team up: the computer's level last chosen, 0 to 4 (match/teamPlay.ts, S44)" },
+  { key: "cr-clone-team-guide-seen", cls: P, shape: "text", note: "Team up's first-time guide was seen (match/teamPlay.ts, S44)" },
   { key: "cr-clone-auto-history", cls: P, shape: "json", note: "auto difficulty history (difficulty.ts)" },
   { key: "cr-clone-mode", cls: P, shape: "text", note: "chosen battle mode (modes.ts)" },
   { key: "cr-clone-ability", cls: P, shape: "text", note: "chosen king ability (abilities.ts)" },

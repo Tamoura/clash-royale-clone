@@ -50,6 +50,8 @@ export class Lockstep {
   private pendingAbility = false;
   private pendingEmotes: number[] = [];
   private simTick = 0;
+  /** The other player is gone for good (team play): their missing frames count as empty. */
+  private solo = false;
 
   constructor(
     private readonly localSide: Side,
@@ -86,10 +88,29 @@ export class Lockstep {
     if (this.pendingEmotes.length < MAX_EMOTES_PER_FRAME) this.pendingEmotes.push(emote);
   }
 
-  /** True once both players' frames for the next tick to simulate are present. */
+  /**
+   * True once both players' frames for the next tick to simulate are present
+   * (after {@link goSolo}, once ours is).
+   */
   ready(): boolean {
     const slot = this.frames.get(this.simTick);
-    return !!slot && slot.player !== undefined && slot.enemy !== undefined;
+    if (!slot || slot[this.localSide] === undefined) return false;
+    return this.solo || slot[this.localSide === "player" ? "enemy" : "player"] !== undefined;
+  }
+
+  /**
+   * The other player is gone for good (team play, S44: a teammate who left
+   * while the computer still plays): from now on every tick runs with our
+   * own frame alone. Their frames already in hand still count, so nothing
+   * they sent is lost. Only this tablet plays on, so nothing has to agree.
+   */
+  goSolo(): void {
+    this.solo = true;
+  }
+
+  /** Whether {@link goSolo} was called. */
+  get alone(): boolean {
+    return this.solo;
   }
 
   /**

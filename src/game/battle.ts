@@ -136,6 +136,11 @@ export interface Entity {
    * walks back to it when none are left. Absent for every other troop.
    */
   holdAt?: { x: number; y: number };
+  /**
+   * Played by the side's second player (team play, S44: src/game/team.ts).
+   * An Elixir Collector pays that player. Absent for seat 0 and towers.
+   */
+  seat?: 1;
   /** Magazine: shots left / capacity (undefined or 0 capacity = unlimited). */
   ammo?: number;
   ammoMax?: number;
@@ -159,23 +164,42 @@ export interface SideStats {
 /** Card upgrade levels (absent = level 1). */
 export type CardLevels = Partial<Record<CardId, number>>;
 
-export interface SideState {
+/**
+ * Who plays a side's cards: seat 0, the side's own player, and seat 1, a
+ * second player on the same side (team play, S44: src/game/team.ts). A
+ * side without a teammate has only seat 0.
+ */
+export type Seat = 0 | 1;
+
+/** One player's own hand and Sparks: what a seat plays its cards from. */
+export interface SeatState {
   elixir: ElixirState;
   hand: HandState;
-  crowns: number;
+  /** This seat's Sparks spent and leaked (a side's seat 0 also keeps the side's damage). */
   stats: SideStats;
   levels: CardLevels;
-  /** Last non-Mirror card this side played — what a Mirror would copy. */
+  /** Last non-Mirror card this seat played — what a Mirror would copy. */
   lastPlayed: CardId | null;
-  /** King's Ability chosen for this match (null = none) and its meter 0..1. */
-  ability: AbilityId | null;
-  abilityCharge: number;
   /**
-   * This side's own Sparks pace, times the battle's (src/game/setup.ts: a
+   * This seat's own Sparks pace, times the battle's (src/game/setup.ts: a
    * head start, or "they start with less"). Absent = 1, the same pace as
    * the other side.
    */
   sparksRate?: number;
+}
+
+/** A side: its seat 0 player's hand and Sparks, its crowns and its King's power. */
+export interface SideState extends SeatState {
+  crowns: number;
+  /** King's Ability chosen for this match (null = none) and its meter 0..1. */
+  ability: AbilityId | null;
+  abilityCharge: number;
+  /**
+   * The second player on this side (team play, S44: src/game/team.ts), with
+   * their own hand and Sparks. The side's towers, crowns and King's power
+   * are shared. Absent in every other battle.
+   */
+  mate?: SeatState;
 }
 
 export interface SpellEffect {
@@ -267,8 +291,9 @@ export interface BattleResult {
  * layer drains this list each frame to trigger sounds and effects.
  */
 export type BattleEvent =
-  | { type: "deploy"; side: Side; cardId: CardId; x: number; y: number }
-  | { type: "spell"; side: Side; cardId: CardId; x: number; y: number }
+  /** `seat` 1: a teammate's play (team play, S44); render only. */
+  | { type: "deploy"; side: Side; cardId: CardId; x: number; y: number; seat?: 1 }
+  | { type: "spell"; side: Side; cardId: CardId; x: number; y: number; seat?: 1 }
   | {
       type: "attack";
       kind: EntityKind;
@@ -501,6 +526,15 @@ export function createBattle(
 
 export function sideState(state: BattleState, side: Side): SideState {
   return side === "player" ? state.player : state.enemy;
+}
+
+/**
+ * The hand and Sparks a seat plays from: seat 0 is the side itself, seat 1
+ * its teammate (team play, S44). Null for seat 1 on a side with no teammate.
+ */
+export function seatState(state: BattleState, side: Side, seat: Seat = 0): SeatState | null {
+  const s = sideState(state, side);
+  return seat === 0 ? s : (s.mate ?? null);
 }
 
 export function isBuilding(e: Entity): boolean {
@@ -932,10 +966,11 @@ export function effectiveCard(
   state: BattleState,
   side: Side,
   cardId: CardId,
+  seat: Seat = 0,
 ): { card: ReturnType<typeof getCard>; cost: number } | null {
   const card = getCard(cardId);
   if (cardId !== "mirror") return { card, cost: card.cost };
-  const last = sideState(state, side).lastPlayed;
+  const last = seatState(state, side, seat)?.lastPlayed ?? null;
   if (!last) return null;
   const copied = getCard(last);
   return { card: copied, cost: copied.cost + 1 };
@@ -948,13 +983,15 @@ export function checkDeploy(
   cardId: CardId,
   x: number,
   y: number,
+  seat: Seat = 0,
 ): DeployCheck {
   if (state.result) return "finished";
-  const me = sideState(state, side);
-  if (!me.hand.cards.includes(cardId)) return "not-in-hand";
+  // A seat plays from its own hand and Sparks (team play, S44).
+  const me = seatState(state, side, seat);
+  if (!me || !me.hand.cards.includes(cardId)) return "not-in-hand";
   // The Mirror validates as the card it would copy (spot rules and cost
   // both come from the copied card); with nothing to copy it's dead.
-  const eff = effectiveCard(state, side, cardId);
+  const eff = effectiveCard(state, side, cardId, seat);
   if (!eff) return "bad-spot";
   const { card, cost } = eff;
   // A Digger tunnels: any dry tile (or bridge) clear of tower and building
@@ -975,7 +1012,8 @@ export function checkDeploy(
 }
 
 /**
- * Attempt to play a card for `side` at (x, y).
+ * Attempt to play a card for `side` at (x, y), from `seat`'s hand and
+ * Sparks (seat 1: a teammate's, team play S44; seat 0 otherwise).
  * Returns false (with no state change) if the card is not in hand,
  * unaffordable, or the position is invalid.
  */
@@ -985,12 +1023,15 @@ export function deployCard(
   cardId: CardId,
   x: number,
   y: number,
+  seat: Seat = 0,
 ): boolean {
-  if (checkDeploy(state, side, cardId, x, y) !== "ok") return false;
-  const me = sideState(state, side);
+  if (checkDeploy(state, side, cardId, x, y, seat) !== "ok") return false;
+  const me = seatState(state, side, seat)!;
+  const firstId = state.nextEntityId;
+  const eventsAt = state.events.length;
   // The hand rotates the card that was PLAYED (mirror stays a mirror in
   // the cycle), but everything else executes the EFFECTIVE card.
-  const { card, cost } = effectiveCard(state, side, cardId)!;
+  const { card, cost } = effectiveCard(state, side, cardId, seat)!;
   me.elixir = trySpend(me.elixir, cost)!;
   me.stats.elixirSpent += cost;
   me.hand = playCard(me.hand, cardId);
@@ -1060,5 +1101,17 @@ export function deployCard(
       applySpell(state, side, "mega-knight", x, y, 140, 3, 0, 1.8);
     }
   }
+  // A teammate's play (team play, S44): what it put on the field is theirs
+  // (an Elixir Collector pays them), and its moments say so (render only).
+  if (seat === 1) markSeat(state, firstId, eventsAt);
   return true;
+}
+
+/** Mark the entities and events a seat 1 play made (ids from `firstId`, events from `eventsAt`). */
+function markSeat(state: BattleState, firstId: number, eventsAt: number): void {
+  for (const e of state.entities) if (e.id >= firstId) e.seat = 1;
+  for (let i = eventsAt; i < state.events.length; i++) {
+    const ev = state.events[i];
+    if (ev.type === "deploy" || ev.type === "spell") ev.seat = 1;
+  }
 }

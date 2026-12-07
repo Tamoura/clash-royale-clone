@@ -491,6 +491,31 @@
 #topbar.v2 .ptrophies[hidden] {
   display: none;
 }
+/* Team up (S44): the teammate's crest overlaps ours a little, and their
+   nickname sits under our name. The crest stays on the smallest phones,
+   where the names give way, and with the biggest text, where our own
+   shield goes (the one-row band below). */
+#topbar.v2 .hud-badge.hud-mate {
+  margin-inline-start: -12px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+#topbar.v2 .pmate {
+  max-width: 12ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.9);
+}
+/* A teammate who has gone (the game plays on alone): their crest and name dim. */
+#topbar.v2 .crowns.mate-away .hud-mate,
+#topbar.v2 .crowns.mate-away .pmate {
+  opacity: 0.45;
+}
+#topbar.v2 .pmate[hidden],
+#topbar.v2 .hud-mate[hidden] {
+  display: none;
+}
 #topbar.v2 .ptrophies .ui-icon {
   width: 12px;
   height: 12px;
@@ -1117,6 +1142,12 @@
 @media (max-width: 599px) and (min-aspect-ratio: 47/100) {
   :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .clock { padding-inline: 4px; }
   :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns.player .hud-badge { display: none; }
+  /* Team up (S44): your teammate's crest stays in your chip, the one sign
+     on this band of who plays beside you (your own shield still goes). */
+  :root[data-layout="tall"]:not([data-text-scale="normal"]) #topbar.v2 .crowns.player .hud-badge.hud-mate:not([hidden]) {
+    display: grid;
+    margin-inline-start: 0;
+  }
 }
 @media (max-width: 599px) and (min-aspect-ratio: 47/100) {
   /* No room for both names on one row: the opponent's stays (as much of it

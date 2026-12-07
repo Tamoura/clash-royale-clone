@@ -44,9 +44,12 @@ import {
   createBattle,
   deployCard,
   effectiveCard,
+  seatState,
   spawnUnits,
   type BattleState,
   type CardLevels,
+  type Seat,
+  type SeatState,
 } from "./game/battle";
 import { BOT_PROFILE_DEFAULTS, createBot, tickBot, type BotProfile, type BotState } from "./game/bot";
 import {
@@ -193,11 +196,14 @@ import {
   leaveOnline,
   onlineOpponentLabel,
   onlineSession,
+  onlineTeam,
+  onlineTeammateLabel,
   restartOnline,
   sendOnlineEmote,
   setOnlineEmotes,
   stepOnline,
 } from "./match/online";
+import { teamWord } from "./match/teamPlay";
 import { CHAMPION_BONUS_GOLD, currentStreak, settleMatch } from "./match/rewards";
 import {
   botTrophies,
@@ -728,9 +734,14 @@ function localSide(): Side {
   return onlineSession()?.side ?? "player";
 }
 
-/** The local player's side-state (hand, elixir) in the current battle. */
-function mySideState(): BattleState["player"] {
-  return localSide() === "player" ? battle.player : battle.enemy;
+/** Whose hand and Sparks the local player plays: 1 for the friend in a team game (S44), else 0. */
+function localSeat(): Seat {
+  return onlineSession()?.seat ?? 0;
+}
+
+/** The local player's hand and Sparks in the current battle (a team game's friend: their own seat's). */
+function mySideState(): SeatState {
+  return seatState(battle, localSide(), localSeat()) ?? battle.player;
 }
 
 let scene: Battle3D;
@@ -839,7 +850,7 @@ function selectCard(id: CardId | null): void {
   hud.setSelected(id);
   // Troops and buildings show where they may go (the Mirror as what it copies);
   // the placement map picks the lane map or the Digger's dig map from the card.
-  const plays = id === null ? null : (effectiveCard(battle, localSide(), id)?.card ?? getCard(id));
+  const plays = id === null ? null : (effectiveCard(battle, localSide(), id, localSeat())?.card ?? getCard(id));
   scene.setZoneVisible(plays !== null && plays.kind !== "spell", plays);
   // Nothing selected, nothing previewed: a ghost never outlives its card. A
   // card picked with a key previews at a resting mouse at once.
@@ -1555,9 +1566,12 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     else openHome();
   },
   // A Family turn's Play again moves the round on, and says so (S42).
+  // A team game's is a calm Play again (S44), never a rematch against anyone.
   againLabel: () =>
     onlineSession()
-      ? null
+      ? onlineTeam()
+        ? teamWord("playAgain")
+        : null
       : guestBattle
         ? familyAgainLabel(battle)
         : battleKind === "adventure"
@@ -1573,6 +1587,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
     });
   },
   isOnline: () => onlineSession() !== null,
+  // Team up (S44): the teammate beside us on our banner, and whose hand and Sparks this tablet plays.
+  teammateLabel: () => onlineTeammateLabel(),
+  seat: () => localSeat(),
   // Online opponents are labelled by the online module (hud.setCallbacks).
   opponentLabel: () =>
     onlineSession()
@@ -1591,8 +1608,9 @@ const hud = new Hud(topbar, hudRoot, overlay, {
   wallet: () => ({ gold: meta.profile.gold, trophies: meta.profile.trophies }),
   // A puzzle (S39) or a trail battle (S38) is left freely: no "counts as a
   // loss" question, nothing counted.
+  // Leaving a team game (S44) is never a loss: the teammate plays on.
   leaveCost: () =>
-    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail()
+    replaying || guestBattle || (sandboxNow() && !onlineSession()) || livePuzzle() || liveTrail() || onlineTeam()
       ? null
       : ladderMatch()
         ? trophyLossAt(meta.profile.trophies)
@@ -2230,10 +2248,10 @@ function refreshPreview(): void {
   // Preview what will actually happen: the Mirror aims and ghosts as the
   // card it would copy (blast radius, troop ghost), not as itself.
   const card =
-    effectiveCard(battle, localSide(), selectedCard)?.card ?? getCard(selectedCard);
+    effectiveCard(battle, localSide(), selectedCard, localSeat())?.card ?? getCard(selectedCard);
   const rect = canvasRect();
   const pos = scene.pick(lastPointer.x, lastPointer.y, rect);
-  const check = pos === null ? null : checkDeploy(battle, localSide(), selectedCard, pos.x, pos.y);
+  const check = pos === null ? null : checkDeploy(battle, localSide(), selectedCard, pos.x, pos.y, localSeat());
   const placing = card.kind !== "spell";
   const badSpot = check === "bad-spot";
   const radius =
@@ -2369,7 +2387,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
   const pos = scene.pick(clientX, clientY);
   if (!pos) return;
   const side = localSide();
-  const verdict = checkDeploy(battle, side, selectedCard, pos.x, pos.y);
+  const verdict = checkDeploy(battle, side, selectedCard, pos.x, pos.y, localSeat());
   if (verdict === "ok") {
     const online = onlineSession();
     if (online) {
@@ -2428,7 +2446,7 @@ function tryDeployAt(clientX: number, clientY: number): void {
     // The answer is on the field, not in the hand: say why at the finger,
     // flash the region the words mean, and drop the ghost there and then.
     audio.cantPlaceHere();
-    const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y);
+    const why = badSpotReason(battle, side, selectedCard, pos.x, pos.y, localSeat());
     if (why) {
       scene.badSpotPulse(pos.x, pos.y);
       hud.dropHint(badSpotText(why), clientX, clientY);
@@ -2588,8 +2606,15 @@ const battleEventSteps: readonly EventStep[] = [
   (ev) => scene.onEvent(ev),
   (ev) => emit("battleEvent", { ev, mySide: localSide() }),
   (ev) => {
-    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide()) {
+    // Our own plays only (a team game's teammate plays their own, S44).
+    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide() && (ev.seat ?? 0) === localSeat()) {
       battleCardsPlayed++;
+    }
+  },
+  (ev) => {
+    // Team up (S44): where our teammate's card landed flashes, so a child sees who played it.
+    if ((ev.type === "deploy" || ev.type === "spell") && ev.side === localSide() && (ev.seat ?? 0) !== localSeat()) {
+      scene.deployFlash(ev.x, ev.y);
     }
   },
   (ev) => {
@@ -2812,7 +2837,7 @@ if (import.meta.env.DEV) {
     tick: () => onlineSession()?.tick ?? 0,
     net: () => {
       const s = onlineSession();
-      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved() };
+      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved(), seat: s.seat, team: s.team, alone: s.playingAlone };
     },
     mode: () => mode(),
     entities: () => battle.entities.length,
@@ -2826,7 +2851,7 @@ if (import.meta.env.DEV) {
     /** The field's tiles 0..18 x 0..32 on screen (page px; either viewpoint). */
     fieldRect: () => fieldRect(),
     /** The sim's verdict for the local player dropping `cardId` at (x, y). */
-    check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y),
+    check: (cardId: CardId, x: number, y: number) => checkDeploy(battle, localSide(), cardId, x, y, localSeat()),
     /** Watch again (S43): taping now, the tape being watched (and whether it still matches), the last kept number. */
     tape: () => ({
       taping: taping !== null,

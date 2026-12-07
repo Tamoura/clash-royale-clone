@@ -55,6 +55,15 @@ export function stateChecksum(state: BattleState): number {
   };
   mixSide(state.player, "player");
   mixSide(state.enemy, "enemy");
+  // A team battle's second player (S44): their own bar and hand. Only when
+  // there is one, so every other battle's digest is as before.
+  for (const side of [state.player, state.enemy]) {
+    const mate = side.mate;
+    if (!mate) continue;
+    mix(Math.round(mate.elixir.amount * 1000));
+    for (const id of mate.hand.cards) mixStr(id);
+    mixStr(mate.hand.queue[0] ?? "");
+  }
   mix(state.projectiles.length);
   mix(state.buffZones.length);
   mix(state.pendingSpells.length);

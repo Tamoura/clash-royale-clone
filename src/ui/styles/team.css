@@ -1,0 +1,153 @@
+/*
+ * Team up (S44): the first-time guide and Play a friend's team choices.
+ * Text never under 12 px (the --fs-* steps start there); less motion keeps
+ * everything still.
+ */
+
+/* ---- The first-time guide ---------------------------------------------- */
+.team-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--team-player);
+  text-align: center;
+  animation: lobbyPop var(--dur-slow) var(--ease-pop) both;
+}
+.team-guide.is-still {
+  animation: none;
+}
+.tg-head {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  text-shadow: var(--cr-outline);
+}
+.tg-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 72px;
+}
+.tg-pic .ui-icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+}
+.tg-pic .tg-tower .ui-icon {
+  width: 64px;
+  height: 64px;
+}
+.tg-bot {
+  width: 64px;
+  height: 64px;
+}
+.tg-hand {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: var(--sp-1);
+  border-radius: var(--r-md);
+}
+.tg-hand--a {
+  box-shadow: inset 0 0 0 2px var(--team-player);
+}
+.tg-hand--b {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tg-spark {
+  display: inline-grid;
+  place-items: center;
+}
+.tg-hand .tg-spark {
+  position: absolute;
+  inset-inline-end: -10px;
+  bottom: -8px;
+}
+.tg-pic .tg-hand .tg-spark .ui-icon {
+  width: 26px;
+  height: 26px;
+}
+.tg-pic .tg-spark--big .ui-icon {
+  width: 34px;
+  height: 34px;
+}
+.tg-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+.tg-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: bold;
+}
+.tg-line {
+  margin: 0;
+  max-width: 30ch;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  color: var(--on-surface);
+}
+.tg-dots {
+  display: flex;
+  gap: 6px;
+}
+.tg-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--on-surface-dim);
+  opacity: 0.45;
+}
+.tg-dots i.is-on {
+  background: var(--team-player);
+  opacity: 1;
+}
+.tg-actions {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.tg-actions .tg-next {
+  min-width: min(100%, 220px);
+}
+
+/* ---- Play a friend: the two ways to play, the computer's level ---------- */
+.lobby-way .ui-seg__group,
+.lobby-level .ui-seg__group {
+  flex-wrap: wrap;
+}
+.lobby-way .ui-seg__opt,
+.lobby-level .ui-seg__opt {
+  min-width: max-content;
+}
+.lobby-level .ui-seg__blurb {
+  min-height: calc(var(--fs-sm) * var(--lh-sm));
+}
+.lobby-level__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--on-surface-dim);
+}
+.lobby-how {
+  align-self: flex-start;
+}
+/* The team we found: our teammate's ring is our own team's colour. */
+.lobby-found--team {
+  box-shadow: inset 0 0 0 2px var(--team-player);
+}
+.lobby-status .team-guide {
+  width: 100%;
+  box-sizing: border-box;
+}

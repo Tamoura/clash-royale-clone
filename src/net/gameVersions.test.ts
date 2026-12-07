@@ -149,6 +149,69 @@ describe("the server's gate takes each version by its own lists", () => {
   });
 });
 
+describe("Team up (S44): two friends against the computer, version 4 only", () => {
+  const TEAM = { elixirRate: 1, mirror: false, teamFoe: 1 };
+
+  it("version 3 has no team games (frozen); version 4 has the computer's five levels", () => {
+    expect(V3.teamFoes).toEqual([]);
+    expect(Object.isFrozen(V3.teamFoes)).toBe(true);
+    expect(V4.teamFoes).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("a version 4 room keeps its level; a version 3 room drops it and plays as before", () => {
+    expect(parse({ t: "create", v: 4, deck: DECK_A, mode: TEAM, loadout: HOST })).toEqual({ t: "create", v: 4, deck: DECK_A, mode: TEAM, loadout: HOST });
+    for (const foe of [0, 4]) {
+      expect(parse({ t: "create", v: 4, deck: DECK_A, mode: { ...TEAM, teamFoe: foe }, loadout: HOST })).toMatchObject({ mode: { teamFoe: foe } });
+    }
+    expect(parse({ t: "create", v: 3, deck: DECK_A, mode: TEAM, loadout: HOST })).toEqual({ t: "create", v: 3, deck: DECK_A, mode: MODE, loadout: HOST });
+  });
+
+  it("a quick match is never a team game", () => {
+    expect(parse({ t: "quick", v: 4, deck: DECK_A, mode: TEAM, loadout: HOST })).toEqual({ t: "quick", v: 4, deck: DECK_A, mode: MODE, loadout: HOST });
+  });
+
+  it("a team game is at the normal Sparks rate, with no mirror or crazy cards, and a level the version knows", () => {
+    for (const mode of [
+      { ...TEAM, elixirRate: 3 },
+      { ...TEAM, mirror: true },
+      { ...TEAM, crazy: true },
+      { ...TEAM, teamFoe: 5 },
+      { ...TEAM, teamFoe: -1 },
+      { ...TEAM, teamFoe: 1.5 },
+      { ...TEAM, teamFoe: "1" },
+      { ...TEAM, teamFoe: null },
+    ]) {
+      expect(parse({ t: "create", v: 4, deck: DECK_A, mode, loadout: HOST }), JSON.stringify(mode)).toEqual({ error: "bad-message" });
+    }
+    // crazy: false is plain Normal Sparks.
+    expect(parse({ t: "create", v: 4, deck: DECK_A, mode: { ...TEAM, crazy: false }, loadout: HOST })).toMatchObject({ mode: { teamFoe: 1 } });
+  });
+
+  it("a team game never carries a head start: the two friends are on one side", () => {
+    for (const guestHeadStart of [1, 2]) {
+      expect(parse({ t: "create", v: 4, deck: DECK_A, mode: { ...TEAM, guestHeadStart }, loadout: HOST })).toEqual({ error: "bad-message" });
+    }
+    // "None" is no head start at all, so the team game stands.
+    const m = parse({ t: "create", v: 4, deck: DECK_A, mode: { ...TEAM, guestHeadStart: 0 }, loadout: HOST }) as unknown as { mode: Record<string, unknown> };
+    expect(m.mode).toEqual(TEAM);
+    // A version 3 room drops both and plays exactly as before.
+    expect(parse({ t: "create", v: 3, deck: DECK_A, mode: { ...TEAM, guestHeadStart: 2 }, loadout: HOST })).toMatchObject({ mode: MODE });
+  });
+
+  it("a team room meets only version 4: the start names the level for both, and a rematch keeps it", () => {
+    const h = hub();
+    const code = (h.create("host1", DECK_A, TEAM, { loadout: HOST, v: 4 })[0].msg as { code: string }).code;
+    expect(to(h.join("old", code, DECK_B, { loadout: GUEST, v: 3 }), "old")).toEqual([{ t: "error", reason: "update-required" }]);
+    h.join("guest1", code, DECK_B, { loadout: GUEST, v: 4 });
+    const start = h.letIn("host1", 1, true);
+    expect(to(start, "host1")[0]).toMatchObject({ t: "start", role: "host", mode: { teamFoe: 1, seed: 4242 } });
+    expect(to(start, "guest1")[0]).toMatchObject({ t: "start", role: "guest", mode: { teamFoe: 1, seed: 4242 } });
+    h.requestRematch("host1");
+    const again = h.requestRematch("guest1");
+    expect(to(again, "guest1")[0]).toMatchObject({ t: "start", mode: { teamFoe: 1 } });
+  });
+});
+
 describe("rooms by version", () => {
   it("version 3 meets version 3 exactly as before: a knock, Let them in?, then the start", () => {
     const { h, code, joined } = meet(3, 3);

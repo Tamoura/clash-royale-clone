@@ -322,6 +322,8 @@ export function showVersus(
   opponent: string,
   me: { trophies: number; towerTroop: TowerTroopId; ability: AbilityId },
   foeTrophies = botTrophies(me.trophies),
+  /** Our side's name ("You"; a team game's "You and Brave Lion 12", S44). */
+  meName?: string,
 ): void {
   if (reduceMotion()) return;
   document.querySelector(".versus")?.remove();
@@ -349,7 +351,7 @@ export function showVersus(
     mid,
     side(
       "me",
-      tr("You", "أنت"),
+      meName ?? tr("You", "أنت"),
       `${icon("trophy")} ${fmtNum(me.trophies)} ${icon("shield")} ${towerTroopName(me.towerTroop)} · ${tr(ability.name, ability.ar)}`,
     ),
   );
