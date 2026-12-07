@@ -277,6 +277,8 @@ describe("Play a friend: a head start for the friend (S44)", () => {
       const say = (w: readonly [string, string]): string => (edition === "arabic" ? w[1] : w[0]);
       expect(s.root.querySelector(".lobby-label--head")!.textContent).toBe(say(W.lobbyLabel));
       expect(s.root.querySelector(".lobby-note--head")!.textContent).toBe(say(W.lobbyNote));
+      // Round 11 review: it says how to get one yourself (only the room's maker gives one).
+      expect(s.root.querySelector(".lobby-note--head")!.textContent).toContain(edition === "arabic" ? "ليُنشئ صديقك المباراة" : "Your friend makes the game.");
       const opts = s.root.querySelectorAll(".lobby-headstart .ui-seg__opt");
       expect(opts.map((o) => o.textContent)).toEqual([say(W.sizeNone), say(W.sizeSmall), say(W.sizeBig)]);
       expect(opts[0].getAttribute("aria-checked")).toBe("true"); // none until chosen

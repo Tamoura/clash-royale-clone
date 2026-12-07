@@ -2546,3 +2546,23 @@
   inset-inline-start: auto;
   inset-inline-end: max(var(--hug), env(safe-area-inset-right));
 }
+/* A picture inside the start card's hint (round 11): the lane shield as on
+   its button, with its word, so "Tap [shield] Shield" matches the button at
+   every size (a small phone with bigger text shows the button's picture only). */
+.hud-goal__pic {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 2px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 35%, #3f8fe0 0%, #164a8c 75%);
+  color: #fff;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.hud-goal .hud-goal__hint .hud-goal__pic .ui-icon {
+  width: 16px;
+  height: 16px;
+}

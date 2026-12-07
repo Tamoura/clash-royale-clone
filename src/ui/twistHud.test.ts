@@ -88,9 +88,14 @@ describe("what the twists show (twistView, twistStart)", () => {
       const b = createBattle(DEFAULT_DECK, DEFAULT_DECK);
       expect(twistStart(b, "player")).toBeNull();
       applySetup(b, { rules: { laneShields: true } });
-      expect(twistStart(b, "player")).toEqual({ icon: "shield", head: W.startHead[i], sub: W.startSub[i], hint: W.startHint[i] });
+      const pic = { icon: "shield", word: W.shield[i] };
+      expect(twistStart(b, "player")).toEqual({ icon: "shield", head: W.startHead[i], sub: W.startSub[i], hint: W.startHint[i], hintPic: pic });
+      // Round 11 review: it says what the shield does, and the hint shows the shield's own picture (the button's).
+      expect(W.startSub[0]).toBe("It stops their troops in one lane.");
+      expect(W.startHint[i]).toContain("{pic}");
+      expect(W.finaleShieldHint[i]).toContain("{pic}");
       applySetup(b, { rules: { finalMinuteRate: 3 } });
-      expect(twistStart(b, "player")).toEqual({ icon: "hourglass", head: W.finaleHead[i], sub: W.finaleSub[i], hint: W.finaleShieldHint[i] });
+      expect(twistStart(b, "player")).toEqual({ icon: "hourglass", head: W.finaleHead[i], sub: W.finaleSub[i], hint: W.finaleShieldHint[i], hintPic: pic });
     });
 
     it(`(${edition}) a head start shows for both players: yours, or your friend's`, async () => {

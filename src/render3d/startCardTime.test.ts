@@ -139,3 +139,39 @@ describe("the start card's time to read", () => {
     expect(g.classList.contains("is-puzzle")).toBe(false);
   });
 });
+
+describe("the lane shield's start card (round 11 review)", () => {
+  it("goes as soon as the child taps Shield (the lane targets would sit on its words), and stays gone", () => {
+    const hud = rig();
+    const b = createBattle();
+    hud.update(b, "player");
+    hud.showStartCard("<i></i>", { head: "Lane shield", sub: "It stops their troops in one lane.", hint: "One each. Tap {pic}, then a lane.", hintPic: { icon: "shield", word: "Shield" } });
+    frames(hud, b, 500);
+    expect(shown()).toBe(true);
+    hud.dismissStartCard();
+    expect(shown()).toBe(false);
+    frames(hud, b, mod.GOAL_HINT_MS);
+    expect(shown()).toBe(false);
+    // Nothing to put away: nothing happens.
+    hud.dismissStartCard();
+    expect(shown()).toBe(false);
+  });
+
+  it("its hint shows the shield's own picture and word where it says to tap", () => {
+    const hud = rig();
+    hud.showStartCard("<i></i>", { head: "Lane shield", sub: null, hint: "One each. Tap {pic}, then a lane.", hintPic: { icon: "shield", word: "Shield" } });
+    const pic = doc.querySelector(".hud-goal__pic") as unknown as { textContent: string; innerHTML: string } | null;
+    expect(pic).not.toBeNull();
+    expect(pic!.textContent).toBe("Shield");
+    expect(pic!.innerHTML).toContain("ui-icon");
+    const hint = doc.querySelector(".hud-goal__hint") as unknown as { textContent: string };
+    expect(hint.textContent).toBe("One each. Tap Shield, then a lane.");
+    expect(hint.textContent).not.toContain("{pic}");
+  });
+
+  it("a hint with no picture is plain words, as before", () => {
+    const into = doc.createElement("span") as unknown as HTMLElement;
+    mod.hintWords(into, "Fireball the Cannon.");
+    expect(into.textContent).toBe("Fireball the Cannon.");
+  });
+});

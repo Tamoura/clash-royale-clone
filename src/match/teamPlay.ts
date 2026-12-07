@@ -55,7 +55,7 @@ export const TEAM_WORDS = {
   // Play a friend: the two ways to play.
   playLabel: ["How do you want to play?", "كيف تريدان اللعب؟"],
   versus: ["Each other", "ضد بعضكما"],
-  versusBlurb: ["Battle your friend.", "نازل صديقك."],
+  versusBlurb: ["Battle your friend.", "العب ضد صديقك."],
   team: ["Team up", "فريق واحد"],
   teamBlurb: ["You two against the computer.", "أنتما معًا ضد الكمبيوتر."],
   levelLabel: ["The computer's level", "مستوى الكمبيوتر"],

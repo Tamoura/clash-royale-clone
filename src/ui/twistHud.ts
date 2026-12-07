@@ -81,6 +81,8 @@ export interface TwistStart {
   head: string;
   sub: string | null;
   hint: string | null;
+  /** The picture and word in the hint's "{pic}": the shield, as on its button. */
+  hintPic?: { icon: IconName; word: string };
 }
 
 /**
@@ -91,8 +93,9 @@ export interface TwistStart {
 export function twistStart(state: BattleState, side: Side): TwistStart | null {
   const v = twistView(state, side);
   const finale = state.finalMinuteRate === 3;
-  if (finale) return { icon: "hourglass", head: say(W.finaleHead), sub: say(W.finaleSub), hint: v.shield ? say(W.finaleShieldHint) : null };
-  if (v.shield) return { icon: "shield", head: say(W.startHead), sub: say(W.startSub), hint: say(W.startHint) };
+  const pic = { icon: "shield" as IconName, word: say(W.shield) };
+  if (finale) return { icon: "hourglass", head: say(W.finaleHead), sub: say(W.finaleSub), hint: v.shield ? say(W.finaleShieldHint) : null, ...(v.shield ? { hintPic: pic } : {}) };
+  if (v.shield) return { icon: "shield", head: say(W.startHead), sub: say(W.startSub), hint: say(W.startHint), hintPic: pic };
   if (v.headStart.mine) return { icon: "rabbit", head: say(W.headStart), sub: say(W.mineSub), hint: null };
   if (v.headStart.theirs) return { icon: "rabbit", head: say(W.headStart), sub: say(W.theirsSub), hint: null };
   return null;

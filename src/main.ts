@@ -1647,7 +1647,11 @@ const twistHud = new TwistHud({
   tray: hudRoot,
   topbar,
   toPage: (x, y) => (screenNow === "battle" ? scene.arenaToClient(x, y, 0) : null),
-  onArm: () => selectCard(null),
+  onArm: () => {
+    selectCard(null);
+    // The start card said to tap Shield: it has done its job, and the lane targets would cover it.
+    hud.dismissStartCard();
+  },
   onRaise: (lane) => {
     if (replaying || battle.result || getPhase() !== "playing" || onlineSession()) return false;
     if (!raiseShield(battle, "player", lane)) return false;

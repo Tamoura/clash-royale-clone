@@ -18,7 +18,7 @@ import { foeHelpPausing } from "../ui/foeCard";
 import { getPrefs, onPrefs, reducedMotion } from "../ui/prefs";
 import { CARD_ASPECT } from "../ui/layout";
 import { rarityPips } from "../ui/rarityPips";
-import { isReading, speakerButton } from "../ui/readAloud";
+import { isReading, speakerButton, stopReading } from "../ui/readAloud";
 import {
   DROP_HINT_GUTTER,
   MATCH_CLOCK,
@@ -266,6 +266,34 @@ export function pillTop(top: number, left: number, w: number, h: number, parts: 
     }
   }
   return top;
+}
+
+
+/** The start card's words: a line in bold, a line under it, and a hint. */
+export interface StartCardWords {
+  head: string;
+  sub: string | null;
+  hint: string | null;
+  /**
+   * A picture inside the hint, in place of its "{pic}" (round 11: the lane
+   * shield's own picture and word, as on its button, which shows only the
+   * picture on a small phone with bigger text).
+   */
+  hintPic?: { icon: IconName; word: string };
+}
+
+/** Fill a hint's span: its words, with the picture and its word where "{pic}" stands. */
+export function hintWords(into: HTMLElement, text: string, pic?: { icon: IconName; word: string }): void {
+  const at = pic ? text.indexOf("{pic}") : -1;
+  if (!pic || at < 0) {
+    into.textContent = text.replace("{pic}", pic?.word ?? "");
+    return;
+  }
+  into.append(document.createTextNode(text.slice(0, at)));
+  const chip = el("span", "hud-goal__pic", into);
+  chip.innerHTML = icon(pic.icon);
+  el("span", "", chip).textContent = pic.word;
+  into.append(document.createTextNode(text.slice(at + "{pic}".length)));
 }
 
 export class Hud {
@@ -1281,7 +1309,7 @@ export class Hud {
    * and a hint. It goes by itself; a hint keeps it up a little longer. A
    * battle that keeps the match clock can show one too (setClockGoal first).
    */
-  showStartCard(art: string, start: { head: string; sub: string | null; hint: string | null }): void {
+  showStartCard(art: string, start: StartCardWords): void {
     window.clearTimeout(this.goalTimer);
     this.goalCard.innerHTML = art;
     const words = document.createElement("span");
@@ -1292,7 +1320,7 @@ export class Hud {
     if (start.hint) {
       const hint = el("span", "hud-goal__hint", words);
       hint.innerHTML = icon("info");
-      el("span", "", hint).textContent = start.hint;
+      hintWords(el("span", "", hint), start.hint, start.hintPic);
     }
     this.goalCard.appendChild(words);
     // Read-aloud (S53): the goal, or the Gatekeeper's name and line, each part its own piece.
@@ -1315,6 +1343,20 @@ export class Hud {
       ),
       ms,
     );
+  }
+
+  /**
+   * Put away the start card now (round 11: the child tapped the lane shield,
+   * which the card was telling them to do, and the lane targets would
+   * otherwise sit on its words). A reading of it stops too.
+   */
+  dismissStartCard(): void {
+    if (this.goalCard.hidden) return;
+    window.clearTimeout(this.goalTimer);
+    const say = this.goalCard.querySelector<HTMLElement>(".hud-goal__say");
+    if (say && isReading(say)) stopReading();
+    this.goalCard.hidden = true;
+    this.goalCard.classList.remove("is-puzzle");
   }
 
   /** A read-aloud speaker at the start card's end (null while read-aloud is off). */

@@ -27,20 +27,20 @@ async function lobbyIn(edition: "normal" | "arabic"): Promise<typeof import("./s
 describe("a friend game across two versions", () => {
   it("Classic: we typed the code of a friend on an older game", async () => {
     const lobby = await lobbyIn("normal");
-    expect(lobby.failText("friend-update", "join")).toBe("Your friend needs to update their game. Then ask them for a new code.");
+    expect(lobby.failText("friend-update", "join")).toBe("Your friend's game is older. Ask them to tap Reload. Then ask them for a new code.");
   });
 
   it("Classic: we made the room and a friend on an older game typed the code", async () => {
     const lobby = await lobbyIn("normal");
     expect(lobby.waitLine({ t: "waiting", code: "LION123", after: "older" })).toBe(
-      "Your friend needs to update their game. Then they can type your code again.",
+      "Your friend's game is older. Ask them to tap Reload. Then they can type your code again.",
     );
   });
 
   it("the Golden Age: the same two lines in Arabic", async () => {
     const lobby = await lobbyIn("arabic");
-    expect(lobby.failText("friend-update", "join")).toBe("يحتاج صديقك إلى تحديث لعبته. ثم اطلب منه رمزًا جديدًا.");
-    expect(lobby.waitLine({ t: "waiting", code: "LION123", after: "older" })).toBe("يحتاج صديقك إلى تحديث لعبته. ثم يكتب رمزك مرة أخرى.");
+    expect(lobby.failText("friend-update", "join")).toBe("لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم اطلب منه رمزًا جديدًا.");
+    expect(lobby.waitLine({ t: "waiting", code: "LION123", after: "older" })).toBe("لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم يكتب رمزك مرة أخرى.");
   });
 
   it("the older side's own line is unchanged: New version, reload", async () => {

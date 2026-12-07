@@ -218,10 +218,12 @@ export function failText(reason: FailReason, flow: Flow): string {
     case "friend-update":
       // Our game is newer than the friend's who made the room (S44): they
       // need to update, and their room closed (it was told to update), so a
-      // new code comes after. Never "your friend's game is old": no blame.
+      // new code comes after. Round 11 review: name the button their screen
+      // shows ("Reload", «أعد التحميل»), not "update", which a young child
+      // does not know. A plain fact, no blame.
       return tr(
-        "Your friend needs to update their game. Then ask them for a new code.",
-        "يحتاج صديقك إلى تحديث لعبته. ثم اطلب منه رمزًا جديدًا.",
+        "Your friend's game is older. Ask them to tap Reload. Then ask them for a new code.",
+        "لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم اطلب منه رمزًا جديدًا.",
       );
   }
 }
@@ -268,8 +270,8 @@ export function waitLine(v: SessionView): string {
           // A friend with an older game typed the code and was told to
           // update (S44); the room and its code still wait for them.
           return tr(
-            "Your friend needs to update their game. Then they can type your code again.",
-            "يحتاج صديقك إلى تحديث لعبته. ثم يكتب رمزك مرة أخرى.",
+            "Your friend's game is older. Ask them to tap Reload. Then they can type your code again.",
+            "لعبة صديقك أقدم. اطلب منه الضغط على «أعد التحميل». ثم يكتب رمزك مرة أخرى.",
           );
         default:
           return tr("Waiting for your friend to join…", "بانتظار انضمام صديقك…");

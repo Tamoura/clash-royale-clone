@@ -26,8 +26,10 @@ export const TWIST_WORDS = {
   shieldRightSaid: ["Shield the right lane", "احمِ المسار الأيمن"],
   /** The start card of a Rookie battle. */
   startHead: ["Lane shield", "درع المسار"],
-  startSub: ["You and the bot have one each.", "لك درع واحد، وللروبوت درع واحد."],
-  startHint: ["Tap Shield, then tap a lane.", "اضغط «درع»، ثم اضغط مسارًا."],
+  /** What it does (round 11 review: the card said how, never what). */
+  startSub: ["It stops their troops in one lane.", "يوقف جنودهم في مسار واحد قليلًا."],
+  /** "{pic}" is the shield's own picture and word, as on its button. */
+  startHint: ["One each. Tap {pic}, then a lane.", "لك درع وللروبوت درع. اضغط {pic} ثم مسارًا."],
   /** Banners when a shield goes up. */
   mineUp: ["Shield up!", "الدرع مرفوع!"],
   theirsUp: ["The bot raised its lane shield!", "رفع الروبوت درع مساره!"],
@@ -38,7 +40,7 @@ export const TWIST_WORDS = {
   finaleHead: ["Big Finish", "الختام الكبير"],
   finaleSub: ["Triple Sparks in the last minute!", "شرارات ثلاثية في الدقيقة الأخيرة!"],
   /** The Big Finish's start card when the battle has lane shields too. */
-  finaleShieldHint: ["Lane shields too: tap Shield, then a lane.", "ودرع مسار لكل جانب: اضغط «درع» ثم مسارًا."],
+  finaleShieldHint: ["Lane shields too: tap {pic}, then a lane.", "ودرع مسار لكل جانب: اضغط {pic} ثم مسارًا."],
 
   // ---- The head start --------------------------------------------------------
   headStart: ["Head start", "انطلاقة أقوى"],
@@ -55,7 +57,12 @@ export const TWIST_WORDS = {
   theirsSaid: ["Your friend has a head start", "لدى صديقك انطلاقة أقوى"],
   /** Play a friend: the host's choice. */
   lobbyLabel: ["Head start for your friend", "انطلاقة أقوى لصديقك"],
-  lobbyNote: ["Only you can give one. Both of you will see it.", "أنت فقط تمنحها، وسيراها كلاكما."],
+  /**
+   * Under the choice. Round 11 review: only the room's maker can give one,
+   * so a child who makes the game can only give one to the grown-up; the
+   * note says how to get one yourself.
+   */
+  lobbyNote: ["Both of you will see it. Want one yourself? Your friend makes the game.", "سيراها كلاكما. تريدها لنفسك؟ ليُنشئ صديقك المباراة."],
   /** Family turns: the switch on each member's row. */
   familyToggle: ["Head start", "انطلاقة أقوى"],
   familyToggleSaid: ["Head start for this turn", "انطلاقة أقوى في هذا الدور"],
