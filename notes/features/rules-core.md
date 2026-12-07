@@ -280,7 +280,10 @@ else could be said.
   254,568 triangles, fight 175 / 637,804; Golden Age 92 / 251,740 and 186 /
   663,940; at 1440x900 101 / 279,660 and 178 / 662,800, Golden Age 100 /
   269,944 and 192 / 682,116). The same four empty boards as round 10 are over
-  the 260,000-triangle target (a target, not a gate).
+  the 260,000-triangle target (a target, not a gate). `r11/relay-first`'s
+  game is e4b43cc's, file for file, so its check ran on an e4b43cc hook
+  build served by `r11/relay-first`'s relay: 26 runs, all within every gate
+  (Classic 390x844@2 95 / 254,568 and 175 / 637,804).
 
 ## How it was checked
 
