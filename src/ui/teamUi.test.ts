@@ -208,6 +208,29 @@ describe("the overlay in a team game", () => {
     }
   });
 
+  it("a teammate who had to go: a calm card for five seconds once the battle shows, never over the results", async () => {
+    await boot("normal");
+    const { NoticeClock, NOTICE_MS } = await import("./onlineOverlay");
+    const n = new NoticeClock();
+    expect(n.at(0, false)).toBeNull();
+    n.set("Your teammate had to go. Keep going!", "users");
+    // The overlay first asks once the battle is on screen (after the guide): the five seconds start then.
+    expect(n.at(60_000, false)).toEqual({ text: "Your teammate had to go. Keep going!", icon: "users" });
+    expect(n.at(60_000 + NOTICE_MS - 100, false)).not.toBeNull();
+    expect(n.at(60_000 + NOTICE_MS, false)).toBeNull();
+    expect(n.at(60_000 + NOTICE_MS + 1, false)).toBeNull();
+    expect(NOTICE_MS).toBeGreaterThanOrEqual(4000);
+    // A battle that ends drops it: never over the result screen, and never back after.
+    n.set("The connection dropped. Keep going on your own!", "wifi");
+    expect(n.at(1, false)?.icon).toBe("wifi");
+    expect(n.at(2, true)).toBeNull();
+    expect(n.at(3, false)).toBeNull();
+    // Leaving the room clears it.
+    n.set("x", "users");
+    n.clear();
+    expect(n.at(4, false)).toBeNull();
+  });
+
   it("Play again is calm: waiting for the teammate to tap it too, with Cancel", async () => {
     const c = (await card("normal", { t: "rematchWait" }))!;
     expect(c.title).toBe("Waiting for your teammate…");

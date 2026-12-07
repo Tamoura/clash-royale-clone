@@ -20,7 +20,7 @@
  * side, each with their own hand and Sparks; the HUD shows the teammate's
  * crest and nickname beside ours, and the computer as the opponent. Leaving
  * a team game is never a loss, and a teammate who goes leaves the other
- * playing on alone, with a kind banner. A team win counts for both.
+ * playing on alone, with a calm card that says so. A team win counts for both.
  *
  * A forfeit leaves the room at once but keeps the session (and its seat)
  * until one of those exits, so main.ts settles it as an online loss. The
@@ -47,7 +47,7 @@ import { registerResultExtra } from "../app/slots";
 import { readRoomCode } from "../net/codeWordsAr";
 import type { OpponentLabel } from "../render3d/hud";
 import type { EmoteArt } from "../ui/emoteArt";
-import { showBanner, showBannerAfterCountdown, showVersus, startCountdown } from "../ui/banner";
+import { showBanner, showVersus, startCountdown } from "../ui/banner";
 import { toast } from "../ui/components";
 import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
@@ -201,7 +201,7 @@ export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   s.onMatch = (m) => beginOnlineMatch(ctx, m);
   s.onEmote = (side, e, mine) => showOnlineEmote(ctx, side, e, mine);
   s.onTeamAlone = (why) => {
-    teamAloneBanner(why);
+    teamAloneNotice(why);
     // Our banner dims the teammate who has gone.
     ctx.hud.setCallbacks({});
   };
@@ -285,11 +285,14 @@ export function onlineTeammateLabel(): OpponentLabel | null {
   return { name: opponentDisplayName(mate), crest: mate?.crest, ...(short ? { short } : {}), ...(s.playingAlone ? { away: true } : {}) };
 }
 
-/** The kind banner when a team game goes on without the teammate (once the battle is on screen, after its countdown). */
-function teamAloneBanner(why: AloneReason): void {
-  if (typeof document !== "undefined" && document.getElementById("deckpicker")?.classList.contains("show")) return;
-  const s = session;
-  showBannerAfterCountdown(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"), () => session === s && !!s?.inMatch);
+/**
+ * The kind words when a team game goes on without the teammate: a calm card
+ * over the battle for a few seconds (the overlay's notice), shown once the
+ * battle is on screen (a friend still on the first-time guide sees it when
+ * the battle starts).
+ */
+function teamAloneNotice(why: AloneReason): void {
+  overlay?.notice(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"), why === "lost" ? "wifi" : "users");
 }
 
 /**
@@ -328,9 +331,8 @@ export function beginOnlineMatch(ctx: AppCtx, m: MatchInfo): void {
   );
   startCountdown(true, true);
   if (m.round > 1) window.setTimeout(() => showBanner(team ? teamWord("playAgain") : tr("Rematch!", "مباراة إعادة!")), 1700);
-  // A teammate who went while this tablet was still on the guide: say so once the battle shows.
-  const alone = session.playingAlone;
-  if (team && alone) teamAloneBanner(alone);
+  // A teammate who went while this tablet was still on the guide: the
+  // overlay's notice (teamAloneNotice) is waiting, and shows now.
   emit("matchStart", { kind: "ladder", battle: m.battle, mySide: m.side, online: true, replay: false });
 }
 

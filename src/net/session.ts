@@ -1004,7 +1004,7 @@ export class OnlineSession {
    * Team up: the teammate is gone for good. This tablet plays on alone
    * against the computer (their missing moves count as none), leaves the
    * room (so the teammate, if still there, plays on alone too), and the
-   * app shows a kind banner. Never a win or a loss by itself.
+   * app shows a calm card that says so. Never a win or a loss by itself.
    */
   private goAlone(why: AloneReason): void {
     const ls = this.ls;

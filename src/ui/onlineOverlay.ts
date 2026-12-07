@@ -30,6 +30,43 @@ import { teamWord } from "../match/teamPlay";
 export const STALL_SHOW_MS = 400;
 /** Waits longer than this offer a way out. */
 const OFFER_LEAVE_MS = 10_000;
+/**
+ * How long a notice stays over the battle once it shows (Team up, S44: "Your
+ * teammate had to go. Keep going!"): long enough for a child to read it
+ * twice, where a battle banner is up for under two seconds.
+ */
+export const NOTICE_MS = 5000;
+
+/**
+ * A calm notice's clock (pure; the overlay asks it on each frame it draws).
+ * A notice waits until it is first asked for while the battle is on screen
+ * (a friend still on the first-time guide sees it when the battle starts),
+ * then stays NOTICE_MS. A battle that has ended drops it, so it never sits
+ * over the result screen. Nothing here sets a timer.
+ */
+export class NoticeClock {
+  private n: { text: string; icon: IconName; at: number | null } | null = null;
+
+  set(text: string, ic: IconName): void {
+    this.n = { text, icon: ic, at: null };
+  }
+
+  clear(): void {
+    this.n = null;
+  }
+
+  /** The notice to show at `now` (ms), or null. */
+  at(now: number, ended: boolean): { text: string; icon: IconName } | null {
+    const n = this.n;
+    if (!n) return null;
+    n.at ??= now;
+    if (ended || now - n.at >= NOTICE_MS) {
+      this.n = null;
+      return null;
+    }
+    return { text: n.text, icon: n.icon };
+  }
+}
 
 export interface OverlayActions {
   onHome(): void;
@@ -409,6 +446,8 @@ export class OnlineOverlay {
   private pipKey = "";
   private lastView: SessionView["t"] | null = null;
   private prevView: SessionView["t"] | null = null;
+  /** A calm notice waiting to show, or showing (see {@link notice}). */
+  private readonly notes = new NoticeClock();
   private topbarH = 0;
   private topbarCheckedAt = 0;
   /** The result screen's online line (see {@link resultLine}). */
@@ -453,6 +492,7 @@ export class OnlineOverlay {
     this.unsub?.();
     this.unsub = null;
     this.session = null;
+    this.notes.clear();
     this.showOffer("none", false);
     this.showRematch(true);
     this.cardKey = "";
@@ -560,8 +600,23 @@ export class OnlineOverlay {
         this.actions.onOpponentLeft(s.opponentExit, s.quickMatch);
       }
     }
-    this.showCard(overlayCard(v, this.prevView, s.quickMatch, s.team));
+    // A card the session needs comes first; a notice shows when there is none.
+    this.showCard(overlayCard(v, this.prevView, s.quickMatch, s.team) ?? this.noticeCard(!!s.battle?.result));
     this.showPip(PIP_VIEWS.has(v.t) ? (v.t === "reconnecting" ? -1 : s.rtt) : null);
+  }
+
+  /**
+   * A short, calm card over the battle that needs no answer (Team up: the
+   * teammate had to go and this tablet plays on), timed by {@link NoticeClock}.
+   * A card the session needs (reconnecting, paused) shows first.
+   */
+  notice(text: string, ic: IconName = "users"): void {
+    this.notes.set(text, ic);
+  }
+
+  private noticeCard(ended: boolean): Card | null {
+    const n = this.notes.at(performance.now(), ended);
+    return n && { key: `notice|${n.text}`, icon: n.icon, title: n.text, actions: [], blocking: false, tone: "wait" };
   }
 
   private showCard(c: Card | null): void {
