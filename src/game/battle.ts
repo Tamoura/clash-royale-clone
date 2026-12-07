@@ -290,6 +290,8 @@ export type BattleEvent =
   | { type: "emerge"; side: Side; cardId: CardId; x: number; y: number }
   /** A delayed spell (the Comet) hits the ground. Render-only. */
   | { type: "spell-land"; side: Side; cardId: CardId; x: number; y: number }
+  /** A side raised its one lane shield (src/game/shield.ts); x, y: the middle of the wall. */
+  | { type: "shield"; side: Side; lane: "left" | "right"; x: number; y: number }
   | { type: "finish"; winner: Side | "draw" };
 
 export interface BattleState {
@@ -309,6 +311,24 @@ export interface BattleState {
   nextEntityId: number;
   /** Flat elixir-rate multiplier for game modes (1 = normal, 3 = triple, 7 = mega). */
   elixirRate: number;
+  /**
+   * How fast Sparks come in the last regular minute (src/game/setup.ts
+   * rules): 3 in the Big Finish party twist. Absent = 2, the usual double.
+   */
+  finalMinuteRate?: 2 | 3;
+  /**
+   * Each side's one lane shield (src/game/shield.ts), when this battle has
+   * them (Rookie battles). Absent = no lane shields at all.
+   */
+  shields?: { player: LaneShield; enemy: LaneShield };
+}
+
+/** One side's lane shield (src/game/shield.ts): used once, then gone. */
+export interface LaneShield {
+  /** The lane it stands in, or null before it is raised. */
+  lane: "left" | "right" | null;
+  /** Seconds it still stands (0 before it is raised and after it is down). */
+  left: number;
 }
 
 interface TowerStats {

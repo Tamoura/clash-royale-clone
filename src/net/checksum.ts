@@ -61,5 +61,13 @@ export function stateChecksum(state: BattleState): number {
   const w = state.result?.winner;
   mix(w === "player" ? 1 : w === "enemy" ? 2 : w === "draw" ? 3 : 0);
   mix(state.overtime ? 1 : 0);
+  // Lane shields (src/game/shield.ts), only in a battle that has them, so
+  // every other battle's digest is the same as before.
+  if (state.shields) {
+    for (const s of [state.shields.player, state.shields.enemy]) {
+      mix(s.lane === "left" ? 1 : s.lane === "right" ? 2 : 0);
+      mix(Math.round(s.left * 30));
+    }
+  }
   return h >>> 0;
 }
