@@ -257,6 +257,11 @@ Battles 32 seeds, harder 16, gentler and starter 12.
 
 ### Needs the rules release (S44)
 
+Done in round 11 (notes/features/content-retune.md): Builders' Yard became
+Break the Fort (two Cannons standing that never wear down), and Race to
+the King became a "they start with less" battle (their Sparks bar starts
+empty). What follows is how it read before.
+
 1. Enemy buildings standing at the start (a "break the fort" battle with a
    Cannon or Bone Camp already guarding a tower): a setup step in
    `src/game/challenges.ts` placing buildings at t = 0 (`spawnUnits`

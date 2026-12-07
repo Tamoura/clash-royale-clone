@@ -457,6 +457,40 @@ describe("new cards and new things", () => {
   });
 });
 
+describe("round 11's new and changed puzzles and trail battles", () => {
+  for (const edition of ["normal", "arabic"] as const) {
+    it(`(${edition}) each one's speaker reads its name and its new line`, async () => {
+      const { tr, host } = await boot(edition, "tap");
+      const ar = edition === "arabic";
+      const { puzzleById } = await import("../content/puzzles");
+      const { openChallenges } = await import("./screens/challenges");
+      openChallenges(ctxAt(tr, host));
+      const rows = doc.querySelectorAll(".v2-challenge.is-attack");
+      for (const id of ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"]) {
+        const p = puzzleById(id)!;
+        const row = rows.find((r) => words(r.querySelector(".challenge-name")) === p.name[ar ? 1 : 0]) as FakeElement;
+        expect(row, id).toBeTruthy();
+        const said = hear(row.querySelector(".ra-say") as FakeElement);
+        expect(said[0], id).toBe(p.name[ar ? 1 : 0]);
+        expect(said[said.length - 1], id).toBe(p.blurb[ar ? 1 : 0]);
+      }
+      // The trail: every battle before the fort won, so the race (won) and the fort (open) show their lines.
+      const { TRAIL } = await import("../content/adventure");
+      const { recordTrailWin } = await import("../meta/adventureProgress");
+      const fortAt = TRAIL.findIndex((b) => b.id === "adv-builders");
+      for (const b of TRAIL.slice(0, fortAt)) recordTrailWin(b.id, false, [], localStorage as never);
+      const { openAdventure } = await import("./screens/adventure");
+      openAdventure(ctxAt(tr, host), () => {});
+      for (const id of ["adv-race", "adv-builders"]) {
+        const b = TRAIL.find((x) => x.id === id)!;
+        const stop = doc.querySelectorAll(".adv-stop").find((s) => words(s.querySelector(".adv-stop-name")) === b.name[ar ? 1 : 0]) as FakeElement;
+        expect(stop, id).toBeTruthy();
+        expect(hear(stop.querySelector(".ra-say") as FakeElement), id).toEqual([b.name[ar ? 1 : 0], b.blurb[ar ? 1 : 0]]);
+      }
+    });
+  }
+});
+
 describe("puzzle and trail goals, and the Gatekeepers", () => {
   for (const edition of ["normal", "arabic"] as const) {
     it(`(${edition}) Challenges: an attack puzzle reads its name, its goal and rules, and its line`, async () => {

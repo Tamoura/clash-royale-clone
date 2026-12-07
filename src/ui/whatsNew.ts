@@ -108,7 +108,10 @@ export type NewsPic =
   // bots that lead with their own cards.
   | "shieldlane" | "finale" | "headstart" | "themebots"
   // Round 11 (both editions): Team up, two friends against the computer.
-  | "team";
+  | "team"
+  // Round 11 (both editions): puzzles and a trail battle that start with a
+  // fort standing (a tower with the builder's hammer).
+  | "fort";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -342,6 +345,9 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "finale", title: ["Big Finish in Party modes", "الختام الكبير في أنماط المرح"] },
       { pic: "headstart", title: ["Give a friend a head start", "امنح صديقك انطلاقة أقوى"] },
       { pic: "themebots", title: ["Sky Bot sends its flyers first", "روبوت السماء يرسل طائريه أولًا"] },
+      // The content track (S44): new attack puzzles, and forts to break in
+      // puzzles and on the Adventure Trail. A small tile.
+      { pic: "fort", title: ["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"] },
     ],
   },
 ] as NewsUpdate[]);
@@ -703,6 +709,9 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "puzzles") {
     // A tower with the Challenges' puzzle piece on it.
     box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("puzzle")}</i>`;
+  } else if (pic === "fort") {
+    // A tower with the builder's hammer on it (the trail's fort picture).
+    box.innerHTML = `<i class="wn-big">${icon("tower")}</i><i class="wn-lockbadge">${icon("hammer")}</i>`;
   } else if (pic === "adventure") {
     // The first Gatekeeper (this edition's own), with the trail's flag.
     box.innerHTML = `<i class="wn-big wn-portrait">${gatekeeperPortrait("gk1", ARABIC)}</i><i class="wn-lockbadge">${icon("flag")}</i>`;

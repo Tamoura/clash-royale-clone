@@ -1,7 +1,9 @@
 /**
  * The attack puzzles (S39): well-formed data built only from what a
- * challenge can set up, words in both editions, and play checked by a
- * scripted player through the same run the game uses (match/puzzleRun.ts):
+ * challenge can set up (since round 11 also how the battle starts:
+ * src/game/setup.ts, checked by setupProblems), words in both editions,
+ * and play checked by a scripted player through the same run the game
+ * uses (match/puzzleRun.ts):
  * each puzzle is won by its plan, also by a slower child; the same moves
  * always give the same battle; doing nothing or one card alone never wins;
  * and the stars mean something (every one-star puzzle forgives a child who
@@ -9,12 +11,14 @@
  */
 import { describe, expect, it } from "vitest";
 import { RIVER_Y } from "../game/arena";
-import { isValidDeck } from "../game/battle";
+import { createBattle, isValidDeck, type Entity } from "../game/battle";
 import { CARDS, getCard, type CardId } from "../game/cards";
 import { HAND_SIZE } from "../game/hand";
+import { setupProblems } from "../game/setup";
+import { createPuzzleBattle } from "../match/puzzleRun";
 import { cardNameIn } from "../render/cardNames";
 import { longestSentence, WORDS_PER_LINE } from "../ui/wordCount";
-import { naive, playPuzzle, randomChild, runPuzzle, scripted, type Move } from "./puzzleSolver.testkit";
+import { childLike, naive, playPuzzle, randomChild, runPuzzle, scripted, slowChild, type Move } from "./puzzleSolver.testkit";
 import { PUZZLES, puzzleById, puzzlesByStars, type Puzzle } from "./puzzles";
 
 const L = 3.5;
@@ -58,7 +62,30 @@ const PLANS: Record<string, Move[]> = {
     mv("archers", R, 21),
     mv("hog-rider", R, 18),
   ],
+  // Round 11: two spells finish the tower that starts nearly down.
+  "atk-last-spell": [mv("fireball", R, 6.5), mv("arrows", R, 6.5)],
+  // Round 11: the Giant takes the fort's shots, the Fireball breaks the Cannon and the Knight, the rest finish it.
+  "atk-the-fort": [
+    mv("giant", R, 18),
+    mv("musketeer", R, 21),
+    mv("fireball", R - 0.5, 11),
+    mv("valkyrie", R, 19),
+    mv("archers", R, 19),
+    mv("arrows", R, 7),
+    mv("knight", R, 18),
+  ],
 };
+
+/** The cards a puzzle puts on the field for the enemy: its waves, its fort (and the troops it sends) and its guards. */
+function enemyCards(p: Puzzle): CardId[] {
+  const e = p.setup?.enemy;
+  const fort = (e?.buildings ?? []).flatMap((b) => {
+    const c = CARDS[b.cardId];
+    const sent = c.kind === "building" ? [c.unit.spawnUnitId, c.unit.deathSpawnId] : [];
+    return [b.cardId, ...sent.filter((id): id is CardId => !!id)];
+  });
+  return [...(p.waves ?? []).map((w) => w.cardId), ...fort, ...(e?.guards ?? []).map((g) => g.cardId)];
+}
 
 const won = (p: Puzzle, moves: Move[]): boolean => playPuzzle(p, moves).status.state === "won";
 
@@ -88,7 +115,30 @@ describe("the puzzle list", () => {
     expect(PUZZLES.some((p) => p.goal.rules?.onlyCards?.length === 3 && p.goal.rules.maxPlays === 3)).toBe(true);
   });
 
-  it("is data a challenge can already set up: a fixed deck, troop waves on their half, a King's health", () => {
+  it("round 11: a fort to break through, a side tower to finish with a spell, a defence that holds its spot", () => {
+    // Buildings standing at the start, one of them never wearing down.
+    expect(PUZZLES.filter((p) => p.setup?.enemy?.buildings?.length).length).toBeGreaterThanOrEqual(2);
+    expect(PUZZLES.some((p) => p.setup?.enemy?.buildings?.some((b) => b.wears === false))).toBe(true);
+    // A side tower that starts damaged, low enough that two spells finish it.
+    const spell = puzzleById("atk-last-spell")!;
+    const hp = spell.setup?.enemy?.towerHp?.right ?? 0;
+    expect(hp).toBeGreaterThan(0);
+    expect(hp).toBeLessThan(2534);
+    // Troops that hold their spot.
+    expect(PUZZLES.filter((p) => p.setup?.enemy?.guards?.length).length).toBeGreaterThanOrEqual(3);
+    // In the battle: the fort stands, the guards hold, the tower starts damaged.
+    const fort = createPuzzleBattle(puzzleById("atk-the-fort")!);
+    const cannon = fort.entities.find((e: Entity) => e.side === "enemy" && e.cardId === "cannon")!;
+    expect(cannon.decayPerSec).toBe(0);
+    expect(fort.entities.some((e: Entity) => e.side === "enemy" && e.cardId === "knight" && e.holdAt)).toBe(true);
+    const tower = createPuzzleBattle(spell).entities.find((e: Entity) => e.side === "enemy" && e.kind === "princess-tower" && e.x > 9)!;
+    expect(tower.hp).toBe(hp);
+    expect(tower.maxHp).toBe(2534);
+    // Your Sparks can start full.
+    expect(createPuzzleBattle(puzzleById("atk-three-cards")!).player.elixir.amount).toBe(10);
+  });
+
+  it("is data a challenge can set up: a fixed deck, troop waves on their half, a King's health, a start setup", () => {
     const ids = new Set<string>();
     for (const p of PUZZLES) {
       expect(p.id, p.id).toMatch(/^atk-[a-z-]+$/);
@@ -105,6 +155,8 @@ describe("the puzzle list", () => {
         expect(p.enemyKingHp).toBeGreaterThan(0);
         expect(p.enemyKingHp).toBeLessThan(4008);
       }
+      // Its start (src/game/setup.ts) has nothing the battle would leave out.
+      if (p.setup) expect(setupProblems(p.setup, createBattle([...p.deck], [...p.deck], {}, 1)), p.id).toEqual([]);
       expect(p.goldReward).toBeGreaterThanOrEqual(30);
       expect(p.goldReward).toBeLessThanOrEqual(50);
     }
@@ -158,9 +210,9 @@ describe("the puzzles' words", () => {
     for (const p of PUZZLES) for (const [, ar] of [p.name, p.blurb, p.hint]) expect(ar, p.id).not.toMatch(CLASSIC_WORDS);
   });
 
-  it("a hint names only cards in the puzzle (its deck or the troops coming), in the edition's words", () => {
+  it("a hint names only cards in the puzzle (its deck, the troops coming, their fort and guards), in the edition's words", () => {
     for (const p of PUZZLES) {
-      const inPuzzle = [...p.deck, ...(p.waves ?? []).map((w) => w.cardId)];
+      const inPuzzle = [...p.deck, ...enemyCards(p)];
       for (const id of CARD_IDS_IN(p.hint[0], false)) expect(inPuzzle, `${p.id}: ${id}`).toContain(id);
       for (const id of CARD_IDS_IN(p.hint[1], true)) expect(inPuzzle, `${p.id}: ${id}`).toContain(id);
     }
@@ -274,6 +326,33 @@ describe("playing the puzzles", () => {
       // Two or three: playing anything rarely does it.
       else expect(rate, line).toBeLessThan(0.5);
       if (p.stars === 3) expect(rate, line).toBeLessThanOrEqual(0.25);
+    }
+  }, 120_000);
+
+  it("each plan forgives a child's own timing and aim: won in at least 70% of 30 tries (round 11)", () => {
+    // A child follows the hint, but looks at the start card for a while,
+    // waits between cards and drops each one a little off the spot.
+    const rates = PUZZLES.map((p) => {
+      let wins = 0;
+      for (let s = 0; s < 30; s++) if (runPuzzle(p, childLike(PLANS[p.id], s)).status.state === "won") wins++;
+      return { p, rate: wins / 30 };
+    });
+    for (const { p, rate } of rates) expect(rate, `${p.id}: ${Math.round(rate * 100)}%`).toBeGreaterThanOrEqual(0.7);
+    // The round 11 puzzles are at least as forgiving as the round 9 ones were.
+    for (const { p, rate } of rates.filter((r) => ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"].includes(r.p.id))) {
+      expect(rate, `${p.id}: ${Math.round(rate * 100)}%`).toBeGreaterThanOrEqual(0.9);
+    }
+  }, 120_000);
+
+  it("round 11's puzzles forgive a slower child too: each card up to 5 s after it could go down, won in at least 70% of 30 tries", () => {
+    // A child who watches the Giant walk before the next card. Before round
+    // 11, Break Through lost most such tries (its Skeletons marched out at
+    // set times); with the Musketeer guarding too, Just Three Cards did.
+    for (const id of ["atk-last-spell", "atk-the-fort", "atk-break-through", "atk-three-cards"]) {
+      const p = puzzleById(id)!;
+      let wins = 0;
+      for (let s = 0; s < 30; s++) if (runPuzzle(p, slowChild(PLANS[id], s)).status.state === "won") wins++;
+      expect(wins, `${id}: ${wins}/30`).toBeGreaterThanOrEqual(21);
     }
   }, 120_000);
 

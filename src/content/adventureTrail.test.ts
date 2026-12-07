@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { RIVER_Y } from "../game/arena";
-import { isValidDeck } from "../game/battle";
+import { createBattle, isValidDeck } from "../game/battle";
+import { setupProblems } from "../game/setup";
 import { CARDS, getCard, type CardId } from "../game/cards";
 import { HAND_SIZE } from "../game/hand";
 import { ARENAS } from "../meta/arenas";
@@ -134,7 +135,33 @@ describe("the Adventure Trail's battles", () => {
       if (b.twist === "waves") expect(b.waves?.length, b.id).toBeGreaterThan(0);
       if (b.twist === "king") expect(b.enemyKingHp, b.id).toBeDefined();
       if (b.twist === "puzzle") expect(b.puzzle, b.id).toBeDefined();
+      // Round 11 (src/game/setup.ts): a fort stands at the start; they start with less.
+      if (b.twist === "fort") expect(b.setup?.enemy?.buildings?.length, b.id).toBeGreaterThan(0);
+      if (b.twist === "less") {
+        const e = b.setup?.enemy;
+        expect((e?.sparks ?? 5) < 5 || (e?.sparksRate ?? 1) < 1, b.id).toBe(true);
+      }
+      // A start the battle would leave a piece of out is a slip.
+      for (const setup of [b.setup, b.hard.setup]) {
+        if (setup) expect(setupProblems(setup, createBattle([...(b.foe?.deck ?? b.puzzle!.deck)], [...(b.foe?.deck ?? b.puzzle!.deck)], {}, 1)), b.id).toEqual([]);
+      }
     }
+  });
+
+  it("round 11: the fort stands and never wears down; they start with no Sparks; the harder battle starts as usual", () => {
+    const me = { deck: TYPICAL_DECKS[3], ...STARTER_LOADOUT };
+    const fort = new TrailRun(trailSetup(trailBattle("adv-builders")!, "normal", me)).battle;
+    const cannons = fort.entities.filter((e) => e.side === "enemy" && e.cardId === "cannon");
+    expect(cannons).toHaveLength(2);
+    for (const c of cannons) expect(c.decayPerSec).toBe(0);
+    // The gentler try keeps the fort (the computer is what gets gentler).
+    expect(new TrailRun(trailSetup(trailBattle("adv-builders")!, "gentle", me)).battle.entities.filter((e) => e.cardId === "cannon")).toHaveLength(2);
+    const race = trailBattle("adv-race")!;
+    expect(new TrailRun(trailSetup(race, "normal", me)).battle.enemy.elixir.amount).toBe(0);
+    expect(new TrailRun(trailSetup(race, "gentle", me)).battle.enemy.elixir.amount).toBe(0);
+    const hard = trailSetup(race, "hard", me);
+    expect(hard.start).toBeNull();
+    expect(new TrailRun(hard).battle.enemy.elixir.amount).toBe(5);
   });
 
   it("a puzzle's card rule opens with every allowed card in hand", () => {
