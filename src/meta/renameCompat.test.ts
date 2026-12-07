@@ -101,9 +101,11 @@ describe("the rename keeps every save", () => {
     ]);
   });
 
-  it("keeps online play and invites: same versions, same room codes", () => {
-    expect(SIM_VERSION).toBe(3);
-    expect(PROTOCOL_VERSION).toBe(3);
+  it("keeps online play and invites: the rules update's versions, same room codes", () => {
+    // Round 11's rules update (S44) moved both, once; the server keeps
+    // version 3 friend games playing each other (src/net/gameVersions.ts).
+    expect(SIM_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(4);
     expect(cleanCode("LION042")).toBe("LION042");
   });
 });

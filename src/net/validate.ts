@@ -372,6 +372,7 @@ const ERROR_REASONS: ReadonlySet<string> = new Set<ErrorReason>([
   "quick-disabled",
   "not-now",
   "room-closed",
+  "friend-update",
 ]);
 
 /** Run a validator; null instead of the internal failure. */

@@ -503,7 +503,8 @@ describe("What's new", () => {
     it(`(${edition}) one speaker by the title reads the title, then each line in turn`, async () => {
       const { tr } = await boot(edition, "tap");
       const wn = await import("./whatsNew");
-      const news = wn.latestNews()!;
+      // Round 10's sheet (a row and tiles): it has the most to read.
+      const news = wn.NEWS.find((u) => u.id === "2026-12-round-10")!;
       const s = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news }, () => {}).root as unknown as FakeElement;
       doc.body.appendChild(s);
       expect(speakers(s)).toHaveLength(1);
@@ -581,7 +582,8 @@ describe("round 10 together", () => {
   it("(arabic) What's new reads the new names and the new arena name", async () => {
     const { tr } = await boot("arabic", "tap");
     const wn = await import("./whatsNew");
-    const s = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news: wn.latestNews()! }, () => {}).root as unknown as FakeElement;
+    const r10 = wn.NEWS.find((u) => u.id === "2026-12-round-10")!;
+    const s = wn.buildHomeSheet({ tr, startWarmUp: () => {} }, { kind: "news", news: r10 }, () => {}).root as unknown as FakeElement;
     doc.body.appendChild(s);
     const said = hear(s.querySelector(".wn-head .ra-say") as FakeElement).join(" ");
     for (const w of ["حامل البندقية", "فارس الرعد", "بساتين الرمّان"]) expect(said).toContain(w);

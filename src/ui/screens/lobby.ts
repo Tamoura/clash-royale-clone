@@ -185,6 +185,14 @@ export function failText(reason: FailReason, flow: Flow): string {
       );
     case "room-closed":
       return tr("That game was closed. Ask your friend to make a new one.", "أُغلقت تلك المباراة. اطلب من صديقك أن ينشئ واحدة جديدة.");
+    case "friend-update":
+      // Our game is newer than the friend's who made the room (S44): they
+      // need to update, and their room closed (it was told to update), so a
+      // new code comes after. Never "your friend's game is old": no blame.
+      return tr(
+        "Your friend needs to update their game. Then ask them for a new code.",
+        "يحتاج صديقك إلى تحديث لعبته. ثم اطلب منه رمزًا جديدًا.",
+      );
   }
 }
 
@@ -226,6 +234,13 @@ export function waitLine(v: SessionView): string {
           return tr("OK, not now. Your code still works for your friend.", "حسنًا، ليس الآن. رمزك ما زال يعمل لصديقك.");
         case "left":
           return tr("They left. Waiting for your friend to join…", "غادر. بانتظار انضمام صديقك…");
+        case "older":
+          // A friend with an older game typed the code and was told to
+          // update (S44); the room and its code still wait for them.
+          return tr(
+            "Your friend needs to update their game. Then they can type your code again.",
+            "يحتاج صديقك إلى تحديث لعبته. ثم يكتب رمزك مرة أخرى.",
+          );
         default:
           return tr("Waiting for your friend to join…", "بانتظار انضمام صديقك…");
       }

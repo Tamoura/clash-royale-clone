@@ -8,7 +8,8 @@ import type { CardId } from "../game/cards";
 import type { ClientMsg, Loadout, MatchMode } from "./protocol";
 import type { NetSocket } from "./roomClient";
 import { RoomHub, type Outbound } from "./rooms";
-import { parseClientMsg, playableCardIds } from "./validate";
+import { parseRelayMsg, versionSets, type VersionSets } from "./validate";
+import { GAME_VERSIONS } from "./gameVersions";
 import { OnlineSession, SIM_DT, mulberry32, type MatchInfo } from "./session";
 
 export const HOST_DECK: CardId[] = ["knight", "archers", "giant", "fireball", "musketeer", "mini-pekka", "baby-dragon", "arrows"];
@@ -16,6 +17,11 @@ export const GUEST_DECK: CardId[] = ["wizard", "witch", "skeletons", "gargoyles"
 export const MODE: MatchMode = { elixirRate: 1, mirror: false };
 export const HOST: Loadout = { nick: 4321, crest: 3, tower: "princess", ability: "salvo" };
 export const GUEST: Loadout = { nick: 17, crest: 7, tower: "cannoneer", ability: "restore" };
+
+/** The versions the production relay welcomes, as it checks them (server/relay.ts). */
+const RELAY_VERSIONS: ReadonlyMap<number, VersionSets> = new Map(
+  [...GAME_VERSIONS].map(([v, rules]) => [v, versionSets(rules)] as const),
+);
 
 /** A socket wired to the in-memory relay. */
 export class MemSocket implements NetSocket {
@@ -110,7 +116,7 @@ export class MemRelay {
       if (msg) {
         if (msg.data === null) this.dropped(msg.from);
         else if (this.sockets.has(msg.from)) {
-          const parsed = parseClientMsg(msg.data, playableCardIds());
+          const parsed = parseRelayMsg(msg.data, RELAY_VERSIONS);
           if ("error" in parsed) this.rejected.push(`${parsed.error}: ${msg.data.slice(0, 120)}`);
           else this.outbox.push(...this.handle(msg.from, JSON.parse(msg.data) as ClientMsg));
         }

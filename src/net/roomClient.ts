@@ -98,6 +98,8 @@ export class RoomClient {
   onKnockGone: (() => void) | null = null;
   /** Guest: the room is there and its host is being asked. */
   onKnockWait: (() => void) | null = null;
+  /** Host: a friend typed the code with an older game and was told to update; the room keeps waiting. */
+  onKnockOlder: (() => void) | null = null;
   onStart: ((p: StartPayload) => void) | null = null;
   onFrame: ((frame: InputFrame) => void) | null = null;
   onSync: ((tick: number, checksum: number) => void) | null = null;
@@ -360,6 +362,9 @@ export class RoomClient {
         break;
       case "knock-wait":
         this.onKnockWait?.();
+        break;
+      case "knock-older":
+        this.onKnockOlder?.();
         break;
       case "start": {
         const start = cleanStartMsg(msg, this.cardIds);

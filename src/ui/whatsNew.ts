@@ -299,6 +299,23 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "bowlook", title: ["A new look for the Bow Lady", "صاحبة القوس بحلّة جديدة"], edition: "golden" },
     ],
   },
+  {
+    // Round 11, the one battle-rules update (S44). Each round 11 track adds
+    // what a child will notice here; this one says what the update means
+    // for friend games: a friend on the older game cannot play this one
+    // until they update too (the lobby says so kindly when it happens).
+    // Only while friend games are on, like Play a friend's own news.
+    id: "2026-12-round-11",
+    items: [
+      {
+        // The picture is Play a friend's (Home's two buttons and the square code).
+        pic: "friend",
+        title: ["Playing a friend?", "تلعب مع صديق؟"],
+        line: ["You both need the newest version.", "يحتاج كلاكما إلى أحدث إصدار."],
+        online: true,
+      },
+    ],
+  },
 ] as NewsUpdate[]);
 
 /** An update's items for one edition, in order (Play a friend's only while friend games are on). */

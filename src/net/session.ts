@@ -93,10 +93,12 @@ export type FailReason = ErrorReason | "unreachable";
 
 /**
  * What just happened at the door of a waiting room (host): we let someone
- * in (the start is on its way), we said "Not now", or they left before an
- * answer. Absent while nobody has come.
+ * in (the start is on its way), we said "Not now", they left before an
+ * answer, or a friend with an older game typed the code and was told to
+ * update (the code still works once they have). Absent while nobody has
+ * come.
  */
-export type DoorNote = "letting-in" | "not-now" | "left";
+export type DoorNote = "letting-in" | "not-now" | "left" | "older";
 
 type LobbyView =
   | { t: "connecting" }
@@ -608,6 +610,12 @@ export class OnlineSession {
       mine(() => {
         if (this.phase !== "lobby" || (this.lobby.t !== "waiting" && this.lobby.t !== "asked")) return;
         this.lobby = { t: "waiting", code: this.lobby.code, after: "left" };
+        this.changed();
+      });
+    c.onKnockOlder = () =>
+      mine(() => {
+        if (this.phase !== "lobby" || this.lobby.t !== "waiting") return;
+        this.lobby = { t: "waiting", code: this.lobby.code, after: "older" };
         this.changed();
       });
     c.onKnockWait = () =>

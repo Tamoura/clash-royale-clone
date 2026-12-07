@@ -262,7 +262,14 @@ export class TapePlayer {
   /** A move the battle refused (the tape does not fit these rules): logged once, the playback goes on. */
   refused = 0;
 
-  constructor(readonly tape: Tape) {}
+  /**
+   * `rec`: also write every move the battle accepts onto a new tape (the
+   * fixtures are re-recorded this way under new rules: match/rerecord.ts).
+   */
+  constructor(
+    readonly tape: Tape,
+    private readonly rec: TapeRecorder | null = null,
+  ) {}
 
   /** Apply every move of step `step` (before the sim step, or `after` it). */
   play(battle: BattleState, step: number, after: boolean): void {
@@ -278,6 +285,8 @@ export class TapePlayer {
       const side = SIDES[s];
       const ok = card === "!" ? useAbility(battle, side) : deployCard(battle, side, card as CardId, x, y);
       if (!ok) this.refused++;
+      else if (card === "!") this.rec?.ability(step, side, after);
+      else this.rec?.deploy(step, side, card as CardId, x, y, after);
     }
   }
 

@@ -230,7 +230,9 @@ describe("tapeAge: old tapes are labelled, never played wrong (the S44 seam)", (
   });
 
   it("format 3 (the older Last battle tape) follows the rules and the computer opponent", () => {
-    expect(tapeAge({ v: 3 })).toBe(SIM_VERSION === 3 && BOT_RULES === 1 ? "current" : "older");
+    // Format 3 tapes were all made under sim 3: since the rules update (sim 4) they are older.
+    expect(tapeAge({ v: 3 })).toBe("older");
+    expect(tapeAge({ v: 3, sim: SIM_VERSION, bot: BOT_RULES })).toBe("current");
     expect(tapeAge({ v: 3, sim: 3, bot: BOT_RULES + 1 })).toBe("older");
   });
 
