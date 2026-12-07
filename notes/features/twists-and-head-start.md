@@ -187,6 +187,15 @@ Party modes" («الختام الكبير في أنماط المرح»), "Give a
 - Tests: `src/net/gameVersions.test.ts` (six head start checks),
   `server/relay.test.ts` (the bundled relay over real sockets: a version 4
   room passes it to both, a version 3 room never).
+- The page stays untouched, as `r11/relay-first` promises: `validate.ts`
+  does not import the version table (the page bundles `validate.ts`, and
+  importing `gameVersions.ts` would carry the table into the page's lobby
+  file). `parseClientMsg` takes the head start sizes as a parameter instead
+  (none by default). Checked: `npm run build:all` on `r11/relay-first`
+  (ca3df2a) and on `r11/twists-relay` (9a1131b), every `dist/` file
+  compared with the foundation's script after setting aside the build id:
+  48 files each, none different. Only `dist-server/relay.mjs` differs
+  (73,537 bytes, now 73,975).
 - It is based on ca3df2a, not on `r11/relay-first`'s newer df430fb (the new
   cards' ids): merged into this track, that commit would make
   `gameVersions.test.ts` expect cards this track does not have. The two
@@ -266,14 +275,79 @@ other ways to say it.
   in headless Chromium.
 - The integrator must merge `r11/twists-relay` into `r11/relay-first`
   before that branch is published (it carries the head start's server
-  rules). `r11/twists-relay` is based on ca3df2a; `r11/relay-first` has
-  moved on to df430fb (the new cards), and the two touch different lines.
-- The merge of `r11/twists-relay` into this track (05af78a) kept git's
-  default message, without the round's trailer (it cannot be changed now:
-  commits are never rewritten).
+  rules). `r11/twists-relay` (9a1131b) is based on ca3df2a;
+  `r11/relay-first` has moved on to df430fb (the new cards), and the two
+  touch different lines: a trial merge (`git merge-tree`, no branch
+  changed) has no conflicts.
+- The first merge of `r11/twists-relay` into this track (05af78a) kept
+  git's default message, without the round's trailer (it cannot be changed
+  now: commits are never rewritten). The second (673de7c) has it.
+- The start card (the Big Finish, the shield, a head start) stays up 5.2
+  seconds, 9 with a hint, counted from the battle's start, like every
+  start card since round 9. In headless Chromium the board's first drawing
+  takes about two and a half of those seconds; on a real tablet it should
+  be far less, but nobody has timed it there.
 - Family turns have no lane shields (every turn plays the same rules; only
   the level and a chosen head start differ).
 
 ## How it was checked
 
-(Filled in below as the checks ran.)
+Gates, in this worktree at the final code (after the second merge):
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run` (two workers): 369 files and 5,363 tests passed, exit 0,
+  no "Unhandled" (the same before the second merge).
+- `npm run build:all`: built (673de7c); the test hook (`window.__cr`) is
+  not in `dist/assets`.
+- `npm audit`: 0 vulnerabilities.
+- Render budget (`tools/perf-budget.mjs --matrix` against a hook build):
+  26 runs, every one within every gate. Busiest fight: Golden Age at
+  1440x900, 190 draw calls (gate 450) and 681,932 triangles (gate
+  850,000); busiest empty board: 100 calls and 279,636 triangles (gate
+  300,000), all as before this round (the "over target" rows are the same
+  arenas as before; targets are not gates). A raised wall adds three draws.
+
+On `r11/twists-relay` (9a1131b): `npx tsc --noEmit` clean; the full
+`npx vitest run` 360 files and 5,271 tests passed at 4f3c203 (exit 0, no
+"Unhandled"), and `src/net` plus `server` (23 files, 426 tests) again at
+9a1131b; `npm run build:all` built; `npm audit` 0 vulnerabilities; the
+page's files unchanged (above).
+
+Balance (round 9's own tests, all passing): see "Re-tuning".
+
+In the browser (a hook build served by the bundled relay; both editions;
+390x844 touch, 320x640 touch with the biggest text, 1024x768 touch tablet,
+1440x900 with a mouse; every screenshot looked at; no text under 12 px, no
+sideways scroll and no page errors in any of them):
+
+- Lane shield, all four sizes in both editions: the start card, the
+  Shield button by the tray, the two "Shield here" targets after a tap, the
+  wall rising in the chosen lane. On Golden Age at the desk and Classic at
+  320 px, also: the button greyed out while the wall stands and gone after
+  it, and the wall gone after its 10 seconds. That the wall holds troops
+  and flyers (and not spells) is checked by the battle tests
+  (`src/game/shield.test.ts`).
+- The computer's shield: its banner ("The bot raised its lane shield!"),
+  its wall on its own half, the small shield by its name gone once used.
+- Read-aloud (switched on by a grown-up, a tablet voice): the shield's
+  start card read in each language.
+- Big Finish: the Party modes row, its start card, the last-minute banner
+  "Last minute! Triple Sparks!", the "x3 Sparks" clock chip and "x3" by the
+  Sparks bar; Classic at phone and desk, Golden Age at phone, small and
+  tablet. Battle setup's six modes fit at 320 px with the biggest text in
+  both editions.
+- Head start in a friend game (two browsers through the relay): Classic
+  host and Golden Age guest on phones (Small and Big), and a Golden Age
+  host at 320 px with the biggest text against a Classic guest at the desk
+  (Big). Each time: the lobby's choice, the start card on both screens in
+  each one's language, the pill by the guest's Sparks bar, the rabbit by
+  the friend's name on the host's screen, both battles built with the same
+  head start (1.25x or 1.5x) and every sync check agreeing.
+- Head start in Family turns: the switch, the hand-off line, the start
+  card, 7 Sparks and 1.25x, the pill; Classic phone and tablet, Golden Age
+  phone and desk.
+- What's new: round 11's four lines on one screen, Classic and Golden Age
+  phones and Golden Age at 320 px with the biggest text.
+
+Pictures for the family (twice the pixels) are kept with the session's
+scratch files, not in the repository.
