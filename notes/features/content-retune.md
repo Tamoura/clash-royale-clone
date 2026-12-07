@@ -6,7 +6,9 @@ start, a side tower that starts damaged, troops that hold their spot, each
 side's own Sparks) to build the real versions of what rounds 9 and 10 could
 only approximate, and re-checks the puzzles, the trail, Four Banners, the
 clips and the saved test battles. No battle rule changes here: everything is
-content (`src/content`), its runner (`src/match`), its words and its tests.
+content (`src/content`), its runner (`src/match`), its words and its tests,
+plus one fix in the battle screen found while checking it (the start card's
+time to read, below).
 
 Status: built in both editions (see "What is left" and "How it was checked").
 
@@ -61,6 +63,17 @@ A small tile: "New puzzles: break a fort!" / «ألغاز جديدة: اقتحم
 a tower with the builder's hammer, in both editions, with friend games on or
 off.
 
+### The start card stays to be read
+
+The card at the start of a puzzle or trail battle (its name and line, for
+example "Race to the King / They start with no Sparks. Race them!") is meant
+to stay 5.2 seconds (9 with a hint). In the browser it showed for only about
+2.4: its time ran while the battle was still being built after Play. Now its
+time counts over the frames it is drawn on (one long frame counts for at most
+a quarter of a second), so it shows about 5.5 seconds and is still up at
+"Fight!". With no frame drawn at all it goes on time as before. This touches
+every puzzle, trail and survive-challenge start card, in both editions.
+
 ### Progress is kept
 
 Every changed puzzle and battle kept its id, so a child who solved or won
@@ -87,10 +100,17 @@ unsolved.
   weaker King, a fort or fewer Sparks no longer stop a battle being kept;
   `sameStart` still checks every start before taping.
 - What's new: the `fort` picture and the small tile (`src/ui/whatsNew.ts`).
+- The start card's time (`src/render3d/hud.ts`): `hideGoalCard` waits until
+  the card has been drawn for its time (`goalShownMs`, added up in
+  `update()`, each frame at most `GOAL_FRAME_CAP_MS` = 250 ms); once
+  something else hid it (the battle ended) its timer only tidies up.
+  `GOAL_CARD_MS` and `GOAL_HINT_MS` are exported for the test
+  (`src/render3d/startCardTime.test.ts`). No other track changes this code.
 - Tests: `src/content/puzzles.test.ts` (the two new plans; round 11's
   goals: a fort, a never-wearing building, a damaged tower, guards, full
   Sparks; every setup has no `setupProblems`; hints may name the fort's and
-  the guards' cards), `src/content/adventureTrail.test.ts` (fort and less
+  the guards' cards; a child following the hint and a slower child,
+  `childLike` and `slowChild` in `src/content/puzzleSolver.testkit.ts`), `src/content/adventureTrail.test.ts` (fort and less
   twists set up what they say, the fort never wears down, the gentler try
   keeps it, the race's harder battle starts as usual, no `setupProblems`),
   `src/match/kindTapes.test.ts` (kept exactly when no marching troops or
