@@ -37,6 +37,11 @@ export function spawnRecipe(cardId: CardId | null): SpawnRecipe {
   if (cardId === "stone-golem") {
     return { kind: "drop", color: 0xc8beac, burst: 1.1 };
   }
+  // Round 11: the Toymaker's (the engineer's) beetle is set down at her feet,
+  // never dropped from the sky.
+  if (cardId === "wind-up-beetle") {
+    return { kind: "rise", color: 0xd9a441, burst: 0.4 };
+  }
   return { kind: "drop", color: 0xd9cdb8, burst: 0.45 };
 }
 

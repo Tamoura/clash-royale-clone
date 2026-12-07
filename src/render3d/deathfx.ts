@@ -51,6 +51,9 @@ export function deathStyle(cardId: CardId | null): DeathStyle {
       return { kind: "crumble", color: ARABIC ? 0xc8b898 : 0x8e928a, scale: 0.8, particles: 6 };
     case "digger":
       return { kind: "puff", color: ARABIC ? 0xd8c49a : 0xa88a64, scale: 0.85, particles: 6 };
+    // Round 11: a clockwork beetle winds down in a little shower of brass sparks.
+    case "wind-up-beetle":
+      return { kind: "sparks", color: 0xd9a441, scale: 0.6, particles: 6 };
     default:
       return { kind: "puff", color: 0x9d93a8, scale: 0.75, particles: 5 };
   }
