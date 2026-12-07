@@ -67,6 +67,8 @@ export interface OpponentLabel {
   trophies?: number;
   /** Short badge text shown when there is no crest (the arena number). */
   badge?: string;
+  /** A team game's teammate who has gone (S44): their crest and name dim. */
+  away?: boolean;
 }
 
 export interface HudCallbacks {
@@ -1536,6 +1538,7 @@ export class Hud {
     this.mateBadge.hidden = !mate;
     this.mateName.hidden = !mate;
     this.playerCrownsWrap.classList.toggle("team", !!mate);
+    this.playerCrownsWrap.classList.toggle("mate-away", !!mate?.away);
     if (mate) {
       this.mateBadge.innerHTML =
         mateCrest !== undefined && Number.isInteger(mateCrest) && mateCrest >= 0 && mateCrest < 12 ? icon(`crest-${mateCrest as CrestIndex}`) : icon("users");

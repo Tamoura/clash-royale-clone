@@ -506,6 +506,11 @@
   font-size: var(--fs-xs);
   color: rgba(255, 255, 255, 0.9);
 }
+/* A teammate who has gone (the game plays on alone): their crest and name dim. */
+#topbar.v2 .crowns.mate-away .hud-mate,
+#topbar.v2 .crowns.mate-away .pmate {
+  opacity: 0.45;
+}
 #topbar.v2 .pmate[hidden],
 #topbar.v2 .hud-mate[hidden] {
   display: none;

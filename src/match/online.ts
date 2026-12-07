@@ -47,7 +47,7 @@ import { registerResultExtra } from "../app/slots";
 import { readRoomCode } from "../net/codeWordsAr";
 import type { OpponentLabel } from "../render3d/hud";
 import type { EmoteArt } from "../ui/emoteArt";
-import { showBanner, showVersus, startCountdown } from "../ui/banner";
+import { showBanner, showBannerAfterCountdown, showVersus, startCountdown } from "../ui/banner";
 import { toast } from "../ui/components";
 import { getPrefs, ownNick } from "../ui/prefs";
 import { tr } from "../ui/i18n";
@@ -200,7 +200,11 @@ export function newOnlineSession(ctx: AppCtx): OnlineSession | null {
   };
   s.onMatch = (m) => beginOnlineMatch(ctx, m);
   s.onEmote = (side, e, mine) => showOnlineEmote(ctx, side, e, mine);
-  s.onTeamAlone = (why) => teamAloneBanner(why);
+  s.onTeamAlone = (why) => {
+    teamAloneBanner(why);
+    // Our banner dims the teammate who has gone.
+    ctx.hud.setCallbacks({});
+  };
   session = s;
   ensureOverlay(ctx, kit).attach(s);
   return s;
@@ -278,13 +282,14 @@ export function onlineTeammateLabel(): OpponentLabel | null {
   if (!s?.team) return null;
   const mate = s.opponent;
   const short = mate ? nicknameShort(mate.nick) : null;
-  return { name: opponentDisplayName(mate), crest: mate?.crest, ...(short ? { short } : {}) };
+  return { name: opponentDisplayName(mate), crest: mate?.crest, ...(short ? { short } : {}), ...(s.playingAlone ? { away: true } : {}) };
 }
 
-/** The kind banner when a team game goes on without the teammate (once the battle is on screen). */
+/** The kind banner when a team game goes on without the teammate (once the battle is on screen, after its countdown). */
 function teamAloneBanner(why: AloneReason): void {
   if (typeof document !== "undefined" && document.getElementById("deckpicker")?.classList.contains("show")) return;
-  showBanner(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"));
+  const s = session;
+  showBannerAfterCountdown(teamWord(why === "lost" ? "aloneLost" : why === "desync" ? "aloneApart" : "aloneLeft"), () => session === s && !!s?.inMatch);
 }
 
 /**
@@ -325,7 +330,7 @@ export function beginOnlineMatch(ctx: AppCtx, m: MatchInfo): void {
   if (m.round > 1) window.setTimeout(() => showBanner(team ? teamWord("playAgain") : tr("Rematch!", "مباراة إعادة!")), 1700);
   // A teammate who went while this tablet was still on the guide: say so once the battle shows.
   const alone = session.playingAlone;
-  if (team && alone) window.setTimeout(() => teamAloneBanner(alone), 1700);
+  if (team && alone) teamAloneBanner(alone);
   emit("matchStart", { kind: "ladder", battle: m.battle, mySide: m.side, online: true, replay: false });
 }
 

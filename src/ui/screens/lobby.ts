@@ -439,6 +439,10 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   });
   wayWrap.appendChild(waySeg);
   root.appendChild(wayWrap);
+  // Where the guide shows over the choices (Team up picked, or "How we play together").
+  const choiceGuide = el("div", "lobby-guide lobby-guide--choose");
+  choiceGuide.hidden = true;
+  root.appendChild(choiceGuide);
 
   // ---- Not set up on this site
   if (!configured) {
@@ -500,7 +504,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
   });
   levelWrap.appendChild(levelSeg);
   const levelLine = el("p", "lobby-level__line");
-  const levelWords = el("span", "", `${teamWord("teamBlurb")} ${teamWord("levelLine")}`);
+  const levelWords = el("span", "", teamWord("levelLine"));
   const levelSay = speakerButton({ id: "team.level", read: () => [levelWords] });
   levelLine.append(levelWords, ...(levelSay ? [levelSay] : []));
   levelWrap.appendChild(levelLine);
@@ -846,7 +850,8 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
       guideSlot.replaceChildren(g.el);
       guideSlot.hidden = false;
     } else {
-      root.insertBefore(g.el, wayWrap.nextSibling);
+      choiceGuide.replaceChildren(g.el);
+      choiceGuide.hidden = false;
       scrollToTop(g.el, "nearest");
     }
     render();
@@ -859,6 +864,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     g.dispose();
     g.el.remove();
     guideSlot.hidden = true;
+    choiceGuide.hidden = true;
   }
 
   /** The team we found: after the guide, the match takes over (as after "Opponent found"). */
@@ -1029,7 +1035,7 @@ export function openFriendLobby(ctx: AppCtx, deck: CardId[], opts: LobbyOpts = {
     if (failed) line = failText(failed, flow);
     else if (problem) line = problem;
     else if (wake) line = wakeLines(wake).line;
-    else if (found && guide?.where === "found") line = teamWord("guideTitle");
+    else if (found && guide?.where === "found") line = "";
     else if (found) line = foundTimer ? tr("Get ready!", "استعد!") : tr("Setting up the arena…", "نجهّز الساحة…");
     else if (v) line = waitLine(v);
     if (statusLine.textContent !== line) statusLine.textContent = line;

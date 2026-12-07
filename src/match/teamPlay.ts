@@ -66,7 +66,7 @@ export const TEAM_WORDS = {
   mateFound: ["Teammate found", "وجدنا زميلك"],
   // The first-time guide: three short steps.
   guideTitle: ["Team up!", "فريق واحد!"],
-  step1Title: ["One team", "فريق واحد"],
+  step1Title: ["Side by side", "جنبًا إلى جنب"],
   step1Line: ["You and your teammate guard the same towers.", "أنت وزميلك تحميان الأبراج نفسها."],
   step2Title: ["Your own cards", "بطاقاتك أنت"],
   step2Line: ["You each have your own cards and Sparks.", "لكل منكما بطاقاته وشراراته."],

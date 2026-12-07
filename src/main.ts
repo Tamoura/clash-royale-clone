@@ -2767,7 +2767,7 @@ if (import.meta.env.DEV) {
     tick: () => onlineSession()?.tick ?? 0,
     net: () => {
       const s = onlineSession();
-      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved() };
+      return s && { view: s.view(), side: s.side, rtt: s.rtt, agreed: s.agreedSyncs, reserved: s.reserved(), seat: s.seat, team: s.team, alone: s.playingAlone };
     },
     mode: () => mode(),
     entities: () => battle.entities.length,
