@@ -55,10 +55,12 @@ the foundation set them. The server part is on its own branch,
 - **Leaving is never a loss.** The battle menu's leave asks nothing about
   losing. A teammate who leaves, whose connection is gone for good, or
   whose game got out of step never ends the battle: the other tablet
-  plays on alone against the computer with a kind banner ("Your teammate
-  had to go. Keep going!", "The connection dropped. Keep going on your
-  own!", "Your two games got out of step. Keep going!"), the teammate's
-  crest dims, and the result card adds "You finished on your own."
+  plays on alone against the computer. A calm card at the top says so
+  for five seconds ("Your teammate had to go. Keep going!", "The
+  connection dropped. Keep going on your own!", "Your two games got out
+  of step. Keep going!"; a battle banner would be up for under two
+  seconds, too short for a young reader), the teammate's crest dims, and
+  the result card adds "You finished on your own."
 - **A dropped connection** first gets the usual grace and resume: the
   other tablet reads "Your teammate is reconnecting…" (no countdown), and
   when the teammate is back both play on in step.
