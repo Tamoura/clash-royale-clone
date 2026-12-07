@@ -326,19 +326,21 @@ The lines:
 Every server ran on this track's ports (5841 to 5843) and was stopped by
 its process number. Every screenshot was looked at.
 
-**Gates** (this worktree): `npx tsc --noEmit` clean; `npx vitest run`
-exit 0 with no "Unhandled" (369 files and 5,381 tests before the last
-three small commits; the final count is below); `npm run build:all`
-passes and no test hook is in `dist/assets`; `npm audit` 0
-vulnerabilities; `tools/perf-budget.mjs --matrix --url` against the hook
-build served by the production relay on 5841: 26 runs, all within every
+**Gates** (this worktree, at the end): `npx tsc --noEmit` clean; `npx
+vitest run` exit 0 with no "Unhandled", 369 files and 5,383 tests
+(`r11/rules-core` had 365 and 5,312); `npm run build:all` passes and no
+test hook is in `dist/assets`; `npm audit` 0 vulnerabilities;
+`tools/perf-budget.mjs --matrix --url` against the hook build served by
+the production relay on 5841 (built before the last two small screen
+fixes, a style rule and the card's words, which draw nothing in 3D): 26
+runs, all within every
 gate, the same as the rules core within a few draw calls (Classic
 390x844@2 empty 97 calls / 254,592 triangles, fight 175 / 637,812; Golden
 Age 92 / 251,740 and 186 / 663,940; the same four empty boards over the
 260,000-triangle target, a target and not a gate). Shipped size against
-`r11/rules-core`: the main script +8,630 bytes (+2,841 gzipped), the
-lazily loaded lobby +9,924 bytes (+2,971 gzipped, the guide is in it), the
-relay bundle 73,537 to 73,960 bytes.
+`r11/rules-core`: the main script +8,474 bytes (+2,772 gzipped), the
+lazily loaded lobby +10,561 bytes (+3,238 gzipped, the guide is in it),
+the relay bundle 73,537 to 73,960 bytes.
 
 **Browser** (hook build, `NODE_ENV=development VITE_RELAY_URL=same-origin`,
 served by `NODE_ENV=production node dist-server/relay.mjs` on 5841; two
@@ -395,6 +397,14 @@ switches on, to prove neither shows):
    read all five lines in order in each language. With friend games
    switched off in the Grown-ups corner the sheet did not appear (both of
    round 11's lines here are for friend games) and Play a friend was gone.
+
+8. Owner-picture runs at twice the pixels on phones: Golden Age maker
+   with a Classic friend (112 of 112 drift checks agreed; the battle ran
+   slower than the clock in the headless browser at that size and was
+   stopped before its end), and Classic maker with a Golden Age friend: a
+   whole battle won 3 to 0, the same result and checksum (3873947844) at
+   the same step on both tablets, 139 of 139 checks, the result cards, the
+   calm Play again, a reconnect in step and the five-second card.
 
 Owner pictures (deviceScaleFactor 2) are in
 `/tmp/claude-0/s/115529143769/scratchpad/r11/owner-team` with captions.
