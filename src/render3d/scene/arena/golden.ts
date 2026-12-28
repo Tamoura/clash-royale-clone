@@ -18,6 +18,7 @@ import { THEME } from "../../theme";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 import type { CrowdSeat } from "./crowd";
 import { bunting, contactShadow, setTeam } from "./scenery";
+import { sideStreet } from "./street";
 
 const lit = (_x: number, _y: number, _z: number, ny: number): number => (ny > 0.7 ? 1.06 : ny < -0.4 ? 0.7 : 1);
 const ao = (_x: number, y: number, _z: number, ny: number): number => (0.72 + 0.28 * Math.min(1, Math.max(0, y / 1.4))) * (ny > 0.7 ? 1.05 : 1);
@@ -353,6 +354,15 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
     for (const sz of [-1, 1]) contactShadow(s, sx * (GAL_X + 1), sz * 2.6, 0.9, 0.55, look.apron, 1.3);
     stall(s, sx * (GAL_X + 1), -2.6, "enemy", rand);
     stall(s, sx * (GAL_X + 1), 2.6, "player", rand);
+    if (look.street && glow) {
+      // The town down this side: rows of houses, each with its own bit of street (street.ts).
+      const st = sideStreet(look, sx, GAL_X + GAL_DEPTH + 1.75);
+      const m = st.build("golden-town", glow as (color: number) => THREE.MeshBasicMaterial);
+      m.userData.dressing = "forest";
+      parent.add(m);
+      (parent.userData.streets ??= []).push({ lights: st.lights, pools: st.pools });
+      continue;
+    }
     // The ground first: a packed-earth street along the galleries, alleys
     // out to the edge (the apron's own soft patches are its material's: fieldLight.ts).
     const streetX = sx * (GAL_X + GAL_DEPTH + 0.95);

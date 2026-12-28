@@ -1040,12 +1040,22 @@ function farTerrace(k: Kit): void {
   }
 }
 
+/** What stands before the street behind the far King (street.ts builds the street itself). */
+function streetFront(k: Kit): void {
+  if (k.look.islamic) return;
+  // Big glass marbles and a spinning top left out to play.
+  for (const [x, z, c] of [[-2.0, -17.5, 0xf2c14e], [-1.5, -17.8, 0x59c8a0], [2.0, -17.6, 0xb070e0], [2.4, -18.0, 0xf09a4a]] as const) k.part("marble", ball(0.24, 8, 6), c, { x, y: 0.24, z });
+}
+
 /** Build the kit for `kind`, dressed in the look's palette. */
 export function buildKit(kind: BackdropKind, look: ArenaLook): Kit {
   const k = new Kit(look);
   k.zShift = KIT_SHIFT;
-  KITS[kind](k);
-  if (kind === "minaret" || kind === "alhambra") forecourt(k);
+  if (look.street?.far) streetFront(k);
+  else {
+    KITS[kind](k);
+    if (kind === "minaret" || kind === "alhambra") forecourt(k);
+  }
   farTerrace(k);
   k.zShift = 0;
   return k;

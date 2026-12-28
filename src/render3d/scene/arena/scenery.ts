@@ -20,6 +20,7 @@ import { teamColor } from "../../teamColors";
 import { Sculpt, frustum, sculptMaterial, tone } from "../views/towerCraft";
 import type { CrowdSeat } from "./crowd";
 import { SHADOW_SLOPE } from "../sky";
+import { sideStreet } from "./street";
 
 /**
  * A painted contact shadow on the apron under a prop of height `h`: two
@@ -310,10 +311,10 @@ function terrace(s: Sculpt, sx: number, zc: number, len: number, cloth: number, 
   }
   // Pennant strings along the front, between the rail's end posts.
   bunting(s, railX, 1.25, zc - len / 2, railX, 1.25, zc + len / 2, cloth, GOLD, 0.25);
-  // Behind the top row: banners between striped pavilions.
+  // Behind the top row: banners between striped pavilions (a street has its houses there).
   const bx = sx * (x0 + rows * depth + 1.5);
   const spots = Math.max(2, Math.round(len / 4.2));
-  for (let i = 0; i < spots; i++) {
+  for (let i = 0; i < spots && !look.street; i++) {
     const z = zc - len / 2 + (len * (i + 0.5)) / spots;
     pavilion(s, bx + sx * (i % 2) * 0.5, z, 0.92 + (i % 2) * 0.12, cloth, look);
   }
@@ -443,7 +444,7 @@ function outerPiece(s: Sculpt, theme: OuterTheme, i: number, x: number, z: numbe
   }
 }
 
-export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook): CrowdSeat[] {
+export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook, glow?: (color: number) => THREE.MeshBasicMaterial): CrowdSeat[] {
   const s = new Sculpt(lit);
   // The forest and the outer ring, per side: off-screen on a portrait phone
   // (frustum-culled whole), and they never cast (their shadows would fall off
@@ -489,6 +490,14 @@ export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook): Cr
   const pine = look.tree.kind === "pine";
   const theme = OUTER_THEMES[look.id] ?? "village";
   for (const sx of [-1, 1]) {
+    if (look.street && glow) {
+      const st = sideStreet(look, sx, hw + 7);
+      const m = st.build("classic-town", glow);
+      m.userData.dressing = "forest";
+      parent.add(m);
+      (parent.userData.streets ??= []).push({ lights: st.lights, pools: st.pools });
+      continue;
+    }
     const f = forest[sx];
     OUTER_SPOTS.forEach(([ox, oz], i) => outerPiece(outer[sx], theme, i, sx * ox, oz * (sx > 0 ? 1 : -1), look, rand));
     const inner = hw + 7.9;

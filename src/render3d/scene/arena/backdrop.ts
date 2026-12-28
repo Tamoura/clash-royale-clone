@@ -24,6 +24,7 @@ import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitLight, type KitSeat } from "./kits";
 import { makeWaterfall, type WaterfallHandle } from "./river";
+import { farStreet, type StreetLight } from "./street";
 
 /** Camera "up" on screen for the host view: a world point's screen height is p·UP. */
 const UP = new THREE.Vector3(0, CAM_HOME.z, -CAM_HOME.y).normalize();
@@ -41,8 +42,10 @@ export function screenU(y: number, z: number): number {
 export interface Backdrop {
   group: THREE.Group;
   kit: Kit;
-  /** Lights placed by the kit (host-view positions; they turn with the group). */
+  /** Lights placed by the kit and the street (host-view positions; they turn with the group). */
   lights: KitLight[];
+  /** Every lamp, window and sign of the street behind the far King (none in most places). */
+  streetLights: StreetLight[];
   seats: KitSeat[];
   silhouettes: THREE.MeshBasicMaterial;
   waterfall: WaterfallHandle | null;
@@ -284,6 +287,9 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
     group.add(waterfall.mesh);
   }
 
+  const street = look.street?.far ? farStreet(look) : null;
+  if (street) group.add(street.build("far-street", glow));
+
   const silMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   group.add(buildSilhouettes(look, silMat));
 
@@ -291,7 +297,8 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
   return {
     group,
     kit,
-    lights: kit.lights,
+    lights: [...kit.lights, ...(street?.pools ?? [])],
+    streetLights: street?.lights ?? [],
     seats: kit.seats,
     silhouettes: silMat,
     waterfall,
