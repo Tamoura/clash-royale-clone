@@ -299,7 +299,7 @@ const DOME_FRAG = /* glsl */ `
   uniform vec3 uZen;
   uniform vec3 uLit;
   uniform vec3 uBelly;
-  uniform vec4 uGlow; // rgb, strength
+  uniform vec4 uGlow;
   uniform float uDrift;
   varying vec2 vP;
   float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -315,7 +315,7 @@ const DOME_FRAG = /* glsl */ `
     float x = vP.x - uDrift * speed;
     float i = floor(x / cell);
     float a = h1(i + seed);
-    if (a < 0.22) return; // open sky here
+    if (a < 0.22) return;
     vec2 c = vec2((i + 0.5 + (h1(i + seed + 3.1) - 0.5) * 0.4) * cell, mix(low, high, h1(i + seed + 7.7)));
     float s = size * (0.65 + 0.6 * a);
     vec2 q = (vec2(x, vP.y) - c) / (s * vec2(1.0, 0.82));
@@ -561,6 +561,13 @@ function nightColors(): void {
   NIGHT_HOR.set(LOOK.nightSky).lerp(HOR.set(LOOK.skyHorizon), 0.22);
 }
 
+/** How long the overtime lightning lights the sky (seconds; scene3d.ts starts it). */
+export const LIGHTNING_SEC = 0.55;
+/** Its light, 0..1, with `left` seconds to go: up quickly, down slowly, once. */
+export function lightningSwell(left: number): number {
+  return flourishEnvelope(left, LIGHTNING_SEC);
+}
+
 /** Per-frame sky/light/lantern grade for the current day phase. */
 export function gradeSky(b: Battle3D, dt: number): void {
   const p = b.dayPhase;
@@ -587,16 +594,15 @@ export function gradeSky(b: Battle3D, dt: number): void {
   b.flareT = Math.max(0, b.flareT - dt);
   const glow = (dayGlow + (1 - dayGlow) * p) * flare;
   for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(glow);
-  // Lightning: two hard white flickers as overtime begins.
-  let flash = 0;
+  // Sheet lightning as overtime begins: one soft swell of light far off,
+  // never a flicker (it used to strobe the whole board; light-sensitive
+  // children play this).
+  const flash = lightningSwell(b.lightningT);
   if (b.lightningT > 0) {
     b.lightningT -= dt;
-    flash = Math.sin(b.lightningT * 40) > 0.3 ? 1 : 0;
-    if (flash) {
-      (b.scene.background as THREE.Color).lerp(WHITE, 0.7);
-      b.sun.intensity = 4;
-      b.hemi.intensity = 2.2;
-    }
+    (b.scene.background as THREE.Color).lerp(WHITE, 0.45 * flash);
+    b.sun.intensity *= 1 + 0.45 * flash;
+    b.hemi.intensity *= 1 + 0.35 * flash;
   }
 
   const sky3 = RIGS.get(b);
@@ -616,17 +622,16 @@ export function gradeSky(b: Battle3D, dt: number): void {
   sky3.moonMesh.visible = night > 0.01;
 
   // Retint the dome only when the phase (or a flash) changed.
-  const key = Math.round(p * 1000) + flash * 10000 + (dusk > 0 ? 20000 + Math.round(dusk * 100) : 0);
+  const key = Math.round(p * 1000) + Math.round(flash * 50) * 100000 + (dusk > 0 ? 20000 + Math.round(dusk * 100) : 0);
   if (key === sky3.key) return;
   sky3.key = key;
   nightColors();
   ZEN.set(LOOK.skyTop).lerp(DUSK_TOP.set(FESTIVE_DUSK.top), dusk).lerp(NIGHT_ZEN, p);
   HOR.set(LOOK.skyHorizon).lerp(DUSK_HOR.set(FESTIVE_DUSK.horizon), dusk).lerp(NIGHT_HOR, p);
-  FOG.copy(sky);
+  FOG.copy(b.scene.background as THREE.Color); // the clear colour under the painted sky: no seam between them
   if (flash) {
-    ZEN.lerp(WHITE, 0.6);
-    HOR.lerp(WHITE, 0.7);
-    FOG.lerp(WHITE, 0.7);
+    ZEN.lerp(WHITE, 0.4 * flash);
+    HOR.lerp(WHITE, 0.45 * flash);
   }
   const u = sky3.dome.uniforms;
   (u["uFog"].value as THREE.Color).copy(FOG);

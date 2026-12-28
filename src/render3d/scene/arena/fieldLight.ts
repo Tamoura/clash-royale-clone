@@ -26,8 +26,8 @@ export const CLOUD_UNIFORM = { value: new THREE.Vector3(CLOUD_SHADE, 0, 0) };
 /** Where a crossing flock's three shadows lie (world xz; parked far out while none flies: life.ts). */
 export const BIRD_UNIFORM = { value: [0, 1, 2].map(() => new THREE.Vector2(999, 999)) };
 
-export const CLOUD_GLSL = /* glsl */ `
-  uniform vec3 uCloud;
+/** The value noise the ground, the clouds and the river share. */
+export const NOISE_GLSL = /* glsl */ `
   float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float gNoise(vec2 p) {
     vec2 i = floor(p);
@@ -35,7 +35,10 @@ export const CLOUD_GLSL = /* glsl */ `
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
-  /** 0 in the open .. uCloud.x under a cloud's middle, at world xz. */
+`;
+/** cloudAt(world xz): 0 in the open .. uCloud.x under a cloud's middle (after NOISE_GLSL). */
+export const CLOUD_GLSL = /* glsl */ `
+  uniform vec3 uCloud;
   float cloudAt(vec2 p) {
     if (uCloud.x <= 0.0) return 0.0;
     p -= uCloud.yz;
@@ -43,11 +46,14 @@ export const CLOUD_GLSL = /* glsl */ `
   }
 `;
 
-/** Move the clouds (seconds of the arena's clock); `on` false clears the sky (the lowest level). */
-export function driftClouds(time: number, on: boolean, reduced: boolean): void {
+/**
+ * Move the clouds (seconds of the arena's clock); `on` false clears the sky
+ * (the lowest level). `day` 1 .. 0: under the moon they barely shade.
+ */
+export function driftClouds(time: number, on: boolean, reduced: boolean, day = 1): void {
   const k = reduced ? CLOUD_DRIFT_CALM : 1;
   // Folded far out, so the noise never loses its precision in a long session.
-  CLOUD_UNIFORM.value.set(on ? CLOUD_SHADE : 0, (time * CLOUD_DRIFT[0] * k) % 4096, (time * CLOUD_DRIFT[1] * k) % 4096);
+  CLOUD_UNIFORM.value.set(on ? CLOUD_SHADE * (0.25 + 0.75 * day) : 0, (time * CLOUD_DRIFT[0] * k) % 4096, (time * CLOUD_DRIFT[1] * k) % 4096);
 }
 
 /** Where three multiplies the sun (the one directional light with a shadow) by its shadow. */
@@ -55,7 +61,7 @@ const SUN_CALL = /directLight\.color \*= (\( directLight\.visible && receiveShad
 
 /** The light a glowing band (molten glass, the marble run's rails) lays on the ground beside it. */
 export function bandGlow(look: ArenaLook): THREE.Color | null {
-  if (look.band.kind === "lava") return new THREE.Color(look.band.fill).multiplyScalar(0.36);
+  if (look.band.kind === "lava") return new THREE.Color(look.band.fill).multiplyScalar(look.islamic ? 0.14 : 0.36); // the copper court is warm already
   if (look.band.kind === "neon") return new THREE.Color(look.band.glint).multiplyScalar(0.12);
   return null;
 }
@@ -83,7 +89,7 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
       directLight.color *= gSun;`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${CLOUD_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${NOISE_GLSL}${CLOUD_GLSL}`)
       .replace("#include <lights_fragment_begin>", lights)
       .replace(
         "#include <opaque_fragment>",

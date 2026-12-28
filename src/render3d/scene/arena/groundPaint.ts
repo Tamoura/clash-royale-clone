@@ -243,17 +243,9 @@ class Paint {
     }, c, alpha, soft);
   }
 
-  rect(cx: number, cy: number, hw: number, hh: number, rot: number, c: RGB | RGBA, alpha: number): void {
-    const cs = Math.cos(rot);
-    const sn = Math.sin(rot);
-    const pad = Math.max(hw, hh) + 1;
-    this.shape(cx - pad, cy - pad, cx + pad, cy + pad, (x, y) => {
-      const dx = x - cx;
-      const dy = y - cy;
-      const u = Math.abs(dx * cs + dy * sn) - hw;
-      const v = Math.abs(-dx * sn + dy * cs) - hh;
-      return Math.max(u, v);
-    }, c, alpha);
+  /** An upright rectangle of half-size hw x hh. */
+  rect(cx: number, cy: number, hw: number, hh: number, c: RGB | RGBA, alpha: number): void {
+    this.shape(cx - hw - 1, cy - hh - 1, cx + hw + 1, cy + hh + 1, (x, y) => Math.max(Math.abs(x - cx) - hw, Math.abs(y - cy) - hh), c, alpha);
   }
 
   /** A round-capped stroke from (ax, ay) to (bx, by). */
@@ -588,7 +580,7 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       buf[k] = r * f;
       buf[k + 1] = g * f;
       buf[k + 2] = b * f;
-      sunTint(buf, k, lit, pale ? 0.2 : 1);
+      sunTint(buf, k, lit, pale ? 0.2 : recipe === "violet" ? 0.45 : 1);
     }
   }
   // (The kiln yard's basalt is painted a step lighter than its swatch: a dark floor under a night sky tired the eye.)
@@ -611,12 +603,12 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   }
   if (recipe === "moss" || recipe === "violet") {
     // Moss cushions: soft irregular patches of a second green (on the lavender field, grass between the rows).
-    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.3) : [0.42, 0.5, 0.46] as RGB;
+    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.3) : [0.46, 0.55, 0.45] as RGB;
     for (let i = 0; i < 70; i++) {
       const cx = rand() * w;
       const cy = rand() * h;
       for (let k = 0; k < 4; k++) {
-        p.disc(cx + (rand() - 0.5) * P, cy + (rand() - 0.5) * P * 0.7, (0.3 + rand() * 0.35) * P, moss, 0.13, 0.7, rand() * 3);
+        p.disc(cx + (rand() - 0.5) * P, cy + (rand() - 0.5) * P * 0.7, (0.3 + rand() * 0.35) * P, moss, recipe === "violet" ? 0.2 : 0.13, 0.7, rand() * 3, 8 * s);
       }
     }
   }
@@ -800,10 +792,7 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       for (let i = 0; i < 260; i++) p.disc(rand() * w, rand() * h, (0.7 + rand() * 1.0) * s, [1, 1, 1], 0.5 + rand() * 0.3);
       break;
     case "tiles":
-      for (let i = 0; i < 46; i++) {
-        const cols = ["#e8a04a", "#8fd0c4", "#f2dc9a", "#c9a0e8"].map(parseColor);
-        p.disc(rand() * w, rand() * h, (1.5 + rand() * 1.6) * s, cols[Math.floor(rand() * cols.length)], 0.7);
-      }
+      litter(46, 1.8, [[0.95, 0.86, 0.6], [0.56, 0.82, 0.77], [0.79, 0.63, 0.91]], 0.7, 1);
       break;
   }
 
@@ -1018,7 +1007,7 @@ function paintAprons(p: Paint, P: number, seed: number, stoneHex: number): void 
 
 /**
  * The band's banks on the floor paint: sand for water, basalt for lava,
- * snow for ice, a rocky drop for a chasm and a chrome kerb for neon.
+ * snow for ice and a chrome kerb for neon.
  */
 function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: () => number): void {
   const { w, h } = p;
@@ -1042,11 +1031,6 @@ function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
       near = [0.86, 0.92, 0.98];
       far = [0.97, 0.99, 1];
       reachBase = 0.5;
-      break;
-    case "chasm":
-      near = mul3(floorMid, 0.45);
-      far = mul3(floorMid, 0.85);
-      reachBase = 0.55;
       break;
     case "neon":
       near = [0.55, 0.58, 0.68];
@@ -1398,9 +1382,9 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
         const hh = (len / 2) * P;
         const hx = 0.07 * P;
         const c = mul3(rand() < 0.5 ? kerbA : kerbB, 0.92 + rand() * 0.14);
-        p.rect(x + 1.8 * s, at * P + 1.4 * s, hx, hh, 0, mul3(plaster, 0.4), 0.55);
-        p.rect(x, at * P, hx, hh, 0, c, 0.97);
-        p.rect(x - hx * 0.55, at * P - hh * 0.1, hx * 0.3, hh * 0.8, 0, [1, 0.98, 0.9], 0.3);
+        p.rect(x + 1.8 * s, at * P + 1.4 * s, hx, hh, mul3(plaster, 0.4), 0.55);
+        p.rect(x, at * P, hx, hh, c, 0.97);
+        p.rect(x - hx * 0.55, at * P - hh * 0.1, hx * 0.3, hh * 0.8, [1, 0.98, 0.9], 0.3);
       }
     }
   }

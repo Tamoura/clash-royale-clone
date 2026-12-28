@@ -59,7 +59,6 @@ export function buildTufts(look: ArenaLook): THREE.InstancedMesh | null {
         `#include <begin_vertex>
         float bp = instanceMatrix[3].x * 0.55 + instanceMatrix[3].z * 0.3;
         float lean = 0.32 + 0.4 * sin(uBreeze * 1.3 - bp) + 0.12 * sin(uBreeze * 3.1 - bp * 3.0);
-        // Downwind (world +x), turned back into the tuft's own frame.
         transformed.xz += vec2(instanceMatrix[0].x, instanceMatrix[2].x) * lean * position.y;`,
       );
   };

@@ -4,6 +4,7 @@ import { ARENA_WIDTH, BRIDGE_XS } from "../../../game/arena";
 import { ISLAMIC_LOOKS, LOOKS } from "../../arenaLooks";
 import { CLOUD_DRIFT, CLOUD_DRIFT_CALM, CLOUD_SHADE, CLOUD_UNIFORM, BIRD_UNIFORM, driftClouds, groundLight } from "./fieldLight";
 import { BUTTERFLY_COUNT, FLOCK_SIZE, buildLife, startFlock, updateLife } from "./life";
+import { LIGHTNING_SEC, lightningSwell } from "../sky";
 import { makeCrowd, poseCrowd } from "./crowd";
 
 /** World positions of every instance's root. */
@@ -117,6 +118,17 @@ describe("cloud shadows and the ground's light (round 12)", () => {
     expect(shader.fragmentShader).toContain("float gm = gNoise");
     expect(shader.uniforms.uCloud).toBe(CLOUD_UNIFORM); // one shared uniform, so the river's clouds are the ground's
     expect(mat.customProgramCacheKey()).not.toBe(groundLight(new THREE.MeshToonMaterial()).customProgramCacheKey());
+  });
+});
+
+describe("the overtime lightning (round 12)", () => {
+  it("is one soft swell of light, never a flicker over the board", () => {
+    const at: number[] = [];
+    for (let left = LIGHTNING_SEC; left >= 0; left -= LIGHTNING_SEC / 200) at.push(lightningSwell(left));
+    const peaks = at.filter((v, i) => i > 0 && i < at.length - 1 && v > at[i - 1] && v >= at[i + 1]);
+    expect(peaks).toHaveLength(1); // it flashed about six times a second before
+    expect(Math.max(...at)).toBeLessThanOrEqual(1);
+    expect(lightningSwell(0)).toBe(0);
   });
 });
 

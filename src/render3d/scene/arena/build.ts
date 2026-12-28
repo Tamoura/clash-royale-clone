@@ -78,10 +78,6 @@ const STAND_INNER_X = STAND_X - 0.8;
 
 // Instanced-pose scratch (no per-frame allocation).
 const SKY_TINT = new THREE.Color();
-const WATER_M = new THREE.Matrix4();
-const WATER_POS = new THREE.Vector3();
-const WATER_SCALE = new THREE.Vector3();
-const WATER_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
 /**
  * A brass ball-and-spear finial: the top of every dome in the Golden Age,
@@ -755,31 +751,10 @@ export function arenaArt(b: Battle3D): Readonly<ArenaArt> | undefined {
   return ART.get(b);
 }
 
-/** River band, bank lips, glints, emblems and bridges — both editions. */
+/** River band, bank lips, emblems and bridges — both editions. */
 export function finishArena(b: Battle3D): RiverHandle {
-  // The mid-band: water, lava, ice, chasm or neon (see river.ts).
+  // The mid-band: water, lava, ice or neon (see river.ts).
   const river = buildRiver(b.arenaGroup, LOOK);
-  b.waterTex = null;
-  // Water and ice keep a few instanced specular glints sliding over them.
-  const glints = LOOK.band.kind === "water" || LOOK.band.kind === "ice";
-  b.waterSparkles = !glints ? null : new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(0.7, 0.045),
-    new THREE.MeshBasicMaterial({
-      color: LOOK.band.glint,
-      transparent: true,
-      opacity: LOOK.band.glintOpacity,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    }),
-    12,
-  );
-  if (b.waterSparkles) {
-    b.waterSparkles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    b.waterSparkles.frustumCulled = false;
-    b.arenaGroup.add(b.waterSparkles);
-  }
-
   // A gold rosette emblem on each half (Golden Age). Classic's floor
   // emblems belong to each place's landmark (classicLandmarks.ts).
   if (arabic) {
@@ -913,7 +888,7 @@ export function applyEndStrings(b: Battle3D): void {
 }
 
 /**
- * Per frame: the river, waterfall and glints flow, the weather drifts,
+ * Per frame: the river and the waterfall flow, the weather and the clouds drift,
  * and the night lights follow the living sky.
  */
 export function updateRiver(b: Battle3D, dt: number): void {
@@ -923,7 +898,8 @@ export function updateRiver(b: Battle3D, dt: number): void {
     regionCull(b);
     const t = b.waterTime;
     BREEZE.value += dt * (reducedMotion() ? 0.25 : 1);
-    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, reducedMotion());
+    const day = LOOK.nightPools ? 0 : 1 - b.dayPhase;
+    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), day);
     const u = art.river.material.uniforms;
     u["uTime"].value = t;
     u["uNight"].value = b.dayPhase;
@@ -938,7 +914,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
       const h = b.renderer.domElement.height || 1;
       updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion(), gust * GUST_DRIFT);
     }
-    updateLife(art.life, t, dt, LOOK.nightPools ? 0 : 1 - b.dayPhase, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), gust);
+    updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
@@ -946,24 +922,6 @@ export function updateRiver(b: Battle3D, dt: number): void {
     art.pools.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState);
     // Far silhouettes sink into the night with the sky.
     art.backdrop.silhouettes.color.setScalar(1 - 0.55 * b.dayPhase);
-  }
-  if (b.waterSparkles) {
-    for (let i = 0; i < b.waterSparkles.count; i++) {
-      const phase = i * 1.917;
-      // The Golden canal ends at the court's walls; Classic streams run on past them.
-      const run = ARENA_WIDTH + (arabic ? -0.6 : 2);
-      const x = ((i * 3.73 + b.waterTime * (0.7 + (i % 3) * 0.16)) % run) - run / 2;
-      WATER_POS.set(
-        x,
-        0.085 + Math.sin(b.waterTime * 2.4 + phase) * 0.012,
-        ((i * 0.73) % 1.7) - 0.85,
-      );
-      const pulse = 0.45 + 0.55 * Math.abs(Math.sin(b.waterTime * 3.1 + phase));
-      WATER_SCALE.set(pulse, pulse, 1);
-      WATER_M.compose(WATER_POS, WATER_QUAT, WATER_SCALE);
-      b.waterSparkles.setMatrixAt(i, WATER_M);
-    }
-    b.waterSparkles.instanceMatrix.needsUpdate = true;
   }
 }
 

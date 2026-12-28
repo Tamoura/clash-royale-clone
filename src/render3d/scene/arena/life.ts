@@ -17,17 +17,24 @@ import { teamColor } from "../../teamColors";
 import { SHADOW_SLOPE } from "../sky";
 import { BIRD_UNIFORM } from "./fieldLight";
 
-/** Butterflies per look (none on sand, snow, stone and the night sets), in their colours. */
-const BUTTERFLIES: Readonly<Record<string, readonly number[]>> = {
-  meadow: [0xf2c14e, 0xf4f0e2, 0x7ab8f0], royal: [0xf28ca0, 0xf2c14e, 0x8fb8f0], jungle: [0x4fc0e0, 0xf29a3e],
-  mystic: [0xf0d8f8, 0xf2c86a], swamp: [0x5fd0c0, 0xb8e070],
-  courtyard: [0xf4e2c0, 0xf29a6a], oasis: [0xf2c14e, 0x6fd0c8], andalus: [0xf4f0e2, 0x7ab8f0], alhambra: [0xf4e2c0, 0xf28c98], ghouta: [0xf4f0e2, 0xf2c14e],
-};
-/** The flock's own colour, where one flies: pale doves and gulls mostly, never a dark bird of night (the night sets have none). */
-const FLOCK: Readonly<Record<string, number>> = {
-  meadow: 0xf4f2ea, royal: 0xf4f2ea, jungle: 0xf2d06a, mystic: 0xf4eef8, swamp: 0xd8e6d0, bone: 0xf4f4f6, snow: 0x6f9ad0, ice: 0xf4f6fa, workshop: 0xf4ead8,
-  courtyard: 0xf4f0e6, oasis: 0xf4f0e6, dunes: 0xf4e6d0, andalus: 0xf4f2ee, artisans: 0xf0e4cc, alhambra: 0xf6eee8, atlas: 0xe8eef6, ghouta: 0xf6eef2,
-};
+/** Butterflies where flowers grow (none on sand, snow, stone and the night sets), in the look's colours. */
+const BUTTERFLIES: Readonly<Record<string, readonly number[]>> = Object.fromEntries(
+  ([
+    ["meadow andalus ghouta", 0xf4f0e2, 0x7ab8f0, 0xf2c14e],
+    ["royal alhambra courtyard", 0xf4e2c0, 0xf28ca0, 0xf2a85a],
+    ["jungle swamp oasis", 0x5fd0c8, 0xf2c14e],
+    ["mystic", 0xf0d8f8, 0xf2c86a],
+  ] as const).flatMap(([ids, ...colors]) => ids.split(" ").map((id) => [id, colors])),
+);
+/**
+ * The flock's colour: pale doves and gulls, yellow birds in the
+ * woods, bluebirds on the snow. Never a dark bird; none on the night sets
+ * or over a glowing river.
+ */
+function flockColor(look: ArenaLook): number | undefined {
+  if (look.nightPools || look.band.kind === "lava" || look.band.kind === "neon") return undefined;
+  return look.id === "jungle" ? 0xf2d06a : look.id === "snow" ? 0x6f9ad0 : 0xf4f1ea;
+}
 export const BUTTERFLY_COUNT = 6;
 export const FLOCK_SIZE = 3;
 const FLOCK_Y = 6.4;
@@ -161,7 +168,7 @@ export function buildLife(look: ArenaLook, owner?: object): Life {
   });
   group.add(pennants);
 
-  const flock = FLOCK[look.id];
+  const flock = flockColor(look);
   const butterflies = flyers("butterflies", BUTTERFLY_HALF, BUTTERFLY_COUNT, BUTTERFLIES[look.id]);
   const birds = flyers("flock", BIRD_HALF, FLOCK_SIZE, flock === undefined ? undefined : [flock]);
   const life: Life = { group, pennants, butterflies, birds, wind, flight: 0, lane: 0, dir: 1 };

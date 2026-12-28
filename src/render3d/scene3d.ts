@@ -226,11 +226,7 @@ export class Battle3D {
   cheer = 0;
   /** @internal Seconds until the next ambient bird flyover. */
   birdTimer = 4;
-  /** @internal Scrolling river texture + accumulated flow time. */
-  waterTex: THREE.CanvasTexture | null = null;
-  /** @internal */
-  waterSparkles: THREE.InstancedMesh | null = null;
-  /** @internal */
+  /** @internal The arena's clock (seconds): the river, the weather and the clouds run on it. */
   waterTime = 0;
   /** @internal Post-processing: render, thresholded bloom, then one fused final pass. */
   readonly composer: EffectComposer;
