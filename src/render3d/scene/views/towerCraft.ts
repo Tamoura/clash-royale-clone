@@ -24,7 +24,7 @@ import { paintedToon } from "../../characters3d";
 import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
 import { INK_COLOR, INK_PX, litClampGlsl } from "../../look/material";
-import { BLOCK_COURSES, BLOCK_ROW, SURF, boxUv, installSurface, surfaceOf, surfaceTier } from "../../look/surface";
+import { BLOCK_COURSES, BLOCK_ROW, SURF, blockUv, boxUv, installSurface, surfaceOf, surfaceTier } from "../../look/surface";
 import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
 import { FALL_BUCKLE, FLAG_RISE, FLAG_RISE_KING, seededRandom, type FallPiece } from "../../towerCollapse";
 import { TOWER_GOLD, TOWER_GOLD_DARK, towerFlair, type TowerBanner, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
@@ -80,7 +80,7 @@ export class Sculpt {
     out.setAttribute("position", pos);
     if (nor) out.setAttribute("normal", nor);
     const surf = this.surf === "auto" ? sceneSurf(geo, color) : this.surf;
-    out.setAttribute("uv", surf ? new THREE.BufferAttribute(boxUv(pos, surf, this.parts.length % 7), 2) : (g.getAttribute("uv") ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2)));
+    out.setAttribute("uv", surf ? new THREE.BufferAttribute(layUv(geo, g, surf, this.parts.length % 12), 2) : (g.getAttribute("uv") ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2)));
     out.setAttribute("color", new THREE.BufferAttribute(col, 3));
     out.setAttribute("aSurf", new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
     if (!nor) out.computeVertexNormals();
@@ -113,10 +113,34 @@ export class Sculpt {
   }
 }
 
-/** The surface a scenery piece gets by itself: only solid boxes, posts and domes, never foliage, cloth strips or painted shadows. */
+/** The thinnest a stone piece may be (world units) to show as cut blocks: a painted strip or a ledger line is none. */
+const CUT_MIN = 0.06;
+
+/** `geo`'s own box size when it is a plain box (a turned or moved one too). */
+function boxOf(geo: THREE.BufferGeometry): { width: number; height: number; depth: number } | null {
+  return geo.type === "BoxGeometry" ? (geo as THREE.BoxGeometry).parameters : null;
+}
+
+/** A piece's UVs on its sheet: whole cut stones on a box, else world units (`g` is `geo` in place, unindexed). */
+function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number, spin: number): Float32Array {
+  const box = surf === SURF.cut ? boxOf(geo) : null;
+  if (box) return blockUv(g.getAttribute("uv"), box.width, box.height, box.depth, spin);
+  return boxUv(g.getAttribute("position"), surf, spin);
+}
+
+/** Stone boxes are cut blocks; round stone is only worn. */
+function cutSurf(geo: THREE.BufferGeometry, surf: number): number {
+  if (surf !== SURF.worn) return surf;
+  const b = boxOf(geo);
+  return b && Math.min(b.width, b.height, b.depth) >= CUT_MIN ? SURF.cut : surf;
+}
+
+/** The surface a scenery piece gets by itself: only solid boxes and posts, and brass; never foliage, cloth strips or painted shadows. */
 function sceneSurf(geo: THREE.BufferGeometry, color: number): number {
-  if (geo.type !== "BoxGeometry" && geo.type !== "CylinderGeometry") return surfaceOf(color) === SURF.gold ? SURF.gold : SURF.none;
-  return surfaceOf(color);
+  const surf = surfaceOf(color);
+  if (surf === SURF.gold) return surf;
+  if (geo.type !== "BoxGeometry" && geo.type !== "CylinderGeometry") return SURF.none;
+  return cutSurf(geo, surf);
 }
 
 /**
@@ -335,12 +359,13 @@ export const POSES = 18;
 export const KEEP_TEX = SURF;
 
 /** The surface of a keep piece that does not name one: by its colour (cloth and enamel in the team's colour stay plain). */
-function keepSurf(color: number, o: PartOpts): number {
+function keepSurf(geo: THREE.BufferGeometry, color: number, o: PartOpts): number {
   if (o.tex !== undefined) return o.tex;
   if (o.team || o.glow || color === HOLE || color === LAMP) return SURF.none;
   if (color === IRON) return SURF.iron;
+  if (color === WOOD || color === WOOD_LT || color === WOOD_DK || color === CEDAR) return SURF.wood;
   if (color === VOUSSOIR_A || color === VOUSSOIR_B) return SURF.worn;
-  return surfaceOf(color);
+  return cutSurf(geo, surfaceOf(color));
 }
 
 /** Damage stage no standing tower reaches: "until the end". */
@@ -404,10 +429,10 @@ export class KeepSculpt {
         col[i * 3 + 1] = C.g * f;
         col[i * 3 + 2] = C.b * f;
       }
-      const surf = keepSurf(color, o);
+      const surf = keepSurf(geo, color, o);
       const uvSrc = g.getAttribute("uv");
       const laid = surf >= SURF.wood && surf !== SURF.dome;
-      const uv = laid ? boxUv(pos, surf, this.parts.length % 7) : new Float32Array(n * 2);
+      const uv = laid ? layUv(geo, g, surf, this.parts.length % 12) : new Float32Array(n * 2);
       const [us, vs] = o.uv ?? [1, 1];
       if (uvSrc && !laid) {
         for (let i = 0; i < n; i++) {

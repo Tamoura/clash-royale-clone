@@ -50,8 +50,10 @@ export const SURF = {
   cloth: 10,
   /** Domes laid in small glazed tiles. */
   dome: 11,
-  /** Small bricks: house corners, chimneys, kerbs. */
+  /** Small bricks: chimneys, corners, a wall whose plaster has gone. */
   brick: 12,
+  /** One cut stone, or a row of them (blockUv): merlons, steps, kerbs. */
+  cut: 13,
 } as const;
 export type Surf = (typeof SURF)[keyof typeof SURF];
 
@@ -86,10 +88,11 @@ const KIT: readonly (readonly [number, number, number, number])[] = [
   [WEAVE, 0.3, 0.14, 0],
   [MOSAIC, 0.6, 0.2, 0.75],
   [BLOCKS, 1.1, 0.4, 0],
+  [BLOCKS, 0.9, 0.3, 0],
 ];
 
 /** World units one sheet covers, per SURF (boxUv). A course of stone is a sixth of a sheet, a board a fifth. */
-const SPAN: readonly number[] = [1, 2, 1, 1, 1, 0.85, 0.9, 0.9, 1.5, 2.2, 0.6, 0.9, 0.9];
+const SPAN: readonly number[] = [1, 2, 1, 1, 1, 0.85, 0.9, 0.9, 1.5, 2.2, 0.6, 0.9, 0.9, 1];
 
 /** Uniforms every surface shares: one texture, one strength, one slow clock. */
 export const SURFACE_UNIFORMS = {
@@ -300,19 +303,19 @@ PAINT[METAL] = ({ h, wear, a }, rand) => {
 };
 
 PAINT[WORN] = (s, rand) => {
-  // Paving a thousand feet have walked on: soft hollows, a few pits.
+  // Stone a thousand hands have touched: broad soft hollows, a few pale scuffs.
   const { h, wear } = s;
-  noise(h, 5, 5, 5, rand);
-  noise(h, 13, 13, 2, rand);
-  noise(wear, 7, 7, 0.16, rand);
-  for (let k = 0; k < 26; k++) {
+  noise(h, 4, 4, 9, rand);
+  noise(h, 9, 9, 3, rand);
+  noise(wear, 5, 5, 0.2, rand);
+  for (let k = 0; k < 12; k++) {
     const x = rand() * N;
     const y = rand() * N;
-    const r = 3 + rand() * 7;
-    segment(x, y, x + r, y, r * 1.3, (i, d) => {
-      const m = 1 - step(r * 0.4, r * 1.2, d);
-      h[i] -= m * 3.5;
-      wear[i] -= m * 0.24;
+    const r = 5 + rand() * 6;
+    segment(x, y, x + r * 2.4, y + r * (rand() - 0.5), r, (i, d) => {
+      const m = 1 - step(r * 0.2, r, d);
+      h[i] -= m * 3;
+      wear[i] += m * 0.2;
     });
   }
   chips(s, rand, [[40, 60, 16], [180, 90, 14], [120, 210, 18], [230, 180, 13]], [[80, 20, 1.2, 130], [170, 150, 0.4, 100], [20, 200, -0.7, 90]]);
@@ -483,6 +486,29 @@ export function boxUv(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttrib
     }
   }
   return uv;
+}
+
+/** A cut stone's size (world units): a longer or taller box is laid from several. */
+const CUT = [0.66, 0.42] as const;
+
+/**
+ * UVs for a box of dressed stone (a plain BoxGeometry `w` x `h` x `d`, its
+ * own 0..1 `uv` per face): every face shows whole blocks of the block sheet,
+ * so its real edges are the rounded, worn edges of the stones, and a long
+ * kerb is a row of them.
+ */
+export function blockUv(uv: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, w: number, h: number, d: number, spin = 0): Float32Array {
+  const out = new Float32Array(uv.count * 2);
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let i = 0; i < uv.count; i++) {
+    const [fw, fh] = faces[Math.min(5, Math.floor((i * 6) / uv.count))];
+    // Odd rows of the sheet start with a whole block, the next one with half of one.
+    const along = Math.max(1, Math.round(fw / CUT[0]));
+    const up = Math.max(1, Math.round(fh / CUT[1]));
+    out[i * 2] = (uv.getX(i) * along + (spin % BLOCK_ROW)) / BLOCK_ROW;
+    out[i * 2 + 1] = (uv.getY(i) * up + 1 + 2 * (spin % 3)) / BLOCK_COURSES;
+  }
+  return out;
 }
 
 const HSL = { h: 0, s: 0, l: 0 };
