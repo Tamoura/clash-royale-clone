@@ -459,7 +459,7 @@ describe("bloom contract and toon FX", () => {
     expect(over).toEqual([]);
   });
 
-  it("puffs are outlined toon clouds, never opaque white", async () => {
+  it("puffs are toon clouds in a colour, never opaque white", async () => {
     const { SMOKE_CELLS, CELL } = await import("./atlas");
     const hsl = { h: 0, s: 0, l: 0 };
     for (const name of PRESET_NAMES) {
@@ -564,16 +564,24 @@ describe("bloom contract and toon FX", () => {
     expect(sprays).toEqual([]);
   });
 
-  it("floor dust takes the arena's floor colour", () => {
-    const got: number[] = [];
+  it("dust in the air takes the arena's one dust colour, and clods its earth", () => {
+    const got: Array<readonly [number, number]> = [];
     const sp = {
-      spawn: (_k: PoolKind, s: ParticleSpec) => got.push(s.r0),
+      spawn: (_k: PoolKind, s: ParticleSpec) => got.push([s.r0, s.g0]),
       rand: Math.random,
       scale: () => 1,
-      floorColor: () => 0x00ff00,
+      dustColor: () => 0x00ff00,
+      floorColor: () => 0xff0000,
     };
-    emitPreset(sp, "dust", 0, 0, 0);
-    expect(got.every((r) => r === 0)).toBe(true); // green: no red at all
+    for (const name of ["dust", "hit-dust", "tower-dust", "dust-kick"]) {
+      got.length = 0;
+      emitPreset(sp, name, 0, 0, 0);
+      expect(got.some(([r, g]) => r === 0 && g > 0.5), name).toBe(true);
+      expect(got.some(([r, g]) => r > 0.5 && g === 0), name).toBe(false);
+    }
+    got.length = 0;
+    emitPreset(sp, "earth-burst", 0, 0, 0);
+    expect(got.some(([r, g]) => r > 0.5 && g === 0)).toBe(true);
   });
 
   it("screen flashes never pass 0.25", async () => {
@@ -987,6 +995,23 @@ describe("floor dust per look", () => {
     new THREE.Color(floorDust(ISLAMIC_LOOKS.courtyard)).getHSL(hsl, THREE.SRGBColorSpace);
     expect(hsl.h * 360).toBeGreaterThan(25); // sandy, not lavender
     expect(hsl.h * 360).toBeLessThan(60);
+  });
+
+  it("the one dust every blow, landing, spell and falling tower raises is a light cloud: never white, never dark, the floor's own hue", async () => {
+    const { airDust, floorDust } = await import("./pool");
+    const { LOOKS, ISLAMIC_LOOKS } = await import("../../arenaLooks");
+    const a = { h: 0, s: 0, l: 0 };
+    const b = { h: 0, s: 0, l: 0 };
+    for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
+      const c = new THREE.Color(airDust(look));
+      const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      expect(lum, look.id).toBeGreaterThan(0.4);
+      expect(lum, look.id).toBeLessThan(0.8); // under the bloom line, even in its lightest tone
+      c.getHSL(a, THREE.SRGBColorSpace);
+      new THREE.Color(floorDust(look)).getHSL(b, THREE.SRGBColorSpace);
+      expect(Math.abs(a.h - b.h), look.id).toBeLessThan(0.03);
+      expect(a.s, look.id).toBeGreaterThan(0.1);
+    }
   });
 });
 

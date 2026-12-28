@@ -61,7 +61,7 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
-  // --- blows, shots and landings: 24 to 31 (atlasHits.ts) ---
+  // --- blows, shots and landings: 24 to 30 (atlasHits.ts) ---
   ...HIT_CELL,
   // --- the spells' cells (round 12): 32 to 47 ---
   /** A solid bar with round ends and nothing round it (a bolt's crisp strokes, tinted). */
@@ -79,12 +79,10 @@ export const CELL = {
   BRICK: 52,
   /** A broken roof tile: a broad curved shingle with an ink rim (tint it the team's colour). */
   TILE: 53,
-  /** A soft two-tone puff of dust, flat underneath, no ink rim (an inked one read as a rock). */
-  DUST: 54,
   /** A thin curl of smoke: three round puffs, each smaller, leaning over. */
   WISP: 55,
 } as const;
-/** Every cell of the sheet may be used (37 to 51 and 56 on are free). */
+/** Every cell of the sheet may be used (31, 37 to 51, 54 and 56 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
@@ -165,30 +163,24 @@ function paintSoft(ctx: Ctx, cx: number, cy: number, s: number): void {
 }
 
 /**
- * Toon cloud (art bible 8): a lumpy silhouette with a thin ink rim, a body
- * in two ramp tones (lit top-left, shaded bottom-right) and a highlight.
- * Painted grey so the instance colour tints it; the rim darkens to ink in
- * any tint, so a puff never reads as an opaque white blob.
+ * A toon puff, for all dust and all smoke: uneven round lobes in two steps of
+ * light, lit from the top left, with no ink rim. (With one, a puff the size of
+ * a boot read as a boulder. Things that burst have ink, things that drift do
+ * not.) Painted grey so the instance colour tints it; the spells' big rolling
+ * balls (spellStage.ts) are lit the same way.
  */
 function paintSmoke(ctx: Ctx, cx: number, cy: number, s: number, seed: number): void {
   const rnd = makeRng(seed);
-  const blobs: Array<[number, number, number]> = [[0, 0, s * 0.25]];
-  const n = 5 + Math.floor(rnd() * 2);
+  const n = 6 + Math.floor(rnd() * 2);
+  const lobes: Array<[number, number, number]> = [[0, 0, 0.26]];
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rnd() * 0.6;
-    const d = s * (0.13 + rnd() * 0.05);
-    blobs.push([Math.cos(a) * d, Math.sin(a) * d, s * (0.11 + rnd() * 0.06)]);
+    const a = ((i + rnd() * 0.5) / n) * Math.PI * 2;
+    const r = 0.11 + rnd() * 0.09;
+    const d = 0.44 - r - rnd() * 0.05;
+    lobes.push([Math.cos(a) * d, Math.sin(a) * d, r]);
   }
-  const g = (v: number): string => {
-    const c = Math.round(v * 255);
-    return `rgb(${c},${c},${c})`;
-  };
-  const ink = s * 0.045;
-  for (const [x, y, r] of blobs) disc(ctx, cx + x, cy + y, r + ink, g(CELL_INK)); // ink rim
-  for (const [x, y, r] of blobs) disc(ctx, cx + x, cy + y, r, g(0.66)); // shade
-  for (const [x, y, r] of blobs) disc(ctx, cx + x - r * 0.18, cy + y - r * 0.22, r * 0.86, g(0.86)); // body
-  for (const [x, y, r] of blobs) {
-    if (y <= 0 && x <= s * 0.05) disc(ctx, cx + x - r * 0.32, cy + y - r * 0.38, r * 0.42, g(0.97)); // lit top-left
+  for (const [k, off, fill] of [[1, 0, 0.7], [0.9, 0.022, 0.88], [0.62, 0.065, 1]] as const) {
+    for (const [x, y, r] of lobes) disc(ctx, cx + (x - off) * s, cy + (y - off) * s, r * k * s, grey(fill));
   }
 }
 
@@ -228,14 +220,6 @@ function paintTile(ctx: Ctx, cx: number, cy: number, s: number): void {
   blob(ctx, cx, cy, s, grey(0.8), [[-0.34, -0.03], [0.34, -0.08], [0.33, 0.16], [0.17, 0.26], [-0.17, 0.26], [-0.33, 0.16]]);
   blob(ctx, cx, cy, s, grey(0.6), [[-0.13, -0.03], [-0.07, -0.03], [-0.07, 0.25], [-0.13, 0.25]]);
   blob(ctx, cx, cy, s, grey(0.6), [[0.09, -0.05], [0.15, -0.05], [0.15, 0.25], [0.09, 0.25]]);
-}
-
-/** Rolling dust: soft round heaps on a flat foot, light above and a little deeper below, with no ink rim. */
-function paintDust(ctx: Ctx, cx: number, cy: number, s: number): void {
-  const heaps: readonly (readonly [number, number, number])[] = [[-0.22, 0.08, 0.19], [0.02, -0.05, 0.25], [0.24, 0.09, 0.17], [0.0, 0.13, 0.22]];
-  for (const [x, y, r] of heaps) disc(ctx, cx + x * s, cy + y * s, (r + 0.03) * s, grey(0.74, 0.55));
-  for (const [x, y, r] of heaps) disc(ctx, cx + x * s, cy + y * s, r * s, grey(0.84));
-  for (const [x, y, r] of heaps.slice(0, 3)) disc(ctx, cx + (x - 0.03) * s, cy + (y - 0.05) * s, r * 0.74 * s, grey(1));
 }
 
 /** A curl of smoke: three soft round puffs, each smaller, leaning to one side as they rise. */
@@ -751,7 +735,6 @@ export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   // The crown towers' cells (52 to 57).
   cell(CELL.BRICK, (cx, cy) => paintBrick(ctx, cx, cy, s));
   cell(CELL.TILE, (cx, cy) => paintTile(ctx, cx, cy, s));
-  cell(CELL.DUST, (cx, cy) => paintDust(ctx, cx, cy, s));
   cell(CELL.WISP, (cx, cy) => paintWisp(ctx, cx, cy, s));
 }
 
@@ -814,21 +797,22 @@ function paintCrack(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
+/** Painted grey: it wears the arena's own dust colour (pool.ts decal), so a hole in the snow is blue-grey, not brown. */
 function paintCrater(ctx: Ctx, cx: number, cy: number, s: number): void {
   const rnd = makeRng(29);
   disc(ctx, cx, cy, s * 0.46, radial(ctx, cx, cy, s * 0.46, [
-    [0, "rgba(30,24,18,0.85)"],
-    [0.55, "rgba(48,38,28,0.75)"],
-    [0.75, "rgba(150,130,104,0.75)"],
-    [0.88, "rgba(120,100,78,0.45)"],
-    [1, "rgba(120,100,78,0)"],
+    [0, grey(0.13, 0.85)],
+    [0.55, grey(0.19, 0.75)],
+    [0.75, grey(0.72, 0.75)],
+    [0.88, grey(0.6, 0.45)],
+    [1, grey(0.6, 0)],
   ]));
   for (let i = 0; i < 16; i++) {
     const a = rnd() * Math.PI * 2;
     const d = s * (0.33 + rnd() * 0.12);
     const r = 3 + rnd() * 6;
-    disc(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, "rgba(92,78,62,0.9)");
-    disc(ctx, cx + Math.cos(a) * d - 1, cy + Math.sin(a) * d - 1.5, r * 0.6, "rgba(176,158,130,0.9)");
+    disc(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, grey(0.42, 0.9));
+    disc(ctx, cx + Math.cos(a) * d - 1, cy + Math.sin(a) * d - 1.5, r * 0.6, grey(0.86, 0.9));
   }
 }
 

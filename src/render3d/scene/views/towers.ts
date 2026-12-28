@@ -89,9 +89,9 @@ import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst, puff } from "../fx/effects";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
+import { dustSkirt } from "../fx/spells";
 import { clearSpec, type ParticleSpec } from "../../particles";
 import { isCamp } from "../../spawnfx";
-import { floorDust } from "../fx/pool";
 import { TOWER_FLASH_TIME, attackSwing, isFrozen } from "./animate";
 import {
   collectFlashMats,
@@ -1308,54 +1308,20 @@ export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, s
   return pile;
 }
 
-/**
- * Collapse dust: the floor's own dust lifted about 20% toward white, so a
- * falling keep raises the court's dust and never a near-black cloud (it took
- * the plinth colour: on the dark looks a black smoke wall).
- */
-export function collapseDust(): number {
-  return new THREE.Color(floorDust(LOOK)).lerp(new THREE.Color(0xfff6e6), 0.2).getHex();
-}
-
 /** A ruin's scorched ground: a soft decal tinted toward the floor, at most 0.6 opaque. */
 export const RUIN_SCORCH_ALPHA = 0.45;
 
 /**
- * The dust ring of a falling tower: evenly spaced puffs rolling out along
- * the ground from its walls, thick for a moment and gone in about 0.6 s.
- * They draw at their own depth (no push toward the camera), so troops in
- * front of the tower stand in front of the dust.
+ * The dust of a falling tower: the same rolling skirt every spell throws up
+ * (spells.ts), out along the ground from its walls and gone in about 0.6 s,
+ * and a low bank of it over the sinking walls. All of it draws at its own
+ * depth, so troops in front of the tower stand in front of the dust.
  */
-function rollDust(b: Battle3D, ax: number, ay: number, r: number, k: number, color: number): void {
-  const v = b.fx as VfxPool;
-  if (!v.spawn) return;
+function fallDust(v: VfxPool, ax: number, ay: number, r: number): void {
+  if (!v.stage) return;
   const w = toWorld(ax, ay);
-  const n = Math.max(11, Math.round(22 * v.scale()));
-  TINT.setHex(color);
-  for (let i = 0; i < n; i++) {
-    const a = ((i + v.rand() * 0.6) / n) * Math.PI * 2;
-    const s = clearSpec(SPEC);
-    const sp = (4.4 + v.rand() * 1.4) * k;
-    s.x = w.x + Math.cos(a) * r;
-    s.z = w.z + Math.sin(a) * r;
-    s.y = 0.18 + v.rand() * 0.2;
-    s.vx = Math.cos(a) * sp;
-    s.vz = Math.sin(a) * sp;
-    s.vy = 0.25 + v.rand() * 0.35;
-    s.drag = 4.2;
-    s.life = 0.48 + v.rand() * 0.2;
-    s.size0 = (0.62 + v.rand() * 0.2) * k;
-    s.size1 = (1.25 + v.rand() * 0.3) * k;
-    s.rot = (v.rand() - 0.5) * 0.7;
-    s.spin = (v.rand() - 0.5) * 1.2;
-    s.r0 = s.r1 = TINT.r;
-    s.g0 = s.g1 = TINT.g;
-    s.b0 = s.b1 = TINT.b;
-    s.a0 = 0.92;
-    s.a1 = 0;
-    s.cell = CELL.DUST;
-    v.spawn("alpha", s);
-  }
+  dustSkirt(v, w.x, w.z, r, r * 2, 0, 18, 0);
+  dustSkirt(v, w.x, w.z, r * 0.5, r * 1.15, 0.06, 9, 0);
 }
 
 /** When the won crown pops up out of the heap, seconds into the fall. */
@@ -1373,7 +1339,6 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
   const end = Math.max(king ? FALL_TIME_KING : FALL_TIME, ...heap.flights.map((f) => settleAt(f.piece)));
   // Longer than a frame can ever be past the end, so the last call always finds everything at rest.
   const life = end + 0.4;
-  const dust = collapseDust();
   let rolled = false;
   let crowned = false;
   b.addEffect(new THREE.Group(), life, (frac) => {
@@ -1387,8 +1352,7 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
     if (t >= FALL_BUCKLE && !rolled) {
       rolled = true;
       stump.visible = true;
-      rollDust(b, ax, ay, (king ? KING_RADIUS : PRINCESS_RADIUS) * 1.25 * TOWER_SCALE, king ? 1.3 : 1, dust);
-      b.fx.emit("tower-cloud", ax, ay, { radius: king ? 1.7 : 1.25, color: dust });
+      fallDust(b.fx as VfxPool, ax, ay, (king ? KING_RADIUS : PRINCESS_RADIUS) * 1.25 * TOWER_SCALE);
       // Tiles burst off each roof as it leaves, masonry off the walls all round.
       const at = { x: ax, y: ay };
       const team = tileTint(keepUniformsOf(stump)!);

@@ -389,7 +389,7 @@ void main() {
     float front = 1.0 - pow(1.0 - min(age / 0.4, 1.0), 2.4);
     vec4 c = texture2D(uN, w * 0.24 + seed);
     float reach = 1.0 - smoothstep(0.2, 0.85, d + (n.g - 0.5) * 0.5);
-    if (kind < 8.5) add(${glsl(0x33241c)}, (1.0 - smoothstep(0.03, 0.05 + 0.13 * reach, c.b)) * step(0.05, reach) * 0.8 * end * step(d, front));
+    if (kind < 8.5) add(vC * 0.1, (1.0 - smoothstep(0.03, 0.05 + 0.13 * reach, c.b)) * step(0.05, reach) * 0.8 * end * step(d, front));
     float edge = (d - front) * R + (rn - 0.5) * 0.35;
     add(min(vC * 1.4 + 0.12, vec3(1.0)), (1.0 - smoothstep(0.0, 0.9, -edge)) * step(edge, 0.0) * (1.0 - front) * 0.9);
     add(${glsl(0xffe9b8)}, line(edge + 0.08, 0.05, 0.05) * smoothstep(0.0, 0.35, 1.0 - front));
@@ -527,7 +527,8 @@ void main() {
   float aa = fwidth(edge) + 0.01;
   float body = smoothstep(0.0, aa, edge);
   float eat = smoothstep(${BLAST_EATEN.map((v) => v.toFixed(2)).join(", ")}, t) * 1.05;
-  float hole = h * 0.75 + (r * 0.35) + 0.04;
+  // Fire is eaten from the middle out, so what stands in it shows; dust crumbles from its rim in.
+  float hole = h * 0.75 + (vC.a > 0.0 ? r : 0.8 - r) * 0.35 + 0.04;
   body *= smoothstep(eat - 0.02, eat + aa * 0.5 + 0.02, hole);
   if (body < 0.01) discard;
   float up = vP.y * 0.5 - vP.x * 0.32 + (a - 0.5) * 0.9;
@@ -541,7 +542,7 @@ void main() {
   c = mix(c, ${glsl(golden ? 0xffd45a : 0xffce48)}, smoothstep(0.64, 0.64 + s, heat));
   c = mix(c, ${glsl(0xffeba0)}, smoothstep(1.0, 1.0 + s, heat));
   float ink = 1.0 - smoothstep(0.05, 0.05 + aa, edge);
-  vec3 rim = mix(smoke * 0.32, ${glsl(0x8c1f10)}, step(0.2, heat));
+  vec3 rim = mix(smoke * (vC.a > 0.0 ? 0.32 : 0.8), ${glsl(0x8c1f10)}, step(0.2, heat));
   c = mix(c, rim, ink * 0.85);
   gl_FragColor = vec4(min(c, vec3(1.0)), body);
   #include <colorspace_fragment>

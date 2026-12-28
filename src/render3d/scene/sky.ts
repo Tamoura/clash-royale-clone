@@ -656,6 +656,11 @@ export function skyHorizon(target: THREE.Color): THREE.Color {
 export function updateBirds(b: Battle3D, dt: number): void {
   b.birdTimer -= dt;
   if (b.birdTimer > 0) return;
-  b.birdTimer = 13 + ((b.waterTime * 7) % 11);
+  // Not over a crowded fight: pale wings there are one more thing to follow.
+  if (b.byId.size > 14) {
+    b.birdTimer = 3;
+    return;
+  }
+  b.birdTimer = 22 + ((b.waterTime * 7) % 14);
   startFlock(b, b.waterTime);
 }

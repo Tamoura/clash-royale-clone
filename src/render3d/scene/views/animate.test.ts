@@ -108,7 +108,7 @@ describe("a troop dropped in from the sky lands", () => {
     const spawn = vi.fn();
     const decal = vi.fn();
     const add = vi.fn();
-    const b = { fx: { emit, spawn, decal, now: 4, rand: () => 0.5, scale: () => 1, floorColor: () => 0x9a8a6a }, shakeCtl: { add } } as unknown as Battle3D;
+    const b = { fx: { emit, spawn, decal, now: 4, rand: () => 0.5, scale: () => 1, floorColor: () => 0x9a8a6a, dustColor: () => 0xe8dcc0 }, shakeCtl: { add } } as unknown as Battle3D;
     const names = (): string[] => emit.mock.calls.map((c) => c[0] as string);
     const opts = (i: number): { color: number; radius: number; count: number } => emit.mock.calls[i][3];
     return { b, names, opts, spawn, decal, add };

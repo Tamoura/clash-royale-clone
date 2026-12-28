@@ -9,7 +9,6 @@ import {
   PLATE_HALF,
   RUIN_SCORCH_ALPHA,
   TOWER_SCALE,
-  collapseDust,
   buildTowerMesh,
   crewKindOf,
   kingSlumpTilt,
@@ -124,10 +123,10 @@ describe("tower team colours follow the viewer (online guest)", () => {
 });
 
 describe("a fallen tower leaves no black pit", () => {
-  it("lays a soft scorch at most 0.6 opaque and raises dust in the floor's colour, never near-black", () => {
+  it("lays a soft scorch at most 0.6 opaque and its dust is the arena's own (airDust, fx.test.ts), never a black cloud", () => {
     expect(RUIN_SCORCH_ALPHA).toBeLessThanOrEqual(0.6);
-    const c = new THREE.Color(collapseDust());
-    expect(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b).toBeGreaterThan(0.12);
+    expect(towersSource).toMatch(/dustSkirt\(v, w\.x, w\.z/);
+    expect(towersSource).not.toContain("smoke-column");
   });
 });
 

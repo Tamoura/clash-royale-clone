@@ -243,8 +243,8 @@ export function diggerEmerge(v: VfxPool, x: number, y: number): void {
   v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 1.2, color: BURST_CLOD });
   v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 1, color: BURST_CLOD_DARK, delay: 0.06, count: 10 });
   v.emitWorld("dirt-dust", w.x, 0, w.z, { radius: 1.2, color: BURST_DUST });
-  dustSkirt(v, w.x, w.z, 0.4, 1.5, 0, arabic ? 0xc8ac7c : 0xc9ae8a, 8);
-  v.mark("quake", x, y, 1.6, { life: 2, color: arabic ? 0xd8c090 : 0xd6bd98 });
+  dustSkirt(v, w.x, w.z, 0.4, 1.5, 0, 8);
+  v.mark("quake", x, y, 1.6, { life: 2, color: v.dustColor() });
   // The hole it climbed out of: a dark ground patch that lingers, plus a crater.
   const s = clearSpec(S);
   s.x = w.x;

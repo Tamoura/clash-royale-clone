@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import type { Battle3D } from "../../scene3d";
 import type { ParticleSpec } from "../../particles";
+import type { BallSpec } from "../fx/spellStage";
 import type { Entity } from "../../../game/battle";
 import { FALL_BUCKLE, FALL_TIME } from "../../towerCollapse";
 import type { DyingView, EntityView } from "../common";
@@ -21,6 +22,7 @@ type Effect = { ttl: number; update: (frac: number) => void };
 /** A scene with just enough of Battle3D for a tower to stand, be hit and fall; it keeps every particle it is given. */
 function stage() {
   const spawned: { kind: string; s: ParticleSpec }[] = [];
+  const balls: BallSpec[] = [];
   const presets: string[] = [];
   const effects: Effect[] = [];
   let shaken = 0;
@@ -47,10 +49,12 @@ function stage() {
       crown() {},
       scale: () => 1,
       rand: () => (dice = (dice * 16807 + 11) % 2147483647) / 2147483647,
+      dustColor: () => 0xe8dcc0,
+      stage: { ball: (s: BallSpec) => balls.push({ ...s }) },
       spawn: (kind: string, s: ParticleSpec) => spawned.push({ kind, s: { ...s } }),
     },
   } as unknown as Battle3D;
-  return { b, spawned, presets, effects, entities, shaken: () => shaken };
+  return { b, spawned, balls, presets, effects, entities, shaken: () => shaken };
 }
 
 const tower = (hp = 2000): Entity =>
@@ -176,17 +180,16 @@ describe("a crown tower falls", () => {
     expect(smooth.d.duration).toBeLessThan(0.8);
   });
 
-  it("its dust is low, stays at its own depth and clears in under 0.75 s, so it never hides a troop for long", () => {
+  it("its dust is low, stays at its own depth and clears in under 0.8 s, so it never hides a troop for long", () => {
     const { st, play } = fall();
     play(FALL_TIME + 0.3);
-    const dust = st.spawned.filter((p) => p.s.drag > 4);
+    const dust = st.balls;
     expect(dust.length).toBeGreaterThan(10);
-    for (const { s } of dust) {
-      expect(s.life).toBeLessThan(0.75);
+    for (const s of dust) {
+      expect(s.delay + s.life).toBeLessThan(0.8);
       expect(s.push).toBe(0);
       expect(s.y).toBeLessThan(0.5);
     }
-    expect(st.presets).toContain("tower-cloud");
     expect(st.presets).not.toContain("smoke-column");
   });
 

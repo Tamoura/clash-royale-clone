@@ -61,8 +61,8 @@ import {
 } from "../common";
 import { addShake } from "../camera";
 import { landmarkLeap } from "../arena/landmarks";
-import { contactRing, damagePopup, emitSparks, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
-import { litDust, pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { contactRing, damagePopup, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
+import { pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
 import { fxTeamColor } from "../fx/spells";
@@ -137,7 +137,8 @@ export const FLASH_GAP = 0.36;
 /** Seconds a blow's direction stays fresh (covers projectile flight). */
 const RECOIL_FRESH = 1.2;
 /** Emissive tints for status poses. */
-const FROZEN_TINT = [0.25, 0.45, 0.6] as const;
+/** Iced over, but still itself: a colder light on it, not a coat of white (a child must see whose it is). */
+const FROZEN_TINT = [0.05, 0.19, 0.3] as const;
 const SLOW_TINT = [0.12, 0.04, 0.17] as const;
 /** Hit flash on troops: a mix toward #FFF4E0 of at most HIT_FLASH_PEAK (art bible 6: never white, never blooms). */
 export const HIT_FLASH = [1, 0.957, 0.878] as const;
@@ -508,7 +509,7 @@ export function dropLanded(b: Battle3D, view: Pick<EntityView, "spawnColor" | "s
   // 1 light, 2 solid, 3 heavy.
   const w = heavy || e.radius >= 0.7 ? 3 : e.radius < 0.45 ? 1 : 2;
   const r = 0.55 + 0.35 * w + e.radius * 0.5;
-  const dust = litDust(v);
+  const dust = v.dustColor();
   v.emit("hit-dust", e.x, e.y, { radius: 0.65 + 0.35 * w, count: 3 + w, color: dust });
   v.emit("hit-hoop", e.x, e.y, { radius: r, color: team });
   if ((view.spawnBurst ?? 0) >= 0.7) v.emit("hit-hoop", e.x, e.y, { radius: r * 0.68, color: view.spawnColor });
@@ -682,10 +683,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
         anim.reelT = 0;
         anim.reelP = power;
       }
-    }
-    // Masonry chips fly off towers with every real hit.
-    if (e.kind === "princess-tower" || e.kind === "king-tower") {
-      emitSparks(b, e.x, e.y, 1.6, 3, 3.2, 1.3, 0x9b8d7b, 0.09, 0.45);
     }
   }
   view.lastHp = e.hp;

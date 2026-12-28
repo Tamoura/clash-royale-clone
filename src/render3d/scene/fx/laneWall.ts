@@ -23,7 +23,6 @@ import type { Battle3D } from "../../scene3d";
 import { arabic, disposeDeep, toWorld } from "../common";
 import type { VfxPool } from "./pool";
 import { clearBall, type BallSpec } from "./spellStage";
-import { dustColor } from "./spells";
 
 /** Shields across one lane. */
 export const WALL_SHIELDS = 9;
@@ -133,7 +132,7 @@ function riseFlourish(b: Battle3D, side: Side, lane: "left" | "right"): void {
   const { x0, x1 } = laneSpan(lane);
   const mid = toWorld((x0 + x1) / 2, wallY(side));
   v.stage.light(mid.x, 0.4, mid.z, (x1 - x0) * 0.75, teamColor(side, "main"), 0.8, 0.9, 0, 0.12);
-  const color = dustColor(v);
+  const color = v.dustColor();
   const step = (x1 - x0) / WALL_SHIELDS;
   const first = mid.x - ((WALL_SHIELDS - 1) / 2) * step;
   for (let i = 0; i < WALL_SHIELDS; i++) {

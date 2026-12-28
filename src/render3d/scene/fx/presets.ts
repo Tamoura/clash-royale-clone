@@ -72,10 +72,11 @@ export interface Layer {
   /** Upper bound on size0/size1 after radius scaling (impact puffs stay small, tiles). */
   maxSize?: number;
   /**
-   * Dust kicked off the floor: without opts.color the layer takes the arena
-   * floor's dust colour (Spawner.floorColor), fading to a deeper shade.
+   * Off the floor: without opts.color the layer takes the arena's own dust
+   * colour (Spawner.dustColor), or for "earth", clods of it, the ground's
+   * (floorColor), fading to a deeper shade.
    */
-  floor?: boolean;
+  floor?: true | "earth";
 }
 
 export interface Spawner {
@@ -84,7 +85,8 @@ export interface Spawner {
   rand(): number;
   /** Particle count multiplier for the current quality. */
   scale(): number;
-  /** The arena floor's dust colour (presets with `floor` layers use it). */
+  /** The arena's dust in the air, and its earth (presets with `floor` layers use them). */
+  dustColor?(): number;
   floorColor?(): number;
 }
 
@@ -289,7 +291,7 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   ],
   // Earth and burning rock thrown wide by the Comet: they start outside the fire and fly past it.
   "earth-burst": [
-    { pool: "alpha", cell: CELL.CHIP, count: 16, min: 10, life: [0.75, 1.1], delay: [0.02, 0.07], dir: "out", speed: [3, 7], vy: [5, 9.5], area: 0.9, edge: true, height: 0.2, gravity: 17, size0: [0.34, 0.66], size1: [0.26, 0.46], spin: [-13, 13], color0: 0xc9b99c, alpha0: 1, alpha1: 0.8, floor: true },
+    { pool: "alpha", cell: CELL.CHIP, count: 16, min: 10, life: [0.75, 1.1], delay: [0.02, 0.07], dir: "out", speed: [3, 7], vy: [5, 9.5], area: 0.9, edge: true, height: 0.2, gravity: 17, size0: [0.34, 0.66], size1: [0.26, 0.46], spin: [-13, 13], color0: 0xc9b99c, alpha0: 1, alpha1: 0.8, floor: "earth" },
     { pool: "alpha", cell: CELL.CHIP, count: 9, min: 5, life: [0.7, 1], delay: [0.02, 0.06], dir: "out", speed: [2.5, 6], vy: [6, 10.5], area: 0.6, edge: true, height: 0.4, gravity: 17, size0: [0.28, 0.5], size1: [0.2, 0.34], spin: [-13, 13], color0: 0x4a3b34, alpha0: 1, alpha1: 0.8, tint: false },
   ],
   // A barrel bursting: its staves and a couple of iron hoops.
@@ -344,12 +346,7 @@ export const PRESETS: Record<string, readonly Layer[]> = {
 
   // A breath of floor dust off a struck wall or where a roof lands: two soft puffs, quickly gone.
   "tower-dust": [
-    { pool: "alpha", cell: CELL.DUST, count: 3, min: 2, life: [0.26, 0.4], dir: "up", spread: 1.3, speed: [0.5, 1.2], area: 0.25, drag: 2.5, size0: [0.32, 0.42], size1: [0.75, 1.0], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
-  ],
-  // The soft cloud over a falling tower's sinking walls (its rolling ring is
-  // views/towers.ts rollDust): gone within 0.8 s, at its own depth.
-  "tower-cloud": [
-    { pool: "alpha", cell: CELL.DUST, count: 9, min: 5, life: [0.45, 0.7], delay: [0, 0.14], dir: "up", spread: 0.9, speed: [0.8, 1.9], area: 0.75, height: [0.5, 1.5], drag: 1.8, size0: [0.7, 0.95], size1: [1.3, 1.6], spin: [-0.6, 0.6], color0: 0xd9cbb0, alpha0: 0.85, alpha1: 0 },
+    { pool: "alpha", cell: SMOKE, count: 3, min: 2, life: [0.26, 0.4], dir: "up", spread: 1.3, speed: [0.5, 1.2], area: 0.25, drag: 2.5, size0: [0.32, 0.42], size1: [0.75, 1.0], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
   ],
   // A thin curl of smoke off a badly hurt roof.
   "tower-wisp": [
@@ -361,7 +358,7 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   ],
   // The puff a tower's shot leaves behind (cream, small, gone in a quarter of a second).
   "tower-puff": [
-    { pool: "alpha", cell: CELL.DUST, count: 2, min: 1, life: [0.18, 0.28], dir: "up", spread: 1.2, speed: [0.3, 0.8], area: 0.1, drag: 2, size0: [0.2, 0.26], size1: [0.46, 0.56], spin: [-1, 1], color0: 0xf4ead6, alpha0: 0.8, alpha1: 0, push: 0.6 },
+    { pool: "alpha", cell: SMOKE, count: 2, min: 1, life: [0.18, 0.28], dir: "up", spread: 1.2, speed: [0.3, 0.8], area: 0.1, drag: 2, size0: [0.2, 0.26], size1: [0.46, 0.56], spin: [-1, 1], color0: 0xcfc6b6, alpha0: 0.9, push: 0.6 },
   ],
 };
 
@@ -443,7 +440,7 @@ export function emitPreset(sp: Spawner, name: string, wx: number, wy: number, wz
       s.spin = L.spin === undefined ? 0 : pick(L.spin, rand);
       // Colours: linear, scaled into HDR by hdr0/hdr1. Floor dust takes the
       // arena's floor colour and settles a shade deeper.
-      const floorC = L.floor && !tinted && sp.floorColor ? sp.floorColor() : undefined;
+      const floorC = L.floor && !tinted ? (L.floor === "earth" ? sp.floorColor?.() : sp.dustColor?.()) : undefined;
       const pal = L.palette ? (opts?.palette ?? L.palette) : undefined;
       const c0 = pal ? pal[Math.floor(rand() * pal.length)] : tinted ? opts!.color! : (floorC ?? L.color0);
       const c1 = pal ? c0 : tinted ? opts!.color! : (floorC ?? L.color1 ?? L.color0);

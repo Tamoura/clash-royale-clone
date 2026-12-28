@@ -384,6 +384,18 @@ export function floorDust(look: ArenaLook): number {
   return c.getHex();
 }
 
+/**
+ * Dust in the air over a look, whatever raised it (a landing, a blow, a spell,
+ * a falling tower): the floor's own hue with the light in it, pale enough to
+ * read as a cloud and never as clods. Snow throws up pale blue, sand a sandy
+ * cream.
+ */
+export function airDust(look: ArenaLook): number {
+  const c = new THREE.Color(floorDust(look));
+  c.getHSL(DUST_HSL, THREE.SRGBColorSpace);
+  return c.setHSL(DUST_HSL.h, Math.min(0.62, DUST_HSL.s * 1.5), 0.82, THREE.SRGBColorSpace).getHex();
+}
+
 /** Where the picture sits in the bubble's 128 px canvas: centred on the disc, inside its rim. */
 export const EMOTE_ART = { cx: 66, cy: 56, size: 62 } as const;
 
@@ -504,14 +516,22 @@ export class VfxPool implements FxApi, Spawner {
   rand = (): number => this.rng();
 
   private dustLook: ArenaLook | null = null;
-  private dust = 0xc9b99c;
+  private earth = 0xc9b99c;
+  private dust = 0xe6d9bf;
 
-  /** The current arena's floor dust colour (the lanes' dirt, a touch of the floor). */
+  /** The current arena's earth: the lanes' dirt, a touch of the floor (clods, a digger's hole). */
   floorColor(): number {
     if (this.dustLook !== LOOK) {
       this.dustLook = LOOK;
-      this.dust = floorDust(LOOK);
+      this.earth = floorDust(LOOK);
+      this.dust = airDust(LOOK);
     }
+    return this.earth;
+  }
+
+  /** The one colour every cloud of dust has in this arena (airDust). */
+  dustColor(): number {
+    this.floorColor();
     return this.dust;
   }
 
@@ -563,8 +583,12 @@ export class VfxPool implements FxApi, Spawner {
   /** FxApi: a ground mark of radius `r` tiles at arena (x, y). */
   decal(kind: DecalKindName, x: number, y: number, r: number, opts?: DecalOpts): void {
     const w = toWorld(x, y);
-    // A scorch takes a warm brown leaning toward this floor's dust unless the caller picks.
-    const o = kind === "scorch" && opts?.color === undefined ? { alpha: SCORCH_ALPHA, ...opts, color: scorchColor(this.floorColor()) } : opts;
+    // A scorch takes a warm brown leaning toward this floor's earth unless the caller picks; a crater is dug in the floor itself.
+    let o = opts;
+    if (opts?.color === undefined) {
+      if (kind === "scorch") o = { alpha: SCORCH_ALPHA, ...opts, color: scorchColor(this.floorColor()) };
+      else if (kind === "crater") o = { ...opts, color: this.dustColor() };
+    }
     this.decals.add(kind, w.x, w.z, r, this.uTime.value, o);
   }
 

@@ -4,13 +4,14 @@
  * direction lives here as data. Same contract: nothing here is hot, puffs
  * wear the floor's dust, and nothing sprays rays out of a point.
  */
-import { CELL } from "./atlas";
+import { HOLD } from "../../particles";
+import { CELL, SMOKE_CELLS } from "./atlas";
 import type { Layer } from "./presets";
 
 /** A puff of the floor's dust rolling out over the ground. */
 const DUST: Layer = {
-  pool: "alpha", cell: CELL.DUST, count: 5, min: 3, life: [0.36, 0.55], dir: "out", speed: [1.2, 2.4], vy: [0.6, 1.4], area: 0.4, edge: true, height: 0.15,
-  drag: 3, size0: [0.36, 0.54], size1: [0.66, 1], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.82, push: 0.5, floor: true, maxSize: 1.2,
+  pool: "alpha", cell: SMOKE_CELLS, count: 5, min: 3, life: [0.36, 0.55], dir: "out", speed: [1.2, 2.4], vy: [0.6, 1.4], area: 0.4, edge: true, height: 0.15,
+  drag: 3, size0: [0.36, 0.54], size1: [0.66, 1], spin: [-1, 1], color0: 0xc9b99c, alpha1: HOLD, push: 0.5, floor: true, maxSize: 1.2,
 };
 
 export const HIT_PRESETS: Record<string, readonly Layer[]> = {
@@ -21,5 +22,5 @@ export const HIT_PRESETS: Record<string, readonly Layer[]> = {
   // Flames licking up where a fire bolt burst.
   "shot-flames": [{ pool: "alpha", cell: CELL.FLAME3, count: 4, min: 2, life: [0.24, 0.36], dir: "up", spread: 0.8, speed: [1.2, 2.2], area: 0.3, drag: 2.5, size0: [0.6, 0.78], size1: 0.2, spin: [-1.5, 1.5], color0: 0xffffff, alpha1: 0.2, push: 2.4, tint: false }],
   // Smoke drifting off a barrel, or where a shot found nobody left to hit.
-  "shot-smoke": [{ ...DUST, count: 2, min: 1, dir: "up", spread: 0.8, speed: [0.5, 1], vy: 0, area: 0.1, height: 0, size0: 0.27, size1: 0.56, color0: 0xb4aca0, floor: false, push: 0.8 }],
+  "shot-smoke": [{ ...DUST, count: 2, min: 1, dir: "up", spread: 0.8, speed: [0.5, 1], vy: 0, area: 0.1, height: 0, size0: 0.27, size1: 0.56, color0: 0xcfc6b6, alpha0: 0.9, alpha1: 0, floor: undefined, push: 0.8 }],
 };

@@ -27,7 +27,6 @@ import { fxTeamColor } from "./spells";
 
 const S = clearSpec({} as ParticleSpec);
 const C = new THREE.Color();
-const HSL = { h: 0, s: 0, l: 0 };
 
 /** Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy ones look heavy. */
 export const POP_SIZE = [0, 0.78, 1.18, 1.52, 1.85] as const;
@@ -126,16 +125,6 @@ export function whoStands(b: Battle3D, x: number, y: number, reach = 0.5): Entit
   return best;
 }
 
-/**
- * The floor's dust with the light in it (its own hue, warmer and pale): the
- * cloud off a landing or a heavy blow reads as dust thrown up, not as dark
- * clods. Snow throws up pale blue, sand a sandy cream.
- */
-export function litDust(v: Pick<VfxPool, "floorColor">): number {
-  C.setHex(v.floorColor()).getHSL(HSL, THREE.SRGBColorSpace);
-  return C.setHSL(HSL.h, Math.min(0.62, HSL.s * 1.5), 0.82, THREE.SRGBColorSpace).getHex();
-}
-
 /** `blow` lands on `target` at arena (tx, ty), coming from (fromX, fromY). */
 export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weight">, target: Entity | null, tx: number, ty: number, fromX: number, fromY: number): void {
   const { kind, weight } = blow;
@@ -147,11 +136,15 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const dx = (tx - fromX) / d;
   const dz = (ty - fromY) / d;
   const w = toWorld(tx, ty);
-  // On the near side of the body, never past the attacker.
-  const back = Math.min(d * 0.45, (target?.radius ?? 0.5) * 0.75);
+  // On the near side of the body, never past the attacker. A fighter with his
+  // back to us stands in front of what he strikes: there the blow lands
+  // higher, on the head that shows over his, so it never looks like his own.
+  const m = b.camera?.matrixWorldInverse.elements;
+  const away = m ? Math.max(0, -(m[2] * dx + m[10] * dz)) : 0;
+  const back = Math.min(d * 0.45, (target?.radius ?? 0.5) * 0.75) * (1 - away);
   const x = w.x - dx * back;
   const z = w.z - dz * back;
-  const y = contactHeight(target);
+  const y = contactHeight(target) + 0.7 * away;
   const size = POP_SIZE[weight];
   // Along the swing: from the attacker's left shoulder down to the right.
   const along = viewAngle(b, -dz, -0.5, dx);
@@ -165,7 +158,7 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   }
   if (kind !== "bite") pieces(v, weight, CELL.SHARD, x, y, z, dx, dz, 0.2 + 0.05 * weight, BLOW_TINT.shards, 0.85 + 0.1 * weight);
   if (weight < 3) return;
-  const ground = { radius: weight * 0.35, color: litDust(v) };
+  const ground = { radius: weight * 0.35, color: v.dustColor() };
   v.emitWorld("hit-dust", w.x, 0, w.z, ground);
   v.emitWorld("hit-hoop", w.x, 0, w.z, ground);
   if (weight > 3) v.decal("crack", tx, ty, 1, { life: 1.4, grow: 0.08, alpha: 0.6 });
@@ -249,7 +242,7 @@ export function shotImpact(b: Battle3D, v: VfxPool, style: ProjectileStyle, x: n
   if (style.glow) core(v, x, y, z, size * 0.5, heart);
   if (splash > 0.5) v.emitWorld("hit-hoop", x, 0, z, { radius: Math.min(1.5, splash), color: hex });
   if (style.flames) v.emitWorld("shot-flames", x, y * 0.6, z, { radius: size * 0.8 });
-  if (kind === "ball") v.emitWorld("hit-dust", x, 0, z, { radius: 0.9, color: litDust(v) });
+  if (kind === "ball") v.emitWorld("hit-dust", x, 0, z, { radius: 0.9, color: v.dustColor() });
   if (kind === "frost") quad(v, CELL.SNOW, x, y, z, 0.8, 1.5, 0.26, heart, 0.25, 0, OVER + 0.4);
   if (kind === "magic") quad(v, CELL.HOOP, x, y, z, 1.7, 0.7, 0.22, tints[0], 0.3, 0, OVER + 0.4);
 }
