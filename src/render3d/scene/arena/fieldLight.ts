@@ -22,6 +22,9 @@ export const CLOUD_DRIFT_CALM = 0.3;
 /** Shared by every ground material and the river: x strength, y and z the drift so far. */
 export const CLOUD_UNIFORM = { value: new THREE.Vector3(CLOUD_SHADE, 0, 0) };
 
+/** Where a crossing flock's three shadows lie (world xz; parked far out while none flies: life.ts). */
+export const BIRD_UNIFORM = { value: [0, 1, 2].map(() => new THREE.Vector2(999, 999)) };
+
 export const CLOUD_GLSL = /* glsl */ `
   uniform vec3 uCloud;
   float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -46,7 +49,8 @@ export function driftClouds(time: number, on: boolean, reduced: boolean): void {
   CLOUD_UNIFORM.value.set(on ? CLOUD_SHADE : 0, (time * CLOUD_DRIFT[0] * k) % 4096, (time * CLOUD_DRIFT[1] * k) % 4096);
 }
 
-const SHADOW_CALL = "directLight.color *= ( directLight.visible && receiveShadow )";
+/** Where three multiplies the sun (the one directional light with a shadow) by its shadow. */
+const SUN_CALL = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
 
 /** Patch `mat` (a toon material) into sunlit ground; `mottle` 0 for painted ground, else how strong its patches are. */
 export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0): T {
@@ -54,19 +58,24 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.uniforms.uCloud = CLOUD_UNIFORM;
+    shader.uniforms.uBirds = BIRD_UNIFORM;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
       .replace("#include <fog_vertex>", "#include <fog_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
     // The sun is the one light with a shadow: remember how much of it lands.
-    const lights = THREE.ShaderChunk.lights_fragment_begin
-      .replace(SHADOW_CALL, `gSun = ${SHADOW_CALL.slice("directLight.color *= ".length)}`)
-      .replace(/(gSun = [^;]*;)/, "$1 gSun = min(gSun, 1.0 - cloudAt(vGround)); directLight.color *= gSun;");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace(
+      SUN_CALL,
+      `gSun = $1;
+      gSun = min(gSun, 1.0 - cloudAt(vGround));
+      for (int b = 0; b < 3; b++) gSun = min(gSun, 0.6 + 0.4 * smoothstep(0.2, 0.46, length((vGround - uBirds[b]) * vec2(1.5, 0.6))));
+      directLight.color *= gSun;`,
+    );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\n${CLOUD_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];\n${CLOUD_GLSL}`)
       .replace("#include <lights_fragment_begin>", lights)
       .replace(
         "#include <opaque_fragment>",
-        `outgoingLight *= mix(vec3(1.0), vec3(1.0, 1.1, 1.3), 1.0 - gSun);
+        `outgoingLight *= mix(vec3(1.0), vec3(0.9, 1.0, 1.18), 1.0 - gSun);
         ${mottle > 0 ? `float gm = gNoise(vGround * 0.19) * 0.6 + gNoise(vGround * 0.57 + 3.0) * 0.28 + gNoise(vGround * 2.3) * 0.12;
         outgoingLight *= mix(vec3(${(1 - mottle * 0.62).toFixed(3)}, ${(1 - mottle * 0.5).toFixed(3)}, ${(1 - mottle * 0.3).toFixed(3)}), vec3(${(1 + mottle * 0.5).toFixed(3)}, ${(1 + mottle * 0.42).toFixed(3)}, ${(1 + mottle * 0.2).toFixed(3)}), smoothstep(0.3, 0.68, gm));` : ""}
         #include <opaque_fragment>`,

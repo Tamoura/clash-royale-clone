@@ -10,6 +10,9 @@ import type { ArenaLook } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { GRASSY, floorRecipe, hashString, openTurf, parseColor } from "./groundPaint";
 
+/** The breeze's clock (build.ts advances it; it stops where the tufts are off, and runs slow with reduced motion). */
+export const BREEZE = { value: 0 };
+
 /** Tufts per look (fewer on the moss and violet floors). */
 export const TUFT_COUNT = 360;
 
@@ -44,6 +47,23 @@ export function buildTufts(look: ArenaLook): THREE.InstancedMesh | null {
   const n = recipe === "moss" || recipe === "violet" ? Math.round(TUFT_COUNT * 0.6) : TUFT_COUNT;
   const mat = toon(0xffffff);
   mat.side = THREE.DoubleSide;
+  // The breeze: tips lean and come back, a slow wave running over the lawn.
+  const rim = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    rim.call(mat, sh, r);
+    sh.uniforms.uBreeze = BREEZE;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uBreeze;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float bp = instanceMatrix[3].x * 0.55 + instanceMatrix[3].z * 0.3;
+        float lean = 0.32 + 0.4 * sin(uBreeze * 1.3 - bp) + 0.12 * sin(uBreeze * 3.1 - bp * 3.0);
+        // Downwind (world +x), turned back into the tuft's own frame.
+        transformed.xz += vec2(instanceMatrix[0].x, instanceMatrix[2].x) * lean * position.y;`,
+      );
+  };
+  mat.customProgramCacheKey = () => "tufts";
   const mesh = new THREE.InstancedMesh(tuftGeometry(), mat, n);
   mesh.name = "tufts";
   mesh.castShadow = false;

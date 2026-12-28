@@ -17,15 +17,17 @@ import type { QualityLevel } from "../../quality";
 import { stagePalette } from "../../arenaLooks";
 import type { Battle3D } from "../../scene3d";
 import { LOOK, arabic, toWorld, unlitGlow, viewSide } from "../common";
+import type { Side } from "../../../game/arena";
 import { FESTIVE_DUSK, skyHorizon } from "../sky";
 import { buildAmbient, disposeAmbient, updateAmbient, type Ambient } from "./ambient";
 import { GUST_DRIFT, GUST_SEC, GUST_SWAY, flourishEnvelope } from "./flourish";
 import { buildBackdrop, type Backdrop } from "./backdrop";
 import { buildClassicBridges } from "./bridges";
-import { buildTufts } from "./tufts";
+import { BREEZE, buildTufts } from "./tufts";
 import { makeCrowd, orientSeats, poseCrowd, type Crowd, type CrowdSeat, type SeatHome } from "./crowd";
 import { driftClouds, groundLight } from "./fieldLight";
 import { groundTexture, hashString } from "./groundPaint";
+import { buildLife, updateLife, type Life } from "./life";
 import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
@@ -40,6 +42,8 @@ interface ArenaArt {
   river: RiverHandle;
   pools: LightPools;
   ambient: Ambient | null;
+  /** Pennants, butterflies and the passing flock (life.ts). */
+  life: Life;
   /**
    * The court's surround (stands, pavilions or galleries, the forest or the
    * town, the neon cage): built in the host's view, it turns with the view
@@ -59,6 +63,9 @@ interface ArenaArt {
   /** Seconds of tower-hit wave left, and the clock it runs on. */
   wave: number;
   waveT: number;
+  /** Whose fans jump for the crown that fell (null: everyone cheers), and seconds left of a gasp at a big spell. */
+  fans: Side | null;
+  gasp: number;
   /** The crowd stands at its rest pose (nothing to update while still). */
   posedStill?: boolean;
 }
@@ -577,6 +584,9 @@ export function buildArena(b: Battle3D): void {
 
   // The Islamic lane strips are baked into the floor paint now.
   const river = finishArena(b);
+  const life = buildLife(LOOK, b);
+  surround.add(life.group);
+  for (const m of [life.butterflies, life.birds]) if (m) b.arenaGroup.add(m);
 
   const pools = new LightPools(lights, LOOK.nightPools);
   b.arenaGroup.add(pools.group);
@@ -587,6 +597,7 @@ export function buildArena(b: Battle3D): void {
     river,
     pools,
     ambient,
+    life,
     surround,
     homeSeats: [...kitSeats, ...seats].map((st) => ({ x: st.x, z: st.z, face: st.face })),
     kitSeats: kitSeats.length,
@@ -595,6 +606,8 @@ export function buildArena(b: Battle3D): void {
     sides: [],
     wave: 0,
     waveT: 0,
+    fans: null,
+    gasp: 0,
   });
   applyArenaQuality(b, b.quality.level);
   // Ramadan's extra lantern strings (S50), when they are up: their own batch.
@@ -909,10 +922,12 @@ export function updateRiver(b: Battle3D, dt: number): void {
   if (art) {
     regionCull(b);
     const t = b.waterTime;
+    BREEZE.value += dt * (reducedMotion() ? 0.25 : 1);
     driftClouds(t, (art.level?.shadowSize ?? 1) > 0, reducedMotion());
     const u = art.river.material.uniforms;
     u["uTime"].value = t;
     u["uNight"].value = b.dayPhase;
+    u["uView"].value = viewSide === "player" ? 1 : -1;
     (u["uSky"].value as THREE.Color).copy(skyHorizon(SKY_TINT));
     if (art.backdrop.waterfall) art.backdrop.waterfall.material.uniforms["uTime"].value = t;
     // A phase's gust (Classic, flourish.ts): the weather streams sideways
@@ -923,6 +938,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
       const h = b.renderer.domElement.height || 1;
       updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion(), gust * GUST_DRIFT);
     }
+    updateLife(art.life, t, dt, LOOK.nightPools ? 0 : 1 - b.dayPhase, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
@@ -961,6 +977,8 @@ export function updateCrowd(b: Battle3D, dt: number): void {
   const cheering = b.cheer > 0;
   if (cheering) b.cheer = Math.max(0, b.cheer - dt);
   if (art && art.wave > 0) art.wave = Math.max(0, art.wave - dt);
+  if (art && art.gasp > 0) art.gasp = Math.max(0, art.gasp - dt);
+  if (art && !cheering) art.fans = null;
   if (!crowd || !art) return;
   // A crown always gets its jump; the idle bob and the tower-hit wave only
   // animate on the levels that keep the crowd alive.
@@ -975,20 +993,28 @@ export function updateCrowd(b: Battle3D, dt: number): void {
   art.posedStill = false;
   const sidesOnScreen = b.showcase || Math.max(-b.camera.left, b.camera.right) > STAND_INNER_X;
   const n = sidesOnScreen ? Infinity : art.kitSeats;
-  poseCrowd(crowd, b.waterTime, jump, wave, live ? 1 : 0, n);
+  const gasp = live ? Math.sin(Math.PI * Math.min(1, art.gasp / GASP_SEC)) : 0;
+  poseCrowd(crowd, b.waterTime, jump, wave, live ? 1 : 0, n, art.fans, gasp);
 }
+
+/** The spells the stands rise for (the rest land later: "spell-land"), and how long they stand. */
+const BIG_SPELLS: ReadonlySet<string> = new Set(["fireball", "freeze", "tornado"]);
+const GASP_SEC = 0.9;
 
 /** Squared distance (tiles) within which an attack counts as a tower hit. */
 const TOWER_HIT_R2 = 2.2 * 2.2;
 
 /**
- * Arena reactions to battle events: the crowd waves when a tower is hit
- * (crowns make it jump: towers.ts sets b.cheer).
+ * Arena reactions to battle events: the crowd waves when a tower is hit,
+ * rises all together at a big spell, and jumps at a crown (towers.ts sets
+ * b.cheer), the fans of the side that won it highest.
  */
 export function arenaOnEvent(b: Battle3D, ev: BattleEvent): void {
-  if (ev.type !== "attack") return;
   const art = ART.get(b);
-  if (!art || art.wave > 0.3) return;
+  if (!art) return;
+  if (ev.type === "crown") art.fans = viewSide === "player" ? ev.winner : ev.winner === "player" ? "enemy" : "player"; // the seats wear the viewer's colours
+  else if (ev.type === "spell-land" || (ev.type === "spell" && BIG_SPELLS.has(ev.cardId))) art.gasp = GASP_SEC;
+  if (ev.type !== "attack" || art.wave > 0.3) return;
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
       const dx = ev.targetX - t.x;
