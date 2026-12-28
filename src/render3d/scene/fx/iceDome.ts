@@ -9,6 +9,7 @@
  * timing runs in the shader, so a cast allocates nothing.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { makeRng } from "../../particles";
 import { SpellLayer, glsl } from "./spellStage";
 
@@ -52,47 +53,24 @@ export function iceCrystals(): number[][] {
   return out;
 }
 
+/** One crystal: a five-sided shaft, widest near the top, under a crooked point; `x`, `z`, its turn and a number of its own ride along. */
+function crystal([x, z, h, w, lean, turn]: number[], seed: number): THREE.BufferGeometry {
+  const g = mergeGeometries([
+    new THREE.CylinderGeometry(w, w * 0.85, h * 0.62, 5, 1, true).translate(0, h * 0.31, 0).toNonIndexed(),
+    new THREE.ConeGeometry(w, h * 0.38, 5, 1, true).translate(0, h * 0.81, 0).toNonIndexed(),
+  ])!;
+  const d = Math.hypot(x, z) || 1;
+  // Turned its own way, then sheared outward as it rises.
+  g.rotateY(seed * 6).applyMatrix4(new THREE.Matrix4().set(1, (x / d) * lean, 0, 0, 0, 1, 0, 0, 0, (z / d) * lean, 1, 0, 0, 0, 0, 1));
+  g.computeVertexNormals(); // no shared corners: a flat facet each
+  const n = g.getAttribute("position").count;
+  g.setAttribute("aBase", new THREE.BufferAttribute(Float32Array.from({ length: n * 4 }, (_, k) => [x, z, turn, seed][k % 4]), 4));
+  return g.deleteAttribute("uv");
+}
+
 function iceShape(geo: THREE.InstancedBufferGeometry): void {
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const base: number[] = [];
-  const A = new THREE.Vector3();
-  const B = new THREE.Vector3();
-  const C = new THREE.Vector3();
-  const N = new THREE.Vector3();
   const rnd = makeRng(77);
-  for (const [x, z, h, w, lean, turn] of iceCrystals()) {
-    const SIDES = 5;
-    const spin = rnd() * 6;
-    const seed = rnd();
-    const d = Math.hypot(x, z) || 1;
-    // A point at height share `f` and width share `k`, leaning outward as it rises.
-    const at = (i: number, f: number, k: number, v: THREE.Vector3): THREE.Vector3 => {
-      const a = spin + (i / SIDES) * Math.PI * 2;
-      return v.set((x / d) * lean * h * f + Math.cos(a) * w * k, h * f, (z / d) * lean * h * f + Math.sin(a) * w * k);
-    };
-    const tri = (): void => {
-      N.subVectors(C, A).cross(B.clone().sub(A)).normalize();
-      for (const v of [A, C, B]) {
-        pos.push(v.x, v.y, v.z);
-        nor.push(N.x, N.y, N.z);
-        base.push(x, z, turn, seed);
-      }
-    };
-    const off = (rnd() - 0.5) * w * 0.7;
-    for (let i = 0; i < SIDES; i++) {
-      at(i, 0, 0.85, A); at(i + 1, 0, 0.85, B); at(i, 0.62, 1, C);
-      tri();
-      at(i + 1, 0, 0.85, A); at(i + 1, 0.62, 1, B); at(i, 0.62, 1, C);
-      tri();
-      at(i, 0.62, 1, A); at(i + 1, 0.62, 1, B); at(0, 1, 0, C);
-      C.x += off;
-      tri();
-    }
-  }
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  geo.setAttribute("aBase", new THREE.Float32BufferAttribute(base, 4));
+  geo.copy(mergeGeometries(iceCrystals().map((c) => crystal(c, rnd())))! as THREE.InstancedBufferGeometry);
 }
 
 // aBase: where it stands on the unit circle, its turn, a number of its own.

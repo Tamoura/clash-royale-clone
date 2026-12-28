@@ -51,6 +51,7 @@ export interface VfxHost {
   setFlash?(a: number): void;
 }
 
+// (A negative end alpha is HOLD, particles.ts: solid to the last fifth of its life.)
 const PARTICLE_VERT = /* glsl */ `
 uniform float uTime;
 attribute vec3 aPos;
@@ -82,7 +83,7 @@ void main() {
   float size = mix(aSize.x, aSize.y, ts);
   float rot = aSize.z + aSize.w * age;
   vCol = mix(aCol0, aCol1, t);
-  if (aCol1.a < 0.0) vCol.a = aCol0.a * min(1.0, (1.0 - t) / 0.2); // HOLD (particles.ts)
+  if (aCol1.a < 0.0) vCol.a = aCol0.a * min(1.0, (1.0 - t) / 0.2);
   vCol.a *= min(1.0, t / 0.04);
   float cell = aMisc.x;
   vec2 cxy = vec2(mod(cell, ${ATLAS_GRID}.0), floor(cell / ${ATLAS_GRID}.0));
@@ -426,7 +427,7 @@ export class VfxPool implements FxApi, Spawner {
     this.atlas = makeParticleAtlas();
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
-    this.decals = new DecalLayer(this.uTime, opts.arabic ?? false);
+    this.decals = new DecalLayer(this.uTime);
     this.glyphs = new GlyphLayer(this.uTime);
     this.domes = new IceDomes(this.uTime, this.golden);
     this.stage = new SpellStage(this.uTime, this.golden);

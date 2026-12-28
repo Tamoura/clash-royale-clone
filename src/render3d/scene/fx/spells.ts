@@ -20,7 +20,7 @@ import { teamColor as teamHex, teamPalette } from "../../teamColors";
 import { CELL } from "./atlas";
 import type { VfxPool } from "./pool";
 import { cometCast } from "./comet";
-import { RIBBON_LINGER, RIBBON_SPACING } from "./presets";
+import { RIBBON_LINGER } from "./presets";
 import { ARROW_FLIGHT, ARROW_STAGGER, FIREBALL_FALL, spellLandDelay } from "../../spellTiming";
 import { clearBall, type BallSpec, type MarkKind } from "./spellStage";
 import { WHIRL_LIFE } from "./whirl";
@@ -214,8 +214,8 @@ export const FIREBALL_TOP = 6.5;
 
 /**
  * Fireball: a comet falls (a hot core above the bloom threshold inside a
- * pinwheel of three toon flame petals, shedding balls of fire and a smoke
- * ribbon), then a rolling toon blast bursts, a shock ring races over the
+ * pinwheel of three toon flame petals, shedding balls of fire that run
+ * together into one tail), then a rolling toon blast bursts, a shock ring races over the
  * ground to the true edge and leaves it glowing, embers fly, and a burnt
  * stain cools. The fire lights the ground and the troops round it.
  */
@@ -261,36 +261,6 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
   for (let i = 0; i < 3; i++) comet("alpha", CELL.FPETAL, 1.25 * k + 0.45, 0xffffff, 1, r0 + (i * Math.PI * 2) / 3, 9, 0.8);
   comet("add", CELL.SOFT, 0.7 * k + 0.2, 0xff9a3c, COMET_GLOW_HDR, 0, 0, 1.4);
   comet("add", CELL.EMBER, 0.4 * k + 0.14, 0xffd27a, COMET_CORE_HDR, 0, 0, 1.6);
-  // The smoke ribbon shed along the flight path: puffs at most half their
-  // birth size apart (one ribbon, not beads), each gone soon after the comet
-  // lands. A lower quality sheds fewer, bigger puffs.
-  const path = Math.hypot(w.x - sx, ey - sy, w.z - sz);
-  const puff0 = 0.42 * k + 0.12;
-  const want = Math.ceil(path / (puff0 * RIBBON_SPACING));
-  const n = Math.max(6, Math.round(want * v.scale()));
-  const grow = Math.max(1, want / n);
-  for (let i = 0; i < n; i++) {
-    const f = i / n;
-    const s = clearSpec(S);
-    s.x = sx + (w.x - sx) * f;
-    s.y = sy + (ey - sy) * f;
-    s.z = sz + (w.z - sz) * f;
-    s.vx = (v.rand() - 0.5) * 0.5;
-    s.vy = 0.25 + v.rand() * 0.4;
-    s.vz = (v.rand() - 0.5) * 0.5;
-    s.drag = 1.5;
-    s.delay = f * FIREBALL_FALL;
-    // Fades by RIBBON_LINGER after the impact, wherever on the path it was born.
-    s.life = Math.min(0.45 + v.rand() * 0.15, (1 - f) * FIREBALL_FALL + RIBBON_LINGER);
-    s.rot = v.rand() * 6;
-    s.spin = (v.rand() - 0.5) * 2;
-    s.size0 = puff0 * grow;
-    s.size1 = (0.85 * k + 0.25) * grow;
-    s.push = 0.3;
-    color(s, 0xffb05a, 1, 0.2, 0xb89a86, 1, 0); // faint: a haze round the balls of fire, not a rope
-    s.cell = CELL.PUFF;
-    v.spawn("alpha", s);
-  }
   // A few embers along it.
   for (let i = 0; i < 4; i++) {
     const f = (i + 0.5) / 4;
@@ -310,8 +280,8 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
     s.cell = CELL.EMBER;
     v.spawn("add", s);
   }
-  // Balls of fire torn off along the last of the fall: a tail of flame.
-  const tail = Math.max(6, Math.round(9 * v.scale()));
+  // Balls of fire torn off along the fall, close enough to overlap: one tail of flame.
+  const tail = Math.max(8, Math.round(11 * v.scale()));
   for (let i = 0; i < tail; i++) {
     const f = 0.12 + (i / tail) * 0.86;
     const b = clearBall(BALL);
@@ -322,7 +292,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
     b.delay = f * FIREBALL_FALL;
     b.life = 0.15 + 0.08 * f;
     b.size0 = (0.2 + 0.26 * f) * k;
-    b.size1 = (0.3 + 0.34 * f) * k;
+    b.size1 = (0.34 + 0.32 * f) * k;
     b.heat = 0.95;
     b.color = FIRE_SMOKE;
     b.push = on ? ROOF_PUSH : 0.6;

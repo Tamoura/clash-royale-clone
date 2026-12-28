@@ -94,7 +94,7 @@ describe("particle atlas", () => {
     }
     expect(seen.size).toBe(64);
     expect(CELL_COUNT).toBeLessThanOrEqual(64);
-    expect(decalRect(DECAL_CELL.rune)).toEqual({ u0: 3 / 4, v0: 0, u1: 1, v1: 1 / 2 });
+    expect(decalRect(DECAL_CELL.shadow)).toEqual({ u0: 2 / 4, v0: 0, u1: 3 / 4, v1: 1 / 2 });
   });
 });
 
@@ -116,7 +116,7 @@ describe("presets", () => {
   });
 
   it("keeps the names other packages emit", () => {
-    for (const n of ["dust", "smoke", "smoke-column", "chips", "ring", "deployPuff", "hitSpark", "crit", "muzzle", "boneShards", "embers", "snow", "frost-mist", "heal-plus", "rage-ember", "confetti", "debris"]) {
+    for (const n of ["dust", "smoke", "smoke-column", "chips", "ring", "deployPuff", "hitSpark", "crit", "muzzle", "boneShards", "embers", "snow", "heal-plus", "rage-ember", "confetti", "debris"]) {
       expect(PRESETS[n], n).toBeDefined();
     }
     expect(DECAL_CELL.crater).toBeDefined();
@@ -265,7 +265,7 @@ describe("VfxPool", () => {
     expect(pickDecalSlot([5, 1, 3], [10, 10, 10], 4)).toBe(1); // equal lives: oldest
     expect(pickDecalSlot([5, 1, 3], [10, 1, 10], 4)).toBe(1); // a dead slot first
     expect(pickDecalSlot([5, 1, 3], [10, 600, 10], 4)).toBe(2); // least time left, not oldest
-    const layer = new DecalLayer({ value: 0 }, false);
+    const layer = new DecalLayer({ value: 0 });
     const slots: number[] = [];
     for (let i = 0; i < DECAL_CAP; i++) slots.push(layer.add("scorch", 0, 0, 1, i * 0.01, { life: 8 }));
     expect(new Set(slots).size).toBe(DECAL_CAP);
@@ -275,7 +275,7 @@ describe("VfxPool", () => {
   });
 
   it("a long-lived crater survives a burst of short decals", () => {
-    const layer = new DecalLayer({ value: 0 }, false);
+    const layer = new DecalLayer({ value: 0 });
     const crater = layer.add("crater", 0, 0, 1, 0, { life: 600 });
     for (let i = 0; i < 20; i++) {
       expect(layer.add(i % 2 ? "ring" : "scorch", 0, 0, 1, 0.5 + i * 0.05, { life: 7 })).not.toBe(crater);
@@ -601,50 +601,58 @@ describe("bloom contract and toon FX", () => {
   });
 
   it("nothing in a spell beats faster than three times a second", async () => {
-    const { TARGET_BEAT_MAX } = await import("./comet");
     const { MARK_VERT_FRAG } = await import("./spellStage");
-    expect(TARGET_BEAT_MAX).toBeLessThan(3);
-    // Every sine over the age of a mark, in radians a second.
-    const beats = [...MARK_VERT_FRAG[1].matchAll(/sin\(age \* ([\d.]+)/g)].map((m) => Number(m[1]) / (Math.PI * 2));
-    expect(beats.length).toBeGreaterThan(0);
+    const frag = MARK_VERT_FRAG[1];
+    // Every sine over the age of a mark, in radians a second...
+    const beats = [...frag.matchAll(/sin\(age \* ([\d.]+)/g)].map((m) => Number(m[1]) / (Math.PI * 2));
+    // ...and the Comet's target ring, which quickens as it falls: age * (a + b t) turns at a + 2 b at the end.
+    const quickens = [...frag.matchAll(/sin\(age \* \(([\d.]+) \+ ([\d.]+) \* t\)\)/g)].map((m) => (Number(m[1]) + 2 * Number(m[2])) / (Math.PI * 2));
+    expect(quickens).toHaveLength(1);
+    beats.push(...quickens);
+    expect(beats.length).toBe([...frag.matchAll(/sin\(age/g)].length);
     for (const hz of beats) expect(hz).toBeLessThan(3);
   });
 
   it("the spell ring's inner rim is a cream under the bloom threshold, and its fill is faint", async () => {
     const { RING_RIM, linearLuminance } = await import("./decals");
     expect(linearLuminance(RING_RIM)).toBeLessThan(0.85);
-    const layer = new DecalLayer({ value: 0 }, false);
+    const layer = new DecalLayer({ value: 0 });
     const frag = (layer.mesh.material as THREE.ShaderMaterial).fragmentShader;
     expect(frag).not.toMatch(/mix\(col, vec3\(1\.0\), w\)/);
     const rim = new THREE.Color(RING_RIM);
     expect(frag).toContain(`vec3(${rim.r.toFixed(4)}, ${rim.g.toFixed(4)}, ${rim.b.toFixed(4)})`);
   });
 
-  it("the fireball comet's ribbon is one ribbon (puffs at most half their size apart) gone soon after impact; its glow stays under the threshold", async () => {
+  it("the falling fireball's tail is one flame (balls of fire that overlap) gone soon after impact; its glow stays under the threshold", async () => {
     const { CELL } = await import("./atlas");
     const { FIREBALL_FALL, COMET_GLOW_HDR, COMET_CORE_HDR } = await import("./spells");
-    const { RIBBON_LINGER, RIBBON_SPACING } = await import("./presets");
+    const { RIBBON_LINGER } = await import("./presets");
     expect(COMET_GLOW_HDR).toBeLessThanOrEqual(1);
     expect(COMET_CORE_HDR).toBeLessThanOrEqual(2.4);
     for (const scale of [1, 0.75, 0.5]) {
       q.scale = scale;
       const v = new VfxPool(host());
-      const puffs: Array<{ x: number; y: number; z: number; size0: number; delay: number; end: number }> = [];
+      const tail: Array<{ x: number; y: number; z: number; size: number; delay: number; end: number }> = [];
       const glows: Array<{ lum: number; size: number; cell: number }> = [];
+      const ball = v.stage.ball.bind(v.stage);
+      v.stage.ball = (b) => {
+        // The tail burns while the fireball falls; the blast's balls come with the hit.
+        if (b.delay < FIREBALL_FALL - 1e-6) tail.push({ x: b.x, y: b.y, z: b.z, size: 2 * b.size1, delay: b.delay, end: b.delay + b.life });
+        ball(b);
+      };
       const spawn = v.spawn.bind(v);
       v.spawn = (pool, s) => {
-        if (pool === "alpha" && s.cell === CELL.PUFF) puffs.push({ x: s.x, y: s.y, z: s.z, size0: s.size0, delay: s.delay, end: s.delay + s.life });
         if (pool === "add" && s.delay === 0 && s.life === FIREBALL_FALL) glows.push({ lum: 0.2126 * s.r0 + 0.7152 * s.g0 + 0.0722 * s.b0, size: s.size0, cell: s.cell });
         spawn(pool, s);
       };
       castSpell(v, "fireball", 9, 12, "player");
-      puffs.sort((a, b) => a.delay - b.delay);
-      expect(puffs.length).toBeGreaterThan(8);
-      for (let i = 1; i < puffs.length; i++) {
-        const gap = Math.hypot(puffs[i].x - puffs[i - 1].x, puffs[i].y - puffs[i - 1].y, puffs[i].z - puffs[i - 1].z);
-        expect(gap, `scale ${scale}`).toBeLessThanOrEqual(RIBBON_SPACING * puffs[i].size0 + 1e-6);
+      tail.sort((a, b) => a.delay - b.delay);
+      expect(tail.length).toBeGreaterThanOrEqual(8);
+      for (let i = 1; i < tail.length; i++) {
+        const gap = Math.hypot(tail[i].x - tail[i - 1].x, tail[i].y - tail[i - 1].y, tail[i].z - tail[i - 1].z);
+        expect(gap, `scale ${scale}`).toBeLessThan(tail[i].size);
       }
-      for (const p of puffs) expect(p.end).toBeLessThanOrEqual(FIREBALL_FALL + RIBBON_LINGER + 1e-6);
+      for (const p of tail) expect(p.end).toBeLessThanOrEqual(FIREBALL_FALL + RIBBON_LINGER + 0.08);
       // The comet's glow halo is under the threshold; only its small core is over it.
       const glow = glows.find((g) => g.cell === CELL.SOFT)!;
       const core = glows.find((g) => g.cell === CELL.EMBER)!;

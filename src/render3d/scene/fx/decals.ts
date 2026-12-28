@@ -1,7 +1,6 @@
 /**
- * Ground decals: one InstancedMesh of flat quads (scorch, frost, crack,
- * heal glyph, crater, ring, falling shadow, rune circle) drawn from the
- * decal atlas. At most DECAL_CAP marks exist; a new one takes a dead slot
+ * Ground decals: one InstancedMesh of flat quads (scorch, crack, crater,
+ * ring, falling shadow) drawn from the decal atlas. At most DECAL_CAP marks exist; a new one takes a dead slot
  * or else recycles the mark closest to its end, so long-lived marks (tower
  * craters) outlast bursts of short spell marks and telegraphs. Each mark grows in, holds, then fades over
  * the last third of its life (6-8 s by default). They sit just above the
@@ -153,7 +152,7 @@ export class DecalLayer {
   private liveUntil = -1;
   private spin = 0;
 
-  constructor(uTime: { value: number }, arabic: boolean) {
+  constructor(uTime: { value: number }) {
     const geo = new THREE.PlaneGeometry(1, 1);
     const attr = (name: string): THREE.InstancedBufferAttribute => {
       const x = new THREE.InstancedBufferAttribute(new Float32Array(DECAL_CAP * 4), 4);
@@ -167,7 +166,7 @@ export class DecalLayer {
     this.d = attr("aD");
     for (let i = 0; i < DECAL_CAP; i++) this.b.array[i * 4] = -1e6;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime, uMap: { value: makeDecalAtlas(arabic) } },
+      uniforms: { uTime, uMap: { value: makeDecalAtlas() } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,

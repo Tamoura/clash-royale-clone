@@ -202,10 +202,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   snow: [
     { pool: "alpha", cell: CELL.SNOW, count: 22, life: [1.2, 1.9], delay: [0, 0.9], dir: "down", speed: [0.9, 1.5], area: 1, height: [1.6, 3.2], drag: 0.3, size0: [0.2, 0.32], size1: [0.14, 0.22], spin: [-2, 2], color0: 0xd6efff, alpha0: 0.95, alpha1: 0 },
   ],
-  // Low freezing fog rolling out over the ground (icy blue, outlined).
-  "frost-mist": [
-    { pool: "alpha", cell: SMOKE, count: 10, life: [1.1, 1.7], dir: "out", speed: [0.4, 0.9], vy: [0.05, 0.2], area: 0.75, height: 0.2, drag: 1.2, size0: [0.7, 0.9], size1: [1.4, 1.8], spin: [-0.4, 0.4], color0: 0xc2e6fa, color1: 0x9fd0ee, alpha0: 0.55, alpha1: 0, push: 0.35 },
-  ],
   // Green hearts floating up (a plus sign is a cross: the owner's rule).
   "heal-plus": [
     { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
@@ -256,10 +252,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.45, dir: "none", speed: 0, height: 0.07, size0: 0.4, size1: 2, ground: true, color0: 0xffc27a, alpha0: 0.9, alpha1: 0 },
     { pool: "alpha", cell: CELL.SOFT, count: 1, life: 0.3, dir: "none", speed: 0, height: 0.05, size0: 1.2, size1: 2.2, ground: true, color0: 0xff9a40, alpha0: 0.3, alpha1: 0 },
   ],
-  // Fireball billows: fire-lit orange cooling to ash (the effect colour), outlined.
-  "fire-billow": [
-    { pool: "alpha", cell: SMOKE, count: 7, life: [1, 1.4], dir: "out", speed: [1.6, 2.6], vy: [0.9, 1.7], area: 0.5, height: 0.4, drag: 2, gravity: -0.6, size0: [0.8, 1.0], size1: [1.8, 2.3], spin: [-0.7, 0.7], color0: 0xffb468, color1: 0x9a918a, alpha0: 0.95, alpha1: 0, push: 0.45 },
-  ],
   // Fire of the blast: three-tone toon flame tongues, then a small hot core.
   "fire-core": [
     { pool: "alpha", cell: CELL.FLAME3, count: 9, min: 5, life: [0.35, 0.55], dir: "up", spread: 0.9, speed: [1.5, 3], area: 0.45, height: 0.3, drag: 2.5, size0: [1.0, 1.3], size1: [0.35, 0.5], spin: [-1.5, 1.5], color0: 0xffffff, alpha0: 1, alpha1: 0, push: 0.6, tint: false },
@@ -286,14 +278,9 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Round 10 review: these were 14 thin streaks thrown out of one point, which
   // read for an instant as a small white starburst; now a few round, inked
   // spark beads in the zap's pale blue (the hit sparks' own picture), with
-  // the zap's ring under them.
+  // the zap's crackling ground under them.
   "zap-sparks": [
     { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.2, 0.32], dir: "sphere", speed: [3.5, 6], height: 0.3, area: 0.6, drag: 4, gravity: 6, size0: [0.36, 0.44], size1: 0.16, spin: [-10, 10], color0: 0xd8f6ff, alpha0: 1, alpha1: 0.2, push: 0.8 },
-  ],
-  // Electric ground ring.
-  "zap-ring": [
-    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.36, dir: "none", speed: 0, height: 0.07, size0: 1.3, size1: 2, ground: true, color0: 0xfff38a, alpha0: 0.95, alpha1: 0 },
-    { pool: "alpha", cell: CELL.SOFT, count: 1, life: 0.22, dir: "none", speed: 0, height: 0.05, size0: 2.1, size1: 2.3, ground: true, color0: 0x4aa8ff, alpha0: 0.22, alpha1: 0 },
   ],
   // Arrow landing kick: a small ring snapping out, a little floor dust and two quick sparks.
   "dust-kick": [

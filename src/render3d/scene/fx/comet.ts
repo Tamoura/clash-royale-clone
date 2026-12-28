@@ -20,9 +20,8 @@ import { getCard, type CardId } from "../../../game/cards";
 import { SIM_DT, clampAlpha } from "../../anim/interp";
 import { buildCometRock } from "../../characters3d";
 import { clearSpec, type ParticleSpec } from "../../particles";
-import { teamColor } from "../../teamColors";
 import type { Battle3D } from "../../scene3d";
-import { arabic, cameraZForView, disposeDeep, toWorld, viewSide, CAM_HOME } from "../common";
+import { arabic, cameraZForView, disposeDeep, toWorld, CAM_HOME } from "../common";
 import { CELL } from "./atlas";
 import type { VfxPool } from "./pool";
 import { FIRE_SMOKE, areaMark, blast, dustColor, dustSkirt } from "./spells";
@@ -87,15 +86,12 @@ interface CometView {
   root: THREE.Group;
   sky: THREE.Group;
   rock: THREE.Group;
-  /** The ground it will hit: x progress, y the ring's beat, z radius. */
-  target: THREE.ShaderMaterial;
   /** The flame sheath, pointing back up the fall. */
   flame: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** How high the roof under the target is (0: open ground). */
   roof: number;
   /** Presentation time of the last ball of fire shed. */
   emberAt: number;
-  spin: number;
 }
 
 interface CometState {
@@ -116,50 +112,11 @@ function cometState(b: Battle3D): CometState {
   return s;
 }
 
-/** The most the target ring's beat may quicken to (turns a second): under three, for light-sensitive children. */
-export const TARGET_BEAT_MAX = 2.4;
-
-const FLAT_VERT = /* glsl */ `
-varying vec2 vP;
-void main() {
-  vP = position.xy * 2.0;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-/*
- * vP is 1 at the true radius (the quad reaches 1.9). uF: fall progress, the
- * ring's beat 0..1, the radius in tiles. A shadow gathers, the ground warms
- * from the middle and starts to crack, and a thin bright ring closes in onto
- * the caster's team line.
+/**
+ * The flame sheath is a flat ribbon turned to the camera, along the fall on
+ * screen (the group's +y), a step nearer so the ground never cuts it; the
+ * fragment shader leaves the rock's own disc open.
  */
-const TARGET_FRAG = /* glsl */ `
-uniform sampler2D uN;
-uniform vec3 uF;
-uniform vec3 uTeam;
-varying vec2 vP;
-void main() {
-  float d = length(vP), f = uF.x, R = uF.z;
-  float px = fwidth(d) * R + 0.004;
-  vec4 acc = vec4(0.0);
-  #define ADD(c, a) { float _a = clamp(a, 0.0, 1.0); acc = vec4((c) * _a, _a) + acc * (1.0 - _a); }
-  float sh = 1.0 - smoothstep(0.35, 0.35 + 0.5 * f, d);
-  ADD(${glsl(0x2a1420)}, sh * (0.12 + 0.3 * f));
-  vec4 n = texture2D(uN, vP * R * 0.21 + 0.4);
-  float hot = smoothstep(0.2, 1.0, f) * (1.0 - smoothstep(0.2, 0.55 + 0.4 * f, d));
-  ADD(${glsl(0xff5a1c)}, hot * (0.2 + 0.25 * f) * (0.7 + 0.6 * n.r));
-  ADD(mix(${glsl(0xe8481a)}, ${glsl(0xffc95a)}, hot * f), (1.0 - smoothstep(0.03, 0.05 + 0.1 * hot, n.b)) * hot * 1.3);
-  float close = mix(1.85, 1.0, f);
-  float cl = abs(d - close) * R;
-  ADD(${glsl(0xffb648)}, (1.0 - smoothstep(0.05, 0.05 + px, cl)) * (0.35 + 0.6 * f));
-  float tl = abs(d - 0.965) * R;
-  float w = 0.045 + 0.02 * uF.y;
-  ADD(uTeam, (1.0 - smoothstep(w, w + px, tl)) * (0.7 + 0.3 * uF.y));
-  if (acc.a < 0.004) discard;
-  gl_FragColor = acc;
-  #include <colorspace_fragment>
-}`;
-
-/** The flame sheath is a flat ribbon turned to the camera, along the fall on screen (the group's +y). */
 const FLAME_VERT = /* glsl */ `
 varying vec2 vP;
 void main() {
@@ -169,7 +126,7 @@ void main() {
   vec2 ax = normalize(up.xy + vec2(1e-5));
   float k = length(up);
   mv.xy += (ax * position.y * 4.6 + vec2(-ax.y, ax.x) * position.x * 1.25) * k;
-  mv.z += 1.1; // clear of the ground; the shader leaves the rock's own disc open
+  mv.z += 1.1;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -195,44 +152,21 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-let GEO: { flat: THREE.PlaneGeometry; flame: THREE.PlaneGeometry } | null = null;
-
-function geos(): NonNullable<typeof GEO> {
-  if (!GEO) {
-    // (The ground quad reaches 1.9 radii; the ribbon runs from just before the rock to the flame's tip.)
-    GEO = { flat: new THREE.PlaneGeometry(1.9, 1.9), flame: new THREE.PlaneGeometry(2.4, 1.25) };
-    GEO.flame.translate(0, 0.375, 0);
-    for (const g of Object.values(GEO)) g.userData.shared = true;
-  }
-  return GEO;
-}
+/** The ribbon, from just before the rock to the flame's tip. */
+let RIBBON: THREE.PlaneGeometry | null = null;
 
 function buildView(noise: THREE.Texture): CometView {
-  const G = geos();
+  if (!RIBBON) {
+    RIBBON = new THREE.PlaneGeometry(2.4, 1.25);
+    RIBBON.translate(0, 0.375, 0);
+    RIBBON.userData.shared = true;
+  }
   const root = new THREE.Group();
   root.name = "comet-fall";
-  const target = new THREE.ShaderMaterial({
-    uniforms: { uN: { value: noise }, uF: { value: new THREE.Vector3() }, uTeam: { value: new THREE.Color() } },
-    vertexShader: FLAT_VERT,
-    fragmentShader: TARGET_FRAG,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-  });
-  const ground = new THREE.Mesh(G.flat, target);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0.05;
-  ground.renderOrder = 3;
-  ground.name = "comet-target";
-  root.add(ground);
-
   const sky = new THREE.Group();
   const rock = buildCometRock(0.8);
   const flame = new THREE.Mesh(
-    G.flame,
+    RIBBON,
     new THREE.ShaderMaterial({
       uniforms: { uN: { value: noise }, uT: { value: 0 } },
       vertexShader: FLAME_VERT,
@@ -247,7 +181,7 @@ function buildView(noise: THREE.Texture): CometView {
   flame.renderOrder = 6;
   sky.add(flame, rock);
   root.add(sky);
-  return { root, sky, rock, target, flame, roof: 0, emberAt: -Infinity, spin: 0 };
+  return { root, sky, rock, flame, roof: 0, emberAt: -Infinity };
 }
 
 const NO_SPELLS: readonly PendingSpell[] = Object.freeze([]);
@@ -257,11 +191,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const DIR = new THREE.Vector3();
 const S = clearSpec({} as ParticleSpec);
 const TMP = new THREE.Color();
-
-/** The caster's colour as the viewer sees it (yours blue, theirs red/orange). */
-function casterColor(side: Side): number {
-  return teamColor(side === viewSide ? "player" : "enemy");
-}
 
 const BALL = clearBall({} as BallSpec);
 /** Toward the resting camera, from the host's side (an orthographic view: a step along it does not move a thing on screen). */
@@ -309,16 +238,10 @@ function shed(v: VfxPool, at: THREE.Vector3, heading: THREE.Vector3): void {
   }
 }
 
-/** Place one comet view for fall progress `f` at arena (x, y), radius r. */
-function poseView(view: CometView, p: PendingSpell, f: number, r: number, dt: number, now: number, v: VfxPool): void {
+/** Place one comet's rock and flame for fall progress `f`. */
+function poseView(view: CometView, p: PendingSpell, f: number, dt: number, now: number, v: VfxPool): void {
   const w = toWorld(p.x, p.y);
   view.root.position.set(w.x, 0, w.z);
-  view.spin += dt * Math.min(TARGET_BEAT_MAX, 1 + 1.6 * f);
-  const u = view.target.uniforms;
-  (u["uF"].value as THREE.Vector3).set(f, 0.5 + 0.5 * Math.sin(view.spin * Math.PI * 2), r);
-  (u["uTeam"].value as THREE.Color).setHex(casterColor(p.side));
-  view.root.children[0].scale.setScalar(r * 2);
-
   // The rock, in root-local space (the root sits on the target). Over a tower
   // it comes down onto the roof, in front of it.
   const cam = cameraZForView() >= 0 ? 1 : -1;
@@ -371,17 +294,18 @@ export function syncComets(b: Battle3D, state: BattleState, dt: number, alpha: n
     let view = st.live.get(p);
     if (!view) {
       view = st.free.pop() ?? buildView(v.stage.noise);
-      view.spin = 0;
       view.emberAt = -Infinity;
       view.roof = roofUnder(b, p.x, p.y);
       view.root.visible = true;
       b.scene.add(view.root);
       st.live.set(p, view);
-      // Its light grows over the ground and the troops as it falls, and is gone the moment it lands.
+      // The ground it will hit darkens, warms and cracks under a closing ring; its light
+      // grows over the troops there as it falls. Both are gone the moment it lands.
+      areaMark(v, "target", p.x, p.y, p.radius, p.side, { life: p.ttl, teamLife: 0 });
       const w = toWorld(p.x, p.y);
       v.stage.light(w.x, view.roof, w.z, p.radius * 2.3, 0xff7a2a, 0.75, p.ttl + 0.05, 0, p.ttl, 0.05);
     }
-    poseView(view, p, cometProgress(p.ttl, total, alpha), p.radius, dt, st.clock, v);
+    poseView(view, p, cometProgress(p.ttl, total, alpha), dt, st.clock, v);
   }
   for (const [p, view] of st.live) {
     if (st.seen.has(p)) continue;

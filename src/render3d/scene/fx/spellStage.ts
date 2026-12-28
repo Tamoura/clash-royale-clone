@@ -202,9 +202,11 @@ export class SpellLayer {
 // ---------------------------------------------------------------------------
 
 /** What a ground mark draws. */
-export const MARK = { burn: 0, comet: 1, frost: 2, zap: 3, rage: 4, heal: 5, wind: 6, rain: 7, quake: 8, wave: 9 } as const;
+export const MARK = { burn: 0, comet: 1, frost: 2, zap: 3, rage: 4, heal: 5, wind: 6, rain: 7, quake: 8, wave: 9, target: 10 } as const;
 export type MarkKind = keyof typeof MARK;
 export const MARK_CAP = 14;
+/** How fast the marks and the funnel move on their own when the player asked for less motion. */
+export const CALM = 0.35;
 /** The team line's width (tiles): about 2 px on a phone, and its reach never leaves the true radius. */
 export const TEAM_LINE = 0.1;
 /** Seconds the team line shows on a one-shot spell (lasting spells keep it for their life). */
@@ -235,7 +237,7 @@ varying vec3 vC;
 void main() {
   float age = uTime - a0.x;
   if (age < 0.0 || age > a0.y) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vP = position.xy * 1.25;
+  vP = position.xy * (a0.z > 9.5 ? 1.95 : 1.25);
   vA = vec4(age, a0.y, a0.z, a1.z);
   vB = vec4(a1.w, a0.w, 0.0, 0.0);
   vTeam = a2;
@@ -375,6 +377,14 @@ void main() {
     float dash = smoothstep(0.42, 0.5, rn * 0.6 + texture2D(uN, vec2(ang * 9.0, seed)).r * 0.4);
     add(vC * 0.55, f * line((d - 0.93) * R, 0.09, 0.05) * dash * 0.7);
     add(${glsl(0xfff0d0)}, f * line((d - 0.945) * R, 0.035, 0.04) * dash);
+  } else if (kind > 9.5) {
+    float hot = smoothstep(0.2, 1.0, t) * (1.0 - smoothstep(0.2, 0.55 + 0.4 * t, d));
+    add(${glsl(0x2a1420)}, (1.0 - smoothstep(0.35, 0.35 + 0.5 * t, d)) * (0.12 + 0.3 * t));
+    add(${glsl(0xff5a1c)}, hot * (0.2 + 0.25 * t) * (0.7 + 0.6 * n.r));
+    add(ember(0.45 + 0.5 * hot * t), (1.0 - smoothstep(0.03, 0.05 + 0.1 * hot, texture2D(uN, w * 0.21 + seed).b)) * hot * 1.3);
+    add(${glsl(0xffb648)}, line((d - mix(1.85, 1.0, t)) * R, 0.05, px) * (0.35 + 0.6 * t));
+    float beat = 0.5 + 0.5 * sin(age * (6.3 + 4.4 * t));
+    add(vTeam.rgb, line((d - 0.965) * R, 0.045 + 0.02 * beat, px) * (0.7 + 0.3 * beat));
   } else {
     float front = 1.0 - pow(1.0 - min(age / 0.4, 1.0), 2.4);
     vec4 c = texture2D(uN, w * 0.24 + seed);
@@ -384,7 +394,7 @@ void main() {
     add(min(vC * 1.4 + 0.12, vec3(1.0)), (1.0 - smoothstep(0.0, 0.9, -edge)) * step(edge, 0.0) * (1.0 - front) * 0.9);
     add(${glsl(0xffe9b8)}, line(edge + 0.08, 0.05, 0.05) * smoothstep(0.0, 0.35, 1.0 - front));
   }
-  if (vTeam.a > 0.0) {
+  if (vTeam.a * vB.y > 0.0) {
     float on = min(1.0, age / 0.08) * (1.0 - smoothstep(vB.y * 0.7, vB.y, age));
     float tl = line((d - 1.0) * R + ${(TEAM_LINE / 2).toFixed(3)}, ${(TEAM_LINE / 2).toFixed(3)} - px * 0.5, px);
     add(vTeam.rgb, tl * on * vTeam.a);
@@ -605,6 +615,8 @@ export class SpellStage {
 
   /** A living ground mark of true radius `r` at world (wx, wz). */
   mark(kind: MarkKind, wx: number, wz: number, r: number, o: MarkOpts): void {
+    // (Read when a mark is laid, not every frame: the preference may ask the browser.)
+    this.calm.value = reducedMotion() ? CALM : 1;
     const L = this.marks;
     const i = L.slot(this.uTime.value, o.delay ?? 0, o.life, MARK[kind], o.teamLife ?? TEAM_LINE_LIFE);
     L.put(1, i, wx, wz, r, this.nextSeed());
@@ -634,7 +646,6 @@ export class SpellStage {
   }
 
   flush(now: number): void {
-    this.calm.value = reducedMotion() ? 0.35 : 1;
     this.lights.flush(now);
     this.marks.flush(now);
     this.blasts.flush(now);

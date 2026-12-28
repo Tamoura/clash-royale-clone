@@ -7,6 +7,7 @@
  * One merged shape, two casts at most, one draw for both.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { makeRng } from "../../particles";
 import { SpellLayer, glsl } from "./spellStage";
 
@@ -18,41 +19,25 @@ const WHIRL_WIDE = 0.52;
 const SCRAPS = 14;
 
 function whirlShape(geo: THREE.InstancedBufferGeometry): void {
-  const pos: number[] = [];
-  const kind: number[] = [];
-  const put = (x: number, y: number, z: number, a: number, b: number, c: number, d: number): void => {
-    pos.push(x, y, z);
-    kind.push(a, b, c, d);
-  };
-  const ROWS = 9;
-  const SIDES = 22;
-  for (const shell of [0, 1]) {
-    for (let j = 0; j < ROWS; j++) {
-      for (let i = 0; i < SIDES; i++) {
-        const [u0, u1, h0, h1] = [i / SIDES, (i + 1) / SIDES, j / ROWS, (j + 1) / ROWS];
-        for (const [u, h] of [[u0, h0], [u1, h0], [u1, h1], [u0, h0], [u1, h1], [u0, h1]]) put(u, h, 0, shell, 0, 0, 0);
-      }
-    }
-  }
-  // Scraps: little tumbling chips (a four-sided pebble each), shaded per face.
   const rnd = makeRng(88);
-  const P = [[0, 1, 0], [0.9, -0.4, 0.3], [-0.7, -0.4, 0.6], [0, -0.5, -0.9]];
-  for (let k = 0; k < SCRAPS; k++) {
-    const turn = rnd();
-    const s = 0.12 + rnd() * 0.1;
-    [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]].forEach((f, face) => {
-      for (const v of f) put(P[v][0] * s, P[v][1] * s * 0.8, P[v][2] * s, 2 + k / SCRAPS / 1.01, turn, face / 4, s);
-    });
-  }
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("aK", new THREE.Float32BufferAttribute(kind, 4));
+  // The same four numbers on every vertex of a part.
+  const tag = (g: THREE.BufferGeometry, ...k: number[]): THREE.BufferGeometry => {
+    const n = g.getAttribute("position").count;
+    g.setAttribute("aK", new THREE.BufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => k[i % 4]), 4));
+    return g;
+  };
+  // Two shells (a tube each: the shader reads its uv, the turn and the height), then little tumbling pebbles.
+  const parts = [0, 1].map((shell) => tag(new THREE.CylinderGeometry(1, 1, 1, 22, 9, true).toNonIndexed(), shell, 0, 0, 0));
+  for (let k = 0; k < SCRAPS; k++) parts.push(tag(new THREE.TetrahedronGeometry(0.12 + rnd() * 0.1), 2 + (k / SCRAPS) * 0.99, rnd(), 0, 0));
+  geo.copy(mergeGeometries(parts)! as THREE.InstancedBufferGeometry);
 }
 
 /*
  * The side toward the camera is thin and see-through (vT.z), the far side solid:
- * a troop in the eye stands in front of the funnel, never behind it.
- * aK.x: 0 and 1 the inner and outer shell (position is the turn and the height,
- * both 0..1), 2 and up a scrap (its turn in the fraction). a1: place, radius.
+ * a troop in the eye stands in front of the funnel, never behind it (and the
+ * shells lie further back the higher they go, so heads show too).
+ * aK.x: 0 and 1 the inner and outer shell (uv is the turn and the height), 2 and
+ * up a scrap (its turn in the fraction), aK.y a number of its own. a1: place, radius.
  */
 const VERT = /* glsl */ `
 uniform float uTime;
@@ -73,12 +58,12 @@ void main() {
   vC = a2.rgb;
   vec3 p;
   if (aK.x < 1.5) {
-    float h = position.y;
-    float a = position.x * 6.28318;
+    float h = uv.y;
+    float a = uv.x * 6.28318;
     float rad = R * ${WHIRL_WIDE.toFixed(2)} * mix(0.13, 1.0, pow(h, 1.5)) * (0.62 + 0.38 * aK.x) * (0.5 + 0.5 * up);
     vec2 c = vec2(sin(h * 2.6 - age * 4.0 * uCalm), cos(h * 2.2 - age * 3.4 * uCalm)) * 0.2 * h;
     p = vec3(c.x + cos(a) * rad, h * ${WHIRL_TALL.toFixed(1)} * up, c.y + sin(a) * rad);
-    vK = vec4(position.x, h, aK.x, 0.0);
+    vK = vec4(uv.x, h, aK.x, 0.0);
     vT.z = smoothstep(-0.35, 0.45, sin(a) * sign(cameraPosition.z));
   } else {
     float k = fract(aK.x);
@@ -90,10 +75,10 @@ void main() {
     vec3 v = position * smoothstep(0.0, 0.25, s);
     v.xy = mat2(cos(q), sin(q), -sin(q), cos(q)) * v.xy;
     p = vec3(cos(a) * rad, 0.2 + f * f * 2.6, sin(a) * rad) + v;
-    vK = vec4(aK.y, aK.z, 2.0, 0.0);
+    vK = vec4(aK.y, 0.5 + 0.5 * normal.y, 2.0, 0.0);
   }
   vec4 mv = viewMatrix * vec4(p.x + a1.x, p.y, p.z + a1.y, 1.0);
-  if (aK.x < 1.5) mv.z -= 1.3 * position.y; // the higher, the further back: heads show in front of it
+  if (aK.x < 1.5) mv.z -= 1.3 * uv.y;
   gl_Position = projectionMatrix * mv;
 }`;
 
