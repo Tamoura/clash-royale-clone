@@ -135,8 +135,8 @@ within every gate, before and after.
 32,000 triangles from run to run, on the old code just as on this one: it
 depends on the moment the frame is read, so do not read a change into one run.
 
-Script: 5.5 KB gzip more for the player (all .js of a production build, gzip -9:
-801,424 bytes before, 807,057 after).
+Script: 5.6 KB gzip more for the player (all .js of a production build, gzip -9:
+801,424 bytes before, 807,167 after).
 The spells themselves are about 8 KB; packing the game's shaders gives almost
 3 KB back.
 
