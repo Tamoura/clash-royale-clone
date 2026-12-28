@@ -460,12 +460,12 @@ describe("bloom contract and toon FX", () => {
   });
 
   it("puffs are toon clouds in a colour, never opaque white", async () => {
-    const { SMOKE_CELLS, CELL } = await import("./atlas");
+    const { SMOKE_CELLS } = await import("./atlas");
     const hsl = { h: 0, s: 0, l: 0 };
     for (const name of PRESET_NAMES) {
       for (const L of PRESETS[name]) {
         const cells = typeof L.cell === "number" ? [L.cell] : L.cell;
-        if (!cells.some((c) => SMOKE_CELLS.includes(c) || c === CELL.PUFF)) continue;
+        if (!cells.some((c) => SMOKE_CELLS.includes(c))) continue;
         expect(L.pool, name).toBe("alpha");
         new THREE.Color(L.color0).getHSL(hsl, THREE.SRGBColorSpace);
         // Light puffs (snowy frost) are see-through; nothing is an opaque white blob.

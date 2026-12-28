@@ -50,8 +50,6 @@ export const CELL = {
   SPARK: 18,
   /** A toon flame painted in its own three tones (tint white): red rim, orange body, yellow core. */
   FLAME3: 19,
-  /** A soft round puff with an ink rim (smoke ribbons, small trails). */
-  PUFF: 20,
   /** A fletched arrow, head at +x, in its own colours (tint white; velocity-aligned). */
   ARROW: 21,
   /** One toon flame petal from the cell centre to its top, three tones (fireball pinwheel). */
@@ -84,7 +82,7 @@ export const CELL = {
   /** The crown a fallen tower gives, in its own golds, inked (tint white). */
   CROWN: 56,
 } as const;
-/** Every cell of the sheet may be used (31, 37 to 51, 54 and 57 on are free). */
+/** Every cell of the sheet may be used (20, 31, 37 to 51, 54 and 57 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
@@ -184,15 +182,6 @@ function paintSmoke(ctx: Ctx, cx: number, cy: number, s: number, seed: number): 
   for (const [k, off, fill] of [[1, 0, 0.7], [0.9, 0.022, 0.88], [0.62, 0.065, 1]] as const) {
     for (const [x, y, r] of lobes) disc(ctx, cx + (x - off) * s, cy + (y - off) * s, r * k * s, grey(fill));
   }
-}
-
-/** A round puff with an ink rim and one ramp step (smoke ribbons). */
-function paintPuff(ctx: Ctx, cx: number, cy: number, s: number): void {
-  const r = s * 0.4;
-  disc(ctx, cx, cy, r + s * 0.05, `rgb(${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)},${Math.round(CELL_INK * 255)})`);
-  disc(ctx, cx, cy, r, "rgb(168,168,168)");
-  disc(ctx, cx - r * 0.16, cy - r * 0.2, r * 0.8, "rgb(219,219,219)");
-  disc(ctx, cx - r * 0.38, cy - r * 0.4, r * 0.3, "rgb(247,247,247)");
 }
 
 /** Grey `k` (0..1) as a fill, with alpha `a`. */
@@ -740,7 +729,6 @@ export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   cell(CELL.BONE, (cx, cy) => paintBone(ctx, cx, cy, s));
   cell(CELL.SPARK, (cx, cy) => paintSpark(ctx, cx, cy, s));
   cell(CELL.FLAME3, (cx, cy) => paintFlame3(ctx, cx, cy, s));
-  cell(CELL.PUFF, (cx, cy) => paintPuff(ctx, cx, cy, s));
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
