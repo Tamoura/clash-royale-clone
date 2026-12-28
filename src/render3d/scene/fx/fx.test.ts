@@ -399,7 +399,10 @@ describe("spell recipes", () => {
     expect(turns).toEqual([...turns].sort((a, b) => a - b));
   });
 
-  it("a fire opens and clears: every ball of a Fireball is half gone in under a third of a second", async () => {
+  it("a fire opens and clears: every ball of a Fireball or a Comet is half gone within 0.3 s of the hit", async () => {
+    const { BLAST_EATEN } = await import("./spellStage");
+    const { cometImpact } = await import("./comet");
+    const { FIREBALL_FALL } = await import("../../spellTiming");
     const v = new VfxPool(host());
     const balls: Array<{ delay: number; life: number; heat: number }> = [];
     const ball = v.stage.ball.bind(v.stage);
@@ -407,11 +410,17 @@ describe("spell recipes", () => {
       balls.push({ delay: b.delay, life: b.life, heat: b.heat });
       ball(b);
     };
+    const clears = (hit: number): void => {
+      expect(balls.length).toBeGreaterThan(10);
+      for (const b of balls) expect(b.life * BLAST_EATEN[0], "starts to open").toBeLessThan(0.12);
+      // The dust that rolls away outside the blast covers nobody.
+      for (const b of balls.filter((b) => b.heat > 0)) expect(b.delay - hit + (b.life * (BLAST_EATEN[0] + BLAST_EATEN[1])) / 2, "half of it gone").toBeLessThan(0.3);
+      balls.length = 0;
+    };
     castSpell(v, "fireball", 9, 12, "player");
-    expect(balls.length).toBeGreaterThan(10);
-    const { BLAST_EATEN } = await import("./spellStage");
-    for (const b of balls) expect(b.life * BLAST_EATEN[0], "starts to open").toBeLessThan(0.12);
-    for (const b of balls) expect((b.life * (BLAST_EATEN[0] + BLAST_EATEN[1])) / 2, "half of it gone").toBeLessThan(0.33);
+    clears(FIREBALL_FALL);
+    cometImpact(v, 9, 12, 2, [], "player");
+    clears(0);
   });
 
   it("reset clears everything in flight", () => {

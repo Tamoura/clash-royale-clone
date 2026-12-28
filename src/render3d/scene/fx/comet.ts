@@ -384,10 +384,11 @@ export function cometImpact(v: VfxPool, x: number, y: number, r: number, towers:
   v.stage.light(w.x, up + 0.2, w.z, r * 3.4, 0xff8030, 0.85, 0.95);
   v.stage.light(w.x, 0.2, w.z, r * 1.5, 0xff4a18, 0.55, COMET_COOL * 0.6);
   // The dust first, then the dome over it: a wide roll of fire, and a second,
-  // taller one bursting up through it.
+  // taller one bursting up through it. Both burn through fast: it covers more
+  // than any other blast, and friends may be standing under it.
   dustSkirt(v, w.x, w.z, r * 0.7, r * 1.75, 0.04, dustColor(v), 14);
-  blast(v, w.x, up + 0.15, w.z, r * 1.12, { push: on ? ROOF_PUSH + 1 : undefined, life: 0.78 });
-  blast(v, w.x, up + 0.6, w.z, r * 0.66, { delay: 0.06, push: on ? ROOF_PUSH + 1 : 1.6, life: 0.85, tall: 1.9 });
+  blast(v, w.x, up + 0.15, w.z, r * 1.12, { push: on ? ROOF_PUSH + 1 : undefined, life: 0.5 });
+  blast(v, w.x, up + 0.6, w.z, r * 0.66, { delay: 0.03, push: on ? ROOF_PUSH + 1 : 1.6, life: 0.5, tall: 1.9 });
   if (on) for (let i = 0; i < 4; i++) v.emitWorld("flame-lick", w.x, up, w.z, { delay: 0.3 + i * 0.25, radius: 1.8, count: 3, push });
   v.emitWorld("flash", w.x, up + 0.8, w.z, { radius: 1, color: 0xffa860, push });
   v.emitWorld("fire-core", w.x, up + 0.5, w.z, { radius: 1.3, push });

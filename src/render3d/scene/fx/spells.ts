@@ -145,7 +145,7 @@ export const FIRE_SMOKE = arabic ? 0x8d6a4e : 0x7a6a64;
  */
 export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: number, o: BlastLook = {}): void {
   const heat = o.heat ?? 1;
-  const life = o.life ?? 0.6;
+  const life = o.life ?? 0.54;
   const tall = o.tall ?? 1;
   const put = (a: number, d: number, up: number, out: number, rise: number, s0: number, s1: number, h: number, l: number, wait: number): void => {
     const b = clearBall(BALL);

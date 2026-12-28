@@ -63,7 +63,9 @@ friend games are the same as before.
   or shadow is added. `LIGHT_MAX` 0.95 keeps a pale floor under the bloom.
 - **Fire that gets out of the way.** A ball opens in a tenth of a second, is
   whole for the first 15% of its life and eaten away by 82% (`BLAST_EATEN`).
-  A Fireball is half gone 0.3 s after it bursts, and what is left is holes.
+  Every ball of a Fireball or a Comet is half gone within 0.3 s of the hit
+  (tested), and what is left is holes. Friends standing right under a Comet
+  are fully covered for about 0.2 s and clear again at 0.3 s.
   The ice is tall only on the ring, lower still on the side toward the camera,
   and at most 0.34 high inside it. The funnel is thin on the camera's side and
   leans back, so heads show in front of it.
@@ -141,7 +143,9 @@ The spells themselves are about 8 KB; packing the game's shaders gives almost
   editions, on a clock the script steps by hand. Also looked at: a dark arena,
   snow at the lowest graphics level, a night arena, the guest's flipped view,
   reduced motion, a phone (390 x 844) and a tablet (1024 x 768), a crowd under
-  a blast, spells on both kinds of tower, all three King's abilities, the
+  a blast, friends held still under a Fireball and a Comet (which is how the
+  Comet was found to cover them for 0.35 s, and was made to burn through
+  faster), spells on both kinds of tower, all three King's abilities, the
   Thunder Knight, the Lightning Wizard, the Digger and the lane shield.
 - **The built game**, both editions, with every mark, the light, the ice, the
   funnel, the fire and a falling comet on screen at once: no shader or page
@@ -154,8 +158,8 @@ The spells themselves are about 8 KB; packing the game's shaders gives almost
 
 ## What is left
 
-- In a crowd, fire still covers the troops at the very middle of a blast for
-  about 0.25 to 0.3 s. That is at the limit, not under it.
+- Scraps of smoke still cross the bodies at the very middle of a blast until
+  about 0.3 s after the hit; heads and health bars are clear before that.
 - The white tint on frozen troops and the size of the damage numbers belong to
   other files. The numbers sit over the pale heart of a blast.
 - More shaders to compile while the arena loads: 6 or 7 at the top level, about
