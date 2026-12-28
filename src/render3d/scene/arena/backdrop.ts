@@ -155,13 +155,15 @@ function buildSilhouettes(look: ArenaLook, mat: THREE.MeshBasicMaterial): THREE.
     { z: -25, base: 15.7, profile: brush, tint: 0.78, rim: 0.2 },
   ];
   const sun = new THREE.Color(look.sun);
+  // Under a dark sky the crests only just catch light (bright lines there read as scribble).
+  const catchLight = look.nightPools || horizon.g < 0.2 ? 0.25 : 1;
   const step = 0.4;
   const W = 36;
   for (const L of layers) {
     // Aerial perspective: the far layer is mostly sky, the near one mostly
     // land; each has a sunlit crest and sinks into its own haze.
     const body = new THREE.Color().copy(horizon).lerp(ground, L.tint);
-    const crest = new THREE.Color().copy(body).lerp(sun, look.nightPools ? L.rim * 0.25 : L.rim);
+    const crest = new THREE.Color().copy(body).lerp(sun, L.rim * catchLight);
     const foot = new THREE.Color().copy(body).lerp(horizon, 0.5);
     // Kept low: the sky must still show above them under the HUD.
     const top = (x: number): number => Math.min(21.5, L.base + 0.75 * L.profile(x, r));

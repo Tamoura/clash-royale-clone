@@ -247,10 +247,10 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Lavender Fields: rows of lavender under a lilac evening, beehives, a stream.
   mystic: {
     id: "mystic",
-    grade: { saturation: 1.12, contrast: 1.06, tint: [1.01, 0.98, 1.04], vignette: 0.3 },
+    grade: { saturation: 1.05, contrast: 1.06, tint: [1.03, 1.0, 0.99], vignette: 0.24 },
     sky: 0x8a7ac8, apron: 0x5a5a7a, far: 0x5a5a8a, fieldSide: 0x6a5aa0, edging: 0x6a5a7a, drift: 0x8a7ab8,
     fogNear: 26, fogFar: 60,
-    hemiSky: 0xd8c8ff, hemiGround: 0x3a2a5a, hemiIntensity: 1.0, sun: 0xf0e8ff, fill: 0xb890ff,
+    hemiSky: 0xdcd2ff, hemiGround: 0x4a3a5a, hemiIntensity: 1.0, sun: 0xffe2c2, fill: 0xe0b8e8,
     nightSky: 0x1a1440,
     skyTop: 0x4a5ab8, skyHorizon: 0xf0c4d8, nightPools: false, backdrop: "lavender", ambient: "petals",
     floor: { a: "#7a6ab0", b: "#6e5ea4", lane: "rgba(160,140,200,0.85)" },
