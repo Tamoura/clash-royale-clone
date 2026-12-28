@@ -138,7 +138,8 @@ describe("the battle drives the new look", () => {
     const standing = spawned.map((p) => p.s).filter((s) => s.cell === CELL.ARROW && s.vx * s.vx + s.vy * s.vy + s.vz * s.vz < 4);
     expect(standing.length).toBeGreaterThan(5);
     for (const s of standing) {
-      expect(Math.hypot(s.x - 0, s.z - (12 - 16))).toBeGreaterThan(0.5);
+      // Its tip, 72% along the segment from its middle, is where it stands.
+      expect(Math.hypot(s.x + s.vx * 0.72, s.z + s.vz * 0.72 - (12 - 16))).toBeGreaterThan(0.79);
       expect(s.push).toBe(0);
     }
   });

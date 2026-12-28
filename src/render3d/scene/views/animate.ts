@@ -786,8 +786,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     view.glowing = true;
   } else if (raged) {
     // A warm glow over its own colours, never a coat of pink: whose it is comes first (rageLicks says it is faster).
-    const pulse = 0.05 + Math.sin(state.time * 7.5) * 0.03;
-    for (const f of view.flashMats) f.mat.emissive.setRGB(pulse, 0.004, 0.02);
+    const pulse = 0.018 + Math.sin(state.time * 7.5) * 0.012;
+    for (const f of view.flashMats) f.mat.emissive.setRGB(pulse, 0.001, 0.008);
     view.glowing = true;
   } else if (charging) {
     const k = 0.25 + Math.sin(state.time * 14) * 0.12;
