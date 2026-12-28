@@ -44,7 +44,7 @@ function whirlShape(geo: THREE.InstancedBufferGeometry): void {
  * aK.x: 0 and 1 the inner and outer shell (uv is the turn and the height), 2 and
  * up a scrap (its turn in the fraction), aK.y a number of its own. a1: place, radius.
  */
-const VERT = /* glsl */ `
+export const WHIRL_VERT = /* glsl */ `
 uniform float uTime;
 uniform float uCalm;
 attribute vec4 a0;
@@ -127,7 +127,7 @@ export function whirlLayer(uTime: { value: number }, uN: { value: THREE.Texture 
     3,
     new THREE.ShaderMaterial({
       uniforms: { uTime, uN, uCalm },
-      vertexShader: VERT,
+      vertexShader: WHIRL_VERT,
       fragmentShader: WHIRL_FRAG(golden),
       transparent: true,
       depthWrite: false,

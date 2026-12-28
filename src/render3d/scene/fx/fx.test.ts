@@ -6,7 +6,7 @@ import { setPrefs } from "../../../ui/prefs";
 import type { ParticleSpec } from "../../particles";
 import battleSource from "../../../game/battle.ts?raw";
 import type { Entity } from "../../../game/battle";
-import { CELL_COUNT, DECAL_CELL, cellRect, decalRect } from "./atlas";
+import { CELL, CELL_COUNT, DECAL_CELL, cellRect, decalRect } from "./atlas";
 import { DECAL_CAP, DecalLayer, pickDecalSlot } from "./decals";
 import { GLYPHS, layoutGlyphs } from "./glyphs";
 import { ICE_INNER, ICE_TALL, domeAlpha, domeGrow, iceCrystals } from "./iceDome";
@@ -317,6 +317,20 @@ describe("spell recipes", () => {
     castSpell(v2, "fireball", 9, 12, "player");
     for (let f = 0; f < 30; f++) v2.update(1 / 60);
     expect(h2.flashes.every((a) => a === 0)).toBe(true);
+  });
+
+  it("the whole screen flashes at most twice a second, however many Zaps and Comets land", () => {
+    setPrefs({ reduceMotion: "off" });
+    const h = host();
+    const v = new VfxPool(h);
+    for (let f = 0; f < 120; f++) {
+      if (f % 6 === 0) castSpell(v, "zap", 9, 12, f % 12 ? "enemy" : "player"); // ten a second
+      if (f % 40 === 20) v.flash(0.25, 2);
+      v.update(1 / 60);
+    }
+    const starts = h.flashes.filter((a, i) => a > 0 && !(h.flashes[i - 1] > 0)).length;
+    expect(starts).toBeGreaterThan(1);
+    expect(starts).toBeLessThanOrEqual(4); // two seconds
   });
 
   it("fireball shakes on impact, not at cast", () => {
@@ -917,8 +931,28 @@ describe("damage numbers merge and stack", () => {
       const yb = b.vy + b.lift + popupRise(t / POPUP_LIFE);
       if (t + 0.2 < POPUP_LIFE - 0.15) expect(Math.abs(ya - yb)).toBeGreaterThanOrEqual(0.4 * (a.h + b.h) - 1e-6);
     }
+    // Side by side with hardly a gap ("210 210" would read as 210210): one goes up.
+    const near = a.w + a.h * 0.2;
+    expect(stackLift([a], a.vx + near, a.vy, a.w, a.h, v.now, 1)).toBeGreaterThan(0);
+    expect(stackLift([a], a.vx + a.w + a.h * 0.4, a.vy, a.w, a.h, v.now, 1)).toBe(0);
     // Far apart on screen: no lift needed.
     expect(stackLift(v.glyphs.live, 9, 1.3, 0.8, 1.25, v.now, 1)).toBe(0);
+  });
+});
+
+describe("the smallest damage number", () => {
+  it("still has digits 7 CSS px tall on a 320 px phone, and keeps its quiet size where there is room", async () => {
+    const { DIGIT_INK, GLYPH_HEIGHT, MIN_DIGIT_PX, PHONE_POPUP_SCALE, readableScale } = await import("./glyphs");
+    const { SMALL_HIT_SCALE } = await import("../../popups");
+    const px = (width: number, sizeK: number): number => {
+      const wpp = 19.6 / width; // the board's width in tiles, on a phone
+      return (readableScale(SMALL_HIT_SCALE, sizeK, wpp) * sizeK * GLYPH_HEIGHT * DIGIT_INK) / wpp;
+    };
+    expect(MIN_DIGIT_PX).toBeGreaterThanOrEqual(7);
+    for (const w of [320, 360, 390]) expect(px(w, PHONE_POPUP_SCALE), `${w}`).toBeGreaterThanOrEqual(6.99);
+    expect(readableScale(SMALL_HIT_SCALE, 1, 19.6 / 600)).toBe(SMALL_HIT_SCALE);
+    // The atlas's gold is this share of its cell: 96 px type in a 128 px cell, digits about 0.72 em tall.
+    expect(DIGIT_INK).toBeCloseTo((96 * 0.72) / 128, 2);
   });
 });
 
@@ -1346,6 +1380,79 @@ describe("a Zap over a roof never adds up to white with the screen flash", () =>
       expect(w[0]).toBeGreaterThan(w[1]);
       expect(w[1]).toBeGreaterThan(w[2]);
     }
+  });
+});
+
+describe("things painted in layers", () => {
+  it("a bolt keeps its ink under its body under its core wherever the ring of slots stands when it strikes", () => {
+    for (const scale of [1, 0.35]) {
+      q.scale = scale;
+      const cap = new VfxPool(host()).alpha.ring.cap;
+      for (let start = 0; start < cap; start += 7) {
+        const v = new VfxPool(host());
+        for (let i = 0; i < start; i++) v.alpha.ring.alloc();
+        const write = v.alpha.write.bind(v.alpha);
+        const slots: { slot: number; blue: number; delay: number; width: number }[] = [];
+        v.alpha.write = (s, now) => {
+          const at = v.alpha.ring;
+          write(s, now);
+          const slot = ((at as unknown as { head: number }).head + at.cap - 1) % at.cap;
+          if (s.cell === CELL.WIRE) slots.push({ slot, blue: s.b0, delay: s.delay, width: s.size0 });
+        };
+        castSpell(v, "zap", 9, 12, "player");
+        // Three bolts, each written in one go: later always means higher.
+        let bolt: typeof slots = [];
+        const check = (): void => bolt.forEach((s, i) => i && expect(s.slot, `scale ${scale}, start ${start}`).toBe(bolt[i - 1].slot + 1));
+        for (const s of slots) {
+          if (bolt.length && s.delay !== bolt[0].delay) {
+            check();
+            bolt = [];
+          }
+          bolt.push(s);
+        }
+        check();
+        expect(slots.length).toBeGreaterThan(60);
+      }
+    }
+  });
+
+  it("skipping to the first slot uploads what it wrote and counts no slot twice", () => {
+    const { ring } = new VfxPool(host()).alpha;
+    for (let i = 0; i < ring.cap - 3; i++) ring.alloc();
+    ring.flush([]);
+    ring.reserve(8);
+    expect(ring.alloc()).toBe(0);
+    expect(ring.count).toBe(ring.cap);
+    const written = new Set<number>();
+    const r = ring.flush([]);
+    for (let j = 0; j < r.length; j += 2) for (let k = 0; k < r[j + 1]; k++) written.add(r[j] + k);
+    expect(written.has(0)).toBe(true);
+    ring.reserve(8); // room enough: nothing is skipped
+    expect(ring.alloc()).toBe(1);
+  });
+
+  it("the whirlwind only lays a thin veil over the troops it holds: its solid side is drawn behind them", async () => {
+    const { WHIRL_CLEAR, WHIRL_FRAG, WHIRL_TALL, WHIRL_VEIL, WHIRL_VERT } = await import("./whirl");
+    expect(WHIRL_VEIL).toBeLessThanOrEqual(0.3);
+    expect(WHIRL_CLEAR * WHIRL_TALL).toBeGreaterThan(2.4); // over any troop's head
+    for (const golden of [false, true]) expect(WHIRL_FRAG(golden)).toContain(`mix(0.86, mix(${WHIRL_VEIL.toFixed(2)}, 0.42, high), vT.z)`);
+    // The far side goes back along the view by its own height over the ground: no body stands behind that.
+    expect(WHIRL_VERT).toContain("mv.z -= p.y * (1.0 - vT.z) * 0.96 / viewMatrix[1][2]");
+  });
+
+  it("a Heal floats one small heart up from each troop it helps, six at most", () => {
+    const hearts = (helped: { x: number; y: number }[]): ParticleSpec[] => {
+      const v = new VfxPool(host());
+      const got: ParticleSpec[] = [];
+      v.spawn = (_p, s) => void (s.cell === CELL.HEART && got.push({ ...s }));
+      castSpell(v, "heal", 9, 20, "player", { helped });
+      return got;
+    };
+    const crowd = Array.from({ length: 9 }, (_, i) => ({ x: 5 + i, y: 20 }));
+    expect(hearts(crowd.slice(0, 2))).toHaveLength(2);
+    expect(hearts(crowd)).toHaveLength(6);
+    expect(hearts([])).toHaveLength(3);
+    for (const h of hearts(crowd)) expect(h.size0).toBeLessThanOrEqual(1);
   });
 });
 
