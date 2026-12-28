@@ -11,7 +11,7 @@
  * glow and cool.
  *
  * One pooled view per comet in flight: built once, reused, never disposed
- * mid-battle (the battle reset drops them all).
+ * mid-battle (the battle reset keeps one and frees the rest).
  */
 import * as THREE from "three";
 import type { Side } from "../../../game/arena";
@@ -169,7 +169,7 @@ void main() {
   vec2 ax = normalize(up.xy + vec2(1e-5));
   float k = length(up);
   mv.xy += (ax * position.y * 4.6 + vec2(-ax.y, ax.x) * position.x * 1.25) * k;
-  mv.z -= 0.3;
+  mv.z += 1.1; // clear of the ground; the shader leaves the rock's own disc open
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -179,6 +179,7 @@ uniform float uT;
 varying vec2 vP;
 void main() {
   float v = vP.y;
+  if (length(vP * vec2(1.25, 4.6)) < 0.68) discard;
   float wide = v < 0.0 ? sqrt(max(0.0, 1.0 - v * v / 0.05)) : pow(max(0.0, 1.0 - v), 0.75);
   float n = texture2D(uN, vec2(vP.x * 0.22, v * 0.55 - uT * 1.5)).r;
   float n2 = texture2D(uN, vec2(vP.x * 0.5 + 0.3, v * 1.1 - uT * 2.3)).g;
@@ -373,6 +374,7 @@ export function syncComets(b: Battle3D, state: BattleState, dt: number, alpha: n
       view.spin = 0;
       view.emberAt = -Infinity;
       view.roof = roofUnder(b, p.x, p.y);
+      view.root.visible = true;
       b.scene.add(view.root);
       st.live.set(p, view);
       // Its light grows over the ground and the troops as it falls, and is gone the moment it lands.
@@ -383,6 +385,7 @@ export function syncComets(b: Battle3D, state: BattleState, dt: number, alpha: n
   }
   for (const [p, view] of st.live) {
     if (st.seen.has(p)) continue;
+    view.root.visible = false;
     b.scene.remove(view.root);
     st.live.delete(p);
     st.free.push(view);
@@ -394,15 +397,33 @@ export function cometsInFlight(b: Battle3D): number {
   return cometState(b).live.size;
 }
 
-/** Drop every comet view (battle restart / teardown). */
+/**
+ * Build one fall view ahead of time, hidden in the scene, so its shaders are
+ * made with the arena's (the first comet of a session never hitches).
+ */
+export function warmComets(b: Battle3D, v: VfxPool): void {
+  const view = buildView(v.stage.noise);
+  view.root.visible = false;
+  b.scene.add(view.root);
+  cometState(b).free.push(view);
+}
+
+/** Take every comet out of the sky (battle restart / teardown): one hidden view is kept for the next, the rest are freed. */
 export function resetComets(b: Battle3D): void {
   const st = cometState(b);
-  for (const view of [...st.live.values(), ...st.free]) {
-    b.scene.remove(view.root);
-    disposeDeep(view.root);
-  }
+  const all = [...st.live.values(), ...st.free];
   st.live.clear();
   st.free.length = 0;
+  all.forEach((view, i) => {
+    if (i === 0) {
+      view.root.visible = false;
+      b.scene.add(view.root);
+      st.free.push(view);
+      return;
+    }
+    b.scene.remove(view.root);
+    disposeDeep(view.root);
+  });
 }
 
 /** The cast: a bright ring pops at the target so the drop point reads at once. */

@@ -27,7 +27,7 @@ import { VfxPool } from "./pool";
 import type { EmoteArt } from "../../../ui/emoteArt";
 import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
 import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
-import { cometImpact } from "./comet";
+import { cometImpact, warmComets } from "./comet";
 import { diggerEmerge } from "./burrow";
 
 /** The pool behind b.fx (initFx always installs one). */
@@ -104,6 +104,7 @@ export function initFx(b: Battle3D): VfxPool {
   );
   v.beforeUpdate = () => flushCasts(b);
   b.fx = v;
+  warmComets(b, v);
   return v;
 }
 
