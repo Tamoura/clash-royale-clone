@@ -40,6 +40,11 @@ export const SKIN_SWATCHES: Partial<Record<FileId, Swatch[]>> = {
   rogue_hooded: ["0,0"],
 };
 
+/** The body swatches that may be armour or a buckle (a coat or a robe painted steel grey or gold stays cloth). */
+export function bodyMetal(file: FileId, k: Swatch): boolean {
+  return k === "3,0" || k === "3,1" || (file === "knight" && (k === "7,0" || k === "1,1" || k === "2,1" || k === "4,0"));
+}
+
 /** The hair swatch of each body (its back is repainted under hats and hoods, see Variant.hairBack). */
 export const HAIR_SWATCH: Partial<Record<FileId, Swatch>> = {
   knight: "1,0",

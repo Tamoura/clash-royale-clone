@@ -130,9 +130,10 @@ function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number,
 
 /** Stone boxes are cut blocks; round stone is only worn. */
 function cutSurf(geo: THREE.BufferGeometry, surf: number): number {
-  if (surf !== SURF.worn) return surf;
   const b = boxOf(geo);
-  return b && Math.min(b.width, b.height, b.depth) >= CUT_MIN ? SURF.cut : surf;
+  if (!b || surf === SURF.gold || surf === SURF.none) return surf;
+  if (Math.min(b.width, b.height, b.depth) < CUT_MIN) return b.height < 0.03 ? SURF.none : surf;
+  return surf === SURF.worn ? SURF.cut : surf;
 }
 
 /** The surface a scenery piece gets by itself: only solid boxes and posts, and brass; never foliage, cloth strips or painted shadows. */
@@ -140,6 +141,9 @@ function sceneSurf(geo: THREE.BufferGeometry, color: number): number {
   const surf = surfaceOf(color);
   if (surf === SURF.gold) return surf;
   if (geo.type !== "BoxGeometry" && geo.type !== "CylinderGeometry") return SURF.none;
+  // A box the size of a house is a plastered wall; anything longer or smaller is laid stone.
+  const b = boxOf(geo);
+  if (b && surf === SURF.worn && b.height > 0.55 && Math.min(b.width, b.depth) > 0.6 && Math.max(b.width, b.depth) < 4) return SURF.plaster;
   return cutSurf(geo, surf);
 }
 

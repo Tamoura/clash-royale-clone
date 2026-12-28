@@ -37,6 +37,7 @@ import { emblemTones, floorColor } from "./classicLandmarks";
 import { floorPrint } from "./floorPrint";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
+import { SURF } from "../../look/surface";
 
 /** Everything the arena art keeps per Battle3D between frames. */
 interface ArenaArt {
@@ -524,27 +525,19 @@ export function buildArena(b: Battle3D): void {
   const hw = ARENA_WIDTH / 2 + 0.45;
   const hd = ARENA_HEIGHT / 2 + 0.15;
   const stone = LOOK.edging;
-  for (const side of arabic ? [-1, 1] : []) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, ARENA_HEIGHT + 0.9), toon(stone));
-    rail.position.set(side * hw, 0.05, 0);
-    rail.castShadow = true;
-    rail.receiveShadow = true;
-    b.arenaGroup.add(rail);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 1.4, 0.34, 0.5), toon(stone));
-    cap.position.set(0, 0.05, side * hd);
-    cap.castShadow = true;
-    cap.receiveShadow = true;
-    b.arenaGroup.add(cap);
+  if (arabic) {
+    // The kerb round the court: a run of cut stones (look/surface.ts), one draw.
+    const kerb = new Sculpt();
+    kerb.surf = SURF.cut;
+    for (const side of [-1, 1]) {
+      kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, tone(stone, 1, 1.2), side * hw, 0.05, 0);
+      kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, tone(stone, 1, 1.2), 0, 0.05, side * hd);
+      for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 1, 1.2), side * hw, 0.18, sz * hd);
+    }
+    b.arenaGroup.add(kerb.mesh(sculptMaterial(), "golden-kerb")!);
   }
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const post = new THREE.Mesh(
-        new THREE.BoxGeometry(0.7, 0.7, 0.7),
-        toon(LOOK.cornerPost),
-      );
-      post.position.set(sx * hw, 0.18, sz * hd);
-      post.castShadow = true;
-      if (arabic) b.arenaGroup.add(post);
       if (LOOK.neon) {
         // Neon cap on each corner post, picked up by the bloom pass.
         const neon = new THREE.Mesh(

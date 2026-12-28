@@ -84,7 +84,7 @@ const KIT: readonly (readonly [number, number, number, number])[] = [
   [METAL, 0.4, 0.2, -1],
   [METAL, 0.7, 0.45, -0.7],
   [WORN, 0.9, 0.3, 0],
-  [PLASTER, 0.7, 0.24, 0],
+  [PLASTER, 0.8, 0.5, 0],
   [WEAVE, 0.3, 0.14, 0],
   [MOSAIC, 0.6, 0.2, 0.75],
   [BLOCKS, 1.1, 0.4, 0],
@@ -322,18 +322,42 @@ PAINT[WORN] = (s, rand) => {
 };
 
 PAINT[PLASTER] = (s, rand) => {
-  // Limewash laid on with a trowel: long low sweeps, two hairline cracks.
+  // Limewash laid on with a trowel: long low sweeps, two hairline cracks,
+  // and here and there it has come away from the bricks under it.
   const { h, wear } = s;
   noise(h, 4, 9, 4, rand);
   noise(h, 9, 22, 1.4, rand);
-  noise(wear, 5, 4, 0.18, rand);
-  noise(wear, 3, 14, 0.1, rand);
+  noise(wear, 5, 4, 0.09, rand);
+  noise(wear, 3, 14, 0.05, rand);
   for (const [x, y, t, l] of [[60, 30, 1.25, 130], [190, 150, 1.8, 110]]) {
     crack(rand, x, y, t, l, 1.7, (i, d, w) => {
       const m = 1 - step(w * 0.5, w * 1.6, d);
       h[i] -= m * 4;
-      wear[i] = Math.min(wear[i], 0.5 - m * 0.34);
+      wear[i] = Math.min(wear[i], 0.5 - m * 0.3);
     });
+  }
+  const bare = new Float32Array(N * N).fill(1);
+  for (const [x, y, r] of [[30, 40, 30], [70, 52, 24], [150, 205, 32], [186, 214, 22], [232, 112, 20]]) {
+    segment(x, y, x + r * 0.5, y, r * 1.5, (i, d) => (bare[i] = Math.min(bare[i], d / r)));
+  }
+  const edge = new Float32Array(N * N);
+  noise(edge, 18, 18, 0.2, rand);
+  for (let y = 0; y < N; y++) {
+    const r = Math.floor(y / 16);
+    for (let x = 0; x < N; x++) {
+      const i = y * N + x;
+      const d = bare[i] + edge[i];
+      const gone = 1 - step(0.72, 0.8, d);
+      if (gone > 0) {
+        const fx = (x + (r % 2 ? 16 : 0)) % 32;
+        const fy = y - r * 16;
+        const brick = step(0.5, 4, Math.min(fx, 32 - fx, fy, 16 - fy));
+        h[i] += gone * (brick * 6 - 9 - h[i]);
+        wear[i] += gone * (0.06 + brick * 0.17 + ((r * 7 + Math.floor(((x + (r % 2 ? 16 : 0)) % N) / 32) * 5) % 4) * 0.03 - wear[i]);
+      }
+      // A pale broken lip round the hole.
+      wear[i] += step(0.78, 0.82, d) * (1 - step(0.84, 0.95, d)) * 0.2;
+    }
   }
   chips(s, rand, [[30, 40, 20], [150, 60, 16], [90, 180, 22], [220, 210, 17]], [[120, 120, 1.0, 110]]);
 };
@@ -530,6 +554,14 @@ export function surfaceOf(hex: number): number {
   return SURF.none;
 }
 
+/** Whether a colour is a troop's steel or brass, which shine; cloth, skin, hair, bone and leather do not. */
+export function isMetal(hex: number): boolean {
+  C.set(hex).getHSL(HSL, THREE.SRGBColorSpace);
+  const deg = HSL.h * 360;
+  if (deg >= 190 && deg <= 250) return HSL.s >= 0.04 && HSL.s <= 0.36 && HSL.l >= 0.34 && HSL.l <= 0.88;
+  return deg >= 36 && deg <= 48 && HSL.s > 0.45 && HSL.l >= 0.38 && HSL.l <= 0.645;
+}
+
 // ---- The shader -------------------------------------------------------------------
 
 /** The highest tier drawn since the page opened (see surfaceTier). */
@@ -572,17 +604,21 @@ uniform float uSurfT;
 varying vec2 vSurfUv;
 varying vec4 vSurf;`;
 
+/** World Y laid over the surface: along it and up it (tops run across the screen). */
+const ALONG = /* glsl */ `
+  vec3 along = cross(viewMatrix[1].xyz, normal);
+  float al = dot(along, along);
+  along = al > 0.02 ? along * inversesqrt(al) : viewMatrix[0].xyz;
+  vec3 bend = -along * slope.x - cross(normal, along) * slope.y;`;
+
 /** Bend the normal and paint the wear (after the material has its normal and its colour). */
 const bendGlsl = (damage: string): string => /* glsl */ `
 float surfShine = 0.0;
 if (uSurfOn > 0.5) {
   vec4 sd = texture(uSurfTex, vec3(vSurfUv, floor(vSurf.x + 0.5)));
-  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y;
-  vec3 along = cross(viewMatrix[1].xyz, normal);
-  float al = dot(along, along);
-  along = al > 0.02 ? along * inversesqrt(al) : viewMatrix[0].xyz;
-  vec3 bend = -along * slope.x - cross(normal, along) * slope.y;
-  float tone = 1.0 + (sd.z - 0.5) * 2.0 * vSurf.z + dot(bend, ${PAINT_LIGHT}) * 0.36;
+  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y;${ALONG}
+  // (On metal the dark half of the wear is rust, below.)
+  float tone = 1.0 + (vSurf.w < 0.0 ? max(sd.z - 0.5, 0.0) : sd.z - 0.5) * 2.0 * vSurf.z + dot(bend, ${PAINT_LIGHT}) * 0.36;
   ${
     damage === "0.0"
       ? ""
@@ -611,14 +647,14 @@ if (surfShine != 0.0) {
   vec3 sr = reflect(-geometryViewDir, normal);
   float up = dot(sr, viewMatrix[1].xyz);
   // A gleam that wanders over whatever is flat, a long way from the next one.
+  vec3 lamp = normalize(vec3(-0.5 + 0.07 * sin(uSurfT), 0.62, 0.6));
+  float at = dot(sr, lamp);
   float gleam = smoothstep(0.86, 1.0, sin(dot(vViewPosition.xy, vec2(0.62, -0.48)) + uSurfT * 1.0));
   if (surfShine < 0.0) {
-    float cloud = smoothstep(0.3, 0.42, up + 0.08 * sin(sr.x * 3.0 + uSurfT)) * (1.0 - smoothstep(0.82, 0.95, up));
-    float sky = 0.58 + 0.34 * smoothstep(-0.35, 0.05, up) + 0.62 * cloud + 0.4 * gleam;
+    // The skyline, the sky over it, and a bright bank of cloud up and to the left.
+    float sky = 0.6 + 0.12 * smoothstep(-0.9, -0.5, -up) + 0.38 * smoothstep(-0.3, 0.1, up) + 0.24 * smoothstep(0.35, 0.5, at) + 0.4 * smoothstep(0.8, 0.9, at) + 0.4 * gleam;
     gl_FragColor.rgb *= mix(1.0, sky, -surfShine);
   } else {
-    vec3 lamp = normalize(vec3(-0.5 + 0.07 * sin(uSurfT), 0.62, 0.6));
-    float at = dot(sr, lamp);
     float spot = smoothstep(0.88, 0.94, at);
     float glow = smoothstep(0.2, 0.9, at);
     vec3 day = vec3(1.0);
@@ -650,4 +686,47 @@ export function installSurface(
     .replace("#include <common>", `#include <common>${FRAG_PARS}`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(o.damage ?? "0.0")}`)
     .replace("#include <dithering_fragment>", `${SHINE}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
+}
+
+/**
+ * GLSL (vertex): the metal of a baked creature or building, read off its
+ * linear vertex colour `c`: bright blue-grey steel, or brass. Grey hide and
+ * stone are darker, cream and bone are not blue.
+ */
+export const COLOR_METAL = /* glsl */ `((color.b > color.r * 1.04 && color.b < color.r * 1.7 && color.g > 0.4 && color.g < 0.85) || (color.r > 0.5 && color.g > color.r * 0.42 && color.g < color.r * 0.72 && color.b < color.r * 0.3) ? 1.0 : 0.0)`;
+
+/** How a troop's metal lies on the sheet: by its place on the figure at rest, so scratches ride along with the limb. */
+const METAL_SPAN = 1.3;
+
+/**
+ * The same for a troop: only its metal (the vertex attribute `metal`, 0..1)
+ * shows scratches and the drawn sky; cloth, skin and hair stay clean.
+ */
+export function installMetal(sh: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }, metal = "metal"): void {
+  if (surfaceTier() === 0) return;
+  surfaceTexture();
+  Object.assign(sh.uniforms, SURFACE_UNIFORMS);
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>\n${metal === "metal" ? "attribute float metal;" : ""}\nvarying vec2 vSurfUv;\nvarying vec4 vSurf;`)
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vSurf = vec4(${METAL.toFixed(1)}, 0.5, 0.5, ${metal});
+vSurfUv = vec2(position.x + 0.6 * position.z, position.y + 0.5 * position.z) / ${METAL_SPAN.toFixed(2)};`,
+    );
+  sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", `#include <common>${FRAG_PARS}`)
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+float surfShine = 0.0;
+if (uSurfOn > 0.5) {
+  vec4 sd = texture(uSurfTex, vec3(vSurfUv, vSurf.x));
+  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y * vSurf.w;${ALONG}
+  diffuseColor.rgb *= 1.0 + max(sd.z - 0.5, 0.0) * 2.0 * vSurf.z * vSurf.w;
+  normal = normalize(normal + bend);
+  surfShine = -vSurf.w;
+}`,
+    )
+    .replace("#include <dithering_fragment>", `${SHINE}\n#include <dithering_fragment>`);
 }
