@@ -19,7 +19,7 @@ import { FLETCH_CREAM, SHOT_TAIL, projectileStyle, type ProjectileForm, type Pro
 import { towerHitLabel, type DamageLabel } from "../../popups";
 import { DROP_FALL, spawnRecipe } from "../../spawnfx";
 import type { Battle3D } from "../../scene3d";
-import { LOOK_AT, PREV_POS, arabic, disposeDeep, toWorld, viewSide, type EntityView } from "../common";
+import { LOOK, LOOK_AT, PREV_POS, arabic, disposeDeep, toWorld, viewSide, type EntityView } from "../common";
 import { addShake } from "../camera";
 import { CELL } from "./atlas";
 import { VfxPool } from "./pool";
@@ -137,7 +137,10 @@ export function initFx(b: Battle3D): VfxPool {
     },
     { arabic },
   );
-  v.beforeUpdate = () => flushCasts(b);
+  v.beforeUpdate = () => {
+    v.night = Math.max(b.dayPhase, LOOK.nightPools ? 0.4 : 0);
+    flushCasts(b);
+  };
   b.fx = v;
   warmComets(b, v);
   initHits(b, v); // swing arcs and shot tails (ribbons.ts)

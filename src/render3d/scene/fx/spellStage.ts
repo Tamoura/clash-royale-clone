@@ -447,6 +447,9 @@ export const BLAST_CAP = 72;
 /** A ball is whole until this share of its life, and eaten away by that one: nothing stays hidden behind it. */
 export const BLAST_EATEN = [0.15, 0.82] as const;
 
+/** How much lighter dust is on its lit side (a pale dust stays under the bloom line: fx.test.ts). */
+export const DUST_LIT = 1.18;
+
 /** One rolling ball of fire, smoke or dust (seconds, world units). */
 export interface BallSpec {
   x: number;
@@ -532,7 +535,7 @@ void main() {
   body *= smoothstep(eat - 0.02, eat + aa * 0.5 + 0.02, hole);
   if (body < 0.01) discard;
   float up = vP.y * 0.5 - vP.x * 0.32 + (a - 0.5) * 0.9;
-  vec3 smoke = vC.rgb * (up > 0.12 ? 1.35 : up > -0.18 ? 1.0 : 0.66);
+  vec3 smoke = vC.rgb * (up > 0.12 ? (vC.a > 0.0 ? 1.35 : ${DUST_LIT.toFixed(2)}) : up > -0.18 ? 1.0 : 0.66);
   float heat = vC.a > 0.0 ? vC.a * (1.3 - t * 2.1) + (h - 0.5) * 0.95 - r * 0.42 + edge * 0.12 : -1.0;
   float s = 0.03;
   vec3 c = smoke;

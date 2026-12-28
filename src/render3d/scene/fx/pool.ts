@@ -8,21 +8,20 @@
  *   born, into a ring buffer, and uploads just the written ranges.
  * - Ground decals (decals.ts), damage numbers (glyphs.ts) and freeze domes
  *   (iceDome.ts) run on the same clock.
- * - A few pooled set pieces (crowns, emote bubbles) are built here once.
+ * - The two emote bubbles are built here once.
  *
  * Everything GPU-side is created in the constructor; after that, emitting
  * never constructs a geometry, a material or a canvas.
  */
 import * as THREE from "three";
 import type { Side } from "../../../game/arena";
-import { toon } from "../../characters3d";
-import { BOUNCE_KEEP, BOUNCE_REST, Ring, makeRng, type ParticleSpec } from "../../particles";
+import { BOUNCE_KEEP, BOUNCE_REST, HOLD, Ring, clearSpec, makeRng, type ParticleSpec } from "../../particles";
 import { particleScale } from "../../quality";
 import { reducedMotion } from "../../../ui/prefs";
 import { LOOK, toWorld } from "../common";
 import type { ArenaLook } from "../../arenaLooks";
 import type { DecalKindName, FxApi } from "./api";
-import { ATLAS_GRID, makeParticleAtlas } from "./atlas";
+import { ATLAS_GRID, CELL, makeParticleAtlas } from "./atlas";
 import { DecalLayer, SCORCH_ALPHA, scorchColor, type DecalOpts } from "./decals";
 import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH } from "./glyphs";
 import { IceDomes } from "./iceDome";
@@ -318,8 +317,9 @@ export function particleMaterial(map: THREE.Texture, uTime: { value: number }, a
   return mat;
 }
 
-const CROWN_POOL = 3;
+/** Seconds a won crown hangs over the heap. */
 const CROWN_LIFE = 1.2;
+const CROWN_SPEC = clearSpec({} as ParticleSpec);
 const EMOTE_LIFE = 2.4;
 /**
  * Emote bubbles: an off-white card with the ink rim, never opaque white (it
@@ -335,14 +335,6 @@ export const EMOTE_BUBBLE = {
   scale: 1.55,
 } as const;
 const SCHEDULE_CAP = 16;
-
-interface Crown {
-  group: THREE.Group;
-  mat: THREE.MeshToonMaterial;
-  t: number;
-  x: number;
-  z: number;
-}
 
 interface Bubble {
   sprite: THREE.Sprite;
@@ -368,6 +360,7 @@ export function cssHex(css: string, fallback: number): number {
 }
 
 const DUST_HSL = { h: 0, s: 0, l: 0 };
+const DUST_NOW = new THREE.Color();
 
 /**
  * Dust for a look: 90% lane, 10% floor, held to a mid lightness and a
@@ -441,7 +434,6 @@ export class VfxPool implements FxApi, Spawner {
   readonly atlas: THREE.Texture;
   private readonly rng = makeRng(0x5eed);
   private quality = -1;
-  private readonly crowns: Crown[] = [];
   private readonly bubbles: Record<Side, Bubble>;
   private readonly schedule: Scheduled[] = [];
   private flashFrames = 0;
@@ -466,27 +458,6 @@ export class VfxPool implements FxApi, Spawner {
     this.stage = new SpellStage(this.uTime, this.golden);
     this.whirls = whirlLayer(this.uTime, { value: this.stage.noise }, this.stage.calm, this.golden);
     host.scene.add(this.decals.mesh, this.alpha.mesh, this.add.mesh, this.glyphs.mesh, ...this.domes.meshes, ...this.stage.meshes, this.whirls.mesh);
-
-    // Crowns for fallen towers: shared geometry, one material each (fades).
-    const band = new THREE.CylinderGeometry(0.5, 0.6, 0.3, 10);
-    const spike = new THREE.ConeGeometry(0.1, 0.28, 6);
-    band.userData.shared = spike.userData.shared = true;
-    for (let c = 0; c < CROWN_POOL; c++) {
-      const mat = toon(0xfbbf24);
-      mat.transparent = true;
-      mat.userData.shared = true;
-      const group = new THREE.Group();
-      group.add(new THREE.Mesh(band, mat));
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const m = new THREE.Mesh(spike, mat);
-        m.position.set(Math.cos(a) * 0.45, 0.26, Math.sin(a) * 0.45);
-        group.add(m);
-      }
-      group.visible = false;
-      host.scene.add(group);
-      this.crowns.push({ group, mat, t: -1, x: 0, z: 0 });
-    }
 
     // One emote bubble per side, each with its own reused canvas.
     const bubble = (): Bubble => {
@@ -529,10 +500,13 @@ export class VfxPool implements FxApi, Spawner {
     return this.earth;
   }
 
-  /** The one colour every cloud of dust has in this arena (airDust). */
+  /** How dark the board is, 0 by day to 1 at night (effects.ts keeps it): dust is not lit, so it dims itself. */
+  night = 0;
+
+  /** The one colour every cloud of dust has in this arena now (airDust). */
   dustColor(): number {
     this.floorColor();
-    return this.dust;
+    return DUST_NOW.setHex(this.dust).multiplyScalar(1 - 0.4 * this.night).getHex();
   }
 
   /** A floor under the particle scale while a spell hit draws (see atLeast). */
@@ -660,30 +634,23 @@ export class VfxPool implements FxApi, Spawner {
     slot.frames = frames;
   }
 
-  /** A golden crown rises, spins and fades over a fallen tower. */
+  /** The crown a fallen tower gives: it pops up out of the heap, hangs there a moment and is gone. */
   crown(x: number, y: number): void {
-    let c = this.crowns[0];
-    for (const k of this.crowns) {
-      if (k.t < 0) {
-        c = k;
-        break;
-      }
-      if (k.t > c.t) c = k;
-    }
     const w = toWorld(x, y);
-    c.t = 0;
-    c.x = w.x;
-    c.z = w.z;
-    c.group.visible = true;
-    this.updateCrown(c);
-  }
-
-  private updateCrown(c: Crown): void {
-    const t = c.t / CROWN_LIFE;
-    c.group.position.set(c.x, 0.6 + t * 2.4, c.z);
-    c.group.rotation.y = t * Math.PI * 3;
-    c.group.scale.setScalar(1 + t * 0.4);
-    c.mat.opacity = Math.min(1, (1 - t) * 2.5);
+    const s = clearSpec(CROWN_SPEC);
+    s.x = w.x;
+    s.y = 1.2;
+    s.z = w.z;
+    s.vy = 1.4;
+    s.drag = 2.5;
+    s.life = CROWN_LIFE;
+    s.size0 = 0.3;
+    s.size1 = 2.1;
+    s.a1 = HOLD;
+    s.cell = CELL.CROWN;
+    // Over the heap, but behind whoever stands before it.
+    s.push = -0.7;
+    this.spawn("alpha", s);
   }
 
   /**
@@ -727,14 +694,6 @@ export class VfxPool implements FxApi, Spawner {
     this.stage.flush(now);
     this.whirls.flush(now);
     for (const p of this.parts) p.flush(now);
-    for (const c of this.crowns) {
-      if (c.t < 0) continue;
-      c.t += dt;
-      if (c.t >= CROWN_LIFE) {
-        c.t = -1;
-        c.group.visible = false;
-      } else this.updateCrown(c);
-    }
     for (const side of ["player", "enemy"] as const) {
       const b = this.bubbles[side];
       if (b.t < 0) continue;
@@ -771,10 +730,6 @@ export class VfxPool implements FxApi, Spawner {
     this.stage.reset();
     this.whirls.reset();
     for (const p of this.parts) p.reset();
-    for (const c of this.crowns) {
-      c.t = -1;
-      c.group.visible = false;
-    }
     for (const b of Object.values(this.bubbles)) {
       b.t = -1;
       b.sprite.visible = false;

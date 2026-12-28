@@ -999,6 +999,8 @@ describe("floor dust per look", () => {
 
   it("the one dust every blow, landing, spell and falling tower raises is a light cloud: never white, never dark, the floor's own hue", async () => {
     const { airDust, floorDust } = await import("./pool");
+    const { DUST_LIT } = await import("./spellStage");
+    const { BLOOM } = await import("../post");
     const { LOOKS, ISLAMIC_LOOKS } = await import("../../arenaLooks");
     const a = { h: 0, s: 0, l: 0 };
     const b = { h: 0, s: 0, l: 0 };
@@ -1006,7 +1008,7 @@ describe("floor dust per look", () => {
       const c = new THREE.Color(airDust(look));
       const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
       expect(lum, look.id).toBeGreaterThan(0.4);
-      expect(lum, look.id).toBeLessThan(0.8); // under the bloom line, even in its lightest tone
+      expect(lum * DUST_LIT, look.id).toBeLessThan(BLOOM.threshold - 0.02); // never glows, even on its lit side
       c.getHSL(a, THREE.SRGBColorSpace);
       new THREE.Color(floorDust(look)).getHSL(b, THREE.SRGBColorSpace);
       expect(Math.abs(a.h - b.h), look.id).toBeLessThan(0.03);

@@ -144,7 +144,7 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const back = Math.min(d * 0.45, (target?.radius ?? 0.5) * 0.75) * (1 - away);
   const x = w.x - dx * back;
   const z = w.z - dz * back;
-  const y = contactHeight(target) + 0.7 * away;
+  const y = contactHeight(target) + (target?.kind === "troop" ? 0.7 : 0.35) * away;
   const size = POP_SIZE[weight];
   // Along the swing: from the attacker's left shoulder down to the right.
   const along = viewAngle(b, -dz, -0.5, dx);

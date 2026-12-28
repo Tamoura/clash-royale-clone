@@ -81,8 +81,10 @@ export const CELL = {
   TILE: 53,
   /** A thin curl of smoke: three round puffs, each smaller, leaning over. */
   WISP: 55,
+  /** The crown a fallen tower gives, in its own golds, inked (tint white). */
+  CROWN: 56,
 } as const;
-/** Every cell of the sheet may be used (31, 37 to 51, 54 and 56 on are free). */
+/** Every cell of the sheet may be used (31, 37 to 51, 54 and 57 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
@@ -220,6 +222,23 @@ function paintTile(ctx: Ctx, cx: number, cy: number, s: number): void {
   blob(ctx, cx, cy, s, grey(0.8), [[-0.34, -0.03], [0.34, -0.08], [0.33, 0.16], [0.17, 0.26], [-0.17, 0.26], [-0.33, 0.16]]);
   blob(ctx, cx, cy, s, grey(0.6), [[-0.13, -0.03], [-0.07, -0.03], [-0.07, 0.25], [-0.13, 0.25]]);
   blob(ctx, cx, cy, s, grey(0.6), [[0.09, -0.05], [0.15, -0.05], [0.15, 0.25], [0.09, 0.25]]);
+}
+
+/** The won crown: three round-topped points on a broad band, ink round it and a shaded side. */
+function paintCrown(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const tips = [[-0.36, -0.2], [0, -0.32], [0.36, -0.2]] as const;
+  const body = [[-0.3, 0.3], [-0.36, -0.14], [-0.17, 0.02], [0, -0.26], [0.17, 0.02], [0.36, -0.14], [0.3, 0.3]] as const;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = grey(CELL_INK);
+  ctx.lineWidth = s * 0.12;
+  blob(ctx, cx, cy, s, "#ffc53a", body);
+  ctx.stroke();
+  for (const [x, y] of tips) disc(ctx, cx + x * s, cy + y * s, s * 0.13, grey(CELL_INK));
+  blob(ctx, cx, cy, s, "#ffc53a", body);
+  blob(ctx, cx, cy, s, "#f0a020", [[0.3, 0.3], [0.36, -0.14], [0.2, 0], [0.16, 0.3]]);
+  blob(ctx, cx, cy, s, "#ffe48a", [[-0.3, 0.3], [-0.32, 0.12], [0.32, 0.12], [0.3, 0.3]]);
+  for (const [x, y] of tips) disc(ctx, cx + x * s, cy + y * s, s * 0.075, "#ffe48a");
+  disc(ctx, cx, cy + s * 0.21, s * 0.055, "#e8503a");
 }
 
 /** A curl of smoke: three soft round puffs, each smaller, leaning to one side as they rise. */
@@ -736,6 +755,7 @@ export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   cell(CELL.BRICK, (cx, cy) => paintBrick(ctx, cx, cy, s));
   cell(CELL.TILE, (cx, cy) => paintTile(ctx, cx, cy, s));
   cell(CELL.WISP, (cx, cy) => paintWisp(ctx, cx, cy, s));
+  cell(CELL.CROWN, (cx, cy) => paintCrown(ctx, cx, cy, s));
 }
 
 // --- decal cells -----------------------------------------------------------
