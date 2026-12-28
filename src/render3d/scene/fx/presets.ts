@@ -209,12 +209,12 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Green hearts floating up (a plus sign is a cross: the owner's rule).
   "heal-plus": [
     { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
-    { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x7dffa8, hdr0: 0.7, alpha0: 0.6, alpha1: 0 },
+    { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x3fdc78, hdr0: 0.5, alpha0: 0.5, alpha1: 0 },
   ],
   // Purple rage embers rising, and slivers of the same light.
   "rage-ember": [
     { pool: "add", cell: CELL.EMBER, count: 10, life: [0.8, 1.3], dir: "up", spread: 0.3, speed: [0.9, 1.7], area: 0.9, height: [0, 0.4], drag: 0.6, size0: [0.1, 0.14], size1: 0.03, color0: 0xd36bff, color1: 0xff4db8, hdr0: 1.5, hdr1: 0.9, alpha0: 1, alpha1: 0 },
-    { pool: "alpha", cell: CELL.DART, count: 7, life: [0.5, 0.8], delay: [0, 0.5], dir: "up", spread: 0.05, speed: [1.5, 2.3], area: 0.92, edge: true, height: 0, drag: 1, size0: 0.075, size1: 0.03, stretch: 2.2, color0: 0xff8ae6, alpha0: 0.9, alpha1: 0, push: 0.6 },
+    { pool: "alpha", cell: CELL.DART, count: 11, life: [0.5, 0.85], delay: [0, 0.6], dir: "up", spread: 0.05, speed: [1.6, 2.6], area: 0.92, edge: true, height: 0, drag: 0.8, size0: 0.12, size1: 0.05, stretch: 2.4, color0: 0xff8ae6, alpha0: 0.9, alpha1: 0, push: 0.6 },
   ],
   // A flat ring snapping outward to 2 x radius (cream unless tinted).
   ring: [

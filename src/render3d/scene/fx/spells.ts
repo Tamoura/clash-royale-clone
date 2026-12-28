@@ -180,8 +180,13 @@ export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: numb
   put(0, 0, size * 0.4, 0, size * 6.4 * tall, size * 0.3, size * 0.56, 0.95, 0.95, 0.02);
 }
 
+/** Dust in the air: the arena floor's own colour, lifted toward cream (thrown up in the sun it is paler than the ground it left). */
+export function dustColor(v: VfxPool): number {
+  return new THREE.Color(v.floorColor()).lerp(new THREE.Color(0xf6e8cc), 0.42).getHex();
+}
+
 /** A low skirt of dust rolling out from `r0` to about `r1` (tiles). */
-export function dustSkirt(v: VfxPool, wx: number, wz: number, r0: number, r1: number, delay = 0, color = v.floorColor(), count = 11): void {
+export function dustSkirt(v: VfxPool, wx: number, wz: number, r0: number, r1: number, delay = 0, color = dustColor(v), count = 11): void {
   const n = Math.max(5, Math.round(count * v.scale()));
   const a0 = v.rand() * 6;
   for (let i = 0; i < n; i++) {
@@ -327,7 +332,12 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
   areaMark(v, "burn", x, y, r, side, { life: 1.7, delay: d });
   v.stage.light(w.x, up + 0.1, w.z, r * 2, 0xff8a30, 0.95, 0.6, d);
   blast(v, w.x, up + 0.1, w.z, on ? Math.min(r * 0.62, 1.35) : r * 0.66, { delay: d, push: on ? ROOF_PUSH + 0.6 : undefined });
-  if (on) for (let i = 0; i < 3; i++) v.emitWorld("flame-lick", w.x, up, w.z, { delay: d + 0.2 + i * 0.22, radius: 1.5, count: 3, push });
+  // Small flames linger: over the roof it struck, or here and there on the burnt ground.
+  for (let i = 0; i < 6; i++) {
+    const a = v.rand() * 6.28;
+    const q = on ? 0.4 : r * (0.3 + 0.55 * v.rand());
+    v.emitWorld("flame-lick", w.x + Math.cos(a) * q, up, w.z + Math.sin(a) * q, { delay: d + 0.24 + i * 0.15, radius: on ? 1.5 : 1.25, count: 2, push });
+  }
   v.emitWorld("debris", w.x, up, w.z, { delay: d, radius: Math.max(0.45, k * 0.7), color: 0x6b5a48, count: 7, push });
   v.emitWorld("fire-core", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k), push });
   v.emitWorld("embers", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k * 1.15), count: 18, push });
@@ -712,12 +722,12 @@ export function windColor(floor: number): number {
 /** Bone Barrel (the Golden Age: soldiers', so no bones): staves and hoops fly, dust rolls out and the ground cracks. */
 export function skeletonBarrel(v: VfxPool, x: number, y: number, r: number, side: Side): void {
   const w = toWorld(x, y);
-  areaMark(v, "quake", x, y, r, side, { life: 1.1, color: v.floorColor() });
+  areaMark(v, "quake", x, y, r, side, { life: 1.1, color: dustColor(v) });
   v.emitWorld("staves", w.x, 0, w.z);
   v.emitWorld("debris", w.x, 0, w.z, { color: 0x8a5a30, radius: 0.7, count: 6 });
   if (!arabic) v.emitWorld("boneShards", w.x, 0, w.z);
-  blast(v, w.x, 0.2, w.z, 0.8, { heat: 0, color: 0xc49a68, life: 0.55 });
-  dustSkirt(v, w.x, w.z, 0.4, r, 0, v.floorColor(), 8);
+  blast(v, w.x, 0.2, w.z, 0.8, { heat: 0, color: dustColor(v), life: 0.5 });
+  dustSkirt(v, w.x, w.z, 0.4, r, 0, dustColor(v), 8);
   v.shake(0.16);
 }
 
@@ -726,9 +736,9 @@ export function megaSlam(v: VfxPool, x: number, y: number): void {
   const w = toWorld(x, y);
   const r = MEGA_SLAM_RADIUS;
   const d = SLAM_LAND;
-  v.mark("quake", x, y, r, { life: 2.4, delay: d, color: v.floorColor() });
+  v.mark("quake", x, y, r, { life: 2.4, delay: d, color: dustColor(v) });
   v.stage.light(w.x, 0.2, w.z, r * 1.4, 0xffc070, 0.55, 0.35, d);
-  dustSkirt(v, w.x, w.z, 0.8, r * 0.95, d, v.floorColor(), 14);
+  dustSkirt(v, w.x, w.z, 0.8, r * 0.95, d, dustColor(v), 14);
   v.emitWorld("shockwave", w.x, 0, w.z, { radius: r, color: 0xd8c39a, delay: d });
   v.emitWorld("debris", w.x, 0, w.z, { radius: 1.1, delay: d });
   v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 0.8, delay: d, count: 10, color: v.floorColor() });

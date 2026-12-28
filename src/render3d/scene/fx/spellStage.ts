@@ -336,19 +336,23 @@ void main() {
     float f2 = texture2D(uN, vec2(ang * 10.0 - age * 0.07, d * 0.9 - age * 0.62 * uCalm)).g;
     float fl = (f * 0.55 + f2 * 0.45 + x * 0.6) * smoothstep(0.34, 0.62, d);
     vec3 hot = ${glsl(golden ? 0xff5a8c : 0xff4fc8)};
-    add(${glsl(golden ? 0xb51e63 : 0x9a2ad8)}, on * in1 * (0.12 + 0.1 * beat + 0.18 * x));
+    add(${glsl(golden ? 0xb51e63 : 0x9a2ad8)}, on * in1 * (0.03 + 0.04 * beat + 0.3 * x));
     add(${glsl(golden ? 0xc2185b : 0xa726e0)}, on * in1 * smoothstep(0.72, 0.8, fl) * 0.75);
     add(hot, on * in1 * smoothstep(0.92, 0.99, fl) * 0.9);
     add(${glsl(golden ? 0xffd9a0 : 0xffd0f4)}, on * in1 * smoothstep(1.24, 1.3, fl));
   } else if (kind < 5.5) {
     float on = min(1.0, age / 0.2) * min(1.0, (life - age) / 0.7);
     add(${glsl(golden ? 0x12b886 : 0x1fc95a)}, on * in1 * (0.08 + 0.5 * smoothstep(0.45, 1.05, d + (n.r - 0.5) * 0.35)));
+    float leaf = 9.0;
     for (int i = 0; i < 2; i++) {
       float q = fract(age * 0.62 + float(i) * 0.5);
-      float r = (d - q * 0.92 + (n.r - 0.5) * 0.05) * R;
-      float a = on * sin(q * 3.1416);
-      add(${glsl(0x7dffa0)}, a * (1.0 - smoothstep(0.0, 0.7, -r)) * step(r, 0.0) * 0.55);
-      add(${glsl(0xd8ffc4)}, a * line(r, 0.035, 0.05) * 0.95);
+      float r = (d - q * 0.86) * R;
+      float a = on * sin(q * 3.1416) * smoothstep(0.1, 0.35, q);
+      add(${glsl(0x8dffa6)}, a * (1.0 - smoothstep(0.0, 0.9, -r + n.g * 0.3)) * step(r, 0.0) * 0.4);
+      float c = fract((ang + float(i) * 0.5 / leaf + q * 0.06) * leaf) - 0.5;
+      vec2 b = vec2(c * 6.28318 * d * R / leaf, r + 0.1);
+      float s = ${golden ? "length(b)" : "length(b * vec2(0.8, 1.6))"} - 0.13 * sin(q * 3.1416);
+      add(${glsl(golden ? 0xffe9a8 : 0xe2ffb0)}, a * (1.0 - smoothstep(0.0, 0.05, s)));
     }
     float cnt = ${golden ? "20.0" : "16.0"};
     float cell = fract(ang * cnt + age * 0.25 * uCalm) - 0.5;
