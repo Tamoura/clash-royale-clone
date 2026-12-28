@@ -653,6 +653,8 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       );
   };
   depth.customProgramCacheKey = () => "tower-keep-depth-v2";
+  // The shadow material goes with its keep (disposeDeep only knows the visible one).
+  mat.addEventListener("dispose", () => depth.dispose());
   return { material: mat, depth, uniforms, see };
 }
 
@@ -756,6 +758,11 @@ function coneR(rb: number, t: number): number {
   return rb * Math.pow(1 - t, 1.12);
 }
 
+/** Radius of a tiled roof's lip a share `t` up a cone of base `rb`. */
+function lipR(rb: number, t: number): number {
+  return coneR(rb, t) + rb * 0.1 * (1 - t * 0.6);
+}
+
 /** Quiet tones that tell one roof tile from the next. */
 const TILE_TONES = [1.03, 0.94, 0.99] as const;
 
@@ -773,7 +780,7 @@ function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, 
     const t1 = (i + 1) / tiers;
     const y0 = y + t0 * h - 0.02;
     const y1 = y + t1 * h;
-    const r0 = coneR(rb, t0) + lip * (1 - t0 * 0.6);
+    const r0 = lipR(rb, t0);
     const r1 = i === tiers - 1 ? 0.004 : coneR(rb, t1);
     const lipH = Math.min(0.055, (h / tiers) * 0.26);
     // One broad tile per side of the cone (six vertices each), each its own quiet tone.
@@ -1568,7 +1575,8 @@ function buildCap(c: Ctx, s: KeepSculpt, x: number, y: number, z: number, torn: 
     const y0 = y + 0.06;
     tieredCone(s, r, h, x, y0, z, 4, 14, glint);
     if (flair.goldRoofBands) {
-      for (const t of [0.27, 0.52]) s.cyl(coneR(r, t) + r * 0.09, coneR(r, t) + r * 0.11, 0.055, flair.trim, x, y0 + t * h, z, 14, null, o, true);
+      // Round the lips of the second and third courses.
+      for (const t of [0.25, 0.5]) s.cyl(lipR(r, t) + 0.012, lipR(r, t) + 0.022, 0.08, flair.trim, x, y0 + t * h + 0.005, z, 18, null, o, true);
     }
     if (snow) {
       s.add(new THREE.LatheGeometry([0.6, 0.72, 0.86, 0.985].map((t, i) => new THREE.Vector2(coneR(r, t) + (i ? 0.035 : 0.055), t * h)), 12), SNOW, x, y0, z, 0, null, o);
@@ -1717,7 +1725,7 @@ function canopyRoof(c: Ctx, s: KeepSculpt, x: number, eave: number, z: number, p
   s.cyl(vr + 0.03, vr + 0.03, 0.05, GOLD, x, eave, z, 20, null, {}, true);
   const roofH = 0.72;
   tieredCone(s, vr, roofH, x, eave + 0.02, z, 4, 18, glint);
-  if (flair.goldRoofBands) s.cyl(vr * 0.78, vr * 0.82, 0.05, flair.trim, x, eave + 0.02 + roofH * 0.26, z, 18, null, {}, true);
+  if (flair.goldRoofBands) s.cyl(lipR(vr, 0.25) + 0.012, lipR(vr, 0.25) + 0.022, 0.08, flair.trim, x, eave + 0.025 + roofH * 0.25, z, 20, null, {}, true);
   const tip = eave + 0.02 + roofH;
   s.add(new THREE.SphereGeometry(0.08, 8, 6), GOLD, x, tip + 0.03, z);
   if (flair.gildedFinials) s.add(new THREE.ConeGeometry(0.04, 0.3, 7), flair.trim, x, tip + 0.22, z);
@@ -2233,6 +2241,8 @@ export function craftRuin(spec: RuinSpec): RuinBuild {
   const heap = keepMesh(h, tex, spec.team, "ruin-heap");
   // Its pieces fly by their matrices: the built bounds are not where they are drawn.
   heap.mesh.frustumCulled = false;
+  // What stands on the ruin (celebrate.ts: your King after a loss) measures the mound, not the flag's pole.
+  heap.mesh.geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-R, 0, -R), new THREE.Vector3(R, STUMP_Y + R * 0.24, R));
   return { stump: stump.mesh, heap: heap.mesh, flights };
 }
 

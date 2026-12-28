@@ -92,7 +92,7 @@ import type { VfxPool } from "../fx/pool";
 import { clearSpec, type ParticleSpec } from "../../particles";
 import { isCamp } from "../../spawnfx";
 import { floorDust } from "../fx/pool";
-import { attackSwing, isFrozen } from "./animate";
+import { TOWER_FLASH_TIME, attackSwing, isFrozen } from "./animate";
 import {
   collectFlashMats,
   makeHpBar,
@@ -1038,11 +1038,10 @@ function feelBlowsAndShots(b: Battle3D, view: EntityView, rig: TowerRig, e: Enti
       flyChips(b, rig, e, from.x, from.z, y, r, k);
     }
   }
-  // While a flash shows it stays by the blow; a blow inside the gap shows none (its light is put far away).
-  if (view.flashT > 0) {
-    hit.w = 1;
-    if (rig.flashT > view.flashT + FLASH_SLACK && rig.flashT > 0.24) hit.y = 1e3;
-  } else hit.w = 0;
+  // A flash stays by its blow. Blows inside the gap show none: animate.ts
+  // starts the flash again for each, so its light is put out of reach.
+  hit.w = view.flashT > 0 ? 1 : 0;
+  if (hit.w && rig.flashT > TOWER_FLASH_TIME) hit.y = 1e3;
 
   // A shot: the sim sets the cooldown back to the full hit speed as it fires.
   const cd = e.cooldown;
@@ -1056,7 +1055,6 @@ function feelBlowsAndShots(b: Battle3D, view: EntityView, rig: TowerRig, e: Enti
   }
   rig.lastCooldown = cd;
 }
-const FLASH_SLACK = 0.02;
 
 const SPEC = clearSpec({} as ParticleSpec);
 const TINT = new THREE.Color();
