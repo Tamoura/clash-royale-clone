@@ -74,7 +74,7 @@ triangles / textures. Gates: fight 450 / 850k / 110, empty 220 / 300k.
 All 22 arena looks pass every gate at the top level (fight 172 to 194 calls,
 633k to 674k triangles, 69 or 70 textures).
 
-Script, all built files under gzip -9: 801,466 -> 825,463 bytes, **+24.0 kB**
+Script, all built files under gzip -9: 801,466 -> 825,490 bytes, **+24.0 kB**
 (3%), about the sum of the four tracks. At the lowest level the fight's frame
 took 127 ms where it took 143 to 172 before (two runs each, processor slowed
 four times, software drawing: a hint, not a promise).
