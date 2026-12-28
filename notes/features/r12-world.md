@@ -83,11 +83,44 @@ wings sleep and clouds barely shade.
 
 ## Numbers
 
-@@NUMBERS@@
+`tools/perf-budget.mjs`, 390x844@2, before -> after (gates: fight 450 calls,
+850k triangles, 110 textures; empty 220 calls, 300k):
+
+| | empty calls | empty triangles | 12-card fight calls | fight triangles | textures |
+| --- | --- | --- | --- | --- | --- |
+| Classic, L0 | 97 -> 96 | 254,592 -> 252,998 | 175 -> 177 | 637,824 -> 636,284 | 71 -> 71 |
+| Golden Age, L0 | 92 -> 95 | 251,740 -> 251,312 | 184 -> 187 | 664,592 -> 664,168 | 70 -> 70 |
+| Classic, L4 | 67 -> 66 | 111,359 -> 110,353 | 126 -> 127 | 213,184 -> 212,202 | 58 -> 58 |
+| Golden Age, L4 | 65 -> 64 | 109,195 -> 108,605 | 137 -> 138 | 228,404 -> 227,748 | 57 -> 57 |
+
+- All 22 looks at L0 pass every gate (`--looks all`): fight 173 to 193 calls,
+  632k to 670k triangles, 70 to 72 textures; empty 93 to 100 calls, 247k to
+  272k triangles. The two winter fields (272k) are over the soft 260k target,
+  as they were (ice 274,518 before), and under the 300k gate.
+- The tool's second fight (round 11 cards) reads about 260 or about 295 calls
+  on both builds: the second when a frame lands on the beetles hatching.
+- Frame time in the fight on the software renderer (`--frame-time 1`, where every
+  pixel costs CPU): L4 111 -> 112 ms (mean of three runs each), L0 446 -> 461 ms.
+- Script, sum of all built files under gzip -9: 801,438 -> 807,366 bytes,
+  **+5,928**.
+- Floor paint: about 1.7 times the old time (300 to 550 ms against 175 to
+  355 ms on a busy four-core test machine), once per arena, then cached.
+- Rebuilding the arena ten times over leaves the renderer's geometry, texture
+  and shader counts where they were after the second time (61, 36, 72).
 
 ## How it was checked
 
-@@CHECKED@@
+- `npx tsc --noEmit` clean; the whole suite green in three parts: 381 files,
+  5,587 tests (`src/render3d` once more after the last edit).
+- New tests: life.test.ts (clouds, sway, wings, flock, the shader patch, one
+  swell of lightning, fans and gasp) and, in arena.test.ts, the sun and shade
+  test above for all 22 floors.
+- Looked at, before and after: all 22 looks at 390x844; tablets 1024x768 and
+  820x1180 in both editions; night; the guest's end; the Home pictures; the
+  lowest level; reduced motion. No page errors.
+- Same scene, same frames, before and after with `tools/filmstrip.mjs`: a
+  melee at Windmill Gate, a tower falling on Sledge Hill, a ranged fight in
+  the dunes, a quiet court in the palace on a tablet.
 
 ## Left as it is
 
