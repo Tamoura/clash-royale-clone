@@ -55,6 +55,23 @@ export interface KitUnit {
   dying: boolean;
 }
 
+/**
+ * Where in each attack clip (0..1) the weapon really reaches its target,
+ * measured on the rig's weapon tip (notes/features/r12-hits.md). The
+ * variants' own `strike` guesses put chops an eighth of a second late: the
+ * sword was still overhead when the hit showed.
+ */
+export const CLIP_CONTACT: Readonly<Record<string, number>> = {
+  "1H_Melee_Attack_Slice_Diagonal": 0.41,
+  "2H_Melee_Attack_Chop": 0.52,
+  "1H_Melee_Attack_Chop": 0.565,
+  "1H_Melee_Attack_Stab": 0.27,
+  "2H_Melee_Attack_Spin": 0.49,
+  "Dualwield_Melee_Attack_Chop": 0.4,
+  Unarmed_Melee_Attack_Punch_A: 0.35,
+  Throw: 0.54,
+};
+
 /** Assemble a unit of a baked variant for a (viewer-relative) side. */
 export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side: Side, swarmKey: string, crew = false): KitUnit {
   const group = new THREE.Group();
@@ -135,7 +152,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     actions,
     weights: [1, 0, 0],
     height: (b.top + seatY) * v.scale,
-    strike: v.strike,
+    strike: CLIP_CONTACT[v.attack] ?? v.strike,
     pace: 1,
     scale: v.scale,
     skeleton,

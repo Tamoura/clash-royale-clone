@@ -16,7 +16,7 @@
 import * as THREE from "three";
 import type { Side } from "../../../game/arena";
 import { toon } from "../../characters3d";
-import { Ring, makeRng, type ParticleSpec } from "../../particles";
+import { BOUNCE_KEEP, BOUNCE_REST, Ring, makeRng, type ParticleSpec } from "../../particles";
 import { particleScale } from "../../quality";
 import { reducedMotion } from "../../../ui/prefs";
 import { LOOK, toWorld } from "../common";
@@ -51,6 +51,13 @@ export interface VfxHost {
   setFlash?(a: number): void;
 }
 
+/** A layer that lives on the pool's clock (see VfxPool.parts). */
+export interface VfxPart {
+  flush(now: number): void;
+  reset(): void;
+}
+
+// Mode 3 is a bouncing piece (particles.ts bounceY): it falls, hops once, lies still.
 // (A negative end alpha is HOLD, particles.ts: solid to the last fifth of its life.)
 const PARTICLE_VERT = /* glsl */ `
 uniform float uTime;
@@ -81,7 +88,19 @@ void main() {
   vel.y -= aPhys.x * age;
   float ts = 1.0 - (1.0 - t) * (1.0 - t);
   float size = mix(aSize.x, aSize.y, ts);
-  float rot = aSize.z + aSize.w * age;
+  float spun = age;
+  if (aMisc.z > 2.5) {
+    float g = max(aPhys.x, 1e-3);
+    float fall = sqrt(aVel.y * aVel.y + 2.0 * g * max(0.0, aPos.y - ${BOUNCE_REST}));
+    float hit = (aVel.y + fall) / g;
+    float up = ${BOUNCE_KEEP} * fall;
+    spun = min(age, hit + 2.0 * up / g);
+    wpos.xz = aPos.xz + aVel.xz * (1.0 - exp(-k * spun)) / max(k, 1e-3);
+    float a2 = spun - hit;
+    if (a2 > 0.0) wpos.y = ${BOUNCE_REST} + up * a2 - 0.5 * g * a2 * a2;
+    else wpos.y = aPos.y + aVel.y * age - 0.5 * g * age * age;
+  }
+  float rot = aSize.z + aSize.w * spun;
   vCol = mix(aCol0, aCol1, t);
   if (aCol1.a < 0.0) vCol.a = aCol0.a * min(1.0, (1.0 - t) / 0.2);
   vCol.a *= min(1.0, t / 0.04);
@@ -105,7 +124,7 @@ void main() {
     vec2 axis = vec2(cos(rot), sin(rot));
     float len = size;
     float shift = 0.0;
-    if (mode > 1.5) {
+    if (mode > 1.5 && mode < 2.5) {
       // Static segment: aVel is the segment vector, aPos its midpoint.
       mv = viewMatrix * vec4(aPos, 1.0);
       vec2 sv = (viewMatrix * vec4(aVel, 0.0)).xy;
@@ -418,13 +437,15 @@ export class VfxPool implements FxApi, Spawner {
   private flashOn = false;
   /** Runs at the start of every update, before uploads (effects.ts flushes queued casts). */
   beforeUpdate: (() => void) | null = null;
+  /** More layers on this clock (the swing arcs and shot tails, ribbons.ts): flushed and reset with the pool. */
+  readonly parts: VfxPart[] = [];
 
   /** The Golden Age's tints for the emote pictures. */
   private readonly golden: boolean;
 
   constructor(private readonly host: VfxHost, opts: { arabic?: boolean } = {}) {
     this.golden = opts.arabic ?? false;
-    this.atlas = makeParticleAtlas();
+    this.atlas = makeParticleAtlas(this.golden);
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
     this.decals = new DecalLayer(this.uTime);
@@ -681,6 +702,7 @@ export class VfxPool implements FxApi, Spawner {
     this.domes.flush(now);
     this.stage.flush(now);
     this.whirls.flush(now);
+    for (const p of this.parts) p.flush(now);
     for (const c of this.crowns) {
       if (c.t < 0) continue;
       c.t += dt;
@@ -724,6 +746,7 @@ export class VfxPool implements FxApi, Spawner {
     this.domes.reset();
     this.stage.reset();
     this.whirls.reset();
+    for (const p of this.parts) p.reset();
     for (const c of this.crowns) {
       c.t = -1;
       c.group.visible = false;

@@ -1,36 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { impactStyle } from "./impactfx";
+import { blowOf, blowTrauma } from "./impactfx";
 
-describe("melee impact styles", () => {
-  it("heavy hitters throw big sparks and shake the screen", () => {
-    const pekka = impactStyle("pekka");
-    expect(pekka.trauma).toBeGreaterThan(0);
-    const light = impactStyle("skeletons");
-    expect(pekka.particles).toBeGreaterThan(light.particles);
-    expect(pekka.trauma).toBeGreaterThan(light.trauma);
-  });
-
-  it("light troops just flick a few sparks, no shake", () => {
-    expect(impactStyle("skeletons").trauma).toBe(0);
-    expect(impactStyle("skeletons").particles).toBeGreaterThan(0);
+describe("melee blows", () => {
+  it("heavy hitters shake the screen, light troops never do", () => {
+    expect(blowTrauma("pekka")).toBeGreaterThan(blowTrauma("knight"));
+    expect(blowTrauma("skeletons")).toBe(0);
+    expect(blowTrauma("bats")).toBe(0);
+    expect(blowTrauma(null)).toBe(0);
   });
 
   it("the mini P.E.K.K.A and prince hit nearly as hard as the P.E.K.K.A", () => {
-    expect(impactStyle("mini-pekka").trauma).toBeGreaterThan(0.2);
-    expect(impactStyle("prince").trauma).toBeGreaterThan(0.2);
-    expect(impactStyle("pekka").trauma).toBeGreaterThanOrEqual(impactStyle("mini-pekka").trauma);
+    expect(blowTrauma("mini-pekka")).toBeGreaterThan(0.2);
+    expect(blowTrauma("prince")).toBeGreaterThan(0.2);
+    expect(blowTrauma("pekka")).toBeGreaterThanOrEqual(blowTrauma("mini-pekka"));
+    expect(blowOf("mini-pekka").weight).toBeGreaterThan(blowOf("knight").weight);
   });
 
-  it("heavy and arcane hits carry distinct contact silhouettes", () => {
-    expect(impactStyle("pekka").kind).toBe("crush");
-    expect(impactStyle("pekka").ringRadius).toBeGreaterThan(0.8);
-    expect(impactStyle("witch").kind).toBe("magic");
-    expect(impactStyle("witch").accent).not.toBe(impactStyle("pekka").accent);
+  it("each kind of weapon has its own contact shape", () => {
+    expect(blowOf("knight", false).kind).toBe("cut");
+    expect(blowOf("giant", false).kind).toBe("crush");
+    expect(blowOf("prince", false).kind).toBe("pierce");
+    expect(blowOf("gargoyles", false).kind).toBe("claw");
+    expect(blowOf("wind-up-beetle", false).kind).toBe("bite");
   });
 
-  it("falls back to a light hit for unknown cards", () => {
-    const d = impactStyle(null);
-    expect(d.particles).toBeGreaterThan(0);
-    expect(d.trauma).toBe(0);
+  it("falls back to a light bump for unknown cards", () => {
+    expect(blowOf(null).weight).toBe(1);
+    expect(blowOf(null).swing).toBe("none");
   });
 });

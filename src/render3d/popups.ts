@@ -14,6 +14,12 @@ export const DAMAGE_GOLD = "#ffd23f";
 /** Crits and tower hits print about this much larger than a normal hit. */
 export const BIG_HIT_SCALE = 1.3;
 
+/** A small hit's number (under 100, and under 200): quieter, so the blow itself is the star. */
+export const SMALL_HIT_SCALE = 0.6;
+export const PLAIN_HIT_SCALE = 0.72;
+/** A solid hit's (200 and more). */
+export const SOLID_HIT_SCALE = 0.95;
+
 /**
  * Label for `dmg` HP lost since the last popup, or null for chip
  * damage not worth a number. Size, not colour, says how big the hit was.
@@ -22,13 +28,18 @@ export function damageLabel(dmg: number): DamageLabel | null {
   if (dmg < 25) return null;
   const text = String(Math.round(dmg));
   if (dmg >= 500) return { text, scale: BIG_HIT_SCALE, color: DAMAGE_GOLD, crit: true };
-  if (dmg >= 200) return { text, scale: 1.12, color: DAMAGE_GOLD };
-  return { text, scale: 1.0, color: DAMAGE_GOLD };
+  if (dmg >= 200) return { text, scale: SOLID_HIT_SCALE, color: DAMAGE_GOLD };
+  return { text, scale: dmg >= 100 ? PLAIN_HIT_SCALE : SMALL_HIT_SCALE, color: DAMAGE_GOLD };
 }
 
-/** The same label on a tower: printed at least BIG_HIT_SCALE (crits a step larger still). */
+/**
+ * The same label on a tower: a step larger than on a troop, since a tower's
+ * health decides the battle. A real blow (200 or more) prints BIG_HIT_SCALE,
+ * a crit a step larger still; the small shots stay quiet here too.
+ */
 export function towerHitLabel(label: DamageLabel): DamageLabel {
-  return { ...label, scale: label.crit ? BIG_HIT_SCALE * 1.12 : Math.max(label.scale, BIG_HIT_SCALE) };
+  if (label.crit) return { ...label, scale: BIG_HIT_SCALE * 1.12 };
+  return { ...label, scale: label.scale >= SOLID_HIT_SCALE ? BIG_HIT_SCALE : label.scale * 1.2 };
 }
 
 /*

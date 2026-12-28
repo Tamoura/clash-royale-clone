@@ -1381,22 +1381,24 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
     expect(marksDrawn(fine.pieces)).toEqual([]);
   });
 
-  it("the battle's particle cells: round glints, round spark beads, hearts, a round flare", () => {
-    const r = recordingCanvas();
-    paintParticleAtlas(r.ctx);
-    const cells = byCell(r.pieces, ATLAS_SIZE / ATLAS_GRID, ATLAS_GRID);
-    for (const [i, ps] of cells) expect(marksDrawn(ps), `cell ${i}`).toEqual([]);
-    expect(cells.get(CELL.GLINT)?.length).toBeGreaterThan(0);
-    expect(cells.get(CELL.HEART)?.length).toBeGreaterThan(0);
-    expect(cells.get(CELL.SPARK)?.length).toBeGreaterThan(0);
-    // The flare has no rays: nothing long and thin crosses its middle.
-    for (const p of cells.get(CELL.FLARE) ?? []) {
-      const xs = p.pts.map((q) => q[0]);
-      const ys = p.pts.map((q) => q[1]);
-      const [w, h] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-      expect(Math.max(w, h) / Math.max(1e-6, Math.min(w, h))).toBeLessThan(2);
+  it("the battle's particle cells: round glints, round spark beads, hearts, a round flare; the Golden Age's own hoop and tile chip", () => {
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintParticleAtlas(r.ctx, golden);
+      const cells = byCell(r.pieces, ATLAS_SIZE / ATLAS_GRID, ATLAS_GRID);
+      for (const [i, ps] of cells) expect(marksDrawn(ps), `cell ${i}`).toEqual([]);
+      expect(cells.get(CELL.GLINT)?.length).toBeGreaterThan(0);
+      expect(cells.get(CELL.HEART)?.length).toBeGreaterThan(0);
+      expect(cells.get(CELL.SPARK)?.length).toBeGreaterThan(0);
+      // The flare has no rays: nothing long and thin crosses its middle.
+      for (const p of cells.get(CELL.FLARE) ?? []) {
+        const xs = p.pts.map((q) => q[0]);
+        const ys = p.pts.map((q) => q[1]);
+        const [w, h] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+        expect(Math.max(w, h) / Math.max(1e-6, Math.min(w, h))).toBeLessThan(2);
+      }
+      expect(r.texts).toEqual([]);
     }
-    expect(r.texts).toEqual([]);
   });
 
   it("the ground marks (one set for both editions): a scorch, cracks, a crater, a ring and a shadow", () => {

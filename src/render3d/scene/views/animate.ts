@@ -16,9 +16,9 @@ import { reducedMotion } from "../../../ui/prefs";
 import { animateTroop, toon, type TroopRig } from "../../characters3d";
 import { damageLabel } from "../../popups";
 import { blobShadowScale, DUST_INTERVAL } from "../../ground";
-import { impactStyle } from "../../impactfx";
+import { blowOf, blowTrauma, type Blow } from "../../impactfx";
 import { deathMotion, toppleDirection } from "../../deathfx";
-import { CAMP_FALL_WINDOW, DROP_FALL, campDoorFor, dropDelay, dropDuration, dropPose, fromCamp, isCamp, popDuration, popPose, type CampFall, type DropPose, type PopPose } from "../../spawnfx";
+import { CAMP_FALL_WINDOW, DROP_FALL, campDoorFor, dropDelay, dropDuration, dropPose, fromCamp, isCamp, popDuration, popPose, riseDelay, type CampFall, type DropPose, type PopPose } from "../../spawnfx";
 import { ARABIC } from "../../theme";
 import type { Battle3D } from "../../scene3d";
 import { SIM_DT, animClock, clampAlpha, pushSample, sampleTrack } from "../../anim/interp";
@@ -33,6 +33,7 @@ import {
   type SwingPose,
 } from "../../anim/archetypes";
 import { gaitCadence } from "../../anim/gait";
+import { REEL_TIME, newReelPose, newStrikePose, reelPose, reelPower, strikePose } from "../../anim/react";
 import {
   SQUINT_TIME,
   blinkShut,
@@ -46,7 +47,6 @@ import {
 import { startDeath, stepDeath } from "../../anim/deaths";
 import {
   FLASH_TIME,
-  HIT_JIGGLE_TIME,
   HOP_TIME,
   LOOK,
   SPAWN_POP_TIME,
@@ -62,6 +62,9 @@ import {
 import { addShake } from "../camera";
 import { landmarkLeap } from "../arena/landmarks";
 import { contactRing, damagePopup, emitSparks, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
+import { litDust, pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { CELL } from "../fx/atlas";
+import type { VfxPool } from "../fx/pool";
 import { fxTeamColor } from "../fx/spells";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
@@ -96,9 +99,16 @@ export interface TroopAnim {
   recoilX: number;
   recoilZ: number;
   recoilAt: number;
-  /** Direction of the jiggle now playing (world, unit or zero). */
+  /** Direction of the reel now playing (world, unit or zero), its time so far and how hard the hit was. */
   jigX: number;
   jigZ: number;
+  reelT: number;
+  reelP: number;
+  /** A melee fighter's blow (null for shooters): its swing's stroke and its weight. */
+  blow: Blow | null;
+  /** The attack timer last frame, and whether this blow's stroke is already in the air. */
+  cd: number;
+  swung: boolean;
   frozen: boolean;
   /** Translucent ice hull, built on the first freeze. */
   ice: THREE.Object3D[] | null;
@@ -120,10 +130,10 @@ function drops(view: EntityView): boolean {
   return view.spawnStyle === "drop" || view.spawnStyle === "pop";
 }
 
-/** Body tilt away from a blow, per weight class (radians). */
-const RECOIL_TILT = { light: 0.25, medium: 0.15, heavy: 0.08 } as const;
-/** Ground shove on a blow, tiles; eases back over the jiggle. */
-const RECOIL_KNOCK = 0.06;
+/** How much of the lunges and reels is left under reduced motion (they are small, but there are many). */
+const STILL_SHARE = 0.4;
+/** A body flashes at most once in this many seconds, however many blows land (safe for light-sensitive children: under 3 a second). */
+export const FLASH_GAP = 0.36;
 /** Seconds a blow's direction stays fresh (covers projectile flight). */
 const RECOIL_FRESH = 1.2;
 /** Emissive tints for status poses. */
@@ -197,6 +207,9 @@ interface SceneAnim {
   golemFalls: { x: number; y: number; at: number }[];
   /** Recent camp (Tombstone) falls: the units it releases hop out of its door. */
   campFalls: CampFall[];
+  /** How far bodies lunge and reel this frame (1, or STILL_SHARE under reduced motion), read once a frame. */
+  move: number;
+  moveAt: number;
 }
 
 const SCENES = new WeakMap<Battle3D, SceneAnim>();
@@ -206,7 +219,7 @@ const VIEW_OF = new WeakMap<Entity, EntityView>();
 function sceneAnim(b: Battle3D): SceneAnim {
   let s = SCENES.get(b);
   if (!s) {
-    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [] };
+    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [], move: 1, moveAt: NaN };
     SCENES.set(b, s);
   }
   return s;
@@ -219,6 +232,11 @@ const DROP: DropPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1 };
 const POP: PopPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1, f: 0 };
 const TINT = [0, 0, 0];
 const TOWER_POSE = newSwingPose();
+const STRIKE = newStrikePose();
+const REEL = newReelPose();
+const WIDE = new THREE.Vector3();
+/** A speed line over a troop falling in: its top and its foot. */
+const STREAK = new Float32Array(6);
 
 /**
  * Signed attack swing for callers that animate a rig straight from an
@@ -332,7 +350,8 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
   // Which unit of its deploy group is this? (Same card, side and deploy
   // moment; lower ids landed first.) Spaces the swarm's drop-in.
   let index = 0;
-  if (drops(view) && e.deployTimer > 0) {
+  const rises = view.spawnStyle === "rise" && swarmSized(e);
+  if ((drops(view) || rises) && e.deployTimer > 0) {
     for (const o of b.syncState.entities) {
       if (
         o.id < e.id &&
@@ -358,6 +377,8 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
   }
   // A camp's unit (the Bone Camp, the Golden Age camp) marches out of its door.
   if (!popFrom && fromCamp(e.sourceCardId) && drops(view)) popFrom = campDoor(b, e);
+  // A swarm that rises comes up one after another: a ripple, not a wall.
+  if (rises) view.spawnT = -riseDelay(index, e.deployTimer);
   const speed = e.speed > 0 ? e.speed : 1.1;
   const anim: TroopAnim = {
     cardId: e.cardId,
@@ -378,6 +399,11 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     recoilAt: -Infinity,
     jigX: 0,
     jigZ: 0,
+    reelT: REEL_TIME,
+    reelP: 0,
+    blow: e.attackRange > 1 ? null : blowOf(e.cardId),
+    cd: e.cooldown,
+    swung: false,
     frozen: false,
     ice: null,
     dropDelay: drops(view) && !popFrom ? dropDelay(index, e.deployTimer) : 0,
@@ -464,21 +490,33 @@ export function setFrozen(b: Battle3D, anim: TroopAnim, rig: TroopRig, e: Entity
 }
 
 /**
- * A troop dropped in from the sky touches the ground: one of a swarm lands
- * with a quick soft puff in its team's colour (a few at a time, swarmFx.ts);
- * anything else with a ring of floor dust and a contact ring, and a heavy
- * one shakes the camera a little.
+ * A troop dropped in from the sky touches the ground. One of a swarm lands
+ * with a quick soft puff and a small hoop in its team's colour (a few at a
+ * time, swarmFx.ts), so the pack lands as a ripple. Anything else throws
+ * the floor's dust out from under its feet inside a crisp team-coloured
+ * hoop, both as big as it is heavy; a card with a colour of its own (a
+ * spark, a spell) adds a second hoop in it. A heavy one kicks up clods,
+ * cracks the floor for a moment and shakes the camera a little.
  */
 export function dropLanded(b: Battle3D, view: Pick<EntityView, "spawnColor" | "spawnBurst">, e: Entity, heavy: boolean): void {
-  const color = view.spawnColor ?? 0xd9cdb8;
-  const burst = view.spawnBurst ?? 0.45;
+  const v = b.fx as VfxPool;
+  const team = fxTeamColor(e.side);
   if (swarmSized(e)) {
-    swarmPuff(b, e.x, e.y, e.side, false);
-  } else {
-    b.fx.emit("dust", e.x, e.y, { radius: burst, color });
-    contactRing(b, e.x, e.y, Math.min(0.85, burst + e.radius * 0.4), color);
+    if (swarmPuff(b, e.x, e.y, e.side, false)) v.emit("hit-hoop", e.x, e.y, { radius: 0.6, color: team });
+    return;
   }
-  if (heavy) shake(b, 0.14);
+  // 1 light, 2 solid, 3 heavy.
+  const w = heavy || e.radius >= 0.7 ? 3 : e.radius < 0.45 ? 1 : 2;
+  const r = 0.55 + 0.35 * w + e.radius * 0.5;
+  const dust = litDust(v);
+  v.emit("hit-dust", e.x, e.y, { radius: 0.65 + 0.35 * w, count: 3 + w, color: dust });
+  v.emit("hit-hoop", e.x, e.y, { radius: r, color: team });
+  if ((view.spawnBurst ?? 0) >= 0.7) v.emit("hit-hoop", e.x, e.y, { radius: r * 0.68, color: view.spawnColor });
+  if (w < 3) return;
+  const at = toWorld(e.x, e.y);
+  pieces(v, 6, CELL.CHIP, at.x, 0.2, at.z, 0, 0, 0.3, [dust], 1.3);
+  v.decal("crack", e.x, e.y, e.radius + 0.55, { life: 1.6, alpha: 0.6 });
+  shake(b, 0.2);
 }
 
 /** Camera kick that honours the reduced-motion preference. */
@@ -497,6 +535,11 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   const state = b.syncState;
   const sa = sceneAnim(b);
   sa.clock = animClock(sa.clock, state.time, alpha, b.hitStop.active);
+  const drawn = (b.fx as { now?: number }).now ?? sa.clock;
+  if (sa.moveAt !== drawn) {
+    sa.moveAt = drawn;
+    sa.move = reducedMotion() ? STILL_SHARE : 1;
+  }
   const w = toWorld(e.x, e.y);
   VIEW_OF.set(e, view);
   syncRim(currentQuality()); // the shared cool rim (cast and rigs) follows the live quality level
@@ -535,7 +578,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   let dropY = 0;
   let dsx = 1;
   let dsy = 1;
-  let dsz = 1;
   if (e.burrowTimer > 0) {
     // Tunnelling (the Digger): hidden underground; the entrance waits for
     // the surface (hpBarVisible keeps the root hidden, burrow.ts draws the mound).
@@ -550,7 +592,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       dropY = POP.y;
       dsx = POP.sx;
       dsy = POP.sy;
-      dsz = POP.sz;
       view.root.position.x = anim.popFrom.x + (POS.x - anim.popFrom.x) * POP.f;
       view.root.position.z = anim.popFrom.z + (POS.z - anim.popFrom.z) * POP.f;
       if (!anim.landed && POP.f >= 1 && before < total) {
@@ -572,13 +613,13 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     if (view.spawnT < total) {
       const before = view.spawnT;
       view.spawnT = Math.min(total, view.spawnT + dt);
-      dropPose(view.spawnT, anim.dropDelay, DROP);
+      dropPose(view.spawnT, anim.dropDelay, DROP, anim.arch.weight);
       view.root.visible = DROP.visible;
       dropY = DROP.y;
       dsx = DROP.sx;
       dsy = DROP.sy;
-      dsz = DROP.sz;
       const landAt = anim.dropDelay + DROP_FALL;
+      if (DROP.visible && view.spawnT < landAt) fallStreak(b, view, e, dropY);
       if (!anim.landed && before < landAt && view.spawnT >= landAt) {
         anim.landed = true;
         dropLanded(b, view, e, anim.arch.weight === "heavy");
@@ -588,9 +629,9 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
   } else if (view.spawnT < SPAWN_POP_TIME) {
     view.spawnT += dt;
-    const f = Math.min(1, view.spawnT / SPAWN_POP_TIME);
+    const f = Math.min(1, Math.max(0, view.spawnT) / SPAWN_POP_TIME);
     if (view.spawnStyle === "rise") {
-      view.root.visible = true; // a Digger was hidden through its tunnel
+      view.root.visible = view.spawnT > 0; // a Digger was hidden through its tunnel, a swarm's last ones wait their turn
       view.root.position.y = -1.0 * (1 - f) * (1 - f);
       view.root.scale.setScalar(baseScale);
     } else if (view.spawnStyle === "slam") {
@@ -620,20 +661,26 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     if (leap > view.root.position.y) view.root.position.y = leap;
   }
 
-  // A landed blow: flash, squint, and a recoil away from the attacker.
+  // A landed blow: flash, squint, and a reel away from the attacker.
   const lost = view.lastHp - e.hp;
   const structure = !view.isTroop;
-  if (lost > 0.5) {
-    view.flashT = structure ? TOWER_FLASH_TIME : FLASH_TIME;
-    // Troops recoil bodily; towers/buildings show damage other ways
-    // (and deployed buildings decay every tick, which is not a "hit").
-    if (e.kind === "troop") {
-      view.hitT = HIT_JIGGLE_TIME;
-      if (anim) {
-        anim.squintT = SQUINT_TIME;
+  // A card building wears down a little every tick: that is not a blow.
+  if (lost > (e.kind === "building" ? 5 : 0.5)) {
+    if (state.time - (view.flashAt ?? -1) >= FLASH_GAP || state.time < (view.flashAt ?? -1)) {
+      view.flashT = structure ? TOWER_FLASH_TIME : FLASH_TIME;
+      view.flashAt = state.time;
+    }
+    // Troops reel bodily; towers/buildings show damage other ways.
+    if (e.kind === "troop" && anim) {
+      anim.squintT = SQUINT_TIME;
+      // A light tap never cuts a harder reel short: a swarm's nips do not make a giant tremble.
+      const power = reelPower(lost, e.maxHp);
+      if (anim.reelT >= REEL_TIME * 0.6 || power > anim.reelP + 0.1) {
         const fresh = state.time - anim.recoilAt <= RECOIL_FRESH;
         anim.jigX = fresh ? anim.recoilX : 0;
         anim.jigZ = fresh ? anim.recoilZ : 0;
+        anim.reelT = 0;
+        anim.reelP = power;
       }
     }
     // Masonry chips fly off towers with every real hit.
@@ -642,11 +689,11 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
   }
   view.lastHp = e.hp;
-  view.hitT = Math.max(0, (view.hitT ?? 0) - dt);
-  const hitK = view.hitT > 0 ? view.hitT / HIT_JIGGLE_TIME : 0;
-  // Squash springs out and back; the tilt and shove snap away and ease home.
-  const jig = hitK > 0 ? Math.sin(hitK * Math.PI) : 0;
-  const recoil = hitK * hitK * (3 - 2 * hitK);
+  if (anim) {
+    reelPose(anim.reelT, anim.reelP * sa.move, anim.arch.weight, REEL);
+    if (sa.move < 1) REEL.up = 0;
+    anim.reelT += dt;
+  }
 
   // Deploy freeze countdown: a ring in the unit's team colour (viewer-relative,
   // colour-blind aware, like the deploy telegraph ring) shrinking around its
@@ -710,7 +757,12 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     // building: a soft warm throb (see hitFlashTint).
     view.flashT = Math.max(0, view.flashT - dt);
     if (structure) hitFlashTint(true, view.flashT, false, TINT);
-    else troopFlashTint(view.flashT, TINT);
+    else {
+      // A tap barely lights the body up; a heavy blow flashes it in full (never past HIT_FLASH_PEAK).
+      troopFlashTint(view.flashT, TINT);
+      const k = anim ? 0.35 + 0.65 * anim.reelP : 1;
+      for (let i = 0; i < 3; i++) TINT[i] *= k;
+    }
     for (const f of view.flashMats) f.mat.emissive.setRGB(TINT[0], TINT[1], TINT[2]);
     view.glowing = true;
   } else if (frozen) {
@@ -820,29 +872,10 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       rig.group.rotation.z += Math.sin(sa.clock * Math.PI * 3) * 0.1;
     }
 
-    // Layer the entrance and the hit reaction on top of the pose.
-    const sx = dsx * (1 + 0.1 * jig);
-    const sy = dsy * (1 - 0.14 * jig);
-    const sz = dsz * (1 + 0.1 * jig);
-    if (sx !== 1 || sy !== 1 || sz !== 1) {
-      rig.group.scale.x *= sx;
-      rig.group.scale.y *= sy;
-      rig.group.scale.z *= sz;
-    }
-    rig.group.position.y += dropY;
-    if (recoil > 0 && (anim.jigX !== 0 || anim.jigZ !== 0)) {
-      // Tip away from the attacker: the blow's direction in the body's frame.
-      const yaw = view.root.rotation.y;
-      const c = Math.cos(yaw);
-      const s = Math.sin(yaw);
-      const lx = anim.jigX * c - anim.jigZ * s;
-      const lz = anim.jigX * s + anim.jigZ * c;
-      const tilt = RECOIL_TILT[anim.arch.weight] * recoil;
-      rig.group.rotation.x += tilt * lz;
-      rig.group.rotation.z -= tilt * lx;
-      view.root.position.x += anim.jigX * RECOIL_KNOCK * recoil;
-      view.root.position.z += anim.jigZ * RECOIL_KNOCK * recoil;
-    }
+    // Layer the entrance, the strike's lunge and the hit's reel on top of the pose.
+    strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.6 * sa.move, STRIKE);
+    drawSwing(b, view, e, anim, target, inRange && !stunned, alpha, rig.hover ?? 0);
+    layBody(rig.group, view.root.rotation.y, anim, dsx, dsy, dropY);
 
     // Flyer blob shadow tracks the bob; walkers kick up dust.
     if (view.blobShadow && rig.hover) {
@@ -892,22 +925,15 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       },
       dt,
     );
-    // The entrance drop and the hit squash ride the model, like the rigs'.
-    const s0 = kit.scale;
-    kit.group.scale.set(s0 * dsx * (1 + 0.1 * jig), s0 * dsy * (1 - 0.14 * jig), s0 * dsz * (1 + 0.1 * jig));
-    kit.group.position.y = dropY;
-    kit.group.rotation.set(0, 0, 0);
-    if (recoil > 0 && anim && (anim.jigX !== 0 || anim.jigZ !== 0)) {
-      const yaw = view.root.rotation.y;
-      const c = Math.cos(yaw);
-      const sn = Math.sin(yaw);
-      const lx = anim.jigX * c - anim.jigZ * sn;
-      const lz = anim.jigX * sn + anim.jigZ * c;
-      const tilt = RECOIL_TILT[anim.arch.weight] * recoil;
-      kit.group.rotation.x = tilt * lz;
-      kit.group.rotation.z = -tilt * lx;
-      view.root.position.x += anim.jigX * RECOIL_KNOCK * recoil;
-      view.root.position.z += anim.jigZ * RECOIL_KNOCK * recoil;
+    // The entrance, the strike's lunge and the hit's reel ride the model, like the rigs'.
+    if (anim) {
+      swingCurve(Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace), e.hitSpeed, inRange && acting, anim.arch.attackStyle, anim.pose);
+      strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : sa.move, STRIKE);
+      drawSwing(b, view, e, anim, target, inRange && acting, alpha, 0);
+      kit.group.position.set(0, 0, 0);
+      kit.group.rotation.set(0, 0, 0);
+      kit.group.scale.setScalar(kit.scale);
+      layBody(kit.group, view.root.rotation.y, anim, dsx, dsy, dropY);
     }
     // Dazed (stunned, not frozen): a slow wobble while the pose holds.
     if (stunned && !frozen) kit.group.rotation.z += Math.sin(sa.clock * Math.PI * 3) * 0.08;
@@ -973,6 +999,57 @@ function sunBlob(view: EntityView): void {
   // flat by rotation.x = -PI/2, which sends its y axis to -z) aims its x axis.
   blob.rotation.z = o.stretch > 1 ? Math.atan2(-lz, lx) : 0;
   blob.scale.set(spec.size * o.stretch, spec.size, 1);
+}
+
+/**
+ * Layer this frame's entrance (its squash and height), lunge (STRIKE) and
+ * reel (REEL) on a posed body. Only the body moves: the disc, the shadow
+ * and the bar stay on the spot the battle says.
+ */
+function layBody(g: THREE.Object3D, yaw: number, anim: TroopAnim, dsx: number, dsy: number, dropY: number): void {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  // The blow's direction in the body's own frame.
+  const lx = anim.jigX * c - anim.jigZ * s;
+  const lz = anim.jigX * s + anim.jigZ * c;
+  const wide = dsx * REEL.sxz * STRIKE.sxz;
+  g.scale.multiply(WIDE.set(wide, dsy * REEL.sy * STRIKE.sy, wide));
+  g.position.x = REEL.push * lx;
+  g.position.y += dropY + REEL.up + STRIKE.up;
+  g.position.z += STRIKE.fwd + REEL.push * lz;
+  g.rotation.x += STRIKE.nod + REEL.lean * lz;
+  g.rotation.z -= REEL.lean * lx;
+}
+
+/**
+ * Start a melee fighter's stroke (hits.ts swing) so its head crosses the
+ * target as the blow lands: a moment before the attack timer runs out, or,
+ * for a first blow that came with no windup, as it lands.
+ */
+function drawSwing(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, target: Entity | undefined, engaged: boolean, alpha: number, hover: number): void {
+  const landed = e.cooldown > anim.cd + 1e-6;
+  anim.cd = e.cooldown;
+  const blow = anim.blow;
+  if (!blow) return;
+  const early = engaged && e.cooldown > 0 && e.cooldown - clampAlpha(alpha) * SIM_DT <= swingLead(blow);
+  if (landed ? !anim.swung : early && !anim.swung) {
+    const p = view.root.position;
+    const to = target ? toWorld(target.x, target.y) : p;
+    const yaw = target ? Math.atan2(to.x - p.x, to.z - p.z) : view.root.rotation.y;
+    swing(b, blow, e.side, p.x, p.z, Math.sin(yaw), Math.cos(yaw), hover && hover - 1.6, landed);
+  }
+  anim.swung = !landed && engaged && (early || anim.swung);
+}
+
+/** Three speed lines behind a troop falling in, cream running to its team's colour, so the eye follows it down. */
+function fallStreak(b: Battle3D, view: EntityView, e: Entity, y: number): void {
+  const { x, z } = view.root.position;
+  const top = y + (view.kit?.height ?? (view.rig?.height ?? 1.6) * 1.3) * 0.85;
+  for (let k = -1; k < 2; k++) {
+    const at = x + k * (0.3 + e.radius);
+    STREAK.set([at, top + 1.5 + e.radius, z, at, top + (k ? 0 : 0.3), z]);
+    ribbonsOf(b)?.strip(STREAK, 2, 0.13 + e.radius * 0.12, 0xfbf0d2, fxTeamColor(e.side), 0.85, -1);
+  }
 }
 
 const DEFENDER_BLINKS = new WeakMap<TroopRig, BlinkClock>();
@@ -1109,8 +1186,8 @@ export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
   }
 
   if (ev.ranged) return;
-  const s = impactStyle(ev.cardId);
-  if (s.trauma > 0) shake(b, s.trauma);
+  const trauma = blowTrauma(ev.cardId);
+  if (trauma > 0) shake(b, trauma);
   if (
     ev.cardId === "pekka" ||
     ev.cardId === "mega-knight" ||
@@ -1124,7 +1201,7 @@ export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
   if (ev.cardId && arch.attackStyle === "spin") {
     const card = getCard(ev.cardId);
     const radius = card.kind === "spell" ? 1 : Math.max(0.8, card.unit.splashRadius);
-    b.fx.emit("ring", ev.x, ev.y, { radius });
+    b.fx.emit("hit-hoop", ev.x, ev.y, { radius, color: 0xf0dcae });
   }
 }
 

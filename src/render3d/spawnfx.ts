@@ -139,11 +139,15 @@ export function campDoorFor(
 }
 
 /** Drop-in: height (tiles) a unit falls from. */
-export const DROP_HEIGHT = 2.2;
+export const DROP_HEIGHT = 2.6;
 /** Seconds of the ease-in fall. */
 export const DROP_FALL = 0.22;
 /** Seconds of the elastic settle after the landing squash. */
-export const DROP_SETTLE = 0.18;
+export const DROP_SETTLE = 0.3;
+/** How flat a troop lands, by weight (share of its height lost): a feather, a soldier, a giant. */
+export const LAND_SQUASH = { light: 0.26, medium: 0.34, heavy: 0.42 } as const;
+/** Seconds between one riser of a swarm climbing out and the next. */
+export const RISE_STAGGER = 0.022;
 /** Swarm units land one after another, this far apart... */
 export const DROP_STAGGER = 0.045;
 /** ...but the last one never waits longer than this. */
@@ -157,6 +161,11 @@ export const DROP_STAGGER_CAP = 0.6;
 export function dropDelay(index: number, deployTimer: number): number {
   const stagger = Math.min(Math.max(0, index) * DROP_STAGGER, DROP_STAGGER_CAP);
   return Math.max(0, Math.min(stagger, deployTimer - DROP_FALL));
+}
+
+/** Seconds riser `index` of a swarm waits underground, so the pack comes up as a ripple. */
+export function riseDelay(index: number, deployTimer: number): number {
+  return Math.max(0, Math.min(index * RISE_STAGGER, DROP_STAGGER_CAP, deployTimer - 0.4));
 }
 
 /** Total seconds a drop-in entrance lasts. */
@@ -175,12 +184,21 @@ export interface DropPose {
   sz: number;
 }
 
+/** A landed body's scale `s` (0..1) through its settle: `squash` of its height gone, then a damped spring. */
+function settle(s: number, squash: number, out: DropPose): void {
+  if (s >= 1) return;
+  const d = (1 - s) * (1 - s) * Math.cos(s * Math.PI * 3);
+  out.sx = out.sz = 1 + squash * 0.8 * d;
+  out.sy = 1 - squash * d;
+}
+
 /**
  * Pose `t` seconds after the unit appeared: hidden through its stagger,
- * a stretched ease-in fall, then a squash (1.25, 0.7, 1.25) on landing that
- * springs back through a damped wobble. Writes into `out`.
+ * an ease-in fall that stretches it more the faster it goes, then a squash
+ * on landing (deeper for a heavy one, LAND_SQUASH) that springs back
+ * through a damped wobble. Writes into `out`.
  */
-export function dropPose(t: number, delay: number, out: DropPose): DropPose {
+export function dropPose(t: number, delay: number, out: DropPose, weight: keyof typeof LAND_SQUASH = "medium"): DropPose {
   out.visible = t >= delay;
   out.y = 0;
   out.sx = out.sy = out.sz = 1;
@@ -191,17 +209,11 @@ export function dropPose(t: number, delay: number, out: DropPose): DropPose {
   const f = (t - delay) / DROP_FALL;
   if (f < 1) {
     out.y = DROP_HEIGHT * (1 - f * f);
-    out.sx = out.sz = 0.85;
-    out.sy = 1.2;
+    out.sx = out.sz = 0.94 - 0.12 * f;
+    out.sy = 1.08 + 0.2 * f;
     return out;
   }
-  const s = (t - delay - DROP_FALL) / DROP_SETTLE;
-  if (s < 1) {
-    // Damped spring from the landing squash back to rest.
-    const d = (1 - s) * (1 - s) * Math.cos(s * Math.PI * 2.5);
-    out.sx = out.sz = 1 + 0.25 * d;
-    out.sy = 1 - 0.3 * d;
-  }
+  settle((t - delay - DROP_FALL) / DROP_SETTLE, LAND_SQUASH[weight], out);
   return out;
 }
 
@@ -246,11 +258,6 @@ export function popPose(t: number, out: PopPose): PopPose {
   }
   out.f = 1;
   out.y = 0;
-  const s = (t - POP_DELAY - POP_TIME) / DROP_SETTLE;
-  if (s < 1) {
-    const d = (1 - s) * (1 - s) * Math.cos(s * Math.PI * 2.5);
-    out.sx = out.sz = 1 + 0.25 * d;
-    out.sy = 1 - 0.3 * d;
-  }
+  settle((t - POP_DELAY - POP_TIME) / DROP_SETTLE, LAND_SQUASH.medium, out);
   return out;
 }

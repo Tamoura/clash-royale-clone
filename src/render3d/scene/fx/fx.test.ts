@@ -116,7 +116,7 @@ describe("presets", () => {
   });
 
   it("keeps the names other packages emit", () => {
-    for (const n of ["dust", "smoke", "smoke-column", "chips", "ring", "deployPuff", "hitSpark", "crit", "muzzle", "boneShards", "embers", "snow", "heal-plus", "rage-ember", "confetti", "debris"]) {
+    for (const n of ["dust", "smoke", "smoke-column", "chips", "ring", "deployPuff", "crit", "muzzle", "boneShards", "embers", "snow", "heal-plus", "rage-ember", "confetti", "debris"]) {
       expect(PRESETS[n], n).toBeDefined();
     }
     expect(DECAL_CELL.crater).toBeDefined();
@@ -211,7 +211,7 @@ describe("VfxPool", () => {
     v.emitWorld("embers", 0, 0, 0); // 12 at full quality
     v.update(0);
     expect(v.add.count).toBe(6);
-    for (let i = 0; i < 2000; i++) v.emitWorld("hitSpark", 0, 0, 0);
+    for (let i = 0; i < 2000; i++) v.emitWorld("crit", 0, 0, 0);
     v.update(0);
     expect(v.add.count).toBeLessThanOrEqual(ADD_CAP / 2);
     q.scale = 1; // quality restored live
@@ -483,20 +483,55 @@ describe("bloom contract and toon FX", () => {
       rand: Math.random,
       scale: () => 1,
     };
-    for (const name of ["dust", "dust-kick", "hitSpark"]) emitPreset(sp, name, 0, 0, 0, { radius: 1.3 });
+    for (const name of ["dust", "dust-kick", "hit-dust"]) emitPreset(sp, name, 0, 0, 0, { radius: 1.3 });
     expect(Math.max(...sizes)).toBeLessThanOrEqual(IMPACT_PUFF_MAX);
   });
 
-  it("a hit throws 4-6 inked spark beads", async () => {
+  // Round 12: a blow is a pop shaped like the weapon and a piece or two that
+  // bounce, not a handful of beads.
+  it("a melee blow draws its own shape and 1 to 4 bouncing pieces; heavier blows are bigger", async () => {
     const { CELL } = await import("./atlas");
-    const { hitSparks } = await import("./effects");
-    for (const p of [1, 4, 10, 18]) {
-      const n = hitSparks(p);
-      expect(n).toBeGreaterThanOrEqual(4);
-      expect(n).toBeLessThanOrEqual(6);
-      const stars: number[] = [];
-      emitPreset({ spawn: (_k, s) => s.cell === CELL.SPARK && stars.push(1), rand: Math.random, scale: () => 1 }, "hitSpark", 0, 0, 0, { count: n });
-      expect(stars.length).toBe(n);
+    const { contact } = await import("./hits");
+    const { MODE_BOUNCE } = await import("../../particles");
+    const shape = { cut: CELL.SLASH, crush: CELL.POW, pierce: CELL.SLASH, claw: CELL.CLAW, bite: CELL.CHOMP } as const;
+    const widest: number[] = [];
+    for (const w of [1, 2, 3, 4] as const) {
+      for (const kind of ["cut", "crush", "pierce", "claw", "bite"] as const) {
+        const v = new VfxPool(host());
+        const got: ParticleSpec[] = [];
+        v.spawn = (_k, p) => void got.push({ ...p });
+        const b = { fx: v, byId: new Map() } as unknown as Parameters<typeof contact>[0];
+        contact(b, v, { kind, weight: w }, null, 9, 12, 9, 13.4);
+        expect(got.some((p) => p.cell === shape[kind]), `${kind} ${w}`).toBe(true);
+        const loose = got.filter((p) => p.mode === MODE_BOUNCE);
+        expect(loose.length, `${kind} ${w}`).toBe(kind === "bite" ? 0 : w);
+        // The pop itself is over in under a quarter second and hides no body for longer.
+        for (const p of got) if (p.cell === CELL.POW || p.cell === CELL.SLASH) expect(p.life).toBeLessThan(0.25);
+        if (kind === "crush") widest.push(Math.max(...got.filter((p) => p.cell === CELL.POW).map((p) => p.size1)));
+      }
+    }
+    for (let i = 1; i < widest.length; i++) expect(widest[i]).toBeGreaterThan(widest[i - 1]);
+  });
+
+  it("only the small core of a pop is hot, and nothing sprays rays out of a point", async () => {
+    const { CELL } = await import("./atlas");
+    const { contact, shotImpact } = await import("./hits");
+    const { projectileStyle } = await import("../../projectiles");
+    const v = new VfxPool(host());
+    const got: Array<{ kind: PoolKind; p: ParticleSpec }> = [];
+    v.spawn = (kind, p) => void got.push({ kind, p: { ...p } });
+    const b = { fx: v, byId: new Map() } as unknown as Parameters<typeof contact>[0];
+    contact(b, v, { kind: "cut", weight: 4 }, null, 9, 12, 9, 13.4);
+    for (const id of ["musketeer", "wizard", "archers", "electro-wizard", "ice-wizard", "witch", "executioner", "minions", "royal-giant", "kite-flyer", "lamp-keeper"] as CardId[]) {
+      const n = got.length;
+      shotImpact(b, v, projectileStyle(id, "troop"), 0, 1, 0, 0, -1, 1.2);
+      expect(got.length, id).toBeGreaterThan(n + 1);
+    }
+    for (const { kind, p } of got) {
+      const lum = 0.2126 * p.r0 + 0.7152 * p.g0 + 0.0722 * p.b0;
+      if (kind === "alpha") expect(lum).toBeLessThanOrEqual(1.0001);
+      else expect(p.cell === CELL.SOFT ? p.size0 : p.size1 * 0.14).toBeLessThanOrEqual(1.05); // a core, or a cut's thin middle
+      expect(p.cell).not.toBe(CELL.STREAK);
     }
   });
 
@@ -507,7 +542,7 @@ describe("bloom contract and toon FX", () => {
   it("an electric burst (zap, a broken war machine) throws round spark beads, never a spray of streaks", async () => {
     const { CELL } = await import("./atlas");
     const { PRESETS } = await import("./presets");
-    for (const name of ["zap-sparks", "spark-burst", "hitSpark", "crit"]) {
+    for (const name of ["zap-sparks", "spark-burst", "crit"]) {
       const cells: number[] = [];
       emitPreset({ spawn: (_k, s) => void cells.push(s.cell), rand: Math.random, scale: () => 1 }, name, 0, 0, 0);
       expect(cells.length, name).toBeGreaterThan(0);
@@ -770,47 +805,6 @@ describe("modelled projectiles", () => {
       petals.geometry.computeBoundingBox();
       const pb = petals.geometry.boundingBox!;
       expect(coreR.radius * 2, id).toBeLessThan(0.5 * Math.max(pb.max.x - pb.min.x, pb.max.y - pb.min.y));
-    }
-  });
-
-  it("a shot's smoke ribbon is shed at most half a puff apart at 60 or 30 fps and on lower qualities", async () => {
-    const { shedProjectileTrail } = await import("./effects");
-    const { projectileStyle } = await import("../../projectiles");
-    const { RIBBON_PUFF0, RIBBON_SPACING } = await import("./presets");
-    expect(min(PRESETS["ribbon-puff"][0].size0)).toBeCloseTo(RIBBON_PUFF0);
-    // Short-lived: the ribbon never hangs in the air after the shot lands.
-    expect(Math.max(...([PRESETS["ribbon-puff"][0].life].flat() as number[]))).toBeLessThanOrEqual(0.35);
-    // It tapers toward its tail: puffs shrink as they age, but never below the
-    // half-size spacing, so the thinned tail is still one ribbon.
-    const rp = PRESETS["ribbon-puff"][0];
-    expect(Math.max(...([rp.size1].flat() as number[]))).toBeLessThan(min(rp.size0));
-    expect(Math.min(...([rp.size1].flat() as number[]))).toBeGreaterThan(Math.max(...([rp.size0].flat() as number[])) * RIBBON_SPACING);
-    for (const id of ["wizard", "baby-dragon", "firecracker", "cannon", "ice-wizard"] as CardId[]) {
-      const style = projectileStyle(id, "troop");
-      for (const scale of [1, 0.5]) {
-        for (const step of [0.15, 0.3, 0.45]) {
-          q.scale = scale;
-          const v = new VfxPool(host());
-          const puffs: Array<{ x: number; y: number; z: number; r: number }> = [];
-          const emit = v.emitWorld.bind(v);
-          v.emitWorld = (preset, x, y, z, opts) => {
-            if (preset === "ribbon-puff") puffs.push({ x, y, z, r: opts?.radius ?? 1 });
-            emit(preset, x, y, z, opts);
-          };
-          const b = { fx: v } as unknown as Parameters<typeof shedProjectileTrail>[0];
-          const prev = new THREE.Vector3(0, 1, 0);
-          for (let f = 1; f <= 4; f++) {
-            shedProjectileTrail(b, style, f * step, 1, 0, prev);
-            prev.set(f * step, 1, 0);
-          }
-          if (style.trail !== "embers" && style.trail !== "smoke" && style.trail !== "frost") continue;
-          expect(puffs.length, `${id} ${step}`).toBeGreaterThan(3);
-          for (let i = 1; i < puffs.length; i++) {
-            const gap = Math.hypot(puffs[i].x - puffs[i - 1].x, puffs[i].y - puffs[i - 1].y, puffs[i].z - puffs[i - 1].z);
-            expect(gap, `${id} step ${step} scale ${scale}`).toBeLessThanOrEqual(RIBBON_SPACING * RIBBON_PUFF0 * puffs[i].r + 1e-6);
-          }
-        }
-      }
     }
   });
 

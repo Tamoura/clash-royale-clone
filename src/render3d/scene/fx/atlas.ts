@@ -20,6 +20,7 @@
  */
 import * as THREE from "three";
 import { makeRng } from "../../particles";
+import { HIT_CELL, paintHitCells } from "./atlasHits";
 
 export const ATLAS_SIZE = 512;
 export const ATLAS_GRID = 8;
@@ -60,6 +61,8 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
+  // --- blows, shots and landings: 24 to 31 (atlasHits.ts) ---
+  ...HIT_CELL,
   // --- the spells' cells (round 12): 32 to 47 ---
   /** A solid bar with round ends and nothing round it (a bolt's crisp strokes, tinted). */
   WIRE: 32,
@@ -698,7 +701,7 @@ function paintDrop(ctx: Ctx, cx: number, cy: number, s: number): void {
 }
 
 /** Paint every particle cell into a 512x512 context (cleared first). */
-export function paintParticleAtlas(ctx: Ctx): void {
+export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
   const at = (i: number): [number, number, number, number] => {
     const x0 = (i % ATLAS_GRID) * CELL_PX;
@@ -738,6 +741,7 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
+  paintHitCells(ctx, s, cell, golden);
   // The spells' cells (32 to 47).
   cell(CELL.WIRE, (cx, cy) => paintWire(ctx, cx, cy, s));
   cell(CELL.DART, (cx, cy) => paintDart(ctx, cx, cy, s));
@@ -903,8 +907,8 @@ function canvasTexture(w: number, h: number, paint: (ctx: Ctx) => void): THREE.C
 }
 
 /** The particle atlas texture (created once, at FX init). */
-export function makeParticleAtlas(): THREE.CanvasTexture {
-  return canvasTexture(ATLAS_SIZE, ATLAS_SIZE, paintParticleAtlas);
+export function makeParticleAtlas(golden = false): THREE.CanvasTexture {
+  return canvasTexture(ATLAS_SIZE, ATLAS_SIZE, (ctx) => paintParticleAtlas(ctx, golden));
 }
 
 /** The decal atlas texture (created once, at FX init). */
