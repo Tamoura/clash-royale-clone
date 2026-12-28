@@ -80,7 +80,7 @@ const VERT = /* glsl */ `
  * slide and glints that open and close (about one in five seconds); foam on
  * every shore and a thin line washing out from it; the clouds; last the far
  * bank's earth wall over the waterline, for the river sits below the grass.
- * Lava: crust plates, a hot current, HDR cracks. Ice: depth, cracks,
+ * Lava: glowing plates that darken to crust along the shores, HDR cracks between them. Ice: depth, cracks,
  * bubbles, a sheen, snow at the shores. Neon: scanlines and light pulses.
  */
 const RIVER_FRAG = /* glsl */ `
@@ -155,11 +155,11 @@ const RIVER_FRAG = /* glsl */ `
       float crustN = rFbm(q * 1.1 + t * 0.04);
       float shore = min(1.0 - across, min(pier * 0.8, max(isle, 0.0)));
       float flow = smoothstep(0.12, 0.62, shore + (crustN - 0.5) * 0.35);
-      float cool = smoothstep(0.03, 0.2 - 0.1 * flow, v.y);
+      float cool = smoothstep(0.03 + 0.05 * flow, 0.2, v.y);
       float pulse = 0.75 + 0.25 * sin(t * 1.1 + crustN * 9.0);
       vec3 hot = uShallow * (1.5 + 1.0 * pulse) + vec3(0.25, 0.16, 0.0) * flow;
-      vec3 crust = mix(uDeep * 0.35, uShallow * vec3(0.62, 0.42, 0.3), flow * (0.35 + 0.65 * crustN));
-      crust *= 1.0 + 0.5 * smoothstep(0.5, 0.05, v.x);
+      vec3 crust = mix(uShallow * vec3(0.3, 0.14, 0.1), uShallow * vec3(0.98, 1.5, 1.1) + vec3(0.0, 0.02, 0.0), flow * (0.45 + 0.55 * crustN));
+      crust *= 0.82 + 0.4 * smoothstep(0.5, 0.05, v.x);
       col = mix(hot, crust, cool);
       col += uShallow * smoothstep(0.1, 0.0, abs(shore - 0.07)) * 0.55;
     } else if (uMode < 2.5) {

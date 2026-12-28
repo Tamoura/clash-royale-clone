@@ -733,9 +733,14 @@ export function tornado(v: VfxPool, x: number, y: number, r: number, side: Side)
   v.emitWorld("tornado-dust", w.x, 0, w.z, { radius: r * 0.3, color: dust });
 }
 
-/** The funnel's colour: the arena's own dust, lifted and cooled a little so it stands out from the floor it came from. */
+/**
+ * The funnel's colour: the arena's own dust, lifted and cooled a little so it
+ * stands out from the floor it came from. Off a cold pale floor (snow, ice,
+ * marble) it is a clear mid blue instead, or it would melt into it.
+ */
 export function windColor(floor: number): number {
-  return new THREE.Color(floor).lerp(new THREE.Color(0xdfe8f4), 0.42).getHex();
+  const c = new THREE.Color(floor);
+  return c.b > c.r ? c.lerp(new THREE.Color(0x5b9be0), 0.62).getHex() : c.lerp(new THREE.Color(0xdfe8f4), 0.42).getHex();
 }
 
 /** Bone Barrel (the Golden Age: soldiers', so no bones): staves and hoops fly, dust rolls out and the ground cracks. */

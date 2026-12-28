@@ -58,7 +58,7 @@ const SUN_CALL = /directLight\.color \*= (\( directLight\.visible && receiveShad
 
 /** The light a glowing band (molten glass, the marble run's rails) lays on the ground beside it. */
 export function bandGlow(look: ArenaLook): THREE.Color | null {
-  if (look.band.kind === "lava") return new THREE.Color(look.band.fill).multiplyScalar(look.islamic ? 0.14 : 0.36); // the copper court is warm already
+  if (look.band.kind === "lava") return new THREE.Color(look.band.fill).multiplyScalar(look.islamic ? 0.17 : 0.5); // the copper court is warm already
   if (look.band.kind === "neon") return new THREE.Color(look.band.glint).multiplyScalar(0.12);
   return null;
 }

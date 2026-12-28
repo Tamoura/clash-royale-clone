@@ -2,8 +2,8 @@
  * How a crown tower comes down, in about a second and a half: the walls
  * buckle for a beat, sink into their own dust, and the four roofs and a few
  * blocks tumble off, bounce twice and come to rest exactly where the ruin
- * keeps them (towerCraft.ts craftRuin); then the team's banner stands up on
- * the heap.
+ * keeps them (towerCraft.ts craftRuin), with a torn scrap of the team's banner
+ * on a snapped pole.
  *
  * Pure and render-only: the ruin's little variety is seeded from the
  * tower's place with its own small RNG (never the sim's), and every pose is
@@ -22,10 +22,10 @@ export const FALL_SINK = 0.4;
 /** Every piece lies still by now (a side tower; a king's higher roofs take a little longer). */
 export const FALL_TIME = 1.5;
 export const FALL_TIME_KING = 1.75;
-/** When the team's banner stands up on the heap. */
-export const FLAG_RISE = 1.05;
-export const FLAG_RISE_KING = 1.3;
-/** How long the banner takes to stand up. */
+/** When what is left of the team's banner shows on its broken corner, inside the dust. */
+export const FLAG_RISE = 0.5;
+export const FLAG_RISE_KING = 0.55;
+/** How long it takes to spring up there. */
 export const FLAG_RISE_TIME = 0.4;
 
 /** One piece's flight: from its place on the tower to its rest in the heap (tower-local units). */

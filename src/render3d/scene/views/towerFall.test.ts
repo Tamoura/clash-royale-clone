@@ -193,6 +193,25 @@ describe("a crown tower falls", () => {
     expect(st.presets).not.toContain("smoke-column");
   });
 
+  it("nobody takes a ruin for a tower: once the crown is out it goes dull and dusty, and a standing tower never does", async () => {
+    const { RUIN_DUST, RUIN_STONE, RUIN_TEAM } = await import("./towerCraft");
+    const { v, stump, heap, play } = fall();
+    const dull = (): number[] => [stump, heap].map((m) => keepUniformsOf(m)!.uRuin.value.w);
+    expect(towerKeepUniforms(v)!.uRuin.value.w).toBe(0);
+    play(0.7);
+    expect(dull()).toEqual([0, 0]); // the tumble keeps its colours
+    play(FALL_TIME);
+    expect(dull()).toEqual([1, 1]);
+    // Roof red under a third as strong as a living tower's, and the stone a good third darker (as the shader mixes them).
+    const team = new THREE.Color(0xe53935);
+    const grey = 0.3 * team.r + 0.59 * team.g + 0.11 * team.b;
+    const dust = keepUniformsOf(heap)!.uRuin.value;
+    const mix = (c: number, d: number): number => ((grey + (c - grey) * RUIN_TEAM) * (1 - RUIN_DUST) + d * RUIN_DUST) * 0.78;
+    const red = mix(team.r, dust.x) - Math.max(mix(team.g, dust.y), mix(team.b, dust.z));
+    expect(red).toBeLessThan((team.r - Math.max(team.g, team.b)) / 3);
+    expect(RUIN_STONE).toBeLessThanOrEqual(0.67);
+  });
+
   it("a ruin with no fall to play (a battle opened with the tower already down) lies finished", async () => {
     const { dropRubble } = await import("./towers");
     const st = stage();

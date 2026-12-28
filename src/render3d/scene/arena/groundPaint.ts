@@ -110,6 +110,13 @@ function hash2(ix: number, iy: number, seed: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** A quick sine from a table (veins, grain, ripples: a pixel's worth of error does not show). */
+const SINES = Float32Array.from({ length: 2049 }, (_, i) => Math.sin((i / 2048) * Math.PI * 2));
+function wave(x: number): number {
+  const t = x * (2048 / (Math.PI * 2));
+  return SINES[Math.floor(t) & 2047];
+}
+
 /** Smooth value noise in 0..1. */
 function vnoise(x: number, y: number, seed: number): number {
   const ix = Math.floor(x);
@@ -126,20 +133,33 @@ function vnoise(x: number, y: number, seed: number): number {
 }
 
 /**
- * Value noise pre-sampled every `step` pixels and read back bilinearly:
- * the per-pixel loops then cost a few multiplies instead of four hashes.
+ * A smooth function of the pixel, sampled every `step` pixels and read back
+ * bilinearly: the per-pixel loops then cost a few multiplies however much the
+ * function itself does.
  */
-class NoiseField {
+class Field {
   private readonly gw: number;
   private readonly v: Float32Array;
-  constructor(w: number, h: number, private readonly step: number, P: number, scale: number, seed: number) {
+  constructor(w: number, h: number, private readonly step: number, f: (x: number, y: number) => number) {
     this.gw = Math.ceil(w / step) + 2;
     const gh = Math.ceil(h / step) + 2;
     this.v = new Float32Array(this.gw * gh);
-    for (let gy = 0; gy < gh; gy++) {
-      for (let gx = 0; gx < this.gw; gx++) {
-        this.v[gy * this.gw + gx] = vnoise((gx * step) / P / scale, (gy * step) / P / scale, seed);
-      }
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < this.gw; gx++) this.v[gy * this.gw + gx] = f(gx * step, gy * step);
+  }
+
+  /** The whole of row `y` into `out`. */
+  row(y: number, out: Float32Array): void {
+    const { v, gw, step } = this;
+    const iy = Math.floor(y / step);
+    const ty = y / step - iy;
+    let i = iy * gw;
+    let b = v[i] + (v[i + gw] - v[i]) * ty;
+    for (let x = 0; x < out.length; ) {
+      i++;
+      const a = b;
+      b = v[i] + (v[i + gw] - v[i]) * ty;
+      const d = (b - a) / step;
+      for (let k = 0; k < step && x < out.length; k++) out[x++] = a + d * k;
     }
   }
 
@@ -155,6 +175,25 @@ class NoiseField {
     const a = v[i] + (v[i + 1] - v[i]) * tx;
     const b = v[i + this.gw] + (v[i + this.gw + 1] - v[i + this.gw]) * tx;
     return a + (b - a) * ty;
+  }
+}
+
+/** Reads a field a whole row at a time: `at[x]` after `go(y)` is the field at (x, y), for an add a pixel. */
+class RowOf {
+  readonly at: Float32Array;
+  constructor(private readonly f: Field, w: number) {
+    this.at = new Float32Array(w);
+  }
+
+  go(y: number): void {
+    this.f.row(y, this.at);
+  }
+}
+
+/** Value noise on such a grid. */
+class NoiseField extends Field {
+  constructor(w: number, h: number, step: number, P: number, scale: number, seed: number) {
+    super(w, h, step, (x, y) => vnoise(x / P / scale, y / P / scale, seed));
   }
 }
 
@@ -288,26 +327,32 @@ const lum3 = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * 
 export const SUNLIT = [1.1, 1.065, 0.95] as const;
 export const SHADED = [0.86, 0.89, 0.99] as const;
 
+/**
+ * Big soft shapes over the court, 0 .. 1: value noise bent by two others, so
+ * its grid never shows. They are smooth by design, so they are worked out once
+ * every few pixels only (the floor is painted while a child waits).
+ */
+function bentField(w: number, h: number, P: number, seed: number, scale: number): Field {
+  const big = new NoiseField(w, h, 8, P, scale, seed + 201);
+  const u = new NoiseField(w, h, 6, P, scale * 0.36, seed + 203);
+  const v = new NoiseField(w, h, 6, P, scale * 0.36, seed + 205);
+  const bend = P * 2.6;
+  return new Field(w, h, 4, (x, y) => {
+    const cx = Math.min(w, x);
+    const cy = Math.min(h, y);
+    return big.at(Math.min(w - 1, Math.max(0, x + (u.at(cx, cy) - 0.5) * bend)), Math.min(h - 1, Math.max(0, y + (v.at(cx, cy) - 0.5) * bend)));
+  });
+}
+
 /** Big soft light over the court: 0 in cool shade, 1 in full sun, with edges that never run straight. */
-class LightField {
-  private readonly big: NoiseField;
-  private readonly u: NoiseField;
-  private readonly v: NoiseField;
-  constructor(private readonly w: number, private readonly h: number, private readonly P: number, seed: number, scale = 5) {
-    this.big = new NoiseField(w, h, 8, P, scale, seed + 201);
-    this.u = new NoiseField(w, h, 6, P, scale * 0.36, seed + 203);
-    this.v = new NoiseField(w, h, 6, P, scale * 0.36, seed + 205);
-  }
-  /** The field itself, 0 .. 1: value noise bent by two others, so its grid never shows. */
-  raw(x: number, y: number): number {
-    const bend = this.P * 2.6;
-    const bx = x + (this.u.at(x, y) - 0.5) * bend;
-    const by = y + (this.v.at(x, y) - 0.5) * bend;
-    return this.big.at(Math.min(this.w - 1, Math.max(0, bx)), Math.min(this.h - 1, Math.max(0, by)));
-  }
-  at(x: number, y: number): number {
-    return smoothstep(0.28, 0.68, this.raw(x, y));
-  }
+function lightField(w: number, h: number, P: number, seed: number): Field {
+  const raw = bentField(w, h, P, seed, 5);
+  return new Field(w, h, 4, (x, y) => smoothstep(0.28, 0.68, raw.at(Math.min(w, x), Math.min(h, y))));
+}
+
+/** How a smooth height falls toward the upper left at each pixel (positive: that side catches the sun). */
+function slopeField(w: number, h: number, height: (x: number, y: number) => number): Field {
+  return new Field(w, h, 3, (x, y) => height(x, y) - height(Math.max(0, x - 7), Math.max(0, y - 7)));
 }
 
 /**
@@ -318,7 +363,9 @@ class LightField {
 function sunTint(buf: Float32Array, k: number, l: number, chroma = 1): void {
   l = 1 - (1 - l) * (0.6 + 0.4 * chroma);
   const g = SHADED[1] + (SUNLIT[1] - SHADED[1]) * l;
-  for (let c = 0; c < 3; c++) buf[k + c] *= g + (SHADED[c] + (SUNLIT[c] - SHADED[c]) * l - g) * chroma;
+  buf[k] *= g + (SHADED[0] + (SUNLIT[0] - SHADED[0]) * l - g) * chroma;
+  buf[k + 1] *= g;
+  buf[k + 2] *= g + (SHADED[2] + (SUNLIT[2] - SHADED[2]) * l - g) * chroma;
 }
 
 /** Scale the whole paint so the open court's mean luma sits on `target` again. */
@@ -420,35 +467,45 @@ let vorId = 0;
 /** How much this side of the cell faces the sun (upper left): -1 .. 1. */
 let vorSun = 0;
 
+/** The nine cells round the one last asked about: their points, kept until the walk leaves that cell. */
+const vorX = new Float64Array(9);
+const vorY = new Float64Array(9);
+let vorCX = NaN;
+let vorCY = NaN;
+let vorSeed = NaN;
+
 /** Jittered-grid Voronoi at (x, y) in cell units: fills vorD1, vorEdge (0 on a seam) and vorId. */
 function voronoi(x: number, y: number, seed: number): void {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
+  if (ix !== vorCX || iy !== vorCY || seed !== vorSeed) {
+    vorCX = ix;
+    vorCY = iy;
+    vorSeed = seed;
+    for (let k = 0; k < 9; k++) {
+      const cx = ix + (k % 3) - 1;
+      const cy = iy + Math.floor(k / 3) - 1;
+      vorX[k] = cx + 0.15 + 0.7 * hash2(cx, cy, seed);
+      vorY[k] = cy + 0.15 + 0.7 * hash2(cx, cy, seed + 1);
+    }
+  }
   let d1 = 9;
   let d2 = 9;
-  let id = 0;
-  let sx = 0;
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
-      const cx = ix + i;
-      const cy = iy + j;
-      const px = cx + 0.15 + 0.7 * hash2(cx, cy, seed);
-      const py = cy + 0.15 + 0.7 * hash2(cx, cy, seed + 1);
-      const dx = px - x;
-      const dy = py - y;
-      const d = dx * dx + dy * dy;
-      if (d < d1) {
-        d2 = d1;
-        d1 = d;
-        sx = dx + dy;
-        id = hash2(cx, cy, seed + 2);
-      } else if (d < d2) d2 = d;
-    }
+  let at = 4;
+  for (let k = 0; k < 9; k++) {
+    const dx = vorX[k] - x;
+    const dy = vorY[k] - y;
+    const d = dx * dx + dy * dy;
+    if (d < d1) {
+      d2 = d1;
+      d1 = d;
+      at = k;
+    } else if (d < d2) d2 = d;
   }
   vorD1 = Math.sqrt(d1);
   vorEdge = Math.sqrt(d2) - vorD1;
-  vorId = id;
-  vorSun = (sx * 0.707) / Math.max(1e-3, vorD1);
+  vorId = hash2(ix + (at % 3) - 1, iy + Math.floor(at / 3) - 1, seed + 2);
+  vorSun = ((vorX[at] - x + vorY[at] - y) * 0.707) / Math.max(1e-3, vorD1);
 }
 
 /** A lit lip on a stone's sunny side and a shaded one opposite, `w` wide (cell units). */
@@ -468,18 +525,18 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   // a softer 2-tile patchiness, a fine grain and the material's own relief.
   // Mown looks carry 2-tile bands, their edges ragged by the blades. No
   // checker: the eye should land on the units.
-  const lightF = new LightField(w, h, P, seed);
+  const lightF = lightField(w, h, P, seed);
   const midF = new NoiseField(w, h, 4, P, 2.2, seed + 5);
-  const grainF = new NoiseField(w, h, 2, P, 0.3, seed + 7);
+  const grainF = new NoiseField(w, h, 3, P, 0.3, seed + 7);
   const hueF = new NoiseField(w, h, 8, P, 5.5, seed + 3);
   const wobF = new NoiseField(w, h, 3, P, 0.4, seed + 9);
   const mown = recipe === "lawn" || recipe === "royal" ? 0.05 : recipe === "jungle" ? 0.025 : 0;
-  const reliefF = recipe === "snow" || recipe === "sand" ? new LightField(w, h, P, seed + 67, 3.4) : null;
-  /** Wind-carved height: drifts with a ridge along their crest. */
-  const drift = (x: number, y: number): number => {
-    const n = reliefF!.raw(x, y);
-    return n * 0.6 + (1 - Math.abs(2 * n - 1)) * 0.6 + midF.at(x, y) * 0.2;
-  };
+  // Wind-carved height: drifts with a ridge along their crest.
+  const reliefF = recipe === "snow" || recipe === "sand" ? bentField(w, h, P, seed + 67, 3.4) : null;
+  const slopeF = reliefF && slopeField(w, h, (x, y) => {
+    const n = reliefF.at(Math.min(w, x), Math.min(h, y));
+    return n * 0.6 + (1 - Math.abs(2 * n - 1)) * 0.6 + midF.at(Math.min(w, x), Math.min(h, y)) * 0.2;
+  });
   /** White, icy and violet-white floors keep to their own cool hue. */
   const pale = recipe === "snow" || recipe === "icesheet" || recipe === "tiles";
   const hueAmt = pale ? 0.03 : 0.1;
@@ -487,24 +544,38 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   // Neutral seam light (never a team colour on the floor).
   const glowSeam: RGB = [0.72, 0.86, 1];
   const ember: RGB = [1, 0.48, 0.2];
+  const lits = new RowOf(lightF, w);
+  const mids = new RowOf(midF, w);
+  const grains = new RowOf(grainF, w);
+  const hues = new RowOf(hueF, w);
+  const wobs = new RowOf(wobF, w);
+  const reliefs = reliefF && new RowOf(reliefF, w);
+  const slopes = slopeF && new RowOf(slopeF, w);
   for (let y = 0; y < h; y++) {
     const ay = (y + 0.5) / P;
+    lits.go(y);
+    mids.go(y);
+    grains.go(y);
+    hues.go(y);
+    wobs.go(y);
+    reliefs?.go(y);
+    slopes?.go(y);
     for (let x = 0; x < w; x++) {
       const ax = (x + 0.5) / P;
-      const lit = lightF.at(x, y);
-      let f = (1 + (midF.at(x, y) - 0.5) * 0.08) * (1 + (grainF.at(x, y) - 0.5) * 0.05);
+      const lit = lits.at[x];
+      let f = (1 + (mids.at[x] - 0.5) * 0.08) * (1 + (grains.at[x] - 0.5) * 0.05);
       if (mown > 0) {
-        const sy = ay / 2 + (wobF.at(x, y) - 0.5) * 0.07;
+        const sy = ay / 2 + (wobs.at[x] - 0.5) * 0.07;
         const sf = sy - Math.floor(sy);
         f *= 1 + (Math.floor(sy) % 2 === 0 ? mown : -mown) * smoothstep(0, 0.05, Math.min(sf, 1 - sf));
       }
-      const hueN = hueF.at(x, y) - 0.5;
+      const hueN = hues.at[x] - 0.5;
       let r = mid[0] * (1 + hueN * hueAmt);
       let g = mid[1];
       let b = mid[2] * (1 - hueN * hueAmt);
-      if (reliefF) {
+      if (reliefs && slopes) {
         // Lit-from-the-upper-left relief: drifts (snow) or wind ripples (sand).
-        const slope = drift(x, y) - drift(Math.max(0, x - 7), Math.max(0, y - 7));
+        const slope = slopes.at[x];
         if (recipe === "snow") {
           const k = Math.max(-0.12, Math.min(0.17, slope * 1.7));
           f *= 1 + k;
@@ -513,9 +584,9 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
           b *= 1 - k * 0.35;
         } else {
           // Ripples lie in sheets, with smooth firm sand between them.
-          const sheet = smoothstep(0.42, 0.62, midF.at(x, y));
-          const wave = Math.sin(ay * 15 + ax * 2.5 + reliefF.raw(x, y) * 14 + wobF.at(x, y) * 1.6);
-          f *= 1 + sheet * (wave > 0 ? wave * 0.05 : wave * 0.075) + slope * 0.35;
+          const sheet = smoothstep(0.42, 0.62, mids.at[x]);
+          const rip = sheet > 0 ? wave(ay * 15 + ax * 2.5 + reliefs.at[x] * 14 + wobs.at[x] * 1.6) : 0;
+          f *= 1 + sheet * (rip > 0 ? rip * 0.05 : rip * 0.075) + slope * 0.35;
         }
       }
       if (plateCell > 0) {
@@ -580,8 +651,8 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
     }
   }
   if (recipe === "moss" || recipe === "violet") {
-    // Moss cushions: soft irregular patches of a second green (on the lavender field, grass between the rows).
-    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.3) : [0.46, 0.55, 0.45] as RGB;
+    // Moss cushions: soft irregular patches of a second green (on the lavender field, a deeper violet: blossom in the shade, never a grey-green blot).
+    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.3) : mul3(mid, 0.78);
     for (let i = 0; i < 70; i++) {
       const cx = rand() * w;
       const cy = rand() * h;
@@ -782,17 +853,14 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
  * front of each side tower. 0 .. 1.
  */
 function wearAt(ax: number, ay: number): number {
-  let k = 0;
   const v = Math.abs(ay - RIVER_Y);
-  for (const bx of BRIDGE_XS) {
-    const dx = ax - bx;
-    for (const [at, rx, ry] of [[2.1, 1.9, 0.95], [6.6, 1.9, 1.0]] as const) {
-      const dy = (v - at) / ry;
-      k = Math.max(k, 1 - Math.sqrt((dx / rx) * (dx / rx) + dy * dy));
-    }
-  }
-  return k;
+  const dx = Math.min(Math.abs(ax - BRIDGE_XS[0]), Math.abs(ax - BRIDGE_XS[1])) / 1.9;
+  const head = (v - 2.1) / 0.95;
+  const front = v - 6.6;
+  return Math.max(0, 1 - Math.sqrt(dx * dx + Math.min(head * head, front * front)));
 }
+/** wearAt on a grid, by the pixel. */
+const wearField = (w: number, h: number, P: number): Field => new Field(w, h, 6, (x, y) => wearAt(x / P, y / P));
 
 /**
  * Packed warm dirt lanes, worn a little into the ground: the sunny side's
@@ -811,6 +879,7 @@ function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
   const wobbleF = new NoiseField(w, h, 4, P, 1 / 2.2, seed + 31);
   const dirtF = new NoiseField(w, h, 3, P, 0.45, seed + 41);
   const patchF = new NoiseField(w, h, 4, P, 0.62, seed + 43);
+  const wearF = wearField(w, h, P);
   const reach = hw + spill;
   const rutPhase = (seed % 628) / 100;
   const royal = recipe === "royal";
@@ -852,7 +921,7 @@ function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
     const edge = hw + (wobbleF.at(x, y) - 0.5) * (royal ? 0.06 : 0.26);
     const dIn = edge - d;
     // Bare patches: they thin out away from the path and gather where feet do.
-    const bare = royal ? 0 : smoothstep(0, 0.2, patchF.at(x, y) - 0.62 - Math.max(0, -dIn) * 0.55 + wearAt(ax, ay) * 0.34) * 0.72;
+    const bare = royal ? 0 : smoothstep(0, 0.2, patchF.at(x, y) - 0.62 - Math.max(0, -dIn) * 0.55 + wearF.at(x, y) * 0.34) * 0.72;
     const cover = Math.max(1 - smoothstep(-0.05, 0.05, -dIn), bare);
     if (cover <= 0.01) return;
     const f = 0.9 + dirtF.at(x, y) * 0.18 + (patchF.at(x, y) - 0.5) * 0.1;
@@ -1097,7 +1166,7 @@ export const BAND_LOZENGE = 0.18;
 export function bandMotif(px: number, py: number, cell: number): { medallion: number; heart: number; lozenge: number } {
   const sx = px - (Math.floor(px / cell) + 0.5) * cell;
   const sy = py - (Math.floor(py / cell) + 0.5) * cell;
-  const r = Math.hypot(sx, sy);
+  const r = Math.sqrt(sx * sx + sy * sy);
   const lx = px - Math.round(px / cell) * cell;
   const ly = py - Math.round(py / cell) * cell;
   return {
@@ -1121,13 +1190,13 @@ interface GoldenFloor {
   grass?: boolean;
   bits: string[];
 }
-const SNOW_HEAP = "#b1b7c1";
+const SNOW_HEAP = "#a1a9b5";
 const PETALS = ["#f7c6d2", "#fbe9e4", "#ea8fa8"];
 /** Each Golden Age court has its own floor, so the eleven differ in more than colour. */
 export const GOLDEN_FLOORS: Readonly<Record<string, GoldenFloor>> = {
-  courtyard: { lay: "flags", vary: 0.14, lip: 0.12, heap: "#b39a66", litter: 60, bits: PETALS },
+  courtyard: { lay: "flags", vary: 0.14, lip: 0.12, heap: "#c6aa70", litter: 60, bits: PETALS },
   oasis: { lay: "flags", vary: 0.14, lip: 0.12, litter: 700, grass: true, bits: PETALS },
-  dunes: { lay: "slabs", vary: 0.12, lip: 0.12, heap: "#c49a70", litter: 60, bits: ["#d8b890", "#9a7050"] },
+  dunes: { lay: "slabs", vary: 0.12, lip: 0.12, heap: "#cba277", litter: 60, bits: ["#d8b890", "#9a7050"] },
   souk: { lay: "bricks", vary: 0.18, lip: 0.1, litter: 90, bits: ["#d8a040", "#b8503a", "#caa8c8"] },
   copper: { lay: "slabs", vary: 0.12, lip: 0.16, litter: 90, bits: ["#ffb060", "#5a3a28"] },
   andalus: { lay: "bricks", vary: 0.14, lip: 0.1, litter: 420, grass: true, bits: PETALS },
@@ -1143,7 +1212,7 @@ export const GOLDEN_FLOORS: Readonly<Record<string, GoldenFloor>> = {
  * distance to its joint (tiles), which way its nearest edge faces the sun
  * (1 the lit upper-left lips, -1 the shaded ones) and its own grain.
  */
-function pavingAt(lay: Lay, ax: number, ay: number, seed: number, out: { id: number; gap: number; sun: number; grain: number }): void {
+function pavingAt(lay: Lay, ax: number, ay: number, seed: number, out: Stone): void {
   if (lay === "crazy") {
     voronoi(ax / 1.15, ay / 1.0, seed + 71);
     out.id = vorId;
@@ -1152,24 +1221,48 @@ function pavingAt(lay: Lay, ax: number, ay: number, seed: number, out: { id: num
     out.grain = 0;
     return;
   }
-  const [sw, sh, shift] = lay === "flags" ? [1.5, 1, 0.5] : lay === "slabs" ? [2, 2, 0] : lay === "bricks" ? [0.9, 0.5, 0.5] : lay === "tiles" ? [1, 1, 0] : [2.4, 0.4, 0.37];
+  const size = LAYS[lay]; // (read by index: this runs for every pixel)
+  const sw = size[0];
+  const sh = size[1];
   const v = ay / sh;
   const row = Math.floor(v);
-  const u = ax / sw + (((row * shift) % 1) + 1);
+  const off = row * size[2];
+  const u = ax / sw + off - Math.floor(off) + 1;
   const col = Math.floor(u);
   const l = (u - col) * sw;
   const r = sw - l;
   const t = (v - row) * sh;
   const b = sh - t;
-  out.id = hash2(col, row, seed + 5);
+  // (The same stone as the last pixel, most of the time.)
+  if (col !== out.col || row !== out.row) {
+    out.col = col;
+    out.row = row;
+    out.id = hash2(col, row, seed + 5);
+  }
   out.gap = Math.min(l, r, t, b);
   out.sun = Math.min(l, t) < Math.min(r, b) ? 1 : -1;
   // Boards carry their grain; slabs (marble, copper sheet) a faint slanting vein.
-  out.grain =
-    lay === "boards" ? Math.sin(t * 46 + Math.sin(ax * 1.7 + out.id * 40) * 2.2) * 0.03
-    : lay === "slabs" ? Math.pow(Math.abs(Math.sin(ax * 1.4 + ay * 2.1 + Math.sin(ax * 2.6 + out.id * 9) * 1.5)), 24) * 0.05
-    : 0;
+  out.grain = 0;
+  if (lay === "boards") out.grain = wave(t * 46 + wave(ax * 1.7 + out.id * 40) * 2.2) * 0.03;
+  else if (lay === "slabs") {
+    const q = wave(ax * 1.4 + ay * 2.1 + wave(ax * 2.6 + out.id * 9) * 1.5);
+    const q2 = q * q;
+    const q4 = q2 * q2;
+    out.grain = q4 * q4 * q4 * q4 * q4 * q4 * 0.05;
+  }
 }
+
+/** A stone as pavingAt finds it: its hash, its joint, its sunny side, its grain (and which one it was, to know it again). */
+interface Stone {
+  id: number;
+  gap: number;
+  sun: number;
+  grain: number;
+  col: number;
+  row: number;
+}
+/** Width, height and shift from row to row of each laying's stones (tiles). */
+const LAYS = { flags: [1.5, 1, 0.5], slabs: [2, 2, 0], bricks: [0.9, 0.5, 0.5], tiles: [1, 1, 0], boards: [2.4, 0.4, 0.37] } as const;
 
 /**
  * Golden Age courtyard (art bible section 3): the look's own paving
@@ -1197,38 +1290,65 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   // shade: every stone has its own tone, a lip lit from the upper left, a
   // shaded one opposite and a joint between them.
   const floor = GOLDEN_FLOORS[look.id] ?? GOLDEN_FLOORS.courtyard;
-  const lightF = new LightField(w, h, P, seed);
+  const lightF = lightField(w, h, P, seed);
   const bigF = new NoiseField(w, h, 8, P, 2.6, seed);
-  const smallF = new NoiseField(w, h, 2, P, 0.35, seed + 7);
+  const smallF = new NoiseField(w, h, 3, P, 0.35, seed + 7);
   const wobF = new NoiseField(w, h, 3, P, 0.5, seed + 9);
-  const heapF = floor.heap ? new LightField(w, h, P, seed + 61, 3) : null;
+  // Blown sand and snow gather along the walls, the towers' corners and the canal; the open middle, where troops walk, stays swept.
+  const blown = floor.heap ? bentField(w, h, P, seed + 61, 3) : null;
+  const heapF = blown && new Field(w, h, 4, (x, y) => {
+    const ax = x / P;
+    const ay = y / P;
+    const swept = smoothstep(1.4, 3.6, Math.min(ax, ARENA_WIDTH - ax)) * smoothstep(1.2, 3.2, Math.min(ay, ARENA_HEIGHT - ay, Math.abs(ay - RIVER_Y)));
+    return blown.at(Math.min(w, x), Math.min(h, y)) - 0.32 * swept + 0.03;
+  });
+  const heapSlope = heapF && slopeField(w, h, (x, y) => heapF.at(Math.min(w, x), Math.min(h, y)) + (wobF.at(Math.min(w, x), Math.min(h, y)) - 0.5) * 0.08);
   const heapC = floor.heap ? parseColor(floor.heap) : grout;
-  const stone = { id: 0, gap: 0, sun: 0, grain: 0 };
+  const stone: Stone = { id: 0, gap: 0, sun: 0, grain: 0, col: NaN, row: NaN };
+  let warmOf = NaN;
+  let warm = 0;
+  const lits = new RowOf(lightF, w);
+  const bigs = new RowOf(bigF, w);
+  const smalls = new RowOf(smallF, w);
+  const wobs = new RowOf(wobF, w);
+  const heaps = heapF && new RowOf(heapF, w);
+  const slopes = heapSlope && new RowOf(heapSlope, w);
   for (let y = 0; y < h; y++) {
     const ay = (y + 0.5) / P;
+    lits.go(y);
+    bigs.go(y);
+    smalls.go(y);
+    wobs.go(y);
+    heaps?.go(y);
+    slopes?.go(y);
     for (let x = 0; x < w; x++) {
       const ax = (x + 0.5) / P;
       pavingAt(floor.lay, ax, ay, seed, stone);
-      const lit = lightF.at(x, y);
-      let f = (1 + (stone.id - 0.5) * floor.vary) * (1 + (bigF.at(x, y) - 0.5) * 0.07) * (1 + (smallF.at(x, y) - 0.5) * 0.05) * (1 + stone.grain);
-      const lip = 1 - smoothstep(0.035, 0.085, stone.gap);
-      f *= 1 + stone.sun * lip * floor.lip;
-      const warm = (hash2(Math.floor(stone.id * 9973), 3, seed) - 0.5) * 0.05;
+      const lit = lits.at[x];
+      let f = (1 + (stone.id - 0.5) * floor.vary) * (1 + (bigs.at[x] - 0.5) * 0.07) * (1 + (smalls.at[x] - 0.5) * 0.05) * (1 + stone.grain);
+      if (stone.id !== warmOf) {
+        warmOf = stone.id;
+        warm = (hash2(Math.floor(stone.id * 9973), 3, seed) - 0.5) * 0.05;
+      }
       let r = plaster[0] * (1 + warm);
       let g = plaster[1];
       let b = plaster[2] * (1 - warm);
-      const joint = 1 - smoothstep(0.012, 0.035, stone.gap);
-      r += (grout[0] * 0.82 - r) * joint * 0.85;
-      g += (grout[1] * 0.82 - g) * joint * 0.85;
-      b += (grout[2] * 0.86 - b) * joint * 0.85;
-      if (heapF) {
+      let joint = 0;
+      if (stone.gap < 0.085) {
+        // The lit or shaded lip, then the joint itself.
+        f *= 1 + stone.sun * (1 - smoothstep(0.035, 0.085, stone.gap)) * floor.lip;
+        joint = 1 - smoothstep(0.012, 0.035, stone.gap);
+        r += (grout[0] * 0.82 - r) * joint * 0.85;
+        g += (grout[1] * 0.82 - g) * joint * 0.85;
+        b += (grout[2] * 0.86 - b) * joint * 0.85;
+      }
+      if (heaps && slopes) {
         // Blown sand or snow: it fills the joints first, then lies over the stones in low drifts.
-        const n = heapF.raw(x, y) + (wobF.at(x, y) - 0.5) * 0.08;
+        const n = heaps.at[x] + (wobs.at[x] - 0.5) * 0.08;
         const k = Math.min(1, smoothstep(0.53, 0.6, n) + joint * smoothstep(0.34, 0.5, n)) * 0.86;
         if (k > 0) {
-          const slope = n - heapF.raw(Math.max(0, x - 7), Math.max(0, y - 7));
-          const wave = Math.sin(ay * 14 + ax * 3 + n * 26) * 0.035;
-          const hf = 1 + Math.max(-0.16, Math.min(0.16, slope * 1.3)) + wave;
+          const slope = slopes.at[x];
+          const hf = 1 + Math.max(-0.1, Math.min(0.14, slope * 1.3)) + wave(ay * 14 + ax * 3 + n * 26) * 0.035;
           f += (hf - f) * k;
           r += (heapC[0] - r) * k;
           g += (heapC[1] - g) * k;
@@ -1239,7 +1359,7 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       buf[k] = r * f;
       buf[k + 1] = g * f;
       buf[k + 2] = b * f;
-      sunTint(buf, k, lit, floor.heap === SNOW_HEAP ? 0.4 : 0.8);
+      sunTint(buf, k, lit, floor.heap === SNOW_HEAP ? 0.4 : floor.heap ? 0.55 : 0.8); // (full cool shade on honey stone and sand turned olive)
     }
   }
   calmFloor(p, P, 0.978 * lum3(plaster[0], plaster[1], plaster[2]));
@@ -1272,23 +1392,23 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   const band = ZELLIGE_BAND;
   const cell = band * P; // one medallion per band height
   const strapW = P * 0.03;
-  const inBand = (ax: number, ay: number): { u: number; v: number; d: number } | null => {
-    // Distance into the band and coordinates along it.
-    const dEdge = Math.min(ax, ARENA_WIDTH - ax, ay, ARENA_HEIGHT - ay);
-    if (dEdge < band) return { u: ax, v: ay, d: dEdge };
-    const dc = Math.abs(ay - RIVER_Y) - RIVER_HALF_WIDTH;
-    if (dc >= 0 && dc < band * 0.75) return { u: ax, v: ay, d: dc };
-    return null;
-  };
+  const ivory = mix3(plaster, [1, 0.98, 0.92], 0.35);
+  const inner = Math.ceil(band * P);
   for (let y = 0; y < h; y++) {
     const ay = (y + 0.5) / P;
+    // Distance into the band: along the canal's banks the whole row lies in it, elsewhere only its two ends do.
+    const dc = Math.abs(ay - RIVER_Y) - RIVER_HALF_WIDTH;
+    const canal = dc >= 0 && dc < band * 0.75;
+    const row = canal || ay < band || ay > ARENA_HEIGHT - band;
     for (let x = 0; x < w; x++) {
+      if (!row && x === inner) x = w - inner;
       const ax = (x + 0.5) / P;
-      const bnd = inBand(ax, ay);
-      if (!bnd) continue;
+      const dEdge = Math.min(ax, ARENA_WIDTH - ax, ay, ARENA_HEIGHT - ay);
+      const d = dEdge < band ? dEdge : canal ? dc : -1;
+      if (d < 0) continue;
       const i = y * w + x;
       // Band ground: a glazed ivory tile.
-      p.blend(i, mix3(plaster, [1, 0.98, 0.92], 0.35), 0.92);
+      p.blend(i, ivory, 0.92);
       // Round medallions with a heart, and lozenges between them, on a grid aligned to the band.
       const m = bandMotif(x + 0.5, y + 0.5, cell);
       if (m.medallion < 0.5) p.blend(i, medTile, Math.min(1, 0.5 - m.medallion) * 0.95);
@@ -1300,10 +1420,10 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       const ring = Math.abs(m.heart - strapW * 2.2) - strapW * 0.8;
       if (ring < 0.5 && m.medallion < 0) p.blend(i, plaster, Math.min(1, 0.5 - ring) * 0.55);
       // Gold fillets frame the band; a turquoise rule runs inside them.
-      const edgeIn = Math.abs(bnd.d - (bnd.d < band * 0.5 ? 0.04 : band - 0.04));
+      const edgeIn = Math.abs(d - (d < band * 0.5 ? 0.04 : band - 0.04));
       if (edgeIn < 0.03) p.blend(i, strap, 0.9 * (1 - edgeIn / 0.03));
-      const rule = Math.abs(bnd.d - band * 0.12);
-      if (rule < 0.025 && bnd.d < band) p.blend(i, turq, 0.55 * (1 - rule / 0.025));
+      const rule = Math.abs(d - band * 0.12);
+      if (rule < 0.025 && d < band) p.blend(i, turq, 0.55 * (1 - rule / 0.025));
     }
   }
 
@@ -1314,6 +1434,7 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   const wear = parseColor(Z.laneWear);
   const dirtF = new NoiseField(w, h, 3, P, 0.5, seed + 41);
   const patchF = new NoiseField(w, h, 4, P, 0.62, seed + 43);
+  const wearF = wearField(w, h, P);
   const hw = 0.95;
   const top = ROW_Y[0];
   const bottom = ROW_Y[1];
@@ -1325,7 +1446,7 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
         const ax = (x + 0.5) / P;
         const d = Math.abs(ax - bx);
         const dIn = hw + (wobF.at(x, y) - 0.5) * 0.1 - d;
-        const bare = smoothstep(0, 0.2, patchF.at(x, y) - 0.6 - Math.max(0, -dIn) * 0.5 + wearAt(ax, ay) * 0.3) * 0.7;
+        const bare = smoothstep(0, 0.2, patchF.at(x, y) - 0.6 - Math.max(0, -dIn) * 0.5 + wearF.at(x, y) * 0.3) * 0.7;
         const cover = Math.max(1 - smoothstep(-0.04, 0.04, -dIn), bare);
         if (cover <= 0.01) continue;
         const i = y * w + x;

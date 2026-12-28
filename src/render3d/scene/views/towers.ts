@@ -88,7 +88,7 @@ import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst } from "../fx/effects";
 import { CELL } from "../fx/atlas";
-import type { VfxPool } from "../fx/pool";
+import { floorDust, type VfxPool } from "../fx/pool";
 import { dustSkirt } from "../fx/spells";
 import { clearSpec, type ParticleSpec } from "../../particles";
 import { isCamp } from "../../spawnfx";
@@ -1308,7 +1308,18 @@ export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, s
   const h: Heap = { flights, bounces: flights.map(() => 0), pose: keepUniformsOf(heap)!.uPose.value };
   heaps.set(pile, h);
   updateHeap(h, pile, 99, null);
+  setRuin(pile, 1);
   return pile;
+}
+
+/** Seconds a fresh heap takes to go dull, once the crown has popped out of it. */
+const DULL_TIME = 0.5;
+const RUIN_TINT = new THREE.Color();
+
+/** How far a ruin has gone dull and dusty (0 its tower's own colours, 1 for good), in this arena's dust. */
+function setRuin(pile: THREE.Object3D, k: number): void {
+  RUIN_TINT.setHex(floorDust(LOOK));
+  for (const m of pile.children) keepUniformsOf(m)?.uRuin.value.set(RUIN_TINT.r, RUIN_TINT.g, RUIN_TINT.b, k);
 }
 
 /** A ruin's scorched ground: a soft decal tinted toward the floor, at most 0.6 opaque. */
@@ -1338,6 +1349,7 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
   // The standing keep hides the stump until its walls sink into it.
   stump.visible = false;
   heap.bounces.fill(0);
+  setRuin(pile, 0);
   updateHeap(heap, pile, 0, null);
   const end = Math.max(king ? FALL_TIME_KING : FALL_TIME, ...heap.flights.map((f) => settleAt(f.piece)));
   // Longer than a frame can ever be past the end, so the last call always finds everything at rest.
@@ -1347,6 +1359,8 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
   b.addEffect(new THREE.Group(), life, (frac) => {
     const t = (1 - frac) * life;
     updateHeap(heap, pile, t, b);
+    const dull = Math.min(1, Math.max(0, (t - CROWN_AT) / DULL_TIME));
+    setRuin(pile, dull * dull * (3 - 2 * dull));
     // The crown comes up out of the settling heap, not in front of the tumble.
     if (t >= CROWN_AT && !crowned) {
       crowned = true;

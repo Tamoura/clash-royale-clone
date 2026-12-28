@@ -514,7 +514,18 @@ export interface KeepUniforms {
   uPose: { value: Float32Array };
   /** Where the last blow landed (keep-local) and, in w, 1 while a hit flash shows: the flash stays by the blow. */
   uHit: { value: THREE.Vector4 };
+  /** A beaten tower: the colour of the dust on it, and in w how far it has gone dull (0 standing or falling, 1 a ruin). */
+  uRuin: { value: THREE.Vector4 };
 }
+
+/**
+ * What going dull does (uRuin.w 1), so nobody takes a ruin for a tower: its
+ * stone keeps this share of its light, and its team colour this share of
+ * its strength, under a coat of the floor's dust.
+ */
+export const RUIN_STONE = 0.6;
+export const RUIN_TEAM = 0.42;
+export const RUIN_DUST = 0.4;
 
 /** POSES identity matrices. */
 export function restPoses(): Float32Array {
@@ -554,6 +565,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
     uStage: { value: 0 },
     uPose: { value: restPoses() },
     uHit: { value: new THREE.Vector4() },
+    uRuin: { value: new THREE.Vector4(0, 0, 0, 0) }, // (a bare Vector4 has w 1)
   };
   const see = makeSeeUniforms();
   const mat = sculptMaterial(map);
@@ -613,6 +625,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
          uniform vec3 uTeam;
          uniform vec3 uTowerInk;
          uniform vec4 uHit;
+         uniform vec4 uRuin;
          uniform sampler2D uBandTex;`,
       )
       .replace(
@@ -625,18 +638,27 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
            diffuseColor.rgb *= mix( mix( vec3( 1.0 ), tStone, float( code == 1.0 ) ), tBand, float( code == 4.0 ) );
          }`,
       )
-      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= mix( vec3( 1.0 ), uTeam, vKeep.x );")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         diffuseColor.rgb *= mix( vec3( 1.0 ), uTeam, vKeep.x );
+         if ( uRuin.w > 0.0 ) {
+           vec3 dull = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, ${RUIN_TEAM.toFixed(2)} );
+           dull = mix( diffuseColor.rgb * ${RUIN_STONE.toFixed(2)}, mix( dull, uRuin.rgb, ${RUIN_DUST.toFixed(2)} ) * 0.78, vKeep.x );
+           diffuseColor.rgb = mix( diffuseColor.rgb, dull, uRuin.w );
+         }`,
+      )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
          totalEmissiveRadiance *= mix( 1.0, 1.0 - smoothstep( 0.25, ${HIT_REACH.toFixed(2)}, distance( vKeepP, uHit.xyz ) ), uHit.w );
-         totalEmissiveRadiance += diffuseColor.rgb * vKeep.w;`,
+         totalEmissiveRadiance += diffuseColor.rgb * vKeep.w * (1.0 - uRuin.w);`,
       )
       // Pale stone, snow and lamps roll off under the bloom threshold, like every lit figure (look/material.ts).
       .replace("#include <dithering_fragment>", `${litClampGlsl()}\n if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>`);
     installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "tower-keep-v3";
+  mat.customProgramCacheKey = () => "tower-keep-v4";
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -2087,7 +2109,7 @@ export interface RuinBuild {
 /**
  * What a fallen tower leaves: its paving and plinth, the round towers broken
  * off at uneven heights, a low tidy heap with the four roofs that tumbled
- * onto it, a few big blocks and the team's banner planted on top. Low on
+ * onto it, a few big blocks and a torn scrap of the team's banner. Low on
  * purpose: troops cross here once the lane is open, and must never vanish
  * behind it. The heap's pieces are built where they come to rest and fly in
  * from where they stood on the tower, so nothing swaps or pops at the end.
@@ -2203,25 +2225,26 @@ export function craftRuin(spec: RuinSpec): RuinBuild {
       },
     });
   }
-  // The team's banner, planted in the ruin once the dust clears.
+  // What is left of the team's banner: a leaning pole snapped short, a torn scrap of cloth hanging off it.
   h.part = HEAP.flag;
-  const fk = king ? 1.5 : 1.25;
-  h.cyl(0.035 * fk, 0.045 * fk, 1.05 * fk, WOOD_LT, 0, 0.525 * fk, 0, 7, null, { ink: true });
-  h.add(new THREE.SphereGeometry(0.075 * fk, 8, 6), GOLD, 0, 1.08 * fk, 0);
-  const cloth = new THREE.BoxGeometry(0.56 * fk, 0.4 * fk, 0.03, 4, 1);
+  const fk = king ? 1.3 : 1.05;
+  h.cyl(0.035 * fk, 0.045 * fk, 0.86 * fk, WOOD_LT, 0, 0.43 * fk, 0, 7, null, { ink: true });
+  const cloth = new THREE.BoxGeometry(0.4 * fk, 0.32 * fk, 0.03, 4, 1);
   const cp = cloth.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < cp.count; i++) {
-    const f = cp.getX(i) / (0.56 * fk) + 0.5;
+    const f = cp.getX(i) / (0.4 * fk) + 0.5;
     cp.setZ(i, cp.getZ(i) + Math.sin(f * 5) * 0.05 * fk);
-    cp.setY(i, cp.getY(i) * (1 - 0.18 * f) - 0.05 * f * fk);
+    // Hanging, its lower edge in tatters.
+    const tear = cp.getY(i) < 0 ? [0, 0.1, -0.05, 0.13, 0.03][Math.round(f * 4)] * fk : 0;
+    cp.setY(i, cp.getY(i) * (1 - 0.3 * f) - 0.2 * f * fk + tear);
   }
   cloth.computeVertexNormals();
-  h.add(cloth, 0xffffff, -camSide * 0.3 * fk, 0.82 * fk, 0, Math.PI, (x) => 0.82 + 0.25 * smooth(0, 0.3 * fk, Math.abs(x)), { team: 1, ink: true });
+  h.add(cloth, 0xffffff, -camSide * 0.22 * fk, 0.68 * fk, 0, Math.PI, (x) => 0.82 + 0.25 * smooth(0, 0.3 * fk, Math.abs(x)), { team: 1, ink: true });
   // On the tallest broken tower (back left), its cloth flying outward: clear of the red heap and of the King who climbs it after a loss.
   const flagAt = { x: -tx * camSide, y: STUMP_Y + 0.28 * (king ? 1.3 : 1), z: -tx * camSide };
   flights.push({
     part: HEAP.flag,
-    piece: { x0: flagAt.x, y0: flagAt.y, z0: flagAt.z, x1: flagAt.x, y1: flagAt.y, z1: flagAt.z, dx: -camSide, dz: 0, tilt0: 0, turn: 0.1, yaw: 0, up: 0, launch: king ? FLAG_RISE_KING : FLAG_RISE, pops: true, rises: true },
+    piece: { x0: flagAt.x, y0: flagAt.y, z0: flagAt.z, x1: flagAt.x, y1: flagAt.y, z1: flagAt.z, dx: -camSide, dz: 0, tilt0: 0, turn: 0.42, yaw: 0, up: 0, launch: king ? FLAG_RISE_KING : FLAG_RISE, pops: true, rises: true },
   });
   if (king) {
     // The canopy's roof drops onto the heap behind the King's place, askew.
