@@ -1190,7 +1190,7 @@ interface GoldenFloor {
   grass?: boolean;
   bits: string[];
 }
-const SNOW_HEAP = "#a1a9b5";
+const SNOW_HEAP = "#9ba4b1";
 const PETALS = ["#f7c6d2", "#fbe9e4", "#ea8fa8"];
 /** Each Golden Age court has its own floor, so the eleven differ in more than colour. */
 export const GOLDEN_FLOORS: Readonly<Record<string, GoldenFloor>> = {
@@ -1300,7 +1300,7 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
     const ax = x / P;
     const ay = y / P;
     const swept = smoothstep(1.4, 3.6, Math.min(ax, ARENA_WIDTH - ax)) * smoothstep(1.2, 3.2, Math.min(ay, ARENA_HEIGHT - ay, Math.abs(ay - RIVER_Y)));
-    return blown.at(Math.min(w, x), Math.min(h, y)) - 0.32 * swept + 0.03;
+    return blown.at(Math.min(w, x), Math.min(h, y)) - 0.46 * swept + 0.03;
   });
   const heapSlope = heapF && slopeField(w, h, (x, y) => heapF.at(Math.min(w, x), Math.min(h, y)) + (wobF.at(Math.min(w, x), Math.min(h, y)) - 0.5) * 0.08);
   const heapC = floor.heap ? parseColor(floor.heap) : grout;
