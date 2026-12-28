@@ -1415,7 +1415,7 @@ function paintOcclusion(p: Paint, P: number): void {
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
       const half = TOWER_FOOTPRINT[t.kind];
-      const reach = 0.62;
+      const reach = 0.52;
       const x0 = Math.floor((t.x - half - reach) * P);
       const x1 = Math.ceil((t.x + half + reach) * P);
       const y0 = Math.floor((t.y - half - reach) * P);
@@ -1431,7 +1431,7 @@ function paintOcclusion(p: Paint, P: number): void {
           const my = qy > 0 ? qy : 0;
           const out = Math.sqrt(mx * mx + my * my) + Math.min(Math.max(qx, qy), 0) - 0.6;
           const fall = 1 - smoothstep(0, reach, out);
-          const ao = out <= 0 ? 0.48 : 0.48 * fall * fall;
+          const ao = out <= 0 ? 0.48 : 0.42 * fall * fall;
           if (ao > 0.001) p.shade(y * w + x, 1 - ao);
         }
       }
@@ -1480,8 +1480,9 @@ export const groundPainter = {
     const rand = rng(seed);
     if (islamic && look.islamic) {
       paintIslamic(look, p, P, seed, rand);
-      const Z = parseColor(look.islamic.plaster);
-      const stone = ((Math.round(Z[0] * 0.92 * 255) << 16) | (Math.round(Z[1] * 0.88 * 255) << 8) | Math.round(Z[2] * 0.8 * 255)) >>> 0;
+      // The towers' aprons: the town's pale limewashed stone, so the keeps stand on a clean plinth, not a dark pad.
+      const c = mix3(parseColor(look.islamic.plaster), parseColor(look.islamic.town.plaster), 0.7).map((v) => Math.round(v * 255));
+      const stone = (c[0] << 16) | (c[1] << 8) | c[2];
       paintAprons(p, P, seed, stone);
     } else {
       paintClassic(look, p, P, seed, rand);

@@ -85,7 +85,7 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
       SUN_CALL,
       `gSun = $1;
       gSun = min(gSun, 1.0 - cloudAt(vGround));
-      for (int b = 0; b < 3; b++) gSun = min(gSun, 0.6 + 0.4 * smoothstep(0.2, 0.46, length((vGround - uBirds[b]) * vec2(1.5, 0.6))));
+      for (int b = 0; b < 3; b++) gSun = min(gSun, 0.5 + 0.5 * smoothstep(0.24, 0.56, length((vGround - uBirds[b]) * vec2(1.5, 0.6))));
       directLight.color *= gSun;`,
     );
     shader.fragmentShader = shader.fragmentShader
