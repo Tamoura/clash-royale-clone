@@ -117,6 +117,48 @@ triangles and 1 texture more, and 8 to 10 calls fewer while a comet falls.
 Lowest level (Classic): fight 113 / 193,331 / 51 both ways, eight spells at
 once 165 to 167 calls.
 
-Script: 794.8 KB gzip before, 800.4 KB after, so 5.4 KB more for the player.
+`tools/perf-budget.mjs`, 390 x 844 @2, four to six runs of each: every run is
+within every gate, before and after.
+
+| | Classic before | Classic after | Golden Age before | Golden Age after |
+|---|---|---|---|---|
+| Empty battle | 95 / 254,568 / 36 | 97 / 254,592 / 36 | 94 / 251,764 / 36 | 94 / 251,764 / 36 |
+| 12-card fight | 173 to 175 / 637,804 / 71 | 173 to 175 / 637,808 / 71 | 184 to 186 / 664,796 / 70 | 184 to 186 / 664,800 / 70 |
+| New cards, walls up | 261 to 296 / 642,682 / 70 | 260 to 296 / 642,682 / 71 | 258 to 291 / 667,858 / 69 | 257 to 293 / 667,878 / 70 |
+
+(Triangles are the highest seen.) The last row jumps by about 35 calls and
+32,000 triangles from run to run, on the old code just as on this one: it
+depends on the moment the frame is read, so do not read a change into one run.
+
+Script: 5.5 KB gzip more for the player (all .js of a production build, gzip -9:
+801,424 bytes before, 807,057 after).
 The spells themselves are about 8 KB; packing the game's shaders gives almost
 3 KB back.
+
+## How it was checked
+
+- **Before and after films** of every spell, same scene and same frames, both
+  editions, on a clock the script steps by hand. Also looked at: a dark arena,
+  snow at the lowest graphics level, a night arena, the guest's flipped view,
+  reduced motion, a phone (390 x 844) and a tablet (1024 x 768), a crowd under
+  a blast, spells on both kinds of tower, all three King's abilities, the
+  Thunder Knight, the Lightning Wizard, the Digger and the lane shield.
+- **The built game**, both editions, with every mark, the light, the ice, the
+  funnel, the fire and a falling comet on screen at once: no shader or page
+  error. This matters because only a build packs the shader text; the first
+  version of the packer broke the see-through shader in the built game while
+  dev and every test were fine. A test now holds the rule that was missing.
+- **Tests** for the safety rules (beats a second, brightness, screen flash, how
+  long fire covers), the edge matching the battle's radius, team colours, the
+  pools' limits and the ornaments of both editions.
+
+## What is left
+
+- In a crowd, fire still covers the troops at the very middle of a blast for
+  about 0.25 to 0.3 s. That is at the limit, not under it.
+- The white tint on frozen troops and the size of the damage numbers belong to
+  other files. The numbers sit over the pale heart of a blast.
+- More shaders to compile while the arena loads: 6 or 7 at the top level, about
+  15 at the lowest. Not timed on a real weak phone.
+- The Golden Age's arrows and barrel look like Classic's, apart from the bones.
+- All pictures come from software drawing on a server, not from a real phone.
