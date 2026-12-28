@@ -7,7 +7,7 @@
  *    with team rails, pennant strings, striped pavilions and team banners,
  *    shrubs, stones and flowers along the kerb;
  *  - forest (per side): round-crowned trees and pines in clusters, bushes,
- *    boulders and ground patches, denser away from the court;
+ *    boulders, denser away from the court;
  *  - outer ring (per side, 'full' dressing only): themed set pieces per
  *    look (village, chalets, spires, basalt, crystal, city).
  *
@@ -462,21 +462,6 @@ export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook): Cr
   for (const sx of [-1, 1]) {
     terrace(s, sx, -hd / 2 - 0.9, tLen, setTeam("enemy"), look, seats, rand);
     terrace(s, sx, hd / 2 + 0.9, tLen, setTeam("player"), look, seats, rand);
-  }
-
-  // Ground patches on the apron: worn earth by the terraces, lighter and
-  // darker turf further out, so the surround is not one flat green.
-  const apron = tone(look.apron, 1.0, 1.0);
-  const patch = (x: number, z: number, rx: number, rz: number, c: number): void => {
-    const g = new THREE.CircleGeometry(1, 14);
-    g.rotateX(-Math.PI / 2);
-    g.scale(rx, 1, rz);
-    forest[Math.sign(x) || 1].add(g, c, x, -0.052, z, rand() * 3, () => 1);
-  };
-  for (const sx of [-1, 1]) {
-    for (let i = 0; i < 14; i++) {
-      patch(sx * (hw + 3 + rand() * 9), (rand() - 0.5) * 40, 1.2 + rand() * 2.2, 1 + rand() * 1.8, tone(apron, rand() < 0.5 ? 0.86 : 1.13));
-    }
   }
 
   // Shrubs, stones and flowers hugging the kerb: what a portrait phone sees

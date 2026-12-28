@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import type { ArenaLook, BackdropKind } from "../../arenaLooks";
 
-export const KIT_TRIANGLE_BUDGET = 2000;
+export const KIT_TRIANGLE_BUDGET = 2700;
 /** Kits are laid out against this back wall line (before KIT_SHIFT)... */
 export const KIT_BACK_Z = -21;
 /** ...then the whole set moves this much toward the field, so the sky shows above it. */
@@ -305,21 +305,35 @@ function kiteworks(k: Kit): void {
   const L = k.look;
   const wood = 0xa8763e;
   const woodDk = 0x7a5228;
-  const roof = 0x9a4a2a;
-  const Z = KIT_BACK_Z - 0.4;
-  // The long workshop: plank walls, a gabled roof, two big open doors with a lamp inside.
-  k.part("workshop wall", box(20, 2.2, 1.6), wood, { y: 1.04, z: Z });
-  for (let i = -9; i <= 9; i += 1.5) k.part("plank seam", box(0.06, 2.1, 0.04), woodDk, { x: i, y: 1.04, z: Z + 0.82 });
-  gable(k, "workshop roof", 20.6, 2.2, 1.4, roof, 0, 2.15, Z);
+  const Z = KIT_BACK_Z - 0.2;
+  // Two timber workshops, their gables to the court, trees and sky between
+  // them (one long roof read as a flat red stripe on a phone).
   for (const sx of [-1, 1]) {
-    const x = sx * 3.2;
-    k.part("workshop door", box(1.9, 1.7, 0.08), 0x3a2414, { x, y: 0.8, z: Z + 0.82 });
-    k.part("door lamp", box(0.9, 0.3, 0.04), 0xffc46b, { x, y: 1.3, z: Z + 0.86 }, { glow: true });
+    const x = sx * 3.5;
+    const wall = sx < 0 ? wood : 0xb88a4e;
+    k.part("workshop wall", box(3.4, 1.9, 1.6), wall, { x, y: 0.9, z: Z });
+    const front = cyl(1.96, 1.96, 1.5, 3).rotateX(-Math.PI / 2);
+    k.part("workshop gable", front, shade(wall, 1.06), { x, y: 2.2, z: Z + 0.02, sy: 0.55 });
+    for (let i = -3; i <= 3; i++) if (i) k.part("plank seam", box(0.05, 1.8, 0.04), woodDk, { x: x + i * 0.47, y: 0.9, z: Z + 0.81 });
+    k.part("workshop beam", box(3.6, 0.16, 0.12), woodDk, { x, y: 1.86, z: Z + 0.84 });
+    // The roof: three courses of shingles down each side, a ridge on top.
+    for (const side of [-1, 1]) {
+      for (let c = 0; c < 3; c++) {
+        const t = 0.32 + c * 0.66;
+        k.part("shingles", box(0.76, 0.12, 2.1), [0xb8502e, 0xa24226, 0xc4603a][(c + (sx > 0 ? 1 : 0)) % 3], { x: x + side * t, y: 3.26 - t * 0.68 - c * 0.02, z: Z + 0.1, rz: -side * 0.6 });
+      }
+    }
+    k.part("roof ridge", box(0.26, 0.16, 2.2), woodDk, { x, y: 3.42, z: Z + 0.1 });
+    k.part("workshop door", box(1.3, 1.45, 0.08), 0x3a2414, { x, y: 0.7, z: Z + 0.84 });
+    k.part("door frame", box(1.54, 0.14, 0.12), 0xd8b070, { x, y: 1.48, z: Z + 0.88 });
+    k.part("door lamp", box(0.7, 0.26, 0.04), 0xffc46b, { x, y: 1.15, z: Z + 0.9 }, { glow: true });
     k.light(x, 1.2, Z + 1.4, 0xffc46b, 2.2);
-    // Kites hung on the wall to dry, two each side of each door.
-    diamondKite(k, x + sx * 1.7, 1.75, Z + 0.95, 0.75, [0xe0455a, 0x3b6fe0, 0xf2c14e, 0x59b85a][(sx + 1) / 2], 0xffffff, 0.15 * sx);
-    diamondKite(k, x - sx * 1.7, 1.7, Z + 0.95, 0.7, [0xf28c28, 0xb070e0][(sx + 1) / 2], 0xfff176, -0.1 * sx);
+    // A kite on each gable, and more hung on the wall to dry.
+    diamondKite(k, x, 2.42, Z + 0.92, 0.72, sx < 0 ? 0x3b6fe0 : 0xf2c14e, 0xffffff, 0);
+    diamondKite(k, x + 1.24, 1.2, Z + 0.95, 0.6, sx < 0 ? 0xe0455a : 0x59b85a, 0xffffff, 0.15);
+    diamondKite(k, x - 1.24, 1.16, Z + 0.95, 0.56, sx < 0 ? 0xf28c28 : 0xb070e0, 0xfff176, -0.1);
   }
+  for (const [x, z, s] of [[-0.9, -21.4, 1.15], [1.0, -21.8, 1.3], [-6.2, -21.2, 1.3], [6.4, -21.4, 1.4], [-9.2, -20.6, 1.2], [9.0, -20.8, 1.1]] as const) roundTree(k, x, z, s, L.tree.trunk, L.tree.leafA, L.tree.leafB);
   // A box kite on a trestle at each end, and the drying line between two poles.
   boxKite(k, -9.6, 1.0, -18.6, 1.0, 0xe0455a);
   boxKite(k, 9.6, 1.0, -18.4, 1.0, 0x3b6fe0, -0.4);
@@ -409,8 +423,11 @@ function windmill(k: Kit, x: number, z: number, s: number): void {
 function windmills(k: Kit): void {
   const L = k.look;
   const hedge = L.tree.leafA;
-  // Wheat fields in bands across the back, a hedge in front of them.
-  for (let i = 0; i < 3; i++) k.part("wheat", box(26, 0.3, 0.7), i % 2 ? 0xd8b04a : 0xe4c060, { y: 0.1, z: KIT_BACK_Z - 0.6 - i * 0.7 });
+  // Wheat and pasture on low rounded hills across the back, a hedge in front of them.
+  for (let i = 0; i < 9; i++) {
+    const x = -12 + i * 3 + (i % 2) * 0.6;
+    k.part("wheat", dome(1, 10, 3), [0xe4c060, 0x8fbf4a, 0xd8b04a, 0xb8c850][i % 4], { x, y: -0.1, z: KIT_BACK_Z - 0.5 - (i % 2) * 0.9, sx: 2.9, sy: 0.75 + (i % 3) * 0.3, sz: 1.0 });
+  }
   for (let i = -6; i <= 6; i++) k.part("hedge", rock(1), i % 2 ? hedge : shade(hedge, 0.85), { x: i * 2, y: 0.35, z: KIT_BACK_Z + 0.2, sx: 1.2, sy: 0.55, sz: 0.5, ry: i });
   // The gate: two stone pillars with ball tops, a timber beam and two open gate leaves.
   for (const sx of [-1, 1]) {
@@ -871,6 +888,23 @@ function minaret(k: Kit): void {
   }
 }
 
+/** The forecourt behind the far king in the Golden Age: laid slabs from the gate to the court, a clipped tree in a pot at each side. */
+function forecourt(k: Kit): void {
+  const L = k.look;
+  const slab = new THREE.Color(L.islamic?.town.plaster ?? "#b7a17c").getHex();
+  for (let row = 0; row < 4; row++) {
+    for (let i = 0; i < 6; i++) {
+      const tone = 0.86 + (((i * 7 + row * 5) % 4) / 3) * 0.24;
+      k.part("paving", box(1.44, 0.05, 0.86), shade(slab, tone), { x: -3.75 + i * 1.5 + (row % 2 ? 0.2 : -0.2), y: 0.0, z: -17.5 - row * 0.92 });
+    }
+  }
+  for (const sx of [-1, 1]) {
+    k.part("tree pot", cyl(0.34, 0.26, 0.5, 8), shade(slab, 0.72), { x: sx * 3.9, y: 0.24, z: -18.4 });
+    k.part("pot tree", ball(0.55, 8, 6), L.tree.leafA, { x: sx * 3.9, y: 0.95, z: -18.4 });
+    k.part("pot tree", ball(0.36, 7, 5), L.tree.leafB, { x: sx * 3.9 - 0.1, y: 1.4, z: -18.35 });
+  }
+}
+
 function palm(k: Kit, x: number, z: number, s: number): void {
   const L = k.look;
   k.part("palm trunk", cyl(0.13, 0.2, 2.8, 5), L.tree.trunk, { x, y: 1.34 * s, z, s, rz: 0.06 });
@@ -1011,6 +1045,7 @@ export function buildKit(kind: BackdropKind, look: ArenaLook): Kit {
   const k = new Kit(look);
   k.zShift = KIT_SHIFT;
   KITS[kind](k);
+  if (kind === "minaret" || kind === "alhambra") forecourt(k);
   farTerrace(k);
   k.zShift = 0;
   return k;

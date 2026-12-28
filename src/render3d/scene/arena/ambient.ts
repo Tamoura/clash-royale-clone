@@ -42,42 +42,35 @@ const VERT = /* glsl */ `
     vAlpha = 1.0;
     vSpin = 0.0;
     if (uKind < 0.5) {
-      // Fireflies wander in loops and blink.
       p += vec3(sin(t * (0.4 + aRand.y * 0.5) + ph), sin(t * (0.7 + aRand.z) + ph) * 0.5, cos(t * (0.35 + aRand.w * 0.4) + ph)) * 0.9;
       p.y = uMin.y + 0.3 + position.y * 2.2;
       vAlpha = smoothstep(0.1, 0.9, sin(t * (1.2 + aRand.z * 1.6) + ph * 3.0) * 0.5 + 0.5);
       size = 0.22;
     } else if (uKind < 1.5) {
-      // Snow falls and sways.
       p.y = uMin.y + mod(position.y * uSize.y - t * (0.7 + aRand.y * 0.5), uSize.y);
       p.x += sin(t * 0.8 + ph) * 0.4;
       p.z += cos(t * 0.6 + ph) * 0.3;
       size = 0.1 + aRand.z * 0.09;
     } else if (uKind < 2.5) {
-      // Embers rise, flicker and burn out near the top.
       float h = mod(position.y * uSize.y + t * (0.8 + aRand.y * 0.9), uSize.y);
       p.y = uMin.y + h;
       p.x += sin(t * 1.3 + ph) * 0.35;
       vAlpha = (1.0 - h / uSize.y) * (0.6 + 0.4 * sin(t * 9.0 + ph));
       size = 0.08 + aRand.z * 0.08;
     } else if (uKind < 3.5 || (uKind > 4.5 && uKind < 5.5)) {
-      // Leaves and petals tumble down on the breeze.
       p.y = uMin.y + mod(position.y * uSize.y - t * (0.35 + aRand.y * 0.25), uSize.y);
       p.x = uMin.x + mod(position.x * uSize.x + t * (0.5 + aRand.z * 0.4) + sin(t + ph) * 0.6, uSize.x);
       vSpin = t * (1.5 + aRand.w * 2.0) + ph;
       size = uKind < 3.5 ? 0.24 : 0.18;
     } else if (uKind < 4.5) {
-      // Sand streams low and fast across the court.
       p.x = uMin.x + mod(position.x * uSize.x + t * (2.4 + aRand.y * 1.6), uSize.x);
       p.y = uMin.y + position.y * 0.9 + sin(t * 2.0 + ph) * 0.1;
       vAlpha = 0.65;
       size = 0.07 + aRand.z * 0.05;
     } else {
-      // Stars: motes of light hanging in the air, twinkling.
       vAlpha = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (1.5 + aRand.y * 2.5) + ph), 3.0);
       size = 0.12 + aRand.z * 0.08;
     }
-    // A phase's gust (Classic, flourish.ts): everything streams sideways and back.
     p.x += uGust * (0.6 + aRand.w * 0.8);
     p.y += uGust * 0.25 * aRand.z;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -96,7 +89,6 @@ const FRAG = /* glsl */ `
     vec2 c = gl_PointCoord - 0.5;
     float a;
     if (uKind > 2.5 && uKind < 3.5 || uKind > 4.5 && uKind < 5.5) {
-      // A tumbling leaf/petal: an ellipse that flips as it turns.
       float s = sin(vSpin);
       float k = cos(vSpin);
       vec2 r = vec2(c.x * k - c.y * s, c.x * s + c.y * k);

@@ -169,8 +169,10 @@ export function makeCrowd(seats: CrowdSeat[], teamShare = TEAM_SHARE): Crowd | n
  * Pose every spectator. `t` is the clock (s); `bob` (0..1) the idle sway,
  * `jump` (0..1) the crown celebration, `wave` (0..1) the tower-hit wave.
  * `count` limits the work to the first seats (the rest keep their pose).
+ * `fans`: whose crown it was (their supporters jump, the others clap along
+ * low); `gasp` (0..1): everyone rises together at a big spell.
  */
-export function poseCrowd(c: Crowd, t: number, jump: number, wave: number, bob = 0, count = Infinity): void {
+export function poseCrowd(c: Crowd, t: number, jump: number, wave: number, bob = 0, count = Infinity, fans: Side | null = null, gasp = 0): void {
   const n = Math.min(count, c.seats.length);
   for (let i = 0; i < n; i++) {
     const s = c.seats[i];
@@ -181,7 +183,9 @@ export function poseCrowd(c: Crowd, t: number, jump: number, wave: number, bob =
     let sway = 0;
     if (t >= 0) {
       lift += bob * Math.max(0, Math.sin(t * 2.2 * sp + ph)) * 0.025;
-      lift += jump * Math.abs(Math.sin(t * 10 * sp + ph)) * 0.2;
+      const mine = fans === null || s.side === fans;
+      lift += jump * Math.abs(Math.sin(t * (mine ? 8 : 6) * sp + ph)) * (mine ? 0.3 : 0.08);
+      lift += gasp * (0.1 + 0.08 * Math.sin(ph));
       sway += (wave + (c.raised[i] ? jump * 0.6 : 0)) * Math.sin(t * 7 * sp + ph) * 0.28;
     }
     E.set(0, s.face, sway);

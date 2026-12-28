@@ -6,9 +6,9 @@
  *    shows above it;
  *  - the kit (kits.ts) behind the enemy king, as two vertex-coloured
  *    meshes (lit + glow), plus Treehouse Woods' animated waterfall;
- *  - two flat far silhouette layers (hills, peaks, domes, skyline) at
- *    z -27 and -36, placed by where they land on screen, hazed toward the
- *    horizon colour;
+ *  - three flat far silhouette layers (hills, peaks, domes, skyline, and a
+ *    near line of trees) between z -25 and -36, placed by where they land on
+ *    screen, hazed toward the horizon colour, each with a sunlit crest;
  *  - a low foreground lip at z +17..+19 that stays under your king.
  *
  * Everything sits in one group that turns 180 degrees for the online
@@ -20,6 +20,7 @@ import type { ArenaLook, BackdropKind } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { CAM_HOME } from "../common";
 import { teamColor as liveTeamColor } from "../../teamColors";
+import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitLight, type KitSeat } from "./kits";
 import { makeWaterfall, type WaterfallHandle } from "./river";
@@ -132,7 +133,7 @@ const SILHOUETTES: Record<BackdropKind, [Profile, Profile]> = {
   alhambra: [cypress(1.2), peaks(1.6, 4.5)],
 };
 
-/** Two silhouette cards as one vertex-coloured mesh. */
+/** Three silhouette cards as one vertex-coloured mesh. */
 function buildSilhouettes(look: ArenaLook, mat: THREE.MeshBasicMaterial): THREE.Mesh {
   const seed = hashString(`sil:${look.id}`);
   const r = (i: number): number => {
@@ -145,24 +146,37 @@ function buildSilhouettes(look: ArenaLook, mat: THREE.MeshBasicMaterial): THREE.
   const col: number[] = [];
   const horizon = new THREE.Color(look.skyHorizon);
   const ground = new THREE.Color(look.far);
-  const layers: Array<{ z: number; base: number; profile: Profile; tint: number }> = [
-    { z: -36, base: 16.5, profile: far, tint: 0.28 },
-    { z: -27, base: 15.9, profile: near, tint: 0.5 },
+  // The nearest line: whatever grows or stands there, small and round, so
+  // three depths show between the kit and the sky.
+  const brush: Profile = (x, q) => near(x * 1.3 + 9, q) * 0.45 + canopy(0.5)(x * 1.6, q) * 0.7 - 0.25;
+  const layers: Array<{ z: number; base: number; profile: Profile; tint: number; rim: number }> = [
+    { z: -36, base: 17.5, profile: far, tint: 0.26, rim: 0.3 },
+    { z: -30, base: 16.7, profile: near, tint: 0.5, rim: 0.26 },
+    { z: -25, base: 15.7, profile: brush, tint: 0.78, rim: 0.2 },
   ];
+  const sun = new THREE.Color(look.sun);
+  // Under a dark sky the crests only just catch light (bright lines there read as scribble).
+  const catchLight = look.nightPools || horizon.g < 0.2 ? 0.25 : 1;
+  const step = 0.4;
+  const W = 36;
   for (const L of layers) {
-    // Aerial perspective: the far layer is mostly sky, the near one mostly land.
-    const top = new THREE.Color().copy(horizon).lerp(ground, L.tint);
-    const bottom = new THREE.Color().copy(top).lerp(horizon, 0.55);
-    const yBottom = yForScreen(L.base - 3, L.z);
-    for (let x = -42; x < 42; x += 0.5) {
-      // Kept low: the sky must still show above them under the HUD.
-      const u0 = Math.min(21.5, L.base + 0.75 * L.profile(x, r));
-      const u1 = Math.min(21.5, L.base + 0.75 * L.profile(x + 0.5, r));
-      const y0 = yForScreen(u0, L.z);
-      const y1 = yForScreen(u1, L.z);
-      pos.push(x, yBottom, L.z, x + 0.5, yBottom, L.z, x + 0.5, y1, L.z);
-      pos.push(x, yBottom, L.z, x + 0.5, y1, L.z, x, y0, L.z);
-      for (const c of [bottom, bottom, top, bottom, top, top]) col.push(c.r, c.g, c.b);
+    // Aerial perspective: the far layer is mostly sky, the near one mostly
+    // land; each has a sunlit crest and sinks into its own haze.
+    const body = new THREE.Color().copy(horizon).lerp(ground, L.tint);
+    const crest = new THREE.Color().copy(body).lerp(sun, L.rim * catchLight);
+    const foot = new THREE.Color().copy(body).lerp(horizon, 0.5);
+    // Kept low: the sky must still show above them under the HUD.
+    const top = (x: number): number => Math.min(21.5, L.base + 0.75 * L.profile(x, r));
+    const strip = (x: number, a0: number, a1: number, b0: number, b1: number, lo: THREE.Color, hi: THREE.Color): void => {
+      const y = [a0, a1, b1, b0].map((u) => yForScreen(u, L.z));
+      pos.push(x, y[0], L.z, x + step, y[1], L.z, x + step, y[2], L.z, x, y[0], L.z, x + step, y[2], L.z, x, y[3], L.z);
+      for (const c of [lo, lo, hi, lo, hi, hi]) col.push(c.r, c.g, c.b);
+    };
+    for (let x = -W; x < W - 1e-6; x += step) {
+      const u0 = top(x);
+      const u1 = top(x + step);
+      strip(x, L.base - 4, L.base - 4, u0 - 0.3, u1 - 0.3, foot, body);
+      strip(x, u0 - 0.3, u1 - 0.3, u0, u1, body, crest);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -224,7 +238,7 @@ function addLip(k: Kit): void {
  * wide screen); Classic keeps its look's far ground.
  */
 export function farGroundMaterial(look: ArenaLook): THREE.MeshToonMaterial {
-  return look.islamic ? toon(look.apron) : new THREE.MeshToonMaterial({ color: look.far });
+  return groundLight(look.islamic ? toon(look.apron) : new THREE.MeshToonMaterial({ color: look.far }), 0.2);
 }
 
 /** Build the backdrop for the current look; `glow` makes the dimmable glow material. */

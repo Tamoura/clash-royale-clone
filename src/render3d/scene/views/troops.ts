@@ -377,8 +377,10 @@ export function contactShadowTex(): THREE.CanvasTexture {
     c.width = c.height = 64;
     const ctx = c.getContext("2d")!;
     const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
-    g.addColorStop(0, "rgba(10,12,28,0.85)");
-    g.addColorStop(0.55, "rgba(10,12,28,0.45)");
+    // Dark right under the feet and gone soon after: it grounds, it does not smudge.
+    g.addColorStop(0, "rgba(10,12,32,0.92)");
+    g.addColorStop(0.42, "rgba(10,12,32,0.66)");
+    g.addColorStop(0.7, "rgba(10,12,32,0.2)");
     g.addColorStop(1, "rgba(10,12,28,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
