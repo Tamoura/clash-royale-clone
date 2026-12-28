@@ -43,16 +43,18 @@ function pastTemplate(code: string, at: number): number {
 /**
  * One shader's text without comments, indentation or needless spaces. Lines
  * that start with # (includes, defines, ifs) keep their own line and their
- * spacing; a space beside + or - stays (two signs must not run together).
+ * spacing; a space beside + or - stays (two signs must not run together);
+ * and a piece that starts or ends on a line of its own still does, since
+ * pieces are glued onto other shaders (a statement must never land on the
+ * end of someone else's #endif).
  */
 export function packGlsl(text: string): string {
-  return text
+  const lines = text
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
     .map((l) => l.replace(/\/\/.*$/, "").trim())
-    .filter((l) => l)
-    .map((l) => (l[0] === "#" ? l : l.replace(/ *([=*/,(){}<>;?:|&]) */g, "$1")))
-    .join("\n");
+    .map((l) => (l[0] === "#" ? l : l.replace(/ *([=*/,(){}<>;?:|&]) */g, "$1")));
+  return lines.filter((l, i) => l || i === 0 || i === lines.length - 1).join("\n");
 }
 
 /** `code` with every marked shader packed; its `${...}` expressions are left as they are. */
