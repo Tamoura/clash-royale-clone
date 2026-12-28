@@ -86,7 +86,7 @@ import { towerDome } from "../arena/build";
 import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
-import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst, puff } from "../fx/effects";
+import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst } from "../fx/effects";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
 import { dustSkirt } from "../fx/spells";
@@ -1380,7 +1380,10 @@ export function towersOnEvent(b: Battle3D, ev: BattleEvent): void {
         break;
       }
       if (ev.kind === "building") {
-        puff(b, ev.x, ev.y, 0x8b7c69, 1.6);
+        // It breaks up as a tower does: pieces of it, and a small roll of the same dust.
+        b.fx.emit("debris", ev.x, ev.y, { radius: 0.75, count: 9 });
+        const w = toWorld(ev.x, ev.y);
+        if ((b.fx as VfxPool).stage) dustSkirt(b.fx as VfxPool, w.x, w.z, 0.45, 1.5, 0, 10, 0.3);
         break;
       }
       const king = ev.kind === "king-tower";

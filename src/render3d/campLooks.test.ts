@@ -141,7 +141,7 @@ describe("a camp folds up, it does not crumble like a tower", () => {
     return { b: { scene: new THREE.Scene(), fx } as unknown as Battle3D, emitted };
   }
 
-  it("canvas scraps and a little dust for a camp; dust alone for any other building", async () => {
+  it("canvas scraps and a little dust for a camp; pieces and rolling dust for any other building", async () => {
     const { towersOnEvent } = await import("./scene/views/towers");
     const { campAccent, campCanvas } = await import("./scene/fx/effects");
     const camp = fakeBattle();
@@ -153,7 +153,7 @@ describe("a camp folds up, it does not crumble like a tower", () => {
     expect(camp.emitted[2].color).toBe(campAccent());
     const cannon = fakeBattle();
     towersOnEvent(cannon.b, { type: "death", kind: "building", cardId: "cannon", side: "player", x: 6, y: 22 });
-    expect(cannon.emitted.map((e) => e.preset)).toEqual(["smoke"]);
+    expect(cannon.emitted.map((e) => e.preset)).toEqual(["debris"]);
   });
 
   it("its canvas is a warm cream (never a grave's grey or green)", async () => {

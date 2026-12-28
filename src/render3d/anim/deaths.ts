@@ -336,7 +336,7 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
     d.body.quaternion.multiplyQuaternions(Q_TIP, Q_YAW);
     if (t >= T && !d.puffed) {
       d.puffed = true;
-      d.fx.emit("dust", d.ax, d.ay, { radius: 0.55 });
+      d.fx.emit("hit-dust", d.ax, d.ay, { radius: 0.75, count: 4 });
     }
     const s = t - T - TUMBLE_REST;
     const k = s > 0 ? Math.max(0, 1 - s / TUMBLE_SHRINK) : 1;
@@ -356,6 +356,7 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
   if (KO.sink > 0 && !d.puffed) {
     d.puffed = true;
     const h = d.height * 0.5;
-    d.fx.emit("dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.6 });
+    // It goes in a puff of the floor's own dust, not by fading.
+    d.fx.emit("hit-dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.75, count: 4 });
   }
 }
