@@ -423,16 +423,51 @@ describe("bloom contract and toon FX", () => {
     expect(Math.max(...sizes)).toBeLessThanOrEqual(IMPACT_PUFF_MAX);
   });
 
-  it("a hit throws 4-6 inked spark beads", async () => {
+  // Round 12: a blow is a pop shaped like the weapon and a piece or two that
+  // bounce, not a handful of beads.
+  it("a melee blow draws its own shape and 1 to 4 bouncing pieces; heavier blows are bigger", async () => {
     const { CELL } = await import("./atlas");
-    const { hitSparks } = await import("./effects");
-    for (const p of [1, 4, 10, 18]) {
-      const n = hitSparks(p);
-      expect(n).toBeGreaterThanOrEqual(4);
-      expect(n).toBeLessThanOrEqual(6);
-      const stars: number[] = [];
-      emitPreset({ spawn: (_k, s) => s.cell === CELL.SPARK && stars.push(1), rand: Math.random, scale: () => 1 }, "hitSpark", 0, 0, 0, { count: n });
-      expect(stars.length).toBe(n);
+    const { contact } = await import("./hits");
+    const { MODE_BOUNCE } = await import("../../particles");
+    const shape = { cut: CELL.SLASH, crush: CELL.POW, pierce: CELL.SLASH, claw: CELL.CLAW, bite: CELL.CHOMP } as const;
+    const widest: number[] = [];
+    for (const w of [1, 2, 3, 4] as const) {
+      for (const kind of ["cut", "crush", "pierce", "claw", "bite"] as const) {
+        const v = new VfxPool(host());
+        const got: ParticleSpec[] = [];
+        v.spawn = (_k, p) => void got.push({ ...p });
+        const b = { fx: v, byId: new Map() } as unknown as Parameters<typeof contact>[0];
+        contact(b, v, kind, w, null, 9, 12, 9, 13.4);
+        expect(got.some((p) => p.cell === shape[kind]), `${kind} ${w}`).toBe(true);
+        const loose = got.filter((p) => p.mode === MODE_BOUNCE);
+        expect(loose.length, `${kind} ${w}`).toBe(kind === "bite" ? 0 : w);
+        // The pop itself is over in under a quarter second and hides no body for longer.
+        for (const p of got) if (p.cell === CELL.POW || p.cell === CELL.SLASH) expect(p.life).toBeLessThan(0.25);
+        if (kind === "crush") widest.push(Math.max(...got.filter((p) => p.cell === CELL.POW).map((p) => p.size1)));
+      }
+    }
+    for (let i = 1; i < widest.length; i++) expect(widest[i]).toBeGreaterThan(widest[i - 1]);
+  });
+
+  it("only the small core of a pop is hot, and nothing sprays rays out of a point", async () => {
+    const { CELL } = await import("./atlas");
+    const { contact, shotImpact } = await import("./hits");
+    const { projectileStyle } = await import("../../projectiles");
+    const v = new VfxPool(host());
+    const got: Array<{ kind: PoolKind; p: ParticleSpec }> = [];
+    v.spawn = (kind, p) => void got.push({ kind, p: { ...p } });
+    const b = { fx: v, byId: new Map() } as unknown as Parameters<typeof contact>[0];
+    contact(b, v, "cut", 4, null, 9, 12, 9, 13.4);
+    for (const id of ["musketeer", "wizard", "archers", "electro-wizard", "ice-wizard", "witch", "executioner", "minions", "royal-giant", "kite-flyer", "lamp-keeper"] as CardId[]) {
+      const n = got.length;
+      shotImpact(b, v, projectileStyle(id, "troop"), 0, 1, 0, 0, -1, 1.2);
+      expect(got.length, id).toBeGreaterThan(n + 1);
+    }
+    for (const { kind, p } of got) {
+      const lum = 0.2126 * p.r0 + 0.7152 * p.g0 + 0.0722 * p.b0;
+      if (kind === "alpha") expect(lum).toBeLessThanOrEqual(1.0001);
+      else expect(p.cell === CELL.SOFT ? p.size0 : p.size0 * 0.2).toBeLessThanOrEqual(1.05); // a core, or a cut's thin middle
+      expect(p.cell).not.toBe(CELL.STREAK);
     }
   });
 

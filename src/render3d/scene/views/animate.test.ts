@@ -4,6 +4,7 @@ import { getCard } from "../../../game/cards";
 import { buildTroop } from "../../characters3d";
 import type { Battle3D } from "../../scene3d";
 import { SWARM_PUFF_CAP } from "../../swarmFx";
+import { fxTeamColor } from "../fx/spells";
 import { dropLanded, isFrozen, setFrozen, viewsOnEvent, type TroopAnim } from "./animate";
 
 /** Just enough of a battle view for the status code. */
@@ -114,11 +115,11 @@ describe("a troop dropped in from the sky lands", () => {
     return { kind: "troop", side: "player", x: 4, y: 20, radius: card.unit.radius, cardId: id } as unknown as Entity;
   };
 
-  it("one of a swarm lands with a soft team-colour puff, not the cream dust and contact ring", () => {
+  it("one of a swarm lands with a soft puff and a small hoop, both in its team's colour, not a big landing's dust", () => {
     for (const id of ["skeleton-army", "bats"] as const) {
       const { b, names } = landing();
       dropLanded(b, {}, unit(id), false);
-      expect(names(), id).toEqual(["swarm-puff"]);
+      expect(names(), id).toEqual(["swarm-puff", "swarm-hoop"]);
     }
   });
 
@@ -126,13 +127,32 @@ describe("a troop dropped in from the sky lands", () => {
     const { b, names } = landing();
     for (let i = 0; i < 15; i++) dropLanded(b, {}, unit("skeleton-army"), false);
     expect(names().filter((n) => n === "swarm-puff")).toHaveLength(SWARM_PUFF_CAP);
-    expect(names().some((n) => n === "dust" || n === "contact")).toBe(false);
+    expect(names().filter((n) => n === "swarm-hoop")).toHaveLength(SWARM_PUFF_CAP);
+    expect(names().some((n) => n.startsWith("land-"))).toBe(false);
   });
 
-  it("a Knight still lands with floor dust and a contact ring in its spawn colour", () => {
+  it("a Knight lands in floor dust inside a hoop of his team's colour; a card with its own colour adds a hoop in it", () => {
     const { b, emit, names } = landing();
-    dropLanded(b, { spawnColor: 0x123456, spawnBurst: 0.5 }, unit("knight"), false);
-    expect(names()).toEqual(["dust", "contact"]);
-    for (const c of emit.mock.calls) expect((c[3] as { color: number }).color).toBe(0x123456);
+    dropLanded(b, { spawnColor: 0x123456, spawnBurst: 0.45 }, unit("knight"), false);
+    expect(names()).toEqual(["land-dust", "land-hoop"]);
+    expect((emit.mock.calls[1][3] as { color: number }).color).toBe(fxTeamColor("player"));
+    const own = landing();
+    dropLanded(own.b, { spawnColor: 0x123456, spawnBurst: 0.85 }, unit("knight"), false);
+    expect(own.names()).toEqual(["land-dust", "land-hoop", "land-hoop"]);
+    expect((own.emit.mock.calls[2][3] as { color: number }).color).toBe(0x123456);
+  });
+
+  it("a heavy one lands in more: a bigger hoop, more dust, clods and a cracked floor", () => {
+    const light = landing();
+    dropLanded(light.b, {}, unit("knight"), false);
+    const heavy = landing();
+    const decal = vi.fn();
+    Object.assign(heavy.b.fx, { decal });
+    Object.assign(heavy.b, { shakeCtl: { add: vi.fn() } });
+    dropLanded(heavy.b, {}, { ...unit("knight"), radius: 0.95 } as Entity, true);
+    expect(heavy.names()).toEqual(["land-dust", "land-hoop", "land-clods"]);
+    expect(decal).toHaveBeenCalledTimes(1);
+    const r = (l: ReturnType<typeof landing>): number => (l.emit.mock.calls[1][3] as { radius: number }).radius;
+    expect(r(heavy)).toBeGreaterThan(r(light));
   });
 });

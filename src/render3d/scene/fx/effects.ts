@@ -15,10 +15,10 @@ import type { BattleEvent, BattleState, Entity } from "../../../game/battle";
 import { getCard, type CardId } from "../../../game/cards";
 import { deathStyle } from "../../deathfx";
 import { SWARM_RADIUS, SwarmPuffGate, isSwarmCard, sandTeam, softTeam } from "../../swarmFx";
-import { impactStyle } from "../../impactfx";
 import { MODE_GROUND, MODE_SEGMENT, clearSpec, type ParticleSpec } from "../../particles";
-import { FLETCH_CREAM, projectileStyle, type ProjectileStyle } from "../../projectiles";
+import { FLETCH_CREAM, SHOT_TAIL, projectileStyle, type ProjectileStyle } from "../../projectiles";
 import { towerHitLabel, type DamageLabel } from "../../popups";
+import { DROP_FALL, spawnRecipe } from "../../spawnfx";
 import type { Battle3D } from "../../scene3d";
 import { LOOK_AT, PREV_POS, arabic, disposeDeep, toWorld, viewSide, type EntityView } from "../common";
 import { addShake } from "../camera";
@@ -29,6 +29,9 @@ import { RIBBON_MAX_STEPS, RIBBON_PUFF0, RIBBON_SPACING } from "./presets";
 import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact } from "./comet";
 import { diggerEmerge } from "./burrow";
+import { contactHeight, initHits, meleeContact, ribbonsOf, shotFlash, shotImpact, whoStands } from "./hits";
+import { RIBBON_POINTS } from "./ribbons";
+import { arrowShape, axeShape, ballShape, boneShape, bulletShape, crystalShape, inked, quillShape, sparkShape } from "./shotShapes";
 
 /** The pool behind b.fx (initFx always installs one). */
 function V(b: Battle3D): VfxPool {
@@ -69,16 +72,56 @@ interface FxState {
   ewiz: { x: number; y: number; side: Side } | null;
   /** Pooled projectile objects by style key. */
   freeProj: Map<string, THREE.Object3D[]>;
+  /** The flight of every shot in the air, by its id. */
+  shots: Map<number, Shot>;
+  /** Landed shots whose tails are still running out, and records to use again. */
+  spent: Shot[];
+  freeShots: Shot[];
   /** How many swarm members' puffs show at once (swarmFx.ts). */
   swarm: SwarmPuffGate;
 }
+
+/** One shot's flight as it is drawn: where it was last tick and is now, whom it flies at, and its tail. */
+interface Shot {
+  style: ProjectileStyle;
+  side: Side;
+  /** Launch height, and the battle time of the last tick read. */
+  y0: number;
+  tick: number;
+  /** Arena spot at the last two ticks. */
+  px: number;
+  py: number;
+  cx: number;
+  cy: number;
+  /** The target as last seen: arena spot, size and the height it is struck at. */
+  tx: number;
+  ty: number;
+  tr: number;
+  th: number;
+  /** Ground direction of flight. */
+  dx: number;
+  dz: number;
+  splash: number;
+  /** Bodies a piercing shot has gone through. */
+  pierced: number;
+  /** The tail: world points and their times, the oldest first. */
+  n: number;
+  pts: Float32Array;
+  at: Float32Array;
+}
+
+const newShot = (): Shot => ({
+  style: projectileStyle(null, "princess-tower"), side: "player", y0: 1, tick: -1, px: 0, py: 0, cx: 0, cy: 0,
+  tx: 0, ty: 0, tr: 0.5, th: 1, dx: 0, dz: 1, splash: 0, pierced: 0,
+  n: 0, pts: new Float32Array(RIBBON_POINTS * 3), at: new Float32Array(RIBBON_POINTS),
+});
 
 const STATE = new WeakMap<Battle3D, FxState>();
 
 function fxState(b: Battle3D): FxState {
   let s = STATE.get(b);
   if (!s) {
-    s = { pending: [], ewiz: null, freeProj: new Map(), swarm: new SwarmPuffGate() };
+    s = { pending: [], ewiz: null, freeProj: new Map(), shots: new Map(), spent: [], freeShots: [], swarm: new SwarmPuffGate() };
     STATE.set(b, s);
   }
   return s;
@@ -104,6 +147,16 @@ export function initFx(b: Battle3D): VfxPool {
   );
   v.beforeUpdate = () => flushCasts(b);
   b.fx = v;
+  initHits(b, v); // swing arcs and shot tails (ribbons.ts)
+  const st = fxState(b);
+  v.parts.push({
+    flush: () => undefined,
+    reset: () => {
+      st.shots.clear();
+      st.spent.length = 0;
+      st.swarm.reset();
+    },
+  });
   return v;
 }
 
@@ -197,11 +250,28 @@ export function emitSparks(
   }
 }
 
-/** Muzzle flash at fire time; the shot itself is sim-driven. */
+/** How far in front of its shooter a shot is let go (tiles). */
+const MUZZLE_OUT = 0.6;
+
+/** The flash as a shot leaves the bow, barrel or hand, in its own kind; the shot itself is sim-driven. */
 export function projectile(b: Battle3D, ev: Extract<BattleEvent, { type: "attack" }>): void {
   const style = projectileStyle(ev.cardId, ev.kind);
-  if (!style.muzzleFlash) return;
-  V(b).emit("muzzle", ev.x, ev.y, { z: ev.kind === "troop" ? 0.9 : 1.6, color: style.impactColor });
+  const dx = ev.targetX - ev.x;
+  const dz = ev.targetY - ev.y;
+  const d = Math.max(1e-3, Math.hypot(dx, dz));
+  const w = toWorld(ev.x, ev.y);
+  const out = Math.min(MUZZLE_OUT, d * 0.4);
+  shotFlash(b, V(b), style, w.x + (dx / d) * out, launchHeight(b, ev.kind, ev.x, ev.y), w.z + (dz / d) * out, dx / d, dz / d);
+}
+
+/** The height a shot starts from: a tower's archer on her roof, a flyer in the air, a hand or a bow. */
+function launchHeight(b: Battle3D, kind: Entity["kind"], ax: number, ay: number): number {
+  const from = whoStands(b, ax, ay, 0.7);
+  if (kind === "princess-tower" || kind === "king-tower") {
+    const roof = (from && b.towerRoofOf(from.id)) ?? ROOF_FALLBACK[kind === "king-tower" ? "king" : "princess"];
+    return roof.deck + 0.75;
+  }
+  return from?.flying ? 1.85 : 1.05;
 }
 
 // --- sim projectiles: cached geometry/materials, pooled objects -----------
@@ -263,15 +333,6 @@ function xform(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, 
   return M4.compose(P3.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S3.set(sx, sy, sz)).clone();
 }
 
-function merged(key: string, parts: () => THREE.BufferGeometry[]): THREE.BufferGeometry {
-  return sharedGeo(key, () => {
-    const list = parts();
-    const g = mergeGeometries(list, false) ?? list[0];
-    for (const p of list) if (p !== g) p.dispose();
-    return g;
-  });
-}
-
 /** Unlit vertex-coloured material; `hot` keeps HDR colours (cores) and adds light. */
 function vcMat(key: string, hot: boolean, additive = false): THREE.Material {
   return sharedMat(`vc|${key}`, () => {
@@ -312,7 +373,7 @@ export function fireballCoreColor(out: THREE.Color): THREE.Color {
 
 /** Three-tone toon flame petals (red-orange shell, orange body) round a core, pointing back. */
 function fireballGeometry(size: number): THREE.BufferGeometry {
-  return merged(`fireball-petals|${size}`, () => {
+  return sharedGeo(`fireball-petals|${size}`, () => {
     const parts: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
@@ -323,30 +384,15 @@ function fireballGeometry(size: number): THREE.BufferGeometry {
       parts.push(paint(new THREE.SphereGeometry(size * 0.62, 10, 8), 0xe2471b, 1, xform(ox, oy, -size * 0.75, Math.sin(a) * tilt, -Math.cos(a) * tilt, 0, 0.72, 0.72, 1.9)));
       parts.push(paint(new THREE.SphereGeometry(size * 0.48, 10, 8), 0xff9a2e, 1, xform(ox * 0.8, oy * 0.8, -size * 0.45, Math.sin(a) * tilt, -Math.cos(a) * tilt, 0, 0.72, 0.72, 1.6)));
     }
-    return parts;
+    return inked(parts);
   });
 }
 
-/** A fletched arrow, one draw: shaft, steel head and three feathers. */
-function arrowGeometry(shaft: number, fletch: number, length = 0.78): THREE.BufferGeometry {
-  return merged(`arrow|${shaft}|${fletch}|${length}`, () => {
-    const parts: THREE.BufferGeometry[] = [];
-    parts.push(paint(new THREE.CylinderGeometry(0.04, 0.04, length, 6), shaft, 1, xform(0, 0, 0, Math.PI / 2)));
-    // A four-sided steel head (an octahedron stretched forward).
-    parts.push(paint(new THREE.OctahedronGeometry(0.11), 0x3d4650, 1, xform(0, 0, length / 2 + 0.06, 0, 0, 0, 0.9, 0.9, 1.7)));
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2;
-      parts.push(paint(new THREE.BoxGeometry(0.02, 0.15, 0.26), fletch, 1, xform(Math.sin(a) * 0.075, Math.cos(a) * 0.075, -length / 2 + 0.12, 0, 0, -a)));
-    }
-    return parts;
-  });
-}
-
-/** A musket ball with a hot streak behind it (additive, fading to nothing at the tail). */
+/** The Lamp Keeper's beam: a hot streak (additive, fading to nothing at its tail). */
 function tracerGeometry(color: number): THREE.BufferGeometry {
   return sharedGeo(`tracer|${color}`, () => {
-    const len = 0.95;
-    const g = new THREE.CylinderGeometry(0.06, 0.012, len, 6, 1).toNonIndexed();
+    const len = 1.3;
+    const g = new THREE.CylinderGeometry(0.1, 0.02, len, 6, 1).toNonIndexed();
     g.applyMatrix4(xform(0, 0, -len / 2, Math.PI / 2));
     g.deleteAttribute("uv");
     const pos = g.getAttribute("position");
@@ -359,7 +405,7 @@ function tracerGeometry(color: number): THREE.BufferGeometry {
       col[i * 3 + 2] = c.b * f * f;
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const ball = paint(new THREE.SphereGeometry(0.075, 8, 6), 0xffffff, 0, undefined);
+    const ball = paint(new THREE.SphereGeometry(0.13, 8, 6), 0xffffff, 0, undefined);
     const bc = ball.getAttribute("color");
     for (let i = 0; i < bc.count; i++) bc.setXYZ(i, c.r, c.g, c.b);
     const out = mergeGeometries([g, ball], false)!;
@@ -369,50 +415,29 @@ function tracerGeometry(color: number): THREE.BufferGeometry {
   });
 }
 
-/** An electric core with spikes (additive). */
-function boltGeometry(size: number, color: number): THREE.BufferGeometry {
-  return merged(`bolt|${size}|${color}`, () => {
-    const c = coreColor(color, new THREE.Color());
-    const hex = new THREE.Color(c.r / 2.3, c.g / 2.3, c.b / 2.3).getHex();
-    return [
-      paint(new THREE.SphereGeometry(size * 0.55, 10, 8), hex, 2.3),
-      paint(new THREE.OctahedronGeometry(size * 1.15), color, 0.9, xform(0, 0, 0, 0.5, 0.3, 0.7, 1, 0.45, 1)),
-      paint(new THREE.OctahedronGeometry(size * 1.0), color, 0.9, xform(0, 0, 0, 1.2, 0.9, 0.1, 0.45, 1, 1)),
-    ];
-  });
-}
-
-/** A pale ice crystal pointing along its flight. */
-function shardGeometry(size: number, color: number): THREE.BufferGeometry {
-  return merged(`shard|${size}|${color}`, () => [
-    paint(new THREE.OctahedronGeometry(size), color, 1, xform(0, 0, 0, 0, 0, Math.PI / 4, 0.55, 0.55, 1.9)),
-    paint(new THREE.OctahedronGeometry(size * 0.55), 0xeefaff, 1, xform(0, 0, size * 0.25, 0, 0, Math.PI / 4, 0.5, 0.5, 1.6)),
-  ]);
-}
-
 /**
  * The Kite Flyer's swooping kite (round 11): a delta sail pointing along its
  * flight, three panels (no spars, never a cross) and a short tail of bows.
  */
 function kiteGeometry(size: number, color: number): THREE.BufferGeometry {
-  return merged(`kite|${size}|${color}`, () => {
+  return sharedGeo(`kite|${size}|${color}`, () => {
     const tri = (pts: [number, number][], hex: number): THREE.BufferGeometry => {
       const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * size, y * size)));
       // Lying flat, nose forward along +z (the flight).
       return paint(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }), hex, 1, xform(0, 0, 0, -Math.PI / 2));
     };
-    return [
+    return inked([
       tri([[0, 1], [-1, -0.8], [-0.3, -0.8]], color),
       tri([[0, 1], [-0.3, -0.8], [0.3, -0.8]], 0xf2d24a),
       tri([[0, 1], [0.3, -0.8], [1, -0.8]], color),
       ...[0, 1, 2].map((i) => paint(new THREE.SphereGeometry(size * 0.16, 6, 5), i % 2 ? 0xf2d24a : 0x9ad8b8, 1, xform(0, 0.01, -size * (1.05 + i * 0.35)))),
-    ];
+    ]);
   });
 }
 
 /** The falconer's falcon diving (round 11): a brown body, cream breast, wings spread wide, gold beak forward. */
 function falconGeometry(size: number, color: number): THREE.BufferGeometry {
-  return merged(`falcon|${size}|${color}`, () => [
+  return sharedGeo(`falcon|${size}|${color}`, () => inked([
     paint(new THREE.SphereGeometry(size * 0.5, 10, 8), color, 1, xform(0, 0, 0, 0, 0, 0, 0.8, 0.7, 1.5)),
     paint(new THREE.SphereGeometry(size * 0.36, 8, 6), 0xe8dcc0, 1, xform(0, -size * 0.12, size * 0.15, 0, 0, 0, 0.8, 0.6, 1.2)),
     paint(new THREE.SphereGeometry(size * 0.3, 8, 6), color, 1, xform(0, size * 0.05, size * 0.75)),
@@ -421,27 +446,39 @@ function falconGeometry(size: number, color: number): THREE.BufferGeometry {
     paint(new THREE.SphereGeometry(size * 0.5, 10, 6), 0x5c3c22, 1, xform(size * 0.85, size * 0.05, -size * 0.1, 0, 0.35, 0, 1.6, 0.14, 0.6)),
     paint(new THREE.SphereGeometry(size * 0.5, 10, 6), 0x5c3c22, 1, xform(-size * 0.85, size * 0.05, -size * 0.1, 0, -0.35, 0, 1.6, 0.14, 0.6)),
     paint(new THREE.ConeGeometry(size * 0.3, size * 0.5, 6), color, 1, xform(0, 0, -size * 0.85, -Math.PI / 2, 0, 0, 1, 1, 0.35)),
-  ]);
+  ]));
 }
 
-/** A small arrow-shaped missile oriented along its flight path (one draw). */
-export function makeArrow(color: number, length = 0.7, fletch = FLETCH_CREAM): THREE.Group {
+/** An arrow-shaped missile oriented along its flight path (one draw). */
+export function makeArrow(color: number, length = 1.1, fletch = FLETCH_CREAM): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(arrowGeometry(color, fletch, length + 0.08), vcMat("plain", false)));
+  g.add(new THREE.Mesh(sharedGeo(`arrow|${color}|${fletch}|${length}`, () => arrowShape(color, fletch, length)), vcMat("plain", false)));
+  return g;
+}
+
+/** A shape that turns as it flies, inside a frame that points along its flight. */
+function turning(geo: THREE.BufferGeometry, axis: "x" | "y" | "z", rate: number): THREE.Group {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(geo, vcMat("plain", false));
+  g.add(m);
+  g.userData.spin = m;
+  g.userData.spinAxis = axis;
+  g.userData.spinRate = rate;
   return g;
 }
 
 function buildProjectile(style: ProjectileStyle): THREE.Object3D {
+  const key = `${style.size}|${style.color}`;
   switch (style.form) {
     case "arrow": {
-      const g = makeArrow(style.color, 0.7, style.fletch ?? FLETCH_CREAM);
+      const g = makeArrow(style.color, 1.1, style.fletch ?? FLETCH_CREAM);
       if (style.glow) {
         // A magic or flaming arrow carries a small hot tip.
         const tip = new THREE.Mesh(
-          sharedGeo("arrow-glow", () => new THREE.SphereGeometry(0.09, 8, 6)),
+          sharedGeo("arrow-glow", () => new THREE.SphereGeometry(0.13, 8, 6)),
           sharedMat(`core|${style.fletch}`, () => new THREE.MeshBasicMaterial({ color: coreColor(style.fletch ?? style.color, new THREE.Color()), toneMapped: false })),
         );
-        tip.position.z = 0.48;
+        tip.position.z = 0.66;
         g.add(tip);
       }
       return g;
@@ -462,26 +499,25 @@ function buildProjectile(style: ProjectileStyle): THREE.Object3D {
       return g;
     }
     case "tracer":
+      if (style.kind === "bullet") return new THREE.Mesh(sharedGeo(`bullet|${key}`, () => bulletShape(style.size)), vcMat("plain", false));
       return new THREE.Mesh(tracerGeometry(style.color), vcMat("hot-add", true, true));
-    case "bolt": {
-      const m = new THREE.Mesh(boltGeometry(style.size, style.color), vcMat("hot-add", true, true));
-      m.userData.spin = m;
-      return m;
-    }
-    case "shard": {
-      const m = new THREE.Mesh(shardGeometry(style.size, style.color), vcMat("plain", false));
-      m.userData.spin = m;
-      return m;
-    }
+    case "bolt":
+      return turning(sharedGeo(`bolt|${key}`, () => sparkShape(style.size, style.color)), "z", 14);
+    case "shard":
+      return turning(sharedGeo(`shard|${key}`, () => crystalShape(style.size, style.color)), "z", 7);
+    case "axe":
+      return turning(sharedGeo(`axe|${key}`, () => axeShape(style.size, style.color)), "y", -20);
+    case "bone":
+      return turning(sharedGeo(`bone|${key}`, () => boneShape(style.size, style.color)), "x", 17);
+    case "quill":
+      return new THREE.Mesh(sharedGeo(`quill|${key}`, () => quillShape(style.size, style.color)), vcMat("plain", false));
     case "kite":
       return new THREE.Mesh(kiteGeometry(style.size, style.color), vcMat("plain", false));
     case "falcon":
       return new THREE.Mesh(falconGeometry(style.size, style.color), vcMat("plain", false));
-    default: {
-      // A magic orb keeps its hue (never a white blob): under the bloom threshold, lit only by its trail.
-      const mat = sharedMat(`basic|${style.color}`, () => new THREE.MeshBasicMaterial({ color: style.color }));
-      return new THREE.Mesh(sharedGeo(`orb|${style.size}`, () => new THREE.SphereGeometry(style.size, 10, 8)), mat);
-    }
+    default:
+      // A cannonball or a magic orb: its own hue with a lit cap, never a white blob.
+      return new THREE.Mesh(sharedGeo(`orb|${key}`, () => ballShape(style.size, style.color)), vcMat("plain", false));
   }
 }
 
@@ -610,59 +646,181 @@ export function shedProjectileTrail(b: Battle3D, style: ProjectileStyle, x: numb
 
 const TRAIL_PREV = new THREE.Vector3();
 
-/** Mirror the sim's in-flight projectiles as meshes. */
-export function syncProjectiles(b: Battle3D, state: BattleState): void {
+/** Start the record of a shot first seen this frame. */
+function beginShot(b: Battle3D, st: FxState, p: BattleState["projectiles"][number], style: ProjectileStyle): Shot {
+  const shot = st.freeShots.pop() ?? newShot();
+  shot.style = style;
+  shot.side = p.side;
+  shot.y0 = launchHeight(b, p.sourceKind, p.sx, p.sy);
+  shot.tick = -1;
+  shot.px = shot.cx = p.sx;
+  shot.py = shot.cy = p.sy;
+  shot.tx = p.x;
+  shot.ty = p.y;
+  shot.tr = 0.5;
+  shot.th = 1;
+  shot.dx = p.dirX ?? 0;
+  shot.dz = p.dirY ?? 1;
+  shot.splash = p.splashRadius;
+  shot.pierced = 0;
+  shot.n = 0;
+  return shot;
+}
+
+/** Add the shot's spot to its tail; the head follows every frame, the older points stand a step apart. */
+function pushTail(shot: Shot, x: number, y: number, z: number, now: number, step: number): void {
+  const { pts, at } = shot;
+  if (shot.n < 2 || now - at[shot.n - 2] >= step) {
+    if (shot.n === RIBBON_POINTS) {
+      pts.copyWithin(0, 3);
+      at.copyWithin(0, 1);
+      shot.n--;
+    }
+    shot.n++;
+  }
+  const i = shot.n - 1;
+  pts[i * 3] = x;
+  pts[i * 3 + 1] = y;
+  pts[i * 3 + 2] = z;
+  at[i] = now;
+}
+
+const TAIL_PTS = new Float32Array(RIBBON_POINTS * 3);
+
+/** Draw a shot's tail as it stands at `now`; false once it has run out. */
+function drawTail(b: Battle3D, shot: Shot, now: number): boolean {
+  const tail = SHOT_TAIL[shot.style.kind];
+  let from = 0;
+  while (from < shot.n && now - shot.at[from] > tail.seconds) from++;
+  const n = shot.n - from;
+  if (n < 2) return false;
+  TAIL_PTS.set(shot.pts.subarray(from * 3, shot.n * 3));
+  ribbonsOf(b)?.strip(TAIL_PTS, n, tail.width, tail.core, tail.end ?? fxTeamColor(shot.side), tail.alpha, 0.2);
+  return true;
+}
+
+/** A shot that is gone from the battle: its hit where it struck, or a small puff when its target fell first. */
+function endShot(b: Battle3D, v: VfxPool, shot: Shot, last: THREE.Vector3): void {
+  const w = toWorld(shot.tx, shot.ty);
+  const near = Math.hypot(shot.tx - shot.cx, shot.ty - shot.cy) <= shot.tr + 0.7;
+  if (!near || shot.pierced > 0) {
+    if (shot.pierced === 0) v.emitWorld("shot-smoke", last.x, last.y, last.z, { radius: 0.8 });
+    return;
+  }
+  const back = shot.tr * 0.7;
+  const x = w.x - shot.dx * back;
+  const z = w.z - shot.dz * back;
+  pushTail(shot, x, shot.th, z, v.now, 0);
+  shotImpact(b, v, shot.style, x, shot.th, z, shot.dx, shot.dz, shot.splash);
+}
+
+/**
+ * Mirror the sim's in-flight projectiles as meshes, each with a tail and a
+ * hit of its own kind. `alpha` is the fraction of a tick since `state`: a
+ * shot is drawn between its last two spots, so it glides at any frame rate.
+ */
+export function syncProjectiles(b: Battle3D, state: BattleState, alpha = 1): void {
   const st = fxState(b);
   const v = V(b);
   const seen = b.projSeen;
   seen.clear();
   for (const p of state.projectiles) {
     seen.add(p.id);
-    const style = projectileStyle(p.cardId, p.sourceKind, p.towerTroop ?? null);
     let view = b.projViews.get(p.id);
-    if (!view) {
+    let shot = st.shots.get(p.id);
+    if (!view || !shot) {
+      const style = projectileStyle(p.cardId, p.sourceKind, p.towerTroop ?? null);
       const key = styleKey(style);
-      view = st.freeProj.get(key)?.pop() ?? buildProjectile(style);
-      view.userData.projKey = key;
-      view.userData.impactColor = style.impactColor;
-      view.position.set(0, 0, 0);
-      b.scene.add(view);
-      b.projViews.set(p.id, view);
+      if (!view) {
+        view = st.freeProj.get(key)?.pop() ?? buildProjectile(style);
+        view.userData.projKey = key;
+        view.position.set(0, 0, 0);
+        b.scene.add(view);
+        b.projViews.set(p.id, view);
+      }
+      shot = beginShot(b, st, p, style);
+      st.shots.set(p.id, shot);
+    }
+    const style = shot.style;
+    if (shot.tick !== state.time) {
+      shot.tick = state.time;
+      shot.px = shot.cx;
+      shot.py = shot.cy;
+      shot.cx = p.x;
+      shot.cy = p.y;
+      const mx = shot.cx - shot.px;
+      const my = shot.cy - shot.py;
+      const m = Math.hypot(mx, my);
+      if (m > 1e-4) {
+        shot.dx = mx / m;
+        shot.dz = my / m;
+      }
     }
     // Arc by flight progress: launch point -> current target leg.
     const target = b.byId.get(p.targetId);
-    const traveled = Math.hypot(p.x - p.sx, p.y - p.sy);
-    const remaining = target ? Math.hypot(target.x - p.x, target.y - p.y) : 0;
+    if (target) {
+      shot.tx = target.x;
+      shot.ty = target.y;
+      shot.tr = target.radius;
+      shot.th = contactHeight(target);
+    }
+    const a = Math.min(1, Math.max(0, alpha));
+    const ax = shot.px + (shot.cx - shot.px) * a;
+    const ay = shot.py + (shot.cy - shot.py) * a;
+    const traveled = Math.hypot(ax - p.sx, ay - p.sy);
+    const remaining = target ? Math.hypot(target.x - ax, target.y - ay) : 0;
     const frac = traveled / Math.max(0.001, traveled + remaining);
-    const w = toWorld(p.x, p.y);
-    const y0 = p.sourceKind === "troop" ? 0.9 : 1.6;
+    const w = toWorld(ax, ay);
     // Scratch vectors: no allocation in the render loop.
     PREV_POS.copy(view.position);
     TRAIL_PREV.copy(view.position);
-    view.position.set(w.x, y0 + (0.7 - y0) * frac + Math.sin(frac * Math.PI) * style.arc, w.z);
-    if (PREV_POS.lengthSq() > 0) {
+    // A piercing shot flies level down its line, whatever it was aimed at.
+    const to = p.pierce ? shot.y0 : shot.th;
+    view.position.set(w.x, shot.y0 + (to - shot.y0) * frac + Math.sin(frac * Math.PI) * style.arc, w.z);
+    if (PREV_POS.lengthSq() > 0 && PREV_POS.distanceToSquared(view.position) > 1e-6) {
       LOOK_AT.copy(view.position).multiplyScalar(2).sub(PREV_POS);
       view.lookAt(LOOK_AT);
+    } else if (PREV_POS.lengthSq() === 0) {
+      view.lookAt(view.position.x + shot.dx, view.position.y, view.position.z + shot.dz);
     }
-    // Petals and crystals spin about the flight axis.
+    // Petals and crystals spin about the flight axis, an axe whirls flat, a bone tumbles.
     const spin = view.userData.spin as THREE.Object3D | undefined;
-    if (spin) spin.rotation.z = v.now * 11;
+    if (spin) spin.rotation[(view.userData.spinAxis as "x" | "y" | "z" | undefined) ?? "z"] = v.now * ((view.userData.spinRate as number | undefined) ?? 11);
     shedTrail(v, style, view.position.x, view.position.y, view.position.z, TRAIL_PREV);
+    pushTail(shot, view.position.x, view.position.y, view.position.z, v.now, SHOT_TAIL[style.kind].seconds / (RIBBON_POINTS - 3));
+    drawTail(b, shot, v.now);
+    // A piercing shot bursts on every body it goes through.
+    if (p.hitIds && p.hitIds.length > shot.pierced) {
+      for (let i = shot.pierced; i < p.hitIds.length; i++) {
+        const hit = b.byId.get(p.hitIds[i]);
+        if (!hit) continue;
+        const h = toWorld(hit.x, hit.y);
+        shotImpact(b, v, style, h.x, contactHeight(hit), h.z, shot.dx, shot.dz, 0);
+      }
+      shot.pierced = p.hitIds.length;
+    }
   }
   for (const [id, view] of b.projViews) {
-    if (!seen.has(id)) {
-      // Round glints where the shot landed (or fizzled) for a crisp impact.
-      v.emitWorld("hitSpark", view.position.x, view.position.y, view.position.z, {
-        color: (view.userData.impactColor as number | undefined) ?? 0xfff1c4,
-        count: 4,
-      });
-      b.scene.remove(view);
-      const key = view.userData.projKey as string;
-      let free = st.freeProj.get(key);
-      if (!free) st.freeProj.set(key, (free = []));
-      free.push(view);
-      b.projViews.delete(id);
+    if (seen.has(id)) continue;
+    const shot = st.shots.get(id);
+    if (shot) {
+      endShot(b, v, shot, view.position);
+      st.shots.delete(id);
+      st.spent.push(shot);
     }
+    b.scene.remove(view);
+    const key = view.userData.projKey as string;
+    let free = st.freeProj.get(key);
+    if (!free) st.freeProj.set(key, (free = []));
+    free.push(view);
+    b.projViews.delete(id);
+  }
+  // Tails of landed shots run out into the hit.
+  for (let i = st.spent.length - 1; i >= 0; i--) {
+    if (drawTail(b, st.spent[i], v.now)) continue;
+    st.freeShots.push(st.spent[i]);
+    st.spent[i] = st.spent[st.spent.length - 1];
+    st.spent.pop();
   }
 }
 
@@ -673,16 +831,18 @@ function teamColor(side: Side): number {
 
 /**
  * Deploy telegraph, for both sides: a team-coloured ring at the drop point
- * and a falling shadow that shrinks onto it in 0.35 s.
+ * and a falling shadow that shrinks onto it as the troop falls.
  */
 export function deployTelegraph(b: Battle3D, side: Side, cardId: CardId, ax: number, ay: number): void {
   const v = V(b);
   const card = getCard(cardId);
   const r = card.kind === "building" ? 1.35 : card.kind === "troop" && card.count > 3 ? 1.5 : 1.05;
-  v.decal("ring", ax, ay, r, { color: teamColor(side), r0: r * 1.45, grow: 0.35, life: 1.3, alpha: 0.95 });
+  // The mark of a troop falling in gives way to its landing's own hoop (animate.ts dropLanded); anything else keeps it.
+  const falls = card.kind === "troop" && !card.deployAnywhere && spawnRecipe(cardId).kind === "drop";
+  v.decal("ring", ax, ay, r, { color: teamColor(side), r0: r * 1.45, grow: DROP_FALL + 0.05, life: falls ? DROP_FALL + 0.35 : 1.3, alpha: 0.95 });
   // A tunneller arrives from below, not from the sky: no falling shadow.
   if (card.kind === "troop" && card.deployAnywhere) return;
-  v.decal("shadow", ax, ay, r * 0.45, { r0: r * 1.5, grow: 0.35, life: 0.35, alpha: 0.55 });
+  v.decal("shadow", ax, ay, r * 0.5, { r0: r * 1.5, grow: DROP_FALL, life: DROP_FALL + 0.08, alpha: 0.6 });
 }
 
 /**
@@ -781,7 +941,7 @@ export function damagePopup(b: Battle3D, x: number, y: number, z: number, label:
   const v = V(b);
   if (onTower(b, x, z)) label = towerHitLabel(label);
   v.popup(x, y, z, label.text, label.scale, label.color, label.crit === true, target);
-  if (label.crit) v.emitWorld("crit", x, y * 0.6, z, { radius: 0.8 });
+  if (label.crit) v.emitWorld("big-hit", x, y * 0.5, z);
 }
 
 /** A golden crown rises, spins, and fades over a fallen tower. */
@@ -839,7 +999,8 @@ export function emote(b: Battle3D, side: Side, art: EmoteArt): void {
 
 /**
  * Entry flourish for a freshly built view: a dark portal for risers, a
- * sky-slam shockwave for the Mega Knight, dust for everyone else.
+ * sky-slam shockwave for the Mega Knight. A troop that drops in raises its
+ * dust when it lands, not while it falls.
  */
 export function spawnFlourish(b: Battle3D, view: EntityView, e: Entity): void {
   // A tunneller is still underground: its entrance is the emerge burst.
@@ -849,15 +1010,7 @@ export function spawnFlourish(b: Battle3D, view: EntityView, e: Entity): void {
     // A swarm rising together: at most SWARM_PUFF_CAP portals at once.
     if (!swarm || fxState(b).swarm.admit(V(b).now)) summonPortal(b, e.x, e.y, view.spawnColor);
   } else if (view.spawnStyle === "slam") megaSlam(b, e.x, e.y);
-  else if (swarm) {
-    // A swarm member dropping in puffs when it lands (animate.ts), not as it appears.
-  } else if (view.isTroop) {
-    // Floor dust rolls out, and the landing bursts in the team colour.
-    const burst = view.spawnBurst ?? 0.45;
-    const v = V(b);
-    v.emit("deployPuff", e.x, e.y, { radius: Math.max(0.6, burst * 1.6) });
-    v.emit("deployBurst", e.x, e.y, { color: teamColor(e.side), radius: Math.min(0.9, Math.max(0.55, burst)) });
-  }
+  // Everyone else is still in the air: the dust and the hoop come as it lands (animate.ts dropLanded).
 }
 
 /** Age every timed effect; expired ones leave the scene and free the GPU. */
@@ -878,11 +1031,6 @@ export function updateEffects(b: Battle3D, dt: number): void {
     f.update(f.ttl / f.ttl0);
     return true;
   });
-}
-
-/** Art bible 8: a hit throws 4-6 spark beads, more for heavier blows. */
-export function hitSparks(particles: number): number {
-  return particles >= 14 ? 6 : particles >= 8 ? 5 : 4;
 }
 
 /** Spell, ability, attack, deploy and troop-death effects for a battle event. */
@@ -914,13 +1062,10 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
       if (ev.ranged) {
         projectile(b, ev);
       } else {
-        // Melee landed: streak sparks fly off the struck target (camera kick
-        // and hit-stop follow in viewsOnEvent). Ranged hits spark on landing.
-        const s = impactStyle(ev.cardId);
-        const w = toWorld(ev.targetX, ev.targetY);
-        v.emitWorld("hitSpark", w.x, 0.8, w.z, { color: s.color, count: hitSparks(s.particles) });
-        contactRing(b, ev.targetX, ev.targetY, s.ringRadius, s.accent);
-        if (s.kind === "crush") v.emitWorld("dust", w.x, 0, w.z, { radius: 1.0 });
+        // Melee landed: a pop shaped like the blow, on the near side of its
+        // target (the camera kick and hit-stop follow in viewsOnEvent; the
+        // swing itself is drawn with the body, animate.ts).
+        meleeContact(b, v, ev);
       }
       break;
     case "emerge":

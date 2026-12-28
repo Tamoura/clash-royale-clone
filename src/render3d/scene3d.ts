@@ -795,7 +795,7 @@ export class Battle3D {
     this.byId.clear();
     for (const e of state.entities) this.byId.set(e.id, e);
     this.setMatchPhase(state.time, state.overtime);
-    syncProjectiles(this, state);
+    syncProjectiles(this, state, alpha);
     // Render-only telegraphs read straight off the sim: falling comets and digging Diggers.
     syncComets(this, state, dt, alpha);
     syncBurrows(this, state, dt, alpha);

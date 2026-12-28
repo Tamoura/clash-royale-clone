@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { MODE_BILLBOARD, MODE_GROUND, clearSpec, type ParticleSpec } from "../../particles";
 import { CELL, SMOKE_CELLS } from "./atlas";
+import { HIT_PRESETS } from "./presetsHits";
 
 export type PoolKind = "add" | "alpha";
 
@@ -135,6 +136,7 @@ export const HOT_PRESETS: ReadonlySet<string> = new Set([
 const CREAM = 0xfff1c4;
 
 export const PRESETS: Record<string, readonly Layer[]> = {
+  ...HIT_PRESETS, // blows, shots and landings
   // Footstep dust: two tiny scuffs in the floor's colour.
   dust: [
     { pool: "alpha", cell: SMOKE, count: 2, life: [0.35, 0.5], dir: "up", spread: 1.2, speed: [0.3, 0.6], area: 0.15, height: 0.1, drag: 2, size0: [0.12, 0.18], size1: [0.35, 0.45], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.75, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },

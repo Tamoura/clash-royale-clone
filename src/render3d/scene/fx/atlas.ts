@@ -21,6 +21,7 @@
  */
 import * as THREE from "three";
 import { makeRng } from "../../particles";
+import { HIT_CELL, paintHitCells } from "./atlasHits";
 
 export const ATLAS_SIZE = 512;
 export const ATLAS_GRID = 8;
@@ -63,8 +64,10 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
+  // 24 to 31: blows, shots and landings (atlasHits.ts).
+  ...HIT_CELL,
 } as const;
-export const CELL_COUNT = 24;
+export const CELL_COUNT = 32;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
 export const SMOKE_CELLS: readonly number[] = [CELL.SMOKE_A, CELL.SMOKE_B, CELL.SMOKE_C];
@@ -640,6 +643,7 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
+  paintHitCells(ctx, s, cell);
 }
 
 // --- decal cells -----------------------------------------------------------
