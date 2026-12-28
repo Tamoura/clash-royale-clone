@@ -65,7 +65,7 @@ friend games are the same as before.
   whole for the first 15% of its life and eaten away by 82% (`BLAST_EATEN`).
   Every ball of a Fireball or a Comet is half gone within 0.3 s of the hit
   (tested), and what is left is holes. Friends standing right under a Comet
-  are fully covered for about 0.2 s and clear again at 0.3 s.
+  are fully covered for about 0.2 s and show clearly again at 0.3 s.
   The ice is tall only on the ring, lower still on the side toward the camera,
   and at most 0.34 high inside it. The funnel is thin on the camera's side and
   leans back, so heads show in front of it.
@@ -82,6 +82,9 @@ friend games are the same as before.
   pomegranate and saffron rage, petals for leaves, sandy dust. No stars,
   crescents, crosses, circles of signs or writing; the rune circle no longer
   shows under Rage in either edition.
+  The glowing seams on the falling rock are three bands side by side
+  (`bandSeams`): on the shared model they run round its middle and drew a cross
+  now and then as it tumbled. The card's picture still uses the model as it is.
 - **What went out**: the frost, heal and rune ground marks, two particle cells
   and three presets nothing draws any more (the comet's target ring is one of
   the living marks now, not four meshes of its own).
@@ -158,8 +161,8 @@ The spells themselves are about 8 KB; packing the game's shaders gives almost
 
 ## What is left
 
-- Scraps of smoke still cross the bodies at the very middle of a blast until
-  about 0.3 s after the hit; heads and health bars are clear before that.
+- Scraps of smoke still cross the bodies at the very middle of a Comet until
+  about 0.35 s after the hit. Health bars are never covered.
 - The white tint on frozen troops and the size of the damage numbers belong to
   other files. The numbers sit over the pale heart of a blast.
 - More shaders to compile while the arena loads: 6 or 7 at the top level, about

@@ -155,6 +155,24 @@ void main() {
 }`;
 
 /** The ribbon, from just before the rock to the flame's tip. */
+const ROCK_R = 0.8;
+
+/**
+ * The model's three glowing seams run round its middle, so as the rock
+ * tumbles two of them would keep drawing a cross. Here they are three broken
+ * bands side by side that never meet, however it turns.
+ */
+export function bandSeams(rock: THREE.Object3D): void {
+  rock.children
+    .filter((c) => c.name === "comet-vein")
+    .forEach((vein, i) => {
+      const o = [-0.52, 0.04, 0.56][i % 3];
+      vein.position.set(0, 0, o * ROCK_R);
+      vein.rotation.set(0, 0, i * 2.3);
+      vein.scale.setScalar(Math.sqrt(1 - o * o) * 1.01);
+    });
+}
+
 let RIBBON: THREE.PlaneGeometry | null = null;
 
 function buildView(noise: THREE.Texture): CometView {
@@ -166,7 +184,8 @@ function buildView(noise: THREE.Texture): CometView {
   const root = new THREE.Group();
   root.name = "comet-fall";
   const sky = new THREE.Group();
-  const rock = buildCometRock(0.8);
+  const rock = buildCometRock(ROCK_R);
+  bandSeams(rock);
   const flame = new THREE.Mesh(
     RIBBON,
     new THREE.ShaderMaterial({

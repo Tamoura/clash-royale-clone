@@ -609,6 +609,19 @@ describe("bloom contract and toon FX", () => {
     expect([m.blendSrc, m.blendDst]).toEqual([THREE.DstColorFactor, THREE.OneFactor]);
   });
 
+  it("the falling rock's glowing seams never cross each other, however it tumbles", async () => {
+    const { bandSeams } = await import("./comet");
+    const { buildCometRock } = await import("../../characters3d");
+    const rock = buildCometRock(0.8);
+    bandSeams(rock);
+    const seams = rock.children.filter((c) => c.name === "comet-vein");
+    expect(seams.length).toBe(3);
+    // Side by side along one axis, in parallel planes, further apart than they are thick.
+    const at = seams.map((s) => s.position.z).sort((a, b) => a - b);
+    for (const s of seams) expect(Math.hypot(s.rotation.x, s.rotation.y, s.position.x, s.position.y)).toBe(0);
+    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan(0.8 * 0.06 * 4);
+  });
+
   it("nothing in a spell beats faster than three times a second", async () => {
     const { MARK_VERT_FRAG } = await import("./spellStage");
     const frag = MARK_VERT_FRAG[1];
