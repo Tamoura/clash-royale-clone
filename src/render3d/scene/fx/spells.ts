@@ -668,7 +668,7 @@ export function rage(v: VfxPool, x: number, y: number, r: number, seconds: numbe
   const hue = arabic ? 0xff5c7a : 0xe04dff;
   areaMark(v, "rage", x, y, r, side, { life: seconds + 0.3, teamLife: seconds + 0.3 });
   v.stage.light(w.x, 0.3, w.z, r * 1.7, hue, 0.8, 0.6);
-  v.stage.light(w.x, 0.3, w.z, r * 1.35, hue, 0.3, seconds, 0, 0.4, 0.6);
+  v.stage.light(w.x, 0.3, w.z, r * 1.35, hue, 0.18, seconds, 0, 0.4, 0.6);
   v.emitWorld("ring", w.x, 0, w.z, { radius: r, color: hue });
   const PULSE = 0.6;
   const pulses = Math.max(1, Math.floor(seconds / PULSE));
@@ -686,7 +686,7 @@ export function tornado(v: VfxPool, x: number, y: number, r: number, side: Side)
 
 /** The funnel's colour: the arena's own dust, lifted and cooled a little so it stands out from the floor it came from. */
 export function windColor(floor: number): number {
-  return new THREE.Color(floor).lerp(new THREE.Color(0xdfe8f4), 0.55).getHex();
+  return new THREE.Color(floor).lerp(new THREE.Color(0xdfe8f4), 0.42).getHex();
 }
 
 /** Bone Barrel (the Golden Age: soldiers', so no bones): staves and hoops fly, dust rolls out and the ground cracks. */

@@ -102,8 +102,8 @@ void main() {
     if (a < 0.02) discard;
     float tone = texture2D(uN, q * vec2(2.0, 1.5) + 0.2).r + (s - cut) * 0.5;
     vec3 c = mix(vC * ${glsl(golden ? 0xa8907a : 0x8c9ab8)}, vC, smoothstep(0.42, 0.46, tone));
-    c = mix(c, min(vC * 1.3 + 0.08, vec3(0.95)), smoothstep(0.62, 0.66, tone));
-    gl_FragColor = vec4(c, a * mix(0.92, 0.46, vT.z) * smoothstep(0.0, 0.1, vK.y));
+    c = mix(c, min(vC * 1.22 + 0.03, vec3(0.9)), smoothstep(0.62, 0.66, tone));
+    gl_FragColor = vec4(c, a * mix(0.84, 0.34, vT.z) * smoothstep(0.0, 0.1, vK.y));
   }
   #include <colorspace_fragment>
 }`;

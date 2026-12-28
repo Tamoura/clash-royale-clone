@@ -369,7 +369,7 @@ void main() {
     float body = in1 * smoothstep(0.04, 0.3, d);
     float k = s * 0.7 + s2 * 0.3 + smoothstep(0.82, 0.97, d) * 0.22;
     add(vC * 0.62, on * body * smoothstep(0.52, 0.6, k) * 0.5);
-    add(min(vC * 1.35 + 0.1, vec3(1.0)), on * body * smoothstep(0.63, 0.7, k) * 0.85);
+    add(min(vC * 1.3 + 0.06, vec3(1.0)), on * body * smoothstep(0.63, 0.7, k) * 0.75);
   } else if (kind < 7.5) {
     float f = 1.0 - smoothstep(0.25, 1.0, t);
     float sh = 1.0 - smoothstep(0.0, 0.2, age);

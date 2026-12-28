@@ -766,8 +766,9 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     for (const f of view.flashMats) f.mat.emissive.setRGB(FROZEN_TINT[0], FROZEN_TINT[1], FROZEN_TINT[2]);
     view.glowing = true;
   } else if (raged) {
-    const pulse = 0.32 + Math.sin(state.time * 9) * 0.1;
-    for (const f of view.flashMats) f.mat.emissive.setRGB(pulse, 0.05, 0.18);
+    // A warm glow over its own colours, never a coat of pink: whose it is comes first.
+    const pulse = 0.05 + Math.sin(state.time * 9) * 0.03;
+    for (const f of view.flashMats) f.mat.emissive.setRGB(pulse, 0.004, 0.02);
     view.glowing = true;
   } else if (charging) {
     const k = 0.25 + Math.sin(state.time * 14) * 0.12;
