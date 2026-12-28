@@ -12,6 +12,7 @@
  *    soft patches, so it is not one flat colour; no texture, no extra draw.
  */
 import * as THREE from "three";
+import type { ArenaLook } from "../../arenaLooks";
 
 /** How much of the sun a cloud takes at its middle, on the full levels. */
 export const CLOUD_SHADE = 0.34;
@@ -52,13 +53,24 @@ export function driftClouds(time: number, on: boolean, reduced: boolean): void {
 /** Where three multiplies the sun (the one directional light with a shadow) by its shadow. */
 const SUN_CALL = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/;
 
-/** Patch `mat` (a toon material) into sunlit ground; `mottle` 0 for painted ground, else how strong its patches are. */
-export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0): T {
+/** The light a glowing band (molten glass, the marble run's rails) lays on the ground beside it. */
+export function bandGlow(look: ArenaLook): THREE.Color | null {
+  if (look.band.kind === "lava") return new THREE.Color(look.band.fill).multiplyScalar(0.36);
+  if (look.band.kind === "neon") return new THREE.Color(look.band.glint).multiplyScalar(0.12);
+  return null;
+}
+
+/**
+ * Patch `mat` (a toon material) into sunlit ground; `mottle` 0 for painted
+ * ground, else how strong its patches are; `glow` from a glowing band.
+ */
+export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0, glow: THREE.Color | null = null): T {
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.uniforms.uCloud = CLOUD_UNIFORM;
     shader.uniforms.uBirds = BIRD_UNIFORM;
+    if (glow) shader.uniforms.uBandGlow = { value: glow };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
       .replace("#include <fog_vertex>", "#include <fog_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
@@ -71,16 +83,17 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
       directLight.color *= gSun;`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];\n${CLOUD_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${CLOUD_GLSL}`)
       .replace("#include <lights_fragment_begin>", lights)
       .replace(
         "#include <opaque_fragment>",
         `outgoingLight *= mix(vec3(1.0), vec3(0.9, 1.0, 1.18), 1.0 - gSun);
+        ${glow ? "outgoingLight += diffuseColor.rgb * uBandGlow * (exp(-vGround.y * vGround.y * 0.14) + 0.06);" : ""}
         ${mottle > 0 ? `float gm = gNoise(vGround * 0.19) * 0.6 + gNoise(vGround * 0.57 + 3.0) * 0.28 + gNoise(vGround * 2.3) * 0.12;
         outgoingLight *= mix(vec3(${(1 - mottle * 0.62).toFixed(3)}, ${(1 - mottle * 0.5).toFixed(3)}, ${(1 - mottle * 0.3).toFixed(3)}), vec3(${(1 + mottle * 0.5).toFixed(3)}, ${(1 + mottle * 0.42).toFixed(3)}, ${(1 + mottle * 0.2).toFixed(3)}), smoothstep(0.3, 0.68, gm));` : ""}
         #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => `ground${mottle}`;
+  mat.customProgramCacheKey = () => `ground${mottle}${glow ? "g" : ""}`;
   return mat;
 }

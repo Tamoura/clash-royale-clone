@@ -354,18 +354,12 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
     stall(s, sx * (GAL_X + 1), -2.6, "enemy", rand);
     stall(s, sx * (GAL_X + 1), 2.6, "player", rand);
     // The ground first: a packed-earth street along the galleries, alleys
-    // out to the edge, and broad soft patches, so the town is not one flat plane.
+    // out to the edge (the apron's own soft patches are its material's: fieldLight.ts).
     const streetX = sx * (GAL_X + GAL_DEPTH + 0.95);
     const street = tone(look.apron, 0.86, 0.85);
     town[sx].box(1.5, 0.02, 40, street, streetX, -0.05, 0, 0, () => 1);
     for (const az of [-12.5, -6.8, 6.8, 12.5]) {
       town[sx].box(9.5, 0.02, 0.9, street, sx * (GAL_X + GAL_DEPTH + 5.6), -0.051, az, 0, () => 1);
-    }
-    for (let i = 0; i < 10; i++) {
-      const g = new THREE.CircleGeometry(1, 14);
-      g.rotateX(-Math.PI / 2);
-      g.scale(1.4 + rand() * 2.2, 1, 1 + rand() * 1.6);
-      town[sx].add(g, tone(look.apron, rand() < 0.5 ? 0.9 : 1.08), sx * (GAL_X + GAL_DEPTH + 2 + rand() * 9), -0.054, (rand() - 0.5) * 40, rand() * 3, () => 1);
     }
     // The town edge beyond: houses that never overlap, then palms between them.
     const glowTo = glow ? lamps[sx] : town[sx];

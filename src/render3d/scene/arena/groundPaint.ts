@@ -591,7 +591,8 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       sunTint(buf, k, lit, pale ? 0.2 : 1);
     }
   }
-  calmFloor(p, P, lum3(mid[0], mid[1], mid[2]));
+  // (The kiln yard's basalt is painted a step lighter than its swatch: a dark floor under a night sky tired the eye.)
+  calmFloor(p, P, lum3(mid[0], mid[1], mid[2]) * (recipe === "basalt" ? 1.14 : 1));
 
   // 2) Recipe texture: blades, each a shade off the turf under it, and tufts on their own shade.
   const s = P / 48;
