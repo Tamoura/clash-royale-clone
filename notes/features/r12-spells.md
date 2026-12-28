@@ -71,17 +71,52 @@ friend games are the same as before.
   (tested). Only the small additive cores and embers bloom.
 - **Safe for light-sensitive children**: the Zap's two-frame screen flash went
   from 0.22 to 0.09 and the Comet's from 0.2 to 0.12 (the cap stays 0.25). The
-  comet's target ring used to quicken to 6 beats a second; it now stops at 2.4
-  (`TARGET_BEAT_MAX`). Rage beats 1.2 times a second. All of it is tested.
+  comet's target ring used to quicken to 6 beats a second; it now stops at
+  2.4. Rage beats 1.2 times a second. A test reads every beat out of the
+  shader and holds it under three a second.
 - **Reduced motion**: the crawling, licking, blowing and spinning run at a
   third of their speed (`stage.calm`). Shake and flash were already handled.
 - **Golden Age variants**: turquoise ice, amber fire with umber smoke,
   pomegranate and saffron rage, petals for leaves, sandy dust. No stars,
   crescents, crosses, circles of signs or writing; the rune circle no longer
   shows under Rage in either edition.
+- **What went out**: the frost, heal and rune ground marks, two particle cells
+  and three presets nothing draws any more (the comet's target ring is one of
+  the living marks now, not four meshes of its own).
+- **Lighter shader text** (`src/app/shaderText.ts`, build only): GLSL is text
+  inside the script, so the minifier never touched it. The build now takes
+  comments, indentation and needless spaces out of every template marked
+  `/* glsl */`, all over the game. Lines starting with # and the line breaks
+  at both ends stay (pieces are glued onto other shaders). Dev and tests read
+  the plain text, so **look at a built game after changing a shader**.
 - **Warm start**: the new shaders are in the scene from the beginning, so they
   compile with the arena's; one hidden comet view is built with the battle and
   kept from battle to battle (`warmComets`).
 
 Shared pieces others may want: `blast()`, `dustSkirt()`, `dustColor()` in
 `spells.ts`; `v.mark()` and `v.stage.light()` on the pool.
+
+## Numbers
+
+12-card fight, 390 x 844, base a9759dd against this branch (calls / triangles
+/ textures). The spell rows are the busiest frame after a cast in that fight.
+
+| | Classic before | Classic after | Golden Age before | Golden Age after |
+|---|---|---|---|---|
+| Empty battle | 95 / 254,568 / 36 | 95 / 254,568 / 36 | 92 / 251,740 / 36 | 92 / 251,740 / 36 |
+| 12-card fight | 159 / 562,790 / 64 | 159 / 562,790 / 64 | 170 / 602,130 / 63 | 170 / 602,122 / 63 |
+| + Fireball | 178 / 638,072 / 69 | 180 / 638,110 / 70 | 188 / 665,044 / 68 | 191 / 665,094 / 69 |
+| + Freeze | 178 / 639,466 / 69 | 180 / 639,207 / 70 | 189 / 666,450 / 68 | 191 / 666,191 / 69 |
+| + Tornado | 178 / 639,568 / 69 | 180 / 640,091 / 70 | 189 / 666,552 / 68 | 191 / 667,075 / 69 |
+| Comet falling | 191 / 639,526 / 72 | 183 / 638,680 / 73 | 204 / 666,534 / 71 | 194 / 665,664 / 72 |
+| Eight spells at once | 214 / 716,498 / 76 | 217 / 717,123 / 77 | 224 / 731,108 / 75 | 228 / 731,747 / 76 |
+
+(The troops that a spell or the reset takes away are still falling in those
+frames, so they carry more than the plain fight.) At most 4 calls, 700
+triangles and 1 texture more, and 8 to 10 calls fewer while a comet falls.
+Lowest level (Classic): fight 113 / 193,331 / 51 both ways, eight spells at
+once 165 to 167 calls.
+
+Script: 794.8 KB gzip before, 800.4 KB after, so 5.4 KB more for the player.
+The spells themselves are about 8 KB; packing the game's shaders gives almost
+3 KB back.

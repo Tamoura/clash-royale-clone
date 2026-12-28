@@ -40,6 +40,8 @@ export const COMET_SKY_HEIGHT = 10;
  */
 export const COMET_BACK = 3;
 export const COMET_SIDE = 3.5;
+/** Seconds the target mark and its light last past the landing, under the blast: they never blink out a frame early. */
+const LINGER = 0.1;
 /** Fall curve exponent: the rock accelerates into the ground. */
 export const COMET_EASE = 1.6;
 
@@ -300,10 +302,10 @@ export function syncComets(b: Battle3D, state: BattleState, dt: number, alpha: n
       b.scene.add(view.root);
       st.live.set(p, view);
       // The ground it will hit darkens, warms and cracks under a closing ring; its light
-      // grows over the troops there as it falls. Both are gone the moment it lands.
-      areaMark(v, "target", p.x, p.y, p.radius, p.side, { life: p.ttl, teamLife: 0 });
+      // grows over the troops there as it falls. Both go under the blast.
+      areaMark(v, "target", p.x, p.y, p.radius, p.side, { life: p.ttl + LINGER, teamLife: 0 });
       const w = toWorld(p.x, p.y);
-      v.stage.light(w.x, view.roof, w.z, p.radius * 2.3, 0xff7a2a, 0.75, p.ttl + 0.05, 0, p.ttl, 0.05);
+      v.stage.light(w.x, view.roof, w.z, p.radius * 2.3, 0xff7a2a, 0.75, p.ttl + LINGER, 0, p.ttl, LINGER);
     }
     poseView(view, p, cometProgress(p.ttl, total, alpha), dt, st.clock, v);
   }
