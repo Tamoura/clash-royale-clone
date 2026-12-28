@@ -43,44 +43,39 @@ const smooth = (t: number): number => {
  * `amount` scales it all (0 under a stun; less under reduced motion).
  */
 export function strikePose(windup: number, since: number, style: AttackStyle, weight: Weight, amount: number, out: StrikePose): StrikePose {
-  out.fwd = out.up = out.nod = 0;
-  out.sxz = out.sy = 1;
-  if (amount <= 0) return out;
+  // How far each channel goes: along the facing, up, the nod, the height gained.
+  let fwd = 0;
+  let up = 0;
+  let nod = 0;
+  let tall = 0;
+  const slam = style === "slam";
   if (style === "shoot" || style === "cast") {
     // A shot kicks the body back; a spell rocks it forward a little.
-    const draw = smooth(windup);
     const kick = since < 0.24 ? 1 - smooth(since / 0.24) : 0;
-    const back = style === "shoot" ? (weight === "heavy" ? 0.24 : 0.15) : -0.12;
-    out.fwd = amount * (-0.05 * draw - back * kick);
-    out.nod = amount * (-0.06 * draw - (style === "shoot" ? 0.14 : -0.12) * kick);
-    out.sy = 1 - amount * 0.07 * kick;
-    out.sxz = 1 + amount * 0.05 * kick;
-    return out;
+    const draw = smooth(windup);
+    fwd = -0.05 * draw - (style === "cast" ? -0.12 : weight === "heavy" ? 0.24 : 0.15) * kick;
+    nod = -0.06 * draw - (style === "cast" ? -0.12 : 0.14) * kick;
+    tall = -0.07 * kick;
+  } else if (since < LUNGE_OUT + LUNGE_BACK) {
+    // Through the blow, stretched; squashed as it bites; then home. A spinner stays on its feet.
+    const out01 = since < LUNGE_OUT;
+    const k = (out01 ? 0.45 + 0.55 * smooth(since / LUNGE_OUT) : 1 - smooth((since - LUNGE_OUT) / LUNGE_BACK)) * (style === "spin" ? 0.35 : 1);
+    fwd = LUNGE[weight] * k;
+    nod = 0.23 * k;
+    tall = out01 ? 0 : (slam ? -0.16 : -0.09) * k;
+  } else {
+    // Gather: lean back and sink a little; a heavy arm goes up on its toes.
+    const g = windup * windup;
+    fwd = -0.16 * g;
+    nod = -0.17 * g;
+    up = (slam ? 0.14 : 0.03) * g;
+    tall = (slam ? 0.07 : -0.05) * g;
   }
-  const big = LUNGE[weight];
-  // Gather: lean back, sink a little, a heavy arm goes up on its toes.
-  const g = windup * windup;
-  let k = 0;
-  if (since < LUNGE_OUT) k = 0.45 + 0.55 * smooth(since / LUNGE_OUT);
-  else if (since < LUNGE_OUT + LUNGE_BACK) k = 1 - smooth((since - LUNGE_OUT) / LUNGE_BACK);
-  if (k > 0) {
-    out.fwd = amount * big * k;
-    out.nod = amount * (weight === "heavy" ? 0.2 : 0.24) * k;
-    // Stretched into the blow, squashed as it bites.
-    const bite = since < LUNGE_OUT ? 0 : k;
-    out.sy = 1 - amount * (style === "slam" ? 0.16 : 0.09) * bite;
-    out.sxz = 1 + amount * (style === "slam" ? 0.1 : 0.06) * bite;
-    if (style === "spin") {
-      out.fwd *= 0.35;
-      out.nod *= 0.3;
-    }
-    return out;
-  }
-  out.fwd = -amount * 0.16 * g;
-  out.nod = -amount * (style === "slam" ? 0.2 : 0.16) * g;
-  out.up = amount * (style === "slam" ? 0.14 : 0.03) * g;
-  out.sy = 1 + amount * (style === "slam" ? 0.07 : -0.05) * g;
-  out.sxz = 1 - amount * (style === "slam" ? 0.04 : -0.03) * g;
+  out.fwd = amount * fwd;
+  out.up = amount * up;
+  out.nod = amount * nod;
+  out.sy = 1 + amount * tall;
+  out.sxz = 1 - amount * tall * 0.6;
   return out;
 }
 
@@ -116,17 +111,16 @@ export function reelPower(lost: number, maxHp: number): number {
 
 /** A struck body `t` seconds after the hit, thrown with `power` 0..1. */
 export function reelPose(t: number, power: number, weight: Weight, out: ReelPose): ReelPose {
-  out.push = out.up = out.lean = 0;
-  out.sxz = out.sy = 1;
-  if (t < 0 || t >= REEL_TIME || power <= 0) return out;
-  const u = t / REEL_TIME;
+  const u = Math.min(1, Math.max(0, t) / REEL_TIME);
+  const p = u < 1 ? power : 0;
   // The blow bites in a frame or two, then the body springs home past its rest once.
-  const bite = u < 0.14 ? smooth(u / 0.14) : (1 - (u - 0.14) / 0.86) ** 2;
-  const spring = u < 0.14 ? smooth(u / 0.14) : Math.cos(((u - 0.14) / 0.86) * Math.PI * 1.6) * (1 - (u - 0.14) / 0.86) ** 1.5;
-  out.push = REEL_PUSH[weight] * power * bite;
-  out.lean = REEL_LEAN[weight] * power * bite;
-  out.up = REEL_HOP[weight] * power * Math.sin(Math.PI * Math.min(1, u * 1.35));
-  out.sy = 1 - 0.24 * power * spring;
-  out.sxz = 1 + 0.15 * power * spring;
+  const rest = (u - 0.14) / 0.86;
+  const bite = rest < 0 ? smooth(u / 0.14) : (1 - rest) ** 2;
+  const spring = rest < 0 ? bite : Math.cos(rest * 5) * (1 - rest) ** 1.5;
+  out.push = REEL_PUSH[weight] * p * bite;
+  out.lean = REEL_LEAN[weight] * p * bite;
+  out.up = REEL_HOP[weight] * p * Math.sin(Math.PI * Math.min(1, u * 1.35));
+  out.sy = 1 - 0.24 * p * spring;
+  out.sxz = 1 + 0.15 * p * spring;
   return out;
 }

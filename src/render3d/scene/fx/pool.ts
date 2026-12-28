@@ -55,6 +55,7 @@ export interface VfxPart {
   reset(): void;
 }
 
+// Mode 3 is a bouncing piece (particles.ts bounceY): it falls, hops once, lies still.
 const PARTICLE_VERT = /* glsl */ `
 uniform float uTime;
 attribute vec3 aPos;
@@ -86,17 +87,15 @@ void main() {
   float size = mix(aSize.x, aSize.y, ts);
   float spun = age;
   if (aMisc.z > 2.5) {
-    // A bouncing piece (particles.ts bounceY): falls, hops once, lies still.
     float g = max(aPhys.x, 1e-3);
     float fall = sqrt(aVel.y * aVel.y + 2.0 * g * max(0.0, aPos.y - ${BOUNCE_REST}));
     float hit = (aVel.y + fall) / g;
     float up = ${BOUNCE_KEEP} * fall;
-    float rest = hit + 2.0 * up / g;
-    spun = min(age, rest);
-    float roll = k > 1e-4 ? (1.0 - exp(-k * spun)) / k : spun;
-    wpos.xz = aPos.xz + aVel.xz * roll;
+    spun = min(age, hit + 2.0 * up / g);
+    wpos.xz = aPos.xz + aVel.xz * (1.0 - exp(-k * spun)) / max(k, 1e-3);
     float a2 = spun - hit;
-    wpos.y = age <= hit ? aPos.y + aVel.y * age - 0.5 * g * age * age : ${BOUNCE_REST} + up * a2 - 0.5 * g * a2 * a2;
+    if (a2 > 0.0) wpos.y = ${BOUNCE_REST} + up * a2 - 0.5 * g * a2 * a2;
+    else wpos.y = aPos.y + aVel.y * age - 0.5 * g * age * age;
   }
   float rot = aSize.z + aSize.w * spun;
   vCol = mix(aCol0, aCol1, t);
@@ -438,7 +437,7 @@ export class VfxPool implements FxApi, Spawner {
 
   constructor(private readonly host: VfxHost, opts: { arabic?: boolean } = {}) {
     this.golden = opts.arabic ?? false;
-    this.atlas = makeParticleAtlas();
+    this.atlas = makeParticleAtlas(this.golden);
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
     this.decals = new DecalLayer(this.uTime, opts.arabic ?? false);

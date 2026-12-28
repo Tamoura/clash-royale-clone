@@ -4,7 +4,15 @@ import { linearLuminance } from "./decals";
 import { BLOW_TINT, blowOf } from "../../impactfx";
 import { SHOT_TAIL, type ShotKind } from "../../projectiles";
 import { DECK, TOKEN_IDS, getCard, type CardId } from "../../../game/cards";
-import { RIBBON_CAP, RIBBON_POINTS, RibbonLayer, SWEEP_CAP, blankSweep, strokeWidth, sweepLife } from "./ribbons";
+import { CLIP_CONTACT } from "../../cast/unit";
+import { CLASSIC } from "../../cast/variants.classic";
+import { GOLDEN } from "../../cast/variants.golden";
+import { RIBBON_CAP, RIBBON_POINTS, RibbonLayer, SWEEP_CAP, strokeWidth, sweepLife, type Sweep } from "./ribbons";
+
+const blankSweep = (): Sweep => ({
+  x: 0, y: 0, z: 0, fx: 0, fz: 1, ux: 1, uy: 0, uz: 0, reach: 1, a0: 1.5, a1: -1.2,
+  width: 0.4, core: 0xfff1c4, side: 0xfff1c4, push: 1, lanes: 1, time: 0.12, lag: 0.07, skip: 0, birth: -1,
+});
 
 function layer(): RibbonLayer {
   const cam = new THREE.OrthographicCamera();
@@ -60,11 +68,11 @@ describe("ribbons (swing arcs and shot tails)", () => {
   it("strokes and tails stay under the bloom threshold in both ends' colours", () => {
     for (const hex of [BLOW_TINT.stroke, BLOW_TINT.heart, BLOW_TINT.pop]) expect(linearLuminance(hex)).toBeLessThan(0.92);
     for (const k of Object.keys(SHOT_TAIL) as ShotKind[]) {
-      const t = SHOT_TAIL[k];
-      expect(linearLuminance(t.core), k).toBeLessThan(0.92);
+      const [seconds, width, core] = SHOT_TAIL[k];
+      expect(linearLuminance(core), k).toBeLessThan(0.92);
       // Wide enough to follow on a phone, gone with the hit.
-      expect(t.width, k).toBeGreaterThanOrEqual(0.24);
-      expect(t.seconds, k).toBeLessThanOrEqual(0.3);
+      expect(width, k).toBeGreaterThanOrEqual(0.24);
+      expect(seconds, k).toBeLessThanOrEqual(0.3);
     }
   });
 });
@@ -87,5 +95,16 @@ describe("every melee card's blow", () => {
     // The Golden Age's foot soldiers thrust spears; Classic's skeletons chop.
     expect(blowOf("skeletons", true).swing).toBe("thrust");
     expect(blowOf("skeletons", false).swing).toBe("chop");
+  });
+
+  it("lands on the frame the battle says: every melee clip's contact moment is measured, not guessed", () => {
+    for (const roster of [CLASSIC, GOLDEN]) {
+      for (const [id, v] of Object.entries(roster)) {
+        const card = (DECK as readonly string[]).includes(id) ? getCard(id as CardId) : null;
+        if (!v.attack || !card || card.kind !== "troop" || card.unit.attackRange > 1) continue;
+        expect(CLIP_CONTACT[v.attack], `${id}: ${v.attack}`).toBeGreaterThan(0.2);
+        expect(CLIP_CONTACT[v.attack], id).toBeLessThan(0.6);
+      }
+    }
   });
 });

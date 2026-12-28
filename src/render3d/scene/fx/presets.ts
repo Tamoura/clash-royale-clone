@@ -106,11 +106,7 @@ export interface EmitOpts {
 
 const SMOKE = SMOKE_CELLS;
 
-/** A ribbon puff's birth size per unit of radius (the "ribbon-puff" preset's smallest size0). */
-export const RIBBON_PUFF0 = 0.24;
-/** Most ribbon puffs one frame sheds: a very slow frame leaves a gap rather than a flood. */
-export const RIBBON_MAX_STEPS = 8;
-/** How far apart ribbon puffs are shed, as a share of their birth size (at most half: a ribbon, not beads). */
+/** How far apart a falling spell's smoke puffs are shed (spells.ts), as a share of their birth size (at most half: a ribbon, not beads). */
 export const RIBBON_SPACING = 0.5;
 /** Seconds a fireball's ribbon outlives the impact. */
 export const RIBBON_LINGER = 0.16;
@@ -130,7 +126,7 @@ export const IMPACT_PUFF_MAX = 1.2;
 export const PLAIN_HDR_MAX = 1;
 /** Presets whose additive layers are cores or sparks (allowed above PLAIN_HDR_MAX). */
 export const HOT_PRESETS: ReadonlySet<string> = new Set([
-  "hitSpark", "crit", "muzzle", "embers", "smoke-column", "sparks", "zap-sparks", "rage-ember", "portal", "spark-burst", "fire-core", "dust-kick",
+  "crit", "muzzle", "embers", "smoke-column", "sparks", "zap-sparks", "rage-ember", "portal", "spark-burst", "fire-core", "dust-kick",
 ]);
 /** The cream every impact star and ring falls back to (warm, never pure white). */
 const CREAM = 0xfff1c4;
@@ -158,16 +154,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Troop landing: a low ring of floor dust rolling outward.
   deployPuff: [
     { pool: "alpha", cell: SMOKE, count: 7, life: [0.45, 0.65], dir: "out", speed: [1.6, 2.4], vy: [0.2, 0.5], area: 0.3, edge: true, height: 0.15, drag: 3.5, size0: [0.28, 0.36], size1: [0.6, 0.8], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.85, alpha1: 0, push: 0.5, floor: true },
-  ],
-  // The team-colour landing burst: a ring snapping out and a few round spark beads popping up.
-  deployBurst: [
-    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.32, dir: "none", speed: 0, height: 0.05, size0: 0.6, size1: 2, ground: true, color0: 0x3b82f6, alpha0: 0.85, alpha1: 0 },
-    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 3, life: [0.42, 0.58], dir: "up", spread: 0.9, speed: [2.2, 3.4], area: 0.25, edge: true, height: 0.2, drag: 2.5, gravity: 5, size0: [0.42, 0.5], size1: 0.18, spin: [-8, 8], color0: 0x3b82f6, alpha0: 1, alpha1: 0.2, push: 0.6, scales: false },
-  ],
-  // Contact: 4-6 inked spark beads flying off the struck target, plus a small hot core.
-  hitSpark: [
-    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 4, life: [0.32, 0.45], dir: "sphere", speed: [2.4, 4.2], height: 0, drag: 3.5, gravity: 6, size0: [0.66, 0.78], size1: 0.34, spin: [-11, 11], color0: CREAM, alpha0: 1, alpha1: 0.3, push: 0.8, scales: false },
-    { pool: "add", cell: CELL.SOFT, count: 1, life: 0.1, dir: "none", speed: 0, size0: 0.55, size1: 0.25, color0: 0xfff1c4, hdr0: 1.3, hdr1: 0.6, alpha0: 0.9, alpha1: 0, push: 1, tint: false, scales: false },
   ],
   // A huge hit: gold spark beads, a small hot core and a gold ring.
   crit: [
@@ -269,14 +255,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Small toon flames licking along a trail.
   "flame-lick": [
     { pool: "alpha", cell: CELL.FLAME3, count: 3, life: [0.22, 0.32], dir: "up", spread: 0.6, speed: [0.6, 1.2], area: 0.12, drag: 2, size0: [0.32, 0.42], size1: 0.12, spin: [-2, 2], color0: 0xffffff, alpha0: 1, alpha1: 0, push: 0.6, tint: false },
-  ],
-  // A shot's smoke ribbon: shed at most half a puff apart along the flight
-  // (effects.ts shedRibbon), short-lived so it never hangs after the shot lands.
-  // Light (alpha 0.4): the overlapping puffs build a soft ribbon, not a dark rope.
-  // Older puffs shrink (to about 0.6 of their birth size, still overlapping at
-  // half-size spacing), so the ribbon tapers toward its tail like a comet's.
-  "ribbon-puff": [
-    { pool: "alpha", cell: CELL.PUFF, count: 1, life: [0.26, 0.34], dir: "up", spread: 0.4, speed: [0.15, 0.35], drag: 1.5, size0: [0.24, 0.28], size1: [0.15, 0.17], spin: [-1, 1], color0: 0x7a6c62, alpha0: 0.4, alpha1: 0, push: 0.3 },
   ],
   // A short shock ring flat over a tower's roof when a spell reaches it
   // (spells.ts roofHit, tinted per spell): it snaps out and is gone.

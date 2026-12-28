@@ -286,6 +286,11 @@ describe("tower hit flash", () => {
     expect(Math.max(...out)).toBeLessThan(0.02); // and gone at the end
   });
 
+  it("a body flashes under three times a second, however many blows land on it", async () => {
+    const { FLASH_GAP } = await import("../views/animate");
+    expect(1 / FLASH_GAP).toBeLessThan(3);
+  });
+
   it("troops flash at most 0.35 toward warm white, never the white snap (art bible 6)", () => {
     const out = [0, 0, 0];
     expect(Math.max(...troopFlashTint(FLASH_TIME, out))).toBeLessThanOrEqual(0.35);

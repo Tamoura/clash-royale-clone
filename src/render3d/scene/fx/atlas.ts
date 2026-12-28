@@ -601,7 +601,7 @@ function paintBone(ctx: Ctx, cx: number, cy: number, s: number): void {
 }
 
 /** Paint every particle cell into a 512x512 context (cleared first). */
-export function paintParticleAtlas(ctx: Ctx): void {
+export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
   const at = (i: number): [number, number, number, number] => {
     const x0 = (i % ATLAS_GRID) * CELL_PX;
@@ -643,7 +643,7 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
-  paintHitCells(ctx, s, cell);
+  paintHitCells(ctx, s, cell, golden);
 }
 
 // --- decal cells -----------------------------------------------------------
@@ -905,8 +905,8 @@ function canvasTexture(w: number, h: number, paint: (ctx: Ctx) => void): THREE.C
 }
 
 /** The particle atlas texture (created once, at FX init). */
-export function makeParticleAtlas(): THREE.CanvasTexture {
-  return canvasTexture(ATLAS_SIZE, ATLAS_SIZE, paintParticleAtlas);
+export function makeParticleAtlas(golden = false): THREE.CanvasTexture {
+  return canvasTexture(ATLAS_SIZE, ATLAS_SIZE, (ctx) => paintParticleAtlas(ctx, golden));
 }
 
 /** The decal atlas texture (created once, at FX init). */
