@@ -95,9 +95,9 @@ describe("What's new", () => {
     const shown = sheet();
     expect(shown).not.toBeNull();
     expect(shown!.querySelector(".wn-title")!.textContent).toBe("What's new");
-    // Only the newest update shows (round 11, in both editions), led by pictures.
+    // Only the newest update shows (round 12, in both editions), led by pictures.
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
-    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("friend");
+    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("battlelook");
     for (const i of shown!.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic")).not.toBeNull();
     (shown!.querySelector(".wn-done") as FakeElement).click();
     expect(sheet()).toBeNull();
@@ -224,8 +224,12 @@ describe("What's new", () => {
     const upToR10 = wn.NEWS.slice(0, wn.NEWS.indexOf(r10) + 1);
     expect(wn.latestNews(upToR10, false)!.id).toBe("2026-12-round-10");
     expect(wn.latestNews(upToR10, true)!.id).toBe("2026-12-round-10");
-    expect(wn.latestNews(wn.NEWS, false)!.id).toBe("2026-12-round-11");
-    expect(wn.latestNews(wn.NEWS, true)!.id).toBe("2026-12-round-11");
+    const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
+    const upToR11 = wn.NEWS.slice(0, wn.NEWS.indexOf(r11) + 1);
+    expect(wn.latestNews(upToR11, false)!.id).toBe("2026-12-round-11");
+    expect(wn.latestNews(upToR11, true)!.id).toBe("2026-12-round-11");
+    expect(wn.latestNews(wn.NEWS, false)!.id).toBe("2026-12-round-12");
+    expect(wn.latestNews(wn.NEWS, true)!.id).toBe("2026-12-round-12");
     visit();
     const s = sheet()!;
     expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
@@ -236,7 +240,7 @@ describe("What's new", () => {
       const golden = ed === "arabic";
       const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-golden-colours-and-numbers" });
       visit();
-      // Round 11 is the newest in both editions: its sheet shows that; round 8's is built directly.
+      // Round 12 is the newest in both editions: its sheet shows that; round 8's is built directly.
       const r8 = wn.NEWS.find((u) => u.id === "2026-12-friends-and-players")!;
       const trR8 = (await import("./i18n")).tr;
       const s = wn.buildHomeSheet({ tr: trR8, startWarmUp: () => {} }, { kind: "news", news: r8 }, () => {}).root as unknown as FakeElement;
@@ -265,7 +269,7 @@ describe("What's new", () => {
       for (const w of words) expect(text, ed).toContain(w);
       if (golden) expect(text).not.toMatch(/[A-Za-z]/);
       (sheet()!.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-11");
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe(wn.latestNews()!.id);
     }
   });
 
@@ -428,16 +432,14 @@ describe("What's new", () => {
   it("round 11, the rules update: both players need the newest version to play each other (only while friend games are on)", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
       const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
-      expect(wn.latestNews(wn.NEWS, golden)).toBe(r11);
       const item = r11.items.find((i) => i.title[0] === "Playing a friend?")!;
       expect(item).toMatchObject({ pic: "friend", online: true });
       expect(item.edition).toBeUndefined();
       // Without friend games, a child never reads about them.
       expect(wn.newsItemsFor(r11, golden, false)).not.toContain(item);
-      visit();
-      const s = sheet()!;
+      const s = await showUpdate(wn, "2026-12-round-11");
       expect(s, ed).not.toBeNull();
       expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("friend");
       const text = textOf(s);
@@ -449,14 +451,13 @@ describe("What's new", () => {
       }
       for (const line of item.line!) expect(longestSentence(line)).toBeLessThanOrEqual(WORDS_PER_LINE);
       (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-11");
     }
   });
 
   it("round 11's one sheet: every track's news once, in order; friend-game news only while friend games are on", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
       const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
       // With friend games on: what the update means for friend games, the
       // new cards and Team up in rows; the twists and the forts as tiles.
@@ -469,8 +470,7 @@ describe("What's new", () => {
         for (const t of item.title) expect(longestSentence(t), t).toBeLessThanOrEqual(WORDS_PER_LINE);
         for (const l of item.line ?? []) expect(longestSentence(l), l).toBeLessThanOrEqual(WORDS_PER_LINE);
       }
-      visit();
-      const s = sheet()!;
+      const s = await showUpdate(wn, "2026-12-round-11");
       expect(s.querySelector(".wn-list")!.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["friend", "newcards", "team"]);
       expect(s.querySelector(".wn-more")!.querySelectorAll(".wn-item--small").map((i) => i.dataset.pic), ed).toEqual(["shieldlane", "finale", "headstart", "themebots", "fort"]);
       for (const i of s.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic"), `${ed} ${i.dataset.pic}`).not.toBeNull();
@@ -482,15 +482,14 @@ describe("What's new", () => {
   it("round 11's three new cards: their pictures and names, in both editions (also with friend games off)", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
       const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
       const item = r11.items.find((i) => i.pic === "newcards")!;
       expect(item.online).toBeUndefined();
       expect(item.edition).toBeUndefined();
       expect(wn.newsItemsFor(r11, golden, false)).toContain(item);
       expect([...wn.ROUND_11_CARDS]).toEqual(["lamp-keeper", "toymaker", "kite-flyer"]);
-      visit();
-      const s = sheet()!;
+      const s = await showUpdate(wn, "2026-12-round-11");
       expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("newcards");
       const text = textOf(s);
       if (golden) {
@@ -507,7 +506,7 @@ describe("What's new", () => {
   it("round 11, the content track: new puzzles and forts to break, a small tile in both editions", async () => {
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
       const r11 = wn.NEWS.find((u) => u.id === "2026-12-round-11")!;
       const item = r11.items.find((i) => i.pic === "fort")!;
       expect(item.title).toEqual(["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"]);
@@ -516,8 +515,7 @@ describe("What's new", () => {
       expect(item.edition).toBeUndefined();
       expect(wn.newsItemsFor(r11, golden, false)).toContain(item);
       for (const t of item.title) expect(longestSentence(t)).toBeLessThanOrEqual(WORDS_PER_LINE);
-      visit();
-      const s = sheet()!;
+      const s = await showUpdate(wn, "2026-12-round-11");
       expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toContain("fort");
       expect(textOf(s)).toContain(item.title[golden ? 1 : 0]);
       (s.querySelector(".wn-done") as FakeElement).click();
@@ -539,9 +537,8 @@ describe("What's new", () => {
 
   it("round 11 review: a head start's tile is the white rabbit alone; a badge sits small in its corner on a small tile", async () => {
     for (const ed of ["normal", "arabic"] as const) {
-      const { visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
-      visit();
-      const s = sheet()!;
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-10" });
+      const s = await showUpdate(wn, "2026-12-round-11");
       const head = s.querySelector('.wn-item[data-pic="headstart"] .wn-pic')!;
       expect(head.innerHTML, ed).not.toContain("wn-lockbadge");
       expect(head.classList.contains("wn-pic--badged")).toBe(false);
@@ -560,6 +557,35 @@ describe("What's new", () => {
     const big = Number(/\.wn-item--small \.wn-pic--badged \.wn-big \{[^}]*width: (\d+)px/.exec(css)![1]);
     // On a 44 px tile: the picture in one corner, the badge in the other, overlapping by a few pixels at most.
     expect(badge + big).toBeLessThanOrEqual(44 + 6);
+  });
+
+  it("round 12: one line in each edition, this edition's own new castle in the team's colour, and it says the rules stay the same", async () => {
+    const pics: string[] = [];
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-11" });
+      const r12 = wn.NEWS.find((u) => u.id === "2026-12-round-12")!;
+      expect(wn.latestNews(wn.NEWS, golden)).toBe(r12);
+      // Shown whether or not friend games are on.
+      expect(wn.newsItemsFor(r12, golden, false).map((i) => i.pic)).toEqual(["battlelook"]);
+      visit();
+      const s = sheet()!;
+      expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["battlelook"]);
+      const pic = s.querySelector(".wn-pic--battlelook")!.innerHTML;
+      expect(pic).toContain("var(--wn-team");
+      pics.push(pic);
+      const text = textOf(s);
+      if (golden) {
+        for (const w of ["المعارك بحلّة جديدة", "والقواعد\u00a0كما\u00a0هي."]) expect(text).toContain(w);
+        expect(text).not.toMatch(/[A-Za-z]/);
+      } else {
+        for (const w of ["Battles have a new look", "Same\u00a0rules."]) expect(text).toContain(w);
+      }
+      for (const words of [...r12.items[0].title, ...r12.items[0].line!]) expect(longestSentence(words), words).toBeLessThanOrEqual(WORDS_PER_LINE);
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-12");
+    }
+    expect(pics[0]).not.toBe(pics[1]);
   });
 
   it("round 11 review: while the sheet can still scroll, a fade and a small arrow over Got it say there is more", async () => {
