@@ -63,8 +63,17 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
+  // Crown towers (round 12): cells 52 to 56.
+  /** A chunky block of masonry with an ink rim, a lit top and a shaded side. */
+  BRICK: 52,
+  /** A broken roof tile: a broad curved shingle with an ink rim (tint it the team's colour). */
+  TILE: 53,
+  /** A soft two-tone puff of dust, flat underneath, no ink rim (an inked one read as a rock). */
+  DUST: 54,
+  /** A thin curl of smoke: three round puffs, each smaller, leaning over. */
+  WISP: 55,
 } as const;
-export const CELL_COUNT = 24;
+export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
 export const SMOKE_CELLS: readonly number[] = [CELL.SMOKE_A, CELL.SMOKE_B, CELL.SMOKE_C];
@@ -181,6 +190,52 @@ function paintPuff(ctx: Ctx, cx: number, cy: number, s: number): void {
   disc(ctx, cx, cy, r, "rgb(168,168,168)");
   disc(ctx, cx - r * 0.16, cy - r * 0.2, r * 0.8, "rgb(219,219,219)");
   disc(ctx, cx - r * 0.38, cy - r * 0.4, r * 0.3, "rgb(247,247,247)");
+}
+
+/** Grey `k` (0..1) as a fill, with alpha `a`. */
+const grey = (k: number, a = 1): string => `rgba(${Math.round(k * 255)},${Math.round(k * 255)},${Math.round(k * 255)},${a})`;
+
+/** A closed path through `pts` (cell units from its centre), filled. */
+function blob(ctx: Ctx, cx: number, cy: number, s: number, fill: string, pts: readonly (readonly [number, number])[]): void {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(cx + x * s, cy + y * s) : ctx.moveTo(cx + x * s, cy + y * s)));
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** A chunky block: an ink rim, a bright top face, a mid front and a shaded end. */
+function paintBrick(ctx: Ctx, cx: number, cy: number, s: number): void {
+  blob(ctx, cx, cy, s, grey(CELL_INK), [[-0.42, -0.14], [-0.2, -0.34], [0.4, -0.3], [0.44, 0.12], [0.24, 0.34], [-0.38, 0.3]]);
+  blob(ctx, cx, cy, s, grey(1), [[-0.35, -0.13], [-0.17, -0.27], [0.34, -0.24], [0.2, -0.08]]);
+  blob(ctx, cx, cy, s, grey(0.84), [[-0.36, -0.08], [0.18, -0.03], [0.2, 0.27], [-0.32, 0.24]]);
+  blob(ctx, cx, cy, s, grey(0.62), [[0.23, -0.04], [0.37, -0.18], [0.38, 0.1], [0.25, 0.26]]);
+}
+
+/** A broken roof tile: a broad curved shingle, its snapped edge pale clay, two ribs down it, an ink rim. */
+function paintTile(ctx: Ctx, cx: number, cy: number, s: number): void {
+  blob(ctx, cx, cy, s, grey(CELL_INK), [[-0.42, -0.22], [-0.12, -0.34], [0.1, -0.24], [0.42, -0.32], [0.4, 0.2], [0.2, 0.33], [-0.2, 0.33], [-0.4, 0.2]]);
+  blob(ctx, cx, cy, s, grey(1), [[-0.35, -0.17], [-0.12, -0.27], [0.1, -0.17], [0.35, -0.24], [0.34, -0.08], [-0.34, -0.03]]);
+  blob(ctx, cx, cy, s, grey(0.8), [[-0.34, -0.03], [0.34, -0.08], [0.33, 0.16], [0.17, 0.26], [-0.17, 0.26], [-0.33, 0.16]]);
+  blob(ctx, cx, cy, s, grey(0.6), [[-0.13, -0.03], [-0.07, -0.03], [-0.07, 0.25], [-0.13, 0.25]]);
+  blob(ctx, cx, cy, s, grey(0.6), [[0.09, -0.05], [0.15, -0.05], [0.15, 0.25], [0.09, 0.25]]);
+}
+
+/** Rolling dust: soft round heaps on a flat foot, light above and a little deeper below, with no ink rim. */
+function paintDust(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const heaps: readonly (readonly [number, number, number])[] = [[-0.22, 0.08, 0.19], [0.02, -0.05, 0.25], [0.24, 0.09, 0.17], [0.0, 0.13, 0.22]];
+  for (const [x, y, r] of heaps) disc(ctx, cx + x * s, cy + y * s, (r + 0.03) * s, grey(0.74, 0.55));
+  for (const [x, y, r] of heaps) disc(ctx, cx + x * s, cy + y * s, r * s, grey(0.84));
+  for (const [x, y, r] of heaps.slice(0, 3)) disc(ctx, cx + (x - 0.03) * s, cy + (y - 0.05) * s, r * 0.74 * s, grey(1));
+}
+
+/** A curl of smoke: three soft round puffs, each smaller, leaning to one side as they rise. */
+function paintWisp(ctx: Ctx, cx: number, cy: number, s: number): void {
+  for (const [x, y, r] of [[-0.08, 0.18, 0.2], [0.06, -0.06, 0.15], [-0.04, -0.25, 0.1]] as const) {
+    disc(ctx, cx + x * s, cy + y * s, (r + 0.04) * s, grey(0.8, 0.4));
+    disc(ctx, cx + x * s, cy + y * s, r * s, grey(0.86, 0.9));
+    disc(ctx, cx + (x - 0.03) * s, cy + (y - 0.03) * s, r * 0.6 * s, grey(1, 0.95));
+  }
 }
 
 /** A fletched arrow pointing at +x: steel head, brown shaft, cream feathers, inked. */
@@ -640,6 +695,10 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
+  cell(CELL.BRICK, (cx, cy) => paintBrick(ctx, cx, cy, s));
+  cell(CELL.TILE, (cx, cy) => paintTile(ctx, cx, cy, s));
+  cell(CELL.DUST, (cx, cy) => paintDust(ctx, cx, cy, s));
+  cell(CELL.WISP, (cx, cy) => paintWisp(ctx, cx, cy, s));
 }
 
 // --- decal cells -----------------------------------------------------------

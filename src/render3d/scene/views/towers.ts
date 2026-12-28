@@ -1,12 +1,12 @@
 /**
  * Crown towers: the keep (towerCraft.ts: one mesh, one draw, both
  * editions), its crew, HP plate and per-look dressing (towerStyles.ts);
- * per-frame aiming; damage stages (cracks and a chipped merlon below 70%
- * HP; more merlons, a hole in the roof, a torn banner and a smoke wisp
- * below 40%); and the fall: the keep splits into a few chunks that topple
- * with dust (towerCollapse.ts) and leaves a ruin (a jagged stump, a rubble
- * heap, a scorched ring and the fallen banner). A king's fall stops time
- * and pulls the camera in.
+ * per-frame aiming; blows (the struck roof jolts, chips fly from the struck
+ * side: towerMotion.ts); shots (the crew and the cannon kick back behind a
+ * small puff); three damage stages (towerStyles.ts DAMAGE_STAGES); and the
+ * fall (towerCollapse.ts): the walls buckle and sink, the roofs tumble onto
+ * a tidy heap in a low ring of dust, and the team's banner stands up on it.
+ * A king's fall stops time and pulls the camera in.
  *
  * Team colours (roofs, domes, trim, banner, flag, HP bar, level shield)
  * follow the team the viewer sees, teamSide() from troops.ts, so an online
@@ -42,23 +42,26 @@ import {
   type TroopRig,
 } from "../../characters3d";
 import { applyTeam, teamColor, teamPalette } from "../../teamColors";
-import { onPrefs, type TeamPalette } from "../../../ui/prefs";
+import { onPrefs, reducedMotion, type TeamPalette } from "../../../ui/prefs";
 import { bakeRig } from "../../rigBake";
 import {
-  CHUNK_ORDER,
-  COLLAPSE_TIME,
-  SINK_TIME,
-  chunkPose,
-  planCollapse,
-  type ChunkMotion,
-  type ChunkName,
-  type ChunkStart,
+  FALL_BUCKLE,
+  FALL_SINK,
+  FALL_TIME,
+  FALL_TIME_KING,
+  fallPose,
+  newFallPose,
+  settleAt,
+  wallPose,
+  type FallPiece,
+  type WallPose,
 } from "../../towerCollapse";
 import { ARABIC } from "../../theme";
 import type { Battle3D } from "../../scene3d";
 import type { Side } from "../../../game/arena";
 import { LOOK, SPAWN_POP_TIME, arabic, disposeDeep, targetOf, toWorld, viewSide, type DyingView, type EntityView } from "../common";
-import { craftKeep, craftRuin, keepUniformsOf, type KeepBuild, type KeepChunk, type KeepUniforms } from "./towerCraft";
+import { HEAP, KEEP_STONE, PART, STAGE_FALL, STUMP_Y, craftKeep, craftRuin, keepUniformsOf, type KeepBuild, type KeepUniforms } from "./towerCraft";
+import { TowerMotion, writeFall } from "./towerMotion";
 import {
   PLATE_CLEAR_PX,
   clampPlate,
@@ -84,6 +87,9 @@ import { addShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst, puff } from "../fx/effects";
+import { CELL } from "../fx/atlas";
+import type { VfxPool } from "../fx/pool";
+import { clearSpec, type ParticleSpec } from "../../particles";
 import { isCamp } from "../../spawnfx";
 import { floorDust } from "../fx/pool";
 import { attackSwing, isFrozen } from "./animate";
@@ -440,18 +446,24 @@ interface TowerRig {
   slump: number;
   /** The scene this tower lives in (set every frame it stands). */
   b: Battle3D | null;
-  collapse: Collapse | null;
+  falling: boolean;
   /** Your own tower's silhouette and windows (seeThrough.ts); null for an enemy tower. */
   see: SeeTower | null;
-}
-
-interface Collapse {
-  plan: ChunkMotion[];
-  chunks: THREE.Object3D[];
-  rest: THREE.Euler[];
-  landed: boolean[];
-  /** Materials to fade while the remains sink. */
-  mats: (THREE.Material & { opacity: number })[];
+  /** The springs behind its shakes, sways and tilts. */
+  motion: TowerMotion;
+  /** What a blow and a shot need to know since the last frame. */
+  lastHp: number;
+  lastCooldown: number;
+  /** Seconds since the last chips, the last flash allowed to show, and the last shot. */
+  chipT: number;
+  flashT: number;
+  shotT: number;
+  shotX: number;
+  shotZ: number;
+  /** Smoke wisps so far (they take turns between the roof and the wall). */
+  puffs: number;
+  /** The stone's colour (what its chips are made of). */
+  stone: number;
 }
 
 const rigs = new WeakMap<THREE.Object3D, TowerRig>();
@@ -626,8 +638,18 @@ export function buildTowerMesh(e: Entity): EntityView {
     spot: null,
     slump: king && !e.active ? 1 : 0,
     b: null,
-    collapse: null,
+    falling: false,
     see: far ? null : towerSee(root, keep, crew, camSide),
+    motion: new TowerMotion(keep.uniforms.uPose.value, keep.pivots, camSide, e.id * 1.7),
+    lastHp: e.hp,
+    lastCooldown: e.cooldown ?? 0,
+    chipT: 9,
+    flashT: 9,
+    shotT: 9,
+    shotX: 0,
+    shotZ: 0,
+    puffs: 0,
+    stone: KEEP_STONE[colors.team === "enemy" ? style.wall.enemy : style.wall.player],
   };
   placePlate(rig, platePlacement(top, foot, PLATE_HALF, 0.2, far));
   rigs.set(root, rig);
@@ -677,7 +699,7 @@ function towerSee(root: THREE.Group, keep: KeepBuild, crew: Crew, camSide: numbe
  */
 export function seeTowerOf(view: EntityView): SeeTower | null {
   const rig = rigs.get(view.root);
-  if (!rig?.see || rig.collapse) return null;
+  if (!rig?.see || rig.falling) return null;
   rig.see.place.x = view.root.position.x;
   rig.see.place.z = view.root.position.z;
   return rig.see;
@@ -740,7 +762,7 @@ export function towerHpSpots(views: Iterable<EntityView>, camera: THREE.Camera, 
   for (const view of views) {
     const rig = rigs.get(view.root);
     // A tower at 0 is falling: its plate goes with it rather than read 0 for a frame.
-    if (!rig || rig.kind !== "number" || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
+    if (!rig || rig.kind !== "number" || rig.falling || !rig.bar.visible || rig.hp <= 0) continue;
     const half = (rig.bar.userData.barW as number) / 2;
     const s = out[n] ?? (out[n] = { id: 0, x: 0, top: 0, mid: 0, left: 0, right: 0, value: 0 });
     n++;
@@ -770,7 +792,7 @@ export function towerBarBoxes(views: Iterable<EntityView>, camera: THREE.Camera,
   let n = 0;
   for (const view of views) {
     const rig = rigs.get(view.root);
-    if (!rig || rig.collapse || !rig.bar.visible || rig.hp <= 0) continue;
+    if (!rig || rig.falling || !rig.bar.visible || rig.hp <= 0) continue;
     const half = (rig.bar.userData.barW as number) / 2;
     const box = out[n] ?? (out[n] = { x0: 0, x1: 0, y0: 0, y1: 0 });
     n++;
@@ -868,6 +890,7 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
     rig.b = b;
     const target = targetOf(b, e);
     const asleep = e.kind === "king-tower" && !e.active;
+    feelBlowsAndShots(b, view, rig, e, target, dt);
     // The cannon swings to its target; a sleeping king's lies low and rises as he wakes.
     rig.slump = asleep ? 1 : Math.max(0, rig.slump - dt / 0.35);
     if (rig.gun) {
@@ -879,7 +902,8 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
       }
       rig.gun.rotation.y = yaw;
       const k = rig.king ? rig.slump * rig.slump * (3 - 2 * rig.slump) : 0;
-      rig.gun.position.y = rig.keep.gunAt.y - 0.3 * k;
+      const kick = kickBack(rig.shotT, 0.32) * 0.2;
+      rig.gun.position.set(rig.keep.gunAt.x - rig.shotX * kick, rig.keep.gunAt.y - 0.3 * k, rig.keep.gunAt.z - rig.shotZ * kick);
       rig.gun.rotation.x = 0.35 * k;
     }
     // Crew: aim at the target, fire on the tower's attack beat; the
@@ -898,8 +922,11 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
     const moment = crewMoment(b, e);
     if (moment?.faceCamera) mount.rotation.y = rig.camSide > 0 ? 0 : Math.PI;
     mount.position.y = rig.keep.crew.y + (moment?.hop ?? 0) / TOWER_SCALE;
+    // Each shot rocks the archer back on their heels for a blink.
+    const kick = rig.gun ? 0 : kickBack(rig.shotT, 0.22) * 0.13;
+    mount.position.x = rig.keep.crew.x - rig.shotX * kick;
     // The King steps out from under his canopy to the front of his dais, where you see him.
-    mount.position.z = rig.keep.crew.z + (moment && rig.king ? rig.camSide * KING_STEP_OUT : 0);
+    mount.position.z = rig.keep.crew.z - rig.shotZ * kick + (moment && rig.king ? rig.camSide * KING_STEP_OUT : 0);
     mount.scale.setScalar(moment?.grow ?? 1);
     if (rig.crew.kind === "fallback") {
       const swing = moment ? 0 : attackSwing(e, target !== undefined);
@@ -925,141 +952,244 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
 
   if (view.zzz) view.zzz.visible = !e.active;
 
-  // Wounded crown towers visibly degrade (see the file header); masonry
-  // bursts off as each threshold is crossed, and a single wisp of smoke
-  // rises from the broken roof once it is badly hurt.
+  // Wounded crown towers show it in three stages that follow the health bar
+  // (see the file header); masonry and tiles burst off as each threshold is
+  // crossed. From stage 2 a wisp of smoke curls off the open roof, from
+  // stage 3 another out of the wall, with a few small embers.
   if (rig && (e.kind === "princess-tower" || e.kind === "king-tower")) {
     const stage = towerDamageStage(e.hp, e.maxHp);
+    const first = view.dmgStage === undefined;
     const was = view.dmgStage ?? 0;
-    if (stage > was) {
+    // A healed tower keeps its scars (nothing heals one today).
+    if (stage > was || first) {
       view.dmgStage = stage;
-      showDamage(b, rig, e, was, stage);
+      rig.keep.uniforms.uStage.value = stage;
+      // A battle that starts with a hurt tower (a puzzle, a head start) shows it so, without the burst.
+      rig.motion.setStage(stage, first);
+      if (!first) showDamage(b, rig, e, was, stage);
     }
-    if (view.dmgStage === 2) {
-      view.smokeT = (view.smokeT ?? 0) - dt;
-      if (view.smokeT <= 0) {
-        view.smokeT = 0.75;
-        const p = rig.keep.smoke;
-        b.fx.emit("smoke", e.x + p.x * TOWER_SCALE, e.y + p.z * TOWER_SCALE, { z: p.y * TOWER_SCALE + 0.2, color: 0x6f675e, radius: 0.32 });
-      }
-    }
+    if (view.dmgStage! >= 2) smoulder(b, view, rig, e, dt);
+    rig.motion.update(dt, reducedMotion());
   }
 }
 
-/** Show damage stage `stage` (1 below 70% HP, 2 below 40%) on the keep. */
-function showDamage(b: Battle3D, rig: TowerRig, e: Entity, from: number, stage: number): void {
-  rig.keep.uniforms.uStage.value = stage;
-  const top = rig.top * TOWER_SCALE;
-  for (let k = from + 1; k <= stage; k++) {
-    for (const p of rig.keep.chips[k] ?? []) {
-      b.fx.emit("chips", e.x + p.x * TOWER_SCALE, e.y + p.z * TOWER_SCALE, { z: p.y * TOWER_SCALE, radius: 0.6 });
-      emitSparks(b, e.x + p.x * TOWER_SCALE, e.y + p.z * TOWER_SCALE, p.y * TOWER_SCALE, 5, 3.2, 1.3, 0xa89880, 0.09, 0.5);
+/** 1 at the shot, easing out to 0 over `time` seconds (a kick back and a slower return). */
+function kickBack(since: number, time: number): number {
+  if (since >= time || since < 0) return 0;
+  const k = 1 - since / time;
+  return k * k * (3 - 2 * k);
+}
+
+/** The least time between two hit flashes on one tower, seconds: under three a second, however many blows land. */
+export const TOWER_FLASH_GAP = 0.36;
+/** The least time between two bursts of chips off one tower, seconds. */
+const CHIP_GAP = 0.13;
+
+const FROM = { x: 0, z: 0, height: 1, ranged: false };
+
+/**
+ * Where a blow on tower `e` came from, into FROM: a unit vector from the
+ * tower toward the attacker that struck last (the one furthest from its next
+ * swing), and how high it hits. (0, 0) when nobody has the tower as their
+ * target: a spell, from above.
+ */
+function blowFrom(b: Battle3D, e: Entity): typeof FROM {
+  FROM.x = FROM.z = 0;
+  FROM.height = 1.6;
+  FROM.ranged = false;
+  let best = -1;
+  for (const o of b.syncState.entities) {
+    if (o.targetId !== e.id || o.side === e.side || o.hp <= 0) continue;
+    const d = Math.hypot(o.x - e.x, o.y - e.y);
+    if (d < 1e-3 || d > o.attackRange + e.radius + o.radius + 1.5) continue;
+    const fresh = o.hitSpeed > 0 ? o.cooldown / o.hitSpeed : 0;
+    if (fresh <= best) continue;
+    best = fresh;
+    FROM.x = (o.x - e.x) / d;
+    FROM.z = (o.y - e.y) / d;
+    FROM.ranged = o.attackRange > 2.2;
+    FROM.height = o.flying || FROM.ranged ? 1.75 : 1.05;
+  }
+  return FROM;
+}
+
+/** What a tower feels this frame: health lost since the last one (a blow), and a shot of its own. */
+function feelBlowsAndShots(b: Battle3D, view: EntityView, rig: TowerRig, e: Entity, target: Entity | undefined, dt: number): void {
+  rig.chipT += dt;
+  rig.flashT += dt;
+  rig.shotT += dt;
+  const lost = rig.lastHp - e.hp;
+  rig.lastHp = e.hp;
+  const still = reducedMotion();
+  const hit = rig.keep.uniforms.uHit.value;
+  if (lost > 0.5) {
+    const from = blowFrom(b, e);
+    // A tap jolts it a little, a heavy blow a lot (a tenth of its health is a full jolt).
+    const k = Math.min(1, 0.4 + (lost / Math.max(1, e.maxHp)) * 6);
+    if (!still) rig.motion.hit(from.x, from.z, k);
+    const r = rig.keep.crew.x + (rig.king ? KING_RADIUS : PRINCESS_RADIUS) * 0.98;
+    const y = from.height * (rig.king ? 1.15 : 1);
+    if (rig.flashT >= TOWER_FLASH_GAP) {
+      rig.flashT = 0;
+      hit.set(from.x * r, from.x || from.z ? y : rig.top * 0.7, from.z * r, 1);
+    }
+    if (rig.chipT >= CHIP_GAP) {
+      rig.chipT = 0;
+      flyChips(b, rig, e, from.x, from.z, y, r, k);
     }
   }
-  b.fx.emit("chips", e.x, e.y, { z: Math.max(1.5, top * 0.45) });
-  addShake(b, 0.22);
+  // While a flash shows it stays by the blow; a blow inside the gap shows none (its light is put far away).
+  if (view.flashT > 0) {
+    hit.w = 1;
+    if (rig.flashT > view.flashT + FLASH_SLACK && rig.flashT > 0.24) hit.y = 1e3;
+  } else hit.w = 0;
+
+  // A shot: the sim sets the cooldown back to the full hit speed as it fires.
+  const cd = e.cooldown;
+  if (target && cd > rig.lastCooldown + 0.05) {
+    const l = Math.hypot(target.x - e.x, target.y - e.y) || 1;
+    rig.shotX = (target.x - e.x) / l;
+    rig.shotZ = (target.y - e.y) / l;
+    rig.shotT = still ? 9 : 0;
+    shotPuff(b, rig, e);
+    if (!still) rig.motion.push(PART.body, -rig.shotX, -rig.shotZ, rig.gun ? 0.5 : 0.2);
+  }
+  rig.lastCooldown = cd;
+}
+const FLASH_SLACK = 0.02;
+
+const SPEC = clearSpec({} as ParticleSpec);
+const TINT = new THREE.Color();
+
+/**
+ * Throw `n` drawn pieces (an atlas cell) from tower-local (x, y, z), fanned
+ * about the ground direction (dx, dz), tinted `color`: masonry off a struck
+ * wall, tiles off a roof. (0, 0) throws them all round.
+ */
+function throwPieces(b: Battle3D, e: { x: number; y: number }, cell: number, n: number, x: number, y: number, z: number, dx: number, dz: number, fan: number, speed: number, color: number, size: number): void {
+  const v = b.fx as VfxPool;
+  if (!v.spawn) return; // a test's stand-in effects
+  const w = toWorld(e.x, e.y);
+  const count = Math.max(2, Math.round(n * v.scale()));
+  const heading = dx || dz ? Math.atan2(dz, dx) : 0;
+  const spread = dx || dz ? fan : Math.PI;
+  for (let i = 0; i < count; i++) {
+    const s = clearSpec(SPEC);
+    const a = heading + (v.rand() * 2 - 1) * spread;
+    const sp = speed * (0.6 + v.rand() * 0.6);
+    s.x = w.x + (x + (v.rand() - 0.5) * 0.3) * TOWER_SCALE;
+    s.y = (y + (v.rand() - 0.5) * 0.3) * TOWER_SCALE;
+    s.z = w.z + (z + (v.rand() - 0.5) * 0.3) * TOWER_SCALE;
+    s.vx = Math.cos(a) * sp;
+    s.vz = Math.sin(a) * sp;
+    s.vy = 2 + v.rand() * 2.6;
+    s.gravity = 13;
+    s.drag = 0.4;
+    s.life = 0.5 + v.rand() * 0.28;
+    s.size0 = size * (0.8 + v.rand() * 0.5);
+    s.size1 = s.size0 * 0.8;
+    s.rot = v.rand() * Math.PI * 2;
+    s.spin = (v.rand() * 2 - 1) * 11;
+    const shade = 0.82 + v.rand() * 0.26;
+    TINT.setHex(color).multiplyScalar(shade);
+    s.r0 = s.r1 = TINT.r;
+    s.g0 = s.g1 = TINT.g;
+    s.b0 = s.b1 = TINT.b;
+    s.a0 = 1;
+    s.a1 = 0.5;
+    s.cell = cell;
+    s.push = 0.5;
+    v.spawn("alpha", s);
+  }
+}
+
+/** Broken tiles in the live team colour, a touch of clay in them; big and square-cut, so they read as tiles. */
+function tileTint(u: KeepUniforms): number {
+  return TINT.copy(u.uTeam.value).lerp(CLAY, 0.14).getHex();
+}
+const CLAY = new THREE.Color(0xf6dfc4);
+
+/** Chips and a breath of dust off the side a blow landed on. */
+function flyChips(b: Battle3D, rig: TowerRig, e: Entity, dx: number, dz: number, y: number, r: number, k: number): void {
+  const above = dx === 0 && dz === 0;
+  const h = above ? rig.keep.crew.y + 0.4 : y;
+  throwPieces(b, e, CELL.BRICK, 3 + Math.round(5 * k), dx * r, h, dz * r, dx, dz, 0.9, 2.6 + 1.4 * k, rig.stone, 0.24 + 0.1 * k);
+  b.fx.emit("tower-dust", e.x + dx * r * TOWER_SCALE, e.y + dz * r * TOWER_SCALE, { z: h * TOWER_SCALE, radius: 0.5 + 0.35 * k });
+}
+
+/** The puff a shot leaves: a small one by the archer's bow, a round cloud at the cannon's mouth. */
+function shotPuff(b: Battle3D, rig: TowerRig, e: Entity): void {
+  const at = rig.gun ? rig.keep.gunAt : rig.keep.crew;
+  const reach = (rig.gun ? 0.75 : 0.45) * TOWER_SCALE;
+  const up = rig.gun ? 0.4 : rig.crew.height * 0.55;
+  b.fx.emit("tower-puff", e.x + at.x * TOWER_SCALE + rig.shotX * reach, e.y + at.z * TOWER_SCALE + rig.shotZ * reach, {
+    z: (at.y + up) * TOWER_SCALE,
+    radius: rig.gun ? 1.5 : 0.8,
+    count: rig.gun ? 5 : 2,
+  });
+}
+
+/** Smoke wisps (and embers near the end) off a badly hurt tower: slow, thin and few. */
+function smoulder(b: Battle3D, view: EntityView, rig: TowerRig, e: Entity, dt: number): void {
+  view.smokeT = (view.smokeT ?? 0) - dt;
+  if (view.smokeT > 0) return;
+  const last = view.dmgStage === 3;
+  view.smokeT = last ? 0.42 : 0.6;
+  rig.puffs++;
+  const p = rig.keep.smoke[last && rig.puffs % 2 ? 1 : 0];
+  b.fx.emit("tower-wisp", e.x + p.x * TOWER_SCALE, e.y + p.z * TOWER_SCALE, { z: p.y * TOWER_SCALE, radius: rig.king ? 1.25 : 1 });
+  if (last && rig.puffs % 2) {
+    const m = rig.keep.ember;
+    b.fx.emit("tower-ember", e.x + m.x * TOWER_SCALE, e.y + m.z * TOWER_SCALE, { z: m.y * TOWER_SCALE });
+  }
+}
+
+/** The burst as a tower crosses into damage stage `stage`: what breaks flies off, and it staggers. */
+function showDamage(b: Battle3D, rig: TowerRig, e: Entity, from: number, stage: number): void {
+  for (let k = from + 1; k <= stage; k++) {
+    for (const p of rig.keep.chips[k] ?? []) {
+      throwPieces(b, e, CELL.BRICK, 6, p.x, p.y, p.z, 0, rig.camSide, 1.2, 3, rig.stone, 0.34);
+      b.fx.emit("tower-dust", e.x + p.x * TOWER_SCALE, e.y + p.z * TOWER_SCALE, { z: p.y * TOWER_SCALE, radius: 0.9 });
+    }
+  }
+  // Tiles slide off the roof that tips at this stage.
+  const roof = rig.keep.pivots[stage === 2 ? PART.capFR : PART.capFL];
+  throwPieces(b, e, CELL.TILE, 4, roof.x, roof.y + 0.35, roof.z, roof.x, roof.z, 0.9, 2.6, tileTint(rig.keep.uniforms), 0.55);
+  if (!reducedMotion()) rig.motion.hit(0, 0, 1);
+  addShake(b, 0.18);
   markShadowsDirty(b);
 }
 
-// ---- Collapse -----------------------------------------------------------------
+// ---- The fall -----------------------------------------------------------------
 
-/** Which keep chunk each collapse piece is (the base stays as the ruin's stump). */
-const CHUNK_OF: Partial<Record<ChunkName, KeepChunk>> = { upper: "upper", front: "front", back: "back", canopy: "canopy" };
+const WALLS: WallPose = { leanX: 0, leanZ: 0, tall: 1, wide: 1 };
+/** How long a fallen tower's own view lives: its walls are gone well before the end, its crew has hopped off. */
+const GONE_AT = FALL_BUCKLE + FALL_SINK;
+/** The crew's hop off the falling tower: up and back toward its own side, gone in a puff. */
+const CREW_HOP = 0.62;
 
-const BOX = new THREE.Box3();
-const CENTER = new THREE.Vector3();
-const SIZE = new THREE.Vector3();
-const P = new THREE.Vector3();
-
-/** A rigid piece of the keep: the vertices of one chunk range, re-pivoted on their centre. */
-function chunkPiece(keep: KeepBuild, chunk: KeepChunk): THREE.Group | null {
-  const r = keep.ranges.get(chunk);
-  if (!r) return null;
-  const src = keep.mesh.geometry;
-  const pos = src.getAttribute("position");
-  BOX.makeEmpty();
-  for (let i = r.start; i < r.start + r.count; i++) BOX.expandByPoint(P.fromBufferAttribute(pos, i));
-  BOX.getCenter(CENTER);
-  const g = new THREE.BufferGeometry();
-  for (const [name, attr] of Object.entries(src.attributes)) g.setAttribute(name, attr);
-  g.setDrawRange(r.start, r.count);
-  g.boundingSphere = new THREE.Sphere(CENTER.clone(), BOX.getSize(SIZE).length() / 2 + 0.5);
-  g.userData.sharedAttributes = true;
-  const mesh = new THREE.Mesh(g, keep.mesh.material);
-  mesh.customDepthMaterial = keep.mesh.customDepthMaterial;
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.position.copy(CENTER).negate();
-  const pivot = new THREE.Group();
-  pivot.name = chunk;
-  pivot.position.copy(CENTER);
-  pivot.add(mesh);
-  return pivot;
-}
-
-/**
- * Turn a fallen tower into falling pieces: the roofs and turrets (front and
- * back pairs), the upper keep, the king's canopy and the crew each become a
- * rigid chunk; the base hides (the ruin's stump stands in its place).
- */
-function startCollapse(d: DyingView, rig: TowerRig): Collapse {
-  const root = d.view.root;
-  d.duration = COLLAPSE_TIME + SINK_TIME;
-  const mats = d.fadeMats;
-  d.fadeMats = [];
-  for (const m of mats) m.opacity = 1;
-  for (const o of rig.plate) o.visible = false;
-  // A falling tower shows nothing through it (its chunks share the keep's material).
-  for (const w of rig.see?.windows ?? []) clearSee(w);
-  rig.keep.mesh.visible = false;
-  if (rig.gun) rig.gun.visible = false;
-  const chunks: THREE.Object3D[] = [];
-  const starts: ChunkStart[] = [];
-  for (const name of CHUNK_ORDER) {
-    let piece: THREE.Object3D | null;
-    if (name === "crew") {
-      // The crew tumbles about its own feet (the mount's pivot).
-      piece = rig.mount;
-      CENTER.copy(piece.position);
-      SIZE.set(0.6, rig.crew.height, 0.6);
-    } else {
-      const chunk = CHUNK_OF[name];
-      piece = chunk ? chunkPiece(rig.keep, chunk) : null;
-      if (!piece) continue;
-      if (name === "upper" && rig.gun) {
-        // The cannon rides the upper keep down.
-        rig.gun.visible = true;
-        piece.attach(rig.gun);
-      }
-      root.add(piece);
-      CENTER.copy(piece.position);
-      const m = piece.children[0] as THREE.Mesh;
-      const r = rig.keep.ranges.get(CHUNK_OF[name]!)!;
-      BOX.makeEmpty();
-      const pos = m.geometry.getAttribute("position");
-      for (let i = r.start; i < r.start + r.count; i++) BOX.expandByPoint(P.fromBufferAttribute(pos, i));
-      BOX.getSize(SIZE);
-    }
-    chunks.push(piece);
-    starts.push({
-      name,
-      x: CENTER.x,
-      y: CENTER.y,
-      z: CENTER.z,
-      restY: Math.max(0.12, Math.min(SIZE.x, SIZE.y, SIZE.z) * (name === "upper" ? 0.3 : 0.35)),
-    });
+/** The first frame of the fall: the plate goes, the keep stays solid (it falls, it never fades), the crew jumps. */
+function startFall(d: DyingView, rig: TowerRig): void {
+  rig.falling = true;
+  d.duration = GONE_AT + 0.05;
+  // Fade nothing, and keep the materials opaque (a see-through switch would build a new shader mid-battle).
+  for (const m of d.fadeMats) {
+    m.opacity = 1;
+    m.transparent = false;
   }
-  return {
-    plan: planCollapse(rig.id, starts),
-    chunks,
-    rest: chunks.map((c) => c.rotation.clone()),
-    landed: chunks.map(() => false),
-    mats,
-  };
+  d.fadeMats = [];
+  for (const o of rig.plate) o.visible = false;
+  // A falling tower shows nothing through it.
+  for (const w of rig.see?.windows ?? []) clearSee(w);
+  // Hand the roofs' lean over to the heap's own, so they leave as they hung.
+  const heap = rig.b ? fallAt(rig.b, d.view.root.position) : null;
+  if (heap) for (const f of heap.flights) if (f.part >= HEAP.caps && f.part < HEAP.caps + 4) f.piece.tilt0 = rig.motion.roofTilt(f.part - HEAP.caps);
 }
 
 /**
- * Towers come apart (see towerCollapse.ts), then their remains sink and
- * fade; buildings lean a touch and sink into the ground.
+ * A crown tower comes down (towerCollapse.ts): its walls buckle, then sink
+ * into the stump while the heap's pieces fly (updateHeap), and its crew hops
+ * off. Card buildings lean a touch and sink into the ground.
  */
 export function updateTowerDeath(d: DyingView, f: number): void {
   const rig = rigs.get(d.view.root);
@@ -1069,52 +1199,97 @@ export function updateTowerDeath(d: DyingView, f: number): void {
     d.view.root.position.y = -1.6 * ease;
     return;
   }
-  const c = (rig.collapse ??= startCollapse(d, rig));
+  if (!rig.falling) startFall(d, rig);
   const t = d.t;
-  const root = d.view.root;
-  for (let i = 0; i < c.chunks.length; i++) {
-    const m = c.plan[i];
-    const p = chunkPose(m, t);
-    const chunk = c.chunks[i];
-    chunk.position.set(p.x, p.y, p.z);
-    const r = c.rest[i];
-    chunk.rotation.set(r.x + p.rx, r.y + p.ry, r.z + p.rz);
-    if (p.landed && !c.landed[i]) {
-      c.landed[i] = true;
-      // A puff of dust where each chunk thumps down.
-      const b = rig.b;
-      if (b) {
-        const ax = root.position.x + ARENA_WIDTH / 2 + p.x * TOWER_SCALE;
-        const ay = root.position.z + ARENA_HEIGHT / 2 + p.z * TOWER_SCALE;
-        b.fx.emit("dust", ax, ay, { radius: 0.9, color: collapseDust() });
+  const side = rig.id % 2 ? 1 : -1;
+  const w = wallPose(t, side, WALLS);
+  rig.motion.fall(w);
+  // From the end of the buckle the roofs belong to the heap.
+  if (t >= FALL_BUCKLE) rig.keep.uniforms.uStage.value = STAGE_FALL;
+  if (w.tall <= 0.02) rig.keep.mesh.visible = false;
+  if (rig.gun) {
+    rig.gun.position.y = STUMP_Y + (rig.keep.gunAt.y - STUMP_Y) * w.tall;
+    rig.gun.rotation.z = side * (1 - w.tall) * 0.8;
+    rig.gun.visible = w.tall > 0.3;
+  }
+  // The crew: up, back toward their own side, and away in a puff.
+  const k = Math.min(1, Math.max(0, (t - 0.1) / (CREW_HOP - 0.1)));
+  const crew = rig.keep.crew;
+  const home = rig.far ? -rig.camSide : rig.camSide;
+  rig.mount.position.set(crew.x + side * 0.7 * k, crew.y + 3.4 * k - 3.6 * k * k, crew.z + home * 1.1 * k);
+  rig.mount.rotation.x = 0;
+  rig.mount.rotation.y += 0.02 + 0.25 * k;
+  rig.mount.scale.setScalar(k < 0.7 ? 1 : Math.max(0.01, 1 - (k - 0.7) / 0.3));
+  if (k >= 1 && rig.mount.visible) {
+    rig.mount.visible = false;
+    if (rig.b) puffAt(rig.b, d.view.root.position, rig.mount.position, 0.8);
+  }
+}
+
+/** A puff of floor dust at tower-local `at` of the tower standing at world `root`. */
+function puffAt(b: Battle3D, root: THREE.Vector3, at: { x: number; y: number; z: number }, radius: number): void {
+  b.fx.emit("tower-dust", root.x + ARENA_WIDTH / 2 + at.x * TOWER_SCALE, root.z + ARENA_HEIGHT / 2 + at.z * TOWER_SCALE, { z: Math.max(0.1, at.y * TOWER_SCALE), radius });
+}
+
+/** A heap whose pieces are flying, or lying where they came to rest. */
+interface Heap {
+  flights: { part: number; piece: FallPiece }[];
+  bounces: number[];
+  pose: Float32Array;
+}
+const heaps = new WeakMap<THREE.Object3D, Heap>();
+
+/** The heap of a tower that stood at world `at`, if one is in the scene. */
+function fallAt(b: Battle3D, at: THREE.Vector3): Heap | null {
+  for (const r of b.rubble) if (Math.hypot(r.position.x - at.x, r.position.z - at.z) < 0.5) return heaps.get(r) ?? null;
+  return null;
+}
+
+const POSE = newFallPose();
+
+/** Pose every heap piece `t` seconds into the fall; `b`: puffs where they land (left out, it only poses them). */
+function updateHeap(heap: Heap, pile: THREE.Object3D, t: number, b: Battle3D | null): void {
+  for (let i = 0; i < heap.flights.length; i++) {
+    const { part, piece } = heap.flights[i];
+    const p = fallPose(piece, t, POSE);
+    // Until the walls give, the roofs are still the tower's own.
+    if (t < FALL_BUCKLE) p.scale = 0;
+    writeFall(heap.pose, part, p, piece.dx, piece.dz);
+    if (p.bounces > heap.bounces[i]) {
+      heap.bounces[i] = p.bounces;
+      if (b && p.bounces === 1 && part < HEAP.blocks) {
+        puffAt(b, pile.position, p, 0.9);
+        addShake(b, 0.08);
       }
+      if (b && p.resting) markShadowsDirty(b);
     }
   }
-  if (t > COLLAPSE_TIME) {
-    const s = Math.min(1, (t - COLLAPSE_TIME) / SINK_TIME);
-    root.position.y = -1.6 * s * s;
-    for (const mat of c.mats) mat.opacity = 1 - s;
-  }
+  // The mound swells as the walls go down.
+  const k = Math.min(1, Math.max(0, (t - FALL_BUCKLE) / 0.6));
+  const s = Math.max(1e-3, k * k * (3 - 2 * k));
+  heap.pose[HEAP.mound * 16 + 5] = s;
 }
 
 // ---- The ruin -------------------------------------------------------------------------
 
 /**
  * What a fallen tower leaves where it stood (towerCraft.ts craftRuin): the
- * stump at once, the rubble heap and fallen banner heaping up while the
- * chunks rain down. It wears the tower's team colour (repainted live).
+ * stump, and the heap with its roofs, blocks and banner at rest (the fall
+ * flies them there: towersOnEvent). It wears the tower's team colour
+ * (repainted live).
  */
 export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, side: Side = ay < ARENA_HEIGHT / 2 ? "enemy" : "player", seed = Math.round(ax * 31 + ay * 17)): THREE.Group {
   const w = toWorld(ax, ay);
   const team = teamSide(side);
-  const { stump, heap } = craftRuin({
+  const { stump, heap, flights } = craftRuin({
     king,
-    radius: king ? 1.28 : 0.95,
+    radius: king ? KING_RADIUS : PRINCESS_RADIUS,
     team: teamColor(team, "main", teamPalette()),
     enemyTeam: team === "enemy",
     camSide: viewSide === "player" ? 1 : -1,
     style: towerStyle(LOOK, arabic ? "golden" : "classic"),
     seed,
+    dome: towerDome,
   });
   const pile = new THREE.Group();
   pile.name = "ruin";
@@ -1125,6 +1300,9 @@ export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, s
   b.rubble.push(pile);
   const uniforms = [stump, heap].map((m) => keepUniformsOf(m)).filter((u): u is KeepUniforms => u !== null);
   trackTeam({ root: pile, team, uniforms });
+  const h: Heap = { flights, bounces: flights.map(() => 0), pose: keepUniformsOf(heap)!.uPose.value };
+  heaps.set(pile, h);
+  updateHeap(h, pile, 99, null);
   return pile;
 }
 
@@ -1138,7 +1316,47 @@ export function collapseDust(): number {
 }
 
 /** A ruin's scorched ground: a soft decal tinted toward the floor, at most 0.6 opaque. */
-export const RUIN_SCORCH_ALPHA = 0.55;
+export const RUIN_SCORCH_ALPHA = 0.45;
+
+/** When the won crown pops up out of the heap, seconds into the fall. */
+const CROWN_AT = 0.8;
+
+/** A crown tower falls: the heap flies in, and low dust rolls out and clears. */
+function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Side): void {
+  const pile = dropRubble(b, ax, ay, king, side);
+  const heap = heaps.get(pile)!;
+  const [stump] = pile.children;
+  // The standing keep hides the stump until its walls sink into it.
+  stump.visible = false;
+  heap.bounces.fill(0);
+  updateHeap(heap, pile, 0, null);
+  const end = Math.max(king ? FALL_TIME_KING : FALL_TIME, ...heap.flights.map((f) => settleAt(f.piece)));
+  // Longer than a frame can ever be past the end, so the last call always finds everything at rest.
+  const life = end + 0.4;
+  const dust = collapseDust();
+  let rolled = false;
+  let crowned = false;
+  b.addEffect(new THREE.Group(), life, (frac) => {
+    const t = (1 - frac) * life;
+    updateHeap(heap, pile, t, b);
+    // The crown comes up out of the settling heap, not in front of the tumble.
+    if (t >= CROWN_AT && !crowned) {
+      crowned = true;
+      crownPop(b, ax, ay);
+    }
+    if (t >= FALL_BUCKLE && !rolled) {
+      rolled = true;
+      stump.visible = true;
+      b.fx.emit("tower-roll", ax, ay, { radius: king ? 1.8 : 1.3, color: dust });
+      const team = tileTint(keepUniformsOf(stump)!);
+      const top = king ? 2.9 : 2.3;
+      throwPieces(b, { x: ax, y: ay }, CELL.TILE, king ? 12 : 8, 0, top, 0, 0, 0, 0, king ? 5 : 4, team, 0.6);
+      throwPieces(b, { x: ax, y: ay }, CELL.BRICK, king ? 16 : 10, 0, top * 0.6, 0, 0, 0, 0, king ? 5 : 4, KEEP_STONE[towerStyle(LOOK, arabic ? "golden" : "classic").wall.enemy], 0.4);
+      addShake(b, king ? 0.85 : 0.5);
+      markShadowsDirty(b);
+    }
+  });
+}
 
 /** A tower or building destroyed, or a king woken. */
 export function towersOnEvent(b: Battle3D, ev: BattleEvent): void {
@@ -1150,30 +1368,18 @@ export function towersOnEvent(b: Battle3D, ev: BattleEvent): void {
         campFold(b, ev.x, ev.y);
         break;
       }
-      puff(b, ev.x, ev.y, 0x8b7c69, 1.6);
-      if (ev.kind === "building") break;
+      if (ev.kind === "building") {
+        puff(b, ev.x, ev.y, 0x8b7c69, 1.6);
+        break;
+      }
       const king = ev.kind === "king-tower";
-      crownPop(b, ev.x, ev.y);
       b.cheer = 1.8; // the stands go wild
-      // Dust billows up as the keep comes apart; a soft scorch stays (the
-      // scorch decal's colour leans toward the floor's dust: no black pit).
-      const craterR = king ? 2.4 : 1.9;
-      b.fx.emit("smoke-column", ev.x, ev.y, { radius: king ? 1.6 : 1.2, color: collapseDust() });
-      b.fx.decal("scorch", ev.x, ev.y, craterR, { life: 600, alpha: RUIN_SCORCH_ALPHA });
-      const pile = dropRubble(b, ev.x, ev.y, king, ev.side);
-      // The heap rises while the chunks rain down (the stump is there at once).
-      const heap = pile.children[1];
-      heap.scale.y = 0.05;
-      const growLife = COLLAPSE_TIME + SINK_TIME;
-      b.addEffect(new THREE.Group(), growLife, (frac) => {
-        const t = (1 - frac) * growLife;
-        const k = Math.min(1, Math.max(0, (t - 0.25) / (COLLAPSE_TIME - 0.25)));
-        heap.scale.y = 0.05 + 0.95 * k * k * (3 - 2 * k);
-      });
+      // A soft scorch stays (its colour leans toward the floor's dust: no black pit).
+      b.fx.decal("scorch", ev.x, ev.y, king ? 2.3 : 1.8, { life: 600, alpha: RUIN_SCORCH_ALPHA });
+      fellTower(b, ev.x, ev.y, king, ev.side);
       emitSparks(b, ev.x, ev.y, 1.3, king ? 18 : 12, 6, 1.55, 0xf6c14e, 0.12, 0.7);
       contactRing(b, ev.x, ev.y, king ? 2.8 : 2.1, 0xf6c14e);
-      addShake(b, king ? 0.9 : 0.55);
-      markShadowsDirty(b);
+      addShake(b, king ? 0.4 : 0.25);
       if (king) {
         // The match-winning blow: time stops, then the camera leans in.
         b.hitStop.punch(0.25);

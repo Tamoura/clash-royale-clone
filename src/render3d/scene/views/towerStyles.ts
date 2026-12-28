@@ -154,14 +154,21 @@ export function trimFlair(trim: TowerTrim): TowerFlair {
 
 // ---- Damage -------------------------------------------------------------------------
 
-/** HP shares below which a crown tower shows damage stage 1 and 2. */
-export const DAMAGE_STAGE_1 = 0.7;
-export const DAMAGE_STAGE_2 = 0.4;
+/**
+ * HP shares below which a crown tower shows damage stage 1, 2 and 3: two
+ * thirds, one third and the last sliver of its health bar.
+ */
+export const DAMAGE_STAGES = [0.66, 0.33, 0.15] as const;
+export type DamageStage = 0 | 1 | 2 | 3;
 
-/** 0 whole, 1 below 70% HP (cracks, a chipped merlon), 2 below 40% (more merlons, roof hole, torn banner, smoke). */
-export function towerDamageStage(hp: number, maxHp: number): 0 | 1 | 2 {
+/**
+ * 0 whole; 1 a crack, missing bricks and a tipped roof; 2 an open roof,
+ * boards over the crack, a torn banner and smoke; 3 the door hangs open and
+ * the last embers glow.
+ */
+export function towerDamageStage(hp: number, maxHp: number): DamageStage {
   const f = maxHp > 0 ? hp / maxHp : 0;
-  return f < DAMAGE_STAGE_2 ? 2 : f < DAMAGE_STAGE_1 ? 1 : 0;
+  return f < DAMAGE_STAGES[2] ? 3 : f < DAMAGE_STAGES[1] ? 2 : f < DAMAGE_STAGES[0] ? 1 : 0;
 }
 
 // ---- HP plate placement ------------------------------------------------------------
