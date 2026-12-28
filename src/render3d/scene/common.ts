@@ -77,8 +77,6 @@ export const TOWER_DEATH_TIME = 0.8;
 export const SPAWN_POP_TIME = 0.35;
 export const HOP_TIME = 0.34; // Mega Knight leap arc duration
 export const FLASH_TIME = 0.08;
-/** Duration of the squash-and-stretch jiggle when a unit takes a hit. */
-export const HIT_JIGGLE_TIME = 0.2;
 
 /**
  * One entity's on-screen record. The InterpTrack fields (prevX/prevZ,
@@ -122,8 +120,8 @@ export interface EntityView extends InterpTrack {
   spawnBurst?: number;
   /** White countdown ring shown while the unit's deploy freeze runs. */
   deployRing?: THREE.Mesh;
-  /** Seconds left of the take-a-hit squash jiggle. */
-  hitT?: number;
+  /** Drawing time of its last hit flash (a body flashes under 3 times a second, animate.ts FLASH_GAP). */
+  flashAt?: number;
   /** Damage stage a tower has visibly reached (0 pristine, 1 smoking, 2 burning). */
   dmgStage?: number;
   /** Seconds until the next damage-smoke puff on a wounded tower. */

@@ -26,6 +26,11 @@ export class ShakeController {
     this.trauma = Math.min(MAX_TRAUMA, this.trauma + amount * scale * (1 - 0.5 * this.trauma));
   }
 
+  /** Bring trauma up to at least `amount`, never on top of what is there: two towers falling together shake like one. */
+  raise(amount: number): void {
+    if (!reducedMotion()) this.trauma = Math.max(this.trauma, Math.min(MAX_TRAUMA, amount));
+  }
+
   /** Drain trauma toward rest at `decayPerSec` units per second. */
   update(dt: number, decayPerSec = DECAY_PER_SEC): void {
     this.trauma = Math.max(0, this.trauma - decayPerSec * dt);

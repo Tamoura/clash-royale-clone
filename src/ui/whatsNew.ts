@@ -111,7 +111,9 @@ export type NewsPic =
   | "team"
   // Round 11 (both editions): puzzles and a trail battle that start with a
   // fort standing (a tower with the builder's hammer).
-  | "fort";
+  | "fort"
+  // Round 12 (both editions): battles drawn anew (one of the new castles, hit).
+  | "battlelook";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -351,6 +353,21 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       { pic: "fort", title: ["New puzzles: break a fort!", "ألغاز جديدة: اقتحم الحصن!"] },
     ],
   },
+  {
+    // Round 12: battles look new all over (castles, spells, hits, arena
+    // floors) and nothing about the rules moved. One line says both, so no
+    // child thinks their cards changed.
+    id: "2026-12-round-12",
+    items: [
+      {
+        // The picture: this edition's own new castle in your colour, a blow landing on it.
+        // (No-break spaces keep the last sentence on one line.)
+        pic: "battlelook",
+        title: ["Battles have a new look", "المعارك بحلّة جديدة"],
+        line: ["Castles, spells and arenas look new. Same\u00a0rules.", "القلاع والحيل والساحات بشكل جديد. والقواعد\u00a0كما\u00a0هي."],
+      },
+    ],
+  },
 ] as NewsUpdate[]);
 
 /** Round 11's new cards, as the What's new picture shows them (S44). */
@@ -563,6 +580,33 @@ export const DIZZY_SWIRL_SVG =
   `<path fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round" d="M12.6 12.4C12.6 11 10.6 11.2 10.6 12.8C10.6 15 14.4 15.2 15 12.4C15.6 9 12.4 7.2 9.6 8.4C6.4 9.8 6.2 14.8 8.8 17C11.6 19.4 17.6 18.6 19 14"/>` +
   `</svg>`;
 
+/**
+ * One of round 12's castles as a battle shows it, in your team's colour (the
+ * Golden Age: ribbed domes over striped stone; Classic: tiled cones), with a
+ * blow landing on its corner in a round-lobed puff.
+ */
+const castleSvg = (golden: boolean): string => {
+  const ink = 'stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round"';
+  const team = "var(--wn-team, #3b82f6)";
+  const stone = golden ? "#f0dfb8" : "#efe3cc";
+  const roof = (x: number): string =>
+    golden
+      ? `<path ${ink} fill="${team}" d="M${x - 5} 15C${x - 6.4} 9.6 ${x - 2} 8.4 ${x} 5C${x + 2} 8.4 ${x + 6.4} 9.6 ${x + 5} 15z"/><path stroke="#1a1030" stroke-opacity=".35" fill="none" d="M${x - 2} 14.4C${x - 2.6} 11 ${x - 1} 9 ${x} 7M${x + 2} 14.4C${x + 2.6} 11 ${x + 1} 9 ${x} 7"/>`
+      : `<path ${ink} fill="${team}" d="M${x - 6} 15L${x} 4L${x + 6} 15z"/><path stroke="#1a1030" stroke-opacity=".35" fill="none" d="M${x - 3.8} 11.4h7.6"/>`;
+  const turret = (x: number): string =>
+    `<path ${ink} fill="${stone}" d="M${x - 4} 15h8v18h-8z"/>` + (golden ? `<path fill="#d8a860" d="M${x - 3.3} 19h6.6v2.4h-6.6zM${x - 3.3} 25h6.6v2.4h-6.6z"/>` : "") + `<path fill="#ffce5a" d="M${x - 1} 16.6h2v2.6h-2z"/>` + roof(x);
+  const lobes = [[36, 24, 4.4], [40.6, 21.4, 3.4], [41.6, 26.4, 3.2], [37, 28.8, 3], [33.4, 20.6, 2.8]] as const;
+  const puff = (grow: number, fill: string): string => lobes.map(([x, y, r]) => `<circle fill="${fill}" cx="${x}" cy="${y}" r="${r + grow}"/>`).join("");
+  return (
+    '<svg class="ui-icon" viewBox="0 0 48 40" aria-hidden="true" focusable="false">' +
+    `<rect width="48" height="40" fill="${golden ? "#d3b27a" : "#79bf46"}"/><path fill="${golden ? "#bd985f" : "#5ba338"}" d="M0 29C14 24 30 38 48 31V40H0z"/>` +
+    `<path ${ink} fill="${stone}" d="M13 20h20v14H13z"/><path fill="${team}" d="M13.6 30.6h18.8v2.6H13.6z"/><path ${ink} fill="#8a5a30" d="M20 34v-6a3 3 0 0 1 6 0v6z"/>` +
+    turret(12) + turret(34) +
+    puff(1.3, "#1a1030") + puff(0, "#ffc53a") + '<circle fill="#fff4d8" cx="37.6" cy="24.4" r="3.6"/>' +
+    "</svg>"
+  );
+};
+
 /** How long a picture of the modelled characters waits for them before it shows the simpler figures (ms). */
 export const CAST_PICTURE_WAIT_MS = 2500;
 
@@ -745,6 +789,8 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
   } else if (pic === "team") {
     // Two friends' crests side by side, with Team up's handshake.
     box.innerHTML = `<i class="wn-big">${icon("crest-3")}</i><i class="wn-big">${icon("crest-8")}</i><i class="wn-lockbadge">${icon("handshake")}</i>`;
+  } else if (pic === "battlelook") {
+    box.innerHTML = `<i class="wn-landmark">${castleSvg(ARABIC)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

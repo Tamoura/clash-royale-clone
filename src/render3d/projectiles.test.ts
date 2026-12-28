@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectileStyle } from "./projectiles";
+import { SHOT_TAIL, projectileStyle } from "./projectiles";
 
 describe("projectile styles", () => {
   it("towers and archers loose arcing arrows", () => {
@@ -16,8 +16,9 @@ describe("projectile styles", () => {
     expect(witch.glow).toBe(true);
     expect(wizard.color).not.toBe(witch.color);
     expect(wizard.form).toBe("fireball"); // a modelled fireball, not an orb with a cone
-    expect(wizard.trail).toBe("embers");
-    expect(witch.trail).toBe("sparkle");
+    expect(wizard.flames).toBe(true); // it sheds licks of flame
+    expect(witch.kind).toBe("magic");
+    expect(SHOT_TAIL[witch.kind]).not.toEqual(SHOT_TAIL[wizard.kind]);
   });
 
   it("every shot has a modelled form (art bible 8)", () => {
@@ -33,10 +34,10 @@ describe("projectile styles", () => {
     expect(projectileStyle(null, "princess-tower").fletch).toBeDefined();
   });
 
-  it("the musketeer fires a fast ball with a muzzle flash", () => {
+  it("the musketeer fires a bullet with a muzzle flash", () => {
     const m = projectileStyle("musketeer", "troop");
     expect(m.muzzleFlash).toBe(true);
-    expect(m.duration).toBeLessThan(0.16);
+    expect(m.kind).toBe("bullet");
     expect(m.glow).toBe(false);
   });
 
@@ -51,12 +52,14 @@ describe("projectile styles", () => {
     const f = projectileStyle("firecracker", "troop");
     expect(f.glow).toBe(true);
     expect(f.muzzleFlash).toBe(true);
-    expect(f.trail).toBe("embers");
+    expect(f.flames).toBe(true);
   });
 
   it("electric shots have a distinct trail and impact flash", () => {
     const electro = projectileStyle("electro-wizard", "troop");
-    expect(electro.trail).toBe("electric");
+    expect(electro.kind).toBe("spark");
+    const tails = Object.values(SHOT_TAIL).map(([, , core, end]) => `${core}|${end}`);
+    expect(tails.filter((t) => t === `${SHOT_TAIL.spark[2]}|${SHOT_TAIL.spark[3]}`)).toHaveLength(1);
     expect(electro.impactColor).not.toBe(electro.color);
   });
 

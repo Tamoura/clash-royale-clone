@@ -204,6 +204,11 @@ export function addShake(b: Battle3D, amount: number): void {
   b.shakeCtl.add(amount);
 }
 
+/** Shake at least this hard, not on top of a shake already running (falling towers). */
+export function raiseShake(b: Battle3D, amount: number): void {
+  b.shakeCtl.raise(amount);
+}
+
 /**
  * Per-frame camera motion: trauma² jitter around the fixed viewpoint, and
  * the KO zoom's frustum pulse.

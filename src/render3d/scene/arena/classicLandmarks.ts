@@ -633,7 +633,7 @@ export const CLASSIC_LANDMARKS: Readonly<Record<string, ClassicLandmarkSpec>> = 
 };
 
 /** The floor's own colour under the emblem (its two floor tones, mixed). */
-function floorColor(look: ArenaLook): THREE.Color {
+export function floorColor(look: ArenaLook): THREE.Color {
   return new THREE.Color(look.floor.a).lerp(new THREE.Color(look.floor.b), 0.5);
 }
 

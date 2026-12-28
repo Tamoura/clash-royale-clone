@@ -4,9 +4,12 @@ import {
   DROP_FALL,
   DROP_HEIGHT,
   DROP_STAGGER_CAP,
+  LAND_SQUASH,
+  RISE_STAGGER,
   dropDelay,
   dropDuration,
   dropPose,
+  riseDelay,
   spawnRecipe,
   spawnStyle,
   type DropPose,
@@ -63,20 +66,36 @@ describe("drop-in entrance", () => {
     }
   });
 
-  it("falls stretched from 2.2 tiles, lands squashed, then settles to rest", () => {
+  it("stretches as it speeds up, lands squashed, then settles to rest", () => {
     const start = dropPose(0, 0, pose());
     expect(start.y).toBeCloseTo(DROP_HEIGHT);
-    expect(start.sy).toBeCloseTo(1.2);
-    expect(start.sx).toBeCloseTo(0.85);
     // Ease-in: the first half of the fall covers less than half the height.
     expect(DROP_HEIGHT - dropPose(DROP_FALL / 2, 0, pose()).y).toBeLessThan(DROP_HEIGHT / 2);
+    const late = dropPose(DROP_FALL * 0.95, 0, pose());
+    expect(late.sy).toBeGreaterThan(start.sy);
+    expect(late.sy).toBeGreaterThan(1.2);
+    expect(late.sx).toBeLessThan(start.sx);
     const land = dropPose(DROP_FALL, 0, pose());
     expect(land.y).toBe(0);
-    expect(land.sx).toBeCloseTo(1.25);
-    expect(land.sy).toBeCloseTo(0.7);
+    expect(land.sy).toBeCloseTo(1 - LAND_SQUASH.medium);
+    expect(land.sx).toBeGreaterThan(1.2);
     const rest = dropPose(dropDuration(0), 0, pose());
     expect(rest.sx).toBe(1);
     expect(rest.sy).toBe(1);
+  });
+
+  it("a heavy troop lands flatter than a light one", () => {
+    const at = (w: "light" | "medium" | "heavy"): number => dropPose(DROP_FALL, 0, pose(), w).sy;
+    expect(at("heavy")).toBeLessThan(at("medium"));
+    expect(at("medium")).toBeLessThan(at("light"));
+    expect(at("heavy")).toBeGreaterThan(0.5); // comic, never a pancake
+  });
+
+  it("a rising swarm comes up one after another, all of them up before they may act", () => {
+    expect(riseDelay(0, DEPLOY_DELAY)).toBe(0);
+    expect(riseDelay(3, DEPLOY_DELAY)).toBeCloseTo(3 * RISE_STAGGER);
+    for (let i = 0; i < 60; i++) expect(riseDelay(i, DEPLOY_DELAY) + 0.35).toBeLessThanOrEqual(DEPLOY_DELAY);
+    expect(riseDelay(5, 0)).toBe(0);
   });
 
   it("waits hidden through its stagger", () => {

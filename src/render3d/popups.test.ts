@@ -22,10 +22,20 @@ describe("damage labels", () => {
     expect(DAMAGE_GOLD).toBe("#ffd23f");
   });
 
-  it("tower hits print about 1.3x, crits on a tower a step larger", () => {
-    expect(towerHitLabel(damageLabel(110)!).scale).toBeCloseTo(1.3);
+  it("small hits get small, quiet numbers, so the blow itself is the star; big hits keep theirs", () => {
+    const tap = damageLabel(80)!;
+    const plain = damageLabel(160)!;
+    expect(tap.scale).toBeLessThan(plain.scale);
+    expect(plain.scale).toBeLessThanOrEqual(0.75);
+    // (How small a digit may get on a small phone is held in scene/fx/fx.test.ts: readableScale.)
+    expect(damageLabel(600)!.scale).toBeCloseTo(BIG_HIT_SCALE);
+  });
+
+  it("on a tower every number is a step larger, and a real blow prints about 1.3x", () => {
+    for (const d of [80, 110, 320, 750]) expect(towerHitLabel(damageLabel(d)!).scale).toBeGreaterThan(damageLabel(d)!.scale);
     expect(towerHitLabel(damageLabel(320)!).scale).toBeCloseTo(1.3);
     expect(towerHitLabel(damageLabel(750)!).scale).toBeGreaterThan(1.3);
+    expect(towerHitLabel(damageLabel(110)!).scale).toBeLessThan(1);
     expect(towerHitLabel(damageLabel(110)!).text).toBe("110");
   });
 

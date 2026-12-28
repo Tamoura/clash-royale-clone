@@ -8,30 +8,37 @@
  *   born, into a ring buffer, and uploads just the written ranges.
  * - Ground decals (decals.ts), damage numbers (glyphs.ts) and freeze domes
  *   (iceDome.ts) run on the same clock.
- * - A few pooled set pieces (crowns, emote bubbles) are built here once.
+ * - The two emote bubbles are built here once.
  *
  * Everything GPU-side is created in the constructor; after that, emitting
  * never constructs a geometry, a material or a canvas.
  */
 import * as THREE from "three";
 import type { Side } from "../../../game/arena";
-import { toon } from "../../characters3d";
-import { Ring, makeRng, type ParticleSpec } from "../../particles";
+import { BOUNCE_KEEP, BOUNCE_REST, HOLD, Ring, clearSpec, makeRng, type ParticleSpec } from "../../particles";
 import { particleScale } from "../../quality";
 import { reducedMotion } from "../../../ui/prefs";
 import { LOOK, toWorld } from "../common";
 import type { ArenaLook } from "../../arenaLooks";
 import type { DecalKindName, FxApi } from "./api";
-import { ATLAS_GRID, makeParticleAtlas } from "./atlas";
+import { ATLAS_GRID, CELL, makeParticleAtlas } from "./atlas";
 import { DecalLayer, SCORCH_ALPHA, scorchColor, type DecalOpts } from "./decals";
-import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH } from "./glyphs";
+import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH, readableScale } from "./glyphs";
 import { IceDomes } from "./iceDome";
+import { SpellStage, type MarkKind, type MarkOpts } from "./spellStage";
+import { WHIRL_LIFE, whirlLayer } from "./whirl";
 import { emitPreset, type EmitOpts, type PoolKind, type Spawner } from "./presets";
 import { INK_COLOR, SCREEN_FLASH_MAX } from "../../look/material";
 import { drawEmote, isEmoteArt, type EmoteArt } from "../../../ui/emoteArt";
 
 /** Bloom contract (art bible 5): a screen flash never asks for more than this. */
 export const FX_MAX_FLASH = SCREEN_FLASH_MAX;
+
+/**
+ * Seconds between two full-screen flashes, whatever asks for them (four Zaps
+ * in a row, a friend's Comet on top): two a second at most.
+ */
+export const SCREEN_FLASH_GAP = 0.5;
 
 /** Pool capacities before the quality scale. */
 export const ADD_CAP = 1024;
@@ -49,6 +56,14 @@ export interface VfxHost {
   setFlash?(a: number): void;
 }
 
+/** A layer that lives on the pool's clock (see VfxPool.parts). */
+export interface VfxPart {
+  flush(now: number): void;
+  reset(): void;
+}
+
+// Mode 3 is a bouncing piece (particles.ts bounceY): it falls, hops once, lies still.
+// (A negative end alpha is HOLD, particles.ts: solid to the last fifth of its life.)
 const PARTICLE_VERT = /* glsl */ `
 uniform float uTime;
 attribute vec3 aPos;
@@ -78,8 +93,21 @@ void main() {
   vel.y -= aPhys.x * age;
   float ts = 1.0 - (1.0 - t) * (1.0 - t);
   float size = mix(aSize.x, aSize.y, ts);
-  float rot = aSize.z + aSize.w * age;
+  float spun = age;
+  if (aMisc.z > 2.5) {
+    float g = max(aPhys.x, 1e-3);
+    float fall = sqrt(aVel.y * aVel.y + 2.0 * g * max(0.0, aPos.y - ${BOUNCE_REST}));
+    float hit = (aVel.y + fall) / g;
+    float up = ${BOUNCE_KEEP} * fall;
+    spun = min(age, hit + 2.0 * up / g);
+    wpos.xz = aPos.xz + aVel.xz * (1.0 - exp(-k * spun)) / max(k, 1e-3);
+    float a2 = spun - hit;
+    if (a2 > 0.0) wpos.y = ${BOUNCE_REST} + up * a2 - 0.5 * g * a2 * a2;
+    else wpos.y = aPos.y + aVel.y * age - 0.5 * g * age * age;
+  }
+  float rot = aSize.z + aSize.w * spun;
   vCol = mix(aCol0, aCol1, t);
+  if (aCol1.a < 0.0) vCol.a = aCol0.a * min(1.0, (1.0 - t) / 0.2);
   vCol.a *= min(1.0, t / 0.04);
   float cell = aMisc.x;
   vec2 cxy = vec2(mod(cell, ${ATLAS_GRID}.0), floor(cell / ${ATLAS_GRID}.0));
@@ -101,7 +129,7 @@ void main() {
     vec2 axis = vec2(cos(rot), sin(rot));
     float len = size;
     float shift = 0.0;
-    if (mode > 1.5) {
+    if (mode > 1.5 && mode < 2.5) {
       // Static segment: aVel is the segment vector, aPos its midpoint.
       mv = viewMatrix * vec4(aPos, 1.0);
       vec2 sv = (viewMatrix * vec4(aVel, 0.0)).xy;
@@ -295,8 +323,9 @@ export function particleMaterial(map: THREE.Texture, uTime: { value: number }, a
   return mat;
 }
 
-const CROWN_POOL = 3;
+/** Seconds a won crown hangs over the heap. */
 const CROWN_LIFE = 1.2;
+const CROWN_SPEC = clearSpec({} as ParticleSpec);
 const EMOTE_LIFE = 2.4;
 /**
  * Emote bubbles: an off-white card with the ink rim, never opaque white (it
@@ -312,14 +341,6 @@ export const EMOTE_BUBBLE = {
   scale: 1.55,
 } as const;
 const SCHEDULE_CAP = 16;
-
-interface Crown {
-  group: THREE.Group;
-  mat: THREE.MeshToonMaterial;
-  t: number;
-  x: number;
-  z: number;
-}
 
 interface Bubble {
   sprite: THREE.Sprite;
@@ -345,6 +366,7 @@ export function cssHex(css: string, fallback: number): number {
 }
 
 const DUST_HSL = { h: 0, s: 0, l: 0 };
+const DUST_NOW = new THREE.Color();
 
 /**
  * Dust for a look: 90% lane, 10% floor, held to a mid lightness and a
@@ -359,6 +381,18 @@ export function floorDust(look: ArenaLook): number {
   c.getHSL(DUST_HSL, THREE.SRGBColorSpace);
   c.setHSL(DUST_HSL.h, Math.min(DUST_HSL.s, 0.42), Math.min(0.66, Math.max(0.36, DUST_HSL.l * 0.92)), THREE.SRGBColorSpace);
   return c.getHex();
+}
+
+/**
+ * Dust in the air over a look, whatever raised it (a landing, a blow, a spell,
+ * a falling tower): the floor's own hue with the light in it, pale enough to
+ * read as a cloud and never as clods. Snow throws up pale blue, sand a sandy
+ * cream.
+ */
+export function airDust(look: ArenaLook): number {
+  const c = new THREE.Color(floorDust(look));
+  c.getHSL(DUST_HSL, THREE.SRGBColorSpace);
+  return c.setHSL(DUST_HSL.h, Math.min(0.62, DUST_HSL.s * 1.5), 0.82, THREE.SRGBColorSpace).getHex();
 }
 
 /** Where the picture sits in the bubble's 128 px canvas: centred on the disc, inside its rim. */
@@ -399,51 +433,39 @@ export class VfxPool implements FxApi, Spawner {
   readonly decals: DecalLayer;
   readonly glyphs: GlyphLayer;
   readonly domes: IceDomes;
+  /** The spells' living ground marks, pools of light and toon blasts (spellStage.ts). */
+  readonly stage: SpellStage;
+  /** The Tornado's funnel (whirl.ts). */
+  readonly whirls: ReturnType<typeof whirlLayer>;
   readonly atlas: THREE.Texture;
   private readonly rng = makeRng(0x5eed);
   private quality = -1;
-  private readonly crowns: Crown[] = [];
   private readonly bubbles: Record<Side, Bubble>;
   private readonly schedule: Scheduled[] = [];
   private flashFrames = 0;
   private flashLevel = 0;
   private flashOn = false;
+  /** When the last screen flash began (pool time). */
+  private flashedAt = -1;
   /** Runs at the start of every update, before uploads (effects.ts flushes queued casts). */
   beforeUpdate: (() => void) | null = null;
+  /** More layers on this clock (the swing arcs and shot tails, ribbons.ts): flushed and reset with the pool. */
+  readonly parts: VfxPart[] = [];
 
   /** The Golden Age's tints for the emote pictures. */
   private readonly golden: boolean;
 
   constructor(private readonly host: VfxHost, opts: { arabic?: boolean } = {}) {
     this.golden = opts.arabic ?? false;
-    this.atlas = makeParticleAtlas();
+    this.atlas = makeParticleAtlas(this.golden);
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
-    this.decals = new DecalLayer(this.uTime, opts.arabic ?? false);
+    this.decals = new DecalLayer(this.uTime);
     this.glyphs = new GlyphLayer(this.uTime);
-    this.domes = new IceDomes();
-    host.scene.add(this.decals.mesh, this.alpha.mesh, this.add.mesh, this.glyphs.mesh, ...this.domes.meshes);
-
-    // Crowns for fallen towers: shared geometry, one material each (fades).
-    const band = new THREE.CylinderGeometry(0.5, 0.6, 0.3, 10);
-    const spike = new THREE.ConeGeometry(0.1, 0.28, 6);
-    band.userData.shared = spike.userData.shared = true;
-    for (let c = 0; c < CROWN_POOL; c++) {
-      const mat = toon(0xfbbf24);
-      mat.transparent = true;
-      mat.userData.shared = true;
-      const group = new THREE.Group();
-      group.add(new THREE.Mesh(band, mat));
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const m = new THREE.Mesh(spike, mat);
-        m.position.set(Math.cos(a) * 0.45, 0.26, Math.sin(a) * 0.45);
-        group.add(m);
-      }
-      group.visible = false;
-      host.scene.add(group);
-      this.crowns.push({ group, mat, t: -1, x: 0, z: 0 });
-    }
+    this.domes = new IceDomes(this.uTime, this.golden);
+    this.stage = new SpellStage(this.uTime, this.golden);
+    this.whirls = whirlLayer(this.uTime, { value: this.stage.noise }, this.stage.calm, this.golden);
+    host.scene.add(this.decals.mesh, this.alpha.mesh, this.add.mesh, this.glyphs.mesh, ...this.domes.meshes, ...this.stage.meshes, this.whirls.mesh);
 
     // One emote bubble per side, each with its own reused canvas.
     const bubble = (): Bubble => {
@@ -473,15 +495,31 @@ export class VfxPool implements FxApi, Spawner {
   rand = (): number => this.rng();
 
   private dustLook: ArenaLook | null = null;
-  private dust = 0xc9b99c;
+  private earth = 0xc9b99c;
+  private dust = 0xe6d9bf;
 
-  /** The current arena's floor dust colour (the lanes' dirt, a touch of the floor). */
+  /** The current arena's earth: the lanes' dirt, a touch of the floor (clods, a digger's hole). */
   floorColor(): number {
     if (this.dustLook !== LOOK) {
       this.dustLook = LOOK;
-      this.dust = floorDust(LOOK);
+      this.earth = floorDust(LOOK);
+      this.dust = airDust(LOOK);
     }
-    return this.dust;
+    return this.earth;
+  }
+
+  /** How dark the board is, 0 by day to 1 at night (effects.ts keeps it): dust is not lit, so it dims itself. */
+  night = 0;
+
+  /** The one colour every cloud of dust has in this arena now (airDust). */
+  dustColor(): number {
+    this.floorColor();
+    return DUST_NOW.setHex(this.dust).multiplyScalar(1 - 0.4 * this.night).getHex();
+  }
+
+  /** The next `n` alpha particles draw in the order they are spawned, each over the last (Ring.reserve). */
+  layered(n: number): void {
+    this.alpha.ring.reserve(n);
   }
 
   /** A floor under the particle scale while a spell hit draws (see atLeast). */
@@ -532,21 +570,39 @@ export class VfxPool implements FxApi, Spawner {
   /** FxApi: a ground mark of radius `r` tiles at arena (x, y). */
   decal(kind: DecalKindName, x: number, y: number, r: number, opts?: DecalOpts): void {
     const w = toWorld(x, y);
-    // A scorch takes a warm brown leaning toward this floor's dust unless the caller picks.
-    const o = kind === "scorch" && opts?.color === undefined ? { alpha: SCORCH_ALPHA, ...opts, color: scorchColor(this.floorColor()) } : opts;
+    // A scorch takes a warm brown leaning toward this floor's earth unless the caller picks; a crater is dug in the floor itself.
+    let o = opts;
+    if (opts?.color === undefined) {
+      if (kind === "scorch") o = { alpha: SCORCH_ALPHA, ...opts, color: scorchColor(this.floorColor()) };
+      else if (kind === "crater") o = { ...opts, color: this.dustColor() };
+    }
     this.decals.add(kind, w.x, w.z, r, this.uTime.value, o);
   }
 
   /** Floating damage number at a world point (`target`: the entity hit, so merges go by it). */
   popup(wx: number, wy: number, wz: number, text: string, scale: number, color: string, crit = false, target?: number): void {
     this.glyphs.sizeK = this.host.container.clientWidth < PHONE_POPUP_WIDTH ? PHONE_POPUP_SCALE : 1;
-    this.glyphs.popup(wx, wy, wz, text, scale, color, crit, this.uTime.value, this.host.camera.matrixWorldInverse, target);
+    this.glyphs.popup(wx, wy, wz, text, readableScale(scale, this.glyphs.sizeK, this.worldPerPixel()), color, crit, this.uTime.value, this.host.camera.matrixWorldInverse, target);
   }
 
   /** Freeze dome over arena (x, y). */
   dome(x: number, y: number, r: number, seconds: number): void {
     const w = toWorld(x, y);
     this.domes.start(w.x, w.z, r, seconds);
+  }
+
+  /** A spell's living ground mark of true radius `r` tiles at arena (x, y). */
+  mark(kind: MarkKind, x: number, y: number, r: number, o: MarkOpts): void {
+    const w = toWorld(x, y);
+    this.stage.mark(kind, w.x, w.z, r, o);
+  }
+
+  /** A Tornado's funnel over arena (x, y), pulling from radius `r`, in the arena's dust. */
+  whirl(x: number, y: number, r: number, color: number): void {
+    const w = toWorld(x, y);
+    const i = this.whirls.slot(this.uTime.value, 0, WHIRL_LIFE, 0, 0);
+    this.whirls.put(1, i, w.x, w.z, r, 0);
+    this.whirls.tint(2, i, color, 1, 0);
   }
 
   /** World units per CSS pixel at the current framing. */
@@ -564,13 +620,18 @@ export class VfxPool implements FxApi, Spawner {
 
   /**
    * A full-screen flash for `frames` rendered frames. Skipped entirely when
-   * the player asked for reduced motion, or when the post pass has no flash.
+   * the player asked for reduced motion, or when the post pass has no flash,
+   * and when the last one began less than SCREEN_FLASH_GAP ago.
    */
   flash(level: number, frames = 2, delay = 0): void {
     if (reducedMotion() || !this.host.setFlash) return;
     if (delay > 0) {
       this.later(delay, 1, level, frames);
       return;
+    }
+    if (this.flashFrames === 0) {
+      if (this.now - this.flashedAt < SCREEN_FLASH_GAP) return;
+      this.flashedAt = this.now;
     }
     this.flashLevel = Math.max(this.flashLevel, Math.min(FX_MAX_FLASH, level));
     this.flashFrames = Math.max(this.flashFrames, frames);
@@ -591,30 +652,23 @@ export class VfxPool implements FxApi, Spawner {
     slot.frames = frames;
   }
 
-  /** A golden crown rises, spins and fades over a fallen tower. */
+  /** The crown a fallen tower gives: it pops up out of the heap, hangs there a moment and is gone. */
   crown(x: number, y: number): void {
-    let c = this.crowns[0];
-    for (const k of this.crowns) {
-      if (k.t < 0) {
-        c = k;
-        break;
-      }
-      if (k.t > c.t) c = k;
-    }
     const w = toWorld(x, y);
-    c.t = 0;
-    c.x = w.x;
-    c.z = w.z;
-    c.group.visible = true;
-    this.updateCrown(c);
-  }
-
-  private updateCrown(c: Crown): void {
-    const t = c.t / CROWN_LIFE;
-    c.group.position.set(c.x, 0.6 + t * 2.4, c.z);
-    c.group.rotation.y = t * Math.PI * 3;
-    c.group.scale.setScalar(1 + t * 0.4);
-    c.mat.opacity = Math.min(1, (1 - t) * 2.5);
+    const s = clearSpec(CROWN_SPEC);
+    s.x = w.x;
+    s.y = 1.2;
+    s.z = w.z;
+    s.vy = 1.4;
+    s.drag = 2.5;
+    s.life = CROWN_LIFE;
+    s.size0 = 0.3;
+    s.size1 = 2.1;
+    s.a1 = HOLD;
+    s.cell = CELL.CROWN;
+    // Over the heap, but behind whoever stands before it.
+    s.push = -0.7;
+    this.spawn("alpha", s);
   }
 
   /**
@@ -654,15 +708,10 @@ export class VfxPool implements FxApi, Spawner {
     this.alpha.flush(now);
     this.decals.flush(now);
     this.glyphs.flush(now);
-    this.domes.update(dt);
-    for (const c of this.crowns) {
-      if (c.t < 0) continue;
-      c.t += dt;
-      if (c.t >= CROWN_LIFE) {
-        c.t = -1;
-        c.group.visible = false;
-      } else this.updateCrown(c);
-    }
+    this.domes.flush(now);
+    this.stage.flush(now);
+    this.whirls.flush(now);
+    for (const p of this.parts) p.flush(now);
     for (const side of ["player", "enemy"] as const) {
       const b = this.bubbles[side];
       if (b.t < 0) continue;
@@ -696,10 +745,9 @@ export class VfxPool implements FxApi, Spawner {
     this.decals.reset();
     this.glyphs.reset();
     this.domes.reset();
-    for (const c of this.crowns) {
-      c.t = -1;
-      c.group.visible = false;
-    }
+    this.stage.reset();
+    this.whirls.reset();
+    for (const p of this.parts) p.reset();
     for (const b of Object.values(this.bubbles)) {
       b.t = -1;
       b.sprite.visible = false;
@@ -707,6 +755,7 @@ export class VfxPool implements FxApi, Spawner {
     for (const s of this.schedule) s.at = Infinity;
     this.flashFrames = 0;
     this.flashLevel = 0;
+    this.flashedAt = -1;
     if (this.flashOn) this.host.setFlash?.(0);
     this.flashOn = false;
   }

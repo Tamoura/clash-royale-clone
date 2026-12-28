@@ -8,7 +8,6 @@
 import * as THREE from "three";
 import { ARENA_HEIGHT, ARENA_WIDTH, BRIDGE_XS, RIVER_Y, towerSpots } from "../../../game/arena";
 import type { BattleEvent } from "../../../game/battle";
-import { reducedMotion } from "../../../ui/prefs";
 import { toon } from "../../characters3d";
 import { batchStatic } from "../../staticBatch";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -17,19 +16,25 @@ import type { QualityLevel } from "../../quality";
 import { stagePalette } from "../../arenaLooks";
 import type { Battle3D } from "../../scene3d";
 import { LOOK, arabic, toWorld, unlitGlow, viewSide } from "../common";
+import type { Side } from "../../../game/arena";
 import { FESTIVE_DUSK, skyHorizon } from "../sky";
 import { buildAmbient, disposeAmbient, updateAmbient, type Ambient } from "./ambient";
 import { GUST_DRIFT, GUST_SEC, GUST_SWAY, flourishEnvelope } from "./flourish";
 import { buildBackdrop, type Backdrop } from "./backdrop";
 import { buildClassicBridges } from "./bridges";
-import { buildTufts } from "./tufts";
+import { BREEZE, buildTufts } from "./tufts";
 import { makeCrowd, orientSeats, poseCrowd, type Crowd, type CrowdSeat, type SeatHome } from "./crowd";
+import { bandGlow, driftClouds, groundLight } from "./fieldLight";
 import { groundTexture, hashString } from "./groundPaint";
+import { buildLife, updateLife, type Life } from "./life";
 import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
 import { buildLandmark } from "./landmarks";
+import { warmShaders } from "../post";
+import { emblemTones, floorColor } from "./classicLandmarks";
+import { floorPrint } from "./floorPrint";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
@@ -39,6 +44,8 @@ interface ArenaArt {
   river: RiverHandle;
   pools: LightPools;
   ambient: Ambient | null;
+  /** Pennants, butterflies and the passing flock (life.ts). */
+  life: Life;
   /**
    * The court's surround (stands, pavilions or galleries, the forest or the
    * town, the neon cage): built in the host's view, it turns with the view
@@ -58,6 +65,9 @@ interface ArenaArt {
   /** Seconds of tower-hit wave left, and the clock it runs on. */
   wave: number;
   waveT: number;
+  /** Whose fans jump for the crown that fell (null: everyone cheers), and seconds left of a gasp at a big spell. */
+  fans: Side | null;
+  gasp: number;
   /** The crowd stands at its rest pose (nothing to update while still). */
   posedStill?: boolean;
 }
@@ -70,10 +80,6 @@ const STAND_INNER_X = STAND_X - 0.8;
 
 // Instanced-pose scratch (no per-frame allocation).
 const SKY_TINT = new THREE.Color();
-const WATER_M = new THREE.Matrix4();
-const WATER_POS = new THREE.Vector3();
-const WATER_SCALE = new THREE.Vector3();
-const WATER_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
 /**
  * A brass ball-and-spear finial: the top of every dome in the Golden Age,
@@ -265,9 +271,10 @@ export class FestoonCurve extends THREE.Curve<THREE.Vector3> {
  */
 export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Object3D): Seat[] {
   // Outer apron framing the arena.
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), toon(LOOK.apron));
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), groundLight(toon(LOOK.apron), 0.2, bandGlow(LOOK)));
   apron.position.y = -0.24;
   apron.receiveShadow = true;
+  apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
   b.arenaGroup.add(apron);
 
   const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK);
@@ -494,11 +501,12 @@ export function buildArena(b: Battle3D): void {
     // Points and instance buffers are not freed by disposeDeep.
     if (prev.ambient) disposeAmbient(prev.ambient);
     prev.pools.dispose();
+    for (const m of [prev.life.pennants, prev.life.butterflies, prev.life.birds]) m?.dispose();
   }
   // The painted playfield slab: a cached floor paint on its top face.
   const maxAniso = (b as unknown as { maxAniso?: number }).maxAniso ?? 4;
   const aniso = Math.min(maxAniso, b.renderer.capabilities.getMaxAnisotropy?.() ?? maxAniso);
-  const fieldMat = new THREE.MeshToonMaterial({ map: groundTexture(LOOK, arabic, aniso) });
+  const fieldMat = groundLight(new THREE.MeshToonMaterial({ map: groundTexture(LOOK, arabic, aniso) }), 0, bandGlow(LOOK));
   const field = fieldSlab(fieldMat, toon(LOOK.fieldSide));
   field.position.set(0, -0.2, 0);
   field.receiveShadow = true;
@@ -575,6 +583,9 @@ export function buildArena(b: Battle3D): void {
 
   // The Islamic lane strips are baked into the floor paint now.
   const river = finishArena(b);
+  const life = buildLife(LOOK, b);
+  surround.add(life.group);
+  for (const m of [life.butterflies, life.birds]) if (m) b.arenaGroup.add(m);
 
   const pools = new LightPools(lights, LOOK.nightPools);
   b.arenaGroup.add(pools.group);
@@ -585,6 +596,7 @@ export function buildArena(b: Battle3D): void {
     river,
     pools,
     ambient,
+    life,
     surround,
     homeSeats: [...kitSeats, ...seats].map((st) => ({ x: st.x, z: st.z, face: st.face })),
     kitSeats: kitSeats.length,
@@ -593,6 +605,8 @@ export function buildArena(b: Battle3D): void {
     sides: [],
     wave: 0,
     waveT: 0,
+    fans: null,
+    gasp: 0,
   });
   applyArenaQuality(b, b.quality.level);
   // Ramadan's extra lantern strings (S50), when they are up: their own batch.
@@ -610,12 +624,8 @@ export function buildArena(b: Battle3D): void {
   batchStatic(b.arenaGroup, notToon, { tint: true });
   batchGlow(b.arenaGroup, b.glowMats);
   batchStatic(b.arenaGroup, (o) => o.userData.noBatch === true);
-  // Warm every shader now (during the versus splash), not on the first frame.
-  try {
-    b.renderer.compile(b.scene, b.camera);
-  } catch {
-    // A failed warm-up only costs a hitch later.
-  }
+  // Warm the new arena's shaders now (during the versus splash), not on the first frame.
+  warmShaders(b);
 }
 
 /**
@@ -717,19 +727,17 @@ export function joinSculpt(into: THREE.Object3D | undefined, part: THREE.Mesh): 
  * The look's landmark (S06, landmarks.ts and classicLandmarks.ts): an island
  * in the middle of the river, and in Classic its floor emblem in the middle
  * of each half. It lives in the surround, which turns for the online guest;
- * its lit meshes ride in the galleries' (Golden) or the scenery's (Classic)
- * draw (S10), its lamps (if any) are one glow draw, and their halos turn
+ * its lit mesh rides in the galleries' (Golden) or the scenery's (Classic)
+ * draw (S10), the emblem is printed into the floor (floorPrint.ts), its lamps (if any) are one glow draw, and their halos turn
  * with it.
  */
 function placeLandmark(b: Battle3D, surround: THREE.Group, lights: LightSpot[]): void {
   const mark = buildLandmark(LOOK, (c) => b.glow(c));
   if (!mark) return;
   const host = surround.getObjectByName(arabic ? "golden-galleries" : "classic-scenery");
-  for (const part of [mark.solid, mark.emblem ?? null]) {
-    if (!part) continue;
-    if (joinSculpt(host, part)) host!.userData.landmark = mark.id;
-    else surround.add(part);
-  }
+  if (joinSculpt(host, mark.solid)) host!.userData.landmark = mark.id;
+  else surround.add(mark.solid);
+  if (mark.emblem) surround.add(floorPrint([mark.emblem], new THREE.Color(emblemTones(LOOK).main), floorColor(LOOK)));
   if (mark.glow) surround.add(mark.glow);
   surround.userData.landmark = mark.id;
   for (const l of mark.lamps) lights.push({ ...l, radius: 1.2, backdrop: true });
@@ -740,38 +748,15 @@ export function arenaArt(b: Battle3D): Readonly<ArenaArt> | undefined {
   return ART.get(b);
 }
 
-/** River band, bank lips, glints, emblems and bridges — both editions. */
+/** River band, bank lips, emblems and bridges — both editions. */
 export function finishArena(b: Battle3D): RiverHandle {
-  // The mid-band: water, lava, ice, chasm or neon (see river.ts).
+  // The mid-band: water, lava, ice or neon (see river.ts).
   const river = buildRiver(b.arenaGroup, LOOK);
-  b.waterTex = null;
-  // Water and ice keep a few instanced specular glints sliding over them.
-  const glints = LOOK.band.kind === "water" || LOOK.band.kind === "ice";
-  b.waterSparkles = !glints ? null : new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(0.7, 0.045),
-    new THREE.MeshBasicMaterial({
-      color: LOOK.band.glint,
-      transparent: true,
-      opacity: LOOK.band.glintOpacity,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    }),
-    12,
-  );
-  if (b.waterSparkles) {
-    b.waterSparkles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    b.waterSparkles.frustumCulled = false;
-    b.arenaGroup.add(b.waterSparkles);
-  }
-
   // A gold rosette emblem on each half (Golden Age). Classic's floor
   // emblems belong to each place's landmark (classicLandmarks.ts).
   if (arabic) {
-    for (const sz of [-1, 1]) {
-      const z = sz * (ARENA_HEIGHT / 4 + 0.5);
-      b.arenaGroup.add(makeRosetteEmblem(z));
-    }
+    const marks = [-1, 1].map((sz) => makeRosetteEmblem(sz * (ARENA_HEIGHT / 4 + 0.5)).children[0] as THREE.Mesh);
+    b.arenaGroup.add(floorPrint(marks, (marks[0].material as THREE.MeshToonMaterial).color, new THREE.Color(LOOK.islamic?.plaster ?? "#efe7cf")));
   }
 
   if (arabic) {
@@ -898,7 +883,7 @@ export function applyEndStrings(b: Battle3D): void {
 }
 
 /**
- * Per frame: the river, waterfall and glints flow, the weather drifts,
+ * Per frame: the river and the waterfall flow, the weather and the clouds drift,
  * and the night lights follow the living sky.
  */
 export function updateRiver(b: Battle3D, dt: number): void {
@@ -907,9 +892,13 @@ export function updateRiver(b: Battle3D, dt: number): void {
   if (art) {
     regionCull(b);
     const t = b.waterTime;
+    BREEZE.value += dt * (b.still ? 0.25 : 1);
+    const day = LOOK.nightPools ? 0 : 1 - b.dayPhase;
+    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, b.still, day);
     const u = art.river.material.uniforms;
     u["uTime"].value = t;
     u["uNight"].value = b.dayPhase;
+    u["uView"].value = viewSide === "player" ? 1 : -1;
     (u["uSky"].value as THREE.Color).copy(skyHorizon(SKY_TINT));
     if (art.backdrop.waterfall) art.backdrop.waterfall.material.uniforms["uTime"].value = t;
     // A phase's gust (Classic, flourish.ts): the weather streams sideways
@@ -918,8 +907,9 @@ export function updateRiver(b: Battle3D, dt: number): void {
     b.gustT = Math.max(0, b.gustT - dt);
     if (art.ambient) {
       const h = b.renderer.domElement.height || 1;
-      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion(), gust * GUST_DRIFT);
+      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), b.still, gust * GUST_DRIFT);
     }
+    updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, b.still, gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
@@ -927,23 +917,6 @@ export function updateRiver(b: Battle3D, dt: number): void {
     art.pools.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState);
     // Far silhouettes sink into the night with the sky.
     art.backdrop.silhouettes.color.setScalar(1 - 0.55 * b.dayPhase);
-  }
-  if (b.waterSparkles) {
-    for (let i = 0; i < b.waterSparkles.count; i++) {
-      const phase = i * 1.917;
-      const x = ((i * 3.73 + b.waterTime * (0.7 + (i % 3) * 0.16)) % (ARENA_WIDTH + 2)) -
-        (ARENA_WIDTH + 2) / 2;
-      WATER_POS.set(
-        x,
-        0.085 + Math.sin(b.waterTime * 2.4 + phase) * 0.012,
-        ((i * 0.73) % 1.7) - 0.85,
-      );
-      const pulse = 0.45 + 0.55 * Math.abs(Math.sin(b.waterTime * 3.1 + phase));
-      WATER_SCALE.set(pulse, pulse, 1);
-      WATER_M.compose(WATER_POS, WATER_QUAT, WATER_SCALE);
-      b.waterSparkles.setMatrixAt(i, WATER_M);
-    }
-    b.waterSparkles.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -958,6 +931,8 @@ export function updateCrowd(b: Battle3D, dt: number): void {
   const cheering = b.cheer > 0;
   if (cheering) b.cheer = Math.max(0, b.cheer - dt);
   if (art && art.wave > 0) art.wave = Math.max(0, art.wave - dt);
+  if (art && art.gasp > 0) art.gasp = Math.max(0, art.gasp - dt);
+  if (art && !cheering) art.fans = null;
   if (!crowd || !art) return;
   // A crown always gets its jump; the idle bob and the tower-hit wave only
   // animate on the levels that keep the crowd alive.
@@ -972,20 +947,28 @@ export function updateCrowd(b: Battle3D, dt: number): void {
   art.posedStill = false;
   const sidesOnScreen = b.showcase || Math.max(-b.camera.left, b.camera.right) > STAND_INNER_X;
   const n = sidesOnScreen ? Infinity : art.kitSeats;
-  poseCrowd(crowd, b.waterTime, jump, wave, live ? 1 : 0, n);
+  const gasp = live ? Math.sin(Math.PI * Math.min(1, art.gasp / GASP_SEC)) : 0;
+  poseCrowd(crowd, b.waterTime, jump, wave, live ? 1 : 0, n, art.fans, gasp);
 }
+
+/** The spells the stands rise for (the rest land later: "spell-land"), and how long they stand. */
+const BIG_SPELLS: ReadonlySet<string> = new Set(["fireball", "freeze", "tornado"]);
+const GASP_SEC = 0.9;
 
 /** Squared distance (tiles) within which an attack counts as a tower hit. */
 const TOWER_HIT_R2 = 2.2 * 2.2;
 
 /**
- * Arena reactions to battle events: the crowd waves when a tower is hit
- * (crowns make it jump: towers.ts sets b.cheer).
+ * Arena reactions to battle events: the crowd waves when a tower is hit,
+ * rises all together at a big spell, and jumps at a crown (towers.ts sets
+ * b.cheer), the fans of the side that won it highest.
  */
 export function arenaOnEvent(b: Battle3D, ev: BattleEvent): void {
-  if (ev.type !== "attack") return;
   const art = ART.get(b);
-  if (!art || art.wave > 0.3) return;
+  if (!art) return;
+  if (ev.type === "crown") art.fans = viewSide === "player" ? ev.winner : ev.winner === "player" ? "enemy" : "player"; // the seats wear the viewer's colours
+  else if (ev.type === "spell-land" || (ev.type === "spell" && BIG_SPELLS.has(ev.cardId))) art.gasp = GASP_SEC;
+  if (ev.type !== "attack" || art.wave > 0.3) return;
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
       const dx = ev.targetX - t.x;

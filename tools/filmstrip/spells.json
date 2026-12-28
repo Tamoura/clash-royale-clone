@@ -1,0 +1,1 @@
+{"acts":[{"f":0,"starve":true,"units":[["enemy","skeleton-army",9,12],["enemy","giant",4,12],["enemy","archers",14,12],["enemy","knight",9,12]]},{"f":8,"spells":[["player","fireball",9,12]]},{"f":30,"spells":[["player","zap",14,12]]},{"f":42,"spells":[["player","arrows",4,12]]},{"f":62,"spells":[["player","freeze",9,12]]}]}

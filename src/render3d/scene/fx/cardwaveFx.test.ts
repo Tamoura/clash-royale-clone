@@ -11,7 +11,7 @@ import type { Battle3D } from "../../scene3d";
 import { TOWER_FLASH_PEAK, TOWER_FLASH_TIME, hitFlashTint, troopFlashTint } from "../views/animate";
 import { FLASH_TIME } from "../common";
 import { burrowProgress, burrowStart, burrowsInFlight, resetBurrows, syncBurrows } from "./burrow";
-import { COMET_SKY_HEIGHT, cometPosition, cometProgress, cometsInFlight, landDelayOf, resetComets, syncComets } from "./comet";
+import { COMET_SKY_HEIGHT, cometPosition, cometProgress, cometsInFlight, landDelayOf, resetComets, syncComets, warmComets } from "./comet";
 import { VfxPool } from "./pool";
 import { emitPreset, type PoolKind } from "./presets";
 import type { ParticleSpec } from "../../particles";
@@ -127,6 +127,41 @@ describe("comet fall", () => {
     }
     expect(cometsInFlight(view)).toBe(0);
     expect(view.scene.getObjectByName("comet-fall")).toBeUndefined();
+    resetComets(view);
+  });
+
+  it("one hidden fall view is built with the scene and kept from battle to battle: a comet never builds one mid-fight", () => {
+    const b = createBattle();
+    const tower = enemyPrincess(b);
+    const view = fakeBattle();
+    warmComets(view, view.fx as VfxPool);
+    const warm = view.scene.getObjectByName("comet-fall")!;
+    expect(warm.visible).toBe(false);
+    for (let battle = 0; battle < 3; battle++) {
+      giveHand(b, ["comet"]);
+      deployCard(b, "player", "comet", tower.x, tower.y);
+      syncComets(view, b, 1 / 60, 0);
+      expect(view.scene.getObjectByName("comet-fall")).toBe(warm);
+      expect(warm.visible).toBe(true);
+      resetComets(view);
+      b.pendingSpells.length = 0;
+      expect(warm.visible).toBe(false);
+      expect(view.scene.children.filter((o) => o.name === "comet-fall")).toEqual([warm]);
+    }
+  });
+
+  it("over a tower the rock comes down onto its roof, nudged in front of it", () => {
+    const b = createBattle();
+    const tower = enemyPrincess(b);
+    giveHand(b, ["comet"]);
+    deployCard(b, "player", "comet", tower.x, tower.y);
+    const view = fakeBattle();
+    Object.assign(view, { byId: new Map(b.entities.map((e) => [e.id, e])), towerRoofOf: () => ({ deck: 2.4, top: 3.6, radius: 1 }) });
+    b.pendingSpells[0].ttl = 0;
+    syncComets(view, b, 1 / 60, 0);
+    const sky = view.scene.getObjectByName("comet-fall")!.getObjectByName("comet-flame")!.parent!;
+    expect(sky.position.y).toBeGreaterThan(2.4);
+    expect(sky.position.z).toBeGreaterThan(1.4); // toward the host's camera
     resetComets(view);
   });
 
@@ -284,6 +319,11 @@ describe("tower hit flash", () => {
     expect(peak).toBeGreaterThan(TOWER_FLASH_PEAK * 0.8); // still visible
     hitFlashTint(true, 0, false, out);
     expect(Math.max(...out)).toBeLessThan(0.02); // and gone at the end
+  });
+
+  it("a body flashes under three times a second, however many blows land on it", async () => {
+    const { FLASH_GAP } = await import("../views/animate");
+    expect(1 / FLASH_GAP).toBeLessThan(3);
   });
 
   it("troops flash at most 0.35 toward warm white, never the white snap (art bible 6)", () => {

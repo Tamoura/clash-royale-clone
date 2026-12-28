@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { MODE_BILLBOARD, MODE_GROUND, clearSpec, type ParticleSpec } from "../../particles";
 import { CELL, SMOKE_CELLS } from "./atlas";
+import { HIT_PRESETS } from "./presetsHits";
 
 export type PoolKind = "add" | "alpha";
 
@@ -71,10 +72,11 @@ export interface Layer {
   /** Upper bound on size0/size1 after radius scaling (impact puffs stay small, tiles). */
   maxSize?: number;
   /**
-   * Dust kicked off the floor: without opts.color the layer takes the arena
-   * floor's dust colour (Spawner.floorColor), fading to a deeper shade.
+   * Off the floor: without opts.color the layer takes the arena's own dust
+   * colour (Spawner.dustColor), or for "earth", clods of it, the ground's
+   * (floorColor), fading to a deeper shade.
    */
-  floor?: boolean;
+  floor?: true | "earth";
 }
 
 export interface Spawner {
@@ -83,7 +85,8 @@ export interface Spawner {
   rand(): number;
   /** Particle count multiplier for the current quality. */
   scale(): number;
-  /** The arena floor's dust colour (presets with `floor` layers use it). */
+  /** The arena's dust in the air, and its earth (presets with `floor` layers use them). */
+  dustColor?(): number;
   floorColor?(): number;
 }
 
@@ -105,11 +108,7 @@ export interface EmitOpts {
 
 const SMOKE = SMOKE_CELLS;
 
-/** A ribbon puff's birth size per unit of radius (the "ribbon-puff" preset's smallest size0). */
-export const RIBBON_PUFF0 = 0.24;
-/** Most ribbon puffs one frame sheds: a very slow frame leaves a gap rather than a flood. */
-export const RIBBON_MAX_STEPS = 8;
-/** How far apart ribbon puffs are shed, as a share of their birth size (at most half: a ribbon, not beads). */
+/** How far apart a falling spell's smoke puffs are shed (spells.ts), as a share of their birth size (at most half: a ribbon, not beads). */
 export const RIBBON_SPACING = 0.5;
 /** Seconds a fireball's ribbon outlives the impact. */
 export const RIBBON_LINGER = 0.16;
@@ -129,15 +128,20 @@ export const IMPACT_PUFF_MAX = 1.2;
 export const PLAIN_HDR_MAX = 1;
 /** Presets whose additive layers are cores or sparks (allowed above PLAIN_HDR_MAX). */
 export const HOT_PRESETS: ReadonlySet<string> = new Set([
-  "hitSpark", "crit", "muzzle", "embers", "smoke-column", "sparks", "zap-sparks", "rage-ember", "portal", "spark-burst", "fire-core", "dust-kick",
+  "crit", "muzzle", "embers", "smoke-column", "sparks", "zap-sparks", "rage-ember", "portal", "spark-burst", "fire-core", "dust-kick",
 ]);
 /** The cream every impact star and ring falls back to (warm, never pure white). */
 const CREAM = 0xfff1c4;
 
 export const PRESETS: Record<string, readonly Layer[]> = {
+  ...HIT_PRESETS, // blows, shots and landings
   // Footstep dust: two tiny scuffs in the floor's colour.
   dust: [
     { pool: "alpha", cell: SMOKE, count: 2, life: [0.35, 0.5], dir: "up", spread: 1.2, speed: [0.3, 0.6], area: 0.15, height: 0.1, drag: 2, size0: [0.12, 0.18], size1: [0.35, 0.45], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.75, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
+  ],
+  // A beaten troop going: one quick cloud of the floor's dust, big from its first frame, so the body leaves behind it.
+  poof: [
+    { pool: "alpha", cell: SMOKE, count: 3, life: [0.36, 0.5], dir: "up", spread: 1.3, speed: [0.5, 1.1], area: 0.34, height: [0.2, 0.5], drag: 3, size0: [0.78, 0.95], size1: [1.15, 1.35], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 1, alpha1: 0, push: 0.9, floor: true },
   ],
   // Smouldering billows (damaged towers, death puffs): tinted by the caller.
   smoke: [
@@ -156,16 +160,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Troop landing: a low ring of floor dust rolling outward.
   deployPuff: [
     { pool: "alpha", cell: SMOKE, count: 7, life: [0.45, 0.65], dir: "out", speed: [1.6, 2.4], vy: [0.2, 0.5], area: 0.3, edge: true, height: 0.15, drag: 3.5, size0: [0.28, 0.36], size1: [0.6, 0.8], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.85, alpha1: 0, push: 0.5, floor: true },
-  ],
-  // The team-colour landing burst: a ring snapping out and a few round spark beads popping up.
-  deployBurst: [
-    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.32, dir: "none", speed: 0, height: 0.05, size0: 0.6, size1: 2, ground: true, color0: 0x3b82f6, alpha0: 0.85, alpha1: 0 },
-    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 3, life: [0.42, 0.58], dir: "up", spread: 0.9, speed: [2.2, 3.4], area: 0.25, edge: true, height: 0.2, drag: 2.5, gravity: 5, size0: [0.42, 0.5], size1: 0.18, spin: [-8, 8], color0: 0x3b82f6, alpha0: 1, alpha1: 0.2, push: 0.6, scales: false },
-  ],
-  // Contact: 4-6 inked spark beads flying off the struck target, plus a small hot core.
-  hitSpark: [
-    { pool: "alpha", cell: CELL.SPARK, count: 5, min: 4, life: [0.32, 0.45], dir: "sphere", speed: [2.4, 4.2], height: 0, drag: 3.5, gravity: 6, size0: [0.66, 0.78], size1: 0.34, spin: [-11, 11], color0: CREAM, alpha0: 1, alpha1: 0.3, push: 0.8, scales: false },
-    { pool: "add", cell: CELL.SOFT, count: 1, life: 0.1, dir: "none", speed: 0, size0: 0.55, size1: 0.25, color0: 0xfff1c4, hdr0: 1.3, hdr1: 0.6, alpha0: 0.9, alpha1: 0, push: 1, tint: false, scales: false },
   ],
   // A huge hit: gold spark beads, a small hot core and a gold ring.
   crit: [
@@ -202,18 +196,14 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   snow: [
     { pool: "alpha", cell: CELL.SNOW, count: 22, life: [1.2, 1.9], delay: [0, 0.9], dir: "down", speed: [0.9, 1.5], area: 1, height: [1.6, 3.2], drag: 0.3, size0: [0.2, 0.32], size1: [0.14, 0.22], spin: [-2, 2], color0: 0xd6efff, alpha0: 0.95, alpha1: 0 },
   ],
-  // Low freezing fog rolling out over the ground (icy blue, outlined).
-  "frost-mist": [
-    { pool: "alpha", cell: SMOKE, count: 10, life: [1.1, 1.7], dir: "out", speed: [0.4, 0.9], vy: [0.05, 0.2], area: 0.75, height: 0.2, drag: 1.2, size0: [0.7, 0.9], size1: [1.4, 1.8], spin: [-0.4, 0.4], color0: 0xc2e6fa, color1: 0x9fd0ee, alpha0: 0.55, alpha1: 0, push: 0.35 },
-  ],
   // Green hearts floating up (a plus sign is a cross: the owner's rule).
   "heal-plus": [
-    { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
-    { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x7dffa8, hdr0: 0.7, alpha0: 0.6, alpha1: 0 },
+    { pool: "alpha", cell: CELL.HEART, count: 3, min: 1, life: [0.9, 1.2], delay: [0, 0.4], dir: "up", spread: 0.15, speed: [0.9, 1.2], area: 0.8, height: [0, 0.3], drag: 0.5, size0: 0.9, size1: 0.74, color0: 0x74ff9e, color1: 0x4be886, alpha0: 1, alpha1: 0.3, push: 2, scales: false },
   ],
-  // Purple rage embers rising.
+  // Purple rage embers rising, and slivers of the same light.
   "rage-ember": [
-    { pool: "add", cell: CELL.EMBER, count: 10, life: [0.8, 1.3], dir: "up", spread: 0.3, speed: [0.9, 1.7], area: 0.9, height: [0, 0.4], drag: 0.6, size0: [0.22, 0.32], size1: 0.06, color0: 0xd36bff, color1: 0xff4db8, hdr0: 1.5, hdr1: 0.9, alpha0: 1, alpha1: 0 },
+    { pool: "add", cell: CELL.EMBER, count: 10, life: [0.8, 1.3], dir: "up", spread: 0.3, speed: [0.9, 1.7], area: 0.9, height: [0, 0.4], drag: 0.6, size0: [0.1, 0.14], size1: 0.03, color0: 0xd36bff, color1: 0xff4db8, hdr0: 1.5, hdr1: 0.9, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.DART, count: 11, life: [0.5, 0.85], delay: [0, 0.6], dir: "up", spread: 0.05, speed: [1.6, 2.6], area: 0.92, edge: true, height: 0, drag: 0.8, size0: 0.12, size1: 0.05, stretch: 2.4, color0: 0xff8ae6, alpha0: 0.9, alpha1: 0, push: 0.6 },
   ],
   // A flat ring snapping outward to 2 x radius (cream unless tinted).
   ring: [
@@ -255,10 +245,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.45, dir: "none", speed: 0, height: 0.07, size0: 0.4, size1: 2, ground: true, color0: 0xffc27a, alpha0: 0.9, alpha1: 0 },
     { pool: "alpha", cell: CELL.SOFT, count: 1, life: 0.3, dir: "none", speed: 0, height: 0.05, size0: 1.2, size1: 2.2, ground: true, color0: 0xff9a40, alpha0: 0.3, alpha1: 0 },
   ],
-  // Fireball billows: fire-lit orange cooling to ash (the effect colour), outlined.
-  "fire-billow": [
-    { pool: "alpha", cell: SMOKE, count: 7, life: [1, 1.4], dir: "out", speed: [1.6, 2.6], vy: [0.9, 1.7], area: 0.5, height: 0.4, drag: 2, gravity: -0.6, size0: [0.8, 1.0], size1: [1.8, 2.3], spin: [-0.7, 0.7], color0: 0xffb468, color1: 0x9a918a, alpha0: 0.95, alpha1: 0, push: 0.45 },
-  ],
   // Fire of the blast: three-tone toon flame tongues, then a small hot core.
   "fire-core": [
     { pool: "alpha", cell: CELL.FLAME3, count: 9, min: 5, life: [0.35, 0.55], dir: "up", spread: 0.9, speed: [1.5, 3], area: 0.45, height: 0.3, drag: 2.5, size0: [1.0, 1.3], size1: [0.35, 0.5], spin: [-1.5, 1.5], color0: 0xffffff, alpha0: 1, alpha1: 0, push: 0.6, tint: false },
@@ -267,14 +253,6 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Small toon flames licking along a trail.
   "flame-lick": [
     { pool: "alpha", cell: CELL.FLAME3, count: 3, life: [0.22, 0.32], dir: "up", spread: 0.6, speed: [0.6, 1.2], area: 0.12, drag: 2, size0: [0.32, 0.42], size1: 0.12, spin: [-2, 2], color0: 0xffffff, alpha0: 1, alpha1: 0, push: 0.6, tint: false },
-  ],
-  // A shot's smoke ribbon: shed at most half a puff apart along the flight
-  // (effects.ts shedRibbon), short-lived so it never hangs after the shot lands.
-  // Light (alpha 0.4): the overlapping puffs build a soft ribbon, not a dark rope.
-  // Older puffs shrink (to about 0.6 of their birth size, still overlapping at
-  // half-size spacing), so the ribbon tapers toward its tail like a comet's.
-  "ribbon-puff": [
-    { pool: "alpha", cell: CELL.PUFF, count: 1, life: [0.26, 0.34], dir: "up", spread: 0.4, speed: [0.15, 0.35], drag: 1.5, size0: [0.24, 0.28], size1: [0.15, 0.17], spin: [-1, 1], color0: 0x7a6c62, alpha0: 0.4, alpha1: 0, push: 0.3 },
   ],
   // A short shock ring flat over a tower's roof when a spell reaches it
   // (spells.ts roofHit, tinted per spell): it snaps out and is gone.
@@ -285,23 +263,44 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Round 10 review: these were 14 thin streaks thrown out of one point, which
   // read for an instant as a small white starburst; now a few round, inked
   // spark beads in the zap's pale blue (the hit sparks' own picture), with
-  // the zap's ring under them.
+  // the zap's crackling ground under them.
   "zap-sparks": [
     { pool: "alpha", cell: CELL.SPARK, count: 7, min: 4, life: [0.2, 0.32], dir: "sphere", speed: [3.5, 6], height: 0.3, area: 0.6, drag: 4, gravity: 6, size0: [0.36, 0.44], size1: 0.16, spin: [-10, 10], color0: 0xd8f6ff, alpha0: 1, alpha1: 0.2, push: 0.8 },
   ],
-  // Electric ground ring.
-  "zap-ring": [
-    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.36, dir: "none", speed: 0, height: 0.07, size0: 1.3, size1: 2, ground: true, color0: 0xfff38a, alpha0: 0.95, alpha1: 0 },
-    { pool: "alpha", cell: CELL.SOFT, count: 1, life: 0.22, dir: "none", speed: 0, height: 0.05, size0: 2.1, size1: 2.3, ground: true, color0: 0x4aa8ff, alpha0: 0.22, alpha1: 0 },
-  ],
-  // Arrow landing kick: a little floor dust and two quick sparks.
+  // Arrow landing kick: a small ring snapping out, a little floor dust and two quick sparks.
   "dust-kick": [
-    { pool: "alpha", cell: SMOKE, count: 2, life: [0.4, 0.55], dir: "up", spread: 1.1, speed: [0.8, 1.4], height: 0.1, drag: 3, size0: 0.28, size1: [0.6, 0.75], spin: [-1, 1], color0: 0xb9a582, alpha0: 0.85, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
+    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.2, dir: "none", speed: 0, height: 0.05, size0: 0.2, size1: 1.05, ground: true, color0: CREAM, alpha0: 0.95, alpha1: 0, tint: false, maxSize: IMPACT_PUFF_MAX },
+    { pool: "alpha", cell: SMOKE, count: 1, life: [0.3, 0.42], dir: "up", spread: 1.1, speed: [0.8, 1.4], height: 0.1, drag: 3, size0: 0.24, size1: [0.55, 0.7], spin: [-1, 1], color0: 0xb9a582, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
     { pool: "add", cell: CELL.STREAK, count: 2, life: 0.18, dir: "up", spread: 0.8, speed: [2.5, 4], gravity: 10, size0: 0.07, size1: 0.03, stretch: 0.8, color0: 0xfff1c4, hdr0: 1.4, alpha0: 1, alpha1: 0, tint: false },
   ],
   // Tornado debris whipped around (the spiral is placed by the recipe).
   "tornado-dust": [
     { pool: "alpha", cell: SMOKE, count: 6, life: [0.7, 1], dir: "out", speed: [0.6, 1], vy: [1.2, 2], area: 0.9, edge: true, height: 0.2, drag: 1, size0: [0.5, 0.7], size1: [1, 1.3], spin: [-3, -1.5], color0: 0xb7c0cc, color1: 0x8d96a3, alpha0: 0.75, alpha1: 0, push: 0.4, maxSize: 1.2 },
+  ],
+  // --- round 12: the spells' own pieces ---
+
+  // Ice splinters thrown up as the Freeze bursts out of the ground.
+  "ice-chips": [
+    { pool: "alpha", cell: CELL.SPLINTER, count: 12, min: 7, life: [0.45, 0.7], dir: "up", spread: 1.0, speed: [2.6, 4.6], area: 0.6, height: 0.1, gravity: 13, size0: [0.3, 0.46], size1: [0.2, 0.3], spin: [-9, 9], color0: 0xc4eaff, alpha0: 1, alpha1: 0.5, push: 0.6, scales: false },
+    { pool: "alpha", cell: CELL.SPLINTER, count: 10, min: 6, life: [0.45, 0.65], delay: [0.14, 0.3], dir: "up", spread: 0.8, speed: [2.2, 3.6], area: 0.9, edge: true, height: 0.2, gravity: 13, size0: [0.12, 0.17], size1: [0.08, 0.1], spin: [-9, 9], color0: 0xe2f6ff, alpha0: 1, alpha1: 0.5, push: 0.6 },
+  ],
+  // The Freeze thawing: small drops popping up off the melting ice.
+  "thaw-drops": [
+    { pool: "alpha", cell: CELL.DROP, count: 16, min: 9, life: [0.4, 0.6], delay: [0, 0.4], dir: "up", spread: 0.5, speed: [0.9, 1.5], area: 0.95, edge: true, height: [0.1, 0.5], gravity: 6, size0: [0.09, 0.13], size1: [0.05, 0.07], color0: 0x7cc8f5, alpha0: 1, alpha1: 0.3, push: 0.6 },
+  ],
+  // Soft motes of light drifting up out of a healing ground.
+  mote: [
+    { pool: "alpha", cell: CELL.DROP, count: 18, min: 9, life: [0.8, 1.3], delay: [0, 1.1], dir: "up", spread: 0.2, speed: [0.9, 1.7], area: 0.9, height: [0, 0.3], drag: 0.4, size0: [0.09, 0.13], size1: 0.03, color0: 0xc8ff8a, alpha0: 1, alpha1: 0.2, push: 1 },
+  ],
+  // Earth and burning rock thrown wide by the Comet: they start outside the fire and fly past it.
+  "earth-burst": [
+    { pool: "alpha", cell: CELL.CHIP, count: 16, min: 10, life: [0.75, 1.1], delay: [0.02, 0.07], dir: "out", speed: [3, 7], vy: [5, 9.5], area: 0.9, edge: true, height: 0.2, gravity: 17, size0: [0.34, 0.66], size1: [0.26, 0.46], spin: [-13, 13], color0: 0xc9b99c, alpha0: 1, alpha1: 0.8, floor: "earth" },
+    { pool: "alpha", cell: CELL.CHIP, count: 9, min: 5, life: [0.7, 1], delay: [0.02, 0.06], dir: "out", speed: [2.5, 6], vy: [6, 10.5], area: 0.6, edge: true, height: 0.4, gravity: 17, size0: [0.28, 0.5], size1: [0.2, 0.34], spin: [-13, 13], color0: 0x4a3b34, alpha0: 1, alpha1: 0.8, tint: false },
+  ],
+  // A barrel bursting: its staves and a couple of iron hoops.
+  staves: [
+    { pool: "alpha", cell: CELL.STAVE, count: 9, min: 6, life: [0.6, 0.85], dir: "up", spread: 0.95, speed: [4, 6.6], area: 0.25, height: 0.4, gravity: 15, size0: [0.78, 0.98], size1: [0.66, 0.8], spin: [-11, 11], color0: 0xffffff, alpha0: 1, alpha1: 0.7, push: 0.7, tint: false, scales: false },
+    { pool: "alpha", cell: CELL.RING, count: 2, min: 2, life: [0.55, 0.7], dir: "up", spread: 0.8, speed: [3.4, 5], height: 0.5, gravity: 14, size0: 0.85, size1: 0.7, spin: [-7, 7], color0: 0x5b5f6b, alpha0: 1, alpha1: 0.6, push: 0.8, tint: false, scales: false },
   ],
   // Dark summoning disc for risers.
   portal: [
@@ -344,6 +343,25 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   // Angry steam venting from a waking king.
   steam: [
     { pool: "alpha", cell: SMOKE, count: 6, life: [0.6, 0.8], delay: [0, 0.3], dir: "up", spread: 0.5, speed: [1.4, 2.2], area: 0.7, edge: true, height: 2.6, drag: 1.2, size0: [0.35, 0.45], size1: [0.9, 1.2], spin: [-1, 1], color0: 0xf08a80, color1: 0xd9655a, alpha0: 0.85, alpha1: 0, push: 0.5 },
+  ],
+
+  // --- crown towers (round 12, views/towers.ts) ---
+
+  // A breath of floor dust off a struck wall or where a roof lands: two soft puffs, quickly gone.
+  "tower-dust": [
+    { pool: "alpha", cell: SMOKE, count: 3, min: 2, life: [0.26, 0.4], dir: "up", spread: 1.3, speed: [0.5, 1.2], area: 0.25, drag: 2.5, size0: [0.32, 0.42], size1: [0.75, 1.0], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
+  ],
+  // A thin curl of smoke off a badly hurt roof.
+  "tower-wisp": [
+    { pool: "alpha", cell: CELL.WISP, count: 1, life: [1.2, 1.6], dir: "up", spread: 0.25, speed: [0.55, 0.85], area: 0.08, drag: 0.5, gravity: -0.25, size0: [0.3, 0.38], size1: [0.75, 0.95], spin: [-0.5, 0.5], color0: 0x8f877e, color1: 0xb9b2aa, alpha0: 0.62, alpha1: 0, push: 0.6 },
+  ],
+  // Its last embers: one or two tiny warm dots drifting up (no light past the bloom threshold).
+  "tower-ember": [
+    { pool: "add", cell: CELL.EMBER, count: 2, life: [0.7, 1.1], dir: "up", spread: 0.5, speed: [0.7, 1.2], area: 0.1, drag: 0.8, size0: [0.13, 0.17], size1: 0.05, color0: 0xffa040, color1: 0xff5a1e, alpha0: 1, alpha1: 0, push: 1 },
+  ],
+  // The puff a tower's shot leaves behind (cream, small, gone in a quarter of a second).
+  "tower-puff": [
+    { pool: "alpha", cell: SMOKE, count: 2, min: 1, life: [0.18, 0.28], dir: "up", spread: 1.2, speed: [0.3, 0.8], area: 0.1, drag: 2, size0: [0.2, 0.26], size1: [0.46, 0.56], spin: [-1, 1], color0: 0xcfc6b6, alpha0: 0.9, push: 0.6 },
   ],
 };
 
@@ -425,7 +443,7 @@ export function emitPreset(sp: Spawner, name: string, wx: number, wy: number, wz
       s.spin = L.spin === undefined ? 0 : pick(L.spin, rand);
       // Colours: linear, scaled into HDR by hdr0/hdr1. Floor dust takes the
       // arena's floor colour and settles a shade deeper.
-      const floorC = L.floor && !tinted && sp.floorColor ? sp.floorColor() : undefined;
+      const floorC = L.floor && !tinted ? (L.floor === "earth" ? sp.floorColor?.() : sp.dustColor?.()) : undefined;
       const pal = L.palette ? (opts?.palette ?? L.palette) : undefined;
       const c0 = pal ? pal[Math.floor(rand() * pal.length)] : tinted ? opts!.color! : (floorC ?? L.color0);
       const c1 = pal ? c0 : tinted ? opts!.color! : (floorC ?? L.color1 ?? L.color0);

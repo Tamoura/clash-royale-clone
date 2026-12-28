@@ -21,6 +21,7 @@ import {
   setFlash,
   troopShadowLevel,
   wantsLightPrepare,
+  warmShaders,
 } from "./post";
 import { LIGHT_RIG, SHADOW_SLOPE, SUN_DIRECTION } from "./sky";
 import { CAM_HOME } from "./common";
@@ -324,7 +325,7 @@ describe("art bible contract (stage)", () => {
     new QualityGovernor("auto", "high");
   });
 
-  it("a battle start at L0 under Auto prepares on its first frame, once; a pin never does", () => {
+  it("a battle start gets every shader ready on its first frame, once: its own light state, and under Auto the other one too", () => {
     const build = (pin: "auto" | "high") => {
       const gov = new QualityGovernor("auto", pin);
       const sun = new THREE.DirectionalLight();
@@ -351,11 +352,12 @@ describe("art bible contract (stage)", () => {
     setDioramaQuality(auto.b, false); // the battle's screen takes over
     sampleQuality(auto.b);
     sampleQuality(auto.b);
-    expect(auto.compiles()).toBe(1);
+    expect(auto.compiles()).toBe(2);
     const pinned = build("high");
     setDioramaQuality(pinned.b, false);
     sampleQuality(pinned.b);
-    expect(pinned.compiles()).toBe(0);
+    sampleQuality(pinned.b);
+    expect(pinned.compiles()).toBe(1);
     new QualityGovernor("auto", "high");
   });
 });
@@ -380,6 +382,20 @@ describe("auto graphics wiring (C44)", () => {
     expect(rendererName(fakeRenderer("WebKit WebGL", undefined))).toBe("WebKit WebGL"); // no extension: the masked name keys the device
     expect(rendererName(fakeRenderer("", undefined))).toBe("");
     expect(rendererName(fakeRenderer(null, null, true))).toBe(""); // never throws
+  });
+
+  it("warms the live state into the composer's target too: a program built for the screen is never the one a battle draws with", () => {
+    const readBuffer = {};
+    let target: unknown = null;
+    const into: unknown[] = [];
+    const renderer = { getRenderTarget: () => target, setRenderTarget: (t: unknown) => void (target = t), compile: () => void into.push(target) };
+    const b = { renderer, composer: { readBuffer }, scene: new THREE.Scene(), camera: new THREE.OrthographicCamera() } as unknown as Battle3D;
+    warmShaders(b);
+    expect(into).toEqual([readBuffer]);
+    expect(target).toBeNull();
+    // The page's first arena is built before the composer: nothing to match yet, so nothing is wasted.
+    warmShaders({ ...b, composer: undefined } as unknown as Battle3D);
+    expect(into).toHaveLength(1);
   });
 
   it("compiles the other light state into the composer's target, then puts everything back", () => {

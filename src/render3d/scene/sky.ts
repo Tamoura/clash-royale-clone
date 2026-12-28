@@ -4,13 +4,13 @@
  * ambient bird flyovers.
  *
  * The battle camera is orthographic and looks down at ~49 degrees, so a
- * world-anchored sky would only ever show its underside. The dome is an
- * inverted hemisphere carried in front of the camera instead, its pole
- * along the camera's up axis, drawn first and without depth: zenith at
- * the top of the screen, the horizon just above the backdrop's far wall,
- * and a fog-matched band below it. gradeSky retints its vertex colours in
- * place. Night-native looks (souk, medina, copper) add a moon and stars,
- * and every look gets them as the living sky reaches night.
+ * world-anchored sky would only ever show its underside. The sky is a
+ * painted plane carried in front of the camera instead, drawn first and
+ * without depth: zenith at the top of the screen, the horizon just above
+ * the backdrop's far wall, a fog-matched band below it, and slow toy clouds
+ * between them. gradeSky retints it in place. Night-native looks (souk,
+ * medina, copper) add a moon and stars, and every look gets them as the
+ * living sky reaches night.
  */
 import * as THREE from "three";
 import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
@@ -18,6 +18,7 @@ import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
 import type { ArenaLook } from "../arenaLooks";
 import { LOOK, toWorld } from "./common";
+import { startFlock } from "./arena/life";
 import { poolIntensity } from "./arena/lightPools";
 import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
@@ -253,21 +254,20 @@ export function rigIrradiance(rig: RigState, normal: THREE.Vector3, ramp: (dotNL
   return hemi + sun + rim + fill;
 }
 
-/** Dome layout in camera-up units: where the fog band ends, the horizon, the zenith. */
+/** Sky layout in camera-up units: where the fog band ends, the horizon, the zenith. */
 
 const DOME_CENTRE_U = 14.8;
 const HORIZON_AT = 1.6;
 const ZENITH_AT = 6;
-const DOME_HEIGHT = 20;
-const DOME_WIDTH = 60;
+const DOME_HEIGHT = 24;
+const DOME_WIDTH = 84;
 const DOME_DISTANCE = 70;
+/** How fast the near clouds slide by (camera units a second); the far ones at half that. */
+export const SKY_DRIFT = 0.16;
 
 interface SkyRig {
   group: THREE.Group;
-  colors: THREE.BufferAttribute;
-  /** Per vertex: fog-to-horizon and horizon-to-zenith mix weights. */
-  toHorizon: Float32Array;
-  toZenith: Float32Array;
+  dome: THREE.ShaderMaterial;
   stars: THREE.ShaderMaterial;
   moon: THREE.ShaderMaterial;
   starPoints: THREE.Points;
@@ -279,6 +279,66 @@ interface SkyRig {
 }
 const RIGS = new WeakMap<Battle3D, SkyRig>();
 
+const DOME_VERT = /* glsl */ `
+  varying vec2 vP;
+  void main() {
+    vP = position.xy;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+/**
+ * The sky, painted per pixel: a clean ramp from the haze over the far wall
+ * through the horizon to the zenith, a warm glow where the sun stands, and
+ * two layers of round toy clouds (five balls on a flat base) with a lit rim
+ * toward the sun and a cool belly. Only the sky's own strip is drawn; below
+ * it the clear colour is the same haze.
+ */
+const DOME_FRAG = /* glsl */ `
+  uniform vec3 uFog;
+  uniform vec3 uHor;
+  uniform vec3 uZen;
+  uniform vec3 uLit;
+  uniform vec3 uBelly;
+  uniform vec4 uGlow;
+  uniform float uDrift;
+  varying vec2 vP;
+  float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+  float puffs(vec2 p) {
+    float d = length(p - vec2(0.02, 0.34)) - 0.5;
+    d = min(d, length(p - vec2(-0.56, 0.2)) - 0.36);
+    d = min(d, length(p - vec2(0.6, 0.22)) - 0.38);
+    d = min(d, length(p - vec2(-1.02, 0.08)) - 0.22);
+    d = min(d, length(p - vec2(1.06, 0.09)) - 0.24);
+    return max(d, -p.y);
+  }
+  void clouds(inout vec3 col, float cell, float size, float low, float high, float seed, float speed, float alpha) {
+    float x = vP.x - uDrift * speed;
+    float i = floor(x / cell);
+    float a = h1(i + seed);
+    if (a < 0.22) return;
+    vec2 c = vec2((i + 0.5 + (h1(i + seed + 3.1) - 0.5) * 0.4) * cell, mix(low, high, h1(i + seed + 7.7)));
+    float s = size * (0.65 + 0.6 * a);
+    vec2 q = (vec2(x, vP.y) - c) / (s * vec2(1.0, 0.82));
+    float px = 0.06 / s;
+    float d = puffs(q);
+    float cover = smoothstep(px, -px, d);
+    if (cover <= 0.0) return;
+    float rim = smoothstep(-px, px * 2.0, puffs(q + vec2(-0.1, 0.13)));
+    vec3 c3 = mix(uBelly, uLit, clamp(0.25 + q.y * 0.8 + rim * 0.55, 0.0, 1.0));
+    col = mix(col, c3, cover * alpha * smoothstep(0.0, 0.16, q.y + 0.04));
+  }
+  void main() {
+    float u = vP.y;
+    vec3 col = mix(uFog, uHor, smoothstep(0.0, ${HORIZON_AT.toFixed(1)}, u));
+    float z = clamp((u - ${HORIZON_AT.toFixed(1)}) / ${(ZENITH_AT - HORIZON_AT).toFixed(1)}, 0.0, 1.0);
+    col = mix(col, uZen, pow(z, 0.8));
+    vec2 g = (vP - vec2(-5.0, 2.6)) * vec2(0.16, 0.3);
+    col += uGlow.rgb * uGlow.a * exp(-dot(g, g) * 1.6);
+    clouds(col, 4.6, 0.62, 1.5, 2.6, 11.0, 0.5, 0.6);
+    clouds(col, 7.4, 1.25, 2.4, 4.9, 37.0, 1.0, 0.92);
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
 const STAR_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
@@ -325,28 +385,26 @@ const MOON_FRAG = /* glsl */ `
 function buildSkyRig(b: Battle3D): SkyRig {
   const group = new THREE.Group();
   group.name = "sky";
-  // Pole along +y (camera up); a skirt reaches a little below the rim.
-  const geo = new THREE.SphereGeometry(1, 32, 44, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  const pos = geo.getAttribute("position");
-  const n = pos.count;
-  const toHorizon = new Float32Array(n);
-  const toZenith = new Float32Array(n);
-  const smooth = (e0: number, e1: number, x: number): number => {
-    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-    return t * t * (3 - 2 * t);
-  };
-  for (let i = 0; i < n; i++) {
-    const u = pos.getY(i) * DOME_HEIGHT;
-    toHorizon[i] = smooth(0, HORIZON_AT, u);
-    toZenith[i] = Math.pow(Math.min(1, Math.max(0, (u - HORIZON_AT) / (ZENITH_AT - HORIZON_AT))), 0.8);
-  }
-  const colors = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
-  geo.setAttribute("color", colors);
-  const dome = new THREE.Mesh(
-    geo,
-    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, depthWrite: false }),
-  );
-  dome.scale.set(DOME_WIDTH, DOME_HEIGHT, DOME_WIDTH);
+  // One plane across the top of the view; below it the clear colour goes on.
+  const geo = new THREE.PlaneGeometry(DOME_WIDTH, DOME_HEIGHT);
+  geo.translate(0, DOME_HEIGHT / 2, 0);
+  const domeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uFog: { value: new THREE.Color() },
+      uHor: { value: new THREE.Color() },
+      uZen: { value: new THREE.Color() },
+      uLit: { value: new THREE.Color() },
+      uBelly: { value: new THREE.Color() },
+      uGlow: { value: new THREE.Vector4() },
+      uDrift: { value: 0 },
+    },
+    vertexShader: DOME_VERT,
+    fragmentShader: DOME_FRAG,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const dome = new THREE.Mesh(geo, domeMat);
   dome.renderOrder = -1000;
   dome.frustumCulled = false;
   dome.name = "sky dome";
@@ -408,7 +466,7 @@ function buildSkyRig(b: Battle3D): SkyRig {
   group.add(moonMesh);
 
   b.scene.add(group);
-  return { group, colors, toHorizon, toZenith, stars, moon, starPoints, moonMesh, key: -1, time: 0, bridgeLights: [] };
+  return { group, dome: domeMat, stars, moon, starPoints, moonMesh, key: -1, time: 0, bridgeLights: [] };
 }
 
 /** The sky colour as the clear colour (fog follows it in camera.ts), plus the dome. */
@@ -454,7 +512,7 @@ export function buildLights(b: Battle3D): void {
   sun.shadow.camera.bottom = -21;
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = 60;
-  sun.shadow.radius = 4; // soft penumbra
+  sun.shadow.radius = 1.5; // a clear edge with a hair of softness: a shape, not a smudge
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
   b.lightGroup.add(sun);
@@ -503,6 +561,13 @@ function nightColors(): void {
   NIGHT_HOR.set(LOOK.nightSky).lerp(HOR.set(LOOK.skyHorizon), 0.22);
 }
 
+/** How long the overtime lightning lights the sky (seconds; scene3d.ts starts it). */
+export const LIGHTNING_SEC = 0.55;
+/** Its light, 0..1, with `left` seconds to go: up quickly, down slowly, once. */
+export function lightningSwell(left: number): number {
+  return flourishEnvelope(left, LIGHTNING_SEC);
+}
+
 /** Per-frame sky/light/lantern grade for the current day phase. */
 export function gradeSky(b: Battle3D, dt: number): void {
   const p = b.dayPhase;
@@ -529,21 +594,22 @@ export function gradeSky(b: Battle3D, dt: number): void {
   b.flareT = Math.max(0, b.flareT - dt);
   const glow = (dayGlow + (1 - dayGlow) * p) * flare;
   for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(glow);
-  // Lightning: two hard white flickers as overtime begins.
-  let flash = 0;
+  // Sheet lightning as overtime begins: one soft swell of light far off,
+  // never a flicker (it used to strobe the whole board; light-sensitive
+  // children play this).
+  const flash = lightningSwell(b.lightningT);
   if (b.lightningT > 0) {
     b.lightningT -= dt;
-    flash = Math.sin(b.lightningT * 40) > 0.3 ? 1 : 0;
-    if (flash) {
-      (b.scene.background as THREE.Color).lerp(WHITE, 0.7);
-      b.sun.intensity = 4;
-      b.hemi.intensity = 2.2;
-    }
+    (b.scene.background as THREE.Color).lerp(WHITE, 0.45 * flash);
+    b.sun.intensity *= 1 + 0.45 * flash;
+    b.hemi.intensity *= 1 + 0.35 * flash;
   }
 
   const sky3 = RIGS.get(b);
   if (!sky3) return;
   sky3.time += dt;
+  // The clouds slide by, slower with reduced motion, and rest at the lowest level.
+  if (b.quality.level.shadowSize > 0) sky3.dome.uniforms["uDrift"].value += dt * SKY_DRIFT * (b.still ? 0.3 : 1);
   followCamera(b, sky3);
   const lit = poolIntensity(p, LOOK.nightPools);
   for (const lamp of sky3.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? 3 * lit : 0;
@@ -556,30 +622,28 @@ export function gradeSky(b: Battle3D, dt: number): void {
   sky3.moonMesh.visible = night > 0.01;
 
   // Retint the dome only when the phase (or a flash) changed.
-  const key = Math.round(p * 1000) + flash * 10000 + (dusk > 0 ? 20000 + Math.round(dusk * 100) : 0);
+  const key = Math.round(p * 1000) + Math.round(flash * 50) * 100000 + (dusk > 0 ? 20000 + Math.round(dusk * 100) : 0);
   if (key === sky3.key) return;
   sky3.key = key;
   nightColors();
   ZEN.set(LOOK.skyTop).lerp(DUSK_TOP.set(FESTIVE_DUSK.top), dusk).lerp(NIGHT_ZEN, p);
   HOR.set(LOOK.skyHorizon).lerp(DUSK_HOR.set(FESTIVE_DUSK.horizon), dusk).lerp(NIGHT_HOR, p);
-  FOG.copy(sky);
+  FOG.copy(b.scene.background as THREE.Color); // the clear colour under the painted sky: no seam between them
   if (flash) {
-    ZEN.lerp(WHITE, 0.6);
-    HOR.lerp(WHITE, 0.7);
-    FOG.lerp(WHITE, 0.7);
+    ZEN.lerp(WHITE, 0.4 * flash);
+    HOR.lerp(WHITE, 0.45 * flash);
   }
-  const c = sky3.colors.array as Float32Array;
-  for (let i = 0; i < sky3.toHorizon.length; i++) {
-    const a = sky3.toHorizon[i];
-    const z = sky3.toZenith[i];
-    const r = FOG.r + (HOR.r - FOG.r) * a;
-    const g = FOG.g + (HOR.g - FOG.g) * a;
-    const bl = FOG.b + (HOR.b - FOG.b) * a;
-    c[i * 3] = r + (ZEN.r - r) * z;
-    c[i * 3 + 1] = g + (ZEN.g - g) * z;
-    c[i * 3 + 2] = bl + (ZEN.b - bl) * z;
-  }
-  sky3.colors.needsUpdate = true;
+  const u = sky3.dome.uniforms;
+  (u["uFog"].value as THREE.Color).copy(FOG);
+  (u["uHor"].value as THREE.Color).copy(HOR);
+  (u["uZen"].value as THREE.Color).copy(ZEN);
+  // Clouds: near white by day, a shade lighter than the sky by night.
+  const white = 0.82 - 0.62 * Math.max(p, LOOK.nightPools ? 1 : 0) - 0.3 * dusk;
+  (u["uLit"].value as THREE.Color).copy(HOR).lerp(WHITE, Math.max(0.12, white));
+  (u["uBelly"].value as THREE.Color).copy(ZEN).lerp(HOR, 0.72);
+  // The sun's glow fades with the day.
+  const sun = b.sun.color;
+  (u["uGlow"].value as THREE.Vector4).set(sun.r, sun.g, sun.b, LOOK.nightPools ? 0 : 0.2 * (1 - p));
 }
 
 /** The sky's current horizon colour (for the river's sky tint). */
@@ -587,29 +651,15 @@ export function skyHorizon(target: THREE.Color): THREE.Color {
   return target.copy(HOR);
 }
 
-/** Ambient bird flyovers keep the sky alive. */
+/** Ambient bird flyovers keep the sky alive: a small flock now and then, down one side of the field, never in the first moments (arena/life.ts poses it). */
 export function updateBirds(b: Battle3D, dt: number): void {
   b.birdTimer -= dt;
-  if (b.birdTimer <= 0) {
-    b.birdTimer = 9 + ((b.waterTime * 7) % 8);
-    const dir = b.waterTime % 2 < 1 ? 1 : -1;
-    const z = -12 + ((b.waterTime * 13) % 22);
-    const bird = new THREE.Group();
-    for (const s of [-1, 1]) {
-      const wing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.04, 0.16),
-        new THREE.MeshBasicMaterial({ color: 0xf4f6fa }),
-      );
-      wing.position.x = s * 0.26;
-      bird.add(wing);
-    }
-    const startX = -dir * 22;
-    b.addEffect(bird, 6, (frac) => {
-      const t = 1 - frac;
-      bird.position.set(startX + dir * t * 44, 7.5 + Math.sin(t * 9) * 0.4, z);
-      bird.children.forEach((w, wi) => {
-        w.rotation.z = (wi === 0 ? 1 : -1) * Math.sin(t * 40) * 0.7;
-      });
-    });
+  if (b.birdTimer > 0) return;
+  // Not over a crowded fight: pale wings there are one more thing to follow.
+  if (b.byId.size > 14) {
+    b.birdTimer = 3;
+    return;
   }
+  b.birdTimer = 22 + ((b.waterTime * 7) % 14);
+  startFlock(b, b.waterTime);
 }

@@ -18,6 +18,7 @@ import type { Battle3D } from "../../scene3d";
 import { arabic, disposeDeep, toWorld, viewSide } from "../common";
 import { CELL, SMOKE_CELLS } from "./atlas";
 import type { VfxPool } from "./pool";
+import { dustSkirt } from "./spells";
 
 /** Turned earth: loam on grass arenas, sand in the Golden Age bazaar. */
 export const DIRT = arabic ? 0xc8a874 : 0x8a6a44;
@@ -181,8 +182,8 @@ export function syncBurrows(b: Battle3D, state: BattleState, dt: number, alpha: 
       m.ringMat.color.setHex(moundColor(e.side));
       b.scene.add(m.root);
       st.live.set(e.id, m);
-      // Mark where it will pop up for the whole dig.
-      v.decal("ring", e.x, e.y, 0.9, { color: moundColor(e.side), life: e.burrowTimer + 0.25, alpha: 0.7, grow: 0.3 });
+      // Mark where it will pop up for the whole dig: a broken edge of earth in its side's colour.
+      v.mark("rain", e.x, e.y, 0.95, { life: e.burrowTimer + 0.25, team: moundColor(e.side), teamLife: e.burrowTimer + 0.25, color: DIRT });
     }
     poseMound(m, e, burrowProgress(e.burrowTimer, e.burrowTotal, alpha), dt, st.clock, v);
   }
@@ -232,8 +233,8 @@ export function resetBurrows(b: Battle3D): void {
 }
 
 /**
- * The Digger breaks the surface: dirt clods and a dust ring burst out of a
- * fresh hole, with a small camera bump.
+ * The Digger breaks the surface: the ground cracks round a fresh hole, dirt
+ * clods fountain out and a skirt of dust rolls away, with a small camera bump.
  */
 export function diggerEmerge(v: VfxPool, x: number, y: number): void {
   const w = toWorld(x, y);
@@ -242,8 +243,8 @@ export function diggerEmerge(v: VfxPool, x: number, y: number): void {
   v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 1.2, color: BURST_CLOD });
   v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 1, color: BURST_CLOD_DARK, delay: 0.06, count: 10 });
   v.emitWorld("dirt-dust", w.x, 0, w.z, { radius: 1.2, color: BURST_DUST });
-  v.emitWorld("deployPuff", w.x, 0, w.z, { radius: 1.6, color: arabic ? 0xa88c5e : 0xb59a78 });
-  v.emitWorld("ring", w.x, 0, w.z, { radius: 1.2, color: 0xfff1c4 });
+  dustSkirt(v, w.x, w.z, 0.4, 1.5, 0, 8);
+  v.mark("quake", x, y, 1.6, { life: 2, color: v.dustColor() });
   // The hole it climbed out of: a dark ground patch that lingers, plus a crater.
   const s = clearSpec(S);
   s.x = w.x;

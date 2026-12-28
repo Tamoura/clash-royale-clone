@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { composeBuildId, precacheList, stampBuildId, stampPrecache, unlisted } from "./src/app/swStamp";
 import { fillContact } from "./src/app/contact";
+import { packShaders } from "./src/app/shaderText";
 import { CONTACT_LEAD } from "./src/ui/grownUpsWords";
 
 /**
@@ -103,11 +104,23 @@ function privacyContact(): Plugin {
   };
 }
 
+/** Shader text ships without its comments and indentation (src/app/shaderText.ts): build only. */
+function packedShaders(): Plugin {
+  return {
+    name: "packed-shaders",
+    apply: "build",
+    enforce: "pre",
+    transform(code, id) {
+      return id.endsWith(".ts") && code.includes("/* glsl */ `") ? { code: packShaders(code), map: null } : null;
+    },
+  };
+}
+
 export default defineConfig({
   // Base path: "/" for local dev; the GitHub Pages workflow sets VITE_BASE
   // to "/clash-royale-clone/" so asset URLs resolve under the project subpath.
   base: process.env.VITE_BASE || "/",
-  plugins: [swStamp(), privacyContact()],
+  plugins: [swStamp(), privacyContact(), packedShaders()],
   build: {
     rollupOptions: {
       // three.js is most of the bundle and changes far less often than the

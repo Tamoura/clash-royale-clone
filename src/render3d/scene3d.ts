@@ -202,7 +202,7 @@ export class Battle3D {
   lightGroup = new THREE.Group();
   private hoverPulse = 0;
   /** Reduced motion, read once per sync (under "auto" every read asks matchMedia) and reused by render. */
-  private still = reducedMotion();
+  still = reducedMotion();
   private ghost: {
     id: CardId;
     rig: TroopRig;
@@ -225,12 +225,8 @@ export class Battle3D {
   /** @internal Seconds of crowd cheering left. */
   cheer = 0;
   /** @internal Seconds until the next ambient bird flyover. */
-  birdTimer = 4;
-  /** @internal Scrolling river texture + accumulated flow time. */
-  waterTex: THREE.CanvasTexture | null = null;
-  /** @internal */
-  waterSparkles: THREE.InstancedMesh | null = null;
-  /** @internal */
+  birdTimer = 20;
+  /** @internal The arena's clock (seconds): the river, the weather and the clouds run on it. */
   waterTime = 0;
   /** @internal Post-processing: render, thresholded bloom, then one fused final pass. */
   readonly composer: EffectComposer;
@@ -776,6 +772,8 @@ export class Battle3D {
    * passed through to the view animation, which does not interpolate yet.
    */
   sync(state: BattleState, dt: number, alpha = 1): void {
+    // Asked once a frame for everything that draws (each ask may go to the browser).
+    this.still = reducedMotion();
     if (state !== this.syncState) {
       // A new battle: bake both decks' troop rigs now, while the countdown runs.
       // A team game's second player (S44) brings their own deck.
@@ -795,7 +793,7 @@ export class Battle3D {
     this.byId.clear();
     for (const e of state.entities) this.byId.set(e.id, e);
     this.setMatchPhase(state.time, state.overtime);
-    syncProjectiles(this, state);
+    syncProjectiles(this, state, alpha);
     // Render-only telegraphs read straight off the sim: falling comets and digging Diggers.
     syncComets(this, state, dt, alpha);
     syncBurrows(this, state, dt, alpha);
@@ -803,7 +801,6 @@ export class Battle3D {
     syncLaneWalls(this, state, dt);
     // The placement map follows opened lanes (a tower falling widens where
     // you can deploy, and lights that pocket up the moment it happens).
-    this.still = reducedMotion();
     this.zone.sync(state, viewSide, dt, this.still);
     const seen = this.seen;
     seen.clear();

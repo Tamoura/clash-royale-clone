@@ -18,6 +18,22 @@ export const MODE_GROUND = 1;
  * and its velocity is the segment vector (lightning bolt ribbons).
  */
 export const MODE_SEGMENT = 2;
+/**
+ * A camera-facing piece that bounces once on the ground and then lies still
+ * (the shards a blow knocks loose). Its drag slows only the ground speed;
+ * see bounceY for its height.
+ */
+export const MODE_BOUNCE = 3;
+
+/** Height a bouncing piece rests at, and the share of its fall speed one bounce gives back. */
+export const BOUNCE_REST = 0.07;
+export const BOUNCE_KEEP = 0.42;
+
+/**
+ * An end alpha that means "keep the start alpha, then go quickly over the last
+ * fifth" (a landed arrow stands solid, it does not turn into a ghost).
+ */
+export const HOLD = -1;
 
 /** Everything one particle needs; the CPU writes this once, on emit. */
 export interface ParticleSpec {
@@ -124,6 +140,20 @@ export class Ring {
     this.pending = next; // everything may need re-uploading
   }
 
+  /**
+   * Make sure the next `n` slots follow one another. Slots are drawn in
+   * order, so a thing painted in layers (a bolt's ink, body and core) would
+   * turn inside out if the ring wrapped in the middle of it: with too few left
+   * at the end it starts over at slot 0. The skipped ones keep what they hold.
+   */
+  reserve(n: number): void {
+    const left = this.capNow - this.head;
+    if (n <= left || n > this.capNow) return;
+    this.total += left;
+    this.pending = Math.min(this.capNow, this.pending + left);
+    this.head = 0;
+  }
+
   alloc(): number {
     const i = this.head;
     this.head = (this.head + 1) % this.capNow;
@@ -167,6 +197,24 @@ export function dragTravel(drag: number, age: number): number {
   return drag > 1e-4 ? (1 - Math.exp(-drag * age)) / drag : age;
 }
 
+/** Seconds after birth a bouncing piece first touches the ground, and when it comes to rest. */
+export function bounceTimes(y: number, vy: number, gravity: number): { hit: number; rest: number } {
+  const g = Math.max(1e-3, gravity);
+  const fall = Math.sqrt(vy * vy + 2 * g * Math.max(0, y - BOUNCE_REST));
+  const hit = (vy + fall) / g;
+  return { hit, rest: hit + (2 * BOUNCE_KEEP * fall) / g };
+}
+
+/** Height of a bouncing piece `age` seconds after birth: one arc down, one small hop, then still. */
+export function bounceY(y: number, vy: number, gravity: number, age: number): number {
+  const g = Math.max(1e-3, gravity);
+  const { hit, rest } = bounceTimes(y, vy, g);
+  if (age <= hit) return y + vy * age - 0.5 * g * age * age;
+  const a = Math.min(age, rest) - hit;
+  const up = ((rest - hit) * g) / 2;
+  return BOUNCE_REST + up * a - 0.5 * g * a * a;
+}
+
 /** The ease the shader applies to size: fast start, soft landing. */
 export function sizeEase(t: number): number {
   return 1 - (1 - t) * (1 - t);
@@ -190,12 +238,13 @@ export function sampleParticle(s: ParticleSpec, birth: number, now: number, out:
   out.alive = age >= 0 && age <= s.life;
   const t = Math.max(0, Math.min(1, age / s.life));
   const a = Math.max(0, age);
-  const k = dragTravel(s.drag, a);
+  const bounce = s.mode === MODE_BOUNCE;
+  const k = dragTravel(s.drag, bounce ? Math.min(a, bounceTimes(s.y, s.vy, s.gravity).rest) : a);
   out.x = s.x + s.vx * k;
-  out.y = s.y + s.vy * k - 0.5 * s.gravity * a * a;
+  out.y = bounce ? bounceY(s.y, s.vy, s.gravity, a) : s.y + s.vy * k - 0.5 * s.gravity * a * a;
   out.z = s.z + s.vz * k;
   out.size = s.size0 + (s.size1 - s.size0) * sizeEase(t);
-  out.alpha = (s.a0 + (s.a1 - s.a0) * t) * Math.min(1, t / 0.04);
+  out.alpha = (s.a1 < 0 ? s.a0 * Math.min(1, (1 - t) / 0.2) : s.a0 + (s.a1 - s.a0) * t) * Math.min(1, t / 0.04);
   return out;
 }
 

@@ -2,7 +2,7 @@
  * The FX contract the rest of the scene talks to. Callers name a preset
  * ("dust", "smoke", ...) at an arena point and leave the look to the
  * implementation Battle3D carries in `fx` (VfxPool, see pool.ts); ground
- * decals (scorch, frost...) go through the same seam.
+ * decals (scorch, crater...) go through the same seam.
  *
  * Preset names other packages rely on: 'dust', 'smoke', 'smoke-column',
  * 'chips', 'ring'; decal kind 'crater'. presets.ts lists the rest.
@@ -15,8 +15,8 @@ import type { Side } from "../../../game/arena";
 import type { Battle3D } from "../../scene3d";
 import { puff } from "./effects";
 
-/** Ground mark kinds: the public six plus the falling shadow and rune circle. */
-export type DecalKindName = "scorch" | "frost" | "crack" | "heal" | "crater" | "ring" | "shadow" | "rune";
+/** Ground mark kinds (the spells' own marks are VfxPool.mark, spellStage.ts). */
+export type DecalKindName = "scorch" | "crack" | "crater" | "ring" | "shadow";
 
 export interface FxApi {
   /** One-shot effect `preset` at arena tile (x, y). */

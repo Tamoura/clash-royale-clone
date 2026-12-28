@@ -1,0 +1,1 @@
+{"acts":[{"f":0,"starve":true,"units":[["enemy","minions",9,12],["enemy","giant",9,11],["player","knight",9,19]]},{"f":6,"spells":[["player","tornado",9,12]]},{"f":34,"spells":[["player","comet",9,12]]},{"f":40,"spells":[["player","rage",9,19]]},{"f":60,"spells":[["player","heal",9,19]]}]}

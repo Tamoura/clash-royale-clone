@@ -404,7 +404,7 @@ const dioramaMode = new WeakSet<Battle3D>();
 export function wantsLightPrepare(q: { mode: string }): boolean {
   return q.mode === "auto";
 }
-/** Scenes whose next battle frame should prepare the other light state first. */
+/** Scenes whose next battle frame should get every shader of the battle ready (warmShaders, then the other light state). */
 const preparePending = new WeakSet<Battle3D>();
 
 /** The rim lights: the directional lights that are neither the sun nor the fill. */
@@ -412,6 +412,31 @@ function rimLights(b: Battle3D): THREE.Light[] {
   return b.lightGroup.children.filter(
     (l): l is THREE.DirectionalLight => (l as THREE.DirectionalLight).isDirectionalLight === true && l !== b.sun && l !== b.fillLight,
   );
+}
+
+/**
+ * Compile, without drawing, every shader of the scene for the light state in
+ * force, hidden things too: the spells' layers, the swings' ribbons and the
+ * comet are in the scene from the start but first shown in the middle of a
+ * fight, where building them froze a slow device for a third of a second.
+ *
+ * Into the composer's own target, as the scene pass draws: three keys a
+ * program by its target (linear, no tone mapping), and one built for the
+ * screen is never used again. Before the composer exists (the page's first
+ * arena) there is nothing to match: the first frame builds what it shows.
+ */
+export function warmShaders(b: Battle3D): void {
+  if (!b.composer) return;
+  const r = b.renderer;
+  const was = r.getRenderTarget();
+  try {
+    r.setRenderTarget(b.composer.readBuffer);
+    r.compile(b.scene, b.camera);
+  } catch {
+    // A failed warm-up only costs a hitch later.
+  } finally {
+    r.setRenderTarget(was);
+  }
 }
 
 /**
@@ -463,10 +488,11 @@ export function prepareLightVariants(b: Battle3D): number {
 export function setDioramaQuality(b: Battle3D, on: boolean): void {
   if (!on) {
     b.quality.rearm();
-    // A battle (or the deck picker over one) is starting under Auto: get
-    // the other side of the light-state line ready during its countdown
-    // (see prepareLightVariants), so no later step compiles mid-fight.
-    if (wantsLightPrepare(b.quality)) preparePending.add(b);
+    // A battle (or the deck picker over one) is starting: get every shader it
+    // may show ready during its countdown, and under Auto the other side of
+    // the light-state line too (see prepareLightVariants), so nothing
+    // compiles mid-fight.
+    preparePending.add(b);
   }
   if (on === dioramaMode.has(b)) return;
   if (on) dioramaMode.add(b);
@@ -650,14 +676,17 @@ export function sampleQuality(b: Battle3D): void {
   else sinkingLastFrame.delete(b);
 
   if (preparePending.has(b)) {
-    // The battle's first frame has drawn (its own programs are built): now
-    // the other light state, inside the start-up grace, before any step.
+    // The battle's first frame has drawn (what it shows is built): now what
+    // it hides, and under Auto the other light state, inside the start-up
+    // grace, before any step.
     preparePending.delete(b);
     try {
-      const before = b.renderer.info?.programs?.length ?? 0;
-      const ms = prepareLightVariants(b);
-      const added = (b.renderer.info?.programs?.length ?? 0) - before;
-      console.info(`[graphics] prepared the other light state at L${b.quality.index} in ${Math.round(ms)} ms (${added} new programs)`);
+      const count = (): number => b.renderer.info?.programs?.length ?? 0;
+      const [t0, n0] = [performance.now(), count()];
+      warmShaders(b);
+      const [t1, n1] = [performance.now(), count()];
+      const other = wantsLightPrepare(b.quality) ? `, the other light state in ${Math.round(prepareLightVariants(b))} ms (${count() - n1} more)` : "";
+      console.info(`[graphics] L${b.quality.index}: battle shaders ready in ${Math.round(t1 - t0)} ms (${n1 - n0} new)${other}`);
     } catch {
       // never worth a broken frame: a later step just compiles as before
     }

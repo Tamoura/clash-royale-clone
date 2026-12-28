@@ -315,16 +315,59 @@ describe("faces", () => {
 
 describe("death motions", () => {
   const fx: FxApi = { emit: () => {}, decal: () => {}, update: () => {}, reset: () => {} };
-  const pose = (): KoPose => ({ tilt: 0, lift: 0, sink: 0, shrink: 1, down: false });
+  const pose = (): KoPose => ({ tilt: 0, lift: 0, shrink: 1, down: false });
 
-  it("knocks a body flat, bounces once, then sinks and shrinks to nothing", () => {
+  it("knocks a body flat, bounces once, then squashes a little and is gone: never a doll", () => {
     expect(koPose(0, pose()).tilt).toBe(0);
     expect(koPose(0.18, pose()).tilt).toBeCloseTo(Math.PI / 2);
     expect(koPose(0.26, pose()).tilt).toBeLessThan(Math.PI / 2); // the bounce
     expect(koPose(0.26, pose()).down).toBe(true);
     expect(koPose(0.5, pose()).tilt).toBe(Math.PI / 2);
     expect(koPose(0.5, pose()).shrink).toBe(1);
-    expect(koPose(KO_TIME, pose()).shrink).toBeCloseTo(0);
+    for (let t = 0; t <= KO_TIME; t += 0.01) expect(koPose(t, pose()).shrink).toBeGreaterThanOrEqual(0.6);
+    expect(koPose(KO_TIME, pose()).shrink).toBeLessThan(0.7);
+  });
+
+  it("a beaten troop goes in one puff of the floor's dust; one of a swarm in a single small one", () => {
+    for (const [height, preset, count] of [[2.7, "poof", 3], [1.8, "poof", 1]] as const) {
+      const got: Array<[string, number | undefined]> = [];
+      const log: FxApi = { ...fx, emit: (name, _x, _y, o) => void got.push([name, o?.count]) };
+      const root = new THREE.Group();
+      const body = new THREE.Group();
+      root.add(body);
+      const d = startDeath({ motion: "ko", root, body, dirX: 1, dirZ: 0, fall: 0, height, face: null, marks: [], ax: 9, ay: 16, fx: log, seed: 1, activeParts: 0 });
+      for (let t = 0; t <= KO_TIME; t += 0.02) stepDeath(d, root, t, 0.02);
+      expect(got).toEqual([[preset, count]]);
+    }
+  });
+
+  it("whoever a spell beat is tossed outward and gone while the spell still covers the spot, at no less than 60% of its size", () => {
+    const got: string[] = [];
+    const log: FxApi = { ...fx, emit: (name) => void got.push(name) };
+    for (let seed = 1; seed < 6; seed++) {
+      got.length = 0;
+      const root = new THREE.Group();
+      const body = new THREE.Group();
+      root.add(body);
+      root.position.set(2, 0, 3);
+      const wait = 0.13;
+      const d = startDeath({ motion: "ko", root, body, dirX: 1, dirZ: 0, fall: 0, height: 1.8, face: null, marks: [], ax: 11, ay: 19, fx: log, seed, tossIn: wait, activeParts: 0 });
+      expect(d.motion).toBe("toss");
+      expect(d.duration - wait).toBeLessThan(0.33);
+      stepDeath(d, root, wait, 0.016);
+      expect(root.position.x).toBeCloseTo(2); // on its feet until the picture lands
+      let top = 0;
+      let size = 1;
+      for (let t = 0; t <= d.duration; t += 0.01) {
+        stepDeath(d, root, t, 0.01);
+        top = Math.max(top, root.position.y);
+        size = Math.min(size, root.scale.x);
+      }
+      expect(root.position.x).toBeGreaterThan(2.7);
+      expect(top).toBeLessThan(1);
+      expect(size).toBeGreaterThanOrEqual(0.6);
+      expect(got).toEqual(["poof"]);
+    }
   });
 
   it("topples the root toward the recoil direction", () => {
