@@ -56,8 +56,7 @@ type RGBA = [number, number, number, number];
 export function parseColor(s: string): RGBA {
   const t = s.trim();
   if (t.startsWith("#")) {
-    const n = parseInt(t.slice(1, 7), 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
+    return [...hexRGB(parseInt(t.slice(1, 7), 16)), 1];
   }
   const inner = t.includes("(") ? t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")) : t;
   const p = inner.split(",").map((v) => Number(v.trim()));
@@ -162,18 +161,6 @@ class NoiseField {
 function smoothstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
-}
-
-function hsl(c: RGB): { h: number; s: number; l: number } {
-  const [r, g, b] = c;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return { h: 0, s: 0, l };
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: h / 6, s, l };
 }
 
 /**
@@ -287,6 +274,8 @@ const mix3 = (a: RGB | RGBA, b: RGB | RGBA, t: number): RGB => [
   a[2] + (b[2] - a[2]) * t,
 ];
 const mul3 = (a: RGB | RGBA, f: number): RGB => [a[0] * f, a[1] * f, a[2] * f];
+/** A 0xRRGGBB colour as 0..1 RGB. */
+const hexRGB = (n: number): RGB => [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 const lum3 = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /**
@@ -388,13 +377,7 @@ export function openTurf(ax: number, ay: number, margin = 0.6): boolean {
   if (ax < 0.7 || ay < 0.7 || ax > ARENA_WIDTH - 0.7 || ay > ARENA_HEIGHT - 0.7) return false;
   if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + 0.9) return false;
   if (laneDist(ax, ay) < LANE_HW + margin) return false;
-  for (const side of ["player", "enemy"] as const) {
-    for (const t of towerSpots(side)) {
-      const half = TOWER_FOOTPRINT[t.kind] + APRON + 0.25;
-      if (Math.abs(ax - t.x) < half && Math.abs(ay - t.y) < half) return false;
-    }
-  }
-  return true;
+  return !insideApron(ax, ay, 0.25);
 }
 
 /**
@@ -419,13 +402,8 @@ export const FLOOR_RECIPES: Readonly<Record<string, FloorRecipe>> = {
   neon: "tiles",
 };
 
-/** The look's classic floor recipe (unknown looks fall back by their colour). */
-export function floorRecipe(look: ArenaLook): FloorRecipe {
-  const r = FLOOR_RECIPES[look.id];
-  if (r) return r;
-  const t = hsl(mix3(parseColor(look.floor.a), parseColor(look.floor.b), 0.5));
-  return t.h > 0.17 && t.h < 0.45 && t.s > 0.22 ? "lawn" : "earth";
-}
+/** The look's classic floor recipe. */
+export const floorRecipe = (look: ArenaLook): FloorRecipe => FLOOR_RECIPES[look.id] ?? "earth";
 
 /** Recipes painted as mown grass (stripes, blades); these also grow 3D tufts. */
 export const GRASSY: ReadonlySet<FloorRecipe> = new Set<FloorRecipe>(["lawn", "royal", "jungle", "moss", "violet"]);
@@ -733,7 +711,7 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
         p.disc(x - r * 0.35, y - r * 0.14, r * 0.26, [0.88, 0.97, 0.88], 0.6, 0.28, rot);
       });
       tufts(130);
-      stones(60, 2.6, ["#a29c78", "#87805f"].map((c) => parseColor(c).slice(0, 3) as RGB));
+      stones(60, 2.6, [hexRGB(0xa29c78), hexRGB(0x87805f)]);
       break;
     }
     case "violet":
@@ -907,7 +885,7 @@ function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
   if (royal) return; // the gold edge is the royal kerb
   // Along the edges: stones in loose runs, in tones pulled toward the look's
   // rock, and (on grass) blades leaning in over the path.
-  const rock = parseColor(`#${look.rock.toString(16).padStart(6, "0")}`);
+  const rock = hexRGB(look.rock);
   const kerbA = mix3([0.74, 0.71, 0.65], rock, 0.45);
   const kerbB = mix3([0.6, 0.58, 0.55], rock, 0.55);
   const under = mix3(mul3(parseColor(F.a), 0.5), [0.1, 0.1, 0.1], 0.4);
@@ -949,11 +927,11 @@ function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
   }
 }
 
-/** True inside any tower's platform-plus-apron square. */
-function insideApron(ax: number, ay: number): boolean {
+/** True inside any tower's platform-plus-apron square, or `pad` tiles from it. */
+function insideApron(ax: number, ay: number, pad = 0): boolean {
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
-      const half = TOWER_FOOTPRINT[t.kind] + APRON;
+      const half = TOWER_FOOTPRINT[t.kind] + APRON + pad;
       if (Math.abs(ax - t.x) < half && Math.abs(ay - t.y) < half) return true;
     }
   }
@@ -967,7 +945,7 @@ function insideApron(ax: number, ay: number): boolean {
  */
 function paintAprons(p: Paint, P: number, seed: number, stoneHex: number): void {
   const { w } = p;
-  const stone = parseColor(`#${stoneHex.toString(16).padStart(6, "0")}`);
+  const stone = hexRGB(stoneHex);
   const grout = mul3(stone, 0.74);
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
@@ -1018,7 +996,7 @@ function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
   const reeds = look.band.kind === "water" && GRASSY.has(recipe);
   const bankF = new NoiseField(w, h, 4, P, 0.7, seed + 53);
   const floorMid = mix3(parseColor(look.floor.a), parseColor(look.floor.b), 0.5);
-  let near: RGB;
+  let near: RGB | RGBA;
   let far: RGB;
   let reachBase = 0.42;
   switch (kind) {
@@ -1039,7 +1017,7 @@ function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
       break;
     default: {
       const pal = stagePalette(look);
-      near = mix3(parseColor(pal.bankNear), [0, 0, 0], 0);
+      near = parseColor(pal.bankNear);
       far = mix3(parseColor(pal.bankFar), floorMid, 0.15);
     }
   }
@@ -1096,7 +1074,6 @@ function paintBanks(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
     }
   }
 }
-
 
 /** Zellige border bands (tiles): along the court edge and the canal. */
 export const ZELLIGE_BAND = 0.9;

@@ -499,6 +499,7 @@ export function buildArena(b: Battle3D): void {
     // Points and instance buffers are not freed by disposeDeep.
     if (prev.ambient) disposeAmbient(prev.ambient);
     prev.pools.dispose();
+    for (const m of [prev.life.pennants, prev.life.butterflies, prev.life.birds]) m?.dispose();
   }
   // The painted playfield slab: a cached floor paint on its top face.
   const maxAniso = (b as unknown as { maxAniso?: number }).maxAniso ?? 4;

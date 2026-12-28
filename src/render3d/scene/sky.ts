@@ -8,8 +8,9 @@
  * painted plane carried in front of the camera instead, drawn first and
  * without depth: zenith at the top of the screen, the horizon just above
  * the backdrop's far wall, a fog-matched band below it, and slow toy clouds
- * between them. gradeSky retints it in place. Night-native looks (souk, medina, copper) add a moon and stars,
- * and every look gets them as the living sky reaches night.
+ * between them. gradeSky retints it in place. Night-native looks (souk,
+ * medina, copper) add a moon and stars, and every look gets them as the
+ * living sky reaches night.
  */
 import * as THREE from "three";
 import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
