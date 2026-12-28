@@ -1,6 +1,6 @@
 # Round 12: blows, shots and landings you can feel
 
-(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+(Joined with the other tracks, then changed again after three reviews: [r12-battle-look.md](r12-battle-look.md).
 Dust is the shared smoke cells and `VfxPool.dustColor()` (no `litDust`, no cell 31), and one body shows a burst at most every 0.34 s.)
 
 Track `r12/hits`, from a9759dd. Drawing only: nothing under `src/game`,
@@ -12,8 +12,8 @@ timers and places frame by frame before and after.
 - **Every swing leaves a stroke.** A sword sweeps across from the shoulder,
   a hammer or a shovel comes down from over the head, a spinner draws a full
   ring, a lance or a spear thrusts straight out, claws leave three strokes.
-  A stroke is a cream brush mark with an ink edge and the side's colour at
-  its tail. It crosses the target on the very frame the blow lands and is
+  A stroke is a thin see-through mark in the side's own light colour (cream
+  for claws), wide at its tail and almost nothing at the blade. It crosses the target on the very frame the blow lands and is
   gone in about a fifth of a second.
 - **Every hit has its own shape.** A cut is a bright slit through a small
   burst, a heavy fist or hammer is a big puffy burst, a thrust points the
@@ -52,8 +52,8 @@ timers and places frame by frame before and after.
 - **One mesh for all strokes and tails** (`scene/fx/ribbons.ts`): 72 ribbons
   in one draw call, no texture, all arrays made once. The bursts are quads
   in the particle pool that was already there, so they cost no draw at all.
-- **Never a crescent, never a star.** A stroke is open and lopsided, blunt
-  at the blade and pointed at the tail. A burst is a cloud of uneven round
+- **Never a crescent, never a star.** A stroke is open and lopsided, widest
+  toward the tail and thinnest at the blade. A burst is a cloud of uneven round
   lobes. `src/ui/ornaments.test.ts` now reads every particle cell of both
   editions.
 - **Safe for eyes.** A body lights up at most once in 0.36 s however many

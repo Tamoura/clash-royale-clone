@@ -1,6 +1,6 @@
 # Round 12, track "world": the field looks like a place
 
-(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+(Joined with the other tracks, then changed again after three reviews: [r12-battle-look.md](r12-battle-look.md).
 Doves cross less often now, and never start over a crowded fight.)
 
 Branch `r12/world`, from a9759dd. Drawing only: `git diff a9759dd -- src/game
@@ -38,8 +38,8 @@ src/net server` is empty; no version, tape or balance number moved.
   Golden Age towns. The dark smear behind the scoreboard is a light veil now.
 - **It is alive**: cloud shadows drift over the field, grass sways, team
   pennants stream on the far stands and the kerb, butterflies wander over
-  the flower looks, and now and then three doves cross with their shadows
-  gliding under them. The stands rise together at a big spell; when a tower
+  the flower looks, and now and then three doves fly along the side of
+  the field, clear of the lanes and without shadows. The stands rise together at a big spell; when a tower
   falls, the winners' fans jump high and the others clap along.
 
 ## Choices, and why
@@ -106,8 +106,9 @@ wings sleep and clouds barely shade.
   pixel costs CPU): L4 111 -> 112 ms (mean of three runs each), L0 446 -> 461 ms.
 - Script, sum of all built files under gzip -9: 801,438 -> 807,366 bytes,
   **+5,928**.
-- Floor paint: about 1.7 times the old time (300 to 550 ms against 175 to
-  355 ms on a busy four-core test machine), once per arena, then cached.
+- Floor paint: about 1.1 times the old time in Classic and 1.4 times in the
+  Golden Age (189 and 182 ms, mean of the looks), once per arena, then cached.
+  It was 1.7 times before the slow noise moved to a coarse grid.
 - Rebuilding the arena ten times over leaves the renderer's geometry, texture
   and shader counts where they were after the second time (61, 36, 72).
 

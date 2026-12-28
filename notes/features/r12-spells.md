@@ -1,6 +1,6 @@
 # Round 12, spells: every spell is a moment
 
-(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+(Joined with the other tracks, then changed again after three reviews: [r12-battle-look.md](r12-battle-look.md).
 Dust takes its colour from `VfxPool.dustColor()`, the whirlwind is thinner and the Comet's light softer.)
 
 Branch `r12/spells` from a9759dd. Drawing only: `src/game`, `src/net`, the
@@ -71,7 +71,8 @@ friend games are the same as before.
   are fully covered for about 0.2 s and show clearly again at 0.3 s.
   The ice is tall only on the ring, lower still on the side toward the camera,
   and at most 0.34 high inside it. The funnel is thin on the camera's side and
-  leans back, so heads show in front of it.
+  leans back, so heads show in front of it. (After the reviews: its far side is
+  drawn behind every body and only a veil passes over them.)
 - **Bloom contract kept**: no mark, ball or crystal draws a colour over 1
   (tested). Only the small additive cores and embers bloom.
 - **Safe for light-sensitive children**: the Zap's two-frame screen flash went
@@ -97,8 +98,10 @@ friend games are the same as before.
   `/* glsl */`, all over the game. Lines starting with # and the line breaks
   at both ends stay (pieces are glued onto other shaders). Dev and tests read
   the plain text, so **look at a built game after changing a shader**.
-- **Warm start**: the new shaders are in the scene from the beginning, so they
-  compile with the arena's; one hidden comet view is built with the battle and
+- **Warm start**: the new shaders are in the scene from the beginning and are
+  compiled as the battle starts, into the composer's own target (`warmShaders`,
+  scene/post.ts; compiled for the screen, as they first were, they were never
+  the ones a battle used); one hidden comet view is built with the battle and
   kept from battle to battle (`warmComets`).
 
 Shared pieces others may want: `blast()`, `dustSkirt()`, `dustColor()` in
