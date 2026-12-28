@@ -454,7 +454,7 @@ export function buildLights(b: Battle3D): void {
   sun.shadow.camera.bottom = -21;
   sun.shadow.camera.near = 2;
   sun.shadow.camera.far = 60;
-  sun.shadow.radius = 4; // soft penumbra
+  sun.shadow.radius = 1.5; // a clear edge with a hair of softness: a shape, not a smudge
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
   b.lightGroup.add(sun);

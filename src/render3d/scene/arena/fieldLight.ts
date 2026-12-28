@@ -1,0 +1,77 @@
+/**
+ * The light on the ground (round 12): one small patch over three's toon
+ * material for everything flat a battle stands on (the painted court, the
+ * apron, the far ground), and the cloud shadows the river shares.
+ *
+ *  - Shade is cool and clear: where the sun's shadow falls the ground keeps
+ *    its colour and leans blue, instead of turning grey.
+ *  - Slow cloud shadows drift over the ground. They only take a share of the
+ *    sun away, never touch troops or towers, and stop at the lowest quality
+ *    level (uCloud.x = 0 skips their noise; no shader is rebuilt for it).
+ *  - `mottle` paints plain ground (the apron, the fields around) in large
+ *    soft patches, so it is not one flat colour; no texture, no extra draw.
+ */
+import * as THREE from "three";
+
+/** How much of the sun a cloud takes at its middle, on the full levels. */
+export const CLOUD_SHADE = 0.34;
+/** Drift (world units a second), and with reduced motion. */
+export const CLOUD_DRIFT = [0.42, 0.12] as const;
+export const CLOUD_DRIFT_CALM = 0.3;
+
+/** Shared by every ground material and the river: x strength, y and z the drift so far. */
+export const CLOUD_UNIFORM = { value: new THREE.Vector3(CLOUD_SHADE, 0, 0) };
+
+export const CLOUD_GLSL = /* glsl */ `
+  uniform vec3 uCloud;
+  float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+  float gNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gHash(i), gHash(i + vec2(1.0, 0.0)), f.x), mix(gHash(i + vec2(0.0, 1.0)), gHash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  /** 0 in the open .. uCloud.x under a cloud's middle, at world xz. */
+  float cloudAt(vec2 p) {
+    if (uCloud.x <= 0.0) return 0.0;
+    p -= uCloud.yz;
+    return uCloud.x * smoothstep(0.5, 0.74, gNoise(p * 0.12) * 0.74 + gNoise(p * 0.37 + 7.0) * 0.26);
+  }
+`;
+
+/** Move the clouds (seconds of the arena's clock); `on` false clears the sky (the lowest level). */
+export function driftClouds(time: number, on: boolean, reduced: boolean): void {
+  const k = reduced ? CLOUD_DRIFT_CALM : 1;
+  // Folded far out, so the noise never loses its precision in a long session.
+  CLOUD_UNIFORM.value.set(on ? CLOUD_SHADE : 0, (time * CLOUD_DRIFT[0] * k) % 4096, (time * CLOUD_DRIFT[1] * k) % 4096);
+}
+
+const SHADOW_CALL = "directLight.color *= ( directLight.visible && receiveShadow )";
+
+/** Patch `mat` (a toon material) into sunlit ground; `mottle` 0 for painted ground, else how strong its patches are. */
+export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0): T {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
+    shader.uniforms.uCloud = CLOUD_UNIFORM;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
+      .replace("#include <fog_vertex>", "#include <fog_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    // The sun is the one light with a shadow: remember how much of it lands.
+    const lights = THREE.ShaderChunk.lights_fragment_begin
+      .replace(SHADOW_CALL, `gSun = ${SHADOW_CALL.slice("directLight.color *= ".length)}`)
+      .replace(/(gSun = [^;]*;)/, "$1 gSun = min(gSun, 1.0 - cloudAt(vGround)); directLight.color *= gSun;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\n${CLOUD_GLSL}`)
+      .replace("#include <lights_fragment_begin>", lights)
+      .replace(
+        "#include <opaque_fragment>",
+        `outgoingLight *= mix(vec3(1.0), vec3(1.0, 1.1, 1.3), 1.0 - gSun);
+        ${mottle > 0 ? `float gm = gNoise(vGround * 0.19) * 0.6 + gNoise(vGround * 0.57 + 3.0) * 0.28 + gNoise(vGround * 2.3) * 0.12;
+        outgoingLight *= mix(vec3(${(1 - mottle * 0.62).toFixed(3)}, ${(1 - mottle * 0.5).toFixed(3)}, ${(1 - mottle * 0.3).toFixed(3)}), vec3(${(1 + mottle * 0.5).toFixed(3)}, ${(1 + mottle * 0.42).toFixed(3)}, ${(1 + mottle * 0.2).toFixed(3)}), smoothstep(0.3, 0.68, gm));` : ""}
+        #include <opaque_fragment>`,
+      );
+  };
+  mat.customProgramCacheKey = () => `ground${mottle}`;
+  return mat;
+}

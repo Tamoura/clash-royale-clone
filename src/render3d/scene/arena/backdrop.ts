@@ -20,6 +20,7 @@ import type { ArenaLook, BackdropKind } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { CAM_HOME } from "../common";
 import { teamColor as liveTeamColor } from "../../teamColors";
+import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitLight, type KitSeat } from "./kits";
 import { makeWaterfall, type WaterfallHandle } from "./river";
@@ -224,7 +225,7 @@ function addLip(k: Kit): void {
  * wide screen); Classic keeps its look's far ground.
  */
 export function farGroundMaterial(look: ArenaLook): THREE.MeshToonMaterial {
-  return look.islamic ? toon(look.apron) : new THREE.MeshToonMaterial({ color: look.far });
+  return groundLight(look.islamic ? toon(look.apron) : new THREE.MeshToonMaterial({ color: look.far }), 0.2);
 }
 
 /** Build the backdrop for the current look; `glow` makes the dimmable glow material. */

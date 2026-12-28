@@ -24,6 +24,7 @@ import { buildBackdrop, type Backdrop } from "./backdrop";
 import { buildClassicBridges } from "./bridges";
 import { buildTufts } from "./tufts";
 import { makeCrowd, orientSeats, poseCrowd, type Crowd, type CrowdSeat, type SeatHome } from "./crowd";
+import { driftClouds, groundLight } from "./fieldLight";
 import { groundTexture, hashString } from "./groundPaint";
 import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
@@ -265,9 +266,10 @@ export class FestoonCurve extends THREE.Curve<THREE.Vector3> {
  */
 export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Object3D): Seat[] {
   // Outer apron framing the arena.
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), toon(LOOK.apron));
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), groundLight(toon(LOOK.apron), 0.2));
   apron.position.y = -0.24;
   apron.receiveShadow = true;
+  apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
   b.arenaGroup.add(apron);
 
   const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK);
@@ -498,7 +500,7 @@ export function buildArena(b: Battle3D): void {
   // The painted playfield slab: a cached floor paint on its top face.
   const maxAniso = (b as unknown as { maxAniso?: number }).maxAniso ?? 4;
   const aniso = Math.min(maxAniso, b.renderer.capabilities.getMaxAnisotropy?.() ?? maxAniso);
-  const fieldMat = new THREE.MeshToonMaterial({ map: groundTexture(LOOK, arabic, aniso) });
+  const fieldMat = groundLight(new THREE.MeshToonMaterial({ map: groundTexture(LOOK, arabic, aniso) }));
   const field = fieldSlab(fieldMat, toon(LOOK.fieldSide));
   field.position.set(0, -0.2, 0);
   field.receiveShadow = true;
@@ -907,6 +909,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
   if (art) {
     regionCull(b);
     const t = b.waterTime;
+    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, reducedMotion());
     const u = art.river.material.uniforms;
     u["uTime"].value = t;
     u["uNight"].value = b.dayPhase;

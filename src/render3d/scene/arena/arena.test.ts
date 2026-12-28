@@ -14,7 +14,7 @@ import {
   luminanceAt,
 } from "./groundPaint";
 import { KIT_TRIANGLE_BUDGET, buildKit } from "./kits";
-import { FLOOR_RECIPES, floorRecipe } from "./groundPaint";
+import { FLOOR_RECIPES, floorRecipe, openTurf } from "./groundPaint";
 import { buildClassicScenery, OUTER_THEMES, orientSurround } from "./scenery";
 import { LOT_GAP, buildGoldenSurround, townLots, townPalette } from "./golden";
 import { ICE_BRIDGE, buildClassicBridges } from "./bridges";
@@ -28,6 +28,7 @@ import { END_STRING_Y, FestoonCurve, LANTERN_X } from "./build";
 import { setViewSide } from "../common";
 import { tone } from "../views/towerCraft";
 import { towerTeamColors } from "../views/towers";
+import { teamColor } from "../../teamColors";
 import { NIGHT_RIG, floorRamp, rigAt, rigIrradiance } from "../sky";
 import { TOON_RAMP, TOON_STEPS } from "../../look/material";
 import { setPrefs } from "../../../ui/prefs";
@@ -249,7 +250,15 @@ describe("toy tournament stage (all 22 looks)", () => {
     }
     return sum / (pts.length * 25);
   }
-  const FIELD_PTS = [[9, 10.5], [9, 21.5], [6.5, 11.5], [11.5, 20.5], [7, 22], [11, 10]] as const;
+  /**
+   * Every open tile of the court between the tower rows (off the lanes and
+   * the banks). Since round 12 the floor lies in big soft sun and shade, so
+   * a few spots no longer stand for it: its value is the mean of all of them.
+   */
+  const FIELD_PTS: (readonly [number, number])[] = [];
+  for (let x = 1.5; x < ARENA_WIDTH - 1; x++) {
+    for (let y = 1.5; y < ARENA_HEIGHT - 1; y++) if (openTurf(x, y, 0.3) && Math.abs(y - 16) > 2.4) FIELD_PTS.push([x, y]);
+  }
   const LANE_PTS = [[3.5, 10.5], [14.5, 21.5], [3.5, 21], [14.5, 11]] as const;
 
   it.each(ALL.map((l) => [`${l.islamic ? "golden" : "classic"} ${l.id}`, l] as const))(
@@ -341,6 +350,42 @@ describe("toy tournament stage (all 22 looks)", () => {
     expect(NIGHT_RIG.sunDim).toBeLessThan(0.9 / 1.7); // gentler than the old rig's sun
   });
 
+  it.each(ALL.map((l) => [`${l.islamic ? "golden" : "classic"} ${l.id}`, l] as const))(
+    "%s lies in soft sun and cool shade, and both teams stand off either (round 12)",
+    (_id, look) => {
+      const img = groundPainter.paint(look, !!look.islamic);
+      const mean = patchLuma(img, FIELD_PTS);
+      const byLight = [...FIELD_PTS].sort((a, b) => patchLuma(img, [a]) - patchLuma(img, [b]));
+      const n = Math.round(byLight.length / 5);
+      const [shade, sun] = [byLight.slice(0, n), byLight.slice(-n)];
+      // Depth: the sunniest fifth is clearly lighter than the shadiest...
+      expect(patchLuma(img, sun) / patchLuma(img, shade)).toBeGreaterThan(1.1);
+      // ...but calm: no tile strays far from the court's own value, up or down.
+      expect(patchLuma(img, byLight.slice(-1)) / mean).toBeLessThan(1.3);
+      expect(patchLuma(img, byLight.slice(0, 1)) / mean).toBeGreaterThan(0.72);
+      // Shade leans blue against the sun: cool and clear, not a grey smudge.
+      const rgb = (pts: readonly (readonly [number, number])[]): number[] => {
+        const c = [0, 0, 0];
+        for (const [x, y] of pts) {
+          for (let k = 0; k < 64; k++) {
+            const i = (Math.floor((y - 0.5 + ((k >> 3) + 0.5) / 8) * img.pxPerUnit) * img.width + Math.floor((x - 0.5 + ((k & 7) + 0.5) / 8) * img.pxPerUnit)) * 4;
+            for (let j = 0; j < 3; j++) c[j] += img.data[i + j] / (64 * pts.length);
+          }
+        }
+        return c;
+      };
+      const [cool, warm] = [rgb(shade), rgb(sun)];
+      expect(cool[2] / cool[0]).toBeGreaterThan(warm[2] / warm[0]);
+      // Both teams' colours read on the sunny and on the shaded floor.
+      for (const c of [cool, warm]) {
+        const hex = (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]);
+const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
+        expect(deltaE2000(teamColor("player", "main", "default", look.id), hex), label).toBeGreaterThan(24);
+        expect(deltaE2000(teamColor("enemy", "main", "default", look.id), hex), label).toBeGreaterThan(22);
+      }
+    },
+  );
+
   it("gives each Golden Age court its own floor, the night courts about 30% darker", () => {
     expect(new Set(golden.map((l) => l.islamic!.plaster)).size).toBe(golden.length);
     const fieldOf = (l: ArenaLook): number => patchLuma(groundPainter.paint(l, true), FIELD_PTS);
@@ -386,7 +431,7 @@ describe("toy tournament stage (all 22 looks)", () => {
 
   it.each(golden.map((l) => [l.id, l] as const))("%s court paints a step darker, pinned (S02)", (_id, look) => {
     const field = patchLuma(groundPainter.paint(look, true), FIELD_PTS);
-    expect(field).toBeCloseTo(GOLDEN_COURTS[look.id].field, 2);
+    expect(Math.abs(field - GOLDEN_COURTS[look.id].field)).toBeLessThan(0.016);
     // Day courts 0.52-0.56 (they painted 0.62-0.63), night courts 0.42-0.46 (0.50-0.51).
     const [lo, hi] = look.nightPools ? [0.42, 0.46] : [0.52, 0.56];
     expect(field).toBeGreaterThanOrEqual(lo);

@@ -3,14 +3,18 @@
  * deterministic, byte-identical run to run and testable in node) that
  * lays down, per arena look (art bible section 3: a calm floor, loud actors):
  *
- *  - Classic: a recipe per look (FLOOR_RECIPES): no checker, 2-tile mow
- *    stripes at +-3% on grass, an 8-tile value noise at +-4%, and the look's
- *    texture and scatter (clover and flowers, puddles, pebbles, drifts, basalt
- *    with ember seams, planks, lavender sprigs, glow-seamed tiles...) kept off the
- *    lanes; packed-dirt lanes with ruts and a pebble kerb; banks per band
+ *  - Classic: a recipe per look (FLOOR_RECIPES): no checker, ragged 2-tile
+ *    mown bands on grass, and the look's texture and scatter (blades, tufts and
+ *    flowers, puddles, sand ripples, snow drifts and sledge tracks, basalt
+ *    with ember seams, lavender rows, glow-seamed tiles...) kept off the
+ *    lanes; packed-dirt lanes (a boardwalk in the workshop) worn a little
+ *    into the ground, with stones along them; banks per band
  *    kind; flagstone aprons under the towers;
- *  - Golden Age: flagstones in a running bond, zellige border bands round
- *    the court and the canal, ochre sand lanes with pebble edging, aprons;
+ *  - Golden Age: a paving per look (GOLDEN_FLOORS), zellige border bands
+ *    round the court and the canal, ochre sand lanes between dressed kerbs,
+ *    aprons;
+ *  - both: big soft sun and cool shade over everything (LightField), stones
+ *    and paths lit from the upper left, where the sun stands;
  *  - baked ambient occlusion under all six tower footprints, at the bridge
  *    ends, along the river lips and where the court meets its kerb.
  *
@@ -198,6 +202,14 @@ class Paint {
     this.buf[k + 2] *= f;
   }
 
+  /** Shade a pixel by `f`: the blue falls least, so shade reads cool, never grey. */
+  shade(i: number, f: number): void {
+    const k = i * 3;
+    this.buf[k] *= f - (1 - f) * 0.12;
+    this.buf[k + 1] *= f;
+    this.buf[k + 2] *= f + (1 - f) * 0.22;
+  }
+
   /** Fill where `sdf(x, y) < 0` (px), 1 px anti-aliased, at `alpha`. */
   shape(
     x0: number, y0: number, x1: number, y1: number,
@@ -218,17 +230,17 @@ class Paint {
     }
   }
 
-  disc(cx: number, cy: number, r: number, c: RGB | RGBA, alpha: number, squash = 1, rot = 0): void {
+  disc(cx: number, cy: number, r: number, c: RGB | RGBA, alpha: number, squash = 1, rot = 0, soft = 1): void {
     const cs = Math.cos(rot);
     const sn = Math.sin(rot);
-    const pad = r + 1;
+    const pad = r + soft;
     this.shape(cx - pad, cy - pad, cx + pad, cy + pad, (x, y) => {
       const dx = x - cx;
       const dy = y - cy;
       const u = dx * cs + dy * sn;
       const v = (-dx * sn + dy * cs) / squash;
       return Math.sqrt(u * u + v * v) - r;
-    }, c, alpha);
+    }, c, alpha, soft);
   }
 
   rect(cx: number, cy: number, hw: number, hh: number, rot: number, c: RGB | RGBA, alpha: number): void {
@@ -283,6 +295,67 @@ const mix3 = (a: RGB | RGBA, b: RGB | RGBA, t: number): RGB => [
   a[2] + (b[2] - a[2]) * t,
 ];
 const mul3 = (a: RGB | RGBA, f: number): RGB => [a[0] * f, a[1] * f, a[2] * f];
+const lum3 = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * Painted light (round 12): every floor lies half in warm sun and half in
+ * cool, clear shade, as large soft shapes, so the court has depth before a
+ * troop steps on it. The tints are multipliers; calmFloor then puts the
+ * court's mean back on the look's own floor value, so no arena gets darker
+ * and troops stand off it as before.
+ */
+export const SUNLIT = [1.1, 1.065, 0.95] as const;
+export const SHADED = [0.86, 0.89, 0.99] as const;
+
+/** Big soft light over the court: 0 in cool shade, 1 in full sun, with edges that never run straight. */
+class LightField {
+  private readonly big: NoiseField;
+  private readonly u: NoiseField;
+  private readonly v: NoiseField;
+  constructor(private readonly w: number, private readonly h: number, private readonly P: number, seed: number, scale = 5) {
+    this.big = new NoiseField(w, h, 8, P, scale, seed + 201);
+    this.u = new NoiseField(w, h, 6, P, scale * 0.36, seed + 203);
+    this.v = new NoiseField(w, h, 6, P, scale * 0.36, seed + 205);
+  }
+  /** The field itself, 0 .. 1: value noise bent by two others, so its grid never shows. */
+  raw(x: number, y: number): number {
+    const bend = this.P * 2.6;
+    const bx = x + (this.u.at(x, y) - 0.5) * bend;
+    const by = y + (this.v.at(x, y) - 0.5) * bend;
+    return this.big.at(Math.min(this.w - 1, Math.max(0, bx)), Math.min(this.h - 1, Math.max(0, by)));
+  }
+  at(x: number, y: number): number {
+    return smoothstep(0.28, 0.68, this.raw(x, y));
+  }
+}
+
+/**
+ * Tint pixel `k` (buffer offset) from cool shade (l = 0) to warm sun (l = 1).
+ * `chroma` keeps pale floors from turning beige in the sun, and blue ones
+ * from meeting your team's blue in the shade; those also take less shade.
+ */
+function sunTint(buf: Float32Array, k: number, l: number, chroma = 1): void {
+  l = 1 - (1 - l) * (0.6 + 0.4 * chroma);
+  const g = SHADED[1] + (SUNLIT[1] - SHADED[1]) * l;
+  for (let c = 0; c < 3; c++) buf[k + c] *= g + (SHADED[c] + (SUNLIT[c] - SHADED[c]) * l - g) * chroma;
+}
+
+/** Scale the whole paint so the open court's mean luma sits on `target` again. */
+function calmFloor(p: Paint, P: number, target: number): void {
+  let sum = 0;
+  let n = 0;
+  // Odd steps, so the samples never fall in line with the joints of a paving.
+  for (let y = 7; y < p.h; y += 11) {
+    for (let x = 5; x < p.w; x += 13) {
+      if (!openTurf(x / P, y / P, 0.3) || Math.abs(y / P - RIVER_Y) < RIVER_HALF_WIDTH + 1) continue;
+      const k = (y * p.w + x) * 3;
+      sum += lum3(p.buf[k], p.buf[k + 1], p.buf[k + 2]);
+      n++;
+    }
+  }
+  const f = (target * n) / Math.max(1e-3, sum);
+  for (let i = 0; i < p.buf.length; i++) p.buf[i] *= f;
+}
 
 /** Two 0xRRGGBB colours mixed `t` of the way from `a` to `b`. */
 function mixHex(a: number, b: number, t: number): number {
@@ -374,6 +447,8 @@ export const APRON_TO_LANE = 0.4;
 let vorD1 = 0;
 let vorEdge = 0;
 let vorId = 0;
+/** How much this side of the cell faces the sun (upper left): -1 .. 1. */
+let vorSun = 0;
 
 /** Jittered-grid Voronoi at (x, y) in cell units: fills vorD1, vorEdge (0 on a seam) and vorId. */
 function voronoi(x: number, y: number, seed: number): void {
@@ -382,6 +457,7 @@ function voronoi(x: number, y: number, seed: number): void {
   let d1 = 9;
   let d2 = 9;
   let id = 0;
+  let sx = 0;
   for (let j = -1; j <= 1; j++) {
     for (let i = -1; i <= 1; i++) {
       const cx = ix + i;
@@ -394,6 +470,7 @@ function voronoi(x: number, y: number, seed: number): void {
       if (d < d1) {
         d2 = d1;
         d1 = d;
+        sx = dx + dy;
         id = hash2(cx, cy, seed + 2);
       } else if (d < d2) d2 = d;
     }
@@ -401,7 +478,11 @@ function voronoi(x: number, y: number, seed: number): void {
   vorD1 = Math.sqrt(d1);
   vorEdge = Math.sqrt(d2) - vorD1;
   vorId = id;
+  vorSun = (sx * 0.707) / Math.max(1e-3, vorD1);
 }
+
+/** A lit lip on a stone's sunny side and a shaded one opposite, `w` wide (cell units). */
+const bevel = (amount: number, w: number): number => 1 + vorSun * amount * (1 - smoothstep(w * 0.4, w, vorEdge));
 
 function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: () => number): void {
   const F = look.floor;
@@ -413,118 +494,128 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   const { w, h } = p;
   const buf = p.buf;
 
-  // 1) The calm base: 2-tile mow stripes at +-3% (grass), an 8-tile value
-  // noise at +-4%, a softer 2-tile patchiness, a fine grain and a gentle
-  // warm/cool drift. No checker: the eye should land on the units.
-  const bigF = new NoiseField(w, h, 8, P, 8, seed);
+  // 1) The base: the look's floor in big soft sun and cool shade (LightField),
+  // a softer 2-tile patchiness, a fine grain and the material's own relief.
+  // Mown looks carry 2-tile bands, their edges ragged by the blades. No
+  // checker: the eye should land on the units.
+  const lightF = new LightField(w, h, P, seed);
   const midF = new NoiseField(w, h, 4, P, 2.2, seed + 5);
   const grainF = new NoiseField(w, h, 2, P, 0.3, seed + 7);
   const hueF = new NoiseField(w, h, 8, P, 5.5, seed + 3);
-  const reliefF = recipe === "snow" || recipe === "sand" ? new NoiseField(w, h, 4, P, 2.6, seed + 61) : null;
+  const wobF = new NoiseField(w, h, 3, P, 0.4, seed + 9);
+  const mown = recipe === "lawn" || recipe === "royal" ? 0.05 : recipe === "jungle" ? 0.025 : 0;
+  const reliefF = recipe === "snow" || recipe === "sand" ? new LightField(w, h, P, seed + 67, 3.4) : null;
+  /** Wind-carved height: drifts with a ridge along their crest. */
+  const drift = (x: number, y: number): number => {
+    const n = reliefF!.raw(x, y);
+    return n * 0.6 + (1 - Math.abs(2 * n - 1)) * 0.6 + midF.at(x, y) * 0.2;
+  };
+  /** White, icy and violet-white floors keep to their own cool hue. */
+  const pale = recipe === "snow" || recipe === "icesheet" || recipe === "tiles";
+  const hueAmt = pale ? 0.03 : 0.1;
   const plateCell = recipe === "basalt" ? 1.55 : recipe === "icesheet" ? 2.3 : 0;
   // Neutral seam light (never a team colour on the floor).
   const glowSeam: RGB = [0.72, 0.86, 1];
   const ember: RGB = [1, 0.48, 0.2];
   for (let y = 0; y < h; y++) {
     const ay = (y + 0.5) / P;
-    const sy = ay / 2;
-    const sf = sy - Math.floor(sy);
-    const stripe = grassy && recipe !== "moss" && recipe !== "violet"
-      ? 1 + (Math.floor(sy) % 2 === 0 ? 0.03 : -0.03) * smoothstep(0, 0.08, Math.min(sf, 1 - sf))
-      : 1;
     for (let x = 0; x < w; x++) {
       const ax = (x + 0.5) / P;
-      const dEdge = Math.min(ax, ARENA_WIDTH - ax, ay, ARENA_HEIGHT - ay);
-      const border = 0.95 + 0.05 * smoothstep(0, 2.5, dEdge);
-      let f = stripe * border
-        * (1 + (bigF.at(x, y) - 0.5) * 0.08)
-        * (1 + (midF.at(x, y) - 0.5) * 0.05)
-        * (1 + (grainF.at(x, y) - 0.5) * (grassy ? 0.05 : 0.04));
+      const lit = lightF.at(x, y);
+      let f = (1 + (midF.at(x, y) - 0.5) * 0.08) * (1 + (grainF.at(x, y) - 0.5) * 0.05);
+      if (mown > 0) {
+        const sy = ay / 2 + (wobF.at(x, y) - 0.5) * 0.07;
+        const sf = sy - Math.floor(sy);
+        f *= 1 + (Math.floor(sy) % 2 === 0 ? mown : -mown) * smoothstep(0, 0.05, Math.min(sf, 1 - sf));
+      }
       const hueN = hueF.at(x, y) - 0.5;
-      let r = mid[0] * (1 + hueN * 0.05);
+      let r = mid[0] * (1 + hueN * hueAmt);
       let g = mid[1];
-      let b = mid[2] * (1 - hueN * 0.06);
+      let b = mid[2] * (1 - hueN * hueAmt);
       if (reliefF) {
         // Lit-from-the-upper-left relief: drifts (snow) or wind ripples (sand).
-        const here = reliefF.at(x, y);
-        const back = reliefF.at(Math.max(0, x - 6), Math.max(0, y - 6));
-        const slope = here - back;
+        const slope = drift(x, y) - drift(Math.max(0, x - 7), Math.max(0, y - 7));
         if (recipe === "snow") {
-          f *= 1 + slope * 0.5 + (here - 0.5) * 0.05;
-          b *= 1 + Math.max(0, -slope) * 0.25; // drift shadows lean blue
+          const k = Math.max(-0.12, Math.min(0.17, slope * 1.7));
+          f *= 1 + k;
+          r *= 1 + k * 0.55; // drift shade leans blue
+          g *= 1 + k * 0.2;
+          b *= 1 - k * 0.35;
         } else {
-          const ripple = Math.sin(ay * 5.2 + ax * 1.3 + here * 9);
-          f *= 1 + ripple * 0.018 + slope * 0.2;
+          // Ripples lie in sheets, with smooth firm sand between them.
+          const sheet = smoothstep(0.42, 0.62, midF.at(x, y));
+          const wave = Math.sin(ay * 15 + ax * 2.5 + reliefF.raw(x, y) * 14 + wobF.at(x, y) * 1.6);
+          f *= 1 + sheet * (wave > 0 ? wave * 0.05 : wave * 0.075) + slope * 0.35;
         }
       }
       if (plateCell > 0) {
         voronoi(ax / plateCell, ay / plateCell, seed + 71);
         const seam = 1 - smoothstep(0.03, 0.09, vorEdge);
         if (recipe === "basalt") {
-          f *= (0.96 + vorId * 0.08) * (1 - 0.18 * seam);
-          // Some plates' seams smoulder (colour only: the floor never blooms).
-          const hot = hash2(Math.floor(vorId * 997), 3, seed) < 0.35 ? 1 - smoothstep(0.0, 0.045, vorEdge) : 0;
-          if (hot > 0) {
-            const k = 0.55 * hot;
+          f *= (0.94 + vorId * 0.12) * bevel(0.16, 0.2) * (1 - 0.3 * seam);
+          // Some plates' seams smoulder and warm the stone beside them (colour only: the floor never blooms).
+          if (hash2(Math.floor(vorId * 997), 3, seed) < 0.4) {
+            const k = 0.7 * (1 - smoothstep(0, 0.05, vorEdge)) + 0.2 * (1 - smoothstep(0, 0.3, vorEdge));
             r += (ember[0] - r) * k;
             g += (ember[1] - g) * k;
             b += (ember[2] - b) * k;
           }
         } else {
-          // Ice: pale cracks with a dark lower lip.
+          // Ice: pale cracks with a dark lower lip, each floe a little deeper or frostier.
           const crack = 1 - smoothstep(0.0, 0.035, vorEdge);
-          f *= 1 + 0.12 * crack - 0.05 * (1 - smoothstep(0.035, 0.08, vorEdge)) * (1 - crack);
-          f *= 0.985 + vorId * 0.03;
+          f *= (1 + 0.16 * crack - 0.07 * (1 - smoothstep(0.035, 0.1, vorEdge)) * (1 - crack)) * bevel(0.05, 0.3) * (0.96 + vorId * 0.08);
+          const deep = (1 - lit) * 0.12;
+          r *= 1 - deep;
+          b *= 1 + deep * 0.4;
         }
       }
       if (recipe === "tiles") {
-        // Large pale tiles (2x2 board tiles) with fine grout and glowing seams.
+        // Large toy tiles (2x2 board tiles): a lit lip, a shaded one, fine glowing seams.
         const tx = ax / 2;
         const ty = ay / 2;
-        const gx = Math.min(tx - Math.floor(tx), Math.ceil(tx) - tx) * 2;
-        const gy = Math.min(ty - Math.floor(ty), Math.ceil(ty) - ty) * 2;
-        const gd = Math.min(gx, gy);
-        f *= 0.99 + hash2(Math.floor(tx), Math.floor(ty), seed + 13) * 0.02;
+        const ux = tx - Math.floor(tx);
+        const uy = ty - Math.floor(ty);
+        const gd = Math.min(ux, 1 - ux, uy, 1 - uy) * 2;
+        f *= 0.965 + hash2(Math.floor(tx), Math.floor(ty), seed + 13) * 0.07;
         if (gd < 0.05) {
-          const k = (1 - gd / 0.05) * 0.28;
+          const k = (1 - gd / 0.05) * 0.4;
           r += (glowSeam[0] - r) * k;
           g += (glowSeam[1] - g) * k;
           b += (glowSeam[2] - b) * k;
-        } else if (gd < 0.075) f *= 0.975;
+        } else if (gd < 0.13) f *= Math.min(ux, uy) * 2 <= gd ? 1.07 : 0.92;
       }
       const k = (y * w + x) * 3;
       buf[k] = r * f;
       buf[k + 1] = g * f;
       buf[k + 2] = b * f;
+      sunTint(buf, k, lit, pale ? 0.2 : 1);
     }
   }
+  calmFloor(p, P, lum3(mid[0], mid[1], mid[2]));
 
-  // 2) Recipe texture: soft clumps and blades on grass, moss and patches.
+  // 2) Recipe texture: blades, each a shade off the turf under it, and tufts on their own shade.
+  const s = P / 48;
+  /** One leaning blade from (x, y); `c` multiplies the ground it grows from. */
+  const blade = (x: number, y: number, len: number, lean: number, c: RGB, alpha: number, hw = 0.6): void => {
+    const i = (Math.min(h - 1, Math.max(0, y | 0)) * w + Math.min(w - 1, Math.max(0, x | 0))) * 3;
+    p.line(x, y, x + Math.sin(lean) * len, y - Math.cos(lean) * len, hw * s, [buf[i] * c[0], buf[i + 1] * c[1], buf[i + 2] * c[2]], alpha);
+  };
+  const LIT_BLADE: RGB = [1.26, 1.2, 1.1];
+  const DARK_BLADE: RGB = [0.7, 0.8, 0.82];
   if (grassy) {
-    const light = mix3(mid, [1, 1, 0.7], 0.16);
-    const dark = mix3(mul3(mid, 0.78), [0.1, 0.4, 0.3], 0.2);
-    const clumps = Math.round((w * h) / 3200);
-    for (let i = 0; i < clumps; i++) {
-      const r = (0.25 + rand() * 0.45) * P;
-      p.disc(rand() * w, rand() * h, r, rand() < 0.4 ? dark : light, 0.025 + rand() * 0.03, 0.55 + rand() * 0.3, rand() * 3);
-    }
-    const blades = Math.round((w * h) / 700);
-    for (let i = 0; i < blades; i++) {
-      const x = rand() * w;
-      const y = rand() * h;
-      const len = (2.5 + rand() * 3) * (P / 48);
-      const ang = (rand() - 0.5) * 0.9;
-      p.line(x, y, x + Math.sin(ang) * len, y - Math.cos(ang) * len, 0.55 * (P / 48), rand() < 0.45 ? dark : light, 0.12 + rand() * 0.12);
+    const n = Math.round((w * h) / (recipe === "violet" ? 420 : 210));
+    for (let i = 0; i < n; i++) {
+      blade(rand() * w, rand() * h, (3 + rand() * 4) * s, (rand() - 0.4) * 0.9, rand() < 0.5 ? DARK_BLADE : LIT_BLADE, 0.3 + rand() * 0.3);
     }
   }
   if (recipe === "moss" || recipe === "violet") {
-    // Moss cushions: soft irregular darker and yellower patches.
-    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.25) : mix3(mul3(mid, 0.85), [0.35, 0.2, 0.55], 0.3);
+    // Moss cushions: soft irregular patches of a second green (on the lavender field, grass between the rows).
+    const moss = recipe === "moss" ? mix3(mul3(mid, 0.85), [0.45, 0.5, 0.15], 0.3) : [0.42, 0.5, 0.46] as RGB;
     for (let i = 0; i < 70; i++) {
       const cx = rand() * w;
       const cy = rand() * h;
       for (let k = 0; k < 4; k++) {
-        p.disc(cx + (rand() - 0.5) * P, cy + (rand() - 0.5) * P * 0.7, (0.3 + rand() * 0.35) * P, moss, 0.12, 0.7, rand() * 3);
+        p.disc(cx + (rand() - 0.5) * P, cy + (rand() - 0.5) * P * 0.7, (0.3 + rand() * 0.35) * P, moss, 0.13, 0.7, rand() * 3);
       }
     }
   }
@@ -540,132 +631,177 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
       placed++;
     }
   };
-  const s = P / 48;
+  /** A fan of long blades on its own little shade. */
+  const tufts = (n: number): void =>
+    spots(n, 0.15, (cx, cy) => {
+      p.disc(cx + 2 * s, cy, 6 * s, mul3(mid, 0.45), 0.2, 0.45);
+      for (let k = 0; k < 7; k++) blade(cx + (k - 3) * 1.1 * s, cy, (6 + rand() * 5) * s, (k - 3) * 0.2 + 0.12, k % 2 ? LIT_BLADE : DARK_BLADE, 0.85, 0.75);
+    });
+  /** Flowers in drifts of one colour, each over its own small shade. */
   const flowerBed = (count: number, petals: RGB[]): void => {
     spots(count, 0.7, (cx, cy) => {
       const c = petals[Math.floor(rand() * petals.length)];
-      const n = 2 + Math.floor(rand() * 3);
+      const n = 3 + Math.floor(rand() * 5);
       for (let k = 0; k < n; k++) {
-        const x = cx + (rand() - 0.5) * 18 * s;
-        const y = cy + (rand() - 0.5) * 12 * s;
-        p.disc(x + 0.8 * s, y + 1.1 * s, 2.3 * s, [0.1, 0.25, 0.1], 0.25);
-        p.disc(x, y, 2.0 * s, c, 0.92);
-        p.disc(x, y, 0.8 * s, [0.98, 0.72, 0.22], 0.9);
+        const x = cx + (rand() - 0.5) * 34 * s;
+        const y = cy + (rand() - 0.5) * 22 * s;
+        blade(x, y + 3 * s, 4 * s, 0.7, DARK_BLADE, 0.8, 1.1);
+        p.disc(x + 1.2 * s, y + 1.6 * s, 2.6 * s, [0.08, 0.2, 0.1], 0.35);
+        p.disc(x, y, 2.4 * s, c, 0.95);
+        p.disc(x, y, 0.9 * s, [0.98, 0.72, 0.22], 0.95);
       }
     });
   };
   const clover = (count: number): void => {
-    const leaf = mix3(mul3(mid, 0.8), [0.15, 0.45, 0.2], 0.3);
-    spots(count, 0.6, (cx, cy) => {
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2 + rand();
-        p.disc(cx + Math.cos(a) * 2.2 * s, cy + Math.sin(a) * 2.2 * s, 2.3 * s, leaf, 0.55);
+    const leaf = mix3(mul3(mid, 0.76), [0.12, 0.42, 0.2], 0.3);
+    spots(count, 0.5, (cx, cy) => {
+      for (let j = 0; j < 4; j++) {
+        const x = cx + (rand() - 0.5) * 22 * s;
+        const y = cy + (rand() - 0.5) * 14 * s;
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + rand();
+          p.disc(x + Math.cos(a) * 2.2 * s, y + Math.sin(a) * 2.2 * s, 2.2 * s, leaf, 0.6);
+        }
       }
     });
   };
+  /** Rounded stones, lit from the upper left, each over its own shade. */
+  const stones = (n: number, size: number, cols: RGB[]): void =>
+    spots(n, 0.35, (x, y) => {
+      const r = size * (0.7 + rand() * 0.8) * s;
+      const rot = (rand() - 0.5) * 1.2;
+      const c = cols[Math.floor(rand() * cols.length)];
+      p.disc(x + r * 0.4, y + r * 0.42, r * 1.1, mul3(mid, 0.4), 0.4, 0.7, rot);
+      p.disc(x, y, r, c, 0.95, 0.72, rot);
+      p.disc(x - r * 0.25, y - r * 0.24, r * 0.5, [1, 0.99, 0.94], 0.35, 0.7, rot);
+    });
+  /** Loose bits (leaves, petals, shavings): long, turned any way, over a hair of shade. */
+  const litter = (n: number, len: number, cols: RGB[], alpha: number, squash = 0.42): void =>
+    spots(n, 0.2, (x, y) => {
+      const r = len * (0.7 + rand() * 0.6) * s;
+      const rot = rand() * Math.PI;
+      p.disc(x + 0.9 * s, y + 1.2 * s, r, [0.08, 0.1, 0.1], alpha * 0.3, squash, rot);
+      p.disc(x, y, r, cols[Math.floor(rand() * cols.length)], alpha, squash, rot);
+    });
+  /** Long curved marks: sledge runners, skates (`gap` px between the two). */
+  const tracks = (n: number, gap: number, c: RGB, alpha: number, hw: number): void =>
+    spots(n, 0.4, (cx, cy) => {
+      let x = cx;
+      let y = cy;
+      let a = rand() * 6.28;
+      const turn = (rand() - 0.5) * 0.22;
+      for (let k = 0; k < 14; k++) {
+        const nx = x + Math.cos(a) * 9 * s;
+        const ny = y + Math.sin(a) * 9 * s;
+        if (!openTurf(nx / P, ny / P, 0.1)) break;
+        const fade = Math.min(1, k / 3, (14 - k) / 4) * alpha;
+        for (const e of gap > 0 ? [-gap, gap] : [0]) {
+          const ox = -Math.sin(a) * e * s;
+          const oy = Math.cos(a) * e * s;
+          p.line(x + ox, y + oy, nx + ox, ny + oy, hw * s, c, fade);
+        }
+        x = nx;
+        y = ny;
+        a += turn;
+      }
+    });
   switch (recipe) {
     case "lawn":
-      clover(70);
-      flowerBed(34, [[1, 1, 1], [1, 0.93, 0.45], [1, 0.74, 0.84], [0.82, 0.86, 1]]);
+      tufts(150);
+      clover(30);
+      flowerBed(26, [[1, 1, 1], [1, 0.93, 0.45], [1, 0.74, 0.84], [0.82, 0.86, 1]]);
+      stones(16, 3.4, [[0.72, 0.72, 0.7], [0.62, 0.64, 0.66]]);
       break;
     case "royal":
-      clover(30);
-      flowerBed(26, [[1, 1, 1], [1, 0.88, 0.4], [1, 0.7, 0.75]]);
+      tufts(120);
+      clover(16);
+      flowerBed(22, [[1, 1, 1], [1, 0.88, 0.4], [1, 0.7, 0.75]]);
+      litter(70, 2.6, [[1, 0.55, 0.5], [1, 0.85, 0.35], [0.45, 0.65, 0.95], [1, 0.98, 0.92]], 0.8, 0.6); // paper scraps from the kites
       break;
-    case "jungle": {
-      const litter: RGB[] = [[0.55, 0.45, 0.18], [0.42, 0.5, 0.16], [0.62, 0.52, 0.22], [0.3, 0.42, 0.14]];
-      spots(260, 0.35, (x, y) => {
-        const c = litter[Math.floor(rand() * litter.length)];
-        p.disc(x, y, (2.6 + rand() * 1.8) * s, c, 0.55, 0.42, rand() * Math.PI);
+    case "jungle":
+      // Sun through the leaves: loose clusters of warm round spots.
+      spots(46, 0.1, (cx, cy) => {
+        for (let k = 0; k < 6; k++) p.disc(cx + (rand() - 0.5) * 1.5 * P, cy + (rand() - 0.5) * 1.1 * P, (0.1 + rand() * 0.2) * P, [0.88, 0.96, 0.42], 0.3, 0.8, rand() * 3, 9 * s);
       });
-      flowerBed(12, [[1, 0.5, 0.35], [1, 0.85, 0.3]]);
+      tufts(150);
+      litter(300, 3, [[0.62, 0.5, 0.2], [0.44, 0.52, 0.16], [0.72, 0.56, 0.24], [0.3, 0.42, 0.14]], 0.75);
+      flowerBed(10, [[1, 0.5, 0.35], [1, 0.85, 0.3]]);
       break;
-    }
     case "moss": {
-      // Puddles: dark still water with a sky glint and a damp rim.
-      const water = mix3(mul3(mid, 0.45), [0.12, 0.28, 0.3], 0.55);
-      spots(9, 1.0, (x, y) => {
-        const r = (0.38 + rand() * 0.3) * P;
-        const rot = rand() * 3;
-        p.disc(x, y, r * 1.18, mul3(mid, 0.78), 0.55, 0.55, rot);
-        p.disc(x, y, r, water, 0.85, 0.55, rot);
-        p.disc(x - r * 0.25, y - r * 0.12, r * 0.35, [0.62, 0.75, 0.7], 0.35, 0.3, rot);
+      // Puddles: dark still water, a damp rim, the sky in them.
+      const water = mix3(mul3(mid, 0.5), [0.16, 0.36, 0.38], 0.6);
+      spots(10, 1.0, (x, y) => {
+        const r = (0.36 + rand() * 0.3) * P;
+        const rot = (rand() - 0.5) * 0.6;
+        p.disc(x, y, r * 1.2, mul3(mid, 0.6), 0.6, 0.55, rot);
+        p.disc(x + r * 0.03, y + r * 0.05, r, [0.7, 0.8, 0.55], 0.5, 0.55, rot);
+        p.disc(x, y, r * 0.97, water, 0.95, 0.55, rot);
+        p.disc(x - r * 0.2, y + r * 0.12, r * 0.6, [0.42, 0.62, 0.6], 0.4, 0.4, rot);
+        p.disc(x - r * 0.35, y - r * 0.14, r * 0.26, [0.88, 0.97, 0.88], 0.6, 0.28, rot);
       });
-      const cols = (F.scatter === "pebbles" ? ["#8a8468", "#6f6a52"] : ["#7a7a5a"]).map(parseColor);
-      spots(110, 0.3, (x, y) => p.disc(x, y, (1.2 + rand() * 1.6) * s, cols[Math.floor(rand() * cols.length)], 0.5, 0.75, rand() * 3));
+      tufts(130);
+      stones(60, 2.6, ["#a29c78", "#87805f"].map((c) => parseColor(c).slice(0, 3) as RGB));
       break;
     }
     case "violet":
-      // Lavender sprigs: a short stem and a few florets up its tip.
-      spots(80, 0.4, (cx, cy) => {
-        const rot = (rand() - 0.5) * 0.8;
-        const len = (6 + rand() * 4) * s;
-        const dx = Math.sin(rot) * len;
-        const dy = -Math.cos(rot) * len;
-        p.line(cx, cy, cx + dx, cy + dy, 0.9 * s, [0.36, 0.5, 0.3], 0.7);
-        const c: RGB = rand() < 0.5 ? [0.72, 0.6, 0.95] : [0.6, 0.46, 0.86];
+      // Lavender in loose rows: sprigs with florets up their tips, over a violet haze of blossom.
+      for (let i = 0; i < 520; i++) {
+        const ax = rand() * ARENA_WIDTH;
+        const ay = (Math.floor(rand() * 32) + 0.5 + (rand() - 0.5) * 0.36);
+        if (!openTurf(ax, ay, 0.15)) continue;
+        const cx = ax * P;
+        const cy = ay * P;
+        const lean = (rand() - 0.35) * 0.7;
+        const len = (6 + rand() * 5) * s;
+        const dx = Math.sin(lean) * len;
+        const dy = -Math.cos(lean) * len;
+        p.disc(cx + 2 * s, cy, 4 * s, [0.16, 0.12, 0.3], 0.22, 0.5);
+        p.line(cx, cy, cx + dx, cy + dy, 0.8 * s, [0.4, 0.54, 0.38], 0.8);
+        const c: RGB = rand() < 0.5 ? [0.8, 0.68, 1] : [0.64, 0.48, 0.92];
         for (let k = 0; k < 4; k++) {
-          const t = 0.45 + k * 0.17;
-          p.disc(cx + dx * t, cy + dy * t, (1.6 - k * 0.2) * s, c, 0.85);
+          const t = 0.45 + k * 0.2;
+          p.disc(cx + dx * t, cy + dy * t, (1.9 - k * 0.25) * s, c, 0.9);
         }
-      });
+      }
       break;
     case "sand":
-      // A shingle shore: smooth round pebbles in greys and buffs, a few in pairs.
-      spots(70, 0.4, (x, y) => {
-        const r = (2.4 + rand() * 2.2) * s;
-        const rot = rand() * Math.PI;
-        const c: RGB = ([[0.72, 0.7, 0.66], [0.6, 0.6, 0.6], [0.8, 0.74, 0.62], [0.55, 0.58, 0.62]] as RGB[])[Math.floor(rand() * 4)];
-        p.disc(x + 0.8 * s, y + 1.1 * s, r, mul3(c, 0.6), 0.3, 0.7, rot);
-        p.disc(x, y, r, c, 0.9, 0.7, rot);
-        p.disc(x - r * 0.3, y - r * 0.25, r * 0.35, [0.95, 0.94, 0.9], 0.35, 0.7, rot);
-      });
-      spots(90, 0.3, (x, y) => p.disc(x, y, (1 + rand() * 1.6) * s, rand() < 0.5 ? [0.62, 0.55, 0.42] : [0.78, 0.72, 0.6], 0.5, 0.75, rand() * 3));
+      // A shingle shore: smooth round pebbles in greys and buffs.
+      stones(90, 3.2, [[0.76, 0.74, 0.7], [0.62, 0.62, 0.63], [0.84, 0.77, 0.63], [0.56, 0.6, 0.66]]);
+      stones(110, 1.4, [[0.62, 0.55, 0.42], [0.8, 0.74, 0.6]]);
       break;
     case "snow":
-      // Sparkle: tiny bright flecks with a cool shadow fleck beside some.
-      for (let i = 0; i < 520; i++) {
+      tracks(16, 3.2, mul3(mid, 0.78), 0.55, 1.1); // sledges ran here
+      // Sparkle: tiny bright flecks on the sunny drifts.
+      for (let i = 0; i < 420; i++) {
         const x = rand() * w;
         const y = rand() * h;
-        p.disc(x, y, (0.7 + rand() * 0.9) * s, rand() < 0.75 ? [1, 1, 1] : [0.82, 0.9, 1], 0.6 + rand() * 0.35);
+        p.disc(x, y, (0.7 + rand() * 0.9) * s, [1, 1, 1], 0.35 + 0.6 * lightF.at(x, y));
       }
       break;
     case "basalt":
-      for (let i = 0; i < 140; i++) p.disc(rand() * w, rand() * h, (0.8 + rand() * 1.2) * s, rand() < 0.5 ? [1, 0.6, 0.25] : [1, 0.78, 0.4], 0.45, 0.8, rand() * 3);
+      for (let i = 0; i < 180; i++) p.disc(rand() * w, rand() * h, (0.8 + rand() * 1.4) * s, rand() < 0.5 ? [1, 0.6, 0.25] : [1, 0.78, 0.4], 0.55, 0.8, rand() * 3);
+      stones(46, 3, [[0.46, 0.42, 0.46], [0.36, 0.33, 0.38]]);
       break;
-    case "earth": {
-      // Plank inlays: little boardwalks set into the packed earth.
-      const woods: RGB[] = [[0.62, 0.42, 0.22], [0.55, 0.36, 0.18], [0.68, 0.48, 0.26]];
-      spots(10, 1.2, (cx, cy) => {
-        const vertical = rand() < 0.5;
-        const n = 3 + Math.floor(rand() * 2);
-        const len = (1.1 + rand() * 0.6) * P;
-        const pw = 0.2 * P;
-        for (let k = 0; k < n; k++) {
-          const off = (k - (n - 1) / 2) * (pw * 2 + 1.5 * s);
-          const x = vertical ? cx + off : cx + (rand() - 0.5) * 3 * s;
-          const y = vertical ? cy + (rand() - 0.5) * 3 * s : cy + off;
-          const hw = vertical ? pw : len / 2;
-          const hh = vertical ? len / 2 : pw;
-          p.rect(x + 1.5 * s, y + 2 * s, hw, hh, 0, [0.2, 0.13, 0.06], 0.35);
-          p.rect(x, y, hw, hh, 0, woods[Math.floor(rand() * woods.length)], 0.92);
-          p.rect(x, y - (vertical ? 0 : pw * 0.6), vertical ? pw * 0.3 : hw, vertical ? hh : pw * 0.18, 0, [0.85, 0.66, 0.4], 0.25);
-          for (const e of [-1, 1]) {
-            p.disc(x + (vertical ? 0 : e * (hw - 3 * s)), y + (vertical ? e * (hh - 3 * s) : 0), 0.9 * s, [0.3, 0.3, 0.32], 0.8);
-          }
+    case "earth":
+      // A swept yard: drifts of pale sawdust, curls of shavings, small stones.
+      spots(26, 0.5, (cx, cy) => {
+        for (let k = 0; k < 60; k++) {
+          const a = rand() * 6.28;
+          const d = rand() * rand() * 0.8 * P;
+          p.disc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, (0.7 + rand() * 0.9) * s, [0.95, 0.82, 0.56], 0.5);
         }
       });
-      spots(120, 0.3, (x, y) => p.disc(x, y, (1 + rand() * 1.5) * s, rand() < 0.5 ? [0.5, 0.38, 0.24] : [0.72, 0.6, 0.42], 0.5, 0.75, rand() * 3));
+      litter(90, 3.2, [[0.93, 0.76, 0.48], [0.82, 0.6, 0.34]], 0.85, 0.4);
+      stones(60, 2.2, [[0.62, 0.54, 0.42], [0.78, 0.68, 0.5]]);
       break;
-    }
     case "icesheet":
-      for (let i = 0; i < 220; i++) p.disc(rand() * w, rand() * h, (0.7 + rand() * 1.0) * s, [1, 1, 1], 0.5 + rand() * 0.3);
+      tracks(26, 0, [0.95, 0.99, 1], 0.4, 0.55); // skates and sliding penguins
+      for (let i = 0; i < 260; i++) p.disc(rand() * w, rand() * h, (0.7 + rand() * 1.0) * s, [1, 1, 1], 0.5 + rand() * 0.3);
       break;
     case "tiles":
       for (let i = 0; i < 46; i++) {
-        const cols = ["#e0455a", "#3b6fe0", "#59d6c8", "#f2c14e", "#e055c8"].map(parseColor);
-        const c = cols[Math.floor(rand() * cols.length)];
-        p.rect(rand() * w, rand() * h, 5 * s, 1.6 * s, rand() * Math.PI, c, 0.6);
+        const cols = ["#e8a04a", "#8fd0c4", "#f2dc9a", "#c9a0e8"].map(parseColor);
+        p.disc(rand() * w, rand() * h, (1.5 + rand() * 1.6) * s, cols[Math.floor(rand() * cols.length)], 0.7);
       }
       break;
   }
@@ -674,84 +810,128 @@ function paintClassic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
 }
 
 /**
- * Packed warm dirt lanes: feathered edges, darker worn borders, two faint
- * wheel ruts, and a kerb of flat pebbles along both sides (gold-edged on
- * the royal lawn).
+ * Where feet wear the turf thin (tiles): the bridge heads and the ground in
+ * front of each side tower. 0 .. 1.
+ */
+function wearAt(ax: number, ay: number): number {
+  let k = 0;
+  const v = Math.abs(ay - RIVER_Y);
+  for (const bx of BRIDGE_XS) {
+    const dx = ax - bx;
+    for (const [at, rx, ry] of [[2.1, 1.9, 0.95], [6.6, 1.9, 1.0]] as const) {
+      const dy = (v - at) / ry;
+      k = Math.max(k, 1 - Math.sqrt((dx / rx) * (dx / rx) + dy * dy));
+    }
+  }
+  return k;
+}
+
+/**
+ * Packed warm dirt lanes, worn a little into the ground: the sunny side's
+ * edge throws a cool shade in, the far one catches light; two faint wheel
+ * ruts, bare patches where feet spill out, grass leaning over the edge and
+ * stones lying along it (a gold edge on the royal lawn). The workshop's
+ * cross lanes are boardwalks: planks laid across the way, side by side.
  */
 function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: () => number): void {
   const F = look.floor;
   const recipe = floorRecipe(look);
   const { w, h } = p;
   const lane = parseColor(F.lane);
-  const laneEdge = parseColor(F.laneEdge);
   const hw = LANE_HW;
-  const x0 = Math.floor((BRIDGE_XS[0] - hw - 0.5) * P);
-  const x1 = Math.ceil((BRIDGE_XS[1] + hw + 0.5) * P);
-  const y0 = Math.floor((ROW_Y[0] - hw - 0.5) * P);
-  const y1 = Math.ceil((ROW_Y[1] + hw + 0.5) * P);
+  const spill = 0.75;
   const wobbleF = new NoiseField(w, h, 4, P, 1 / 2.2, seed + 31);
   const dirtF = new NoiseField(w, h, 3, P, 0.45, seed + 41);
-  const reach = hw + 0.5;
+  const patchF = new NoiseField(w, h, 4, P, 0.62, seed + 43);
+  const reach = hw + spill;
   const rutPhase = (seed % 628) / 100;
   const royal = recipe === "royal";
+  const boards = recipe === "earth";
   const gold: RGB = [0.86, 0.68, 0.26];
+  const wood: RGB = [0.74, 0.52, 0.29];
   const lanePixel = (x: number, y: number, ax: number, ay: number): void => {
     let d = Infinity;
     let along = 0;
     let across = 0;
+    let vertical = true;
     for (const s of LANE_SEGMENTS) {
       const sd = segDist(ax, ay, s);
       if (sd < d) {
         d = sd;
-        const vertical = s[0] === s[2];
+        vertical = s[0] === s[2];
         across = vertical ? ax - s[0] : ay - s[1];
         along = vertical ? ay : ax;
       }
     }
-    const edge = hw + (wobbleF.at(x, y) - 0.5) * (royal ? 0.06 : 0.2);
-    if (d > edge + 0.25) return;
-    const cover = 1 - smoothstep(edge - 0.16, edge + 0.16, d);
-    if (cover <= 0) return;
     const i = y * w + x;
-    // Lighter, packed crown; darker, worn shoulders.
-    const crown = 1 - smoothstep(0.1, edge, d) * 0.1;
-    const c = mul3(lane, (0.93 + dirtF.at(x, y) * 0.12) * crown);
+    if (boards && !vertical) {
+      // Planks across the way, each its own tone, a dark gap and a lit edge between them.
+      const u = along / 0.42;
+      const id = Math.floor(u);
+      const e = hw - 0.02 + (hash2(id, 5, seed) - 0.5) * 0.14 - Math.abs(across);
+      const v = (u - id) * 0.42;
+      if (e < -0.14) return;
+      if (e < 0) {
+        if (across > 0) p.shade(i, 1 - 0.5 * (1 + e / 0.14)); // their shade on the ground
+        return;
+      }
+      const grain = Math.sin(across * 3 + v * 60 + hash2(id, 9, seed) * 20 + dirtF.at(x, y) * 5) * 0.035;
+      const f = 0.82 + hash2(id, 7, seed) * 0.3 + grain - (v < 0.045 ? 0.5 : v < 0.09 ? -0.14 : v > 0.38 ? 0.12 : 0);
+      p.blend(i, mul3(wood, f), 0.96);
+      if (e > 0.1 && e < 0.17 && Math.abs(v - 0.21) < 0.035) p.blend(i, [0.25, 0.2, 0.18], 0.8);
+      return;
+    }
+    const edge = hw + (wobbleF.at(x, y) - 0.5) * (royal ? 0.06 : 0.26);
+    const dIn = edge - d;
+    // Bare patches: they thin out away from the path and gather where feet do.
+    const bare = royal ? 0 : smoothstep(0, 0.2, patchF.at(x, y) - 0.62 - Math.max(0, -dIn) * 0.55 + wearAt(ax, ay) * 0.34) * 0.72;
+    const cover = Math.max(1 - smoothstep(-0.05, 0.05, -dIn), bare);
+    if (cover <= 0.01) return;
+    const f = 0.9 + dirtF.at(x, y) * 0.18 + (patchF.at(x, y) - 0.5) * 0.1;
+    // Lighter, packed crown; darker shoulders.
+    const c = mul3(lane, f * (1.02 - smoothstep(0.1, hw, d) * 0.1));
     p.blend(i, c, cover * lane[3]);
-    // Two faint wheel ruts.
-    const rutD = Math.abs(Math.abs(across) - 0.36) + Math.sin(along * 4.7 + rutPhase) * 0.025;
-    if (rutD < 0.1) p.scale(i, 1 - 0.09 * cover * (1 - rutD / 0.1));
-    else if (rutD < 0.14) p.scale(i, 1 + 0.03 * cover);
-    const rim = Math.abs(d - edge);
+    if (dIn < 0) return;
+    // Two faint wheel ruts, each with a lit far lip.
+    const rutD = Math.abs(across) - 0.38 + Math.sin(along * 1.7 + rutPhase) * 0.05;
+    if (Math.abs(rutD) < 0.075) p.shade(i, 1 - 0.13 * (1 - Math.abs(rutD) / 0.075));
+    else if (rutD > 0 && rutD < 0.14) p.scale(i, 1.04);
     if (royal) {
-      if (rim < 0.055) p.blend(i, gold, 0.85 * (1 - rim / 0.055));
-    } else if (rim < 0.09) p.blend(i, laneEdge, laneEdge[3] * 0.6 * (1 - rim / 0.09));
+      if (dIn < 0.1) p.blend(i, mul3(gold, 0.85 + 0.35 * smoothstep(0, 0.1, dIn)), 0.9);
+      else if (dIn < 0.16) p.shade(i, 0.86);
+    } else if (across < 0) {
+      if (dIn < 0.2) p.shade(i, 1 - (vertical ? 0.34 : 0.42) * (1 - dIn / 0.2));
+    } else if (dIn < 0.08) p.scale(i, 1.1);
   };
-  for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) {
+  const x0 = BRIDGE_XS[0] - reach;
+  const x1 = BRIDGE_XS[1] + reach;
+  for (let y = Math.floor((ROW_Y[0] - reach) * P); y < Math.ceil((ROW_Y[1] + reach) * P); y++) {
     const ay = (y + 0.5) / P;
     const nearRow = Math.abs(ay - ROW_Y[0]) < reach || Math.abs(ay - ROW_Y[1]) < reach;
-    if (nearRow) {
-      for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) lanePixel(x, y, (x + 0.5) / P, ay);
-      continue;
-    }
-    for (const bx of BRIDGE_XS) {
-      const xa = Math.max(0, Math.floor((bx - reach) * P));
-      const xb = Math.min(w, Math.ceil((bx + reach) * P));
-      for (let x = xa; x < xb; x++) lanePixel(x, y, (x + 0.5) / P, ay);
+    for (const bx of nearRow ? [0] : BRIDGE_XS) {
+      const xa = Math.floor((nearRow ? x0 : bx - reach) * P);
+      const xb = Math.ceil((nearRow ? x1 : bx + reach) * P);
+      for (let x = Math.max(0, xa); x < Math.min(w, xb); x++) lanePixel(x, y, (x + 0.5) / P, ay);
     }
   }
   if (royal) return; // the gold edge is the royal kerb
-  // Pebble edging: a kerb of flat fieldstones along every lane, in stone
-  // tones pulled toward the look's rock colour.
+  // Along the edges: stones in loose runs, in tones pulled toward the look's
+  // rock, and (on grass) blades leaning in over the path.
   const rock = parseColor(`#${look.rock.toString(16).padStart(6, "0")}`);
-  const kerbA = mix3([0.8, 0.78, 0.72], rock, 0.35);
-  const kerbB = mix3([0.66, 0.65, 0.62], rock, 0.45);
+  const kerbA = mix3([0.74, 0.71, 0.65], rock, 0.45);
+  const kerbB = mix3([0.6, 0.58, 0.55], rock, 0.55);
   const under = mix3(mul3(parseColor(F.a), 0.5), [0.1, 0.1, 0.1], 0.4);
+  const turf = parseColor(F.a);
+  const grassy = GRASSY.has(recipe);
   for (const s of LANE_SEGMENTS) {
     const vertical = s[0] === s[2];
+    if (boards && !vertical) continue;
     const len = vertical ? s[3] - s[1] : s[2] - s[0];
     for (const side of [-1, 1]) {
-      for (let t = 0.12; t < len; t += 0.32 + rand() * 0.14) {
-        const off = side * (hw + 0.03 + (rand() - 0.5) * 0.08);
+      let run = 0; // stones left in this run
+      for (let t = 0.12; t < len; t += run-- > 0 ? 0.2 + rand() * 0.14 : 0.5 + rand() * 0.9) {
+        if (run < 0) run = Math.floor(rand() * 5);
+        const off = side * (hw + 0.04 + (rand() - 0.5) * 0.2);
         const ax = vertical ? s[0] + off : s[0] + t;
         const ay = vertical ? s[1] + t : s[1] + off;
         if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + 0.45) continue;
@@ -759,12 +939,21 @@ function paintLanes(look: ArenaLook, p: Paint, P: number, seed: number, rand: ()
         if (vertical && (Math.abs(ay - ROW_Y[0]) < hw + 0.1 || Math.abs(ay - ROW_Y[1]) < hw + 0.1)) continue;
         if (!vertical && (Math.abs(ax - BRIDGE_XS[0]) < hw + 0.1 || Math.abs(ax - BRIDGE_XS[1]) < hw + 0.1) && side * (ay - RIVER_Y) < 0) continue;
         if (insideApron(ax, ay)) continue;
-        const r = (0.095 + rand() * 0.05) * P;
-        const rot = (vertical ? Math.PI / 2 : 0) + (rand() - 0.5) * 0.5;
+        const r = (0.06 + rand() * rand() * 0.12) * P;
+        const rot = (rand() - 0.5) * 1.2;
         const c = rand() < 0.5 ? kerbA : kerbB;
-        p.disc(ax * P + r * 0.2, ay * P + r * 0.32, r * 1.1, under, 0.35, 0.72, rot);
-        p.disc(ax * P, ay * P, r, mul3(c, 0.9 + rand() * 0.14), 0.95, 0.7, rot);
-        p.disc(ax * P - r * 0.15, ay * P - r * 0.2, r * 0.55, [1, 1, 0.96], 0.18, 0.6, rot);
+        p.disc(ax * P + r * 0.4, ay * P + r * 0.45, r * 1.12, under, 0.5, 0.75, rot);
+        p.disc(ax * P, ay * P, r, mul3(c, 0.86 + rand() * 0.16), 0.97, 0.76, rot);
+        p.disc(ax * P - r * 0.22, ay * P - r * 0.26, r * 0.55, [1, 0.99, 0.93], 0.3, 0.7, rot);
+      }
+      for (let t = 0; grassy && t < len; t += 0.045) {
+        const off = side * (hw + 0.1 + (rand() - 0.5) * 0.24);
+        const ax = vertical ? s[0] + off : s[0] + t;
+        const ay = vertical ? s[1] + t : s[1] + off;
+        if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + 0.3 || insideApron(ax, ay)) continue;
+        const l = (4 + rand() * 5) * (P / 48);
+        const lean = vertical ? -side * (0.4 + rand() * 0.7) : (rand() - 0.5) * 0.8;
+        p.line(ax * P, ay * P, ax * P + Math.sin(lean) * l, ay * P - Math.cos(lean) * l * (vertical || side > 0 ? 1 : -0.7), 0.7 * (P / 48), mul3(turf, rand() < 0.5 ? 0.72 : 1.16), 0.85);
       }
     }
   }
@@ -815,12 +1004,11 @@ function paintAprons(p: Paint, P: number, seed: number, stoneHex: number): void 
           const cover = Math.min(1, (0.05 - dOut) / 0.05);
           voronoi(ax / 0.42, ay / 0.42, seed + 97 + (side === "player" ? 1 : 0));
           const seamK = 1 - smoothstep(0.03, 0.085, vorEdge);
-          const shade = 0.94 + vorId * 0.1;
-          // A lit lip toward the upper left of each stone.
-          const c = mul3(stone, shade);
+          // Each stone its own shade, a lit lip toward its upper left.
+          const c = mul3(stone, (0.92 + vorId * 0.14) * bevel(0.13, 0.26));
           p.blend(i, mix3(c, grout, seamK), 0.96 * cover);
           // Outer rim: a darker worn edge where the stones meet the turf.
-          if (dOut > -0.06) p.scale(i, 1 - 0.12 * (1 + dOut / 0.06) * cover);
+          if (dOut > -0.06) p.shade(i, 1 - 0.2 * (1 + dOut / 0.06) * cover);
         }
       }
     }
@@ -957,12 +1145,76 @@ export function bandMotif(px: number, py: number, cell: number): { medallion: nu
   };
 }
 
+/** How a Golden Age court is laid. */
+type Lay = "flags" | "slabs" | "bricks" | "boards" | "crazy" | "tiles";
+interface GoldenFloor {
+  lay: Lay;
+  /** Tone spread from stone to stone, and the strength of the lit and shaded lips. */
+  vary: number;
+  lip: number;
+  /** Sand or snow blown over the stones. */
+  heap?: string;
+  /** Loose bits lying about (or grass in the joints) and how many tries to place them. */
+  litter: number;
+  grass?: boolean;
+  bits: string[];
+}
+const SNOW_HEAP = "#b1b7c1";
+const PETALS = ["#f7c6d2", "#fbe9e4", "#ea8fa8"];
+/** Each Golden Age court has its own floor, so the eleven differ in more than colour. */
+export const GOLDEN_FLOORS: Readonly<Record<string, GoldenFloor>> = {
+  courtyard: { lay: "flags", vary: 0.14, lip: 0.12, heap: "#b39a66", litter: 60, bits: PETALS },
+  oasis: { lay: "flags", vary: 0.14, lip: 0.12, litter: 700, grass: true, bits: PETALS },
+  dunes: { lay: "slabs", vary: 0.12, lip: 0.12, heap: "#c49a70", litter: 60, bits: ["#d8b890", "#9a7050"] },
+  souk: { lay: "bricks", vary: 0.18, lip: 0.1, litter: 90, bits: ["#d8a040", "#b8503a", "#caa8c8"] },
+  copper: { lay: "slabs", vary: 0.12, lip: 0.16, litter: 90, bits: ["#ffb060", "#5a3a28"] },
+  andalus: { lay: "bricks", vary: 0.14, lip: 0.1, litter: 420, grass: true, bits: PETALS },
+  artisans: { lay: "boards", vary: 0.2, lip: 0.12, litter: 60, bits: ["#d8c080", "#b09050"] },
+  alhambra: { lay: "slabs", vary: 0.08, lip: 0.12, litter: 130, bits: ["#d8485a", "#f0a0a8", "#fbe0dc"] },
+  atlas: { lay: "crazy", vary: 0.16, lip: 0.12, heap: SNOW_HEAP, litter: 40, bits: ["#e8f0f8"] },
+  ghouta: { lay: "flags", vary: 0.12, lip: 0.12, litter: 190, bits: PETALS },
+  medina: { lay: "tiles", vary: 0.2, lip: 0.14, litter: 50, bits: ["#d8b850", "#a8a0d8"] },
+};
+
 /**
- * Golden Age courtyard (art bible section 3): sandstone or plaster
- * flagstones in a running bond, zellige border bands round the court and
- * along the canal (round medallions ringed in gold strapwork, with lozenges
- * between them, in the look's tile colours: bandMotif), packed ochre sand
- * lanes with pebble edging. The round floor emblems are 3D inlays
+ * The paving under arena point (ax, ay), into `out`: the stone's hash, the
+ * distance to its joint (tiles), which way its nearest edge faces the sun
+ * (1 the lit upper-left lips, -1 the shaded ones) and its own grain.
+ */
+function pavingAt(lay: Lay, ax: number, ay: number, seed: number, out: { id: number; gap: number; sun: number; grain: number }): void {
+  if (lay === "crazy") {
+    voronoi(ax / 1.15, ay / 1.0, seed + 71);
+    out.id = vorId;
+    out.gap = vorEdge * 0.55;
+    out.sun = vorSun;
+    out.grain = 0;
+    return;
+  }
+  const [sw, sh, shift] = lay === "flags" ? [1.5, 1, 0.5] : lay === "slabs" ? [2, 2, 0] : lay === "bricks" ? [0.9, 0.5, 0.5] : lay === "tiles" ? [1, 1, 0] : [2.4, 0.4, 0.37];
+  const v = ay / sh;
+  const row = Math.floor(v);
+  const u = ax / sw + (((row * shift) % 1) + 1);
+  const col = Math.floor(u);
+  const l = (u - col) * sw;
+  const r = sw - l;
+  const t = (v - row) * sh;
+  const b = sh - t;
+  out.id = hash2(col, row, seed + 5);
+  out.gap = Math.min(l, r, t, b);
+  out.sun = Math.min(l, t) < Math.min(r, b) ? 1 : -1;
+  // Boards carry their grain; slabs (marble, copper sheet) a faint slanting vein.
+  out.grain =
+    lay === "boards" ? Math.sin(t * 46 + Math.sin(ax * 1.7 + out.id * 40) * 2.2) * 0.03
+    : lay === "slabs" ? Math.pow(Math.abs(Math.sin(ax * 1.4 + ay * 2.1 + Math.sin(ax * 2.6 + out.id * 9) * 1.5)), 24) * 0.05
+    : 0;
+}
+
+/**
+ * Golden Age courtyard (art bible section 3): the look's own paving
+ * (GOLDEN_FLOORS), zellige border bands round the court and along the canal
+ * (round medallions ringed in gold strapwork, with lozenges between them, in
+ * the look's tile colours: bandMotif), packed ochre sand lanes between
+ * dressed kerbs. The round floor emblems are 3D inlays
  * (build.ts) at a quarter of their old contrast.
  */
 function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: () => number): void {
@@ -979,40 +1231,78 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
   const diaTile = mix3(plaster, diamondC, 0.8);
   const grout = mul3(plaster, 0.86);
 
-  // 1) Flagstones: rows of 1.5 x 1 tile stones in a running bond, each with
-  // its own shade, thin grout, and a soft value noise over everything.
-  const bigF = new NoiseField(w, h, 8, P, 7, seed);
+  // 1) The court's own paving (GOLDEN_FLOORS) in big soft sun and cool
+  // shade: every stone has its own tone, a lip lit from the upper left, a
+  // shaded one opposite and a joint between them.
+  const floor = GOLDEN_FLOORS[look.id] ?? GOLDEN_FLOORS.courtyard;
+  const lightF = new LightField(w, h, P, seed);
+  const bigF = new NoiseField(w, h, 8, P, 2.6, seed);
   const smallF = new NoiseField(w, h, 2, P, 0.35, seed + 7);
-  const SW = 1.5;
-  const SH = 1.0;
+  const wobF = new NoiseField(w, h, 3, P, 0.5, seed + 9);
+  const heapF = floor.heap ? new LightField(w, h, P, seed + 61, 3) : null;
+  const heapC = floor.heap ? parseColor(floor.heap) : grout;
+  const stone = { id: 0, gap: 0, sun: 0, grain: 0 };
   for (let y = 0; y < h; y++) {
     const ay = (y + 0.5) / P;
-    const row = Math.floor(ay / SH);
-    const fy = ay / SH - row;
-    const off = (row % 2) * SW * 0.5;
     for (let x = 0; x < w; x++) {
       const ax = (x + 0.5) / P;
-      const col = Math.floor((ax + off) / SW);
-      const fx = (ax + off) / SW - col;
-      const stoneShade = 0.97 + hash2(col, row, seed + 5) * 0.06;
-      let f = stoneShade * (1 + (bigF.at(x, y) - 0.5) * 0.06) * (1 + (smallF.at(x, y) - 0.5) * 0.035);
-      // Grout: 0.035 tile lines, with a faint lit lip on each stone's top-left.
-      const gx = Math.min(fx * SW, (1 - fx) * SW);
-      const gy = Math.min(fy * SH, (1 - fy) * SH);
-      const gd = Math.min(gx, gy);
-      let r = plaster[0];
+      pavingAt(floor.lay, ax, ay, seed, stone);
+      const lit = lightF.at(x, y);
+      let f = (1 + (stone.id - 0.5) * floor.vary) * (1 + (bigF.at(x, y) - 0.5) * 0.07) * (1 + (smallF.at(x, y) - 0.5) * 0.05) * (1 + stone.grain);
+      const lip = 1 - smoothstep(0.035, 0.085, stone.gap);
+      f *= 1 + stone.sun * lip * floor.lip;
+      const warm = (hash2(Math.floor(stone.id * 9973), 3, seed) - 0.5) * 0.05;
+      let r = plaster[0] * (1 + warm);
       let g = plaster[1];
-      let b = plaster[2];
-      if (gd < 0.03) {
-        const k = 1 - gd / 0.03;
-        r += (grout[0] - r) * k * 0.8;
-        g += (grout[1] - g) * k * 0.8;
-        b += (grout[2] - b) * k * 0.8;
-      } else if (gd < 0.07 && (fx * SW < 0.07 || fy * SH < 0.07)) f *= 1.02;
+      let b = plaster[2] * (1 - warm);
+      const joint = 1 - smoothstep(0.012, 0.035, stone.gap);
+      r += (grout[0] * 0.82 - r) * joint * 0.85;
+      g += (grout[1] * 0.82 - g) * joint * 0.85;
+      b += (grout[2] * 0.86 - b) * joint * 0.85;
+      if (heapF) {
+        // Blown sand or snow: it fills the joints first, then lies over the stones in low drifts.
+        const n = heapF.raw(x, y) + (wobF.at(x, y) - 0.5) * 0.08;
+        const k = Math.min(1, smoothstep(0.53, 0.6, n) + joint * smoothstep(0.34, 0.5, n)) * 0.86;
+        if (k > 0) {
+          const slope = n - heapF.raw(Math.max(0, x - 7), Math.max(0, y - 7));
+          const wave = Math.sin(ay * 14 + ax * 3 + n * 26) * 0.035;
+          const hf = 1 + Math.max(-0.16, Math.min(0.16, slope * 1.3)) + wave;
+          f += (hf - f) * k;
+          r += (heapC[0] - r) * k;
+          g += (heapC[1] - g) * k;
+          b += (heapC[2] - b) * k;
+        }
+      }
       const k = (y * w + x) * 3;
       buf[k] = r * f;
       buf[k + 1] = g * f;
       buf[k + 2] = b * f;
+      sunTint(buf, k, lit, floor.heap === SNOW_HEAP ? 0.4 : 0.8);
+    }
+  }
+  calmFloor(p, P, 0.978 * lum3(plaster[0], plaster[1], plaster[2]));
+  // Small life on the stones: petals, grass in the joints, chips.
+  const s = P / 48;
+  for (let i = 0; i < floor.litter * 3; i++) {
+    const ax = rand() * ARENA_WIDTH;
+    const ay = rand() * ARENA_HEIGHT;
+    if (!openTurf(ax, ay, 0.1)) continue;
+    const x = ax * P;
+    const y = ay * P;
+    if (floor.grass) {
+      pavingAt(floor.lay, ax, ay, seed, stone);
+      if (stone.gap > 0.05) continue;
+      p.disc(x + 1.5 * s, y, 4.5 * s, mul3(plaster, 0.5), 0.3, 0.5);
+      for (let k = 0; k < 5; k++) {
+        const lean = (k - 2) * 0.28 + 0.1;
+        const len = (4 + rand() * 4) * s;
+        p.line(x + (k - 2) * s, y, x + (k - 2) * s + Math.sin(lean) * len, y - Math.cos(lean) * len, 0.8 * s, k % 2 ? [0.5, 0.68, 0.3] : [0.3, 0.5, 0.24], 0.9);
+      }
+    } else {
+      const rot = rand() * Math.PI;
+      const r = (2 + rand() * 1.4) * s;
+      p.disc(x + 1 * s, y + 1.3 * s, r, mul3(plaster, 0.4), 0.4, 0.55, rot);
+      p.disc(x, y, r, parseColor(floor.bits[Math.floor(rand() * floor.bits.length)]), 0.9, 0.55, rot);
     }
   }
 
@@ -1055,51 +1345,61 @@ function paintIslamic(look: ArenaLook, p: Paint, P: number, seed: number, rand: 
     }
   }
 
-  // 3) Lanes of packed ochre sand, straight from each bridge, with pebble edging.
+  // 3) Lanes of packed ochre sand from each bridge to its side tower, laid
+  // a finger below the stones: the sunny edge shades in, the far one catches
+  // light, and the sand spills over it in soft tongues.
   const laneC = parseColor(Z.lane);
   const wear = parseColor(Z.laneWear);
   const dirtF = new NoiseField(w, h, 3, P, 0.5, seed + 41);
-  const wobbleF = new NoiseField(w, h, 4, P, 1 / 2.2, seed + 31);
+  const patchF = new NoiseField(w, h, 4, P, 0.62, seed + 43);
   const hw = 0.95;
-  const top = band + 0.25;
-  const bottom = ARENA_HEIGHT - band - 0.25;
+  const top = ROW_Y[0];
+  const bottom = ROW_Y[1];
   for (const bx of BRIDGE_XS) {
     for (let y = Math.floor(top * P); y < Math.ceil(bottom * P); y++) {
       const ay = (y + 0.5) / P;
       if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + band * 0.75) continue;
-      const endFade = smoothstep(top, top + 0.3, ay) * (1 - smoothstep(bottom - 0.3, bottom, ay));
-      for (let x = Math.floor((bx - hw - 0.3) * P); x < Math.ceil((bx + hw + 0.3) * P); x++) {
+      for (let x = Math.floor((bx - hw - 0.7) * P); x < Math.ceil((bx + hw + 0.7) * P); x++) {
         const ax = (x + 0.5) / P;
-        const edge = hw + (wobbleF.at(x, y) - 0.5) * 0.12;
         const d = Math.abs(ax - bx);
-        const cover = (1 - smoothstep(edge - 0.1, edge + 0.08, d)) * endFade;
-        if (cover <= 0) continue;
+        const dIn = hw + (wobF.at(x, y) - 0.5) * 0.1 - d;
+        const bare = smoothstep(0, 0.2, patchF.at(x, y) - 0.6 - Math.max(0, -dIn) * 0.5 + wearAt(ax, ay) * 0.3) * 0.7;
+        const cover = Math.max(1 - smoothstep(-0.04, 0.04, -dIn), bare);
+        if (cover <= 0.01) continue;
         const i = y * w + x;
-        const crown = 1 - smoothstep(0.1, edge, d) * 0.08;
-        p.blend(i, mul3(laneC, (0.93 + dirtF.at(x, y) * 0.12) * crown), cover * 0.96);
-        const rut = Math.abs(d - 0.38);
-        if (rut < 0.08) p.blend(i, wear, 0.18 * cover * (1 - rut / 0.08));
+        p.blend(i, mul3(laneC, (0.9 + dirtF.at(x, y) * 0.16 + (patchF.at(x, y) - 0.5) * 0.1) * (1.03 - smoothstep(0.1, hw, d) * 0.1)), cover * 0.96);
+        if (dIn < 0) continue;
+        const rut = Math.abs(d - 0.38 + Math.sin(ay * 1.7) * 0.05);
+        if (rut < 0.08) p.blend(i, wear, 0.24 * (1 - rut / 0.08));
+        if (ax < bx && dIn < 0.17) p.shade(i, 1 - 0.36 * (1 - dIn / 0.17));
+        else if (ax > bx && dIn < 0.07) p.scale(i, 1.14);
       }
     }
-    for (let i = 0; i < 70; i++) {
+    // Pebbles in the sand, and a dressed kerb of short stones down both sides.
+    for (let i = 0; i < 60; i++) {
       const ax = bx + (rand() - 0.5) * hw * 1.6;
-      const ay = top + 0.3 + rand() * (bottom - top - 0.6);
+      const ay = top + rand() * (bottom - top);
       if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + band) continue;
-      p.disc(ax * P, ay * P, (0.7 + rand() * 0.6) * (P / 32), wear, 0.45, 0.7, rand() * 3);
+      const r = (1 + rand() * 1.3) * s;
+      p.disc(ax * P + r * 0.4, ay * P + r * 0.5, r, mul3(wear, 0.6), 0.5, 0.75);
+      p.disc(ax * P, ay * P, r, mix3(laneC, [1, 0.96, 0.86], 0.4), 0.8, 0.75);
     }
-    // Pebble edging down both sides.
-    const kerbA = mix3(plaster, [0.62, 0.55, 0.45], 0.5);
-    const kerbB = mix3(plaster, [0.8, 0.74, 0.62], 0.4);
+    const kerbA = mix3(plaster, [0.7, 0.63, 0.52], 0.55);
+    const kerbB = mix3(plaster, [0.86, 0.8, 0.68], 0.5);
     for (const side of [-1, 1]) {
-      for (let ay = top + 0.15; ay < bottom; ay += 0.3 + rand() * 0.12) {
-        if (Math.abs(ay - RIVER_Y) < RIVER_HALF_WIDTH + band) continue;
-        if (insideApron(bx, ay)) continue;
-        const ax = bx + side * (hw + 0.04 + (rand() - 0.5) * 0.06);
-        const r = (0.09 + rand() * 0.04) * P;
-        const rot = Math.PI / 2 + (rand() - 0.5) * 0.5;
-        p.disc(ax * P + r * 0.2, ay * P + r * 0.3, r * 1.1, mul3(plaster, 0.55), 0.3, 0.72, rot);
-        p.disc(ax * P, ay * P, r, rand() < 0.5 ? kerbA : kerbB, 0.95, 0.7, rot);
-        p.disc(ax * P - r * 0.15, ay * P - r * 0.2, r * 0.5, [1, 1, 0.96], 0.2, 0.6, rot);
+      for (let ay = top; ay < bottom; ) {
+        const len = 0.2 + rand() * 0.2;
+        const at = ay + len / 2;
+        ay += len + 0.035;
+        if (Math.abs(at - RIVER_Y) < RIVER_HALF_WIDTH + band || insideApron(bx, at)) continue;
+        if (rand() < 0.1) continue; // one has worn away
+        const x = (bx + side * (hw + 0.09 + (rand() - 0.5) * 0.03)) * P;
+        const hh = (len / 2) * P;
+        const hx = 0.07 * P;
+        const c = mul3(rand() < 0.5 ? kerbA : kerbB, 0.92 + rand() * 0.14);
+        p.rect(x + 1.8 * s, at * P + 1.4 * s, hx, hh, 0, mul3(plaster, 0.4), 0.55);
+        p.rect(x, at * P, hx, hh, 0, c, 0.97);
+        p.rect(x - hx * 0.55, at * P - hh * 0.1, hx * 0.3, hh * 0.8, 0, [1, 0.98, 0.9], 0.3);
       }
     }
   }
@@ -1120,15 +1420,17 @@ function paintOcclusion(p: Paint, P: number): void {
       const d = Math.min(ax, ARENA_WIDTH - ax, ay, ARENA_HEIGHT - ay);
       if (d < edge) {
         const t = 1 - d / edge;
-        p.scale(y * w + x, 1 - 0.2 * t * t);
+        p.shade(y * w + x, 1 - 0.18 * t * t);
       }
     }
   }
-  // Soft radial AO under all six tower footprints.
+  // Contact shade round all six towers: dark where the stone meets the
+  // ground and gone within half a tile (the sun's own cast shadow does the
+  // rest; a wide soft ring read as a smudge).
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
       const half = TOWER_FOOTPRINT[t.kind];
-      const reach = 1.0;
+      const reach = 0.62;
       const x0 = Math.floor((t.x - half - reach) * P);
       const x1 = Math.ceil((t.x + half + reach) * P);
       const y0 = Math.floor((t.y - half - reach) * P);
@@ -1144,8 +1446,8 @@ function paintOcclusion(p: Paint, P: number): void {
           const my = qy > 0 ? qy : 0;
           const out = Math.sqrt(mx * mx + my * my) + Math.min(Math.max(qx, qy), 0) - 0.6;
           const fall = 1 - smoothstep(0, reach, out);
-          const ao = out <= 0 ? 0.42 : 0.34 * fall * fall;
-          if (ao > 0.001) p.scale(y * w + x, 1 - ao);
+          const ao = out <= 0 ? 0.48 : 0.48 * fall * fall;
+          if (ao > 0.001) p.shade(y * w + x, 1 - ao);
         }
       }
     }
@@ -1161,7 +1463,7 @@ function paintOcclusion(p: Paint, P: number): void {
       if (d < 0) p.scale(i, 0.5); // the river bed under the water
       else if (d < 0.7) {
         const t = 1 - d / 0.7;
-        p.scale(i, 1 - 0.3 * t * t);
+        p.shade(i, 1 - 0.24 * t * t);
       }
     }
   }
@@ -1174,7 +1476,7 @@ function paintOcclusion(p: Paint, P: number): void {
         for (let x = Math.floor((bx - rx) * P); x < Math.ceil((bx + rx) * P); x++) {
           const ax = (x + 0.5) / P;
           const q = Math.sqrt(((ax - bx) / rx) ** 2 + ((ay - ey) / ry) ** 2);
-          if (q < 1) p.scale(y * w + x, 1 - 0.26 * (1 - q) * (1 - q * 0.5));
+          if (q < 1) p.shade(y * w + x, 1 - 0.2 * (1 - q) * (1 - q * 0.5));
         }
       }
     }
