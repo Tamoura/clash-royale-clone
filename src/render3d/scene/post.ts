@@ -31,6 +31,7 @@ import {
 } from "../quality";
 import { noteLowGraphics, registerGfxNote } from "../gfxNote";
 import { applyArenaQuality } from "./arena/build";
+import { mirrorDirty } from "./arena/mirror";
 
 /**
  * Display-space colour grade (art bible section 5): saturation about 1.12,
@@ -265,6 +266,7 @@ export function maxAnisotropy(renderer: THREE.WebGLRenderer): number {
  */
 export function markShadowsDirty(b: Battle3D): void {
   b.renderer.shadowMap.needsUpdate = true;
+  mirrorDirty(b); // what changes a tower's shadow changes its reflection
 }
 
 export interface PostStack {
@@ -729,7 +731,8 @@ const sinkingLastFrame = new WeakSet<Battle3D>();
 export function sampleQuality(b: Battle3D): void {
   syncTroopCasters(b);
   const sinking = b.dying.some((d) => !d.view.isTroop);
-  if (sinking || sinkingLastFrame.has(b) || dynamicShadows(b)) markShadowsDirty(b);
+  if (sinking || sinkingLastFrame.has(b)) markShadowsDirty(b);
+  else if (dynamicShadows(b)) b.renderer.shadowMap.needsUpdate = true; // the troops' alone
   if (sinking) sinkingLastFrame.add(b);
   else sinkingLastFrame.delete(b);
 

@@ -1,0 +1,709 @@
+/**
+ * Reflections (round 13): a street after rain in the two night arenas, and
+ * rivers, ice and polished marble that show what stands beside them.
+ *
+ * The battle camera is orthographic and never turns in a battle: it only
+ * slides (the shake) and zooms (the final blow). So the ray that bounces off
+ * the floor has the same direction everywhere, and what a spot of floor
+ * mirrors depends on that spot alone, not on where the camera is. The mirror
+ * is therefore a map of the FLOOR, not of the screen:
+ *
+ *  - `still` holds everything that stands still (towers, bridges, lamps, the
+ *    far band). It is drawn when something in it changes (a tower cracks or
+ *    falls, night comes on), like the shadow map, and costs nothing between;
+ *  - `glow` is the same picture dragged out toward the viewer, as wet stone
+ *    does, with a long streak under every lamp, window and door. Below L1
+ *    only the streaks are drawn, from the list of lights: no scene pass;
+ *  - `live` holds what moves (troops close to a puddle, without their ink, and
+ *    the glow of shots), drawn every frame at L0 and every other one at L1.
+ *
+ * A point P of the world lands on the floor spot P.z + SLOPE * P.y (toward
+ * the viewer): that shear is the whole projection. Depth is the height over
+ * the floor, so what lies under it is clipped by the near plane.
+ *
+ * Reflections are never a light: they stay under the bloom line, they are
+ * weaker along the lanes, and strong reds and blues are toned down in them,
+ * so a tower's picture is not taken for a team mark or a spell.
+ */
+import * as THREE from "three";
+import { ARENA_HEIGHT, ARENA_WIDTH, BRIDGE_XS, towerSpots } from "../../../game/arena";
+import type { ArenaLook } from "../../arenaLooks";
+import type { Battle3D } from "../../scene3d";
+import type { QualityLevel } from "../../quality";
+import { setOutlinesVisible } from "../../outlineMaterial";
+import { outlinesEnabled } from "../../quality";
+import { SEE_SHARED } from "../../seeThroughShader";
+import { LOOK, toWorld, viewSide, type EntityView } from "../common";
+import { PUDDLES, puddleAt, wetness, type Wetness } from "./puddles";
+
+/** Floor (tiles) the maps cover, centred on the court: the court, its kerbs and the strip before the far band. */
+export const MIRROR_W = 26;
+export const MIRROR_H = 38;
+/**
+ * How far toward the viewer a point's image lies, per unit of its height. A
+ * true mirror under our camera has 0.87 (z / y of CAM_HOME) and shows mostly
+ * soles and the undersides of roofs; a little lower we see walls, windows and
+ * faces, and wet ground draws reflections long anyway. Feet still meet feet.
+ */
+export const SLOPE = 1.2;
+/** Nothing taller than this is mirrored. */
+const TALL = 16;
+/** Layers of the two mirror cameras (the battle camera sees layer 0, where everything stays). */
+const STILL_LAYER = 5;
+const LIVE_LAYER = 6;
+
+/** Triangles and draws the moving things may add to a frame (tools/perf-budget.mjs counts them). */
+export const LIVE_TRIANGLES = 45_000;
+export const LIVE_DRAWS = 16;
+
+/** One light of the street: a lamp, a lit window, a sign or an open door (world units, the host's view). */
+export interface MirrorLight {
+  x: number;
+  y: number;
+  z: number;
+  color: number;
+  size?: number;
+  kind?: "lamp" | "window" | "sign" | "door";
+  /** Stands by the backdrop or the stands: turns with them for the guest. */
+  backdrop?: boolean;
+  end?: "player" | "enemy";
+}
+
+// ---- The puddle map ------------------------------------------------------------
+
+/** Whether the look's river shows reflections (molten glass does not). */
+const wetBand = (look: ArenaLook): boolean => look.band.kind !== "lava";
+
+/** Texels of puddle map to a tile: the shore is a smooth line between them. */
+const PUDDLE_PX = 8;
+function puddleTexture(look: ArenaLook): THREE.DataTexture {
+  const w = MIRROR_W * PUDDLE_PX;
+  const h = MIRROR_H * PUDDLE_PX;
+  const data = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) data[y * w + x] = puddleAt(look, (x + 0.5) / PUDDLE_PX - MIRROR_W / 2, (y + 0.5) / PUDDLE_PX - MIRROR_H / 2) * 255;
+  }
+  const t = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ---- The shaders' side --------------------------------------------------------
+
+const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+none.userData.shared = true;
+none.needsUpdate = true;
+
+/** Rings that open in a puddle at once. */
+const RINGS = 3;
+
+/** Shared by the floor, the apron and the river, as the clouds are (fieldLight.ts). */
+export const MIRROR_UNIFORMS = {
+  tStill: { value: none as THREE.Texture },
+  tGlow: { value: none as THREE.Texture },
+  tLive: { value: none as THREE.Texture },
+  tPuddle: { value: none as THREE.Texture },
+  /** x the still map is on, y the glow map, z the live one, w seconds (ripples). */
+  uWet: { value: new THREE.Vector4() },
+  /** The way we look (1 host, -1 guest). */
+  uTurn: { value: 1 },
+  uWetLow: { value: new THREE.Color() },
+  uWetHigh: { value: new THREE.Color() },
+  /** Rings in the puddles: x, z, age (seconds), strength. */
+  uRing: { value: Array.from({ length: RINGS }, () => new THREE.Vector4()) },
+};
+
+/** Before NOISE_GLSL's users: the maps and one look into them. */
+export const MIRROR_GLSL = /* glsl */ `
+  uniform sampler2D tStill, tGlow, tLive, tPuddle;
+  uniform vec4 uWet;
+  uniform float uTurn;
+  uniform vec3 uWetLow, uWetHigh;
+  uniform vec4 uRing[${RINGS}];
+  const vec2 WET_SIZE = vec2(${MIRROR_W}.0, ${MIRROR_H}.0);
+  vec2 wetUv(vec2 p) { return p * uTurn / WET_SIZE + 0.5; }
+  // What floor spot p mirrors (alpha: how much of it is a thing, not sky), "soft" mip levels blurred.
+  vec4 wetAt(vec2 p, float soft) {
+    vec2 uv = wetUv(p);
+    vec4 a = textureLod(tStill, uv, soft);
+    if (uWet.z > 0.0) { vec4 l = textureLod(tLive, uv, soft); a = a * (1.0 - l.a) + l; }
+    // Team colours are the board's: in a reflection they are quieter.
+    float y = dot(a.rgb, vec3(0.3, 0.59, 0.11));
+    a.rgb = mix(vec3(y), a.rgb, 0.8);
+    vec2 e = smoothstep(0.5, 0.46, abs(uv - 0.5));
+    return a * e.x * e.y;
+  }
+  vec3 wetGlow(vec2 p) { return texture2D(tGlow, wetUv(p)).rgb; }
+`;
+
+/** Half-width (tiles) of the calm strip down each lane. */
+const LANE = 1.0;
+const laneX = toWorld(BRIDGE_XS[1], 0).x.toFixed(1);
+
+/** The street's floor: outgoingLight in, wet stone and puddles out. */
+const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
+  if (uWet.y > 0.0) {
+    const vec3 W = vec3(0.3, 0.59, 0.11);
+    vec2 q = vGround;
+    float t = uWet.w;
+    // How far this spot stands out of its paving (joints under 0, lit lips over it), and its stone's own tilt.
+    float rel = 0.0;
+    #ifdef USE_MAP
+      float mean = dot(textureLod(map, vMapUv, 4.5).rgb, W);
+      rel = clamp(dot(diffuseColor.rgb, W) / max(mean, 0.01) - 1.0, -1.0, 1.0);
+    #endif
+    float row = floor((q.y + ${(ARENA_HEIGHT / 2).toFixed(1)}) / ${sh.toFixed(2)});
+    vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
+    float h1 = gHash(id + 3.0);
+    float h2 = gHash(id + 71.0);
+    float n1 = gNoise(q * 2.3);
+    float n2 = gNoise(q * 7.0 + 5.0);
+    // Water stands in the joints first and leaves the high stones dry.
+    float d = texture2D(tPuddle, q / WET_SIZE + 0.5).r + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.06 - rel * 0.2;
+    float lane = 1.0 - smoothstep(0.45, ${LANE.toFixed(2)}, abs(abs(q.x) - ${laneX}));
+    lane *= smoothstep(9.2, 8.4, abs(q.y));
+    // The water hardly moves: a slow swell, and now and then a ring.
+    vec2 rip = (vec2(gNoise(q * 1.9 + vec2(t * 0.32, 0.0)), gNoise(q * 1.9 + vec2(7.0, t * 0.27))) - 0.5) * 0.12;
+    float crest = 0.0;
+    for (int i = 0; i < ${RINGS}; i++) {
+      vec2 v = q - uRing[i].xy;
+      float r = length(v);
+      float w = (r - uRing[i].z * 0.75) * 9.0;
+      float a = uRing[i].w * exp(-w * w * 0.35);
+      rip += v / max(r, 0.05) * a * cos(w * 1.6) * 0.16;
+      crest += a * smoothstep(0.0, 1.0, cos(w * 1.6));
+    }
+    // The thin film between the puddles: deeper colour, and every stone catches the lights its own way.
+    float calm = 1.0 - 0.6 * lane;
+    float face = smoothstep(-0.4, 0.0, rel);
+    float lip = smoothstep(0.05, 0.25, rel);
+    vec3 glow = wetGlow(q + vec2((h1 - 0.5) * 0.4 + (n2 - 0.5) * 0.3, (h2 - 0.5) * 1.1 + (n1 - 0.5) * 0.5));
+    vec3 wet = outgoingLight * (1.0 - 0.2 * calm) + glow * (0.45 + 0.55 * h1 * n2 + 1.3 * lip) * face * calm;
+    if (d > 0.4) {
+      float pud = smoothstep(0.475, 0.525, d);
+      float deep = smoothstep(0.5, 0.75, d);
+      // Flat and dark, so it reads as glass and not as a stone: the evening sky, a slow cloud in it.
+      vec2 c = (q + rip * 1.5) * vec2(0.34, 0.8) + vec2(t * 0.04, 3.0);
+      float cloud = smoothstep(0.4, 0.8, gNoise(c) * 0.7 + gNoise(c * 2.7) * 0.3);
+      vec3 mir = mix(uWetLow, uWetHigh, cloud * 0.6 + 0.4 * (0.5 - q.y * uTurn / 32.0));
+      mir += wetGlow(q + rip) * 0.9;
+      if (uWet.x > 0.0) {
+        vec4 m = wetAt(q + rip, mix(1.4, 0.0, deep));
+        mir = mir * (1.0 - m.a * 0.9) + m.rgb;
+      }
+      // Shallow water shows the stones under it.
+      vec3 water = mix(outgoingLight * vec3(0.32, 0.34, 0.5) + mir * 0.5, mir, 0.25 + 0.7 * deep);
+      water += (uWetHigh * 0.5 + glow) * crest * 0.7;
+      wet *= 1.0 - 0.4 * smoothstep(0.4, 0.47, d); // the stone at the water's edge is darkest
+      wet = mix(wet, water, pud * (1.0 - 0.4 * lane));
+      // Drawn light on the water: the rim of its far side, and a few long glints.
+      float up = texture2D(tPuddle, (q + vec2(0.0, 0.5 * uTurn)) / WET_SIZE + 0.5).r - d;
+      wet += (uWetHigh + 0.16 + glow) * smoothstep(0.03, 0.0, abs(d - 0.53)) * smoothstep(0.0, 0.2, up) * calm;
+      float glint = smoothstep(0.76, 0.8, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 5.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
+      wet += (uWetHigh * 0.8 + 0.12) * glint * calm;
+    }
+    outgoingLight = min(wet, vec3(0.88));
+  }
+`;
+
+/** Polished stone and ice: only things show, softly, and never the sky. */
+const polishGlsl = (k: number): string => /* glsl */ `
+  if (uWet.x > 0.0) {
+    vec4 m = wetAt(vGround, 1.3);
+    float face = smoothstep(0.05, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+    outgoingLight = mix(outgoingLight, m.rgb / max(m.a, 0.01), m.a * ${k.toFixed(3)} * face);
+  }
+`;
+
+/** What groundLight (fieldLight.ts) adds to a floor of this look; null for a dry one. */
+export function mirrorPatch(look: ArenaLook): { key: string; pars: string; end: string; uniforms: Record<string, THREE.IUniform> } | null {
+  const w = wetness(look);
+  if (!w.street && w.polish <= 0) return null;
+  return { key: w.street ? "wet" : `gloss${w.polish}`, pars: MIRROR_GLSL, end: w.street ? streetGlsl(w.lay) : polishGlsl(w.polish), uniforms: MIRROR_UNIFORMS };
+}
+
+// ---- Drawing the maps -----------------------------------------------------------
+
+/** World to clip space of the floor map seen from `turn` (1 host, -1 guest). */
+export function mirrorMatrix(turn: number, out = new THREE.Matrix4()): THREE.Matrix4 {
+  const x = (2 * turn) / MIRROR_W;
+  const z = 2 / MIRROR_H;
+  return out.set(x, 0, 0, 0, 0, SLOPE * z, turn * z, 0, 0, 2 / TALL, 0, -1, 0, 0, 0, 1);
+}
+
+/** A camera under the floor, looking up along the mirrored ray, whose picture is the floor map. */
+class FloorCamera extends THREE.OrthographicCamera {
+  constructor(layer: number) {
+    super();
+    this.layers.set(layer);
+    this.matrixAutoUpdate = this.matrixWorldAutoUpdate = false;
+  }
+
+  look(turn: number): void {
+    this.position.set(0, -1, SLOPE * turn);
+    this.up.set(0, 1, 0);
+    this.lookAt(0, 0, 0);
+    this.updateMatrix();
+    this.matrixWorld.copy(this.matrix);
+    this.matrixWorldInverse.copy(this.matrixWorld).invert();
+    this.projectionMatrix.multiplyMatrices(mirrorMatrix(turn), this.matrixWorld);
+    this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
+  }
+}
+
+const target = (w: number, depth: boolean, mips: boolean): THREE.WebGLRenderTarget =>
+  new THREE.WebGLRenderTarget(w, Math.round((w * MIRROR_H) / MIRROR_W), {
+    colorSpace: THREE.SRGBColorSpace,
+    depthBuffer: depth,
+    generateMipmaps: mips,
+    minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+
+const STREAK_VERT = /* glsl */ `
+  uniform float uHalo;
+  varying vec2 vAt;
+  varying vec3 vC;
+  varying float vBulb;
+  void main() {
+    vAt = position.xy;
+    vC = instanceColor;
+    vBulb = instanceMatrix[2].z;
+    vec4 i = instanceMatrix[3];
+    vec2 s = uHalo > 0.5 ? vec2(instanceMatrix[0].x * 1.5) : vec2(instanceMatrix[0].x, instanceMatrix[1].y);
+    // Drawn for either end: the list is already in the viewer's frame.
+    gl_Position = vec4((i.xy + position.xy * s + vec2(0.0, uHalo > 0.5 ? 0.0 : s.y * 0.3)) * 2.0 / vec2(${MIRROR_W}.0, ${MIRROR_H}.0), 0.0, 1.0);
+  }
+`;
+/** A halo (round the lamp in the still map) or a streak: bright at the lamp's image, long toward the viewer, ragged from the stones. */
+const STREAK_FRAG = /* glsl */ `
+  uniform float uHalo;
+  varying vec2 vAt;
+  varying vec3 vC;
+  varying float vBulb;
+  void main() {
+    float a;
+    float r = length(vAt);
+    if (uHalo > 0.5) a = pow(max(0.0, 1.0 - r), 2.0) * 0.5 + vBulb * 1.6 * smoothstep(0.24, 0.18, r);
+    else {
+      float v = vAt.y + 0.3;
+      float w = 1.0 + 0.3 * sin(vAt.y * 17.0 + vC.g * 9.0) * step(0.1, abs(v));
+      a = exp(-vAt.x * vAt.x * 7.0 * w) * exp(-abs(v) * (v > 0.0 ? 5.0 : 2.6)) * (1.0 - smoothstep(0.7, 1.0, abs(vAt.y))) * smoothstep(1.0, 0.7, abs(vAt.x));
+    }
+    gl_FragColor = vec4(vC * a, 0.0);
+  }
+`;
+/** The still map dragged out along the view: nine taps, bright spots counting for more. */
+const SMEAR_FRAG = /* glsl */ `
+  uniform sampler2D tStill;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = vec3(0.0);
+    float n = 0.0;
+    for (int i = -3; i <= 5; i++) {
+      float k = float(i);
+      float w = exp(-k * k * (i < 0 ? 0.3 : 0.1));
+      vec4 s = textureLod(tStill, vUv + vec2(sin(k * 2.4) * 0.006, k * 0.013), 3.0);
+      c += s.rgb * w * (0.45 + 1.4 * dot(s.rgb, vec3(0.3333)));
+      n += w;
+    }
+    gl_FragColor = vec4(c / n * 0.9, 1.0);
+  }
+`;
+
+/**
+ * Garlands of lights strung high over the street, above the frame: a child
+ * sees them only in the water and as soft streaks on the stones. Rows [z,
+ * sag] over the whole width, a bulb every GARLAND_STEP; none over the lanes,
+ * where the fight is.
+ */
+const GARLANDS: ReadonlyArray<readonly [number, number]> = [[-13.8, 0.9], [-8.4, 1.2], [-3.4, 0.8], [3, 0.8], [6.8, 1.2], [12.2, 0.9]];
+const GARLAND_STEP = 1.3;
+const GARLAND: MirrorLight[] = GARLANDS.flatMap(([z, sag], r) =>
+  Array.from({ length: 13 }, (_, i) => (i - 6) * GARLAND_STEP + (r % 2) * 0.5)
+    .filter((x) => Math.abs(Math.abs(x) - 5.5) > 1)
+    .map((x) => ({ x, y: 0, z: z + sag * (1 - ((x / 3.2) % 1) ** 2), color: 0, size: 1 })),
+);
+
+/** Lamp places kept for shots in flight, after the street's own. */
+const SHOT_LIGHTS = 8;
+const M4 = new THREE.Matrix4();
+const COL = new THREE.Color();
+const HUE = new THREE.Color();
+const WHITE = new THREE.Color(0xffffff);
+
+interface TroopParts {
+  meshes: THREE.Mesh[];
+  triangles: number;
+  on: boolean;
+}
+
+class Mirror {
+  private still: THREE.WebGLRenderTarget | null = null;
+  private glow: THREE.WebGLRenderTarget | null = null;
+  private live: THREE.WebGLRenderTarget | null = null;
+  private puddle: THREE.DataTexture | null = null;
+  private readonly stillCam = new FloorCamera(STILL_LAYER);
+  private readonly liveCam = new FloorCamera(LIVE_LAYER);
+  private readonly paint = new THREE.Scene();
+  private readonly paintCam = new THREE.OrthographicCamera();
+  private readonly smear: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private streaks: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly wet: Wetness;
+  private readonly troops = new WeakMap<THREE.Object3D, TroopParts>();
+  private mode: QualityLevel["mirror"] | null = null;
+  private turn = 0;
+  private towersUp = -1;
+  private day = -1;
+  private tagged = false;
+  /** Seconds of redraws left after a change, and until the next one (a falling tower is followed, five times a second). */
+  private stir = 0;
+  private wait = 0;
+  private frame = 0;
+  private time = 0;
+  private nextRing = 2;
+
+  constructor(private readonly b: Battle3D, private readonly lights: readonly MirrorLight[]) {
+    this.wet = wetness(LOOK);
+    const quad = new THREE.PlaneGeometry(2, 2);
+    this.smear = new THREE.Mesh(
+      quad,
+      new THREE.ShaderMaterial({
+        uniforms: { tStill: { value: none } },
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: SMEAR_FRAG,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    this.streaks = new THREE.InstancedMesh(
+      quad,
+      new THREE.ShaderMaterial({
+        uniforms: { uHalo: { value: 0 } },
+        vertexShader: STREAK_VERT,
+        fragmentShader: STREAK_FRAG,
+        blending: THREE.AdditiveBlending,
+        premultipliedAlpha: true, // (light only: a halo hides nothing behind it)
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+      lights.length + 6 * 3 + GARLAND.length + SHOT_LIGHTS,
+    );
+    this.streaks.setColorAt(0, COL.set(0));
+    this.smear.frustumCulled = this.streaks.frustumCulled = false;
+    this.paint.add(this.smear, this.streaks);
+    if (this.wet.street) this.puddle = puddleTexture(LOOK);
+    const u = MIRROR_UNIFORMS;
+    u.tPuddle.value = this.puddle ?? none;
+    u.uWetLow.value.set(this.wet.sky[0]);
+    u.uWetHigh.value.set(this.wet.sky[1]);
+    for (const r of u.uRing.value) r.set(0, 0, 0, 0);
+  }
+
+  /** Something that stands in the mirror changed: draw it again, and follow it for a moment. */
+  dirty(): void {
+    this.stir = Math.max(this.stir, 1.4);
+  }
+
+  /** The level's maps; the ones it does not draw are freed and read as nothing. */
+  private setMode(mode: QualityLevel["mirror"]): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    const { street } = this.wet;
+    const mirrors = mode === "full" || mode === "half";
+    for (const t of [this.still, this.glow, this.live]) t?.dispose();
+    const wanted = street || this.wet.polish > 0 || wetBand(LOOK);
+    this.still = mirrors && wanted ? target(mode === "full" ? 640 : 416, true, true) : null;
+    this.live = mirrors && (street || this.wet.polish > 0) ? target(mode === "full" ? 416 : 288, true, true) : null;
+    this.glow = mode !== "paint" && street ? target(128, false, false) : null;
+    const u = MIRROR_UNIFORMS;
+    u.tStill.value = u.tGlow.value = u.tLive.value = none;
+    u.uWet.value.set(0, 0, 0, this.time);
+    this.tagged = false;
+    this.day = -1; // draw afresh
+  }
+
+  /** Everything still that is worth seeing twice: lit or glowing, solid, not flat on the ground. */
+  private tag(): void {
+    const mark = (root: THREE.Object3D): void =>
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || Array.isArray(m.material)) return;
+        const mat = m.material as THREE.MeshToonMaterial & THREE.MeshBasicMaterial;
+        if ((mat.isMeshToonMaterial || mat.isMeshBasicMaterial) && !mat.transparent && !mat.userData.ground) m.layers.enable(STILL_LAYER);
+      });
+    if (!this.tagged) {
+      this.tagged = true;
+      mark(this.b.arenaGroup);
+    }
+    this.b.scene.traverse((o) => {
+      // (The light state must be the battle's own, or every program would be built again.)
+      if ((o as THREE.Light).isLight) o.layers.mask |= (1 << STILL_LAYER) | (1 << LIVE_LAYER);
+    });
+    for (const v of this.views) if (!v.isTroop) mark(v.root);
+    for (const d of this.b.dying) if (!d.view.isTroop) mark(d.view.root);
+    for (const o of this.b.rubble) mark(o);
+  }
+
+  private views: EntityView[] = [];
+
+  /** One light's image at its spot: `w` wide and `l` long (tiles); `bulb`: the lamp itself is drawn too. */
+  private place(i: number, x: number, y: number, z: number, w: number, l: number, color: number, gain: number, bulb = 0): void {
+    M4.makeScale(w, l, bulb).setPosition(x * this.turn, z * this.turn + SLOPE * y, 0);
+    this.streaks.setMatrixAt(i, M4);
+    this.streaks.setColorAt(i, COL.set(color).multiply(HUE.set(color).lerp(WHITE, 0.4)).multiplyScalar(gain));
+  }
+
+  /** The street's lights and the standing towers' lit windows and doors, in the viewer's frame. */
+  private layLights(): number {
+    const lit = this.b.glowMats[0]?.mat.color;
+    const dim = LOOK.nightPools || !lit ? 1 : Math.min(1, 0.55 + 0.45 * this.b.dayPhase);
+    let n = 0;
+    const cap = this.streaks.instanceMatrix.count - SHOT_LIGHTS;
+    for (const l of this.lights) {
+      if (n >= cap || l.end === viewSide) continue;
+      const f = l.backdrop ? this.turn : 1;
+      const s = l.size ?? 1;
+      const wide = l.kind === "sign" ? 0.75 : l.kind === "window" ? 0.42 : l.kind === "door" ? 0.6 : 0.5;
+      this.place(n++, l.x * f, l.y, l.z * f, wide * s, 3.4 * s, l.color, 0.85 * dim);
+    }
+    this.towersUp = 0;
+    this.towers().forEach(({ x, z, half, y, dx }, i) => {
+      if (!this.b.syncState || !this.standing(x, z)) return;
+      this.towersUp |= 1 << i;
+      if (n + 3 > cap) return;
+      const front = z + this.turn * half;
+      for (const s of [-1, 1]) this.place(n++, x + s * dx, y, front, 0.34, 2.6, 0xffc46b, 0.6 * dim);
+      this.place(n++, x, 0.35, front, 0.6, 3, 0xffb85a, 0.6 * dim);
+    });
+    const colors = LOOK.lanterns ?? [LOOK.torch];
+    GARLAND.forEach((g, i) => this.place(n++, g.x, g.y, g.z, 0.42, 2.8, colors[i % colors.length], 0.55 * dim, 1));
+    return n;
+  }
+
+  private towers(): Array<{ x: number; z: number; half: number; y: number; dx: number }> {
+    return (["enemy", "player"] as const).flatMap((side) =>
+      towerSpots(side).map((t) => ({ ...toWorld(t.x, t.y), ...(t.kind === "king" ? { half: 1.5, y: 1.62, dx: 0.66 } : { half: 1.1, y: 1.32, dx: 0.5 }) })),
+    );
+  }
+
+  private standing(x: number, z: number): boolean {
+    return this.b.syncState.entities.some((e) => (e.kind === "princess-tower" || e.kind === "king-tower") && Math.abs(e.x - ARENA_WIDTH / 2 - x) < 0.5 && Math.abs(e.y - ARENA_HEIGHT / 2 - z) < 0.5);
+  }
+
+  /** Draw `scene` into a map, leaving the renderer as it was. */
+  private into(t: THREE.WebGLRenderTarget, scene: THREE.Scene, cam: THREE.Camera, clear = true): void {
+    const r = this.b.renderer;
+    r.autoClear = clear;
+    r.setRenderTarget(t);
+    r.render(scene, cam);
+  }
+
+  private drawStill(): void {
+    if (this.still) {
+      this.tag();
+      this.stillCam.look(this.turn);
+      // No troop's window is open in a tower's reflection.
+      const half = SEE_SHARED.uSeeHalf.value;
+      const { x, y } = half;
+      half.set(1e7, 1e7);
+      this.into(this.still, this.b.scene, this.stillCam);
+      half.set(x, y);
+    }
+    if (!this.wet.street) return;
+    const n = this.layLights();
+    this.streaks.count = n;
+    this.streaks.instanceMatrix.needsUpdate = true;
+    this.streaks.instanceColor!.needsUpdate = true;
+    const halo = this.streaks.material.uniforms.uHalo;
+    if (this.still) {
+      this.smear.visible = false;
+      halo.value = 1;
+      this.into(this.still, this.paint, this.paintCam, false);
+    }
+    if (this.glow) {
+      this.smear.visible = this.still !== null;
+      this.smear.material.uniforms.tStill.value = this.still?.texture ?? none;
+      halo.value = 0;
+      this.into(this.glow, this.paint, this.paintCam);
+    }
+  }
+
+  /** The body meshes of a troop (its ink shares them; it is left out as they are drawn). */
+  private parts(root: THREE.Object3D): TroopParts {
+    let p = this.troops.get(root);
+    if (p) return p;
+    p = { meshes: [], triangles: 0, on: false };
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshToonMaterial).isMeshToonMaterial) return;
+      p!.meshes.push(m);
+      const g = m.geometry;
+      const all = g.index ? g.index.count : g.getAttribute("position").count;
+      p!.triangles += Math.min(all, g.drawRange.count) / 3;
+    });
+    this.troops.set(root, p);
+    return p;
+  }
+
+  /** How much a troop's reflection would be seen: the wettest spot under it. */
+  private wetUnder(v: EntityView): number {
+    if (!this.wet.street) return 1;
+    const { x, y, z } = v.root.position;
+    let best = 0;
+    for (const h of [0, 0.7, 1.5]) best = Math.max(best, puddleAt(LOOK, x, z + this.turn * SLOPE * (y + h)));
+    return best;
+  }
+
+  private drawLive(): void {
+    if (!this.live) return;
+    // The troops nearest to water, as many as the frame can afford. One already showing goes first, so none flickers.
+    const list: Array<{ p: TroopParts; score: number }> = [];
+    for (const v of this.views) {
+      if (!v.isTroop) continue;
+      const p = this.parts(v.root);
+      const score = this.wetUnder(v) + (p.on ? 0.2 : 0);
+      list.push({ p, score });
+    }
+    list.sort((a, c) => c.score - a.score);
+    let [tri, calls] = [0, 0];
+    for (const { p, score } of list) {
+      const on = score > 0.3 && tri + p.triangles <= LIVE_TRIANGLES && calls + p.meshes.length <= LIVE_DRAWS;
+      if (on) {
+        tri += p.triangles;
+        calls += p.meshes.length;
+      }
+      if (on !== p.on) for (const m of p.meshes) (on ? m.layers.enable(LIVE_LAYER) : m.layers.disable(LIVE_LAYER));
+      p.on = on;
+    }
+    for (const o of this.b.projViews.values()) {
+      if (o.layers.isEnabled(LIVE_LAYER)) continue;
+      o.traverse((c) => c.layers.enable(LIVE_LAYER));
+    }
+    this.liveCam.look(this.turn);
+    this.into(this.live, this.b.scene, this.liveCam);
+  }
+
+  /** Slow rings where drops fall from the awnings: one every few seconds, none with reduced motion. */
+  private rings(dt: number): void {
+    const rings = MIRROR_UNIFORMS.uRing.value;
+    for (const r of rings) {
+      r.z += dt;
+      r.w = Math.max(0, 1 - r.z / 1.7) * Math.min(1, r.z * 8);
+      if (r.z > 1.7) r.w = 0;
+    }
+    if (this.b.still) {
+      for (const r of rings) r.w = 0;
+      return;
+    }
+    this.nextRing -= dt;
+    if (this.nextRing > 0) return;
+    this.nextRing = 1.6 + ((this.time * 7.31) % 1) * 2.2;
+    const i = Math.floor(this.time * 13.7) % PUDDLES.length;
+    const p = PUDDLES[i];
+    const s = (LOOK.islamic ? 1 : -1) * (i % 2 ? 1 : -1);
+    rings[i % RINGS].set(p[0] * s + ((this.time * 3.1) % 1 - 0.5) * p[2], p[1] * (i % 2 ? 1 : -1), 0, 0);
+  }
+
+  /** Before each battle frame is drawn. */
+  draw(views: Iterable<EntityView>, dt: number): void {
+    const { b } = this;
+    this.setMode(b.quality.level.mirror);
+    const u = MIRROR_UNIFORMS;
+    this.time += dt * (b.still ? 0 : 1);
+    u.uWet.value.w = this.time % 512;
+    if (this.wet.street) this.rings(dt);
+    if (!this.still && !this.glow) return;
+    this.frame++;
+    const turn = viewSide === "player" ? 1 : -1;
+    this.stir = Math.max(0, this.stir - dt);
+    this.wait -= dt;
+    const fresh = this.day < 0 || turn !== this.turn;
+    // The first frame has no shadows yet: the next one draws the mirror.
+    const ready = b.shadowRenders > 0 || !b.renderer.shadowMap.enabled;
+    const still = ready && (fresh || Math.abs(b.dayPhase - this.day) > 0.04 || (this.stir > 0 && this.wait <= 0));
+    const every = this.mode === "full" ? 1 : 2;
+    const live = this.live !== null && !b.showcase && this.frame % every === 0;
+    u.uWet.value.z = this.live && !b.showcase ? 1 : 0;
+    if (!still && !live) return;
+    this.views = [...views];
+    const r = b.renderer;
+    const was = r.getRenderTarget();
+    const { autoClear } = r;
+    const { background } = b.scene;
+    const sm = r.shadowMap;
+    const { needsUpdate } = sm;
+    const alpha = r.getClearAlpha();
+    r.getClearColor(COL);
+    const clear = COL.getHex();
+    try {
+      sm.needsUpdate = false; // the battle frame draws it, through its own camera
+      b.scene.background = null;
+      r.setClearColor(0, 0);
+      setOutlinesVisible(false);
+      if (still) {
+        this.turn = turn;
+        this.day = b.dayPhase;
+        this.wait = 0.2;
+        this.drawStill();
+        u.tStill.value = this.still?.texture ?? none;
+        u.tGlow.value = this.glow?.texture ?? none;
+        u.uTurn.value = turn;
+        u.uWet.value.x = this.still ? 1 : 0;
+        u.uWet.value.y = this.glow ? 1 : 0;
+      }
+      if (live && this.turn) {
+        this.drawLive();
+        u.tLive.value = this.live!.texture;
+      }
+    } finally {
+      setOutlinesVisible(outlinesEnabled());
+      b.scene.background = background;
+      r.setClearColor(clear, alpha);
+      sm.needsUpdate = needsUpdate;
+      r.autoClear = autoClear;
+      r.setRenderTarget(was);
+    }
+  }
+
+  dispose(): void {
+    for (const t of [this.still, this.glow, this.live, this.puddle]) t?.dispose();
+    this.streaks.dispose();
+    this.streaks.geometry.dispose();
+    this.streaks.material.dispose();
+    this.smear.material.dispose();
+    const u = MIRROR_UNIFORMS;
+    u.tStill.value = u.tGlow.value = u.tLive.value = u.tPuddle.value = none;
+    u.uWet.value.set(0, 0, 0, 0);
+  }
+}
+
+const MIRRORS = new WeakMap<Battle3D, Mirror>();
+
+/**
+ * The arena's mirror, made with the set: `spots` are the lights build.ts
+ * placed; a street's own (arenaGroup.userData.lights) join them.
+ */
+export function buildMirror(b: Battle3D, spots: readonly MirrorLight[]): void {
+  MIRRORS.get(b)?.dispose();
+  const street = (b.arenaGroup.userData.lights ?? []) as readonly MirrorLight[];
+  const extra = street.filter((l) => !spots.some((s) => Math.abs(s.x - l.x) + Math.abs(s.y - l.y) + Math.abs(s.z - l.z) < 0.5));
+  MIRRORS.set(b, new Mirror(b, [...spots, ...extra.map((l) => ({ ...l, backdrop: true }))]));
+}
+
+/** Redraw what stands still (a tower cracked, fell or came up; the lights changed). */
+export function mirrorDirty(b: Battle3D): void {
+  MIRRORS.get(b)?.dirty();
+}
+
+/** Before each battle frame (scene3d.ts render). */
+export function drawMirror(b: Battle3D, views: Iterable<EntityView>, dt: number): void {
+  MIRRORS.get(b)?.draw(views, dt);
+}
+
+export function disposeMirror(b: Battle3D): void {
+  MIRRORS.get(b)?.dispose();
+  MIRRORS.delete(b);
+}

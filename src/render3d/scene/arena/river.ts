@@ -23,6 +23,7 @@ import { toWorld } from "../common";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 import { CLOUD_GLSL, CLOUD_UNIFORM, NOISE_GLSL } from "./fieldLight";
 import { hashString, parseColor } from "./groundPaint";
+import { MIRROR_GLSL, MIRROR_UNIFORMS } from "./mirror";
 
 const MODES: Record<BandKind, number> = { water: 0, lava: 1, ice: 2, neon: 3 };
 /** Bridge deck half-width (world units) where the water meets the piers. */
@@ -101,6 +102,7 @@ const RIVER_FRAG = /* glsl */ `
   varying vec3 vWorld;
   ${NOISE}
   ${CLOUD_GLSL}
+  ${MIRROR_GLSL}
   void main() {
     vec2 p = vWorld.xz;
     float t = uTime;
@@ -127,9 +129,13 @@ const RIVER_FRAG = /* glsl */ `
         float bx = p.x - uPiers[i].x;
         float shade = smoothstep(uPiers[i].y + 0.62, uPiers[i].y + 0.4, bx + ripple) * step(0.0, bx);
         float mirror = smoothstep(uPiers[i].y + 0.3, uPiers[i].y + 0.05, abs(bx) + ripple);
-        col *= 1.0 - 0.42 * max(shade, mirror);
+        col *= 1.0 - 0.42 * max(shade, mirror * (1.0 - uWet.x));
       }
       col *= 1.0 - 0.4 * smoothstep(0.34, 0.0, isle + ripple * 0.6) * smoothstep(-0.1, 0.4, near);
+      if (uWet.x > 0.0) {
+        vec4 m = wetAt(p + vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * 0.3, 0.8);
+        col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
+      }
       float streak = smoothstep(0.7, 0.8, gNoise(vec2(p.x * 0.5 - t * 0.5, p.y * 8.0)));
       col = mix(col, uGlint, streak * 0.22 * (1.0 - shallow));
       vec2 gp = vec2(p.x * 2.2 - t * 0.5, p.y * 5.0);
@@ -171,6 +177,10 @@ const RIVER_FRAG = /* glsl */ `
       col = mix(col, uSky, 0.12);
       col *= 1.0 - 0.3 * smoothstep(-uHalf * 0.1, -uHalf * 0.8, near);
       col *= 1.0 + 0.1 * (1.0 - smoothstep(0.03, 0.12, v.y)) - 0.12 * smoothstep(0.1, 0.0, abs(v.y - 0.07));
+      if (uWet.x > 0.0) {
+        vec4 m = wetAt(p + (fr - 0.5) * 0.1, 1.0);
+        col = col * (1.0 - m.a * 0.5) + m.rgb * 0.5;
+      }
       col = mix(col, vec3(1.0), crack * 0.55);
       float bubble = smoothstep(0.16, 0.1, length(fract(p * 3.0) - 0.5 - (gHash(floor(p * 3.0)) - 0.5) * 0.5)) * step(0.8, gHash(floor(p * 3.0) + 5.0));
       col = mix(col, vec3(1.0), bubble * 0.35);
@@ -181,6 +191,10 @@ const RIVER_FRAG = /* glsl */ `
     } else {
       col = uDeep * (0.8 + 0.25 * rFbm(p * 1.5));
       col *= 0.86 + 0.14 * (0.5 + 0.5 * sin(p.y * 36.0));
+      if (uWet.x > 0.0) {
+        vec4 m = wetAt(p, 0.5);
+        col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
+      }
       float lane = abs(fract(p.y * 1.5) - 0.5);
       float pulse = fract(p.x * 0.08 - t * 0.25 + floor(p.y * 1.5) * 0.37);
       float line = 1.0 - smoothstep(0.0, 0.035, abs(lane - 0.45));
@@ -256,6 +270,7 @@ export function buildRiver(parent: THREE.Object3D, look: ArenaLook): RiverHandle
     fog: true,
   });
   material.uniforms.uCloud = CLOUD_UNIFORM; // shared with the ground (fieldLight.ts)
+  if (kind !== "lava") Object.assign(material.uniforms, MIRROR_UNIFORMS); // (mirror.ts)
   // Lava's cracks are HDR: skip tone mapping so the bloom pass catches them.
   material.toneMapped = kind !== "lava" && kind !== "neon";
   // Classic looks: the stream runs on past the kerb, out through the trees.

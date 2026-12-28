@@ -13,6 +13,7 @@
  */
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
+import type { mirrorPatch } from "./mirror";
 
 /** How much of the sun a cloud takes at its middle, on the full levels. */
 export const CLOUD_SHADE = 0.34;
@@ -65,14 +66,17 @@ export function bandGlow(look: ArenaLook): THREE.Color | null {
 
 /**
  * Patch `mat` (a toon material) into sunlit ground; `mottle` 0 for painted
- * ground, else how strong its patches are; `glow` from a glowing band.
+ * ground, else how strong its patches are; `glow` from a glowing band;
+ * `mirror` wets or polishes it (mirror.ts).
  */
-export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0, glow: THREE.Color | null = null): T {
+export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0, glow: THREE.Color | null = null, mirror: ReturnType<typeof mirrorPatch> = null): T {
+  mat.userData.ground = true; // (never drawn into the mirror it may show)
   const before = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.uniforms.uCloud = CLOUD_UNIFORM;
     if (glow) shader.uniforms.uBandGlow = { value: glow };
+    if (mirror) Object.assign(shader.uniforms, mirror.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
       .replace("#include <fog_vertex>", "#include <fog_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
@@ -84,7 +88,7 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
       directLight.color *= gSun;`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${NOISE_GLSL}${CLOUD_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${NOISE_GLSL}${CLOUD_GLSL}${mirror?.pars ?? ""}`)
       .replace("#include <lights_fragment_begin>", lights)
       .replace(
         "#include <opaque_fragment>",
@@ -92,9 +96,10 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
         ${glow ? "outgoingLight += diffuseColor.rgb * uBandGlow * (exp(-vGround.y * vGround.y * 0.14) + 0.06);" : ""}
         ${mottle > 0 ? `float gm = gNoise(vGround * 0.19) * 0.6 + gNoise(vGround * 0.57 + 3.0) * 0.28 + gNoise(vGround * 2.3) * 0.12;
         outgoingLight *= mix(vec3(${(1 - mottle * 0.62).toFixed(3)}, ${(1 - mottle * 0.5).toFixed(3)}, ${(1 - mottle * 0.3).toFixed(3)}), vec3(${(1 + mottle * 0.5).toFixed(3)}, ${(1 + mottle * 0.42).toFixed(3)}, ${(1 + mottle * 0.2).toFixed(3)}), smoothstep(0.3, 0.68, gm));` : ""}
+        ${mirror?.end ?? ""}
         #include <opaque_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => `ground${mottle}${glow ? "g" : ""}`;
+  mat.customProgramCacheKey = () => `ground${mottle}${glow ? "g" : ""}${mirror?.key ?? ""}`;
   return mat;
 }

@@ -32,6 +32,7 @@ import {
   type EntityView,
 } from "./scene/common";
 import { applyEndStrings, arenaOnEvent, buildArena, updateCrowd, updateRiver } from "./scene/arena/build";
+import { disposeMirror, drawMirror } from "./scene/arena/mirror";
 import { applyFestoons } from "./scene/arena/festoons";
 import { applyLookSky, buildLights, gradeSky, initSky, updateBirds } from "./scene/sky";
 import {
@@ -925,6 +926,7 @@ export class Battle3D {
     });
 
     this.updateSee(dt);
+    drawMirror(this, this.views.values(), dt);
     this.composer.render();
     this.hpClockMs += Math.max(0, dt) * 1000;
     this.placeHpNumbers();
@@ -1061,6 +1063,7 @@ export class Battle3D {
     this.reset();
     this.scene.remove(this.zone.mesh);
     this.zone.dispose();
+    disposeMirror(this);
     disposeDeep(this.scene);
     this.scene.clear();
     this.bloom.dispose();
