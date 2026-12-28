@@ -139,6 +139,10 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   dust: [
     { pool: "alpha", cell: SMOKE, count: 2, life: [0.35, 0.5], dir: "up", spread: 1.2, speed: [0.3, 0.6], area: 0.15, height: 0.1, drag: 2, size0: [0.12, 0.18], size1: [0.35, 0.45], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.75, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
   ],
+  // A beaten troop going: one quick cloud of the floor's dust, big from its first frame, so the body leaves behind it.
+  poof: [
+    { pool: "alpha", cell: SMOKE, count: 3, life: [0.36, 0.5], dir: "up", spread: 1.3, speed: [0.5, 1.1], area: 0.34, height: [0.2, 0.5], drag: 3, size0: [0.78, 0.95], size1: [1.15, 1.35], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 1, alpha1: 0, push: 0.9, floor: true },
+  ],
   // Smouldering billows (damaged towers, death puffs): tinted by the caller.
   smoke: [
     { pool: "alpha", cell: SMOKE, count: 4, life: [0.7, 1.0], dir: "up", spread: 0.9, speed: [0.5, 1.1], area: 0.3, height: 0.2, drag: 1.6, gravity: -0.4, size0: [0.32, 0.45], size1: [0.8, 1.15], spin: [-0.8, 0.8], color0: 0x8a8278, color1: 0x5a544d, alpha0: 0.9, alpha1: 0, push: 0.5 },
@@ -194,8 +198,7 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   ],
   // Green hearts floating up (a plus sign is a cross: the owner's rule).
   "heal-plus": [
-    { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
-    { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x3fdc78, hdr0: 0.5, alpha0: 0.5, alpha1: 0 },
+    { pool: "alpha", cell: CELL.HEART, count: 3, min: 1, life: [0.9, 1.2], delay: [0, 0.4], dir: "up", spread: 0.15, speed: [0.9, 1.2], area: 0.8, height: [0, 0.3], drag: 0.5, size0: 0.9, size1: 0.74, color0: 0x74ff9e, color1: 0x4be886, alpha0: 1, alpha1: 0.3, push: 2, scales: false },
   ],
   // Purple rage embers rising, and slivers of the same light.
   "rage-ember": [

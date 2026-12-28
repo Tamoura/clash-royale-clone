@@ -16,6 +16,9 @@ export const WHIRL_LIFE = 1.3;
 /** Its height, and its top radius as a share of the spell's (world units = tiles). */
 export const WHIRL_TALL = 4.6;
 const WHIRL_WIDE = 0.52;
+/** The share of its height that must stay clear (a troop's own height and a bit), and how solid a streak may be there. */
+export const WHIRL_CLEAR = 0.5;
+export const WHIRL_VEIL = 0.3;
 const SCRAPS = 14;
 
 function whirlShape(geo: THREE.InstancedBufferGeometry): void {
@@ -33,9 +36,10 @@ function whirlShape(geo: THREE.InstancedBufferGeometry): void {
 }
 
 /*
- * The side toward the camera is thin and see-through (vT.z), the far side solid:
- * a troop in the eye stands in front of the funnel, never behind it (and the
- * shells lie further back the higher they go, so heads show too).
+ * It holds living troops for more than a second, so down where bodies stand
+ * (WHIRL_CLEAR of its height) both sides are thin streaks; only over their heads
+ * is it solid, with a strong rim. The side toward the camera (vT.z) is thinner
+ * still, and the shells lie further back the higher they go.
  * aK.x: 0 and 1 the inner and outer shell (uv is the turn and the height), 2 and
  * up a scrap (its turn in the fraction), aK.y a number of its own. a1: place, radius.
  */
@@ -82,7 +86,8 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 
-const FRAG = (golden: boolean): string => /* glsl */ `
+/** The funnel's look (tests read it). */
+export const WHIRL_FRAG = (golden: boolean): string => /* glsl */ `
 uniform sampler2D uN;
 uniform float uCalm;
 varying vec4 vK;
@@ -97,13 +102,21 @@ void main() {
     vec2 q = vec2(vK.x + vK.y * 0.5 + vT.x * dir * 1.15 * uCalm, vK.y * 1.7 - vT.x * 0.35 + vK.z * 0.37);
     float s = texture2D(uN, q).g * 0.7 + texture2D(uN, q * vec2(2.0, 2.3)).r * 0.3;
     float gone = smoothstep(0.4, 0.0, vT.y) * 0.5 + smoothstep(0.12, 0.0, vT.x) * 0.3;
-    float cut = mix(0.52, 0.38, smoothstep(0.1, 0.6, vK.y)) + gone + 0.1 * vT.z + 0.3 * smoothstep(0.8, 1.0, vK.y);
+    // high: over the heads; lip: the rim, torn like the rest (a whole one, thin toward us, would be a crescent).
+    float high = smoothstep(${WHIRL_CLEAR.toFixed(2)}, 0.72, vK.y);
+    float lip = smoothstep(0.84, 0.9, vK.y) * vK.z * smoothstep(0.44, 0.6, texture2D(uN, vec2(vK.x * 3.0 + vT.x * 0.9 * uCalm, 0.31)).r);
+    float cut = mix(0.56, 0.4, high) + gone + 0.08 * vT.z - 0.12 * lip + 0.1 * smoothstep(0.84, 0.95, vK.y);
     float a = smoothstep(cut, cut + 0.03, s);
     if (a < 0.02) discard;
     float tone = texture2D(uN, q * vec2(2.0, 1.5) + 0.2).r + (s - cut) * 0.5;
-    vec3 c = mix(vC * ${glsl(golden ? 0xa8907a : 0x8c9ab8)}, vC, smoothstep(0.42, 0.46, tone));
-    c = mix(c, min(vC * 1.22 + 0.03, vec3(0.9)), smoothstep(0.62, 0.66, tone));
-    gl_FragColor = vec4(c, a * mix(0.84, 0.34, vT.z) * smoothstep(0.0, 0.1, vK.y));
+    // Over a pale floor (snow, ice, marble) its shade is a clear blue, or it would melt into it.
+    float pale = smoothstep(0.42, 0.62, dot(vC, vec3(0.2126, 0.7152, 0.0722)));
+    vec3 c = mix(mix(vC * ${glsl(golden ? 0xa8907a : 0x8c9ab8)}, ${glsl(0x5f93cc)}, pale), vC, smoothstep(0.42, 0.46 + 0.14 * pale, tone));
+    c = mix(c, min(vC * 1.22 + 0.03, vec3(0.9)), max(smoothstep(0.62, 0.66, tone), lip * 0.8));
+    // A fine line of ink along each streak, up where it is solid.
+    float ink = (1.0 - smoothstep(cut + 0.035, cut + 0.05, s)) * high;
+    c = mix(c, vC * ${glsl(golden ? 0x6a4a34 : 0x4a5478)}, ink * 0.85);
+    gl_FragColor = vec4(c, a * mix(mix(${WHIRL_VEIL.toFixed(2)}, 0.86, high), mix(${(WHIRL_VEIL * 0.7).toFixed(2)}, 0.5, high), vT.z) * smoothstep(0.0, 0.1, vK.y));
   }
   #include <colorspace_fragment>
 }`;
@@ -115,7 +128,7 @@ export function whirlLayer(uTime: { value: number }, uN: { value: THREE.Texture 
     new THREE.ShaderMaterial({
       uniforms: { uTime, uN, uCalm },
       vertexShader: VERT,
-      fragmentShader: FRAG(golden),
+      fragmentShader: WHIRL_FRAG(golden),
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,

@@ -20,7 +20,7 @@ export interface Blow {
 }
 
 /** A swing's reach, widest part and height by weight class (tiles): a bigger weapon sweeps wider. */
-const SWEEPS = { 1: [1, 0.32, 0.8], 2: [1.55, 0.62, 1], 3: [1.9, 0.88, 1.2], 4: [2.35, 1.25, 1.4] } as const;
+const SWEEPS = { 1: [1, 0.24, 0.8], 2: [1.55, 0.42, 1], 3: [1.9, 0.58, 1.2], 4: [2.35, 0.8, 1.4] } as const;
 const blow = (kind: BlowKind, weight: BlowWeight, swing: SwingShape = "none", height?: number): Blow => {
   const [reach, width, h] = SWEEPS[weight];
   // A thrust reaches further and is half as broad.
@@ -71,13 +71,13 @@ export function blowOf(cardId: CardId | null, golden = ARABIC): Blow {
 }
 
 /**
- * Warm neutrals for blows, per edition: cream steel and gold in Classic;
- * lamp gold, brass and a glazed-tile turquoise for the Golden Age's shards.
+ * Warm tones for blows, per edition: orange and a yellow heart (cream is for
+ * dust alone), gold and cream chips in Classic; saffron, brass and a
+ * glazed-tile turquoise for the Golden Age's.
  */
 export const BLOW_TINT = {
-  stroke: ARABIC ? 0xf7e2b0 : 0xfbf0d2,
-  pop: ARABIC ? 0xf0b648 : 0xffc24a,
-  heart: ARABIC ? 0xfbe9bf : 0xfff0c8,
+  pop: ARABIC ? 0xf59a2c : 0xff962e,
+  heart: ARABIC ? 0xffdd80 : 0xffe27c,
   shards: ARABIC ? ([0xe2b23c, 0x2fa8a0, 0xf0d9a4] as const) : ([0xffd76a, 0xf4e6c8, 0xe8a04a] as const),
 } as const;
 

@@ -24,7 +24,7 @@ import type { Battle3D } from "../../scene3d";
 import { arabic, cameraZForView, disposeDeep, toWorld, CAM_HOME } from "../common";
 import { CELL } from "./atlas";
 import type { VfxPool } from "./pool";
-import { FIRE_SMOKE, areaMark, blast, dustSkirt } from "./spells";
+import { fireSmoke, areaMark, blast, dustSkirt } from "./spells";
 import { clearBall, glsl, type BallSpec } from "./spellStage";
 import { ON_TOWER_MARGIN, ROOF_PUSH, roofHit, towerUnder, towersStruck, type TowerHit } from "./roof";
 
@@ -231,7 +231,7 @@ function shed(v: VfxPool, at: THREE.Vector3, heading: THREE.Vector3): void {
   b.size0 = 0.42;
   b.size1 = 0.74 + v.rand() * 0.2;
   b.heat = 0.85;
-  b.color = FIRE_SMOKE;
+  b.color = fireSmoke(v);
   b.push = 0;
   v.stage.ball(b);
   const n = Math.max(1, Math.round(2 * v.scale()));
@@ -406,8 +406,8 @@ export function cometImpact(v: VfxPool, x: number, y: number, r: number, towers:
   // taller one bursting up through it. Both burn through fast: it covers more
   // than any other blast, and friends may be standing under it.
   dustSkirt(v, w.x, w.z, r * 0.7, r * 1.75, 0.04, 14);
-  blast(v, w.x, up + 0.15, w.z, r * 1.12, { push: on ? ROOF_PUSH + 1 : undefined, life: 0.5 });
-  blast(v, w.x, up + 0.6, w.z, r * 0.66, { delay: 0.03, push: on ? ROOF_PUSH + 1 : 1.6, life: 0.5, tall: 1.9 });
+  blast(v, w.x, up + 0.15, w.z, r * 1.12, { push: on ? ROOF_PUSH + 1 : undefined, life: 0.43 });
+  blast(v, w.x, up + 0.6, w.z, r * 0.66, { delay: 0.03, push: on ? ROOF_PUSH + 1 : 1.6, life: 0.4, tall: 1.9 });
   if (on) for (let i = 0; i < 4; i++) v.emitWorld("flame-lick", w.x, up, w.z, { delay: 0.3 + i * 0.25, radius: 1.8, count: 3, push });
   v.emitWorld("flash", w.x, up + 0.8, w.z, { radius: 1, color: 0xffa860, push });
   v.emitWorld("fire-core", w.x, up + 0.5, w.z, { radius: 1.3, push });

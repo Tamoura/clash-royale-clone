@@ -120,7 +120,7 @@ export interface EntityView extends InterpTrack {
   spawnBurst?: number;
   /** White countdown ring shown while the unit's deploy freeze runs. */
   deployRing?: THREE.Mesh;
-  /** Battle time of its last hit flash (a body flashes under 3 times a second, animate.ts FLASH_GAP). */
+  /** Drawing time of its last hit flash (a body flashes under 3 times a second, animate.ts FLASH_GAP). */
   flashAt?: number;
   /** Damage stage a tower has visibly reached (0 pristine, 1 smoking, 2 burning). */
   dmgStage?: number;

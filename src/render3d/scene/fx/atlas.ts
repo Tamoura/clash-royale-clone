@@ -72,6 +72,8 @@ export const CELL = {
   SPLINTER: 35,
   /** A small round drop or mote with a crisp darker rim (tinted). */
   DROP: 36,
+  /** One tongue of flame in greys, inked, its foot at the bottom (tinted: an enraged troop's). */
+  TONGUE: 37,
   // --- the crown towers' cells (round 12): 52 to 57 ---
   /** A chunky block of masonry with an ink rim, a lit top and a shaded side. */
   BRICK: 52,
@@ -82,7 +84,7 @@ export const CELL = {
   /** The crown a fallen tower gives, in its own golds, inked (tint white). */
   CROWN: 56,
 } as const;
-/** Every cell of the sheet may be used (20, 31, 37 to 51, 54 and 57 on are free). */
+/** Every cell of the sheet may be used (20, 31, 38 to 51, 54 and 57 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
@@ -739,6 +741,7 @@ export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   cell(CELL.STAVE, (cx, cy) => paintStave(ctx, cx, cy, s));
   cell(CELL.SPLINTER, (cx, cy) => paintSplinter(ctx, cx, cy, s));
   cell(CELL.DROP, (cx, cy) => paintDrop(ctx, cx, cy, s));
+  cell(CELL.TONGUE, (cx, cy) => paintTongue(ctx, cx, cy, s));
   // The crown towers' cells (52 to 57).
   cell(CELL.BRICK, (cx, cy) => paintBrick(ctx, cx, cy, s));
   cell(CELL.TILE, (cx, cy) => paintTile(ctx, cx, cy, s));
@@ -746,36 +749,78 @@ export function paintParticleAtlas(ctx: Ctx, golden = false): void {
   cell(CELL.CROWN, (cx, cy) => paintCrown(ctx, cx, cy, s));
 }
 
+/** A flame's tongue: a round foot and one bent tip, ink, body and a light heart. */
+function paintTongue(ctx: Ctx, cx: number, cy: number, s: number): void {
+  for (const [k, fill] of [[1, "#2c2c2c"], [0.8, "#b8b8b8"], [0.46, "#ffffff"]] as const) {
+    const w = s * 0.27 * k;
+    const foot = cy + s * 0.44 - (1 - k) * s * 0.1;
+    const tip = foot - s * 0.86 * k;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(cx + w * 0.35, tip);
+    ctx.bezierCurveTo(cx + w * 0.1, tip + (foot - tip) * 0.36, cx + w * 1.5, tip + (foot - tip) * 0.5, cx + w, foot - w * 0.75);
+    ctx.bezierCurveTo(cx + w * 0.8, foot, cx - w * 0.8, foot, cx - w, foot - w * 0.75);
+    ctx.bezierCurveTo(cx - w * 1.25, tip + (foot - tip) * 0.5, cx - w * 0.2, tip + (foot - tip) * 0.42, cx + w * 0.35, tip);
+    ctx.fill();
+  }
+}
+
 // --- decal cells -----------------------------------------------------------
 
 function paintScorch(ctx: Ctx, cx: number, cy: number, s: number): void {
   // Painted white: the decal shader multiplies it by the mark's colour (a
   // warm dark brown leaning toward the floor's dust, decals.ts scorchColor),
-  // so the alpha alone draws the shape. A soft, lobed burn with a few faint
-  // short streaks: it sits on the floor, it is not a black starburst.
+  // so the alpha alone draws the shape. A drawn burn, like everything else on
+  // the field: a flat uneven patch with a crisp torn edge, a darker heart, an
+  // ink line round most of it, three short cracks and a few flecks thrown off.
   const rnd = makeRng(91);
-  ctx.save();
-  ctx.lineCap = "round";
-  for (let i = 0; i < 12; i++) {
-    const a = rnd() * Math.PI * 2;
-    const len = s * (0.26 + rnd() * 0.12);
-    ctx.strokeStyle = `rgba(255,255,255,${(0.08 + rnd() * 0.1).toFixed(3)})`;
-    ctx.lineWidth = 8 + rnd() * 8;
+  const n = 44;
+  const edge = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return 0.355 + 0.03 * Math.sin(a * 2 + 0.6) + 0.024 * Math.sin(a * 5 + 2) + 0.012 * Math.sin(a * 9 + 1) + (rnd() - 0.5) * 0.022;
+  });
+  const blob = (k: number, from = 0, to = n): void => {
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * s * 0.1, cy + Math.sin(a) * s * 0.1);
-    ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+    for (let i = from; i <= to; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const r = edge[i % n] * s * k;
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+  };
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.fillStyle = "rgba(255,255,255,0.42)";
+  blob(1);
+  ctx.fill();
+  blob(0.62);
+  ctx.fill();
+  // The line breaks off twice, like a brush that ran dry.
+  ctx.strokeStyle = "rgba(255,255,255,0.75)";
+  for (const [from, to, w] of [[2, 17, 5], [20, 36, 6.5]] as const) {
+    ctx.lineWidth = w;
+    blob(1, from, to);
     ctx.stroke();
   }
-  ctx.restore();
-  for (let i = 0; i < 12; i++) {
-    const a = rnd() * Math.PI * 2;
-    const d = s * (0.06 + rnd() * 0.16);
-    const r = s * (0.12 + rnd() * 0.12);
-    const x = cx + Math.cos(a) * d;
-    const y = cy + Math.sin(a) * d;
-    disc(ctx, x, y, r, radial(ctx, x, y, r, [[0, "rgba(255,255,255,0.3)"], [1, "rgba(255,255,255,0)"]]));
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  for (const [a, len] of [[0.5, 0.3], [2.5, 0.26], [4.4, 0.32]] as const) {
+    ctx.beginPath();
+    for (let k = 0; k <= 4; k++) {
+      const d = s * (0.05 + (len * k) / 4);
+      const t = a + (k % 2 ? 0.13 : -0.07);
+      ctx.lineTo(cx + Math.cos(t) * d, cy + Math.sin(t) * d);
+    }
+    ctx.lineWidth = 6;
+    ctx.stroke();
   }
-  disc(ctx, cx, cy, s * 0.3, radial(ctx, cx, cy, s * 0.3, [[0, "rgba(255,255,255,0.62)"], [0.6, "rgba(255,255,255,0.4)"], [1, "rgba(255,255,255,0)"]]));
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = s * (0.41 + rnd() * 0.05);
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2.5 + rnd() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function paintCrack(ctx: Ctx, cx: number, cy: number, s: number): void {

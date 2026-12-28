@@ -49,6 +49,10 @@ export interface SpellContext {
   ewiz?: boolean;
   /** Crown towers near the cast (the ones the spell reaches burst over their roofs). */
   towers?: readonly TowerHit[];
+  /** Where the troops it beat were standing (arena tiles). */
+  beaten?: readonly { x: number; y: number }[];
+  /** Where the caster's own troops in its area are standing. */
+  helped?: readonly { x: number; y: number }[];
 }
 
 /**
@@ -86,6 +90,7 @@ export function spellRadius(cardId: CardId, ctx: SpellContext = {}): number {
 
 const S = clearSpec({} as ParticleSpec);
 const TMP = new THREE.Color();
+const DUST = new THREE.Color();
 
 function color(s: ParticleSpec, c0: number, h0: number, a0: number, c1: number, h1: number, a1: number): void {
   TMP.setHex(c0);
@@ -134,8 +139,12 @@ export interface BlastLook {
   life?: number;
 }
 
-/** A fire's smoke: a soft ash-brown in Classic, a warm umber in the Golden Age. */
-export const FIRE_SMOKE = arabic ? 0x8d6a4e : 0x7a6a64;
+/** Soot: a soft ash-brown in Classic, a warm umber in the Golden Age. */
+export const FIRE_SOOT = arabic ? 0x9a7450 : 0x86746a;
+/** A fire's smoke over this arena: soot in the air's own dust, so it belongs with every other cloud. */
+export function fireSmoke(v: Pick<VfxPool, "dustColor">): number {
+  return TMP.setHex(FIRE_SOOT).lerp(DUST.setHex(v.dustColor()), 0.35).getHex();
+}
 
 /**
  * A rolling toon blast about `size` world units in radius: a low skirt of
@@ -147,6 +156,7 @@ export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: numb
   const heat = o.heat ?? 1;
   const life = o.life ?? 0.54;
   const tall = o.tall ?? 1;
+  const smoke = o.color ?? fireSmoke(v);
   const put = (a: number, d: number, up: number, out: number, rise: number, s0: number, s1: number, h: number, l: number, wait: number): void => {
     const b = clearBall(BALL);
     b.x = wx + Math.cos(a) * d;
@@ -161,7 +171,7 @@ export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: numb
     b.size0 = s0;
     b.size1 = s1;
     b.heat = h * heat;
-    b.color = o.color ?? FIRE_SMOKE;
+    b.color = smoke;
     b.push = o.push ?? s1 * 0.85;
     v.stage.ball(b);
   };
@@ -231,7 +241,8 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
   // was, so the comet still reads as it streaks in and bursts with the hit.
   const sx = w.x + 1.2 * k;
   const sy = FIREBALL_TOP;
-  const sz = w.z - 3.2 * k;
+  // From the far side for whoever is watching: the guest's screen is turned round.
+  const sz = w.z - 3.2 * k * (viewSide === "player" ? 1 : -1);
   const vx = (w.x - sx) / FIREBALL_FALL;
   const vy = (ey - sy) / FIREBALL_FALL;
   const vz = (w.z - sz) / FIREBALL_FALL;
@@ -281,6 +292,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
   }
   // Balls of fire torn off along the fall, close enough to overlap: one tail of flame.
   const tail = Math.max(8, Math.round(11 * v.scale()));
+  const smoke = fireSmoke(v);
   for (let i = 0; i < tail; i++) {
     const f = 0.12 + (i / tail) * 0.86;
     const b = clearBall(BALL);
@@ -293,7 +305,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
     b.size0 = (0.2 + 0.26 * f) * k;
     b.size1 = (0.34 + 0.32 * f) * k;
     b.heat = 0.95;
-    b.color = FIRE_SMOKE;
+    b.color = smoke;
     b.push = on ? ROOF_PUSH : 0.6;
     v.stage.ball(b);
   }
@@ -414,7 +426,8 @@ function bolt(
     };
     inside(N);
     const ny = base + ZAP_TOP * (1 - f);
-    seg(px, py, pz, N.x, ny, N.z, 1 - (i / SEG) * 0.25, ZAP_LIFE);
+    // Thin where it leaves the sky, whole from its third stretch, a little slimmer again at the ground.
+    seg(px, py, pz, N.x, ny, N.z, i < 3 ? 0.35 + i * 0.22 : 1 - ((i - 3) / SEG) * 0.3, ZAP_LIFE);
     // Forks: short branches that die in the air, inside the ring.
     if (i > 1 && i < SEG && forks > 0 && rnd() < 0.5) {
       forks--;
@@ -438,6 +451,7 @@ function bolt(
   // Three passes, so the pale core runs unbroken through every joint: the dark
   // edge, the electric body, the core. Each stroke thins to a hair as it dies
   // (it stays crisp instead of fading to a smear); a soft blue halo lies under it.
+  v.layered((SEGS.length / 8) * 3);
   for (let pass = 0; pass < 4; pass++) {
     for (let i = 0; i < SEGS.length; i += 8) {
       const t = clearSpec(S);
@@ -570,6 +584,8 @@ export function freeze(v: VfxPool, x: number, y: number, r: number, side: Side, 
 
 /** How long a landed arrow stands in the ground, at least and at most (they go one by one). */
 export const ARROW_STANDS: readonly [number, number] = [0.75, 1.25];
+/** No arrow is left standing this near a troop the volley beat (tiles). */
+export const ARROW_CLEAR = 0.8;
 /** An arrow of the volley, tip to feathers (tiles). */
 export const ARROW_SIZE = 1.02;
 /** Where an arrow of the volley starts, from where it lands: aside, up, and toward its caster (tiles). */
@@ -579,7 +595,9 @@ export const ARROW_SLANT: readonly [number, number, number] = [2.4, 8, 1.2];
  * Arrows: a volley of fletched arrows (an inked arrow sprite turned along
  * its flight, a pale streak behind it) plunging in from the caster's side of
  * the arena and pattering over the radius, each with a small ring and a kick
- * of dust; then they stand in the ground a moment, so a child sees what fell.
+ * of dust; then they stand in the ground a moment, so a child sees what fell,
+ * at their own depth (whoever stands before one hides it) and never on or by
+ * someone the volley beat.
  * The volley is short (ARROW_FLIGHT, all of it gone in ARROW_STAGGER steps):
  * it lands with the hit, so it starts close and high and dives steeply, every
  * arrow on the same slant.
@@ -613,6 +631,7 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, 
     const vx = (tx - sx) / T;
     const vz = (tz - sz) / T;
     const vy = (ty - y0) / T;
+    v.layered(3);
     for (const streak of [true, false]) {
       const s = clearSpec(S);
       s.x = sx;
@@ -631,6 +650,10 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, 
       color(s, 0xffffff, 1, streak ? 0.75 : 1, 0xffffff, 1, streak ? 0.75 : 1);
       v.spawn("alpha", s);
     }
+    if (!roof) v.emitWorld("dust-kick", tx, 0, tz, { delay: delay + T });
+    const ax = tx + ARENA_WIDTH / 2;
+    const ay = tz + ARENA_HEIGHT / 2;
+    if (ctx.beaten?.some((e) => Math.hypot(e.x - ax, e.y - ay) < ARROW_CLEAR)) continue;
     // Stuck in the ground (or the roof), feathers up the way it came.
     const len = Math.hypot(vx, vy, vz);
     const seg = ARROW_SIZE * 0.95;
@@ -646,33 +669,59 @@ export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, 
     s.life = ARROW_STANDS[0] + v.rand() * (ARROW_STANDS[1] - ARROW_STANDS[0]);
     s.cell = CELL.ARROW;
     s.size0 = s.size1 = ARROW_SIZE;
-    s.push = push;
+    s.push = roof ? push : 0;
     color(s, 0xffffff, 1, 1, 0xffffff, 1, HOLD);
     v.spawn("alpha", s);
-    if (!roof) v.emitWorld("dust-kick", tx, 0, tz, { delay: delay + T });
   }
 }
 
-/** Heal: ripples of green light run out to a ring of leaves (petals in the Golden Age) and hearts float up. */
-export function heal(v: VfxPool, x: number, y: number, r: number, side?: Side): void {
+/** Hearts a Heal shows at most: one over each troop it helps (none helped: three over the ground). */
+export const HEAL_HEARTS = 6;
+
+/** Heal: ripples of green light run out, leaves (petals in the Golden Age) drift to the edge and a small heart floats up from each troop it helps. */
+export function heal(v: VfxPool, x: number, y: number, r: number, side?: Side, helped: readonly { x: number; y: number }[] = []): void {
   const w = toWorld(x, y);
   areaMark(v, "heal", x, y, r, side, { life: 2.6, teamLife: 2.2 });
   v.stage.light(w.x, 0.3, w.z, r * 1.6, 0x58e07a, 0.5, 2.2, 0, 0.25, 1.4);
-  v.emitWorld("heal-plus", w.x, 0, w.z, { radius: r });
+  if (!helped.length) v.emitWorld("heal-plus", w.x, 0.4, w.z, { radius: r * 0.6 });
+  for (let i = 0; i < Math.min(HEAL_HEARTS, helped.length); i++) {
+    const at = toWorld(helped[i].x, helped[i].y);
+    v.emitWorld("heal-plus", at.x + 0.55, 1.6, at.z, { radius: 0.2, count: 1, delay: i * 0.12 });
+  }
   v.emitWorld("mote", w.x, 0, w.z, { radius: r, color: arabic ? 0xffd97a : 0xc8ff8a });
 }
 
 /** Rage: a living ring of licking light for the zone's life, warm light on the troops in it, and embers rising in slow waves. */
 export function rage(v: VfxPool, x: number, y: number, r: number, seconds: number, side?: Side): void {
   const w = toWorld(x, y);
-  const hue = arabic ? 0xff5c7a : 0xe04dff;
+  const hue = RAGE_HUE;
   areaMark(v, "rage", x, y, r, side, { life: seconds + 0.3, teamLife: seconds + 0.3 });
   v.stage.light(w.x, 0.3, w.z, r * 1.7, hue, 0.8, 0.6);
   v.stage.light(w.x, 0.3, w.z, r * 1.35, hue, 0.18, seconds, 0, 0.4, 0.6);
   v.emitWorld("ring", w.x, 0, w.z, { radius: r, color: hue });
   const PULSE = 0.6;
   const pulses = Math.max(1, Math.floor(seconds / PULSE));
-  for (let i = 0; i < pulses; i++) v.emitWorld("rage-ember", w.x, 0, w.z, { radius: r, delay: i * PULSE, count: 8, color: arabic ? 0xff9a4a : undefined });
+  for (let i = 0; i < pulses; i++) v.emitWorld("rage-ember", w.x, 0, w.z, { radius: r, delay: i * PULSE, count: 8, color: arabic ? 0xffb45a : undefined });
+}
+
+/** Rage's own colour, on its ring and on the troops it drives. */
+const RAGE_HUE = arabic ? 0xb860f0 : 0xe04dff;
+
+/** One small flame coming up beside an enraged troop's feet at world (x, y, z), `size` tiles tall. */
+export function rageLick(v: VfxPool, x: number, y: number, z: number, size: number): void {
+  const s = clearSpec(S);
+  s.x = x;
+  s.y = y + size * 0.42;
+  s.z = z;
+  s.vy = 0.55;
+  s.life = 0.5;
+  s.size0 = size;
+  s.size1 = size * 0.72;
+  s.rot = (v.rand() - 0.5) * 0.3;
+  s.cell = CELL.TONGUE;
+  s.push = 0.2;
+  color(s, RAGE_HUE, 1, 1, RAGE_HUE, 1, HOLD);
+  v.spawn("alpha", s);
 }
 
 /** Tornado: a real funnel over the eye, wind streaming in over the ground from the true edge, and scraps drawn up round it. */
@@ -761,7 +810,7 @@ function castSpellNow(v: VfxPool, cardId: CardId, x: number, y: number, side: Si
     case "arrows":
       return arrows(v, x, y, r, side, ctx);
     case "heal":
-      return heal(v, x, y, r, side);
+      return heal(v, x, y, r, side, ctx.helped);
     case "rage":
       return rage(v, x, y, r, card.kind === "spell" && card.rageSeconds > 0 ? card.rageSeconds : 6, side);
     case "tornado":

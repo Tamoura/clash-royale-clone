@@ -12,11 +12,12 @@
  *   is gone in about a fifth of a second.
  * - strip(): a line of points drawn for this frame only (a shot's tail).
  *
- * The look is a brush stroke, not a glow: a cream body, a hint of the
- * side's colour at the tail, an ink line on both edges and at the blade,
- * and ragged bristle lanes where a sweep dries out. Colours stay under the
- * bloom threshold (art bible 5). A stroke is open and lopsided, blunt at
- * the blade and pointed at the tail: never a crescent.
+ * The look is a brush stroke, not a glow and not a thing: a pale tint of
+ * the side's colour, thin and see-through, with a fine ink line on both edges
+ * that dies away toward the tail, where the stroke dries out in ragged
+ * bristles. It narrows fast at the blade and has no end of its own (a cut-off
+ * end reads as a tusk or a pipe). Colours stay under the bloom threshold (art
+ * bible 5). A stroke is open, thin and lopsided: never a crescent.
  */
 import * as THREE from "three";
 import { INK_COLOR } from "../../look/material";
@@ -70,9 +71,10 @@ vC = aHue;
 gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
 
-// The body has a light heart and a deeper band beside it; ink runs along both
-// edges. Lanes 3: three strokes side by side. Lanes 1: each bristle starts a
-// little later than its neighbour, and the blade's own end is inked too.
+// The body has a light heart and a deeper band of its own hue beside it; ink
+// runs along both edges. Lanes 3: three strokes side by side. Lanes 1: each
+// bristle starts later than its neighbour. A swing is see-through all along,
+// most of all at its tail.
 const FRAG = /* glsl */ `uniform vec3 uInk;
 varying vec4 vR;
 varying vec3 vC;
@@ -86,13 +88,13 @@ if (vR.w > 2.5) {
 a *= 1.0 - cut(0.8, f);
 ink = cut(0.5, f);
 } else if (vR.w > 0.5) {
-float s = fract(sin(floor(l * 6.0) * 12.9898 + 4.1) * 43758.5453) * 0.6;
-a *= smoothstep(s, s + 0.16, vR.x + 0.05);
-ink = max(ink, cut(0.965, vR.x));
+float s = fract(sin(floor(l * 6.0) * 12.9898 + 4.1) * 43758.5453) * 0.62;
+a *= smoothstep(s, s + 0.12, vR.x + 0.03);
 }
+if (vR.w > 0.5) a *= mix(0.5, 0.88, vR.x);
 a *= 1.0 - smoothstep(0.97, 1.0, e);
 if (a < 0.01) discard;
-gl_FragColor = vec4(mix(vC * mix(vec3(1.0), vec3(0.8, 0.64, 0.51), cut(0.42, e)), uInk, ink * 0.9), a);
+gl_FragColor = vec4(mix(mix(vC, vC * vC * 0.9, cut(0.42, e)), uInk, ink * mix(0.35, 0.9, smoothstep(0.1, 0.7, vR.x))), a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
@@ -107,8 +109,8 @@ const ease = (t: number): number => 1 - (1 - clamp01(t)) ** 2;
 /** Seconds a swing is on screen. */
 export const sweepLife = (s: Pick<Sweep, "time" | "lag" | "skip">): number => s.time + s.lag - s.skip;
 
-/** The share of a stroke's width at `u` along it: a point at the tail, fattest at three quarters, blunt at the blade. */
-export const strokeWidth = (u: number): number => (u < 0.78 ? (u / 0.78) ** 0.8 : 1 - 8.7 * (u - 0.78) ** 2);
+/** The share of a stroke's width at `u` along it: a point at the tail, fattest at three quarters, narrowing fast to a sliver at the blade. */
+export const strokeWidth = (u: number): number => (u < 0.76 ? (u / 0.76) ** 0.9 : 1 - 14.2 * (u - 0.76) ** 2);
 
 export class RibbonLayer {
   readonly mesh: THREE.Mesh;

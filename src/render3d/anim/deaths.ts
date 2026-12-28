@@ -1,8 +1,8 @@
 /**
  * Troop death motions (render-only): the knockout topple, the skeleton /
- * robot shatter, and the flyer tumble. Bodies leave by scaling to zero,
- * never by turning materials transparent (no sorting pops, no shader
- * variants). Shatter pieces stay children of the view's root, so the
+ * robot shatter, the flyer tumble, and the toss of whoever a spell beat. A
+ * body leaves with a quick squash inside a puff of dust: it never dwindles to
+ * a doll, and never turns see-through (no sorting pops, no shader variants). Shatter pieces stay children of the view's root, so the
  * scene's normal disposal of the root frees them too.
  */
 import * as THREE from "three";
@@ -12,14 +12,20 @@ import type { FxApi } from "../scene/fx/api";
 import { poseFace, type FaceRig } from "./face";
 import { hash01, hashSigned } from "./hash";
 
-/** Knockout timeline (seconds): fall flat, one bounce, lie still, sink. */
+/** How a body goes: seconds it squashes inside its puff, and the size it is at when the puff has it. */
+export const EXIT_TIME = 0.11;
+export const EXIT_SIZE = 0.62;
+/** Knockout timeline (seconds): fall flat, one bounce, lie still, go. */
 export const KO_FALL = 0.18;
 export const KO_BOUNCE = 0.16;
-export const KO_HOLD = 0.3;
-export const KO_SINK = 0.3;
+export const KO_HOLD = 0.2;
+export const KO_TIME = KO_FALL + KO_BOUNCE + KO_HOLD + EXIT_TIME;
+/** Tossed by a spell: seconds in the air after the hit (each body a little different), how far and how high (tiles). */
+export const TOSS_TIME: readonly [number, number] = [0.13, 0.2];
+export const TOSS_FAR = 0.95;
+export const TOSS_HIGH = 0.55;
 /** Bodies shorter than this (world units) are one of a swarm. */
 const SMALL_BODY = 2;
-export const KO_TIME = KO_FALL + KO_BOUNCE + KO_HOLD + KO_SINK;
 /** Shatter: pieces fly under gravity, then shrink away. */
 export const SHATTER_FLY = 0.6;
 export const SHATTER_SHRINK = 0.2;
@@ -28,9 +34,8 @@ export const SHATTER_TIME = SHATTER_FLY + SHATTER_SHRINK;
 export const SHATTER_BUDGET = 300;
 /** Render gravity for falling pieces and flyers (tiles/s²). */
 export const GRAVITY = 18;
-/** Flyer tumble: seconds lying on the ground before shrinking away. */
-export const TUMBLE_REST = 0.18;
-export const TUMBLE_SHRINK = 0.22;
+/** Flyer tumble: seconds lying on the ground before it goes. */
+export const TUMBLE_REST = 0.16;
 /** Height a downed flyer's body centre rests at. */
 const TUMBLE_LAND = 0.2;
 /** Seconds the team ring / contact shadow take to fade under a corpse. */
@@ -61,8 +66,11 @@ export interface ShatterPart {
 
 /** A dying troop's motion state, kept on its DyingView. */
 export interface DeathAnim {
-  motion: DeathMotion;
+  motion: DeathMotion | "toss";
   duration: number;
+  /** Tossed: seconds on its feet still (the spell's picture is on its way), then in the air. */
+  wait: number;
+  air: number;
   /** Topple direction on the ground, world space, unit length. */
   dirX: number;
   dirZ: number;
@@ -89,11 +97,14 @@ export interface DeathAnim {
   /** One-shot cues already fired. */
   thud: boolean;
   puffed: boolean;
+  /** Where a tossed body started (world). */
+  fromX: number;
+  fromZ: number;
 }
 
 export function deathDuration(motion: DeathMotion, fall: number): number {
   if (motion === "shatter") return SHATTER_TIME;
-  if (motion === "tumble") return tumbleTime(fall - TUMBLE_LAND) + TUMBLE_REST + TUMBLE_SHRINK;
+  if (motion === "tumble") return tumbleTime(fall - TUMBLE_LAND) + TUMBLE_REST + EXIT_TIME;
   return KO_TIME;
 }
 
@@ -102,12 +113,17 @@ export function tumbleTime(fall: number): number {
   return Math.sqrt((2 * Math.max(0.05, fall)) / GRAVITY);
 }
 
-/** The knockout body angle (0 upright .. π/2 flat), bounce lift and sink at `t`. */
+/** The size of a going body `t` seconds after its puff went up: 1, then quickly down to EXIT_SIZE (never a doll). */
+export function exitSize(t: number): number {
+  const u = Math.min(1, Math.max(0, t / EXIT_TIME));
+  return 1 - (1 - EXIT_SIZE) * u * u;
+}
+
+/** The knockout body angle (0 upright .. π/2 flat) and bounce lift at `t`. */
 export interface KoPose {
   tilt: number;
   lift: number;
-  sink: number;
-  /** Remaining body scale (1 until the final sink shrinks it). */
+  /** Body scale (1 until it goes: exitSize). */
   shrink: number;
   /** True from the first ground contact on (X-eyes show). */
   down: boolean;
@@ -118,7 +134,6 @@ const HALF_PI = Math.PI / 2;
 /** Pure knockout pose at `t` seconds after death. Writes into `out`. */
 export function koPose(t: number, out: KoPose): KoPose {
   out.lift = 0;
-  out.sink = 0;
   out.shrink = 1;
   if (t < KO_FALL) {
     const u = t / KO_FALL;
@@ -135,17 +150,11 @@ export function koPose(t: number, out: KoPose): KoPose {
     return out;
   }
   out.tilt = HALF_PI;
-  const s = t - KO_FALL - KO_BOUNCE - KO_HOLD;
-  if (s > 0) {
-    const u = Math.min(1, s / KO_SINK);
-    out.sink = 0.45 * u * u;
-    const k = Math.max(0, (u - 0.25) / 0.75);
-    out.shrink = 1 - k * k * (3 - 2 * k);
-  }
+  out.shrink = exitSize(t - (KO_TIME - EXIT_TIME));
   return out;
 }
 
-const KO = { tilt: 0, lift: 0, sink: 0, shrink: 1, down: false } as KoPose;
+const KO = { tilt: 0, lift: 0, shrink: 1, down: false } as KoPose;
 const Q_YAW = new THREE.Quaternion();
 const Q_TIP = new THREE.Quaternion();
 const AXIS = new THREE.Vector3();
@@ -255,6 +264,8 @@ export interface DeathSetup {
   ay: number;
   fx: FxApi;
   seed: number;
+  /** A spell beat it: seconds until that spell's picture lands on it (undefined: a blow or a shot did). */
+  tossIn?: number;
   /** Shatter pieces already in flight elsewhere (counts against the cap). */
   activeParts: number;
 }
@@ -267,6 +278,8 @@ export function startDeath(o: DeathSetup): DeathAnim {
   const d: DeathAnim = {
     motion: o.motion,
     duration: deathDuration(o.motion, o.fall),
+    wait: 0,
+    air: 0,
     dirX: o.dirX,
     dirZ: o.dirZ,
     localX: o.dirX * c - o.dirZ * s,
@@ -284,6 +297,8 @@ export function startDeath(o: DeathSetup): DeathAnim {
     fx: o.fx,
     thud: false,
     puffed: false,
+    fromX: 0,
+    fromZ: 0,
   };
   if (o.motion === "shatter" && o.body !== o.root) {
     const budget = shatterCap() - o.activeParts;
@@ -294,6 +309,13 @@ export function startDeath(o: DeathSetup): DeathAnim {
       d.motion = "ko";
       d.duration = KO_TIME;
     }
+  } else if (o.tossIn !== undefined) {
+    d.motion = "toss";
+    d.wait = o.tossIn;
+    d.air = TOSS_TIME[0] + (TOSS_TIME[1] - TOSS_TIME[0]) * hash01(o.seed, 3);
+    d.duration = d.wait + d.air + EXIT_TIME;
+    d.fromX = o.root.position.x;
+    d.fromZ = o.root.position.z;
   }
   return d;
 }
@@ -336,30 +358,51 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
     Q_TIP.setFromAxisAngle(AXIS, Math.min(HALF_PI * 1.2, ft * 8));
     Q_YAW.setFromAxisAngle(UP, ft * 6);
     d.body.quaternion.multiplyQuaternions(Q_TIP, Q_YAW);
-    if (t >= T && !d.puffed) {
-      d.puffed = true;
+    if (t >= T && !d.thud) {
+      d.thud = true;
       d.fx.emit("dust", d.ax, d.ay, { radius: 0.75, count: 3 });
     }
-    const s = t - T - TUMBLE_REST;
-    const k = s > 0 ? Math.max(0, 1 - s / TUMBLE_SHRINK) : 1;
-    root.scale.setScalar(d.scale * k);
+    go(d, root, t, 0);
+    return;
+  }
+  if (d.motion === "toss") {
+    // Thrown up and out from the middle of the spell, turning over as it goes: gone at the top of the bounce, while the spell still covers the spot.
+    const u = Math.min(1, Math.max(0, (t - d.wait) / d.air));
+    tip(root, d, 1.9 * u);
+    root.position.x = d.fromX + d.dirX * TOSS_FAR * u;
+    root.position.z = d.fromZ + d.dirZ * TOSS_FAR * u;
+    root.position.y = d.fall * (1 - u) + TOSS_HIGH * Math.sin(Math.PI * Math.min(1, u * 0.85)) + 0.12 * d.scale * u;
+    if (u > 0) ko(d);
+    go(d, root, t, TOSS_FAR);
     return;
   }
   // Knockout.
   koPose(t, KO);
   tip(root, d, KO.tilt);
   // Lying on its back, not half buried: lift by the body's thickness.
-  root.position.y = KO.lift + 0.12 * Math.sin(KO.tilt) * d.scale - KO.sink;
-  root.scale.setScalar(d.scale * KO.shrink);
-  if (KO.down && !d.thud) {
-    d.thud = true;
-    if (d.face) poseFace(d.face, { blink: false, squint: 0, anger: 0, ko: true });
-  }
-  if (KO.sink > 0 && !d.puffed) {
-    d.puffed = true;
-    const h = d.height * 0.5;
-    // It goes in a puff of the floor's own dust. One of a swarm raises a single scuff, or fifteen at once would fill the field.
-    if (d.height < SMALL_BODY) d.fx.emit("dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.7, count: 1 });
-    else d.fx.emit("hit-dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.75, count: 4 });
-  }
+  root.position.y = KO.lift + 0.12 * Math.sin(KO.tilt) * d.scale;
+  if (KO.down) ko(d);
+  // It lies its own length away from where it stood.
+  go(d, root, t, d.height * 0.5);
+}
+
+/** X-eyes, once. */
+function ko(d: DeathAnim): void {
+  if (d.thud) return;
+  d.thud = true;
+  if (d.face) poseFace(d.face, { blink: false, squint: 0, anger: 0, ko: true });
+}
+
+/**
+ * The last moments of every body: a puff of the floor's own dust goes up over
+ * it (`out` tiles along its fall) and it squashes inside. One of a swarm
+ * raises a single small cloud, or fifteen at once would fill the field.
+ */
+function go(d: DeathAnim, root: THREE.Object3D, t: number, out: number): void {
+  const s = t - (d.duration - EXIT_TIME);
+  root.scale.setScalar(d.scale * exitSize(s));
+  if (s <= 0 || d.puffed) return;
+  d.puffed = true;
+  const swarm = d.height < SMALL_BODY;
+  d.fx.emit("poof", d.ax + d.dirX * out, d.ay + d.dirZ * out, { radius: swarm ? 0.72 : Math.min(1.25, 0.5 + d.height * 0.22), count: swarm ? 1 : 3 });
 }

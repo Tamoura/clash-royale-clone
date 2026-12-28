@@ -65,13 +65,14 @@ import { contactRing, damagePopup, megaSlam, swarmPuff, swarmSized } from "../fx
 import { pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
-import { fxTeamColor } from "../fx/spells";
+import { fxTeamColor, rageLick } from "../fx/spells";
+import { spellLandDelay } from "../../spellTiming";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
 import { SHADOW_SLOPE } from "../sky";
 import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
-import { currentQuality } from "../../quality";
+import { currentQuality, outlinesEnabled } from "../../quality";
 
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
@@ -99,6 +100,12 @@ export interface TroopAnim {
   recoilX: number;
   recoilZ: number;
   recoilAt: number;
+  /** Battle time a spell that hurts last reached it, and how long that spell's picture takes to land. */
+  tossedAt: number;
+  tossWait: number;
+  /** Enraged: seconds to the next lick at its feet, and which side comes next. */
+  lickT: number;
+  lickSide: number;
   /** Direction of the reel now playing (world, unit or zero), its time so far and how hard the hit was. */
   jigX: number;
   jigZ: number;
@@ -136,9 +143,13 @@ const STILL_SHARE = 0.4;
 export const FLASH_GAP = 0.36;
 /** Seconds a blow's direction stays fresh (covers projectile flight). */
 const RECOIL_FRESH = 1.2;
+/** A troop gone this soon after a spell reached it was beaten by that spell (seconds). */
+const SAME_HIT = 0.12;
+/** Seconds between two licks of flame at an enraged troop's feet (they come up left and right in turn). */
+const RAGE_LICK = 0.2;
 /** Emissive tints for status poses. */
 /** Iced over, but still itself: a colder light on it, not a coat of white (a child must see whose it is). */
-const FROZEN_TINT = [0.05, 0.19, 0.3] as const;
+const FROZEN_TINT = [0.02, 0.12, 0.22] as const;
 const SLOW_TINT = [0.12, 0.04, 0.17] as const;
 /** Hit flash on troops: a mix toward #FFF4E0 of at most HIT_FLASH_PEAK (art bible 6: never white, never blooms). */
 export const HIT_FLASH = [1, 0.957, 0.878] as const;
@@ -330,6 +341,7 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
     ay: view.root.position.z - origin.z,
     fx: b.fx,
     seed: (anim?.blink.seed ?? 1) * 7919,
+    tossIn: anim && Math.abs(now - anim.tossedAt) <= SAME_HIT ? anim.tossWait : undefined,
     activeParts: active,
   });
   b.dying.push({ view, t: 0, duration: da.duration || TROOP_DEATH_TIME, topple: 0, fadeMats: [], anim: da });
@@ -398,6 +410,10 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     recoilX: 0,
     recoilZ: 0,
     recoilAt: -Infinity,
+    tossedAt: -Infinity,
+    tossWait: 0,
+    lickT: 0,
+    lickSide: 1,
     jigX: 0,
     jigZ: 0,
     reelT: REEL_TIME,
@@ -429,9 +445,9 @@ function iceMaterial(): THREE.MeshToonMaterial {
     iceMat = toon(0xa8ecff);
     iceMat.map = null;
     iceMat.transparent = true;
-    iceMat.opacity = 0.5;
+    iceMat.opacity = 0.3;
     iceMat.depthWrite = false;
-    iceMat.emissive.setRGB(0.1, 0.3, 0.4);
+    iceMat.emissive.setRGB(0.03, 0.1, 0.15);
     iceMat.userData.shared = true;
   }
   return iceMat;
@@ -484,7 +500,8 @@ export function isFrozen(b: Battle3D, e: Entity): boolean {
 export function setFrozen(b: Battle3D, anim: TroopAnim, rig: TroopRig, e: Entity, frozen: boolean): void {
   if (frozen === anim.frozen) return;
   anim.frozen = frozen;
-  if (frozen && !anim.ice) anim.ice = buildIceShell(rig);
+  // (At the lowest level a body has no ink line, and the shell alone would turn it into a pale ghost.)
+  if (frozen && !anim.ice && outlinesEnabled()) anim.ice = buildIceShell(rig);
   if (anim.ice) for (const m of anim.ice) m.visible = frozen;
   // Thaw: the ice cracks off in a burst of shards.
   if (!frozen) b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
@@ -667,9 +684,11 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   const structure = !view.isTroop;
   // A card building wears down a little every tick: that is not a blow.
   if (lost > (e.kind === "building" ? 5 : 0.5)) {
-    if (state.time - (view.flashAt ?? -1) >= FLASH_GAP || state.time < (view.flashAt ?? -1)) {
+    // By the drawing clock: a replay at 4x must not flash four times as often.
+    const flashed = view.flashAt ?? -1;
+    if (drawn - flashed >= FLASH_GAP || drawn < flashed) {
       view.flashT = structure ? TOWER_FLASH_TIME : FLASH_TIME;
-      view.flashAt = state.time;
+      view.flashAt = drawn;
     }
     // Troops reel bodily; towers/buildings show damage other ways.
     if (e.kind === "troop" && anim) {
@@ -766,8 +785,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     for (const f of view.flashMats) f.mat.emissive.setRGB(FROZEN_TINT[0], FROZEN_TINT[1], FROZEN_TINT[2]);
     view.glowing = true;
   } else if (raged) {
-    // A warm glow over its own colours, never a coat of pink: whose it is comes first.
-    const pulse = 0.05 + Math.sin(state.time * 9) * 0.03;
+    // A warm glow over its own colours, never a coat of pink: whose it is comes first (rageLicks says it is faster).
+    const pulse = 0.05 + Math.sin(state.time * 7.5) * 0.03;
     for (const f of view.flashMats) f.mat.emissive.setRGB(pulse, 0.004, 0.02);
     view.glowing = true;
   } else if (charging) {
@@ -781,6 +800,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     for (const f of view.flashMats) f.mat.emissive.setHex(f.orig);
     view.glowing = false;
   }
+
+  if (raged && anim && view.spawnT >= SPAWN_POP_TIME) rageLicks(b, view, e, anim, dt);
 
   // Dizzy swirls while stunned (an iced unit is past seeing anything).
   if (stunned && !frozen) {
@@ -1039,13 +1060,30 @@ function drawSwing(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, ta
   anim.swung = !landed && engaged && (early || anim.swung);
 }
 
+/**
+ * An enraged troop walks in small flames of Rage's own colour: one after the
+ * other they come up on its left and its right, beside its feet and never
+ * over its body or its disc's middle, for as long as it is faster.
+ */
+function rageLicks(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, dt: number): void {
+  anim.lickT -= dt;
+  if (anim.lickT > 0) return;
+  anim.lickT = RAGE_LICK;
+  anim.lickSide = -anim.lickSide;
+  const p = view.root.position;
+  rageLick(b.fx as VfxPool, p.x + anim.lickSide * (e.radius + 0.22), p.y + (view.rig?.hover ?? 0) * 0.8, p.z, 0.85 + e.radius * 0.7);
+}
+
 /** Three speed lines behind a troop falling in, cream running to its team's colour, so the eye follows it down. */
 function fallStreak(b: Battle3D, view: EntityView, e: Entity, y: number): void {
   const { x, z } = view.root.position;
   const top = y + (view.kit?.height ?? (view.rig?.height ?? 1.6) * 1.3) * 0.85;
   for (let k = -1; k < 2; k++) {
     const at = x + k * (0.3 + e.radius);
-    STREAK.set([at, top + 1.5 + e.radius, z, at, top + (k ? 0 : 0.3), z]);
+    STREAK[0] = STREAK[3] = at;
+    STREAK[1] = top + 1.5 + e.radius;
+    STREAK[4] = top + (k ? 0 : 0.3);
+    STREAK[2] = STREAK[5] = z;
     ribbonsOf(b)?.strip(STREAK, 2, 0.13 + e.radius * 0.12, 0xfbf0d2, fxTeamColor(e.side), 0.85, -1);
   }
 }
@@ -1088,9 +1126,10 @@ function turnToward(
 /** A dying entity's motion, `f` running 0 -> 1 over its death time. */
 export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
   if (d.anim && d.view.kit) {
-    // Death_A does the fall; the KO beat only sinks and shrinks the body away (no second topple).
+    // Death_A does the fall; the KO beat only takes the body away (no second topple). A toss carries it whole.
     stepKitDeath(d.view.kit, dt);
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
+    if (d.anim.motion === "toss") return;
     const keepYaw = d.anim.yaw;
     d.view.root.rotation.set(0, keepYaw, 0);
     d.view.root.position.y = Math.min(0, d.view.root.position.y);
@@ -1159,6 +1198,11 @@ export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
         const dy = e.y - ev.y;
         if (dx * dx + dy * dy <= (card.radius + e.radius) ** 2) {
           setRecoil(e, ev.x, ev.y, now);
+          const anim = VIEW_OF.get(e)?.anim;
+          if (anim && card.damage > 0) {
+            anim.tossedAt = now;
+            anim.tossWait = ev.type === "spell" ? spellLandDelay(ev.cardId) : 0;
+          }
         }
       }
     }

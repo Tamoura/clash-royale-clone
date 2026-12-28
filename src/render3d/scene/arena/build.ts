@@ -8,7 +8,6 @@
 import * as THREE from "three";
 import { ARENA_HEIGHT, ARENA_WIDTH, BRIDGE_XS, RIVER_Y, towerSpots } from "../../../game/arena";
 import type { BattleEvent } from "../../../game/battle";
-import { reducedMotion } from "../../../ui/prefs";
 import { toon } from "../../characters3d";
 import { batchStatic } from "../../staticBatch";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -898,9 +897,9 @@ export function updateRiver(b: Battle3D, dt: number): void {
   if (art) {
     regionCull(b);
     const t = b.waterTime;
-    BREEZE.value += dt * (reducedMotion() ? 0.25 : 1);
+    BREEZE.value += dt * (b.still ? 0.25 : 1);
     const day = LOOK.nightPools ? 0 : 1 - b.dayPhase;
-    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), day);
+    driftClouds(t, (art.level?.shadowSize ?? 1) > 0, b.still, day);
     const u = art.river.material.uniforms;
     u["uTime"].value = t;
     u["uNight"].value = b.dayPhase;
@@ -913,9 +912,9 @@ export function updateRiver(b: Battle3D, dt: number): void {
     b.gustT = Math.max(0, b.gustT - dt);
     if (art.ambient) {
       const h = b.renderer.domElement.height || 1;
-      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), reducedMotion(), gust * GUST_DRIFT);
+      updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), b.still, gust * GUST_DRIFT);
     }
-    updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, reducedMotion(), gust);
+    updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, b.still, gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }

@@ -51,6 +51,15 @@ export const MERGE_WINDOW = 0.15;
  */
 export const PHONE_POPUP_SCALE = 0.75;
 export const PHONE_POPUP_WIDTH = 500;
+/** The gold of a digit's face, as a share of its quad's height, and the least it may measure on screen (CSS px). */
+export const DIGIT_INK = 0.54;
+export const MIN_DIGIT_PX = 7;
+/** Room kept between two numbers side by side, in glyph heights (about half a digit: "210 210" must not read as 210210). */
+export const SIDE_GAP = 0.32;
+/** The scale to print at, so that no digit is a speck: `scale`, or what a small phone needs. Pure (tests). */
+export function readableScale(scale: number, sizeK: number, worldPerPixel: number): number {
+  return Math.max(scale, (MIN_DIGIT_PX * worldPerPixel) / (DIGIT_INK * GLYPH_HEIGHT * sizeK));
+}
 /** Ink and shadow colours (art bible 8: #1D1630 stroke). */
 export const GLYPH_INK = 0x1d1630;
 
@@ -115,7 +124,7 @@ export function stackLift(live: readonly LivePopup[], vx: number, vy: number, w:
       const age = now - p.birth;
       // A number in its last moments is fading: it may be overlapped.
       if (age < 0 || age > POPUP_LIFE - 0.15) continue;
-      if (Math.abs(vx - p.vx) >= (w + p.w) * 0.5) continue;
+      if (Math.abs(vx - p.vx) >= (w + p.w) * 0.5 + SIDE_GAP * Math.max(h, p.h)) continue;
       const need = 0.4 * (h + p.h);
       const py = p.vy + p.lift + popupRise(age / POPUP_LIFE) * riseK;
       const ny = vy + lift;

@@ -1,7 +1,8 @@
 /**
  * Small life round the court (round 12): team pennants that stream in the
- * breeze, butterflies over the flower looks, and now and then a flock that
- * crosses high over the field with its shadow gliding under it. Three
+ * breeze, butterflies over the flower looks, and now and then a small flock
+ * that flies the length of the field over one of its side edges, off the lanes
+ * (with no shadow: from that height it would fall across a lane). Three
  * instanced draws at most; the pennants wave in the vertex shader, the handful of
  * wings is posed on the CPU into matrices that are never reallocated.
  *
@@ -14,8 +15,6 @@ import { ARENA_HEIGHT, ARENA_WIDTH } from "../../../game/arena";
 import type { ArenaLook } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { teamColor } from "../../teamColors";
-import { SHADOW_SLOPE } from "../sky";
-import { BIRD_UNIFORM } from "./fieldLight";
 
 /** Butterflies where flowers grow (none on sand, snow, stone and the night sets), in the look's colours. */
 const BUTTERFLIES: Readonly<Record<string, readonly number[]>> = Object.fromEntries(
@@ -38,8 +37,12 @@ function flockColor(look: ArenaLook): number | undefined {
 export const BUTTERFLY_COUNT = 6;
 export const FLOCK_SIZE = 3;
 const FLOCK_Y = 6.4;
-/** Seconds a flock takes to cross. */
+/** Seconds a flock takes from end to end. */
 const CROSSING = 7;
+/** How far out from the middle it flies: past the towers and the lanes, where no fight is (tiles). */
+export const FLOCK_EDGE = 8.75;
+/** Half a dove's wing span (tiles): smaller than any troop's head. */
+export const FLOCK_SPAN = 0.55;
 
 export interface Life {
   group: THREE.Group;
@@ -194,13 +197,13 @@ function poseWings(w: THREE.InstancedMesh, i: number, yaw: number, flap: number,
   }
 }
 
-/** Send the next flock across `owner`'s field, left to right or back (sky.ts times it). */
+/** Send the next flock along one side of `owner`'s field, up or down it (sky.ts times it). */
 export function startFlock(owner: object, seed: number): void {
   const l = LIVES.get(owner);
   if (!l?.birds) return;
   l.flight = CROSSING;
   l.dir = seed % 2 < 1 ? 1 : -1;
-  l.lane = -9 + ((seed * 5.3) % 17);
+  l.lane = (seed * 0.37) % 1 < 0.5 ? -FLOCK_EDGE : FLOCK_EDGE;
 }
 
 /**
@@ -231,21 +234,16 @@ export function updateLife(l: Life, t: number, dt: number, day: number, on: bool
   l.flight = reduced || !awake ? 0 : Math.max(0, l.flight - dt);
   const flying = birds !== null && l.flight > 0;
   if (birds) birds.visible = flying;
-  const shades = BIRD_UNIFORM.value;
-  if (!flying) {
-    for (const s of shades) s.set(999, 999);
-    return;
-  }
+  if (!flying) return;
   const f = 1 - l.flight / CROSSING;
   for (let i = 0; i < FLOCK_SIZE; i++) {
-    // A loose arrowhead, sinking a little across the field.
-    const x = l.dir * (-17 + 34 * f - (i === 0 ? 0 : 1.2 + i * 0.15));
-    const z = l.lane + (i === 0 ? 0 : i === 1 ? -1.2 : 1.35) - f * 1.4;
+    // One behind the other, each a little to its own side.
+    const x = l.lane + (i - 1) * 0.3 + Math.sin(t * 0.5 + i) * 0.12;
+    const z = l.dir * (-24 + 48 * f - i * 1.15);
     P.set(x, FLOCK_Y + Math.sin(t * 1.1 + i) * 0.2, z);
     // A few beats, then a glide.
     const beat = Math.min(1, Math.max(0, Math.sin(t * 0.9 + i * 0.7) * 1.4 + 0.5));
-    poseWings(birds, i, (l.dir > 0 ? -Math.PI / 2 : Math.PI / 2) + 0.2 * l.dir, 0.16 + Math.sin(t * 8.5 + i * 1.3) * 0.5 * beat, 0.95, 0.95);
-    shades[i].set(x + SHADOW_SLOPE.x * FLOCK_Y, z + SHADOW_SLOPE.y * FLOCK_Y);
+    poseWings(birds, i, l.dir > 0 ? Math.PI : 0, 0.16 + Math.sin(t * 8.5 + i * 1.3) * 0.5 * beat, FLOCK_SPAN, FLOCK_SPAN);
   }
   birds.instanceMatrix.needsUpdate = true;
 }

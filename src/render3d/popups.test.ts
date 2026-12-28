@@ -27,8 +27,7 @@ describe("damage labels", () => {
     const plain = damageLabel(160)!;
     expect(tap.scale).toBeLessThan(plain.scale);
     expect(plain.scale).toBeLessThanOrEqual(0.75);
-    // Still readable: at least 11 CSS px of ink on a phone (18 px is a scale-1 number there).
-    expect(tap.scale * 18).toBeGreaterThan(10.5);
+    // (How small a digit may get on a small phone is held in scene/fx/fx.test.ts: readableScale.)
     expect(damageLabel(600)!.scale).toBeCloseTo(BIG_HIT_SCALE);
   });
 

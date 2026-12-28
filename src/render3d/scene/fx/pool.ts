@@ -23,7 +23,7 @@ import type { ArenaLook } from "../../arenaLooks";
 import type { DecalKindName, FxApi } from "./api";
 import { ATLAS_GRID, CELL, makeParticleAtlas } from "./atlas";
 import { DecalLayer, SCORCH_ALPHA, scorchColor, type DecalOpts } from "./decals";
-import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH } from "./glyphs";
+import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH, readableScale } from "./glyphs";
 import { IceDomes } from "./iceDome";
 import { SpellStage, type MarkKind, type MarkOpts } from "./spellStage";
 import { WHIRL_LIFE, whirlLayer } from "./whirl";
@@ -33,6 +33,12 @@ import { drawEmote, isEmoteArt, type EmoteArt } from "../../../ui/emoteArt";
 
 /** Bloom contract (art bible 5): a screen flash never asks for more than this. */
 export const FX_MAX_FLASH = SCREEN_FLASH_MAX;
+
+/**
+ * Seconds between two full-screen flashes, whatever asks for them (four Zaps
+ * in a row, a friend's Comet on top): two a second at most.
+ */
+export const SCREEN_FLASH_GAP = 0.5;
 
 /** Pool capacities before the quality scale. */
 export const ADD_CAP = 1024;
@@ -439,6 +445,8 @@ export class VfxPool implements FxApi, Spawner {
   private flashFrames = 0;
   private flashLevel = 0;
   private flashOn = false;
+  /** When the last screen flash began (pool time). */
+  private flashedAt = -1;
   /** Runs at the start of every update, before uploads (effects.ts flushes queued casts). */
   beforeUpdate: (() => void) | null = null;
   /** More layers on this clock (the swing arcs and shot tails, ribbons.ts): flushed and reset with the pool. */
@@ -509,6 +517,11 @@ export class VfxPool implements FxApi, Spawner {
     return DUST_NOW.setHex(this.dust).multiplyScalar(1 - 0.4 * this.night).getHex();
   }
 
+  /** The next `n` alpha particles draw in the order they are spawned, each over the last (Ring.reserve). */
+  layered(n: number): void {
+    this.alpha.ring.reserve(n);
+  }
+
   /** A floor under the particle scale while a spell hit draws (see atLeast). */
   private floor = 0;
 
@@ -569,7 +582,7 @@ export class VfxPool implements FxApi, Spawner {
   /** Floating damage number at a world point (`target`: the entity hit, so merges go by it). */
   popup(wx: number, wy: number, wz: number, text: string, scale: number, color: string, crit = false, target?: number): void {
     this.glyphs.sizeK = this.host.container.clientWidth < PHONE_POPUP_WIDTH ? PHONE_POPUP_SCALE : 1;
-    this.glyphs.popup(wx, wy, wz, text, scale, color, crit, this.uTime.value, this.host.camera.matrixWorldInverse, target);
+    this.glyphs.popup(wx, wy, wz, text, readableScale(scale, this.glyphs.sizeK, this.worldPerPixel()), color, crit, this.uTime.value, this.host.camera.matrixWorldInverse, target);
   }
 
   /** Freeze dome over arena (x, y). */
@@ -607,13 +620,18 @@ export class VfxPool implements FxApi, Spawner {
 
   /**
    * A full-screen flash for `frames` rendered frames. Skipped entirely when
-   * the player asked for reduced motion, or when the post pass has no flash.
+   * the player asked for reduced motion, or when the post pass has no flash,
+   * and when the last one began less than SCREEN_FLASH_GAP ago.
    */
   flash(level: number, frames = 2, delay = 0): void {
     if (reducedMotion() || !this.host.setFlash) return;
     if (delay > 0) {
       this.later(delay, 1, level, frames);
       return;
+    }
+    if (this.flashFrames === 0) {
+      if (this.now - this.flashedAt < SCREEN_FLASH_GAP) return;
+      this.flashedAt = this.now;
     }
     this.flashLevel = Math.max(this.flashLevel, Math.min(FX_MAX_FLASH, level));
     this.flashFrames = Math.max(this.flashFrames, frames);
@@ -737,6 +755,7 @@ export class VfxPool implements FxApi, Spawner {
     for (const s of this.schedule) s.at = Infinity;
     this.flashFrames = 0;
     this.flashLevel = 0;
+    this.flashedAt = -1;
     if (this.flashOn) this.host.setFlash?.(0);
     this.flashOn = false;
   }

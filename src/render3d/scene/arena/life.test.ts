@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { ARENA_WIDTH, BRIDGE_XS } from "../../../game/arena";
 import { ISLAMIC_LOOKS, LOOKS } from "../../arenaLooks";
-import { CLOUD_DRIFT, CLOUD_DRIFT_CALM, CLOUD_SHADE, CLOUD_UNIFORM, BIRD_UNIFORM, driftClouds, groundLight } from "./fieldLight";
-import { BUTTERFLY_COUNT, FLOCK_SIZE, buildLife, startFlock, updateLife } from "./life";
+import { CLOUD_DRIFT, CLOUD_DRIFT_CALM, CLOUD_SHADE, CLOUD_UNIFORM, driftClouds, groundLight } from "./fieldLight";
+import { BUTTERFLY_COUNT, FLOCK_SIZE, FLOCK_SPAN, buildLife, startFlock, updateLife } from "./life";
 import { LIGHTNING_SEC, lightningSwell } from "../sky";
 import { makeCrowd, poseCrowd } from "./crowd";
 
@@ -44,7 +44,7 @@ describe("small life round the court (round 12)", () => {
     expect(l.butterflies!.count).toBe(BUTTERFLY_COUNT * 2);
   });
 
-  it("sends a flock across with its shadows under it, then clears both", () => {
+  it("sends a flock by, then clears it away", () => {
     const owner = {};
     const l = buildLife(LOOKS.meadow, owner);
     updateLife(l, 0, 1 / 60, 1, true, false, 0);
@@ -53,10 +53,29 @@ describe("small life round the court (round 12)", () => {
     updateLife(l, 1, 1 / 60, 1, true, false, 0);
     expect(l.birds!.visible).toBe(true);
     expect(l.birds!.count).toBe(FLOCK_SIZE * 2);
-    expect(BIRD_UNIFORM.value.every((v) => v.x < 100)).toBe(true);
     for (let i = 0; i < 600; i++) updateLife(l, 1 + i / 60, 1 / 60, 1, true, false, 0);
     expect(l.birds!.visible).toBe(false);
-    expect(BIRD_UNIFORM.value.every((v) => v.x > 100)).toBe(true);
+  });
+
+  it("the flock keeps to the side edges: clear of both lanes, the bridges and the towers, small as a troop's head", () => {
+    const owner = {};
+    const l = buildLife(LOOKS.meadow, owner);
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    for (const seed of [1, 2.2, 3.4, 4.7, 9, 21.3]) {
+      startFlock(owner, seed);
+      for (let i = 0; i < 420; i++) {
+        updateLife(l, seed + i / 60, 1 / 60, 1, true, false, 0);
+        if (!l.birds!.visible) break;
+        for (let k = 0; k < FLOCK_SIZE * 2; k++) {
+          l.birds!.getMatrixAt(k, m);
+          p.setFromMatrixPosition(m);
+          // (Towers reach out to 7 tiles from the middle.)
+          expect(Math.abs(p.x) - FLOCK_SPAN).toBeGreaterThan(7.4);
+        }
+      }
+    }
+    expect(FLOCK_SPAN).toBeLessThan(0.7);
   });
 
   it("sleeps at night, on the lowest level, and flies no flock with reduced motion", () => {

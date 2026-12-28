@@ -85,12 +85,12 @@ function stroke({ ctx, cx, cy, s }: Brush, x0: number, x1: number, y: number, ha
  * on purpose: a cloud that burst, never a flower or a cog.
  */
 const LOBES: ReadonlyArray<readonly [number, number, number]> = [
-  [0.02, 0.25, 0.19], [0.17, 0.34, 0.1], [0.3, 0.24, 0.2], [0.47, 0.33, 0.12], [0.62, 0.23, 0.21], [0.79, 0.35, 0.09], [0.89, 0.3, 0.13],
+  [0.03, 0.27, 0.19], [0.17, 0.38, 0.075], [0.29, 0.21, 0.21], [0.45, 0.36, 0.1], [0.59, 0.22, 0.18], [0.71, 0.38, 0.06], [0.84, 0.27, 0.16],
 ];
 
 /** Ink, then the cloud, then it again smaller, lifted toward the light. */
 function pow(b: Brush): void {
-  for (const [k, lift, grow, fill] of [[1, 0, 0.035, INK], [1, 0, 0, BRIGHT], [0.82, 0.035, 0, LIGHT]] as const) {
+  for (const [k, lift, grow, fill] of [[1, 0, 0.042, "#1d1d1d"], [1, 0, 0, BRIGHT], [0.82, 0.035, 0, LIGHT]] as const) {
     dot(b, 0, -lift, 0.27 * k + grow, fill);
     for (const [a, d, r] of LOBES) dot(b, Math.cos(a * 6.283) * d * k, Math.sin(a * 6.283) * d * k - lift, r * k + grow, fill);
   }

@@ -14,7 +14,6 @@
  */
 import * as THREE from "three";
 import { BRIDGE_XS, RIVER_Y } from "../../game/arena";
-import { reducedMotion } from "../../ui/prefs";
 import * as quality from "../quality";
 import type { Battle3D } from "../scene3d";
 import type { ArenaLook } from "../arenaLooks";
@@ -610,7 +609,7 @@ export function gradeSky(b: Battle3D, dt: number): void {
   if (!sky3) return;
   sky3.time += dt;
   // The clouds slide by, slower with reduced motion, and rest at the lowest level.
-  if (b.quality.level.shadowSize > 0) sky3.dome.uniforms["uDrift"].value += dt * SKY_DRIFT * (reducedMotion() ? 0.3 : 1);
+  if (b.quality.level.shadowSize > 0) sky3.dome.uniforms["uDrift"].value += dt * SKY_DRIFT * (b.still ? 0.3 : 1);
   followCamera(b, sky3);
   const lit = poolIntensity(p, LOOK.nightPools);
   for (const lamp of sky3.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? 3 * lit : 0;
@@ -652,7 +651,7 @@ export function skyHorizon(target: THREE.Color): THREE.Color {
   return target.copy(HOR);
 }
 
-/** Ambient bird flyovers keep the sky alive: a small flock now and then (arena/life.ts poses it). */
+/** Ambient bird flyovers keep the sky alive: a small flock now and then, down one side of the field, never in the first moments (arena/life.ts poses it). */
 export function updateBirds(b: Battle3D, dt: number): void {
   b.birdTimer -= dt;
   if (b.birdTimer > 0) return;

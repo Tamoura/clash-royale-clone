@@ -42,7 +42,7 @@ import {
   type TroopRig,
 } from "../../characters3d";
 import { applyTeam, teamColor, teamPalette } from "../../teamColors";
-import { onPrefs, reducedMotion, type TeamPalette } from "../../../ui/prefs";
+import { onPrefs, type TeamPalette } from "../../../ui/prefs";
 import { bakeRig } from "../../rigBake";
 import {
   FALL_BUCKLE,
@@ -83,7 +83,7 @@ import type { CrewOutfit } from "../../cast/outfits";
 import type { CrewPose } from "../../cast/poses";
 import { crewMoment, type MomentCrew } from "../celebrate";
 import { towerDome } from "../arena/build";
-import { addShake, startKoZoom } from "../camera";
+import { addShake, raiseShake, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst } from "../fx/effects";
@@ -447,6 +447,8 @@ interface TowerRig {
   /** The scene this tower lives in (set every frame it stands). */
   b: Battle3D | null;
   falling: boolean;
+  /** Which way the crew faced as the fall began. */
+  crewYaw: number;
   /** Your own tower's silhouette and windows (seeThrough.ts); null for an enemy tower. */
   see: SeeTower | null;
   /** The springs behind its shakes, sways and tilts. */
@@ -639,6 +641,7 @@ export function buildTowerMesh(e: Entity): EntityView {
     slump: king && !e.active ? 1 : 0,
     b: null,
     falling: false,
+    crewYaw: 0,
     see: far ? null : towerSee(root, keep, crew, camSide),
     motion: new TowerMotion(keep.uniforms.uPose.value, keep.pivots, camSide, e.id * 1.7),
     lastHp: e.hp,
@@ -969,7 +972,7 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
       if (!first) showDamage(b, rig, e, was, stage);
     }
     if (view.dmgStage! >= 2) smoulder(b, view, rig, e, dt);
-    rig.motion.update(dt, reducedMotion());
+    rig.motion.update(dt, b.still);
   }
 }
 
@@ -1020,7 +1023,7 @@ function feelBlowsAndShots(b: Battle3D, view: EntityView, rig: TowerRig, e: Enti
   rig.shotT += dt;
   const lost = rig.lastHp - e.hp;
   rig.lastHp = e.hp;
-  const still = reducedMotion();
+  const still = b.still;
   const hit = rig.keep.uniforms.uHit.value;
   if (lost > 0.5) {
     const from = blowFrom(b, e);
@@ -1157,7 +1160,7 @@ function showDamage(b: Battle3D, rig: TowerRig, e: Entity, from: number, stage: 
   // Tiles slide off the roof that tips at this stage.
   const roof = rig.keep.pivots[stage === 2 ? PART.capFR : PART.capFL];
   throwPieces(b, e, CELL.TILE, 4, roof.x, roof.y + 0.35, roof.z, roof.x, roof.z, 0.9, 2.6, tileTint(rig.keep.uniforms), 0.55);
-  if (!reducedMotion()) rig.motion.hit(0, 0, 1);
+  if (!b.still) rig.motion.hit(0, 0, 1);
   addShake(b, 0.18);
   markShadowsDirty(b);
 }
@@ -1173,6 +1176,7 @@ const CREW_HOP = 0.62;
 /** The first frame of the fall: the plate goes, the keep stays solid (it falls, it never fades), the crew jumps. */
 function startFall(d: DyingView, rig: TowerRig): void {
   rig.falling = true;
+  rig.crewYaw = rig.mount.rotation.y;
   d.duration = GONE_AT + 0.05;
   // Fade nothing, and keep the materials opaque (a see-through switch would build a new shader mid-battle).
   for (const m of d.fadeMats) {
@@ -1220,7 +1224,7 @@ export function updateTowerDeath(d: DyingView, f: number): void {
   const home = rig.far ? -rig.camSide : rig.camSide;
   rig.mount.position.set(crew.x + side * 0.7 * k, crew.y + 3.4 * k - 3.6 * k * k, crew.z + home * 1.1 * k);
   rig.mount.rotation.x = 0;
-  rig.mount.rotation.y += 0.02 + 0.25 * k;
+  rig.mount.rotation.y = rig.crewYaw + side * 4.4 * k * k;
   rig.mount.scale.setScalar(k < 0.7 ? 1 : Math.max(0.01, 1 - (k - 0.7) / 0.3));
   if (k >= 1 && rig.mount.visible) {
     rig.mount.visible = false;
@@ -1261,7 +1265,6 @@ function updateHeap(heap: Heap, pile: THREE.Object3D, t: number, b: Battle3D | n
       heap.bounces[i] = p.bounces;
       if (b && p.bounces === 1 && part < HEAP.blocks) {
         puffAt(b, pile.position, p, 0.9);
-        addShake(b, 0.08);
       }
       if (b && p.resting) markShadowsDirty(b);
     }
@@ -1363,7 +1366,8 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
         throwPieces(b, at, CELL.TILE, king ? 4 : 3, piece.x0, piece.y0 - 0.2, piece.z0, piece.dx, piece.dz, 1.1, king ? 4.6 : 3.8, team, 0.5);
         throwPieces(b, at, CELL.BRICK, king ? 4 : 3, piece.x0, piece.y0 * 0.5, piece.z0, piece.dx, piece.dz, 1.3, king ? 4.8 : 4, stone, 0.42);
       }
-      addShake(b, king ? 0.85 : 0.5);
+      // One kick, as the walls give (two towers at once shake like one; the slams that follow are for the eye only).
+      raiseShake(b, king ? 0.8 : 0.5);
       markShadowsDirty(b);
     }
   });
@@ -1393,7 +1397,6 @@ export function towersOnEvent(b: Battle3D, ev: BattleEvent): void {
       fellTower(b, ev.x, ev.y, king, ev.side);
       emitSparks(b, ev.x, ev.y, 1.3, king ? 18 : 12, 6, 1.55, 0xf6c14e, 0.12, 0.7);
       contactRing(b, ev.x, ev.y, king ? 2.8 : 2.1, 0xf6c14e);
-      addShake(b, king ? 0.4 : 0.25);
       if (king) {
         // The match-winning blow: time stops, then the camera leans in.
         b.hitStop.punch(0.25);

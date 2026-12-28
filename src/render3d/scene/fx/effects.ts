@@ -55,6 +55,20 @@ export function towerHits(b: Battle3D, side: Side, x: number, y: number, r: numb
   return out;
 }
 
+/** Where the troops of the other side stood that this tick beat (the views still know them). */
+function beatenBy(b: Battle3D, side: Side): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (const e of b.byId.values()) if (e.kind === "troop" && e.side !== side && e.hp <= 0) out.push({ x: e.x, y: e.y });
+  return out;
+}
+
+/** Where `side`'s own troops within `r` of arena (x, y) stand. */
+function friendsIn(b: Battle3D, side: Side, x: number, y: number, r: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (const e of b.byId.values()) if (e.kind === "troop" && e.side === side && e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r) out.push({ x: e.x, y: e.y });
+  return out;
+}
+
 /** A spell event held until the frame's events are all in (see flushCasts). */
 interface PendingCast {
   cardId: CardId;
@@ -718,6 +732,8 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
       }
       // The towers it reaches, read now (the widest radius this card can have).
       ctx.towers = towerHits(b, ev.side, ev.x, ev.y, spellRadius(ev.cardId, ctx));
+      ctx.beaten = beatenBy(b, ev.side);
+      if (ev.cardId === "heal") ctx.helped = friendsIn(b, ev.side, ev.x, ev.y, spellRadius(ev.cardId, ctx));
       st.pending.push({ cardId: ev.cardId, x: ev.x, y: ev.y, side: ev.side, ctx });
       break;
     }

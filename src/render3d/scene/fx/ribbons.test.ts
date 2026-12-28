@@ -4,7 +4,7 @@ import { linearLuminance } from "./decals";
 import { BLOW_TINT, blowOf } from "../../impactfx";
 import { SHOT_TAIL, type ShotKind } from "../../projectiles";
 import { DECK, TOKEN_IDS, getCard, type CardId } from "../../../game/cards";
-import { SHOT_HIT } from "./hits";
+import { SHOT_HIT, strokeTint } from "./hits";
 import { CLIP_CONTACT } from "../../cast/unit";
 import { CLASSIC } from "../../cast/variants.classic";
 import { GOLDEN } from "../../cast/variants.golden";
@@ -59,15 +59,22 @@ describe("ribbons (swing arcs and shot tails)", () => {
     expect((l.mesh.geometry.getAttribute("position").array as Float32Array).length).toBe(n);
   });
 
-  it("a stroke is lopsided (a point at the tail, blunt at the blade): a brush stroke, never a crescent", () => {
+  it("a stroke is thin and lopsided, with no cut-off end: a brush stroke, never a tusk and never a crescent", () => {
     expect(strokeWidth(0)).toBe(0);
-    expect(strokeWidth(1)).toBeGreaterThan(0.5);
-    expect(strokeWidth(0.78)).toBeCloseTo(1);
-    expect(strokeWidth(0.25)).toBeLessThan(strokeWidth(0.9));
+    expect(strokeWidth(0.76)).toBeCloseTo(1);
+    // The blade's end is a sliver, not a sawn-off pipe, and it narrows three times as fast as the tail.
+    expect(strokeWidth(1)).toBeGreaterThan(0.1);
+    expect(strokeWidth(1)).toBeLessThan(0.25);
+    expect(strokeWidth(0.24)).toBeLessThan(strokeWidth(0.9));
+    // A crescent is fat for its length: no swing is wider than a third of its reach.
+    for (const id of ["knight", "mini-pekka", "pekka", "valkyrie", "hog-rider", "mega-knight", "skeletons"] as const) {
+      const b = blowOf(id);
+      expect(b.width / b.reach, id).toBeLessThan(0.36);
+    }
   });
 
   it("strokes and tails stay under the bloom threshold in both ends' colours", () => {
-    for (const hex of [BLOW_TINT.stroke, BLOW_TINT.heart, BLOW_TINT.pop]) expect(linearLuminance(hex)).toBeLessThan(0.92);
+    for (const hex of [strokeTint("player"), strokeTint("enemy"), BLOW_TINT.heart, BLOW_TINT.pop]) expect(linearLuminance(hex)).toBeLessThan(0.92);
     for (const k of Object.keys(SHOT_TAIL) as ShotKind[]) {
       const [, pop, heart] = SHOT_HIT[k];
       expect(Math.max(linearLuminance(pop), linearLuminance(heart)), k).toBeLessThan(0.9);

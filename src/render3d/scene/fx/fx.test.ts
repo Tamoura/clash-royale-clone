@@ -644,7 +644,9 @@ describe("bloom contract and toon FX", () => {
     // The line itself ends at the true radius, about 2 px wide on a phone.
     const { MARK_VERT_FRAG, TEAM_LINE } = await import("./spellStage");
     expect(TEAM_LINE).toBeGreaterThanOrEqual(0.08);
-    expect(MARK_VERT_FRAG[1]).toContain(`line((d - 1.0) * R + ${(TEAM_LINE / 2).toFixed(3)}`);
+// The line ends exactly at the radius whatever its width; Rage's is twice as broad.
+    expect(MARK_VERT_FRAG[1]).toContain("line((d - 1.0) * R + half1, half1 - px * 0.5, px)");
+    expect(MARK_VERT_FRAG[1]).toContain(`kind < 4.5 ? ${TEAM_LINE.toFixed(3)} : ${(TEAM_LINE / 2).toFixed(3)}`);
   });
 
   it("the Comet's crater wears its caster's line at the true radius too", async () => {
@@ -1208,11 +1210,11 @@ describe("a Zap you can see", () => {
     castSpell(v, "zap", 9, 12, "player");
     const wpp = v.worldPerPixel();
     // At this framing the floor (0.32 world units) is under that, so the
-    // widest stroke is the edge of the first segment of a main bolt: ZAP_WIDTH_PX,
-    // narrowed by a quarter over the bolt's 7 segments (1 - 0.25 / 7 at the top).
+    // widest stroke is the edge of a main bolt's third segment: ZAP_WIDTH_PX
+    // (it leaves the sky thin and slims again toward the ground).
     expect(0.32 / wpp).toBeLessThan(ZAP_WIDTH_PX);
     const widestPx = Math.max(...cores.map((s) => s.size0)) / wpp;
-    expect(widestPx).toBeCloseTo(ZAP_WIDTH_PX * (1 - 0.25 / 7), 6);
+    expect(widestPx).toBeCloseTo(ZAP_WIDTH_PX, 6);
     // It keeps its shape as it goes: a stroke thins out, it never fades to a ghost.
     for (const c of cores) expect(c.a1).toBeGreaterThanOrEqual(0.6);
     for (const c of cores) expect(c.size1).toBeLessThan(c.size0 * 0.5);

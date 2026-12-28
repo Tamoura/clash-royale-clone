@@ -286,7 +286,7 @@ void main() {
     float heat = exp(-age * (big ? 0.95 : 2.6));
     float lump = d + (n.r - 0.5) * 0.36;
     float stain = 1.0 - smoothstep(0.62, 0.98, lump);
-    add(${glsl(0x2c1d1c)}, stain * (big ? 0.62 : 0.5) * end * step(d, front + 0.1));
+    add(${glsl(0x2c1d1c)}, stain * (big ? 0.62 : 0.24) * end * step(d, front + 0.1));
     if (big) {
       vec4 c = texture2D(uN, w * 0.21 + seed + (n.rg - 0.5) * 0.05);
       float reach = 1.0 - smoothstep(0.25, 0.95, d + (n.g - 0.5) * 0.5);
@@ -333,15 +333,16 @@ void main() {
   } else if (kind < 4.5) {
     float on = min(1.0, age / 0.25) * min(1.0, (life - age) / 0.6);
     float beat = 0.5 + 0.5 * sin(age * 7.5 * uCalm);
-    float x = clamp((d - 0.6) / 0.4, 0.0, 1.0);
-    float f = texture2D(uN, vec2(ang * 6.0 + age * 0.04, d * 0.55 - age * 0.4 * uCalm)).r;
-    float f2 = texture2D(uN, vec2(ang * 10.0 - age * 0.07, d * 0.9 - age * 0.62 * uCalm)).g;
-    float fl = (f * 0.55 + f2 * 0.45 + x * 0.6) * smoothstep(0.34, 0.62, d);
-    vec3 hot = ${glsl(golden ? 0xff5a8c : 0xff4fc8)};
-    add(${glsl(golden ? 0xb51e63 : 0x9a2ad8)}, on * in1 * (0.03 + 0.04 * beat + 0.3 * x));
-    add(${glsl(golden ? 0xc2185b : 0xa726e0)}, on * in1 * smoothstep(0.72, 0.8, fl) * 0.75);
-    add(hot, on * in1 * smoothstep(0.92, 0.99, fl) * 0.9);
-    add(${glsl(golden ? 0xffd9a0 : 0xffd0f4)}, on * in1 * smoothstep(1.24, 1.3, fl));
+    // Sixteen round tongues leaning in from the edge, each at its own height, breathing.
+    float a = ang * 16.0 + (1.0 - d) * 0.9 + 0.4 * sin(age * 1.7 * uCalm);
+    float id = mod(floor(a), 16.0) * 2.4;
+    float x = abs(fract(a) - 0.5) * 2.0;
+    float tall = (0.21 + 0.07 * sin(age * 3.3 * uCalm + id) + 0.05 * sin(id * 3.7)) * pow(max(0.0, 1.0 - x * x), 0.7);
+    float up = (1.0 - d) / max(tall, 0.02), w1 = px / R / max(tall, 0.02);
+    add(${glsl(golden ? 0x7d2ab8 : 0x9a2ad8)}, on * in1 * (0.03 + 0.04 * beat + 0.3 * smoothstep(0.6, 1.0, d)));
+    add(${glsl(golden ? 0x8a2cc0 : 0xa726e0)}, on * in1 * (1.0 - smoothstep(1.0 - w1, 1.0 + w1, up)) * 0.8);
+    add(${glsl(golden ? 0xc66af0 : 0xff4fc8)}, on * in1 * (1.0 - smoothstep(0.66 - w1, 0.66 + w1, up)) * 0.92);
+    add(${glsl(golden ? 0xffcf80 : 0xffd0f4)}, on * in1 * (1.0 - smoothstep(0.34 - w1, 0.34 + w1, up)));
   } else if (kind < 5.5) {
     float on = min(1.0, age / 0.2) * min(1.0, (life - age) / 0.7);
     add(${glsl(golden ? 0x12b886 : 0x1fc95a)}, on * in1 * (0.08 + 0.5 * smoothstep(0.45, 1.05, d + (n.r - 0.5) * 0.35)));
@@ -356,11 +357,17 @@ void main() {
       float s = ${golden ? "length(b)" : "length(b * vec2(0.8, 1.6))"} - 0.13 * sin(q * 3.1416);
       add(${glsl(golden ? 0xffe9a8 : 0xe2ffb0)}, a * (1.0 - smoothstep(0.0, 0.05, s)));
     }
-    float cnt = ${golden ? "20.0" : "16.0"};
-    float cell = fract(ang * cnt + age * 0.25 * uCalm) - 0.5;
-    vec2 bead = vec2(cell * 6.28318 * d * R / cnt, (d - 0.9) * R);
-    ${golden ? "float s = length(bead) - 0.15;" : "float s = length(bead * vec2(0.75, 1.5)) - 0.15;"}
-    add(${glsl(golden ? 0xffe08a : 0xd8ff9a)}, on * (1.0 - smoothstep(0.0, 0.05, s)) * 0.95);
+    // ${golden ? "Petals" : "Leaves"} drifting outward to the edge, each in its own time.
+    float cnt = 13.0;
+    float at = ang * cnt + 0.25 * sin(age * 1.3 * uCalm + d * 5.0);
+    float id = mod(floor(at), cnt);
+    float q = fract(age * 0.4 * (0.4 + 0.6 * uCalm) + id * 0.618);
+    vec2 b = vec2((fract(at) - 0.5) * 6.28318 * d * R / cnt, (d - mix(0.62, 0.95, q)) * R);
+    b.x += b.y * 0.5 * sin(id * 2.4);
+    float s = length(b * ${golden ? "vec2(1.25, 0.9)" : "vec2(1.7, 0.75)"}) - 0.17;
+    float leafy = on * sin(q * 3.1416);
+    add(${glsl(golden ? 0xb8742c : 0x2f9a4a)}, leafy * (1.0 - smoothstep(0.04, 0.08, s)));
+    add(${glsl(golden ? 0xffdf90 : 0xc8f58a)}, leafy * (1.0 - smoothstep(0.0, 0.04, s)));
   } else if (kind < 6.5) {
     float on = min(1.0, age / 0.15) * min(1.0, (life - age) / 0.45);
     float a = ang * 3.0 + log(d + 0.06) * 1.1 + age * 1.5 * uCalm;
@@ -368,8 +375,8 @@ void main() {
     float s2 = texture2D(uN, vec2(a * 2.0, d * 0.8 + 0.4)).r;
     float body = in1 * smoothstep(0.04, 0.3, d);
     float k = s * 0.7 + s2 * 0.3 + smoothstep(0.82, 0.97, d) * 0.22;
-    add(vC * 0.62, on * body * smoothstep(0.52, 0.6, k) * 0.5);
-    add(min(vC * 1.3 + 0.06, vec3(1.0)), on * body * smoothstep(0.63, 0.7, k) * 0.75);
+    add(vC * 0.62, on * body * smoothstep(0.52, 0.6, k) * 0.3);
+    add(min(vC * 1.3 + 0.06, vec3(1.0)), on * body * smoothstep(0.63, 0.7, k) * 0.45);
   } else if (kind < 7.5) {
     float f = 1.0 - smoothstep(0.25, 1.0, t);
     float sh = 1.0 - smoothstep(0.0, 0.2, age);
@@ -396,7 +403,9 @@ void main() {
   }
   if (vTeam.a * vB.y > 0.0) {
     float on = min(1.0, age / 0.08) * (1.0 - smoothstep(vB.y * 0.7, vB.y, age));
-    float tl = line((d - 1.0) * R + ${(TEAM_LINE / 2).toFixed(3)}, ${(TEAM_LINE / 2).toFixed(3)} - px * 0.5, px);
+    // (Rage lies over a crowd for seconds and has a strong colour of its own: twice the line.)
+    float half1 = kind > 3.5 && kind < 4.5 ? ${TEAM_LINE.toFixed(3)} : ${(TEAM_LINE / 2).toFixed(3)};
+    float tl = line((d - 1.0) * R + half1, half1 - px * 0.5, px);
     add(vTeam.rgb, tl * on * vTeam.a);
   }
   if (acc.a < 0.004) discard;
@@ -539,13 +548,13 @@ void main() {
   float heat = vC.a > 0.0 ? vC.a * (1.3 - t * 2.1) + (h - 0.5) * 0.95 - r * 0.42 + edge * 0.12 : -1.0;
   float s = 0.03;
   vec3 c = smoke;
-  c = mix(c, ${glsl(0x7a2016)}, smoothstep(0.1, 0.1 + s, heat));
-  c = mix(c, ${glsl(golden ? 0xf0561a : 0xee4416)}, smoothstep(0.26, 0.26 + s, heat));
+  c = mix(c, ${glsl(golden ? 0xc8501c : 0xcc4416)}, smoothstep(0.1, 0.1 + s, heat));
+  c = mix(c, ${glsl(golden ? 0xf2681c : 0xf45a1a)}, smoothstep(0.26, 0.26 + s, heat));
   c = mix(c, ${glsl(golden ? 0xffa024 : 0xff8c1a)}, smoothstep(0.44, 0.44 + s, heat));
   c = mix(c, ${glsl(golden ? 0xffd45a : 0xffce48)}, smoothstep(0.64, 0.64 + s, heat));
   c = mix(c, ${glsl(0xffeba0)}, smoothstep(1.0, 1.0 + s, heat));
   float ink = 1.0 - smoothstep(0.05, 0.05 + aa, edge);
-  vec3 rim = mix(smoke * (vC.a > 0.0 ? 0.32 : 0.8), ${glsl(0x8c1f10)}, step(0.2, heat));
+  vec3 rim = mix(smoke * (vC.a > 0.0 ? 0.42 : 0.8), ${glsl(0x7a2a10)}, step(0.2, heat));
   c = mix(c, rim, ink * 0.85);
   gl_FragColor = vec4(min(c, vec3(1.0)), body);
   #include <colorspace_fragment>

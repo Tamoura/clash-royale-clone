@@ -140,6 +140,20 @@ export class Ring {
     this.pending = next; // everything may need re-uploading
   }
 
+  /**
+   * Make sure the next `n` slots follow one another. Slots are drawn in
+   * order, so a thing painted in layers (a bolt's ink, body and core) would
+   * turn inside out if the ring wrapped in the middle of it: with too few left
+   * at the end it starts over at slot 0. The skipped ones keep what they hold.
+   */
+  reserve(n: number): void {
+    const left = this.capNow - this.head;
+    if (n <= left || n > this.capNow) return;
+    this.total += left;
+    this.pending = Math.min(this.capNow, this.pending + left);
+    this.head = 0;
+  }
+
   alloc(): number {
     const i = this.head;
     this.head = (this.head + 1) % this.capNow;

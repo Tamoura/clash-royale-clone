@@ -40,7 +40,7 @@ function stage() {
     byId: new Map<number, Entity>(),
     syncState: { time: 1, entities },
     hitStop: { punch() {} },
-    shakeCtl: { add: (a: number) => void (shaken += a) },
+    shakeCtl: { add: (a: number) => void (shaken += a), raise: (a: number) => void (shaken = Math.max(shaken, a)) },
     addEffect: (_o: THREE.Object3D, ttl: number, update: (frac: number) => void) => effects.push({ ttl, update }),
     fx: {
       emit: (p: string) => presets.push(p),

@@ -23,9 +23,6 @@ export const CLOUD_DRIFT_CALM = 0.3;
 /** Shared by every ground material and the river: x strength, y and z the drift so far. */
 export const CLOUD_UNIFORM = { value: new THREE.Vector3(CLOUD_SHADE, 0, 0) };
 
-/** Where a crossing flock's three shadows lie (world xz; parked far out while none flies: life.ts). */
-export const BIRD_UNIFORM = { value: [0, 1, 2].map(() => new THREE.Vector2(999, 999)) };
-
 /** The value noise the ground, the clouds and the river share. */
 export const NOISE_GLSL = /* glsl */ `
   float gHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -75,7 +72,6 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
   mat.onBeforeCompile = (shader, renderer) => {
     before.call(mat, shader, renderer);
     shader.uniforms.uCloud = CLOUD_UNIFORM;
-    shader.uniforms.uBirds = BIRD_UNIFORM;
     if (glow) shader.uniforms.uBandGlow = { value: glow };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
@@ -85,11 +81,10 @@ export function groundLight<T extends THREE.MeshToonMaterial>(mat: T, mottle = 0
       SUN_CALL,
       `gSun = $1;
       gSun = min(gSun, 1.0 - cloudAt(vGround));
-      for (int b = 0; b < 3; b++) gSun = min(gSun, 0.5 + 0.5 * smoothstep(0.24, 0.56, length((vGround - uBirds[b]) * vec2(1.5, 0.6))));
       directLight.color *= gSun;`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;\nuniform vec2 uBirds[3];${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${NOISE_GLSL}${CLOUD_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec2 vGround;\nfloat gSun = 1.0;${glow ? "\nuniform vec3 uBandGlow;" : ""}\n${NOISE_GLSL}${CLOUD_GLSL}`)
       .replace("#include <lights_fragment_begin>", lights)
       .replace(
         "#include <opaque_fragment>",

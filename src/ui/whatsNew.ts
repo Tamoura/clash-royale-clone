@@ -364,7 +364,7 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         // (No-break spaces keep the last sentence on one line.)
         pic: "battlelook",
         title: ["Battles have a new look", "المعارك بحلّة جديدة"],
-        line: ["New castles, spells and arenas. Same\u00a0rules.", "قلاع وحيل وساحات جديدة. والقواعد\u00a0كما\u00a0هي."],
+        line: ["Castles, spells and arenas look new. Same\u00a0rules.", "القلاع والحيل والساحات بشكل جديد. والقواعد\u00a0كما\u00a0هي."],
       },
     ],
   },

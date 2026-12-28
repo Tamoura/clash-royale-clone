@@ -27,6 +27,9 @@ import { fxTeamColor } from "./spells";
 
 const S = clearSpec({} as ParticleSpec);
 const C = new THREE.Color();
+const WHITE = new THREE.Color(0xffffff);
+/** Claw marks, a bowstring's twang. */
+const CREAM = 0xfff0c8;
 
 /** Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy ones look heavy. */
 export const POP_SIZE = [0, 0.78, 1.18, 1.52, 1.85] as const;
@@ -153,11 +156,12 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const z = w.z - dz * back;
   const y = contactHeight(target) + (target?.kind === "troop" ? 0.7 : 0.35) * away;
   const size = POP_SIZE[weight];
+  v.layered(8);
   // Along the swing: from the attacker's left shoulder down to the right.
   const along = viewAngle(b, -dz, -0.5, dx);
-  if (kind === "claw") quad(v, CELL.CLAW, x, y, z, size, size * 1.5, POP_LIFE, BLOW_TINT.heart, 0.6, along);
+  if (kind === "claw") quad(v, CELL.CLAW, x, y, z, size, size * 1.5, POP_LIFE, CREAM, 0.6, along);
   // The teeth close: the quad shrinks as it bites.
-  else if (kind === "bite") quad(v, CELL.CHOMP, x, y, z, size * 1.6, size, POP_LIFE, BLOW_TINT.heart);
+  else if (kind === "bite") quad(v, CELL.CHOMP, x, y, z, size * 1.6, size, POP_LIFE, CREAM);
   else {
     burst(v, x, y, z, size * (kind === "crush" ? 1 : 0.8), BLOW_TINT.pop, BLOW_TINT.heart);
     if (kind !== "crush") slit(v, x, y, z, size * 0.95, kind === "cut" ? along : viewAngle(b, dx, 0, dz));
@@ -177,6 +181,8 @@ export function meleeContact(b: Battle3D, v: VfxPool, ev: Extract<BattleEvent, {
 }
 
 const SWEEP = {} as Sweep;
+/** A swing's own colour: the side's, let far down with white, so it stands off dust, birds and pale stone. */
+export const strokeTint = (side: Side): number => C.setHex(fxTeamColor(side)).lerp(WHITE, 0.5).getHex();
 /** Seconds a swing's head takes along its path: a big weapon is slower. */
 const swingTime = (blow: Blow): number => (0.08 + 0.02 * blow.weight) * (blow.swing === "spin" ? 2 : 1);
 
@@ -209,7 +215,7 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
   const time = swingTime(blow);
   Object.assign(SWEEP, {
     x, y: blow.height + lift, z, fx: dx, fz: dz, ux: -dz * right, uy: up, uz: dx * right, a0, a1, reach: blow.reach, width: blow.width,
-    core: BLOW_TINT.stroke, side: fxTeamColor(side), time, lag: 0.075 + 0.012 * blow.weight, skip: late ? time * 0.2 : 0,
+    core: strokeTint(side), side: fxTeamColor(side), time, lag: 0.075 + 0.012 * blow.weight, skip: late ? time * 0.2 : 0,
     // A spin's far half passes behind the spinner.
     push: blow.swing === "spin" ? 0.35 : 1.4,
     lanes: blow.swing === "thrust" ? 0 : blow.kind === "claw" ? 3 : 1,
@@ -219,19 +225,19 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
 
 /** A shot's hit: its pop's size, colour and heart, and the pieces that fly (cell, count, size, colours). */
 type Hit = readonly [size: number, hex: number, heart: number, cell: number, n: number, piece: number, tints: readonly number[]];
-const { pop: GOLD, heart: CREAM, shards: SHARDS } = BLOW_TINT;
+const { pop: GOLD, heart: WARM, shards: SHARDS } = BLOW_TINT;
 export const SHOT_HIT: Readonly<Record<ShotKind, Hit>> = {
-  arrow: [0.7, GOLD, CREAM, CELL.SHARD, 1, 0.24, SHARDS],
-  bullet: [0.95, 0xffa83a, CREAM, CELL.SHARD, 2, 0.26, SHARDS],
-  ball: [1.35, 0xe8a85a, CREAM, CELL.SHARD, 3, 0.3, SHARDS],
-  axe: [1.1, GOLD, CREAM, CELL.SHARD, 2, 0.3, SHARDS],
-  bone: [0.75, GOLD, CREAM, CELL.BONE, 1, 0.42, [0xf2ead4]],
+  arrow: [0.7, GOLD, WARM, CELL.SHARD, 1, 0.24, SHARDS],
+  bullet: [0.95, 0xffa83a, WARM, CELL.SHARD, 2, 0.26, SHARDS],
+  ball: [1.35, 0xe8a85a, WARM, CELL.SHARD, 3, 0.3, SHARDS],
+  axe: [1.1, GOLD, WARM, CELL.SHARD, 2, 0.3, SHARDS],
+  bone: [0.75, GOLD, WARM, CELL.BONE, 1, 0.42, [0xf2ead4]],
   fire: [1.45, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
   frost: [1.15, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
   spark: [0.85, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
   magic: [0.95, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
-  beam: [0.85, 0xf0b840, CREAM, CELL.SPARK, 1, 0.24, [0xffe08a]],
-  wing: [0.8, GOLD, CREAM, CELL.PETAL, 3, 0.34, SHARDS],
+  beam: [0.85, 0xf0b840, WARM, CELL.SPARK, 1, 0.24, [0xffe08a]],
+  wing: [0.8, GOLD, WARM, CELL.PETAL, 3, 0.34, SHARDS],
 };
 
 /**
@@ -242,6 +248,7 @@ export function shotImpact(b: Battle3D, v: VfxPool, style: ProjectileStyle, x: n
   const kind = style.kind;
   const [size, hex, heart, cell, n, piece, tints] = SHOT_HIT[kind];
   // A kite, a falcon and a magic arrow burst in their own colours.
+  v.layered(8);
   const own = kind === "wing" ? style.color : kind === "arrow" && style.glow ? style.impactColor : 0;
   burst(v, x, y, z, size, own || hex, heart);
   pieces(v, n, cell, x, y, z, dx, dz, piece, own ? [own, style.impactColor] : tints);
