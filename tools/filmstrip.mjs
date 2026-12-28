@@ -32,14 +32,16 @@ await p.evaluateOnNewDocument((e) => {
 const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.text().startsWith("refused")) errs.push(m.text()); });
 await p.goto(`${url}/?quality=${process.env.Q ?? "high"}&arena=${arena}${process.env.EXTRA ?? ""}`, { waitUntil: "load" });
 await p.waitForFunction(() => window.__cr, { timeout: 60000 });
-await new Promise((r) => setTimeout(r, 2500));
+await new Promise((r) => setTimeout(r, 1000));
+// The modelled figures, not the stand-ins a slow machine starts with.
+await p.waitForFunction(() => import("/src/render3d/cast/loader.ts").then((m) => m.castLoaded()), { timeout: 120000, polling: 250 });
 await p.evaluate(() => document.querySelector(".home-battle")?.click());
 await p.waitForFunction(() => window.__cr.phase() === "playing", { timeout: 120000 });
 await p.evaluate(() => window.__virt());
 await new Promise((r) => setTimeout(r, 400));
 await p.evaluate(() => window.__step(1, 33.333));
 await p.evaluate(async () => { window.__g = await import("/src/game/battle.ts");
-  window.__spell = (bt, side, id, x, y) => { const m = bt[side]; const h = m.hand; const k = Object.keys(h).find((k) => Array.isArray(h[k]) && h[k].length === 4); m.hand = { ...h, [k]: [id, ...h[k].slice(1)] }; m.elixir = 10; const r = window.__g.deployCard(bt, side, id, x, y); m.hand = h; m.elixir = 0; if (!r) console.error("refused " + id); }; });
+  window.__spell = (bt, side, id, x, y) => { const m = bt[side]; const h = m.hand; const k = Object.keys(h).find((k) => Array.isArray(h[k]) && h[k].length === 4); m.hand = { ...h, [k]: [id, ...h[k].slice(1)] }; const el = m.elixir; m.elixir = { ...el, amount: 10 }; const r = window.__g.deployCard(bt, side, id, x, y); m.hand = h; m.elixir = el; if (!r) console.error("refused " + id); }; });
 await p.evaluate(() => window.__step(1, 33.333)); const frames = []; let fr = 0;
 const acts = [...S.acts].sort((a, c) => a.f - c.f);
 const total = +first + +every * +count;
@@ -49,7 +51,7 @@ for (; fr < total; fr++) {
     const a = acts.shift();
     await p.evaluate((a) => {
       const bt = window.__cr.battle();
-      if (a.starve) { for (const s of ["player", "enemy"]) { const o = bt[s]; if (o && "elixir" in o) o.elixir = 0; } }
+      if (a.starve) { for (const s of ["player", "enemy"]) { const o = bt[s]; o.elixir = { ...o.elixir, amount: 0 }; } }
       for (const [s, id, x, y] of a.units ?? []) window.__cr.spawn(s, id, x, y);
       for (const [s, id, x, y] of a.spells ?? []) window.__spell(bt, s, id, x, y);
       for (const [id, hp] of a.hp ?? []) { const e = bt.entities.find((e) => e.kind === id[0] && e.side === id[1] && (id[2] === undefined || Math.abs(e.x - id[2]) < 3)); if (e) e.hp = hp; }

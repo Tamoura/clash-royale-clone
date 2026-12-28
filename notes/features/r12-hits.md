@@ -1,5 +1,8 @@
 # Round 12: blows, shots and landings you can feel
 
+(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+Dust is the shared smoke cells and `VfxPool.dustColor()` (no `litDust`, no cell 31), and one body shows a burst at most every 0.34 s.)
+
 Track `r12/hits`, from a9759dd. Drawing only: nothing under `src/game`,
 `src/net` or the server changed, and a staged fight gives the same health,
 timers and places frame by frame before and after.

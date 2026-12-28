@@ -17,6 +17,8 @@ export const KO_FALL = 0.18;
 export const KO_BOUNCE = 0.16;
 export const KO_HOLD = 0.3;
 export const KO_SINK = 0.3;
+/** Bodies shorter than this (world units) are one of a swarm. */
+const SMALL_BODY = 2;
 export const KO_TIME = KO_FALL + KO_BOUNCE + KO_HOLD + KO_SINK;
 /** Shatter: pieces fly under gravity, then shrink away. */
 export const SHATTER_FLY = 0.6;
@@ -336,7 +338,7 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
     d.body.quaternion.multiplyQuaternions(Q_TIP, Q_YAW);
     if (t >= T && !d.puffed) {
       d.puffed = true;
-      d.fx.emit("hit-dust", d.ax, d.ay, { radius: 0.75, count: 4 });
+      d.fx.emit("dust", d.ax, d.ay, { radius: 0.75, count: 3 });
     }
     const s = t - T - TUMBLE_REST;
     const k = s > 0 ? Math.max(0, 1 - s / TUMBLE_SHRINK) : 1;
@@ -356,7 +358,8 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
   if (KO.sink > 0 && !d.puffed) {
     d.puffed = true;
     const h = d.height * 0.5;
-    // It goes in a puff of the floor's own dust, not by fading.
-    d.fx.emit("hit-dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.75, count: 4 });
+    // It goes in a puff of the floor's own dust. One of a swarm raises a single scuff, or fifteen at once would fill the field.
+    if (d.height < SMALL_BODY) d.fx.emit("dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.7, count: 1 });
+    else d.fx.emit("hit-dust", d.ax + d.dirX * h, d.ay + d.dirZ * h, { radius: 0.75, count: 4 });
   }
 }

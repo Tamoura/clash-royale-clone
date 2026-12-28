@@ -1,5 +1,8 @@
 # Round 12, track "world": the field looks like a place
 
+(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+Doves cross less often now, and never start over a crowded fight.)
+
 Branch `r12/world`, from a9759dd. Drawing only: `git diff a9759dd -- src/game
 src/net server` is empty; no version, tape or balance number moved.
 

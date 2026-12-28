@@ -1,5 +1,8 @@
 # Round 12, spells: every spell is a moment
 
+(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+Dust takes its colour from `VfxPool.dustColor()`, the whirlwind is thinner and the Comet's light softer.)
+
 Branch `r12/spells` from a9759dd. Drawing only: `src/game`, `src/net`, the
 server, the tapes and every version number are untouched, so replays and
 friend games are the same as before.

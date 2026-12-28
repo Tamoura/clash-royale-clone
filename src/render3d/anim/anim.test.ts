@@ -327,6 +327,19 @@ describe("death motions", () => {
     expect(koPose(KO_TIME, pose()).shrink).toBeCloseTo(0);
   });
 
+  it("a beaten troop goes in one puff of the floor's dust; one of a swarm in a single scuff", () => {
+    for (const [height, preset, count] of [[2.7, "hit-dust", 4], [1.8, "dust", 1]] as const) {
+      const got: Array<[string, number | undefined]> = [];
+      const log: FxApi = { ...fx, emit: (name, _x, _y, o) => void got.push([name, o?.count]) };
+      const root = new THREE.Group();
+      const body = new THREE.Group();
+      root.add(body);
+      const d = startDeath({ motion: "ko", root, body, dirX: 1, dirZ: 0, fall: 0, height, face: null, marks: [], ax: 9, ay: 16, fx: log, seed: 1, activeParts: 0 });
+      for (let t = 0; t <= KO_TIME; t += 0.02) stepDeath(d, root, t, 0.02);
+      expect(got).toEqual([[preset, count]]);
+    }
+  });
+
   it("topples the root toward the recoil direction", () => {
     const root = new THREE.Group();
     const body = new THREE.Group();

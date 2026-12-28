@@ -1,5 +1,8 @@
 # Round 12: towers you are proud to defend
 
+(Joined with the other tracks in [round12-battle-look.md](round12-battle-look.md).
+The fall's dust is the spells' `dustSkirt()` now (no `rollDust`, `tower-cloud`, `collapseDust` or cell 54), and the won crown is cell 56.)
+
 Branch `r12/towers`. Drawing only: nothing in `src/game`, `src/net` or `server` changed, no version
 number, tape or balance number moved.
 
