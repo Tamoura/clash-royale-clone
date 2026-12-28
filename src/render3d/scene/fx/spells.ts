@@ -182,7 +182,7 @@ export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: numb
 
 /** Dust in the air: the arena floor's own colour, lifted toward cream (thrown up in the sun it is paler than the ground it left). */
 export function dustColor(v: VfxPool): number {
-  return new THREE.Color(v.floorColor()).lerp(new THREE.Color(0xf6e8cc), 0.42).getHex();
+  return new THREE.Color(v.floorColor()).lerp(new THREE.Color(0xf6e8cc), 0.32).getHex();
 }
 
 /** A low skirt of dust rolling out from `r0` to about `r1` (tiles). */
@@ -200,9 +200,9 @@ export function dustSkirt(v: VfxPool, wx: number, wz: number, r0: number, r1: nu
     b.vz = Math.sin(a) * (r1 - r0) * 4 * (0.85 + v.rand() * 0.3);
     b.vy = 0.5 + v.rand() * 0.6;
     b.delay = delay + v.rand() * 0.04;
-    b.life = 0.5 + v.rand() * 0.25;
+    b.life = 0.42 + v.rand() * 0.25;
     b.size0 = 0.16;
-    b.size1 = 0.4 + v.rand() * 0.22 + (r1 - r0) * 0.05;
+    b.size1 = 0.3 + v.rand() * 0.24 + (r1 - r0) * 0.05;
     b.color = color;
     b.push = b.size1 * 0.8;
     v.stage.ball(b);
@@ -287,7 +287,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
     s.size0 = puff0 * grow;
     s.size1 = (0.85 * k + 0.25) * grow;
     s.push = 0.3;
-    color(s, 0xe08a3a, 1, 0.42, 0x6e5a50, 1, 0);
+    color(s, 0xffb05a, 1, 0.2, 0xb89a86, 1, 0); // faint: a haze round the balls of fire, not a rope
     s.cell = CELL.PUFF;
     v.spawn("alpha", s);
   }
@@ -311,17 +311,18 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side
     v.spawn("add", s);
   }
   // Balls of fire torn off along the last of the fall: a tail of flame.
-  for (let i = 0; i < 5; i++) {
-    const f = 0.35 + (i / 5) * 0.62;
+  const tail = Math.max(6, Math.round(9 * v.scale()));
+  for (let i = 0; i < tail; i++) {
+    const f = 0.12 + (i / tail) * 0.86;
     const b = clearBall(BALL);
     b.x = sx + (w.x - sx) * f;
     b.y = sy + (ey - sy) * f;
     b.z = sz + (w.z - sz) * f;
     b.vy = 0.8;
     b.delay = f * FIREBALL_FALL;
-    b.life = 0.2;
-    b.size0 = (0.26 + 0.2 * f) * k;
-    b.size1 = (0.4 + 0.22 * f) * k;
+    b.life = 0.15 + 0.08 * f;
+    b.size0 = (0.2 + 0.26 * f) * k;
+    b.size1 = (0.3 + 0.34 * f) * k;
     b.heat = 0.95;
     b.color = FIRE_SMOKE;
     b.push = on ? ROOF_PUSH : 0.6;
@@ -434,17 +435,17 @@ function bolt(
     SEGS.push(ax, ay, az, bx, by, bz, wMul, life);
   };
   for (let i = 1; i <= SEG; i++) {
-    const f = i / SEG;
+    const f = i === SEG ? 1 : (i + (rnd() - 0.5) * 0.6) / SEG; // uneven steps: lightning, not a spring
     // Wander narrows toward the strike point so every bolt lands true.
     const wander = 0.85 * (1 - f * 0.65);
-    const zig = (i % 2 ? 1 : -1) * wander * (0.45 + rnd() * 0.55);
+    const zig = (i % 2 ? 1 : -1) * wander * (0.2 + rnd() * 0.85);
     const N = {
       x: i === SEG ? gx : px + (gx - px) / (SEG - i + 1) + zig,
       z: i === SEG ? gz : pz + (gz - pz) / (SEG - i + 1) + (rnd() - 0.5) * wander,
     };
     inside(N);
     const ny = base + ZAP_TOP * (1 - f);
-    seg(px, py, pz, N.x, ny, N.z, 1 - f * 0.25, ZAP_LIFE);
+    seg(px, py, pz, N.x, ny, N.z, 1 - (i / SEG) * 0.25, ZAP_LIFE);
     // Forks: short branches that die in the air, inside the ring.
     if (i > 1 && i < SEG && forks > 0 && rnd() < 0.5) {
       forks--;
