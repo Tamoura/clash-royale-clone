@@ -8,7 +8,7 @@ import { SHOT_HIT, strokeTint } from "./hits";
 import { CLIP_CONTACT } from "../../cast/unit";
 import { CLASSIC } from "../../cast/variants.classic";
 import { GOLDEN } from "../../cast/variants.golden";
-import { RIBBON_CAP, RIBBON_POINTS, RibbonLayer, SWEEP_CAP, strokeWidth, sweepLife, type Sweep } from "./ribbons";
+import { OPEN, RIBBON_CAP, RIBBON_POINTS, RibbonLayer, SWEEP_CAP, strokeWidth, sweepLife, type Sweep } from "./ribbons";
 
 const blankSweep = (): Sweep => ({
   x: 0, y: 0, z: 0, fx: 0, fz: 1, ux: 1, uy: 0, uz: 0, reach: 1, a0: 1.5, a1: -1.2,
@@ -71,6 +71,22 @@ describe("ribbons (swing arcs and shot tails)", () => {
       const b = blowOf(id);
       expect(b.width / b.reach, id).toBeLessThan(0.36);
     }
+  });
+
+  it("the Golden Age's curved strokes keep a broad tail: no arc comes to a point at both ends", () => {
+    for (const u of [0, 0.2, 0.5]) expect(strokeWidth(u, true)).toBe(1);
+    expect(strokeWidth(1, true)).toBe(strokeWidth(1));
+    // How wide the drawn strip is at its tail, against its widest place.
+    const tail = (lanes: number): number => {
+      const l = layer();
+      l.sweep({ ...blankSweep(), lanes }, 0);
+      l.flush(0.1);
+      const p = l.mesh.geometry.getAttribute("position");
+      const w = Array.from({ length: RIBBON_POINTS }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i * 2).distanceTo(new THREE.Vector3().fromBufferAttribute(p, i * 2 + 1)));
+      return w[0] / Math.max(...w);
+    };
+    expect(tail(1)).toBeLessThan(0.05);
+    expect(tail(OPEN)).toBeGreaterThan(0.9);
   });
 
   it("strokes and tails stay under the bloom threshold in both ends' colours", () => {

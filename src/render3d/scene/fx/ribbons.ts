@@ -17,7 +17,9 @@
  * that dies away toward the tail, where the stroke dries out in ragged
  * bristles. It narrows fast at the blade and has no end of its own (a cut-off
  * end reads as a tusk or a pipe). Colours stay under the bloom threshold (art
- * bible 5). A stroke is open, thin and lopsided: never a crescent.
+ * bible 5). A stroke is open, thin and lopsided: never a crescent. In the
+ * Golden Age, which has no crescents at all, a curved stroke does not come to
+ * a point at its tail either (OPEN): it ends broad, in loose bristles.
  */
 import * as THREE from "three";
 import { INK_COLOR } from "../../look/material";
@@ -27,6 +29,8 @@ export const RIBBON_POINTS = 12;
 export const RIBBON_CAP = 72;
 /** Swings kept at once; a new one past this takes the oldest one's place. */
 export const SWEEP_CAP = 28;
+/** `lanes` of a curved stroke whose tail stays broad (the Golden Age's). */
+export const OPEN = 2;
 
 /** One swing: its path, its brush and its timing (world units, seconds). */
 export interface Sweep {
@@ -50,7 +54,7 @@ export interface Sweep {
   side: number;
   /** World units toward the camera (over the bodies beside it). */
   push: number;
-  /** 0 = a straight, smooth thrust; 1 = a curve with ragged bristles; 3 = three claw strokes side by side. */
+  /** 0 = a straight, smooth thrust; 1 = a curve with ragged bristles; OPEN = the same with a broad tail; 3 = three claw strokes side by side. */
   lanes: number;
   /** Seconds the head takes along the path, how far the tail lags it, and how far in it starts. */
   time: number;
@@ -109,8 +113,8 @@ const ease = (t: number): number => 1 - (1 - clamp01(t)) ** 2;
 /** Seconds a swing is on screen. */
 export const sweepLife = (s: Pick<Sweep, "time" | "lag" | "skip">): number => s.time + s.lag - s.skip;
 
-/** The share of a stroke's width at `u` along it: a point at the tail, fattest at three quarters, narrowing fast to a sliver at the blade. */
-export const strokeWidth = (u: number): number => (u < 0.76 ? (u / 0.76) ** 0.9 : 1 - 14.2 * (u - 0.76) ** 2);
+/** The share of a stroke's width at `u` along it: a point at the tail (an open one stays broad), fattest at three quarters, narrowing fast to a sliver at the blade. */
+export const strokeWidth = (u: number, open = false): number => (u < 0.76 ? (open ? 1 : (u / 0.76) ** 0.9) : 1 - 14.2 * (u - 0.76) ** 2);
 
 export class RibbonLayer {
   readonly mesh: THREE.Mesh;
@@ -201,7 +205,7 @@ export class RibbonLayer {
         pz = qz / l;
       }
       const u = j / (n - 1);
-      const w = 0.5 * width * (blade ? strokeWidth(u) : u ** 0.75);
+      const w = 0.5 * width * (blade ? strokeWidth(u, lanes === OPEN) : u ** 0.75);
       // From the side's colour at the tail to the core's by three quarters along.
       const k = clamp01((u - 0.2) / 0.54);
       const o = (from + j) * 3;

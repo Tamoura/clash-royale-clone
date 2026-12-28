@@ -84,12 +84,31 @@ own castle as its picture. It says the rules are the same.
 - **Birds** fly along the side of the field, off the lanes, with no shadows.
 - **Floors**: emblems are printed into the ground, not laid on top. Blown sand
   and snow stay along the walls; the middle, where troops walk, is swept.
-- **No stutter the first time a spell is played.** Shaders were compiled for
-  the screen, but a battle draws into the composer's own target, which needs
+- **Less of a stutter the first time a spell is played.** Shaders were compiled
+  for the screen, but a battle draws into the composer's own target, which needs
   another set. `warmShaders` (scene/post.ts) compiles the right ones as the
-  battle starts: 0 new ones in a fight, where the live game has 1 to 4.
+  battle starts, so a spell builds none (the live game built 1 to 4). That was
+  not enough: a driver finishes a shader at its first draw. So `drawHiddenOnce`
+  draws everything the battle hides once, into one pixel no one sees. First
+  Fireball, lowest level, processor slowed 4 times: 159 ms live, 387 ms with the
+  shaders only compiled, 198 ms now (a calm frame is 69 ms). It costs about a
+  quarter of a second at the start of a battle, on the same slowed processor.
 - **Floors are painted faster.** The slow noise is sampled on a coarse grid and
   read a row at a time.
+
+## The last check before publishing
+
+Two fresh checks went over the finished round: one staged every reviewer's case
+again, one played the built game (friend games between this version and the
+live one, team play, Watch again, a save from the live game, offline).
+Everything worked. Three small things were put right:
+
+- the first-spell stutter above;
+- **no crescents in the Golden Age**: a spinner's stroke came to a point at both
+  ends for a frame or two. Curved strokes there keep a broad tail of loose
+  bristles (`OPEN`, fx/ribbons.ts);
+- an old slip, not from this round: on a small phone with big text, "Next tower
+  wins!" stayed on screen in the battle after an overtime battle.
 
 ## Numbers
 
@@ -145,6 +164,10 @@ Times are from software drawing on a server: a hint, not a promise.
 
 ## What is left
 
+- In the heaviest seconds the camera's shake makes the detailed floors shimmer
+  at a very fine scale, a little more than before. It is movement, not
+  flashing, and reduced motion takes it away. A calmer Comet shake is worth a
+  try next time.
 - Everything was judged from software drawing on a server. The feel of the
   hits, the shake and the frame rate need a few minutes on a real phone.
 - The download is 27.6 kB bigger (3.4%), most of it from the four tracks.

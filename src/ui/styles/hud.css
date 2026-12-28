@@ -1554,8 +1554,10 @@
 #topbar.v2 .phase-chip[data-phase="overtime"] {
   box-shadow: 0 0 0 2px #ff6e6e, 0 3px 8px rgba(0, 0, 0, 0.55);
 }
+/* Hidden wins over the overtime layout below, which sets a display of its own
+   (on a small phone "Next tower wins!" stayed up into the next battle). */
 #topbar.v2 .phase-chip[hidden] {
-  display: none;
+  display: none !important;
 }
 /* The phase's picture and its headline share the first row. */
 #topbar.v2 .phase-chip-row {

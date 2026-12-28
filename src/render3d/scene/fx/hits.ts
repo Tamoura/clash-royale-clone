@@ -19,10 +19,11 @@ import { blowOf, BLOW_TINT, type Blow } from "../../impactfx";
 import { MODE_BOUNCE, clearSpec, type ParticleSpec } from "../../particles";
 import type { ProjectileStyle, ShotKind } from "../../projectiles";
 import type { Battle3D } from "../../scene3d";
+import { ARABIC } from "../../theme";
 import { toWorld } from "../common";
 import { CELL } from "./atlas";
 import type { VfxPool } from "./pool";
-import { RibbonLayer, type Sweep } from "./ribbons";
+import { OPEN, RibbonLayer, type Sweep } from "./ribbons";
 import { fxTeamColor } from "./spells";
 
 const S = clearSpec({} as ParticleSpec);
@@ -218,7 +219,7 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
     core: strokeTint(side), side: fxTeamColor(side), time, lag: 0.075 + 0.012 * blow.weight, skip: late ? time * 0.2 : 0,
     // A spin's far half passes behind the spinner.
     push: blow.swing === "spin" ? 0.35 : 1.4,
-    lanes: blow.swing === "thrust" ? 0 : blow.kind === "claw" ? 3 : 1,
+    lanes: blow.swing === "thrust" ? 0 : blow.kind === "claw" ? 3 : ARABIC ? OPEN : 1,
   });
   ribbonsOf(b)?.sweep(SWEEP, (b.fx as VfxPool).now);
 }

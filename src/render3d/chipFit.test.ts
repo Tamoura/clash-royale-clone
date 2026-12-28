@@ -100,6 +100,10 @@ describe("the chip's steps in the stylesheet", () => {
     expect(decls('#topbar.v2 .phase-chip[data-phase="overtime"]:is([data-fit="2"], [data-fit="3"]) .phase-chip-row').display).toBe("contents");
   });
 
+  it("a hidden chip stays hidden at every step: overtime's own layout never brings it back in the next battle", () => {
+    expect(decls("#topbar.v2 .phase-chip[hidden]").display).toBe("none !important");
+  });
+
   it("step 3 is a step smaller, never under 12 px, and follows the text size", () => {
     const size = decls('#topbar.v2 .phase-chip[data-fit="3"]')["font-size"];
     expect(size).toMatch(/var\(--text-scale\)/);

@@ -440,6 +440,64 @@ export function warmShaders(b: Battle3D): void {
 }
 
 /**
+ * Draw what the battle hides once, into a single pixel of the composer's
+ * buffer that no one sees. A built shader is not a ready one: a graphics
+ * driver finishes its work at the first draw, so the first Fireball of a
+ * session still froze a slow device. Hidden lights stay off (one more light
+ * would be another set of shaders) and the shadow map is left alone.
+ */
+export function drawHiddenOnce(b: Battle3D): void {
+  if (!b.composer) return;
+  const r = b.renderer;
+  const buffer = b.composer.readBuffer;
+  const undo: (() => void)[] = [];
+  const show = (o: THREE.Object3D, inHidden: boolean): void => {
+    const hidden = inHidden || !o.visible;
+    if (hidden) {
+      const { visible, frustumCulled } = o;
+      o.visible = !(o as THREE.Light).isLight;
+      o.frustumCulled = false;
+      const m = o as THREE.InstancedMesh;
+      const count = m.isInstancedMesh ? m.count : 0;
+      if (m.isInstancedMesh) m.count = Math.min(1, m.instanceMatrix.count);
+      const range = m.isMesh ? m.geometry.drawRange : null;
+      const drawn = range?.count ?? 0;
+      if (range) range.count = Math.min(drawn || 3, 3);
+      undo.push(() => {
+        Object.assign(o, { visible, frustumCulled });
+        if (m.isInstancedMesh) m.count = count;
+        if (range) range.count = drawn;
+      });
+    }
+    for (const c of o.children) show(c, hidden);
+  };
+  try {
+    const { scissor, scissorTest } = buffer;
+    const box = scissor.clone();
+    const sm = r.shadowMap;
+    const stale = sm.needsUpdate;
+    const was = r.getRenderTarget();
+    undo.push(() => {
+      scissor.copy(box);
+      buffer.scissorTest = scissorTest;
+      sm.needsUpdate = stale;
+      r.setRenderTarget(was);
+    });
+    show(b.scene, false);
+    sm.needsUpdate = false;
+    scissor.set(0, 0, 1, 1);
+    buffer.scissorTest = true;
+    r.setRenderTarget(buffer);
+    r.render(b.scene, b.camera);
+  } catch {
+    // Like the warm-up: a failure only costs a hitch later.
+  } finally {
+    // Backwards, so a geometry two things share gets its first range back.
+    for (const back of undo.reverse()) back();
+  }
+}
+
+/**
  * C44: compile, without drawing, the shader variants for the other side of
  * the light-state line between L3 and L4 (the shadow map and the rim light
  * on or off), so a later step across it mid-fight (L0-L3 down to L4, or the
@@ -684,6 +742,7 @@ export function sampleQuality(b: Battle3D): void {
       const count = (): number => b.renderer.info?.programs?.length ?? 0;
       const [t0, n0] = [performance.now(), count()];
       warmShaders(b);
+      drawHiddenOnce(b);
       const [t1, n1] = [performance.now(), count()];
       const other = wantsLightPrepare(b.quality) ? `, the other light state in ${Math.round(prepareLightVariants(b))} ms (${count() - n1} more)` : "";
       console.info(`[graphics] L${b.quality.index}: battle shaders ready in ${Math.round(t1 - t0)} ms (${n1 - n0} new)${other}`);

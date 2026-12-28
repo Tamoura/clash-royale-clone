@@ -22,6 +22,7 @@ import {
   troopShadowLevel,
   wantsLightPrepare,
   warmShaders,
+  drawHiddenOnce,
 } from "./post";
 import { LIGHT_RIG, SHADOW_SLOPE, SUN_DIRECTION } from "./sky";
 import { CAM_HOME } from "./common";
@@ -334,18 +335,20 @@ describe("art bible contract (stage)", () => {
       const lightGroup = new THREE.Group();
       lightGroup.add(sun, fill, new THREE.DirectionalLight());
       let compiles = 0;
+      let draws = 0;
       const renderer = {
         shadowMap: { enabled: true, needsUpdate: false },
         getRenderTarget: () => null,
         setRenderTarget: () => {},
         compile: () => void compiles++,
+        render: () => void draws++,
         info: { programs: [] },
       };
       const b = {
-        quality: gov, sun, fillLight: fill, lightGroup, renderer, composer: { readBuffer: {} },
+        quality: gov, sun, fillLight: fill, lightGroup, renderer, composer: { readBuffer: { scissor: new THREE.Vector4(), scissorTest: false } },
         scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(), dying: [], lastFrameAt: 0, resize: () => {},
       } as unknown as Battle3D;
-      return { gov, b, compiles: () => compiles };
+      return { gov, b, compiles: () => compiles, draws: () => draws };
     };
     const auto = build("auto");
     expect(auto.gov.index).toBe(0);
@@ -353,11 +356,13 @@ describe("art bible contract (stage)", () => {
     sampleQuality(auto.b);
     sampleQuality(auto.b);
     expect(auto.compiles()).toBe(2);
+    expect(auto.draws()).toBe(1); // what it hides, drawn once behind the scenes (drawHiddenOnce)
     const pinned = build("high");
     setDioramaQuality(pinned.b, false);
     sampleQuality(pinned.b);
     sampleQuality(pinned.b);
     expect(pinned.compiles()).toBe(1);
+    expect(pinned.draws()).toBe(1);
     new QualityGovernor("auto", "high");
   });
 });
@@ -396,6 +401,53 @@ describe("auto graphics wiring (C44)", () => {
     // The page's first arena is built before the composer: nothing to match yet, so nothing is wasted.
     warmShaders({ ...b, composer: undefined } as unknown as Battle3D);
     expect(into).toHaveLength(1);
+  });
+
+  it("draws what a battle hides once, into one unseen pixel, and leaves the scene exactly as it was", () => {
+    const scene = new THREE.Scene();
+    const shown = new THREE.Mesh(new THREE.BoxGeometry());
+    // An empty particle layer, a spell's mark in a hidden group, a lamp that is off, a ribbon with nothing in the air.
+    const layer = new THREE.InstancedMesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial(), 8);
+    layer.count = 0;
+    layer.visible = false;
+    const spell = new THREE.Group();
+    const mark = new THREE.Mesh(new THREE.PlaneGeometry());
+    const glow = new THREE.PointLight();
+    spell.add(mark, glow);
+    spell.visible = false;
+    const lamp = new THREE.DirectionalLight();
+    lamp.visible = false;
+    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry());
+    ribbon.geometry.setDrawRange(0, 0);
+    ribbon.visible = false;
+    scene.add(shown, layer, spell, lamp, ribbon);
+    const all = [shown, layer, spell, mark, glow, lamp, ribbon];
+    const state = (): unknown[] => all.map((o) => [o.visible, o.frustumCulled, (o as THREE.InstancedMesh).count, { ...(o as THREE.Mesh).geometry?.drawRange }]);
+    const before = state();
+    const readBuffer = { scissor: new THREE.Vector4(0, 0, 640, 480), scissorTest: false };
+    let target: unknown = null;
+    let fail = false;
+    const seen: unknown[] = [];
+    const shadowMap = { needsUpdate: true };
+    const render = (): void => {
+      seen.push([target === readBuffer, readBuffer.scissor.toArray(), readBuffer.scissorTest, shadowMap.needsUpdate]);
+      expect([layer.visible, spell.visible, mark.visible, ribbon.visible]).toEqual([true, true, true, true]);
+      expect([layer.count, layer.frustumCulled, ribbon.geometry.drawRange.count]).toEqual([1, false, 3]);
+      // A light that is off would make it another scene, with other shaders.
+      expect([lamp.visible, glow.visible]).toEqual([false, false]);
+      expect(shown.frustumCulled).toBe(true);
+      if (fail) throw new Error("context lost");
+    };
+    const renderer = { getRenderTarget: () => target, setRenderTarget: (t: unknown) => void (target = t), shadowMap, render };
+    const b = { renderer, composer: { readBuffer }, scene, camera: new THREE.OrthographicCamera() } as unknown as Battle3D;
+    for (fail of [false, true]) {
+      drawHiddenOnce(b);
+      expect(state()).toEqual(before);
+      expect([target, readBuffer.scissor.toArray(), readBuffer.scissorTest, shadowMap.needsUpdate]).toEqual([null, [0, 0, 640, 480], false, true]);
+    }
+    expect(seen).toEqual([[true, [0, 0, 1, 1], true, false], [true, [0, 0, 1, 1], true, false]]);
+    drawHiddenOnce({ ...b, composer: undefined } as unknown as Battle3D);
+    expect(seen).toHaveLength(2);
   });
 
   it("compiles the other light state into the composer's target, then puts everything back", () => {
