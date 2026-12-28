@@ -5,6 +5,7 @@ import { CARDS, getCard, type CardId } from "../../../game/cards";
 import { setPrefs } from "../../../ui/prefs";
 import type { ParticleSpec } from "../../particles";
 import battleSource from "../../../game/battle.ts?raw";
+import type { Entity } from "../../../game/battle";
 import { CELL_COUNT, DECAL_CELL, cellRect, decalRect } from "./atlas";
 import { DECAL_CAP, DecalLayer, pickDecalSlot } from "./decals";
 import { GLYPHS, layoutGlyphs } from "./glyphs";
@@ -511,6 +512,27 @@ describe("bloom contract and toon FX", () => {
       }
     }
     for (let i = 1; i < widest.length; i++) expect(widest[i]).toBeGreaterThan(widest[i - 1]);
+  });
+
+  it("however many fighters strike one body, it shows under three pops a second; a heavier blow always shows", async () => {
+    const { CELL } = await import("./atlas");
+    const { POP_GAP, contact } = await import("./hits");
+    expect(1 / POP_GAP).toBeLessThan(3);
+    const v = new VfxPool(host());
+    let pops = 0;
+    v.spawn = (_k, p) => void (pops += p.cell === CELL.CHOMP || p.cell === CELL.POW ? 1 : 0);
+    const b = { fx: v, byId: new Map() } as unknown as Parameters<typeof contact>[0];
+    const giant = { kind: "troop", radius: 0.8, flying: false } as unknown as Entity;
+    // Fifteen nips a second for two seconds.
+    for (let f = 0; f < 30; f++) {
+      contact(b, v, { kind: "bite", weight: 1 }, giant, 9, 12, 9, 13);
+      for (let i = 0; i < 4; i++) v.update(1 / 60);
+    }
+    expect(pops).toBeGreaterThanOrEqual(5);
+    expect(pops).toBeLessThanOrEqual(6);
+    pops = 0;
+    contact(b, v, { kind: "crush", weight: 4 }, giant, 9, 12, 9, 13);
+    expect(pops).toBeGreaterThan(0);
   });
 
   it("only the small core of a pop is hot, and nothing sprays rays out of a point", async () => {

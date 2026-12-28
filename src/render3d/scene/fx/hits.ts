@@ -32,14 +32,18 @@ const C = new THREE.Color();
 export const POP_SIZE = [0, 0.78, 1.18, 1.52, 1.85] as const;
 /** Seconds a pop's biggest shape is on screen: far under a quarter second. */
 export const POP_LIFE = 0.16;
-/** A body shows at most one light pop in this many seconds: a swarm's nips never turn into a flicker. */
-const POP_GAP = 0.1;
+/**
+ * Seconds between two pops on one body, unless the second blow is a heavier
+ * one: under three a second however many fighters are round it, so a swarm's
+ * nips never turn into a flicker (each fighter's own stroke still shows).
+ */
+export const POP_GAP = 0.34;
 /** World units pops stand toward the camera: over the bodies they land on. */
 const OVER = 1.5;
 
 const RIBBONS = new WeakMap<Battle3D, RibbonLayer>();
-/** Pool time of the last light pop on a body. */
-const POPPED = new WeakMap<Entity, number>();
+/** The last pop on a body: when (pool time), and how heavy. */
+const POPPED = new WeakMap<Entity, { at: number; weight: number }>();
 
 /** Build the ribbon layer and hang it on the pool's clock (initFx, once per view). */
 export function initHits(b: Battle3D, v: VfxPool): void {
@@ -128,9 +132,12 @@ export function whoStands(b: Battle3D, x: number, y: number, reach = 0.5): Entit
 /** `blow` lands on `target` at arena (tx, ty), coming from (fromX, fromY). */
 export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weight">, target: Entity | null, tx: number, ty: number, fromX: number, fromY: number): void {
   const { kind, weight } = blow;
-  if (weight === 1 && target) {
-    if (Math.abs(v.now - (POPPED.get(target) ?? -1)) < POP_GAP) return;
-    POPPED.set(target, v.now);
+  if (target) {
+    let last = POPPED.get(target);
+    if (!last) POPPED.set(target, (last = { at: -1, weight: 0 }));
+    if (Math.abs(v.now - last.at) < POP_GAP && weight <= last.weight) return;
+    last.at = v.now;
+    last.weight = weight;
   }
   const d = Math.max(1e-3, Math.hypot(tx - fromX, ty - fromY));
   const dx = (tx - fromX) / d;
