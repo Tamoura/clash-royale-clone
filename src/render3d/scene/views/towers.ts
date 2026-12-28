@@ -902,7 +902,7 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
       }
       rig.gun.rotation.y = yaw;
       const k = rig.king ? rig.slump * rig.slump * (3 - 2 * rig.slump) : 0;
-      const kick = kickBack(rig.shotT, 0.32) * 0.2;
+      const kick = kickBack(rig.shotT, 0.34) * 0.3;
       rig.gun.position.set(rig.keep.gunAt.x - rig.shotX * kick, rig.keep.gunAt.y - 0.3 * k, rig.keep.gunAt.z - rig.shotZ * kick);
       rig.gun.rotation.x = 0.35 * k;
     }
@@ -923,7 +923,7 @@ export function updateTower(b: Battle3D, view: EntityView, e: Entity, dt: number
     if (moment?.faceCamera) mount.rotation.y = rig.camSide > 0 ? 0 : Math.PI;
     mount.position.y = rig.keep.crew.y + (moment?.hop ?? 0) / TOWER_SCALE;
     // Each shot rocks the archer back on their heels for a blink.
-    const kick = rig.gun ? 0 : kickBack(rig.shotT, 0.22) * 0.13;
+    const kick = rig.gun ? 0 : kickBack(rig.shotT, 0.26) * 0.2;
     mount.position.x = rig.keep.crew.x - rig.shotX * kick;
     // The King steps out from under his canopy to the front of his dais, where you see him.
     mount.position.z = rig.keep.crew.z - rig.shotZ * kick + (moment && rig.king ? rig.camSide * KING_STEP_OUT : 0);
@@ -1087,7 +1087,8 @@ function throwPieces(b: Battle3D, e: { x: number; y: number }, cell: number, n: 
     s.drag = 0.4;
     s.life = 0.5 + v.rand() * 0.28;
     s.size0 = size * (0.8 + v.rand() * 0.5);
-    s.size1 = s.size0 * 0.8;
+    // They shrink away as they land; a see-through brick would read as jelly.
+    s.size1 = s.size0 * 0.4;
     s.rot = v.rand() * Math.PI * 2;
     s.spin = (v.rand() * 2 - 1) * 11;
     const shade = 0.82 + v.rand() * 0.26;
@@ -1096,7 +1097,7 @@ function throwPieces(b: Battle3D, e: { x: number; y: number }, cell: number, n: 
     s.g0 = s.g1 = TINT.g;
     s.b0 = s.b1 = TINT.b;
     s.a0 = 1;
-    s.a1 = 0.5;
+    s.a1 = 0.95;
     s.cell = cell;
     s.push = 0.5;
     v.spawn("alpha", s);
@@ -1119,13 +1120,16 @@ function flyChips(b: Battle3D, rig: TowerRig, e: Entity, dx: number, dz: number,
 
 /** The puff a shot leaves: a small one by the archer's bow, a round cloud at the cannon's mouth. */
 function shotPuff(b: Battle3D, rig: TowerRig, e: Entity): void {
+  const v = b.fx as VfxPool;
+  if (!v.emitWorld) return; // a test's stand-in effects
   const at = rig.gun ? rig.keep.gunAt : rig.keep.crew;
-  const reach = (rig.gun ? 0.75 : 0.45) * TOWER_SCALE;
-  const up = rig.gun ? 0.4 : rig.crew.height * 0.55;
-  b.fx.emit("tower-puff", e.x + at.x * TOWER_SCALE + rig.shotX * reach, e.y + at.z * TOWER_SCALE + rig.shotZ * reach, {
-    z: (at.y + up) * TOWER_SCALE,
-    radius: rig.gun ? 1.5 : 0.8,
-    count: rig.gun ? 5 : 2,
+  const reach = (rig.gun ? 0.85 : 0.5) * TOWER_SCALE;
+  const w = toWorld(e.x, e.y);
+  // Nudged toward the camera, so it shows over the archer who shoots away from you.
+  v.emitWorld("tower-puff", w.x + at.x * TOWER_SCALE + rig.shotX * reach, (at.y + (rig.gun ? 0.42 : rig.crew.height * 0.5)) * TOWER_SCALE, w.z + at.z * TOWER_SCALE + rig.shotZ * reach, {
+    radius: rig.gun ? 1.9 : 1.15,
+    count: rig.gun ? 5 : 3,
+    push: 1.4,
   });
 }
 
@@ -1318,6 +1322,44 @@ export function collapseDust(): number {
 /** A ruin's scorched ground: a soft decal tinted toward the floor, at most 0.6 opaque. */
 export const RUIN_SCORCH_ALPHA = 0.45;
 
+/**
+ * The dust ring of a falling tower: evenly spaced puffs rolling out along
+ * the ground from its walls, thick for a moment and gone in about 0.6 s.
+ * They draw at their own depth (no push toward the camera), so troops in
+ * front of the tower stand in front of the dust.
+ */
+function rollDust(b: Battle3D, ax: number, ay: number, r: number, k: number, color: number): void {
+  const v = b.fx as VfxPool;
+  if (!v.spawn) return;
+  const w = toWorld(ax, ay);
+  const n = Math.max(11, Math.round(22 * v.scale()));
+  TINT.setHex(color);
+  for (let i = 0; i < n; i++) {
+    const a = ((i + v.rand() * 0.6) / n) * Math.PI * 2;
+    const s = clearSpec(SPEC);
+    const sp = (4.4 + v.rand() * 1.4) * k;
+    s.x = w.x + Math.cos(a) * r;
+    s.z = w.z + Math.sin(a) * r;
+    s.y = 0.18 + v.rand() * 0.2;
+    s.vx = Math.cos(a) * sp;
+    s.vz = Math.sin(a) * sp;
+    s.vy = 0.25 + v.rand() * 0.35;
+    s.drag = 4.2;
+    s.life = 0.48 + v.rand() * 0.2;
+    s.size0 = (0.62 + v.rand() * 0.2) * k;
+    s.size1 = (1.25 + v.rand() * 0.3) * k;
+    s.rot = (v.rand() - 0.5) * 0.7;
+    s.spin = (v.rand() - 0.5) * 1.2;
+    s.r0 = s.r1 = TINT.r;
+    s.g0 = s.g1 = TINT.g;
+    s.b0 = s.b1 = TINT.b;
+    s.a0 = 0.92;
+    s.a1 = 0;
+    s.cell = CELL.DUST;
+    v.spawn("alpha", s);
+  }
+}
+
 /** When the won crown pops up out of the heap, seconds into the fall. */
 const CROWN_AT = 0.8;
 
@@ -1347,11 +1389,18 @@ function fellTower(b: Battle3D, ax: number, ay: number, king: boolean, side: Sid
     if (t >= FALL_BUCKLE && !rolled) {
       rolled = true;
       stump.visible = true;
-      b.fx.emit("tower-roll", ax, ay, { radius: king ? 1.8 : 1.3, color: dust });
+      rollDust(b, ax, ay, (king ? KING_RADIUS : PRINCESS_RADIUS) * 1.25 * TOWER_SCALE, king ? 1.3 : 1, dust);
+      b.fx.emit("tower-cloud", ax, ay, { radius: king ? 1.7 : 1.25, color: dust });
+      // Tiles burst off each roof as it leaves, masonry off the walls all round.
+      const at = { x: ax, y: ay };
       const team = tileTint(keepUniformsOf(stump)!);
-      const top = king ? 2.9 : 2.3;
-      throwPieces(b, { x: ax, y: ay }, CELL.TILE, king ? 12 : 8, 0, top, 0, 0, 0, 0, king ? 5 : 4, team, 0.6);
-      throwPieces(b, { x: ax, y: ay }, CELL.BRICK, king ? 16 : 10, 0, top * 0.6, 0, 0, 0, 0, king ? 5 : 4, KEEP_STONE[towerStyle(LOOK, arabic ? "golden" : "classic").wall.enemy], 0.4);
+      const style = towerStyle(LOOK, arabic ? "golden" : "classic");
+      const stone = KEEP_STONE[teamSide(side) === "enemy" ? style.wall.enemy : style.wall.player];
+      for (const { part, piece } of heap.flights) {
+        if (part < HEAP.caps || part >= HEAP.caps + 4) continue;
+        throwPieces(b, at, CELL.TILE, king ? 4 : 3, piece.x0, piece.y0 - 0.2, piece.z0, piece.dx, piece.dz, 1.1, king ? 4.6 : 3.8, team, 0.5);
+        throwPieces(b, at, CELL.BRICK, king ? 4 : 3, piece.x0, piece.y0 * 0.5, piece.z0, piece.dx, piece.dz, 1.3, king ? 4.8 : 4, stone, 0.42);
+      }
       addShake(b, king ? 0.85 : 0.5);
       markShadowsDirty(b);
     }

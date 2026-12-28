@@ -2195,9 +2195,9 @@ export function craftRuin(spec: RuinSpec): RuinBuild {
       },
     });
   }
-  // The team's banner, planted in the heap once the dust clears.
+  // The team's banner, planted in the ruin once the dust clears.
   h.part = HEAP.flag;
-  const fk = king ? 1.55 : 1.25;
+  const fk = king ? 1.5 : 1.25;
   h.cyl(0.035 * fk, 0.045 * fk, 1.05 * fk, WOOD_LT, 0, 0.525 * fk, 0, 7, null, { ink: true });
   h.add(new THREE.SphereGeometry(0.075 * fk, 8, 6), GOLD, 0, 1.08 * fk, 0);
   const cloth = new THREE.BoxGeometry(0.56 * fk, 0.4 * fk, 0.03, 4, 1);
@@ -2208,11 +2208,12 @@ export function craftRuin(spec: RuinSpec): RuinBuild {
     cp.setY(i, cp.getY(i) * (1 - 0.18 * f) - 0.05 * f * fk);
   }
   cloth.computeVertexNormals();
-  h.add(cloth, 0xffffff, camSide * 0.3 * fk, 0.82 * fk, 0, 0, (x) => 0.82 + 0.25 * smooth(0, 0.3 * fk, Math.abs(x)), { team: 1, ink: true });
-  const flagAt = { x: (king ? -0.5 : 0.02) * R * camSide, y: STUMP_Y + 0.05, z: (king ? 0.3 : -0.05) * R * camSide };
+  h.add(cloth, 0xffffff, -camSide * 0.3 * fk, 0.82 * fk, 0, Math.PI, (x) => 0.82 + 0.25 * smooth(0, 0.3 * fk, Math.abs(x)), { team: 1, ink: true });
+  // On the tallest broken tower (back left), its cloth flying outward: clear of the red heap and of the King who climbs it after a loss.
+  const flagAt = { x: -tx * camSide, y: STUMP_Y + 0.28 * (king ? 1.3 : 1), z: -tx * camSide };
   flights.push({
     part: HEAP.flag,
-    piece: { x0: flagAt.x, y0: flagAt.y, z0: flagAt.z, x1: flagAt.x, y1: flagAt.y, z1: flagAt.z, dx: 0.6 * camSide, dz: 0.8 * camSide, tilt0: 0, turn: 0.14, yaw: 0, up: 0, launch: king ? FLAG_RISE_KING : FLAG_RISE, pops: true, rises: true },
+    piece: { x0: flagAt.x, y0: flagAt.y, z0: flagAt.z, x1: flagAt.x, y1: flagAt.y, z1: flagAt.z, dx: -camSide, dz: 0, tilt0: 0, turn: 0.1, yaw: 0, up: 0, launch: king ? FLAG_RISE_KING : FLAG_RISE, pops: true, rises: true },
   });
   if (king) {
     // The canopy's roof drops onto the heap behind the King's place, askew.

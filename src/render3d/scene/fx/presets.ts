@@ -352,13 +352,10 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   "tower-dust": [
     { pool: "alpha", cell: CELL.DUST, count: 3, min: 2, life: [0.26, 0.4], dir: "up", spread: 1.3, speed: [0.5, 1.2], area: 0.25, drag: 2.5, size0: [0.32, 0.42], size1: [0.75, 1.0], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
   ],
-  // The falling tower's dust: a low ring rolling out past the paving and a
-  // soft cloud over the sinking walls. Both are gone within 0.75 s, and the
-  // ring draws at its own depth (no push), so troops beside the tower stand
-  // in front of it.
-  "tower-roll": [
-    { pool: "alpha", cell: CELL.DUST, count: 18, min: 10, life: [0.5, 0.7], dir: "out", speed: [4.6, 6.2], vy: [0.1, 0.5], area: 1, edge: true, height: [0.1, 0.35], drag: 4, size0: [0.6, 0.8], size1: [1.2, 1.5], spin: [-0.9, 0.9], color0: 0xd9cbb0, alpha0: 0.85, alpha1: 0 },
-    { pool: "alpha", cell: CELL.DUST, count: 9, min: 5, life: [0.45, 0.75], delay: [0, 0.16], dir: "up", spread: 0.9, speed: [0.8, 1.9], area: 0.75, height: [0.5, 1.5], drag: 1.8, size0: [0.7, 0.95], size1: [1.3, 1.6], spin: [-0.6, 0.6], color0: 0xd9cbb0, alpha0: 0.85, alpha1: 0 },
+  // The soft cloud over a falling tower's sinking walls (its rolling ring is
+  // views/towers.ts rollDust): gone within 0.8 s, at its own depth.
+  "tower-cloud": [
+    { pool: "alpha", cell: CELL.DUST, count: 9, min: 5, life: [0.45, 0.7], delay: [0, 0.14], dir: "up", spread: 0.9, speed: [0.8, 1.9], area: 0.75, height: [0.5, 1.5], drag: 1.8, size0: [0.7, 0.95], size1: [1.3, 1.6], spin: [-0.6, 0.6], color0: 0xd9cbb0, alpha0: 0.85, alpha1: 0 },
   ],
   // A thin curl of smoke off a badly hurt roof.
   "tower-wisp": [
