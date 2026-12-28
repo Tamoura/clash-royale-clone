@@ -537,7 +537,9 @@ export function stagePalette(look: ArenaLook): StagePalette {
 
 /** Which looks stand in a town (see ArenaLook.street): the two night streets, and the towns of the wide view. */
 const STREETS: Readonly<Record<string, ArenaLook["street"]>> = {
-  souk: { night: true, far: true }, neon: { night: true, far: true },
+  souk: { night: true, far: true }, neon: { night: true, far: true }, medina: { night: true, far: true },
+  courtyard: { night: false, far: false }, artisans: { night: false, far: false },
+  bone: { night: false, far: false }, royal: { night: false, far: false },
 };
 
 // Every look carries its stage palette.

@@ -195,7 +195,7 @@ function slabs(g: G, r: () => number): void {
 
 /** Rounded setts, laid in courses; street.ts lays the lamps' light on them. */
 function cobbles(g: G, r: () => number): void {
-  box(g, 0, 0, 128, 64, grey(0.58));
+  box(g, 0, 0, 128, 64, grey(0.64));
   for (let j = 0; j < 4; j++) for (let i = -1; i < 6; i++) {
     const x = i * 25.6 + (j % 2) * 12.8;
     const v = 0.74 + r() * 0.24;

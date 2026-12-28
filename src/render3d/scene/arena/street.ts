@@ -64,6 +64,7 @@ export interface StreetRecipe {
   roofs: readonly number[];
   domes: readonly number[];
   ground: number;
+  water: number;
   /** Window light, picked per window. */
   glows: readonly number[];
   /** Light painted into the walls: at the doors, up at the roofs, and on what faces the sky. */
@@ -86,10 +87,10 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
     : {
         walls: night ? [0xc87860, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xd8876a, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
         trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x7a8a96, 0x9a7a5a], domes: [0x59c8a0],
-        ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffae58, 0xffe0a0, 0x9cecc8, 0xcdb0ff],
+        ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffae58, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
   return {
-    golden, night, ...base,
+    golden, night, ...base, water: tone(mix(look.band.fill, night ? 0x9ab0d8 : 0xffffff, 0.2), night ? 0.92 : 0.84, 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
     high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
     sky: night ? (golden ? [0.5, 0.5, 0.8] : [0.6, 0.57, 0.86]) : [1.02, 1.0, 0.96],
@@ -196,18 +197,18 @@ class Cards {
 
 const CARD_VERT = /* glsl */ `
   attribute vec3 iP; attribute vec3 iU; attribute vec3 iV; attribute vec4 iCell; attribute vec4 iGlow;
-  uniform float uClock; uniform float uGain;
-  varying vec4 vGlow; varying float vAdd;
+  uniform float uClock; uniform float uGain; uniform float uDay;
+  varying vec4 vGlow; varying float vAdd; varying vec3 vOff;
 `;
 const CARD_FRAG = /* glsl */ `
   vec4 sheet = texture2D( map, vMapUv );
   float lit = clamp( ( diffuse.r - 0.3 ) * 2.0, 0.0, 1.0 ) * vGlow.a;
   if ( vAdd > 0.5 ) diffuseColor = vec4( vGlow.rgb * sheet.a * lit, 0.0 );
-  else diffuseColor = vec4( sheet.rgb * mix( vec3( 0.16, 0.19, 0.34 ), vGlow.rgb, lit ) * sheet.a, sheet.a );
+  else diffuseColor = vec4( sheet.rgb * mix( vOff, vGlow.rgb, lit ) * sheet.a, sheet.a );
 `;
 
 /** Turn the arena's dimmable glow material (Battle3D.glow) into the cards' material. */
-function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture): THREE.MeshBasicMaterial {
+function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: boolean): THREE.MeshBasicMaterial {
   mat.map = map;
   mat.transparent = true;
   mat.depthWrite = false;
@@ -217,6 +218,7 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture): THREE.M
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uClock = STREET_CLOCK;
     sh.uniforms.uGain = STREET_GAIN;
+    sh.uniforms.uDay = { value: night ? 0 : 1 };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\n${CARD_VERT}`)
       .replace("#include <uv_vertex>", "vMapUv = iCell.xy + uv * abs( iCell.zw );")
@@ -224,11 +226,13 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture): THREE.M
         "#include <begin_vertex>",
         `vec3 transformed = iP + iU * position.x + iV * position.y;
         vAdd = iCell.z < 0.0 ? 1.0 : 0.0;
+        // Its light off: dark glass by night; by day pale panes, and signs as they are painted.
+        vOff = mix( vec3( 0.16, 0.19, 0.34 ), iCell.w < 0.0 ? vec3( 0.86, 0.84, 0.8 ) : vec3( 0.52, 0.56, 0.62 ), uDay * iGlow.a );
         vGlow = vec4( iGlow.rgb * uGain, iGlow.a );
         if ( iCell.w < 0.0 ) vGlow.rgb *= 1.0 - ${SIGN_BREATH.toFixed(2)} * ( 0.5 + 0.5 * sin( uClock * ${((Math.PI * 2) / SIGN_BREATH_SEC).toFixed(3)} + iP.x * 2.0 ) );`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec4 vGlow; varying float vAdd;")
+      .replace("#include <common>", "#include <common>\nvarying vec4 vGlow; varying float vAdd; varying vec3 vOff;")
       .replace("#include <map_fragment>", CARD_FRAG);
   };
   mat.customProgramCacheKey = () => "street-cards";
@@ -344,7 +348,7 @@ export class Street {
       this.walls.quad([a.x - side[0] * W, a.y, a.z - side[2] * W], [side[0] * W * 2, 0, side[2] * W * 2], long, "white", tone(hex, 0.8));
       for (const e of [-1, 1]) {
         const o: V3 = [a.x + side[0] * W * e, a.y, a.z + side[2] * W * e];
-        this.cards.add([o[0] + dir[0] / 2, o[1] + dir[1] / 2 + 0.09, o[2] + dir[2] / 2], long, [side[0] * 0.09, 0.03, side[2] * 0.09], "white", rail, 1.15, true);
+        this.cards.add([o[0] + dir[0] / 2, o[1] + dir[1] / 2 + 0.09, o[2] + dir[2] / 2], long, [-side[0] * 0.09, 0, -side[2] * 0.09], "white", rail, 1.3, true);
         // The trough's outer wall, where it runs across the screen.
         if (side[2] * e <= 0.2) continue;
         const east = dir[0] > 0;
@@ -352,6 +356,10 @@ export class Street {
       }
       if (i % 5 === 2 && a.y > 0.8) this.slab(a.x, -0.05, a.z - 0.1, 0.1, a.y, 0.1, this.r.wood, "white", false);
     }
+    // It ends in a round tub of marbles.
+    const end = at[n];
+    this.walls.add(new THREE.CylinderGeometry(0.46, 0.36, 0.5, 10), this.r.wood, end.x, 0.2, end.z + 0.1);
+    for (let i = 0; i < 5; i++) this.card(end.x + Math.cos(i * 1.26) * 0.2, 0.5, end.z + 0.1 + Math.sin(i * 1.26) * 0.14, 0.3, 0.3, "marble", this.r.glows[i], 0.95, true, 0.7);
     const track = new Float32Array(at.length * 3);
     at.forEach((p, i) => p.toArray(track, i * 3));
     for (let i = 0; i < marbles; i++) {
@@ -391,7 +399,7 @@ export class Street {
     }
     ig.instanceCount = this.cards.count;
     ig.boundingSphere = g.boundingSphere!.clone();
-    const cards = new THREE.Mesh(ig, cardMaterial(glow(0xffffff), map));
+    const cards = new THREE.Mesh(ig, cardMaterial(glow(0xffffff), map, this.r.night));
     cards.name = "street-lights";
     cards.renderOrder = -3; // under the light pools and everything a battle draws over its floor
     cards.userData.noBatch = true;
@@ -607,12 +615,14 @@ function toyRoof(s: Street, x: number, z: number, w: number, d: number, H: numbe
     }
     s.card(x, H + rise * 0.36, z + 0.015, 0.46, 0.46, "winSmall", s.pick(r.glows), 1.5, r.night);
   } else {
-    s.flat(x, H, z, w, d, "white", tone(c, 0.8));
+    s.flat(x, H, z, w, d, "wall1", tone(c, 0.9));
+    s.flat(x - w * 0.12, H + 0.02, z - 0.5, w * 0.42, d * 0.45, "rug", 0xffffff);
+    plantAt(s, x + w * 0.3, H, z - 0.9);
     s.slab(x, H - 0.05, z + 0.1, w + 0.12, 0.16, 0.2, r.trim, "white", false);
     s.slab(x, H + 0.1, z + 0.04, w * 0.62, 0.42, 0.16, wall, cell);
     s.slab(x, H + 0.52, z + 0.07, w * 0.68, 0.08, 0.2, r.trim, "white", false);
     for (let i = 0; i < 6; i++) s.card(x + (i - 2.5) * (w / 6), H + 0.02, z + 0.13, 0.17, 0.17, "winSmall", r.glows[i % 4], 1.8, r.night);
-    if (s.rand() < 0.6) s.face(x + w * 0.34, H + 0.1, z - 0.2, 0.6, 0.6, s.pick(["cat0", "cat1"] as const), 0xffffff, s.rand() < 0.5, 0.2);
+    if (s.rand() < 0.6) s.face(x - w * 0.38, H + 0.1, z - 0.2, 0.6, 0.6, s.pick(["cat0", "cat1"] as const), 0xffffff, s.rand() < 0.5, 0.2);
   }
   if (kind < 0.8 && s.rand() < 0.75) {
     const cx = x + (s.rand() < 0.5 ? -1 : 1) * w * 0.32;
@@ -815,8 +825,10 @@ const KERB_X = 9.75;
 export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 26): Street {
   const s = new Street(streetRecipe(look), `street:${look.id}:${sx}`);
   const [a, b] = sx < 0 ? [-outer, -KERB_X] : [KERB_X, outer];
-  s.pave(a, b, -16.4, -CANAL - 0.2);
+  const far = look.street?.far;
+  s.pave(a, b, far ? -16.4 : -17.8, -CANAL - 0.2);
   s.pave(a, b, CANAL + 0.2, 16.6);
+  if (!far) row(s, sx, inner - 1.6, outer, -17.75, (k) => (k % 3 === 1 ? 3 : 2)); // else the street behind the King comes round the corner
   SIDE_ROWS.forEach((z, i) => {
     row(s, sx, inner + s.rand() * 0.3, outer, z, (k) => (k === (i + 1) % 3 ? 3 : 2));
     s.put(sx * (inner - 0.45), z + 1.2, 1.2, () => lampAt(s, 0, 1.6, 0, s.r.glows[0], false, 2.1));
@@ -825,13 +837,13 @@ export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 2
   s.put(sx * (inner + 3.2), SIDE_ROWS[2] + 1.5, 1.2, () => cartAt(s, 0, 0));
   s.put(sx * (inner - 0.2), SIDE_ROWS[1] + 3.1, 1.2, () => folkAt(s, 0, 0));
   if (s.r.golden) canal(s, sx, inner, outer);
-  else runs(s, sx, inner);
+  else if (s.r.night) runs(s, sx, inner);
   return s;
 }
 
 /** The river goes on through the town between two quays, lamps in the water, a boat home for the night. */
 function canal(s: Street, sx: number, inner: number, outer: number): void {
-  for (let x = KERB_X; x < outer; x += 2.7) s.flat(sx * (x + 1.35), -0.045, CANAL, 2.7, CANAL * 2, "water", s.r.night ? 0x2f6fd0 : 0x4aa8e0);
+  for (let x = KERB_X; x < outer; x += 2.7) s.flat(sx * (x + 1.35), -0.045, CANAL, 2.7, CANAL * 2, "water", s.r.water);
   const mid = (sx * (KERB_X + outer)) / 2;
   for (const z of [CANAL + 0.24, -CANAL]) s.slab(mid, -0.05, z, outer - KERB_X, 0.18, 0.28, s.r.trim, "wall2", false);
   s.put(sx * (inner + 2.1), 0.45, 1.3, () => {
