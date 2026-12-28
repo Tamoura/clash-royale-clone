@@ -1399,13 +1399,13 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
     expect(r.texts).toEqual([]);
   });
 
-  it("the ground marks in both editions: heal and rage carry round petals, rings and a heart", () => {
-    for (const golden of [false, true]) {
-      const r = recordingCanvas();
-      paintDecalAtlas(r.ctx, golden);
-      for (const [i, ps] of byCell(r.pieces, 256, DECAL_COLS)) expect(marksDrawn(ps), `${golden ? "golden" : "classic"} decal ${i}`).toEqual([]);
-      expect(r.texts).toEqual([]);
-    }
+  it("the ground marks (one set for both editions): a scorch, cracks, a crater, a ring and a shadow", () => {
+    const r = recordingCanvas();
+    paintDecalAtlas(r.ctx);
+    const cells = byCell(r.pieces, 256, DECAL_COLS);
+    expect(cells.size).toBeGreaterThan(1);
+    for (const [i, ps] of cells) expect(marksDrawn(ps), `decal ${i}`).toEqual([]);
+    expect(r.texts).toEqual([]);
   });
 
   it("the damage numbers in both editions: a big hit's mark is a bolt, not a star", () => {

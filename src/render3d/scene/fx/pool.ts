@@ -26,6 +26,8 @@ import { ATLAS_GRID, makeParticleAtlas } from "./atlas";
 import { DecalLayer, SCORCH_ALPHA, scorchColor, type DecalOpts } from "./decals";
 import { GlyphLayer, PHONE_POPUP_SCALE, PHONE_POPUP_WIDTH } from "./glyphs";
 import { IceDomes } from "./iceDome";
+import { SpellStage, type MarkKind, type MarkOpts } from "./spellStage";
+import { WHIRL_LIFE, whirlLayer } from "./whirl";
 import { emitPreset, type EmitOpts, type PoolKind, type Spawner } from "./presets";
 import { INK_COLOR, SCREEN_FLASH_MAX } from "../../look/material";
 import { drawEmote, isEmoteArt, type EmoteArt } from "../../../ui/emoteArt";
@@ -49,6 +51,7 @@ export interface VfxHost {
   setFlash?(a: number): void;
 }
 
+// (A negative end alpha is HOLD, particles.ts: solid to the last fifth of its life.)
 const PARTICLE_VERT = /* glsl */ `
 uniform float uTime;
 attribute vec3 aPos;
@@ -80,6 +83,7 @@ void main() {
   float size = mix(aSize.x, aSize.y, ts);
   float rot = aSize.z + aSize.w * age;
   vCol = mix(aCol0, aCol1, t);
+  if (aCol1.a < 0.0) vCol.a = aCol0.a * min(1.0, (1.0 - t) / 0.2);
   vCol.a *= min(1.0, t / 0.04);
   float cell = aMisc.x;
   vec2 cxy = vec2(mod(cell, ${ATLAS_GRID}.0), floor(cell / ${ATLAS_GRID}.0));
@@ -399,6 +403,10 @@ export class VfxPool implements FxApi, Spawner {
   readonly decals: DecalLayer;
   readonly glyphs: GlyphLayer;
   readonly domes: IceDomes;
+  /** The spells' living ground marks, pools of light and toon blasts (spellStage.ts). */
+  readonly stage: SpellStage;
+  /** The Tornado's funnel (whirl.ts). */
+  readonly whirls: ReturnType<typeof whirlLayer>;
   readonly atlas: THREE.Texture;
   private readonly rng = makeRng(0x5eed);
   private quality = -1;
@@ -419,10 +427,12 @@ export class VfxPool implements FxApi, Spawner {
     this.atlas = makeParticleAtlas();
     this.alpha = new ParticlePool(ALPHA_CAP, particleMaterial(this.atlas, this.uTime, false), 5);
     this.add = new ParticlePool(ADD_CAP, particleMaterial(this.atlas, this.uTime, true), 6);
-    this.decals = new DecalLayer(this.uTime, opts.arabic ?? false);
+    this.decals = new DecalLayer(this.uTime);
     this.glyphs = new GlyphLayer(this.uTime);
-    this.domes = new IceDomes();
-    host.scene.add(this.decals.mesh, this.alpha.mesh, this.add.mesh, this.glyphs.mesh, ...this.domes.meshes);
+    this.domes = new IceDomes(this.uTime, this.golden);
+    this.stage = new SpellStage(this.uTime, this.golden);
+    this.whirls = whirlLayer(this.uTime, { value: this.stage.noise }, this.stage.calm, this.golden);
+    host.scene.add(this.decals.mesh, this.alpha.mesh, this.add.mesh, this.glyphs.mesh, ...this.domes.meshes, ...this.stage.meshes, this.whirls.mesh);
 
     // Crowns for fallen towers: shared geometry, one material each (fades).
     const band = new THREE.CylinderGeometry(0.5, 0.6, 0.3, 10);
@@ -549,6 +559,20 @@ export class VfxPool implements FxApi, Spawner {
     this.domes.start(w.x, w.z, r, seconds);
   }
 
+  /** A spell's living ground mark of true radius `r` tiles at arena (x, y). */
+  mark(kind: MarkKind, x: number, y: number, r: number, o: MarkOpts): void {
+    const w = toWorld(x, y);
+    this.stage.mark(kind, w.x, w.z, r, o);
+  }
+
+  /** A Tornado's funnel over arena (x, y), pulling from radius `r`, in the arena's dust. */
+  whirl(x: number, y: number, r: number, color: number): void {
+    const w = toWorld(x, y);
+    const i = this.whirls.slot(this.uTime.value, 0, WHIRL_LIFE, 0, 0);
+    this.whirls.put(1, i, w.x, w.z, r, 0);
+    this.whirls.tint(2, i, color, 1, 0);
+  }
+
   /** World units per CSS pixel at the current framing. */
   worldPerPixel(): number {
     const cam = this.host.camera;
@@ -654,7 +678,9 @@ export class VfxPool implements FxApi, Spawner {
     this.alpha.flush(now);
     this.decals.flush(now);
     this.glyphs.flush(now);
-    this.domes.update(dt);
+    this.domes.flush(now);
+    this.stage.flush(now);
+    this.whirls.flush(now);
     for (const c of this.crowns) {
       if (c.t < 0) continue;
       c.t += dt;
@@ -696,6 +722,8 @@ export class VfxPool implements FxApi, Spawner {
     this.decals.reset();
     this.glyphs.reset();
     this.domes.reset();
+    this.stage.reset();
+    this.whirls.reset();
     for (const c of this.crowns) {
       c.t = -1;
       c.group.visible = false;

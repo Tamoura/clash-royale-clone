@@ -21,6 +21,9 @@ import { toon } from "../../characters3d";
 import { teamColor } from "../../teamColors";
 import type { Battle3D } from "../../scene3d";
 import { arabic, disposeDeep, toWorld } from "../common";
+import type { VfxPool } from "./pool";
+import { clearBall, type BallSpec } from "./spellStage";
+import { dustColor } from "./spells";
 
 /** Shields across one lane. */
 export const WALL_SHIELDS = 9;
@@ -121,6 +124,37 @@ function placeWall(w: Wall, side: Side, lane: "left" | "right"): void {
   w.band.userData.width = x1 - x0;
 }
 
+const PUFF = {} as BallSpec;
+
+/** The wall comes up: its side's light over the lane for a moment, and a puff of dust rolling out from each shield's foot, front and back by turns. */
+function riseFlourish(b: Battle3D, side: Side, lane: "left" | "right"): void {
+  const v = b.fx as VfxPool | undefined;
+  if (!v?.stage) return;
+  const { x0, x1 } = laneSpan(lane);
+  const mid = toWorld((x0 + x1) / 2, wallY(side));
+  v.stage.light(mid.x, 0.4, mid.z, (x1 - x0) * 0.75, teamColor(side, "main"), 0.8, 0.9, 0, 0.12);
+  const color = dustColor(v);
+  const step = (x1 - x0) / WALL_SHIELDS;
+  const first = mid.x - ((WALL_SHIELDS - 1) / 2) * step;
+  for (let i = 0; i < WALL_SHIELDS; i++) {
+    const out = i % 2 ? -1 : 1;
+    const b = clearBall(PUFF);
+    b.x = first + i * step;
+    b.y = 0.15;
+    b.z = mid.z + out * 0.2;
+    b.drag = 4;
+    b.vx = (v.rand() - 0.5) * 1.2;
+    b.vy = 0.5;
+    b.vz = out * (1.6 + v.rand() * 0.8);
+    b.life = 0.45 + v.rand() * 0.2;
+    b.size0 = 0.16;
+    b.size1 = 0.34 + v.rand() * 0.16;
+    b.color = color;
+    b.push = 0.3;
+    v.stage.ball(b);
+  }
+}
+
 /**
  * Mirror each standing lane shield as its wall. Call once per frame after
  * the state was ticked (Battle3D.sync).
@@ -151,6 +185,7 @@ export function syncLaneWalls(b: Battle3D, state: BattleState, dt: number): void
       w.bandMat.color.copy(bandColor(side));
       placeWall(w, side, s.lane!);
       w.root.visible = true;
+      riseFlourish(b, side, s.lane!);
     }
     w.t += dt;
     const h = wallHeight(w.t, s.left);

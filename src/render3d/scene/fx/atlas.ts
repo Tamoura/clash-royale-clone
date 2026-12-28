@@ -3,21 +3,20 @@
  * (original art, no image files):
  *
  * - the particle atlas: 512x512, an 8x8 grid of 64px cells (soft disc,
- *   cartoon smoke, flame, round glint, shockwave ring, streak, snowflake,
- *   heart, ember, petal, bolt segment, chip, swirl, flare, confetti, bone,
- *   inked spark bead...);
+ *   cartoon smoke, round glint, shockwave ring, streak, snowflake, heart,
+ *   ember, petal, bolt segment, chip, flare, confetti, bone, inked spark
+ *   bead...);
  * - the decal atlas: 1024x512, a 4x2 grid of 256px ground marks (scorch,
- *   frost, crack, heal glyph, crater, ring, falling shadow, rage circle).
+ *   crack, crater, ring, falling shadow; the spells' living marks are drawn
+ *   in a shader, spellStage.ts).
  *
  * Shapes are painted white/grey on transparent so instance colours tint
  * them; cartoon smoke keeps a darker rim so puffs read as volumes.
  *
  * Owner rule, both editions: no star of any number of points (four-point
  * sparkles too), no crescent and no cross. Glints, sparks and the flare are
- * round, healing floats up as hearts (a plus sign is a cross), and the
- * Golden Age's heal and rage marks carry rings of round petals and a chain
- * of interlaced rings where an eight-point star stood. ornaments.test.ts
- * reads every path painted here.
+ * round, and healing floats up as hearts (a plus sign is a cross).
+ * ornaments.test.ts reads every path painted here.
  */
 import * as THREE from "three";
 import { makeRng } from "../../particles";
@@ -32,7 +31,6 @@ export const CELL = {
   SMOKE_A: 1,
   SMOKE_B: 2,
   SMOKE_C: 3,
-  FLAME: 4,
   /** A round glint: a soft glow, a bright core and a thin ring of light. */
   GLINT: 5,
   RING: 6,
@@ -44,7 +42,6 @@ export const CELL = {
   PETAL: 11,
   BOLT: 12,
   CHIP: 13,
-  SWIRL: 14,
   FLARE: 15,
   CONFETTI: 16,
   BONE: 17,
@@ -63,7 +60,18 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
-  // Crown towers (round 12): cells 52 to 56.
+  // --- the spells' cells (round 12): 32 to 47 ---
+  /** A solid bar with round ends and nothing round it (a bolt's crisp strokes, tinted). */
+  WIRE: 32,
+  /** A speed line: a slim sliver with a fine tail behind it and a dark edge, head at +x. */
+  DART: 33,
+  /** A barrel's stave: a curved plank in its own browns, inked, with two dark bands. */
+  STAVE: 34,
+  /** An ice splinter: a long lozenge in three facets with a dark blue edge (tinted). */
+  SPLINTER: 35,
+  /** A small round drop or mote with a crisp darker rim (tinted). */
+  DROP: 36,
+  // --- the crown towers' cells (round 12): 52 to 57 ---
   /** A chunky block of masonry with an ink rim, a lit top and a shaded side. */
   BRICK: 52,
   /** A broken roof tile: a broad curved shingle with an ink rim (tint it the team's colour). */
@@ -73,6 +81,7 @@ export const CELL = {
   /** A thin curl of smoke: three round puffs, each smaller, leaning over. */
   WISP: 55,
 } as const;
+/** Every cell of the sheet may be used (37 to 51 and 56 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
@@ -99,13 +108,10 @@ export function cellRect(i: number, grid = ATLAS_GRID): CellRect {
 /** Decal atlas cells (4 columns x 2 rows of 256px). */
 export const DECAL_CELL = {
   scorch: 0,
-  frost: 1,
   crack: 2,
-  heal: 3,
   crater: 4,
   ring: 5,
   shadow: 6,
-  rune: 7,
 } as const;
 export type DecalKind = keyof typeof DECAL_CELL;
 export const DECAL_COLS = 4;
@@ -365,26 +371,6 @@ function paintFlame3(ctx: Ctx, cx: number, cy: number, s: number): void {
   tongue(s * 0.2, s * 0.13, "#ffe46b", s * 0.12);
 }
 
-function paintFlame(ctx: Ctx, cx: number, cy: number, s: number): void {
-  const h = s * 0.44;
-  const w = s * 0.2;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h);
-  ctx.quadraticCurveTo(cx + w * 0.4, cy - h * 0.2, cx + w, cy + h * 0.35);
-  ctx.arc(cx, cy + h * 0.35, w, 0, Math.PI);
-  ctx.quadraticCurveTo(cx - w * 0.4, cy - h * 0.2, cx, cy - h);
-  ctx.closePath();
-  ctx.fillStyle = radial(ctx, cx, cy + h * 0.3, h * 1.1, [
-    [0, "rgba(255,255,255,1)"],
-    [0.45, "rgba(255,255,255,0.8)"],
-    [1, "rgba(255,255,255,0.15)"],
-  ]);
-  ctx.filter = "blur(1px)";
-  ctx.fill();
-  ctx.restore();
-}
-
 /** A heart, its point down, centred near (cx, cy), `w` across (one path). */
 function heartPath(ctx: Ctx, cx: number, cy: number, w: number): void {
   const h = w * 0.92;
@@ -595,24 +581,6 @@ function paintSpark(ctx: Ctx, cx: number, cy: number, s: number): void {
   disc(ctx, cx - r * 0.38, cy - r * 0.4, r * 0.24, "rgb(250,250,250)");
 }
 
-function paintSwirl(ctx: Ctx, cx: number, cy: number, s: number): void {
-  ctx.save();
-  ctx.lineCap = "round";
-  for (let k = 0; k < 3; k++) {
-    const r = s * (0.2 + k * 0.1);
-    const a0 = k * 2.1;
-    for (let i = 0; i < 12; i++) {
-      const f = i / 12;
-      ctx.strokeStyle = `rgba(255,255,255,${(0.15 + 0.85 * f).toFixed(3)})`;
-      ctx.lineWidth = 1.5 + 3 * f;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, a0 + f * 2.6, a0 + (f + 1 / 12) * 2.6 + 0.02);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
 /** A muzzle flash: a hot soft disc inside a bright ring (round: a burst of rays reads as a star). */
 function paintFlare(ctx: Ctx, cx: number, cy: number, s: number): void {
   paintSoft(ctx, cx, cy, s);
@@ -652,6 +620,83 @@ function paintBone(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
+// --- the spells' cells (32 to 47) ---
+
+function paintWire(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const h = s * 0.4;
+  roundRect(ctx, cx - s * 0.49, cy - h, s * 0.98, h * 2, h * 0.98);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+}
+
+function paintDart(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const sliver = (h: number, a0: number, fill: string): void => {
+    const g = ctx.createLinearGradient(cx - s * 0.48, 0, cx + s * 0.48, 0);
+    g.addColorStop(0, fill.replace("A", "0"));
+    g.addColorStop(0.7, fill.replace("A", String(a0)));
+    g.addColorStop(1, fill.replace("A", String(a0)));
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.48, cy);
+    ctx.quadraticCurveTo(cx + s * 0.2, cy - h, cx + s * 0.4, cy - h * 0.8);
+    ctx.quadraticCurveTo(cx + s * 0.49, cy, cx + s * 0.4, cy + h * 0.8);
+    ctx.quadraticCurveTo(cx + s * 0.2, cy + h, cx - s * 0.48, cy);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+  };
+  sliver(s * 0.36, 0.55, "rgba(70,60,80,A)");
+  sliver(s * 0.24, 1, "rgba(255,255,255,A)");
+}
+
+function paintStave(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const plank = (g: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.42 - g, cy - s * 0.08 - g);
+    ctx.quadraticCurveTo(cx, cy - s * 0.24 - g, cx + s * 0.42 + g, cy - s * 0.08 - g);
+    ctx.lineTo(cx + s * 0.42 + g, cy + s * 0.12 + g);
+    ctx.quadraticCurveTo(cx, cy + s * 0.02 + g, cx - s * 0.42 - g, cy + s * 0.12 + g);
+    ctx.closePath();
+  };
+  plank(s * 0.045);
+  ctx.fillStyle = "#33241f";
+  ctx.fill();
+  plank(0);
+  ctx.fillStyle = "#b97a42";
+  ctx.fill();
+  ctx.save();
+  plank(0);
+  ctx.clip();
+  ctx.fillStyle = "#dca265";
+  ctx.fillRect(cx - s * 0.5, cy - s * 0.26, s, s * 0.17);
+  ctx.fillStyle = "#6a4a3c";
+  for (const x of [-0.31, 0.21]) ctx.fillRect(cx + x * s, cy - s * 0.3, s * 0.1, s * 0.5);
+  ctx.restore();
+}
+
+function paintSplinter(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const tri = (pts: ReadonlyArray<readonly [number, number]>, fill: string, w = 0): void => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(cx + x * s, cy + y * s) : ctx.lineTo(cx + x * s, cy + y * s)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (w) {
+      ctx.lineWidth = w;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = fill;
+      ctx.stroke();
+    }
+  };
+  tri([[-0.42, 0.04], [0.06, -0.2], [0.42, -0.02], [-0.04, 0.2]], "rgb(52,92,150)", s * 0.09);
+  tri([[-0.42, 0.04], [0.06, -0.2], [0.42, -0.02]], "#ffffff");
+  tri([[-0.42, 0.04], [0.42, -0.02], [-0.04, 0.2]], "rgb(150,196,232)");
+}
+
+function paintDrop(ctx: Ctx, cx: number, cy: number, s: number): void {
+  disc(ctx, cx, cy, s * 0.44, "rgb(150,150,165)");
+  disc(ctx, cx, cy, s * 0.33, "#ffffff");
+}
+
 /** Paint every particle cell into a 512x512 context (cleared first). */
 export function paintParticleAtlas(ctx: Ctx): void {
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
@@ -674,7 +719,6 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.SMOKE_A, (cx, cy) => paintSmoke(ctx, cx, cy, s, 11));
   cell(CELL.SMOKE_B, (cx, cy) => paintSmoke(ctx, cx, cy, s, 23));
   cell(CELL.SMOKE_C, (cx, cy) => paintSmoke(ctx, cx, cy, s, 37));
-  cell(CELL.FLAME, (cx, cy) => paintFlame(ctx, cx, cy, s));
   cell(CELL.GLINT, (cx, cy) => paintGlint(ctx, cx, cy, s));
   cell(CELL.RING, (cx, cy) => paintRing(ctx, cx, cy, s));
   cell(CELL.STREAK, (cx, cy) => paintStreak(ctx, cx, cy, s));
@@ -685,7 +729,6 @@ export function paintParticleAtlas(ctx: Ctx): void {
   const [bx, by] = at(CELL.BOLT);
   paintBolt(ctx, bx, by, s);
   cell(CELL.CHIP, (cx, cy) => paintChip(ctx, cx, cy, s));
-  cell(CELL.SWIRL, (cx, cy) => paintSwirl(ctx, cx, cy, s));
   cell(CELL.FLARE, (cx, cy) => paintFlare(ctx, cx, cy, s));
   cell(CELL.CONFETTI, (cx, cy) => paintConfetti(ctx, cx, cy, s));
   cell(CELL.BONE, (cx, cy) => paintBone(ctx, cx, cy, s));
@@ -695,6 +738,13 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
+  // The spells' cells (32 to 47).
+  cell(CELL.WIRE, (cx, cy) => paintWire(ctx, cx, cy, s));
+  cell(CELL.DART, (cx, cy) => paintDart(ctx, cx, cy, s));
+  cell(CELL.STAVE, (cx, cy) => paintStave(ctx, cx, cy, s));
+  cell(CELL.SPLINTER, (cx, cy) => paintSplinter(ctx, cx, cy, s));
+  cell(CELL.DROP, (cx, cy) => paintDrop(ctx, cx, cy, s));
+  // The crown towers' cells (52 to 57).
   cell(CELL.BRICK, (cx, cy) => paintBrick(ctx, cx, cy, s));
   cell(CELL.TILE, (cx, cy) => paintTile(ctx, cx, cy, s));
   cell(CELL.DUST, (cx, cy) => paintDust(ctx, cx, cy, s));
@@ -733,41 +783,6 @@ function paintScorch(ctx: Ctx, cx: number, cy: number, s: number): void {
   disc(ctx, cx, cy, s * 0.3, radial(ctx, cx, cy, s * 0.3, [[0, "rgba(255,255,255,0.62)"], [0.6, "rgba(255,255,255,0.4)"], [1, "rgba(255,255,255,0)"]]));
 }
 
-function paintFrost(ctx: Ctx, cx: number, cy: number, s: number): void {
-  const rnd = makeRng(57);
-  disc(ctx, cx, cy, s * 0.47, radial(ctx, cx, cy, s * 0.47, [
-    [0, "rgba(225,246,255,0.42)"],
-    [0.7, "rgba(210,240,255,0.55)"],
-    [0.9, "rgba(240,252,255,0.9)"],
-    [1, "rgba(240,252,255,0)"],
-  ]));
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.lineCap = "round";
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + rnd() * 0.2;
-    const len = s * (0.3 + rnd() * 0.15);
-    ctx.lineWidth = 2 + rnd() * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * s * 0.06, cy + Math.sin(a) * s * 0.06);
-    ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
-    ctx.stroke();
-    for (const f of [0.55, 0.8]) {
-      const bx = cx + Math.cos(a) * len * f;
-      const by = cy + Math.sin(a) * len * f;
-      for (const side of [-1, 1]) {
-        const ba = a + side * 0.6;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(bx, by);
-        ctx.lineTo(bx + Math.cos(ba) * s * 0.05, by + Math.sin(ba) * s * 0.05);
-        ctx.stroke();
-      }
-    }
-  }
-  ctx.restore();
-}
-
 function paintCrack(ctx: Ctx, cx: number, cy: number, s: number): void {
   const rnd = makeRng(73);
   disc(ctx, cx, cy, s * 0.16, radial(ctx, cx, cy, s * 0.16, [[0, "rgba(20,16,12,0.7)"], [1, "rgba(20,16,12,0)"]]));
@@ -792,38 +807,6 @@ function paintCrack(ctx: Ctx, cx: number, cy: number, s: number): void {
     ctx.stroke();
   };
   for (let i = 0; i < 7; i++) branch(cx, cy, (i / 7) * Math.PI * 2 + rnd() * 0.4, s * (0.32 + rnd() * 0.12), 5, 2);
-  ctx.restore();
-}
-
-function paintHeal(ctx: Ctx, cx: number, cy: number, s: number, arabic: boolean): void {
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.95)";
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.42, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.35, 0, Math.PI * 2);
-  ctx.stroke();
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    disc(ctx, cx + Math.cos(a) * s * 0.385, cy + Math.sin(a) * s * 0.385, 4, "rgba(255,255,255,0.95)");
-  }
-  if (arabic) {
-    // The Golden Age: a ring of ten round petals round the heart (it was an eight-point star).
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      disc(ctx, cx + Math.cos(a) * s * 0.235, cy + Math.sin(a) * s * 0.235, s * 0.06, "rgba(255,255,255,0.35)");
-    }
-    disc(ctx, cx, cy, s * 0.17, "rgba(255,255,255,0.22)");
-  } else {
-    softGlow(ctx, cx, cy, s * 0.3, 0.3);
-  }
-  // A heart in the middle (healing; a plus sign is a cross).
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  heartPath(ctx, cx, cy + s * 0.01, s * 0.27);
-  ctx.fill();
   ctx.restore();
 }
 
@@ -883,45 +866,8 @@ function paintShadow(ctx: Ctx, cx: number, cy: number, s: number): void {
   ]));
 }
 
-function paintRune(ctx: Ctx, cx: number, cy: number, s: number, arabic: boolean): void {
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.95)";
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.44, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2);
-  ctx.stroke();
-  if (arabic) {
-    // The Golden Age: a chain of twelve interlaced rings round the circle
-    // (it was an eight-point star): round links, no point anywhere.
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * s * 0.27, cy + Math.sin(a) * s * 0.27, s * 0.08, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  } else {
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const r0 = s * 0.37;
-      const r1 = s * (i % 3 === 0 ? 0.43 : 0.41);
-      ctx.lineWidth = i % 3 === 0 ? 4 : 2;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-      ctx.stroke();
-    }
-  }
-  disc(ctx, cx, cy, s * 0.34, radial(ctx, cx, cy, s * 0.34, [[0, "rgba(255,255,255,0.05)"], [1, "rgba(255,255,255,0.22)"]]));
-  ctx.restore();
-}
-
 /** Paint the 1024x512 decal atlas (cleared first). */
-export function paintDecalAtlas(ctx: Ctx, arabic: boolean): void {
+export function paintDecalAtlas(ctx: Ctx): void {
   ctx.clearRect(0, 0, DECAL_COLS * DECAL_PX, DECAL_ROWS * DECAL_PX);
   const s = DECAL_PX;
   const cell = (i: number, paint: (cx: number, cy: number) => void): void => {
@@ -935,13 +881,10 @@ export function paintDecalAtlas(ctx: Ctx, arabic: boolean): void {
     ctx.restore();
   };
   cell(DECAL_CELL.scorch, (cx, cy) => paintScorch(ctx, cx, cy, s));
-  cell(DECAL_CELL.frost, (cx, cy) => paintFrost(ctx, cx, cy, s));
   cell(DECAL_CELL.crack, (cx, cy) => paintCrack(ctx, cx, cy, s));
-  cell(DECAL_CELL.heal, (cx, cy) => paintHeal(ctx, cx, cy, s, arabic));
   cell(DECAL_CELL.crater, (cx, cy) => paintCrater(ctx, cx, cy, s));
   cell(DECAL_CELL.ring, (cx, cy) => paintDecalRing(ctx, cx, cy, s));
   cell(DECAL_CELL.shadow, (cx, cy) => paintShadow(ctx, cx, cy, s));
-  cell(DECAL_CELL.rune, (cx, cy) => paintRune(ctx, cx, cy, s, arabic));
 }
 
 function canvasTexture(w: number, h: number, paint: (ctx: Ctx) => void): THREE.CanvasTexture {
@@ -965,6 +908,6 @@ export function makeParticleAtlas(): THREE.CanvasTexture {
 }
 
 /** The decal atlas texture (created once, at FX init). */
-export function makeDecalAtlas(arabic: boolean): THREE.CanvasTexture {
-  return canvasTexture(DECAL_COLS * DECAL_PX, DECAL_ROWS * DECAL_PX, (ctx) => paintDecalAtlas(ctx, arabic));
+export function makeDecalAtlas(): THREE.CanvasTexture {
+  return canvasTexture(DECAL_COLS * DECAL_PX, DECAL_ROWS * DECAL_PX, paintDecalAtlas);
 }
