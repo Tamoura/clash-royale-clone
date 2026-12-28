@@ -23,7 +23,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { paintedToon } from "../../characters3d";
 import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
-import { INK_COLOR, INK_PX } from "../../look/material";
+import { INK_COLOR, INK_PX, litClampGlsl } from "../../look/material";
 import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
 import { FALL_BUCKLE, FLAG_RISE, FLAG_RISE_KING, seededRandom, type FallPiece } from "../../towerCollapse";
 import { TOWER_GOLD, TOWER_GOLD_DARK, towerFlair, type TowerBanner, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
@@ -173,13 +173,13 @@ export const KEEP_STONE: Record<BrickVariant, number> = {
   pink: 0xf0a8e0,
   blue: 0xb4c8f2,
   grey: 0xd2dae6,
-  marble: 0xf0eaf8,
+  marble: 0xe4deee,
   // Basalt for forge and copper: the darkest stone, still a mid brown so
   // the gate, the columns and the banner read against it.
-  dark: 0xc09a8a,
-  ice: 0xdcf0fb,
+  dark: 0xb9a99c,
+  ice: 0xcfe5f2,
   moss: 0xc2d096,
-  bone: 0xf4e8cc,
+  bone: 0xeee0c2,
 };
 
 const stoneCache = new Map<string, THREE.CanvasTexture>();
@@ -632,7 +632,8 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
          totalEmissiveRadiance *= mix( 1.0, 1.0 - smoothstep( 0.25, ${HIT_REACH.toFixed(2)}, distance( vKeepP, uHit.xyz ) ), uHit.w );
          totalEmissiveRadiance += diffuseColor.rgb * vKeep.w;`,
       )
-      .replace("#include <dithering_fragment>", "if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>");
+      // Pale stone, snow and lamps roll off under the bloom threshold, like every lit figure (look/material.ts).
+      .replace("#include <dithering_fragment>", `${litClampGlsl()}\n if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>`);
     installSee(sh, see);
   };
   mat.customProgramCacheKey = () => "tower-keep-v3";
@@ -1555,7 +1556,7 @@ function buildCap(c: Ctx, s: KeepSculpt, x: number, y: number, z: number, torn: 
     const y0 = y + 0.06;
     ribbedDome(s, r, x, y0, z, glint);
     if (flair.goldRoofBands) s.cyl(r * 1.075, r * 1.075, 0.06, flair.trim, x, y0 + r * 0.68, z, 16, null, o, true);
-    if (snow) s.add(new THREE.LatheGeometry([4, 5, 6, 7].map((i) => new THREE.Vector2(DOME_PROFILE[i][0] * r * 1.03 + (i === 4 ? 0.02 : 0.012), DOME_PROFILE[i][1] * r + 0.01)), 12), SNOW, x, y0, z, 0, null, o);
+    if (snow) s.add(new THREE.LatheGeometry([5, 6, 7].map((i) => new THREE.Vector2(DOME_PROFILE[i][0] * r * 1.03 + (i === 5 ? 0.03 : 0.014), DOME_PROFILE[i][1] * r + 0.01)), 12), SNOW, x, y0, z, 0, null, o);
     addFinial(s, c, r, x, y0, z, 1);
     if (torn !== null) {
       s.add(skinPatch(c, r, 1, 0.55, 1.25, phi + 0.12, 0.86, 0.02), HOLE, x, y0, z, 0, FLAT, { from: torn });
@@ -1754,7 +1755,7 @@ function buildExtras(c: Ctx, out: number): void {
         return [camSide * (side * tx + Math.sin(a) * (tr + 0.012 + lift)), v, camSide * (tx + Math.cos(a) * (tr + 0.012 + lift))];
       };
       const u = side * 0.12 * k;
-      s.add(crackStrip([[u, STUMP_Y + 0.02], [u - 0.06 * k, STUMP_Y + 0.18 * k], [u + 0.05 * k, STUMP_Y + 0.32 * k], [u - 0.02 * k, STUMP_Y + 0.5 * k]], 0.07 * k, at, 0.004), 0xe0601e, 0, 0, 0, 0, FLAT, { tex: KEEP_TEX.mark, glow: 0.7 });
+      s.add(crackStrip([[u, STUMP_Y + 0.02], [u - 0.02 * k, STUMP_Y + 0.14 * k], [u + 0.015 * k, STUMP_Y + 0.3 * k], [u - 0.005 * k, STUMP_Y + 0.52 * k]], 0.075 * k, at, 0.004), 0xe0601e, 0, 0, 0, 0, FLAT, { tex: KEEP_TEX.mark, glow: 0.7 });
     }
   }
   if (ex.has("vines")) {

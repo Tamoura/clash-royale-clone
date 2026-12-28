@@ -1082,7 +1082,7 @@ function throwPieces(b: Battle3D, e: { x: number; y: number }, cell: number, n: 
     s.z = w.z + (z + (v.rand() - 0.5) * 0.3) * TOWER_SCALE;
     s.vx = Math.cos(a) * sp;
     s.vz = Math.sin(a) * sp;
-    s.vy = 2 + v.rand() * 2.6;
+    s.vy = 2.4 + v.rand() * 3;
     s.gravity = 13;
     s.drag = 0.4;
     s.life = 0.5 + v.rand() * 0.28;
@@ -1113,8 +1113,8 @@ const CLAY = new THREE.Color(0xf6dfc4);
 function flyChips(b: Battle3D, rig: TowerRig, e: Entity, dx: number, dz: number, y: number, r: number, k: number): void {
   const above = dx === 0 && dz === 0;
   const h = above ? rig.keep.crew.y + 0.4 : y;
-  throwPieces(b, e, CELL.BRICK, 3 + Math.round(5 * k), dx * r, h, dz * r, dx, dz, 0.9, 2.6 + 1.4 * k, rig.stone, 0.24 + 0.1 * k);
-  b.fx.emit("tower-dust", e.x + dx * r * TOWER_SCALE, e.y + dz * r * TOWER_SCALE, { z: h * TOWER_SCALE, radius: 0.5 + 0.35 * k });
+  throwPieces(b, e, CELL.BRICK, 3 + Math.round(6 * k), dx * r, h, dz * r, dx, dz, 1.35, 2.8 + 1.6 * k, rig.stone, 0.26 + 0.16 * k);
+  b.fx.emit("tower-dust", e.x + dx * r * TOWER_SCALE, e.y + dz * r * TOWER_SCALE, { z: h * TOWER_SCALE, radius: 0.7 + 0.5 * k });
 }
 
 /** The puff a shot leaves: a small one by the archer's bow, a round cloud at the cannon's mouth. */

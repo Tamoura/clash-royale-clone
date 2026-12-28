@@ -30,7 +30,9 @@ const TILT_SINK = 0.12;
 const OMEGA = [0, 36, 27, 27, 27, 27, 24, 11];
 const DAMP = [0, 0.32, 0.2, 0.2, 0.2, 0.2, 0.24, 0.16];
 /** The furthest a blow may push each part from its rest, radians. */
-const REACH = [0, 0.035, 0.22, 0.22, 0.22, 0.22, 0.14, 0.5];
+const REACH = [0, 0.05, 0.32, 0.32, 0.32, 0.32, 0.17, 0.6];
+/** A jolted roof also hops off its seat: local units per radian of jolt. */
+const HOP = 0.42;
 const STEP = 1 / 120;
 /** Parts that go down with the walls as they are. */
 const RIDERS = [PART.canopy, PART.banner] as const;
@@ -129,7 +131,7 @@ export class TowerMotion {
 
   /** Push `part` toward (dx, dz) (a unit vector), `k` 0..1 of its reach. */
   push(part: number, dx: number, dz: number, k: number): void {
-    const v = REACH[part] * OMEGA[part] * 1.25 * k;
+    const v = REACH[part] * OMEGA[part] * 1.35 * k;
     this.vel[part * 2] += dx * v;
     this.vel[part * 2 + 1] += dz * v;
     this.moving = true;
@@ -215,7 +217,8 @@ export class TowerMotion {
     const tz = this.off[p * 2 + 1] + ez * extra;
     const a = Math.hypot(tx, tz);
     const still = a <= 1e-5;
-    writeTilt(this.pose, at, a, still ? 1 : tx / a, still ? 0 : tz / a, 0, 1, 1, x, y, z, ex * extra * TILT_SLIDE, -extra * TILT_SINK, ez * extra * TILT_SLIDE);
+    const hop = p >= PART.capFL && p <= PART.capBR ? HOP * Math.hypot(this.off[p * 2], this.off[p * 2 + 1]) : 0;
+    writeTilt(this.pose, at, a, still ? 1 : tx / a, still ? 0 : tz / a, 0, 1, 1, x, y, z, ex * extra * TILT_SLIDE, hop - extra * TILT_SINK, ez * extra * TILT_SLIDE);
   }
 
   private write(breeze: number): void {
