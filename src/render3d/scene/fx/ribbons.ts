@@ -59,14 +59,14 @@ export interface Sweep {
   birth: number;
 }
 
-// aR: along (0 tail, 1 head), across (-1, 1), alpha, lanes.
-const VERT = /* glsl */ `attribute vec4 aR;
-attribute vec3 aC;
+// aBand: along (0 tail, 1 head), across (-1, 1), alpha, lanes.
+const VERT = /* glsl */ `attribute vec4 aBand;
+attribute vec3 aHue;
 varying vec4 vR;
 varying vec3 vC;
 void main() {
-vR = aR;
-vC = aC;
+vR = aBand;
+vC = aHue;
 gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
 
@@ -112,7 +112,7 @@ export const strokeWidth = (u: number): number => (u < 0.78 ? (u / 0.78) ** 0.8 
 
 export class RibbonLayer {
   readonly mesh: THREE.Mesh;
-  /** Position, aR and aC of every cross-section's two ends. */
+  /** Position, aBand and aHue of every cross-section's two ends. */
   private readonly attrs: THREE.BufferAttribute[];
   private readonly slots = Array.from({ length: SWEEP_CAP }, () => ({ birth: -1 }) as Sweep);
   private readonly line = new Float32Array(RIBBON_POINTS * 3);
@@ -121,7 +121,7 @@ export class RibbonLayer {
 
   constructor(private readonly camera: () => THREE.Camera) {
     const geo = new THREE.BufferGeometry();
-    this.attrs = ([["position", 3], ["aR", 4], ["aC", 3]] as const).map(([name, size]) => {
+    this.attrs = ([["position", 3], ["aBand", 4], ["aHue", 3]] as const).map(([name, size]) => {
       const a = new THREE.BufferAttribute(new Float32Array(RIBBON_CAP * RIBBON_POINTS * 2 * size), size);
       a.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute(name, a);
