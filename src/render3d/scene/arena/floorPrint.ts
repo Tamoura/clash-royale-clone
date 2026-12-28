@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { NOISE_GLSL } from "./fieldLight";
+import { MIRROR_UNIFORMS, UNDER_WATER_GLSL } from "./mirror";
 
 /** How much of the print is left where it is not worn. */
 export const PRINT_STRENGTH = 0.85;
@@ -26,9 +27,10 @@ void main() {
 const FRAG = /* glsl */ `
 uniform vec3 uTone;
 varying vec2 vG;
-${NOISE_GLSL}
+${NOISE_GLSL}${UNDER_WATER_GLSL}
 void main() {
   float worn = smoothstep(0.16, 0.42, gNoise(vG * 1.7 + 5.0) * 0.55 + gNoise(vG * 5.3) * 0.45);
+  worn *= 1.0 - 0.8 * underWater(vG);
   gl_FragColor = vec4(mix(vec3(1.0), uTone, worn * ${PRINT_STRENGTH.toFixed(2)}) * 0.5, 1.0);
 }`;
 
@@ -49,7 +51,7 @@ export function floorPrint(parts: readonly THREE.Mesh[], tone: THREE.Color, floo
   const mesh = new THREE.Mesh(
     mergeGeometries(geos)!,
     new THREE.ShaderMaterial({
-      uniforms: { uTone: { value: new THREE.Color(ratio(tone.r, floor.r), ratio(tone.g, floor.g), ratio(tone.b, floor.b)) } },
+      uniforms: { uTone: { value: new THREE.Color(ratio(tone.r, floor.r), ratio(tone.g, floor.g), ratio(tone.b, floor.b)) }, tPuddle: MIRROR_UNIFORMS.tPuddle, uWet: MIRROR_UNIFORMS.uWet },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,

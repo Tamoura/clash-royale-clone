@@ -137,6 +137,13 @@ export const MIRROR_GLSL = /* glsl */ `
   vec3 wetGlow(vec2 p) { return texture2D(tGlow, wetUv(p)).rgb; }
 `;
 
+/** underWater(world xz): 1 where a puddle covers what is printed on the floor (floorPrint.ts). */
+export const UNDER_WATER_GLSL = /* glsl */ `
+  uniform sampler2D tPuddle;
+  uniform vec4 uWet;
+  float underWater(vec2 p) { return uWet.y * smoothstep(0.45, 0.6, texture2D(tPuddle, p / vec2(${MIRROR_W}.0, ${MIRROR_H}.0) + 0.5).r); }
+`;
+
 /** Half-width (tiles) of the calm strip down each lane. */
 const LANE = 1.0;
 const laneX = toWorld(BRIDGE_XS[1], 0).x.toFixed(1);
@@ -160,7 +167,8 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
     float n1 = gNoise(q * 2.3);
     float n2 = gNoise(q * 7.0 + 5.0);
     // Water stands in the joints first and leaves the high stones dry.
-    float d = texture2D(tPuddle, q / WET_SIZE + 0.5).r + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.06 - rel * 0.2;
+    float pool = texture2D(tPuddle, q / WET_SIZE + 0.5).r;
+    float d = pool + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.06 - rel * 0.2;
     float lane = 1.0 - smoothstep(0.45, ${LANE.toFixed(2)}, abs(abs(q.x) - ${laneX}));
     lane *= smoothstep(9.2, 8.4, abs(q.y));
     // The water hardly moves: a slow swell, and now and then a ring.
@@ -179,7 +187,9 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
     float face = smoothstep(-0.4, 0.0, rel);
     float lip = smoothstep(0.05, 0.25, rel);
     vec3 glow = wetGlow(q + vec2((h1 - 0.5) * 0.4 + (n2 - 0.5) * 0.3, (h2 - 0.5) * 1.1 + (n1 - 0.5) * 0.5));
-    vec3 wet = outgoingLight * (1.0 - 0.2 * calm) + glow * (0.45 + 0.55 * h1 * n2 + 1.3 * lip) * face * calm;
+    // Damp round the water, drying to pale stone further off.
+    float damp = calm * (0.45 + 0.55 * smoothstep(0.0, 0.4, pool + (n1 - 0.5) * 0.25));
+    vec3 wet = outgoingLight * (1.1 - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.9 + 0.8 * h1 * n2 + 1.6 * lip) * face * damp;
     if (d > 0.4) {
       float pud = smoothstep(0.475, 0.525, d);
       float deep = smoothstep(0.5, 0.75, d);
@@ -318,8 +328,8 @@ const SMEAR_FRAG = /* glsl */ `
  * sag] over the whole width, a bulb every GARLAND_STEP; none over the lanes,
  * where the fight is.
  */
-const GARLANDS: ReadonlyArray<readonly [number, number]> = [[-13.8, 0.9], [-8.4, 1.2], [-3.4, 0.8], [3, 0.8], [6.8, 1.2], [12.2, 0.9]];
-const GARLAND_STEP = 1.3;
+const GARLANDS: ReadonlyArray<readonly [number, number]> = [[-14.6, 0.8], [-9.4, 1.5], [-5.9, 0.9], [-3.6, 0.8], [2.6, 0.8], [5, 0.9], [7.6, 1.5], [13.4, 0.8]];
+const GARLAND_STEP = 1.45;
 const GARLAND: MirrorLight[] = GARLANDS.flatMap(([z, sag], r) =>
   Array.from({ length: 13 }, (_, i) => (i - 6) * GARLAND_STEP + (r % 2) * 0.5)
     .filter((x) => Math.abs(Math.abs(x) - 5.5) > 1)
@@ -479,7 +489,7 @@ class Mirror {
       this.place(n++, x, 0.35, front, 0.6, 3, 0xffb85a, 0.6 * dim);
     });
     const colors = LOOK.lanterns ?? [LOOK.torch];
-    GARLAND.forEach((g, i) => this.place(n++, g.x, g.y, g.z, 0.42, 2.8, colors[i % colors.length], 0.55 * dim, 1));
+    GARLAND.forEach((g, i) => this.place(n++, g.x, g.y, g.z, 0.5, 3.2, colors[i % colors.length], 0.8 * dim, 1));
     return n;
   }
 

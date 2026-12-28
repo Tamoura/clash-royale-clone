@@ -19,7 +19,7 @@ const polished = (polish: number): Wetness => ({ street: false, polish, sky: [0,
 const DRY = polished(0);
 const WET: Readonly<Record<string, Wetness>> = {
   souk: { street: true, polish: 0, sky: [0x141c3c, 0x4a5288], lay: [0.9, 0.5, 0.5] },
-  neon: { street: true, polish: 0, sky: [0x17184a, 0x6a50a8], lay: [1, 1, 0] },
+  neon: { street: true, polish: 0, sky: [0x10204e, 0x4a5cb0], lay: [1, 1, 0] },
   // The penguins' ice, the snow, the high peaks; then the palaces' marble and the medina's tiles.
   ice: polished(0.42),
   snow: polished(0.16),
@@ -39,13 +39,11 @@ export const wetness = (look: ArenaLook): Wetness => WET[look.id] ?? DRY;
  * the edges of them. Broad and round on purpose: no thin curved ones.
  */
 export const PUDDLES: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-0.9, -8.8, 2.3, 1.5], [1.5, -8.2, 1.5, 1.05], [-0.3, -7.2, 1.2, 0.7], // before the King
-  [-7.7, -6.2, 0.95, 1.7], [-7.0, -4.9, 0.8, 0.7], // outside the left tower
-  [3.6, -5.6, 1.15, 0.75], [2.6, -5.2, 0.7, 0.45], // by the right lane
-  [8.0, -7.2, 0.8, 1.2],
-  [-1.6, -2.8, 1.7, 0.62], [-0.4, -3.4, 0.9, 0.5], // along the bank
-  [7.8, -3.0, 0.85, 0.7],
-  [-7.6, -14.0, 1.2, 0.95], [7.2, -14.2, 1.5, 0.8], [2.9, -15.0, 0.9, 0.55],
+  [-1.0, -8.9, 2.3, 1.5], [1.5, -8.3, 1.6, 1.15], [-0.4, -7.2, 1.3, 0.75], // before the King
+  [-7.7, -6.1, 1.0, 1.7], [-6.9, -4.6, 0.8, 0.7], // outside the left tower
+  [3.5, -5.5, 1.3, 0.8], [2.2, -4.9, 0.8, 0.5], // by the right lane
+  [-1.9, -2.9, 1.7, 0.65], [-0.3, -3.5, 1.1, 0.6], // along the bank
+  [-7.6, -14.0, 1.2, 0.95], [7.3, -14.1, 1.5, 0.9], // the far corners
 ];
 /** A blob counts out to this many of its half-widths, and is exactly SHORE at one. */
 const REACH = 1.848;
@@ -63,5 +61,7 @@ export function puddleAt(look: ArenaLook, x: number, z: number): number {
       if (d < 1) v += (1 - d) * (1 - d);
     }
   }
-  return Math.min(1, v);
+  // Lobes and bays, not eggs.
+  if (v > 0) v += Math.sin(x * 1.5 + Math.sin(z * 1.7) * 1.3) * Math.sin(z * 2.3 + x * 0.6 + 1) * 0.16 * Math.min(1, v * 2);
+  return Math.min(1, Math.max(0, v));
 }
