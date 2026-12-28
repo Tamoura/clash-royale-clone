@@ -8,7 +8,7 @@ import battleSource from "../../../game/battle.ts?raw";
 import { CELL_COUNT, DECAL_CELL, cellRect, decalRect } from "./atlas";
 import { DECAL_CAP, DecalLayer, pickDecalSlot } from "./decals";
 import { GLYPHS, layoutGlyphs } from "./glyphs";
-import { domeAlpha, domeGrow } from "./iceDome";
+import { ICE_INNER, ICE_TALL, domeAlpha, domeGrow, iceCrystals } from "./iceDome";
 import { ADD_CAP, ALPHA_CAP, VfxPool, type VfxHost } from "./pool";
 import { PRESETS, PRESET_NAMES, emitPreset, type PoolKind, type Range } from "./presets";
 import { EWIZ_ZAP_RADIUS, MEGA_SLAM_RADIUS, castAbility, castSpell, spellRadius } from "./spells";
@@ -147,6 +147,31 @@ describe("VfxPool", () => {
     const instanced = h.scene.children.filter((o) => (o as THREE.InstancedMesh).isInstancedMesh);
     expect(instanced).toHaveLength(4); // additive, alpha, glyphs, decals
     expect(v.add.mesh.material).not.toBe(v.alpha.mesh.material);
+  });
+
+  it("the spells' own layers are one draw each, five at most, and none at all when no spell is up", async () => {
+    const h = host();
+    const v = new VfxPool(h);
+    const layers = h.scene.children.filter((o) => ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined)?.isInstancedBufferGeometry);
+    expect(layers).toHaveLength(5); // marks, lights, blasts, ice, funnel
+    v.update(1 / 60);
+    expect(layers.filter((o) => o.visible)).toEqual([]);
+    for (const id of Object.keys(CARDS) as CardId[]) if (getCard(id).kind === "spell") castSpell(v, id, 9, 12, "player");
+    v.update(1 / 60);
+    expect(layers.every((o) => o.visible)).toBe(true);
+    for (const o of layers) {
+      const geo = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+      const tris = ((geo.index?.count ?? geo.getAttribute("position").count) / 3) * geo.instanceCount;
+      expect(tris).toBeLessThanOrEqual(2500);
+    }
+    // They go quiet by themselves once the last spell has settled.
+    for (let f = 0; f < 60 * 8; f++) v.update(1 / 60);
+    expect(layers.filter((o) => o.visible)).toEqual([]);
+    castSpell(v, "fireball", 9, 12, "player");
+    v.update(1 / 60);
+    v.reset();
+    v.update(1 / 60);
+    expect(layers.filter((o) => o.visible)).toEqual([]);
   });
 
   it("wraps its ring buffer without growing", () => {
@@ -314,10 +339,10 @@ describe("spell recipes", () => {
       const v = new VfxPool(host());
       const ring: number[] = [];
       const lands: number[] = [];
-      const decal = v.decal.bind(v);
-      v.decal = (kind, x, y, r, opts) => {
-        if (kind === "ring") ring.push(opts?.delay ?? 0);
-        decal(kind, x, y, r, opts);
+      const mark = v.mark.bind(v);
+      v.mark = (kind, x, y, r, opts) => {
+        ring.push(opts.delay ?? 0);
+        mark(kind, x, y, r, opts);
       };
       const emit = v.emitWorld.bind(v);
       v.emitWorld = (preset, x, y, z, opts) => {
@@ -325,7 +350,7 @@ describe("spell recipes", () => {
         emit(preset, x, y, z, opts);
       };
       castSpell(v, id, 9, 12, "player");
-      // The landing ring marks the moment the picture lands.
+      // The area's mark comes the moment the picture lands.
       expect(ring[0], id).toBe(spellLandDelay(id));
       expect(ring[0], id).toBeLessThanOrEqual(SPELL_LAND_MAX);
       if (lands.length) {
@@ -346,17 +371,47 @@ describe("spell recipes", () => {
     expect(cores).toEqual([FIREBALL_FALL]);
   });
 
-  it("the freeze dome grows in 0.5 s and fades out with the freeze", () => {
+  it("the freeze's ice stands within 0.5 s and sinks away with the freeze", () => {
     expect(domeGrow(0)).toBeCloseTo(0);
     expect(domeGrow(0.5)).toBeCloseTo(1);
     expect(Math.max(...[0.2, 0.3, 0.4].map(domeGrow))).toBeGreaterThan(1); // overshoot
-    expect(domeAlpha(1, 4)).toBeGreaterThan(0.5);
+    expect(domeAlpha(1, 4)).toBe(1);
     expect(domeAlpha(4, 4)).toBe(0);
     const v = new VfxPool(host());
     castSpell(v, "freeze", 9, 12, "player");
     expect(v.domes.active).toBe(1);
     for (let f = 0; f < 300; f++) v.update(1 / 60);
     expect(v.domes.active).toBe(0);
+  });
+
+  it("the ice never stands in front of a frozen troop: only ankle-high shards inside the ring, the tall ones on it", () => {
+    const all = iceCrystals();
+    expect(all.length).toBeGreaterThan(40);
+    for (const [x, z, h] of all) {
+      const d = Math.hypot(x, z);
+      expect(d).toBeLessThanOrEqual(1);
+      if (d < 0.8) expect(h).toBeLessThanOrEqual(ICE_INNER);
+      else expect(h).toBeLessThanOrEqual(ICE_TALL);
+    }
+    expect(ICE_INNER).toBeLessThanOrEqual(0.4);
+    // It grows from the middle outward.
+    const turns = [...all].sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])).map((c) => c[5]);
+    expect(turns).toEqual([...turns].sort((a, b) => a - b));
+  });
+
+  it("a fire opens and clears: every ball of a Fireball is half gone in under a third of a second", async () => {
+    const v = new VfxPool(host());
+    const balls: Array<{ delay: number; life: number; heat: number }> = [];
+    const ball = v.stage.ball.bind(v.stage);
+    v.stage.ball = (b) => {
+      balls.push({ delay: b.delay, life: b.life, heat: b.heat });
+      ball(b);
+    };
+    castSpell(v, "fireball", 9, 12, "player");
+    expect(balls.length).toBeGreaterThan(10);
+    const { BLAST_EATEN } = await import("./spellStage");
+    for (const b of balls) expect(b.life * BLAST_EATEN[0], "starts to open").toBeLessThan(0.12);
+    for (const b of balls) expect((b.life * (BLAST_EATEN[0] + BLAST_EATEN[1])) / 2, "half of it gone").toBeLessThan(0.33);
   });
 
   it("reset clears everything in flight", () => {
@@ -489,26 +544,70 @@ describe("bloom contract and toon FX", () => {
     expect(FX_MAX_FLASH).toBeLessThanOrEqual(0.25);
   });
 
-  it("every spell lays a ring in the caster's team colour at the true radius", async () => {
+  it("every spell's area mark wears a line in the caster's team colour at the true radius", async () => {
     const { fxTeamColor } = await import("./spells");
     for (const side of ["player", "enemy"] as const) {
       for (const id of Object.keys(CARDS) as CardId[]) {
         const card = getCard(id);
         if (card.kind !== "spell" || id === "comet") continue;
         const v = new VfxPool(host());
-        const rings: Array<{ r: number; color?: number }> = [];
-        const decal = v.decal.bind(v);
-        v.decal = (kind, x, y, r, opts) => {
-          if (kind === "ring") rings.push({ r, color: opts?.color });
-          decal(kind, x, y, r, opts);
+        const marks: Array<{ r: number; team?: number; teamLife?: number }> = [];
+        const mark = v.mark.bind(v);
+        v.mark = (kind, x, y, r, opts) => {
+          marks.push({ r, team: opts.team, teamLife: opts.teamLife });
+          mark(kind, x, y, r, opts);
         };
         castSpell(v, id, 9, 12, side);
-        expect(rings.length, `${id} ${side}`).toBeGreaterThanOrEqual(1);
-        expect(rings[0].r, id).toBe(spellRadius(id));
-        expect(rings[0].color, id).toBe(fxTeamColor(side));
+        expect(marks.length, `${id} ${side}`).toBeGreaterThanOrEqual(1);
+        expect(marks[0].r, id).toBe(spellRadius(id));
+        expect(marks[0].team, id).toBe(fxTeamColor(side));
+        // A lasting spell keeps its line for as long as it works.
+        const lasts = Math.max(card.rageSeconds, id === "freeze" ? card.stunSeconds : 0);
+        if (lasts) expect(marks[0].teamLife, id).toBeGreaterThanOrEqual(lasts);
       }
     }
     expect(fxTeamColor("player")).not.toBe(fxTeamColor("enemy"));
+    // The line itself ends at the true radius, about 2 px wide on a phone.
+    const { MARK_VERT_FRAG, TEAM_LINE } = await import("./spellStage");
+    expect(TEAM_LINE).toBeGreaterThanOrEqual(0.08);
+    expect(MARK_VERT_FRAG[1]).toContain(`line((d - 1.0) * R + ${(TEAM_LINE / 2).toFixed(3)}`);
+  });
+
+  it("the Comet's crater wears its caster's line at the true radius too", async () => {
+    const { cometImpact } = await import("./comet");
+    const { fxTeamColor } = await import("./spells");
+    const v = new VfxPool(host());
+    const marks: Array<{ kind: string; r: number; team?: number }> = [];
+    const mark = v.mark.bind(v);
+    v.mark = (kind, x, y, r, opts) => {
+      marks.push({ kind, r, team: opts.team });
+      mark(kind, x, y, r, opts);
+    };
+    cometImpact(v, 9, 12, 2, [], "enemy");
+    expect(marks[0]).toEqual({ kind: "comet", r: 2, team: fxTeamColor("enemy") });
+  });
+
+  it("no mark, ball or crystal draws a colour over 1, and a pool of light never more than doubles what is under it", async () => {
+    const { LIGHT_MAX, glsl } = await import("./spellStage");
+    expect(LIGHT_MAX).toBeLessThanOrEqual(1);
+    expect(glsl(0xffffff, 3)).toBe("vec3(1.000,1.000,1.000)");
+    const v = new VfxPool(host());
+    v.stage.light(0, 0, 0, 3, 0xffffff, 9, 1);
+    const rec = v.stage.lights.mesh.geometry.getAttribute("a2");
+    expect(rec.getX(0)).toBeCloseTo(LIGHT_MAX);
+    // The light multiplies what is drawn (dst * (1 + light)): dark things stay dark.
+    const m = v.stage.lights.mesh.material;
+    expect([m.blendSrc, m.blendDst]).toEqual([THREE.DstColorFactor, THREE.OneFactor]);
+  });
+
+  it("nothing in a spell beats faster than three times a second", async () => {
+    const { TARGET_BEAT_MAX } = await import("./comet");
+    const { MARK_VERT_FRAG } = await import("./spellStage");
+    expect(TARGET_BEAT_MAX).toBeLessThan(3);
+    // Every sine over the age of a mark, in radians a second.
+    const beats = [...MARK_VERT_FRAG[1].matchAll(/sin\(age \* ([\d.]+)/g)].map((m) => Number(m[1]) / (Math.PI * 2));
+    expect(beats.length).toBeGreaterThan(0);
+    for (const hz of beats) expect(hz).toBeLessThan(3);
   });
 
   it("the spell ring's inner rim is a cream under the bloom threshold, and its fill is faint", async () => {
@@ -557,6 +656,7 @@ describe("bloom contract and toon FX", () => {
 
   it("zap bolts are electric blue under the threshold and stay inside the spell's radius", async () => {
     const { MODE_SEGMENT } = await import("../../particles");
+    const { CELL } = await import("./atlas");
     const r = spellRadius("zap");
     for (const [x, y] of [[9, 12], [4, 20], [14, 7]]) {
       const v = new VfxPool(host());
@@ -570,11 +670,11 @@ describe("bloom contract and toon FX", () => {
             const d = Math.hypot(s.x + s.vx * e - w.x, s.z + s.vz * e - w.z);
             if (d > r + 1e-6) out.push(d.toFixed(2));
           }
-          if (pool === "add" && s.b0 > s.r0 * 1.3) {
-            cores++;
-            expect(0.2126 * s.r0 + 0.7152 * s.g0 + 0.0722 * s.b0).toBeLessThan(0.9);
-          }
-          if (pool === "add") expect(s.b0, "blue, not white").toBeGreaterThan(s.r0 * 1.3);
+          if (s.cell === CELL.WIRE) cores++;
+          expect(0.2126 * s.r0 + 0.7152 * s.g0 + 0.0722 * s.b0).toBeLessThan(0.9);
+          expect(s.b0, "blue, not white").toBeGreaterThan(s.r0 * 1.3);
+          // Added light is only ever the soft halo; the strokes keep their own colour on any floor.
+          expect(pool === "add").toBe(s.cell === CELL.SOFT);
         }
         spawn(pool, s);
       };
@@ -1015,7 +1115,7 @@ describe("spell hits on crown towers draw over the roof", () => {
 });
 
 describe("a Zap you can see", () => {
-  it("thick, longer-lived bolts and a short blue-white ground flash under the glow limit", async () => {
+  it("thick, crisp, longer-lived bolts and a short blue-white ground flash under the glow limit", async () => {
     const { MODE_GROUND, MODE_SEGMENT } = await import("../../particles");
     const { ZAP_FLASH_LIFE, ZAP_LIFE, ZAP_WIDTH_PX } = await import("./spells");
     const { CELL } = await import("./atlas");
@@ -1027,20 +1127,22 @@ describe("a Zap you can see", () => {
     const flashes: ParticleSpec[] = [];
     const spawn = v.spawn.bind(v);
     v.spawn = (pool, s) => {
-      // The core layer only: added light on the bolt cell (the soft halo
-      // around it is 2.4 times as wide, the dark under-stroke is in "alpha").
-      if (pool === "add" && s.mode === MODE_SEGMENT && s.cell === CELL.BOLT) cores.push({ ...s });
+      // The strokes only (dark edge, body, core), not the soft halo round them.
+      if (pool === "alpha" && s.mode === MODE_SEGMENT && s.cell === CELL.WIRE) cores.push({ ...s });
       if (s.mode === MODE_GROUND && s.cell === CELL.SOFT && s.life === ZAP_FLASH_LIFE) flashes.push({ ...s, pool } as ParticleSpec & { pool: string });
       spawn(pool, s);
     };
     castSpell(v, "zap", 9, 12, "player");
     const wpp = v.worldPerPixel();
-    // At this framing the floor (0.32 world units) is under 13 px, so the
-    // widest core is the first segment of a main bolt: ZAP_WIDTH_PX, narrowed
-    // by a quarter over the bolt's 8 segments (1 - 0.25 / 8 at the top).
+    // At this framing the floor (0.32 world units) is under that, so the
+    // widest stroke is the edge of the first segment of a main bolt: ZAP_WIDTH_PX,
+    // narrowed by a quarter over the bolt's 7 segments (1 - 0.25 / 7 at the top).
     expect(0.32 / wpp).toBeLessThan(ZAP_WIDTH_PX);
     const widestPx = Math.max(...cores.map((s) => s.size0)) / wpp;
-    expect(widestPx).toBeCloseTo(ZAP_WIDTH_PX * (1 - 0.25 / 8), 6);
+    expect(widestPx).toBeCloseTo(ZAP_WIDTH_PX * (1 - 0.25 / 7), 6);
+    // It keeps its shape as it goes: a stroke thins out, it never fades to a ghost.
+    for (const c of cores) expect(c.a1).toBeGreaterThanOrEqual(0.6);
+    for (const c of cores) expect(c.size1).toBeLessThan(c.size0 * 0.5);
     // Every core stays blue (blue well over red): never a pure-white stroke.
     for (const c of cores) expect(c.b0).toBeGreaterThan(c.r0 * 1.3);
     expect(Math.max(...cores.map((s) => s.life))).toBe(ZAP_LIFE);
@@ -1146,30 +1248,29 @@ describe("a Zap over a roof never adds up to white with the screen flash", () =>
     expect(emits.map((e) => e.preset)).toEqual(expect.arrayContaining(["zap-sparks", "roof-ring", "chips"]));
   });
 
-  it("over a roof each blue core sits on a deeper dark under-stroke", async () => {
+  it("on a roof or in the open, every stroke has a solid dark blue edge under its body and its pale core", async () => {
     const { MODE_SEGMENT } = await import("../../particles");
     const { CELL } = await import("./atlas");
-    const { ROOF_PUSH } = await import("./roof");
-    const { ZAP_ROOF_INK } = await import("./spells");
-    expect(ZAP_ROOF_INK).toBeGreaterThan(0.6);
-    const inks = (towers: (typeof king)[]): { roof: number[]; open: number[] } => {
+    const { ZAP_INK_ALPHA } = await import("./spells");
+    expect(ZAP_INK_ALPHA).toBeGreaterThanOrEqual(0.85);
+    for (const towers of [[king], []]) {
       const v = new VfxPool(host());
-      const out = { roof: [] as number[], open: [] as number[] };
+      const widths = new Map<number, number>();
       const spawn = v.spawn.bind(v);
       v.spawn = (pool, s) => {
-        if (pool === "alpha" && s.mode === MODE_SEGMENT && s.cell === CELL.BOLT) (s.push === -ROOF_PUSH ? out.roof : out.open).push(s.a0);
+        // The first strike's first segment, in the order it is drawn.
+        if (pool === "alpha" && s.mode === MODE_SEGMENT && s.cell === CELL.WIRE) {
+          expect(s.a0).toBeGreaterThanOrEqual(ZAP_INK_ALPHA);
+          if (!widths.has(s.r0)) widths.set(s.r0, s.size0);
+        }
         spawn(pool, s);
       };
       castSpell(v, "zap", 9, 2.5, "player", { towers });
-      return out;
-    };
-    const on = inks([king]);
-    expect(on.roof.length).toBeGreaterThan(10);
-    for (const a of on.roof) expect(a).toBe(ZAP_ROOF_INK);
-    // Away from any tower the bolt keeps its usual under-stroke.
-    const off = inks([]);
-    expect(off.roof).toHaveLength(0);
-    for (const a of off.open) expect(a).toBe(0.6);
+      const w = [...widths.values()];
+      expect(w).toHaveLength(3); // edge, body, core
+      expect(w[0]).toBeGreaterThan(w[1]);
+      expect(w[1]).toBeGreaterThan(w[2]);
+    }
   });
 });
 

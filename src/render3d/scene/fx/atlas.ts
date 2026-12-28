@@ -63,8 +63,20 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
+  // --- the spells' cells (round 12): 32 to 47 ---
+  /** A solid bar with round ends and nothing round it (a bolt's crisp strokes, tinted). */
+  WIRE: 32,
+  /** A speed line: a slim sliver with a fine tail behind it and a dark edge, head at +x. */
+  DART: 33,
+  /** A barrel's stave: a curved plank in its own browns, inked, with two dark bands. */
+  STAVE: 34,
+  /** An ice splinter: a long lozenge in three facets with a dark blue edge (tinted). */
+  SPLINTER: 35,
+  /** A small round drop or mote with a crisp darker rim (tinted). */
+  DROP: 36,
 } as const;
-export const CELL_COUNT = 24;
+/** One past the last cell in use (24 to 31 and 37 on are free). */
+export const CELL_COUNT = 37;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;
 export const SMOKE_CELLS: readonly number[] = [CELL.SMOKE_A, CELL.SMOKE_B, CELL.SMOKE_C];
@@ -597,6 +609,83 @@ function paintBone(ctx: Ctx, cx: number, cy: number, s: number): void {
   ctx.restore();
 }
 
+// --- the spells' cells (32 to 47) ---
+
+function paintWire(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const h = s * 0.4;
+  roundRect(ctx, cx - s * 0.49, cy - h, s * 0.98, h * 2, h * 0.98);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+}
+
+function paintDart(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const sliver = (h: number, a0: number, fill: string): void => {
+    const g = ctx.createLinearGradient(cx - s * 0.48, 0, cx + s * 0.48, 0);
+    g.addColorStop(0, fill.replace("A", "0"));
+    g.addColorStop(0.7, fill.replace("A", String(a0)));
+    g.addColorStop(1, fill.replace("A", String(a0)));
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.48, cy);
+    ctx.quadraticCurveTo(cx + s * 0.2, cy - h, cx + s * 0.4, cy - h * 0.8);
+    ctx.quadraticCurveTo(cx + s * 0.49, cy, cx + s * 0.4, cy + h * 0.8);
+    ctx.quadraticCurveTo(cx + s * 0.2, cy + h, cx - s * 0.48, cy);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+  };
+  sliver(s * 0.36, 0.55, "rgba(70,60,80,A)");
+  sliver(s * 0.24, 1, "rgba(255,255,255,A)");
+}
+
+function paintStave(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const plank = (g: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.42 - g, cy - s * 0.08 - g);
+    ctx.quadraticCurveTo(cx, cy - s * 0.24 - g, cx + s * 0.42 + g, cy - s * 0.08 - g);
+    ctx.lineTo(cx + s * 0.42 + g, cy + s * 0.12 + g);
+    ctx.quadraticCurveTo(cx, cy + s * 0.02 + g, cx - s * 0.42 - g, cy + s * 0.12 + g);
+    ctx.closePath();
+  };
+  plank(s * 0.045);
+  ctx.fillStyle = "#33241f";
+  ctx.fill();
+  plank(0);
+  ctx.fillStyle = "#b97a42";
+  ctx.fill();
+  ctx.save();
+  plank(0);
+  ctx.clip();
+  ctx.fillStyle = "#dca265";
+  ctx.fillRect(cx - s * 0.5, cy - s * 0.26, s, s * 0.17);
+  ctx.fillStyle = "#6a4a3c";
+  for (const x of [-0.31, 0.21]) ctx.fillRect(cx + x * s, cy - s * 0.3, s * 0.1, s * 0.5);
+  ctx.restore();
+}
+
+function paintSplinter(ctx: Ctx, cx: number, cy: number, s: number): void {
+  const tri = (pts: ReadonlyArray<readonly [number, number]>, fill: string, w = 0): void => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(cx + x * s, cy + y * s) : ctx.lineTo(cx + x * s, cy + y * s)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (w) {
+      ctx.lineWidth = w;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = fill;
+      ctx.stroke();
+    }
+  };
+  tri([[-0.42, 0.04], [0.06, -0.2], [0.42, -0.02], [-0.04, 0.2]], "rgb(52,92,150)", s * 0.09);
+  tri([[-0.42, 0.04], [0.06, -0.2], [0.42, -0.02]], "#ffffff");
+  tri([[-0.42, 0.04], [0.42, -0.02], [-0.04, 0.2]], "rgb(150,196,232)");
+}
+
+function paintDrop(ctx: Ctx, cx: number, cy: number, s: number): void {
+  disc(ctx, cx, cy, s * 0.44, "rgb(150,150,165)");
+  disc(ctx, cx, cy, s * 0.33, "#ffffff");
+}
+
 /** Paint every particle cell into a 512x512 context (cleared first). */
 export function paintParticleAtlas(ctx: Ctx): void {
   ctx.clearRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
@@ -640,6 +729,12 @@ export function paintParticleAtlas(ctx: Ctx): void {
   cell(CELL.ARROW, (cx, cy) => paintArrow(ctx, cx, cy, s));
   cell(CELL.FPETAL, (cx, cy) => paintFlamePetal(ctx, cx, cy, s));
   cell(CELL.SCRAP, (cx, cy) => paintScrap(ctx, cx, cy, s));
+  // The spells' cells (32 to 47).
+  cell(CELL.WIRE, (cx, cy) => paintWire(ctx, cx, cy, s));
+  cell(CELL.DART, (cx, cy) => paintDart(ctx, cx, cy, s));
+  cell(CELL.STAVE, (cx, cy) => paintStave(ctx, cx, cy, s));
+  cell(CELL.SPLINTER, (cx, cy) => paintSplinter(ctx, cx, cy, s));
+  cell(CELL.DROP, (cx, cy) => paintDrop(ctx, cx, cy, s));
 }
 
 // --- decal cells -----------------------------------------------------------

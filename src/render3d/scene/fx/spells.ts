@@ -1,6 +1,11 @@
 /**
- * Spell set pieces, built from pooled particles, decals and the freeze dome
- * (no meshes or materials are made per cast). Every area effect is drawn
+ * Spell set pieces, built from pooled particles, decals and the spell stage's
+ * living ground marks, pools of light and toon blasts (spellStage.ts), the
+ * Freeze's ice (iceDome.ts) and the Tornado's funnel (whirl.ts): no meshes or
+ * materials are made per cast. Each spell has a build-up, an impact and a
+ * settle, and its area's edge is part of its own picture (burnt, frosted,
+ * crackling) with a thin line in the caster's team colour at the true radius,
+ * so the middle stays clear and troops keep their colours. Every area effect is drawn
  * at the radius the sim actually used: card radii come from getCard(), and
  * the few sim literals (Electro Wizard's landing zap, the Mega Knight slam)
  * are mirrored here and checked against battle.ts by fx.test.ts.
@@ -9,14 +14,16 @@ import type { AbilityId } from "../../../game/abilities";
 import { RALLY_SECONDS, SALVO_RADIUS } from "../../../game/abilities";
 import { ARENA_HEIGHT, ARENA_WIDTH, type Side } from "../../../game/arena";
 import { getCard, type CardId } from "../../../game/cards";
-import { MODE_GROUND, MODE_SEGMENT, clearSpec, makeRng, seedFrom, type ParticleSpec } from "../../particles";
-import { toWorld, viewSide } from "../common";
+import { HOLD, MODE_GROUND, MODE_SEGMENT, clearSpec, makeRng, seedFrom, type ParticleSpec } from "../../particles";
+import { arabic, toWorld, viewSide } from "../common";
 import { teamColor as teamHex, teamPalette } from "../../teamColors";
-import { CELL, SMOKE_CELLS } from "./atlas";
+import { CELL } from "./atlas";
 import type { VfxPool } from "./pool";
 import { cometCast } from "./comet";
 import { RIBBON_LINGER, RIBBON_SPACING } from "./presets";
 import { ARROW_FLIGHT, ARROW_STAGGER, FIREBALL_FALL, spellLandDelay } from "../../spellTiming";
+import { clearBall, type BallSpec, type MarkKind } from "./spellStage";
+import { WHIRL_LIFE } from "./whirl";
 import { ROOF_PUSH, overKeep, roofHit, towerUnder, towersStruck, type TowerHit } from "./roof";
 import * as THREE from "three";
 
@@ -101,16 +108,100 @@ export function fxTeamColor(side: Side): number {
   return teamHex(side === viewSide ? "player" : "enemy", "main", teamPalette());
 }
 
-/** Seconds a one-shot spell's area ring stays on the ground. */
-export const SPELL_RING_LIFE = 0.9;
+/**
+ * A spell's area on the ground: its own living mark, with a thin line in the
+ * caster's team colour along the exact radius the sim applied. Lasting spells
+ * keep that line for their life.
+ */
+export function areaMark(v: VfxPool, kind: MarkKind, x: number, y: number, r: number, side: Side | undefined, o: { life: number; delay?: number; teamLife?: number; color?: number }): void {
+  v.mark(kind, x, y, r, { ...o, team: side ? fxTeamColor(side) : undefined });
+}
+
+const BALL = clearBall({} as BallSpec);
+
+/** How a toon blast is thrown (blast). */
+export interface BlastLook {
+  delay?: number;
+  /** World units toward the camera (over a roof). */
+  push?: number;
+  /** 1 a fire's, 0 plain dust or smoke. */
+  heat?: number;
+  /** The smoke's (or dust's) colour. */
+  color?: number;
+  /** How much taller than wide it goes up. */
+  tall?: number;
+  /** Seconds the longest ball lives. */
+  life?: number;
+}
+
+/** A fire's smoke: a soft ash-brown in Classic, a warm umber in the Golden Age. */
+export const FIRE_SMOKE = arabic ? 0x8d6a4e : 0x7a6a64;
 
 /**
- * Art bible 8: every spell area shows a ring in the caster's team colour
- * with a white inner rim, drawn at the radius the sim applied (the decal
- * cell's band ends at its edge). Lasting spells keep it for their life.
+ * A rolling toon blast about `size` world units in radius: a low skirt of
+ * balls rolling outward, hotter ones bursting up from the middle. It opens in
+ * a tenth of a second, and a third of the way through its life it is already
+ * being eaten away, so nothing under it is hidden for long.
  */
-export function spellRing(v: VfxPool, x: number, y: number, r: number, side: Side, life = SPELL_RING_LIFE, delay = 0): void {
-  v.decal("ring", x, y, r, { color: fxTeamColor(side), r0: r * 0.9, grow: 0.16, life, delay, alpha: 0.92 });
+export function blast(v: VfxPool, wx: number, wy: number, wz: number, size: number, o: BlastLook = {}): void {
+  const heat = o.heat ?? 1;
+  const life = o.life ?? 0.6;
+  const tall = o.tall ?? 1;
+  const put = (a: number, d: number, up: number, out: number, rise: number, s0: number, s1: number, h: number, l: number, wait: number): void => {
+    const b = clearBall(BALL);
+    b.x = wx + Math.cos(a) * d;
+    b.y = wy + up;
+    b.z = wz + Math.sin(a) * d;
+    b.vx = Math.cos(a) * out;
+    b.vz = Math.sin(a) * out;
+    b.vy = rise;
+    b.drag = 9;
+    b.delay = (o.delay ?? 0) + wait;
+    b.life = l * life;
+    b.size0 = s0;
+    b.size1 = s1;
+    b.heat = h * heat;
+    b.color = o.color ?? FIRE_SMOKE;
+    b.push = o.push ?? s1 * 0.85;
+    v.stage.ball(b);
+  };
+  const n = Math.max(5, Math.round(8 * v.scale()));
+  const a0 = v.rand() * 6;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((i + (v.rand() - 0.5) * 0.5) / n) * Math.PI * 2;
+    const k = 0.8 + v.rand() * 0.4;
+    put(a, size * 0.22, size * 0.2, size * 5.8 * k, size * (0.9 + v.rand() * 1.4) * tall, size * 0.2, size * 0.5 * k, 0.72, 0.75 + v.rand() * 0.25, v.rand() * 0.03);
+  }
+  const m = Math.max(2, Math.round(3 * v.scale()));
+  for (let i = 0; i < m; i++) {
+    const a = a0 + (i / m) * Math.PI * 2;
+    put(a, size * 0.12, size * 0.35, size * 1.7, size * (3.6 + v.rand() * 1.8) * tall, size * 0.4, size * (0.72 + v.rand() * 0.14), 1, 0.68 + v.rand() * 0.15, 0.01);
+  }
+  put(0, 0, size * 0.4, 0, size * 6.4 * tall, size * 0.3, size * 0.56, 0.95, 0.95, 0.02);
+}
+
+/** A low skirt of dust rolling out from `r0` to about `r1` (tiles). */
+export function dustSkirt(v: VfxPool, wx: number, wz: number, r0: number, r1: number, delay = 0, color = v.floorColor(), count = 11): void {
+  const n = Math.max(5, Math.round(count * v.scale()));
+  const a0 = v.rand() * 6;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((i + (v.rand() - 0.5) * 0.6) / n) * Math.PI * 2;
+    const b = clearBall(BALL);
+    b.x = wx + Math.cos(a) * r0;
+    b.z = wz + Math.sin(a) * r0;
+    b.y = 0.2;
+    b.drag = 4;
+    b.vx = Math.cos(a) * (r1 - r0) * 4 * (0.85 + v.rand() * 0.3);
+    b.vz = Math.sin(a) * (r1 - r0) * 4 * (0.85 + v.rand() * 0.3);
+    b.vy = 0.5 + v.rand() * 0.6;
+    b.delay = delay + v.rand() * 0.04;
+    b.life = 0.5 + v.rand() * 0.25;
+    b.size0 = 0.16;
+    b.size1 = 0.4 + v.rand() * 0.22 + (r1 - r0) * 0.05;
+    b.color = color;
+    b.push = b.size1 * 0.8;
+    v.stage.ball(b);
+  }
 }
 
 /** Where the fireball's fall starts (world units up). */
@@ -118,11 +209,12 @@ export const FIREBALL_TOP = 6.5;
 
 /**
  * Fireball: a comet falls (a hot core above the bloom threshold inside a
- * pinwheel of three toon flame petals, shedding a smoke ribbon), then toon
- * flame tongues, a small hot core, outlined soot billows, embers, debris
- * and a scorch.
+ * pinwheel of three toon flame petals, shedding balls of fire and a smoke
+ * ribbon), then a rolling toon blast bursts, a shock ring races over the
+ * ground to the true edge and leaves it glowing, embers fly, and a burnt
+ * stain cools. The fire lights the ground and the troops round it.
  */
-export function fireball(v: VfxPool, x: number, y: number, r: number, on: TowerHit | null = null): void {
+export function fireball(v: VfxPool, x: number, y: number, r: number, side: Side, on: TowerHit | null = null): void {
   const w = toWorld(x, y);
   const k = r / 2.5; // a Salvo shot is a smaller blast
   // On a tower the comet lands on its roof, and the flames, embers and
@@ -190,7 +282,7 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, on: TowerH
     s.size0 = puff0 * grow;
     s.size1 = (0.85 * k + 0.25) * grow;
     s.push = 0.3;
-    color(s, 0x86705f, 1, 0.62, 0x5e544d, 1, 0);
+    color(s, 0xe08a3a, 1, 0.42, 0x6e5a50, 1, 0);
     s.cell = CELL.PUFF;
     v.spawn("alpha", s);
   }
@@ -213,25 +305,44 @@ export function fireball(v: VfxPool, x: number, y: number, r: number, on: TowerH
     s.cell = CELL.EMBER;
     v.spawn("add", s);
   }
+  // Balls of fire torn off along the last of the fall: a tail of flame.
+  for (let i = 0; i < 5; i++) {
+    const f = 0.35 + (i / 5) * 0.62;
+    const b = clearBall(BALL);
+    b.x = sx + (w.x - sx) * f;
+    b.y = sy + (ey - sy) * f;
+    b.z = sz + (w.z - sz) * f;
+    b.vy = 0.8;
+    b.delay = f * FIREBALL_FALL;
+    b.life = 0.2;
+    b.size0 = (0.26 + 0.2 * f) * k;
+    b.size1 = (0.4 + 0.22 * f) * k;
+    b.heat = 0.95;
+    b.color = FIRE_SMOKE;
+    b.push = on ? ROOF_PUSH : 0.6;
+    v.stage.ball(b);
+  }
   // Impact.
   const d = FIREBALL_FALL;
-  // Billows and chips first, so the toon flames draw over them.
-  v.emitWorld("shockwave", w.x, 0, w.z, { delay: d, radius: r, color: 0xffa04a });
-  v.emitWorld("fire-billow", w.x, 0, w.z, { delay: d, radius: Math.max(0.6, k) });
-  v.emitWorld("debris", w.x, up, w.z, { delay: d, radius: Math.max(0.45, k * 0.6), color: 0x6b5a48, count: 4, push });
+  areaMark(v, "burn", x, y, r, side, { life: 1.7, delay: d });
+  v.stage.light(w.x, up + 0.1, w.z, r * 2, 0xff8a30, 0.95, 0.6, d);
+  blast(v, w.x, up + 0.1, w.z, on ? Math.min(r * 0.62, 1.35) : r * 0.66, { delay: d, push: on ? ROOF_PUSH + 0.6 : undefined });
+  if (on) for (let i = 0; i < 3; i++) v.emitWorld("flame-lick", w.x, up, w.z, { delay: d + 0.2 + i * 0.22, radius: 1.5, count: 3, push });
+  v.emitWorld("debris", w.x, up, w.z, { delay: d, radius: Math.max(0.45, k * 0.7), color: 0x6b5a48, count: 7, push });
   v.emitWorld("fire-core", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k), push });
-  v.emitWorld("embers", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k), push });
+  v.emitWorld("embers", w.x, up, w.z, { delay: d, radius: Math.max(0.6, k * 1.15), count: 18, push });
   v.decal("scorch", x, y, r * 0.9, { delay: d, life: 7 });
   v.shake(k >= 0.9 ? 0.45 : 0.22, d);
 }
 
 /** How high a zap bolt starts over what it strikes: low, so the strike reads inside its ring on screen. */
-export const ZAP_TOP = 4.2;
-/** The zap bolt's core: an electric blue under the bloom threshold (never a pure white stroke). */
-export const ZAP_CORE = 0x86c8ff;
-export const ZAP_CORE_HDR = 0.8;
-/** The bolt's core ribbon width in CSS px (it was 9: a thin line on a phone). */
-export const ZAP_WIDTH_PX = 13;
+export const ZAP_TOP = 5.2;
+/** The zap bolt's three tones, painted one over the other: a dark blue edge, an electric body and a pale core (never pure white). */
+export const ZAP_INK = 0x17206e;
+export const ZAP_BODY = 0x2f86ff;
+export const ZAP_CORE = 0xc4ecff;
+/** The bolt's whole width in CSS px at the top, edge to edge (it was a 9 px thin line, then a soft smear). */
+export const ZAP_WIDTH_PX = 17;
 /** Seconds a bolt's main path stays lit (it was 0.24), and its forks (0.18). */
 export const ZAP_LIFE = 0.34;
 export const ZAP_FORK_LIFE = 0.26;
@@ -241,10 +352,14 @@ export const ZAP_FORK_LIFE = 0.26;
  * dome blue instead of adding up to white), under the bloom threshold.
  */
 export const ZAP_FLASH = 0xa9dcff;
-export const ZAP_FLASH_ALPHA = 0.7;
+export const ZAP_FLASH_ALPHA = 0.34;
 export const ZAP_FLASH_LIFE = 0.16;
-/** The Zap's full-screen flash: two rendered frames at this lift (under the flash cap). */
-export const ZAP_SCREEN_FLASH = 0.22;
+/**
+ * The Zap's full-screen flash: two rendered frames at this lift. Well under
+ * the flash cap (it was 0.22, which washed the bolt itself out): the blue
+ * light on the ground carries the strike now.
+ */
+export const ZAP_SCREEN_FLASH = 0.09;
 export const ZAP_SCREEN_FLASH_FRAMES = 2;
 /**
  * Seconds a Zap's light over a crown tower's roof (its flat flash, its
@@ -253,8 +368,11 @@ export const ZAP_SCREEN_FLASH_FRAMES = 2;
  * pale roof or a white dome. The bolts still strike at once.
  */
 export const ZAP_ROOF_DELAY = 0.07;
-/** The bolt's dark under-stroke over a roof (0.6 elsewhere). */
-export const ZAP_ROOF_INK = 0.85;
+/** The bolt's edge: how solid it is. */
+export const ZAP_INK_ALPHA = 0.9;
+
+/** The bolts' segments while one is being drawn: ends, width share, seconds lit. */
+const SEGS: number[] = [];
 
 /**
  * One jagged lightning path from the sky to (gx, gz), plus forks, kept
@@ -272,7 +390,8 @@ function bolt(
   r: number,
   roofs: readonly { wx: number; wz: number; t: TowerHit }[] = [],
 ): void {
-  const SEG = 8;
+  const SEG = 7;
+  let forks = width > 0.4 ? 3 : 1; // the main stroke branches, the side ones hardly
   const inside = (p: { x: number; z: number }): void => {
     const dx = p.x - cx;
     const dz = p.z - cz;
@@ -287,68 +406,46 @@ function bolt(
   inside(P);
   // A bolt that strikes over a tower's keep strikes its roof, not the hidden floor.
   let base = 0;
-  let push = 0;
+  let push = -0.9; // a step in front of the troop it strikes
+  let roof = false;
   for (const k of roofs) {
     if (Math.hypot(gx - k.wx, gz - k.wz) <= k.t.reach) {
       base = k.t.deck;
       push = -ROOF_PUSH;
+      roof = true;
     }
   }
   const top = base + ZAP_TOP;
   let px = P.x;
   let pz = P.z;
   let py = top;
+  SEGS.length = 0;
   const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, wMul: number, life: number): void => {
-    // Core, halo and a dark under-stroke (keeps the bolt legible on pale sand).
-    for (let layer = 0; layer < 3; layer++) {
-      const s = clearSpec(S);
-      s.x = (ax + bx) / 2;
-      s.y = (ay + by) / 2;
-      s.z = (az + bz) / 2;
-      s.vx = bx - ax;
-      s.vy = by - ay;
-      s.vz = bz - az;
-      s.mode = MODE_SEGMENT;
-      s.life = life;
-      s.delay = delay;
-      s.push = push;
-      s.cell = layer === 1 ? CELL.SOFT : CELL.BOLT;
-      const sz = width * wMul * (layer === 0 ? 1 : layer === 1 ? 2.4 : 1.9);
-      s.size0 = s.size1 = sz;
-      if (layer === 2) {
-        // Over a pale roof the under-stroke is deeper, so the blue core never
-        // adds up to white while the screen flash is up.
-        color(s, 0x0b1838, 1, push ? ZAP_ROOF_INK : 0.6, 0x0b1838, 1, 0);
-        v.spawn("alpha", s);
-        continue;
-      }
-      // An electric-blue core in a saturated blue halo, under the threshold, so it reads on pale sand too.
-      if (layer === 0) color(s, ZAP_CORE, ZAP_CORE_HDR, 1, 0x6fb8ff, 0.7, 0);
-      else color(s, 0x2f8dff, 0.28, 0.2, 0x2f8dff, 0.22, 0);
-      v.spawn("add", s);
-    }
+    SEGS.push(ax, ay, az, bx, by, bz, wMul, life);
   };
   for (let i = 1; i <= SEG; i++) {
     const f = i / SEG;
     // Wander narrows toward the strike point so every bolt lands true.
-    const wander = 0.5 * (1 - f * 0.85);
+    const wander = 0.85 * (1 - f * 0.65);
+    const zig = (i % 2 ? 1 : -1) * wander * (0.45 + rnd() * 0.55);
     const N = {
-      x: i === SEG ? gx : px + (gx - px) / (SEG - i + 1) + (rnd() - 0.5) * wander * 2,
-      z: i === SEG ? gz : pz + (gz - pz) / (SEG - i + 1) + (rnd() - 0.5) * wander * 2,
+      x: i === SEG ? gx : px + (gx - px) / (SEG - i + 1) + zig,
+      z: i === SEG ? gz : pz + (gz - pz) / (SEG - i + 1) + (rnd() - 0.5) * wander,
     };
     inside(N);
     const ny = base + ZAP_TOP * (1 - f);
     seg(px, py, pz, N.x, ny, N.z, 1 - f * 0.25, ZAP_LIFE);
     // Forks: short branches that die in the air, inside the ring.
-    if (i > 1 && i < SEG - 1 && rnd() < 0.42) {
+    if (i > 1 && i < SEG && forks > 0 && rnd() < 0.5) {
+      forks--;
       const B = { x: N.x, z: N.z };
       let by = ny;
       const dir = rnd() < 0.5 ? -1 : 1;
       for (let j = 0; j < 3; j++) {
-        const F = { x: B.x + dir * (0.25 + rnd() * 0.3), z: B.z + (rnd() - 0.5) * 0.4 };
+        const F = { x: B.x + dir * (0.28 + rnd() * 0.36), z: B.z + (rnd() - 0.5) * 0.5 };
         inside(F);
         const fy = by - (0.3 + rnd() * 0.3);
-        seg(B.x, by, B.z, F.x, fy, F.z, 0.55 - j * 0.12, ZAP_FORK_LIFE);
+        seg(B.x, by, B.z, F.x, Math.max(base, fy), F.z, 0.62 - j * 0.14, ZAP_FORK_LIFE);
         B.x = F.x;
         B.z = F.z;
         by = fy;
@@ -358,6 +455,32 @@ function bolt(
     py = ny;
     pz = N.z;
   }
+  // Three passes, so the pale core runs unbroken through every joint: the dark
+  // edge, the electric body, the core. Each stroke thins to a hair as it dies
+  // (it stays crisp instead of fading to a smear); a soft blue halo lies under it.
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 0; i < SEGS.length; i += 8) {
+      const t = clearSpec(S);
+      t.x = (SEGS[i] + SEGS[i + 3]) / 2;
+      t.y = (SEGS[i + 1] + SEGS[i + 4]) / 2;
+      t.z = (SEGS[i + 2] + SEGS[i + 5]) / 2;
+      t.vx = SEGS[i + 3] - SEGS[i];
+      t.vy = SEGS[i + 4] - SEGS[i + 1];
+      t.vz = SEGS[i + 5] - SEGS[i + 2];
+      t.mode = MODE_SEGMENT;
+      t.life = SEGS[i + 7];
+      t.delay = delay;
+      t.push = push;
+      t.cell = pass === 0 ? CELL.SOFT : CELL.WIRE;
+      t.size0 = width * SEGS[i + 6] * (pass === 0 ? 3.4 : pass === 1 ? 1 : pass === 2 ? 0.66 : 0.3);
+      t.size1 = t.size0 * (pass === 0 ? 0.8 : 0.4);
+      if (pass === 0) color(t, 0x2f8dff, 0.3, 0.2, 0x2f8dff, 0.2, 0);
+      else if (pass === 1) color(t, ZAP_INK, 1, ZAP_INK_ALPHA, ZAP_INK, 1, 0.6);
+      else if (pass === 2) color(t, ZAP_BODY, 1, 1, ZAP_BODY, 1, 0.8);
+      else color(t, ZAP_CORE, 1, 1, ZAP_CORE, 0.9, 1);
+      v.spawn(pass === 0 ? "add" : "alpha", t);
+    }
+  }
   // A blue glow where it lands (under the threshold: a halo, not a core);
   // on a roof it waits out the screen flash, like the roof's own flash.
   const s = clearSpec(S);
@@ -365,12 +488,12 @@ function bolt(
   s.y = base + 0.25;
   s.z = gz;
   s.life = 0.24;
-  s.delay = push ? Math.max(delay, ZAP_ROOF_DELAY) : delay;
+  s.delay = roof ? Math.max(delay, ZAP_ROOF_DELAY) : delay;
   s.size0 = 0.95;
   s.size1 = 0.5;
   s.cell = CELL.SOFT;
-  s.push = push || 1.5;
-  color(s, 0x9fe7ff, 0.85, 0.8, 0x6fb8ff, 0.7, 0);
+  s.push = roof ? push : 1.5;
+  color(s, 0x7fd0ff, 0.6, 0.8, 0x4f9aff, 0.5, 0);
   v.spawn("add", s);
 }
 
@@ -395,237 +518,228 @@ export function zapFlash(v: VfxPool, wx: number, wy: number, wz: number, r: numb
 }
 
 /**
- * Zap: two or three thick forked bolts (camera-facing ribbons ZAP_WIDTH_PX
- * wide, shaped by a seed from the cast point) that stay lit ZAP_LIFE, a
- * short blue-white flash on the ground, an electric ground ring, sparks and
- * a two-frame screen flash under the flash cap (skipped under reduced
- * motion). Over a tower the bolts strike its roof and the flash lights it.
+ * Zap: two or three crisp forked bolts (inked ribbons ZAP_WIDTH_PX wide,
+ * shaped by a seed from the cast point) that thin out over ZAP_LIFE, sparks
+ * crawling over the ground out to a crackling edge at the true radius, blue
+ * light on everything near, spark beads and a faint two-frame screen flash
+ * (skipped under reduced motion). Over a tower the bolts strike its roof and
+ * the light falls there.
  */
-export function zap(v: VfxPool, x: number, y: number, r: number, ctx: SpellContext = {}): void {
+export function zap(v: VfxPool, x: number, y: number, r: number, side: Side, ctx: SpellContext = {}): void {
   const w = toWorld(x, y);
   const rnd = makeRng(seedFrom(x, y));
   const roofs = towersStruck(ctx, x, y, r).map((t) => {
     const tw = toWorld(t.x, t.y);
     return { wx: tw.x, wz: tw.z, t };
   });
-  // Core ribbon: the bolt cell's hot band is ~45% of the quad.
   const width = Math.max(0.32, ZAP_WIDTH_PX * v.worldPerPixel());
-  const bolts = r >= 2 ? 3 : 2;
-  for (let i = 0; i < bolts; i++) {
-    const a = rnd() * Math.PI * 2;
-    const d = i === 0 ? 0 : r * (0.35 + rnd() * 0.3);
-    bolt(v, rnd, w.x + Math.cos(a) * d, w.z + Math.sin(a) * d, width, i * 0.035, w.x, w.z, r, roofs);
-  }
-  // A re-strike flicker down the middle.
-  bolt(v, rnd, w.x, w.z, width * 0.8, 0.11, w.x, w.z, r, roofs);
+  const main = (delay: number, w1: number): void => bolt(v, makeRng(seedFrom(y, x)), w.x, w.z, w1, delay, w.x, w.z, r, roofs);
+  const a = rnd() * Math.PI * 2;
+  const d = r * (0.5 + rnd() * 0.2);
+  bolt(v, rnd, w.x + Math.cos(a) * d, w.z + Math.sin(a) * d, width * 0.55, 0.05, w.x, w.z, r, roofs);
+  main(0, width);
+  // It strikes twice down the same path (two beats in a third of a second, never a flicker).
+  main(0.15, width * 0.8);
   const on = towerUnder(ctx, x, y);
   zapFlash(v, w.x, 0, w.z, r);
   // Over a roof, its flash and sparks wait out the screen flash (ZAP_ROOF_DELAY).
   if (on) zapFlash(v, toWorld(on.x, on.y).x, on.deck, toWorld(on.x, on.y).z, Math.min(r, on.radius * 1.2), ROOF_PUSH, ZAP_ROOF_DELAY);
-  v.emitWorld("zap-ring", w.x, 0, w.z, { radius: r });
+  areaMark(v, "zap", x, y, r, side, { life: 0.75 });
+  v.stage.light(w.x, on ? on.deck : 0.1, w.z, r * 2.1, 0x3f86ff, 0.95, 0.42, on ? ZAP_ROOF_DELAY : 0);
   v.emitWorld("zap-sparks", w.x, on ? on.deck : 0, w.z, { radius: r / 2, push: on ? ROOF_PUSH : undefined, delay: on ? ZAP_ROOF_DELAY : 0 });
   v.decal("crack", x, y, r * 0.55, { life: 3.5, alpha: 0.7 });
   v.flash(ZAP_SCREEN_FLASH, ZAP_SCREEN_FLASH_FRAMES);
   v.shake(0.15);
 }
 
-/** Freeze: an ice dome over the radius, snowfall, frost mist and a frost decal. */
-export function freeze(v: VfxPool, x: number, y: number, r: number, seconds: number): void {
+/** Seconds before the end the thaw's drops fall. */
+const THAW = 0.75;
+
+/**
+ * Freeze: cold light, then faceted ice shoots up from the middle outward to a
+ * broken ring at the true edge, frost plates spread over the ground under it,
+ * chips fly and glints wander over the ice; at the end it sinks away in a
+ * fall of small drops. No cloud: the frozen troops stay in plain view.
+ */
+export function freeze(v: VfxPool, x: number, y: number, r: number, side: Side, seconds: number): void {
   const w = toWorld(x, y);
   v.dome(x, y, r, seconds);
-  v.emitWorld("flash", w.x, 0, w.z, { radius: r / 3, color: 0xcff6ff });
-  v.emitWorld("snow", w.x, 0, w.z, { radius: r });
-  v.emitWorld("frost-mist", w.x, 0, w.z, { radius: r * 0.8 });
-  // Glints popping on the shell.
-  for (let i = 0; i < Math.round(10 * v.scale()); i++) {
+  areaMark(v, "frost", x, y, r, side, { life: seconds + 0.5, teamLife: seconds + 0.3 });
+  v.stage.light(w.x, 0.3, w.z, r * 1.7, 0x5ab4ff, 0.6, 0.7);
+  v.emitWorld("snow", w.x, 0, w.z, { radius: r, count: 12 });
+  v.emitWorld("ice-chips", w.x, 0, w.z, { radius: r });
+  v.emitWorld("thaw-drops", w.x, 0, w.z, { radius: r, delay: Math.max(0.5, seconds - THAW) });
+  // Glints popping on the crystals of the ring.
+  for (let i = 0; i < Math.round(12 * v.scale()); i++) {
     const a = v.rand() * Math.PI * 2;
-    const el = v.rand() * 1.2;
     const s = clearSpec(S);
-    s.x = w.x + Math.cos(a) * Math.cos(el) * r;
-    s.y = Math.sin(el) * r * 0.62;
-    s.z = w.z + Math.sin(a) * Math.cos(el) * r;
-    s.delay = 0.3 + v.rand() * (seconds - 0.6);
-    s.life = 0.35;
-    s.size0 = 0.55;
+    s.x = w.x + Math.cos(a) * r * 0.95;
+    s.y = 0.3 + v.rand() * 0.6;
+    s.z = w.z + Math.sin(a) * r * 0.95;
+    s.delay = 0.3 + v.rand() * (seconds - 1);
+    s.life = 0.4;
+    s.size0 = 0.5;
     s.size1 = 0.1;
     s.spin = 3;
     s.cell = CELL.GLINT;
-    s.push = 1;
-    color(s, 0xeefaff, 1.6, 1, 0xbdf3ff, 1, 0);
+    s.push = 1.5;
+    color(s, 0xeefaff, 1.5, 1, 0xbdf3ff, 1, 0);
     v.spawn("add", s);
   }
-  v.decal("frost", x, y, r, { life: seconds + 1.5 });
 }
+
+/** How long a landed arrow stands in the ground, at least and at most (they go one by one). */
+export const ARROW_STANDS: readonly [number, number] = [0.75, 1.25];
+/** An arrow of the volley, tip to feathers (tiles). */
+export const ARROW_SIZE = 1.02;
+/** Where an arrow of the volley starts, from where it lands: aside, up, and toward its caster (tiles). */
+export const ARROW_SLANT: readonly [number, number, number] = [2.4, 8, 1.2];
 
 /**
  * Arrows: a volley of fletched arrows (an inked arrow sprite turned along
- * its flight) plunging in from the caster's side of the arena, raining over
- * the radius with floor-dust kicks where they land. The volley is short
- * (ARROW_FLIGHT, all of it gone in ARROW_STAGGER steps): it lands with the
- * hit, so it starts close and high and dives steeply.
+ * its flight, a pale streak behind it) plunging in from the caster's side of
+ * the arena and pattering over the radius, each with a small ring and a kick
+ * of dust; then they stand in the ground a moment, so a child sees what fell.
+ * The volley is short (ARROW_FLIGHT, all of it gone in ARROW_STAGGER steps):
+ * it lands with the hit, so it starts close and high and dives steeply, every
+ * arrow on the same slant.
  */
 export function arrows(v: VfxPool, x: number, y: number, r: number, side: Side, ctx: SpellContext = {}): void {
   const w = toWorld(x, y);
   const struck = towersStruck(ctx, x, y, r);
+  areaMark(v, "rain", x, y, r, side, { life: 0.95, delay: spellLandDelay("arrows"), color: v.floorColor() });
   // World +z is the player's half; the volley flies in from the caster's side.
   const dir = side === "player" ? 1 : -1;
-  const G = 80;
-  const n = Math.max(8, Math.round(18 * v.scale()));
+  const n = Math.max(9, Math.round(22 * v.scale()));
   for (let i = 0; i < n; i++) {
-    const a = v.rand() * Math.PI * 2;
-    const rr = Math.sqrt(v.rand()) * r * 0.92;
+    // Spread evenly (a golden-angle spiral, jittered), so the whole area is seen to be hit.
+    const a = i * 2.39996 + v.rand() * 0.7;
+    const rr = Math.sqrt((i + 0.35 + v.rand() * 0.3) / n) * r * 0.92;
     const tx = w.x + Math.cos(a) * rr;
     const tz = w.z + Math.sin(a) * rr;
-    const sx = tx + ((i % 5) - 2) * 0.3;
-    const sz = tz + dir * (3.6 + (i % 4) * 0.45);
-    const sy = 3.4;
+    // All on one slant, from high up and a little toward the caster: side by
+    // side they read as one volley, and on screen they come down (a flatter
+    // flight from that side hardly moved, seen from above).
+    const sx = tx + dir * ARROW_SLANT[0];
+    const sz = tz + dir * ARROW_SLANT[2];
+    const sy = ARROW_SLANT[1] + (i % 3) * 0.6;
     const T = ARROW_FLIGHT * (0.92 + v.rand() * 0.16);
     const delay = i * ARROW_STAGGER;
     // An arrow over a tower's keep stops on its roof (the roof hit shows it).
     const roof = struck.find((t) => overKeep(t, tx + ARENA_WIDTH / 2, tz + ARENA_HEIGHT / 2));
     const ty = roof ? roof.deck + 0.05 : 0.05;
+    const push = roof ? -ROOF_PUSH : 0.3;
+    const y0 = sy + (roof ? roof.deck : 0);
+    const vx = (tx - sx) / T;
+    const vz = (tz - sz) / T;
+    const vy = (ty - y0) / T;
+    for (const streak of [true, false]) {
+      const s = clearSpec(S);
+      s.x = sx;
+      s.y = y0;
+      s.z = sz;
+      s.vx = vx;
+      s.vz = vz;
+      s.vy = vy;
+      s.delay = delay;
+      s.life = T;
+      s.cell = streak ? CELL.DART : CELL.ARROW;
+      s.size0 = s.size1 = streak ? 0.3 : ARROW_SIZE;
+      // A token stretch turns the arrow along its flight without smearing it; the streak trails a tile or two.
+      s.stretch = streak ? 0.16 : 0.004;
+      s.push = push;
+      color(s, 0xffffff, 1, streak ? 0.75 : 1, 0xffffff, 1, streak ? 0.75 : 1);
+      v.spawn("alpha", s);
+    }
+    // Stuck in the ground (or the roof), feathers up the way it came.
+    const len = Math.hypot(vx, vy, vz);
+    const seg = ARROW_SIZE * 0.95;
     const s = clearSpec(S);
-    s.x = sx;
-    s.y = sy + (roof ? roof.deck : 0);
-    s.z = sz;
-    s.vx = (tx - sx) / T;
-    s.vz = (tz - sz) / T;
-    s.vy = (ty - s.y + 0.5 * G * T * T) / T;
-    s.gravity = G;
-    s.delay = delay;
-    s.life = T;
+    s.vx = (vx / len) * seg;
+    s.vy = (vy / len) * seg;
+    s.vz = (vz / len) * seg;
+    s.x = tx - s.vx * 0.72;
+    s.y = ty - s.vy * 0.72;
+    s.z = tz - s.vz * 0.72;
+    s.mode = MODE_SEGMENT;
+    s.delay = delay + T;
+    s.life = ARROW_STANDS[0] + v.rand() * (ARROW_STANDS[1] - ARROW_STANDS[0]);
     s.cell = CELL.ARROW;
-    s.size0 = s.size1 = 0.62;
-    // A token stretch: turns the sprite along its flight without smearing it.
-    s.stretch = 0.004;
-    s.push = roof ? -ROOF_PUSH : 0.2;
-    color(s, 0xffffff, 1, 1, 0xffffff, 1, 1);
+    s.size0 = s.size1 = ARROW_SIZE;
+    s.push = push;
+    color(s, 0xffffff, 1, 1, 0xffffff, 1, HOLD);
     v.spawn("alpha", s);
     if (!roof) v.emitWorld("dust-kick", tx, 0, tz, { delay: delay + T });
   }
 }
 
-/** Heal: hearts float up over a glowing heal glyph. */
-export function heal(v: VfxPool, x: number, y: number, r: number): void {
+/** Heal: ripples of green light run out to a ring of leaves (petals in the Golden Age) and hearts float up. */
+export function heal(v: VfxPool, x: number, y: number, r: number, side?: Side): void {
   const w = toWorld(x, y);
+  areaMark(v, "heal", x, y, r, side, { life: 2.6, teamLife: 2.2 });
+  v.stage.light(w.x, 0.3, w.z, r * 1.6, 0x58e07a, 0.5, 2.2, 0, 0.25, 1.4);
   v.emitWorld("heal-plus", w.x, 0, w.z, { radius: r });
-  const s = clearSpec(S);
-  s.x = w.x;
-  s.y = 0.06;
-  s.z = w.z;
-  s.mode = MODE_GROUND;
-  s.life = 0.9;
-  s.size0 = r * 1.6;
-  s.size1 = r * 2.1;
-  s.cell = CELL.SOFT;
-  color(s, 0x6ee7a0, 0.6, 0.5, 0x6ee7a0, 0.4, 0);
-  v.spawn("add", s);
-  v.decal("heal", x, y, r * 0.9, { color: 0x7dffb0, life: 3, alpha: 0.8 });
+  v.emitWorld("mote", w.x, 0, w.z, { radius: r, color: arabic ? 0xffd97a : 0xc8ff8a });
 }
 
-/** Rage: a rage circle on the ground for the zone's life, pulsing rings and purple embers. */
-export function rage(v: VfxPool, x: number, y: number, r: number, seconds: number): void {
+/** Rage: a living ring of licking light for the zone's life, warm light on the troops in it, and embers rising in slow waves. */
+export function rage(v: VfxPool, x: number, y: number, r: number, seconds: number, side?: Side): void {
   const w = toWorld(x, y);
-  v.decal("rune", x, y, r * 0.9, { color: 0xe07bff, life: seconds, alpha: 0.9 });
-  v.emitWorld("flash", w.x, 0, w.z, { radius: r / 3, color: 0xd36bff });
+  const hue = arabic ? 0xff5c7a : 0xe04dff;
+  areaMark(v, "rage", x, y, r, side, { life: seconds + 0.3, teamLife: seconds + 0.3 });
+  v.stage.light(w.x, 0.3, w.z, r * 1.7, hue, 0.8, 0.6);
+  v.stage.light(w.x, 0.3, w.z, r * 1.35, hue, 0.3, seconds, 0, 0.4, 0.6);
+  v.emitWorld("ring", w.x, 0, w.z, { radius: r, color: hue });
   const PULSE = 0.6;
   const pulses = Math.max(1, Math.floor(seconds / PULSE));
-  for (let i = 0; i < pulses; i++) {
-    const s = clearSpec(S);
-    s.x = w.x;
-    s.y = 0.07;
-    s.z = w.z;
-    s.mode = MODE_GROUND;
-    s.delay = i * PULSE;
-    s.life = PULSE;
-    s.size0 = r * 1.7;
-    s.size1 = r * 2.04;
-    s.cell = CELL.RING;
-    color(s, 0xff4db8, 1, 0.75, 0xd36bff, 1, 0);
-    v.spawn("alpha", s);
-    v.emitWorld("rage-ember", w.x, 0, w.z, { radius: r, delay: i * PULSE, count: 6 });
-  }
+  for (let i = 0; i < pulses; i++) v.emitWorld("rage-ember", w.x, 0, w.z, { radius: r, delay: i * PULSE, count: 8, color: arabic ? 0xff9a4a : undefined });
 }
 
-/** Tornado: a spinning ground vortex with debris spiralling into the eye. */
-export function tornado(v: VfxPool, x: number, y: number, r: number): void {
+/** Tornado: a real funnel over the eye, wind streaming in over the ground from the true edge, and scraps drawn up round it. */
+export function tornado(v: VfxPool, x: number, y: number, r: number, side: Side): void {
   const w = toWorld(x, y);
-  const s = clearSpec(S);
-  s.x = w.x;
-  s.y = 0.07;
-  s.z = w.z;
-  s.mode = MODE_GROUND;
-  s.life = 1.2;
-  s.size0 = r * 2;
-  s.size1 = r * 1.2;
-  s.spin = -7;
-  s.cell = CELL.SWIRL;
-  color(s, 0xdfe7f2, 1, 0.85, 0xb7c0cc, 1, 0);
-  v.spawn("alpha", s);
-  const ARMS = 3;
-  const per = Math.max(8, Math.round(22 * v.scale()));
-  for (let arm = 0; arm < ARMS; arm++) {
-    for (let j = 0; j < per; j++) {
-      const f = j / per;
-      const ang = (arm / ARMS) * Math.PI * 2 - f * 7; // the spiral turns as it climbs
-      const rad = r * (1 - f * 0.75);
-      const p = clearSpec(S);
-      p.x = w.x + Math.cos(ang) * rad;
-      p.z = w.z + Math.sin(ang) * rad;
-      p.y = 0.2 + f * 1.8;
-      // Swirl tangentially (clockwise from above) and drift inward and up.
-      const sp = 3 + f * 2;
-      p.vx = Math.sin(ang) * sp - Math.cos(ang) * 1.2;
-      p.vz = -Math.cos(ang) * sp - Math.sin(ang) * 1.2;
-      p.vy = 1.4;
-      p.drag = 1.2;
-      p.delay = f * 0.8;
-      p.life = 0.45;
-      p.rot = v.rand() * 6;
-      p.spin = -5;
-      if (j % 2 === 0) {
-        p.cell = SMOKE_CELLS[j % 3];
-        p.size0 = 0.45;
-        p.size1 = 0.85;
-        p.push = 0.4;
-        color(p, 0xc7cfda, 1, 0.75, 0x9aa3ad, 1, 0);
-        v.spawn("alpha", p);
-      } else {
-        p.cell = CELL.STREAK;
-        p.size0 = p.size1 = 0.12;
-        p.stretch = 0.5;
-        color(p, 0xeef3f9, 1, 0.9, 0xcfd6e0, 0.8, 0);
-        v.spawn("add", p);
-      }
-    }
-  }
-  v.emitWorld("tornado-dust", w.x, 0, w.z, { radius: r });
+  const dust = windColor(v.floorColor());
+  v.whirl(x, y, r, dust);
+  areaMark(v, "wind", x, y, r, side, { life: WHIRL_LIFE + 0.1, color: dust });
+  v.emitWorld("tornado-dust", w.x, 0, w.z, { radius: r * 0.3, color: dust });
 }
 
-/** Skeleton Barrel: the barrel bursts in splinters, bones and smoke. */
-export function skeletonBarrel(v: VfxPool, x: number, y: number, r: number): void {
+/** The funnel's colour: the arena's own dust, lifted and cooled a little so it stands out from the floor it came from. */
+export function windColor(floor: number): number {
+  return new THREE.Color(floor).lerp(new THREE.Color(0xdfe8f4), 0.55).getHex();
+}
+
+/** Bone Barrel (the Golden Age: soldiers', so no bones): staves and hoops fly, dust rolls out and the ground cracks. */
+export function skeletonBarrel(v: VfxPool, x: number, y: number, r: number, side: Side): void {
   const w = toWorld(x, y);
-  v.emitWorld("debris", w.x, 0, w.z, { color: 0x8a5a30, radius: 0.8 });
-  v.emitWorld("boneShards", w.x, 0, w.z);
-  v.emitWorld("smoke", w.x, 0, w.z, { color: 0xa88a66, radius: Math.min(1.1, r) });
+  areaMark(v, "quake", x, y, r, side, { life: 1.1, color: v.floorColor() });
+  v.emitWorld("staves", w.x, 0, w.z);
+  v.emitWorld("debris", w.x, 0, w.z, { color: 0x8a5a30, radius: 0.7, count: 6 });
+  if (!arabic) v.emitWorld("boneShards", w.x, 0, w.z);
+  blast(v, w.x, 0.2, w.z, 0.8, { heat: 0, color: 0xc49a68, life: 0.55 });
+  dustSkirt(v, w.x, w.z, 0.4, r, 0, v.floorColor(), 8);
+  v.shake(0.16);
 }
 
-/** Mega Knight sky-slam: shockwave, debris and a crater, timed to his landing. */
+/** Mega Knight sky-slam: the ground cracks, a shock ring and a skirt of dust race out, and clods jump, timed to his landing. */
 export function megaSlam(v: VfxPool, x: number, y: number): void {
   const w = toWorld(x, y);
   const r = MEGA_SLAM_RADIUS;
   const d = SLAM_LAND;
+  v.mark("quake", x, y, r, { life: 2.4, delay: d, color: v.floorColor() });
+  v.stage.light(w.x, 0.2, w.z, r * 1.4, 0xffc070, 0.55, 0.35, d);
+  dustSkirt(v, w.x, w.z, 0.8, r * 0.95, d, v.floorColor(), 14);
   v.emitWorld("shockwave", w.x, 0, w.z, { radius: r, color: 0xd8c39a, delay: d });
   v.emitWorld("debris", w.x, 0, w.z, { radius: 1.1, delay: d });
-  v.emitWorld("deployPuff", w.x, 0, w.z, { radius: 2.2, color: 0xcdbd9c, delay: d });
-  v.emitWorld("flash", w.x, 0, w.z, { radius: 0.8, color: 0xffe7b0, delay: d });
+  v.emitWorld("dirt-burst", w.x, 0, w.z, { radius: 0.8, delay: d, count: 10, color: v.floorColor() });
   v.decal("crater", x, y, 1.5, { delay: d, life: 7 });
   v.shake(0.85, d);
 }
 
-/** Generic cast for anything without its own recipe: a flash plus a ring. */
-export function fallback(v: VfxPool, x: number, y: number, r: number, tint = 0xffd36b): void {
+/** Generic cast for anything without its own recipe: a flash, a ring and the area's edge. */
+export function fallback(v: VfxPool, x: number, y: number, r: number, side: Side, tint = 0xffd36b): void {
   const w = toWorld(x, y);
+  areaMark(v, "rain", x, y, r, side, { life: 0.95, color: tint });
   v.emitWorld("flash", w.x, 0, w.z, { radius: Math.max(0.6, r / 2.5), color: tint });
   v.emitWorld("ring", w.x, 0, w.z, { radius: r * 0.8, color: tint });
 }
@@ -654,52 +768,44 @@ function castSpellNow(v: VfxPool, cardId: CardId, x: number, y: number, side: Si
     const under = cardId === "zap" ? towerUnder(ctx, x, y) : null;
     for (const t of towersStruck(ctx, x, y, r)) roofHit(v, t, roofTint(cardId), land, t !== under);
   }
-  // The caster's team ring at the true radius (lasting spells keep it up).
-  // The Mega Knight's slam is timed from his spawn; the comet rings its
-  // own telegraph and impact.
-  if (cardId !== "mega-knight" && cardId !== "comet") {
-    const lasting = card.kind === "spell" ? Math.max(card.rageSeconds, cardId === "freeze" ? card.stunSeconds : 0) : 0;
-    spellRing(v, x, y, r, side, lasting > 0 ? lasting + 0.3 : SPELL_RING_LIFE, spellLandDelay(cardId));
-  }
+  // (Each recipe lays its own area mark, which wears the caster's team line at
+  // the true radius. The Mega Knight's slam is timed from his spawn; the comet
+  // marks its own telegraph and impact.)
   switch (cardId) {
     case "fireball":
-      return fireball(v, x, y, r, towerUnder(ctx, x, y));
+      return fireball(v, x, y, r, side, towerUnder(ctx, x, y));
     case "zap":
-      return zap(v, x, y, r, ctx);
+      return zap(v, x, y, r, side, ctx);
     case "freeze":
-      return freeze(v, x, y, r, card.kind === "spell" && card.stunSeconds > 0 ? card.stunSeconds : 4);
+      return freeze(v, x, y, r, side, card.kind === "spell" && card.stunSeconds > 0 ? card.stunSeconds : 4);
     case "arrows":
       return arrows(v, x, y, r, side, ctx);
     case "heal":
-      return heal(v, x, y, r);
+      return heal(v, x, y, r, side);
     case "rage":
-      return rage(v, x, y, r, card.kind === "spell" && card.rageSeconds > 0 ? card.rageSeconds : 6);
+      return rage(v, x, y, r, card.kind === "spell" && card.rageSeconds > 0 ? card.rageSeconds : 6, side);
     case "tornado":
-      return tornado(v, x, y, r);
+      return tornado(v, x, y, r, side);
     case "skeleton-barrel":
-      return skeletonBarrel(v, x, y, r);
+      return skeletonBarrel(v, x, y, r, side);
     case "mega-knight":
       return; // the slam is timed from his sky-drop spawn (spawnFlourish)
     case "comet":
       return cometCast(v, x, y, r); // the fall and impact follow the sim (comet.ts)
     default:
-      return fallback(v, x, y, r);
+      return fallback(v, x, y, r, side);
   }
 }
 
 /** King's abilities reuse the spell recipes, centred on the king. */
 export function castAbility(v: VfxPool, ability: AbilityId, x: number, y: number, side?: Side): void {
   const w = toWorld(x, y);
-  if (ability === "rally") {
-    rage(v, x, y, 4, RALLY_SECONDS);
-    if (side) spellRing(v, x, y, 4, side, RALLY_SECONDS + 0.3);
-  } else if (ability === "restore") {
-    heal(v, x, y, 3.5);
-    if (side) spellRing(v, x, y, 3.5, side);
-  }
+  if (ability === "rally") rage(v, x, y, 4, RALLY_SECONDS, side);
+  else if (ability === "restore") heal(v, x, y, 3.5, side);
   else {
     // Salvo: the launch; each shot lands as its own fireball event.
     v.emitWorld("muzzle", w.x, 3.2, w.z, { radius: 2.2 });
-    v.emitWorld("smoke", w.x, 3, w.z, { radius: 1.4 });
+    blast(v, w.x, 3, w.z, 0.75, { push: ROOF_PUSH, life: 0.5, tall: 1.6 });
+    v.stage.light(w.x, 3, w.z, 3.4, 0xff9a40, 0.7, 0.4);
   }
 }

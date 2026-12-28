@@ -929,7 +929,7 @@ export function fxOnEvent(b: Battle3D, ev: BattleEvent): void {
     case "spell-land": {
       const r = spellRadius(ev.cardId);
       const towers = towerHits(b, ev.side, ev.x, ev.y, r);
-      v.atLeast(SPELL_MIN_PARTICLES, () => cometImpact(v, ev.x, ev.y, r, towers));
+      v.atLeast(SPELL_MIN_PARTICLES, () => cometImpact(v, ev.x, ev.y, r, towers, ev.side));
       b.hitStop.punch(0.06);
       break;
     }

@@ -211,9 +211,10 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.HEART, count: 14, life: [0.9, 1.3], delay: [0, 0.7], dir: "up", spread: 0.25, speed: [1.1, 1.8], area: 0.85, height: [0.1, 0.6], drag: 0.5, size0: [0.5, 0.62], size1: [0.34, 0.42], color0: 0x5dff8f, color1: 0x2fd46f, alpha0: 1, alpha1: 0, push: 1 },
     { pool: "add", cell: CELL.SOFT, count: 6, life: [0.7, 1], delay: [0, 0.6], dir: "up", spread: 0.3, speed: [1, 1.6], area: 0.8, height: [0.1, 0.5], size0: 0.7, size1: 0.3, color0: 0x7dffa8, hdr0: 0.7, alpha0: 0.6, alpha1: 0 },
   ],
-  // Purple rage embers rising.
+  // Purple rage embers rising, and slivers of the same light.
   "rage-ember": [
-    { pool: "add", cell: CELL.EMBER, count: 10, life: [0.8, 1.3], dir: "up", spread: 0.3, speed: [0.9, 1.7], area: 0.9, height: [0, 0.4], drag: 0.6, size0: [0.22, 0.32], size1: 0.06, color0: 0xd36bff, color1: 0xff4db8, hdr0: 1.5, hdr1: 0.9, alpha0: 1, alpha1: 0 },
+    { pool: "add", cell: CELL.EMBER, count: 10, life: [0.8, 1.3], dir: "up", spread: 0.3, speed: [0.9, 1.7], area: 0.9, height: [0, 0.4], drag: 0.6, size0: [0.1, 0.14], size1: 0.03, color0: 0xd36bff, color1: 0xff4db8, hdr0: 1.5, hdr1: 0.9, alpha0: 1, alpha1: 0 },
+    { pool: "alpha", cell: CELL.DART, count: 7, life: [0.5, 0.8], delay: [0, 0.5], dir: "up", spread: 0.05, speed: [1.5, 2.3], area: 0.92, edge: true, height: 0, drag: 1, size0: 0.075, size1: 0.03, stretch: 2.2, color0: 0xff8ae6, alpha0: 0.9, alpha1: 0, push: 0.6 },
   ],
   // A flat ring snapping outward to 2 x radius (cream unless tinted).
   ring: [
@@ -294,14 +295,40 @@ export const PRESETS: Record<string, readonly Layer[]> = {
     { pool: "alpha", cell: CELL.RING, count: 1, life: 0.36, dir: "none", speed: 0, height: 0.07, size0: 1.3, size1: 2, ground: true, color0: 0xfff38a, alpha0: 0.95, alpha1: 0 },
     { pool: "alpha", cell: CELL.SOFT, count: 1, life: 0.22, dir: "none", speed: 0, height: 0.05, size0: 2.1, size1: 2.3, ground: true, color0: 0x4aa8ff, alpha0: 0.22, alpha1: 0 },
   ],
-  // Arrow landing kick: a little floor dust and two quick sparks.
+  // Arrow landing kick: a small ring snapping out, a little floor dust and two quick sparks.
   "dust-kick": [
-    { pool: "alpha", cell: SMOKE, count: 2, life: [0.4, 0.55], dir: "up", spread: 1.1, speed: [0.8, 1.4], height: 0.1, drag: 3, size0: 0.28, size1: [0.6, 0.75], spin: [-1, 1], color0: 0xb9a582, alpha0: 0.85, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
+    { pool: "alpha", cell: CELL.RING, count: 1, life: 0.2, dir: "none", speed: 0, height: 0.05, size0: 0.2, size1: 1.05, ground: true, color0: CREAM, alpha0: 0.95, alpha1: 0, tint: false, maxSize: IMPACT_PUFF_MAX },
+    { pool: "alpha", cell: SMOKE, count: 1, life: [0.3, 0.42], dir: "up", spread: 1.1, speed: [0.8, 1.4], height: 0.1, drag: 3, size0: 0.24, size1: [0.55, 0.7], spin: [-1, 1], color0: 0xb9a582, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
     { pool: "add", cell: CELL.STREAK, count: 2, life: 0.18, dir: "up", spread: 0.8, speed: [2.5, 4], gravity: 10, size0: 0.07, size1: 0.03, stretch: 0.8, color0: 0xfff1c4, hdr0: 1.4, alpha0: 1, alpha1: 0, tint: false },
   ],
   // Tornado debris whipped around (the spiral is placed by the recipe).
   "tornado-dust": [
     { pool: "alpha", cell: SMOKE, count: 6, life: [0.7, 1], dir: "out", speed: [0.6, 1], vy: [1.2, 2], area: 0.9, edge: true, height: 0.2, drag: 1, size0: [0.5, 0.7], size1: [1, 1.3], spin: [-3, -1.5], color0: 0xb7c0cc, color1: 0x8d96a3, alpha0: 0.75, alpha1: 0, push: 0.4, maxSize: 1.2 },
+  ],
+  // --- round 12: the spells' own pieces ---
+
+  // Ice splinters thrown up as the Freeze bursts out of the ground.
+  "ice-chips": [
+    { pool: "alpha", cell: CELL.SPLINTER, count: 12, min: 7, life: [0.45, 0.7], dir: "up", spread: 1.0, speed: [2.6, 4.6], area: 0.6, height: 0.1, gravity: 13, size0: [0.3, 0.46], size1: [0.2, 0.3], spin: [-9, 9], color0: 0xc4eaff, alpha0: 1, alpha1: 0.5, push: 0.6, scales: false },
+    { pool: "alpha", cell: CELL.SPLINTER, count: 10, min: 6, life: [0.45, 0.65], delay: [0.14, 0.3], dir: "up", spread: 0.8, speed: [2.2, 3.6], area: 0.9, edge: true, height: 0.2, gravity: 13, size0: [0.12, 0.17], size1: [0.08, 0.1], spin: [-9, 9], color0: 0xe2f6ff, alpha0: 1, alpha1: 0.5, push: 0.6 },
+  ],
+  // The Freeze thawing: small drops popping up off the melting ice.
+  "thaw-drops": [
+    { pool: "alpha", cell: CELL.DROP, count: 16, min: 9, life: [0.4, 0.6], delay: [0, 0.4], dir: "up", spread: 0.5, speed: [0.9, 1.5], area: 0.95, edge: true, height: [0.1, 0.5], gravity: 6, size0: [0.09, 0.13], size1: [0.05, 0.07], color0: 0x7cc8f5, alpha0: 1, alpha1: 0.3, push: 0.6 },
+  ],
+  // Soft motes of light drifting up out of a healing ground.
+  mote: [
+    { pool: "alpha", cell: CELL.DROP, count: 18, min: 9, life: [0.8, 1.3], delay: [0, 1.1], dir: "up", spread: 0.2, speed: [0.9, 1.7], area: 0.9, height: [0, 0.3], drag: 0.4, size0: [0.09, 0.13], size1: 0.03, color0: 0xc8ff8a, alpha0: 1, alpha1: 0.2, push: 1 },
+  ],
+  // Earth and burning rock thrown wide by the Comet: they start outside the fire and fly past it.
+  "earth-burst": [
+    { pool: "alpha", cell: CELL.CHIP, count: 16, min: 10, life: [0.75, 1.1], delay: [0.02, 0.07], dir: "out", speed: [3, 7], vy: [5, 9.5], area: 0.9, edge: true, height: 0.2, gravity: 17, size0: [0.34, 0.66], size1: [0.26, 0.46], spin: [-13, 13], color0: 0xc9b99c, alpha0: 1, alpha1: 0.8, floor: true },
+    { pool: "alpha", cell: CELL.CHIP, count: 9, min: 5, life: [0.7, 1], delay: [0.02, 0.06], dir: "out", speed: [2.5, 6], vy: [6, 10.5], area: 0.6, edge: true, height: 0.4, gravity: 17, size0: [0.28, 0.5], size1: [0.2, 0.34], spin: [-13, 13], color0: 0x4a3b34, alpha0: 1, alpha1: 0.8, tint: false },
+  ],
+  // A barrel bursting: its staves and a couple of iron hoops.
+  staves: [
+    { pool: "alpha", cell: CELL.STAVE, count: 9, min: 6, life: [0.6, 0.85], dir: "up", spread: 0.95, speed: [4, 6.6], area: 0.25, height: 0.4, gravity: 15, size0: [0.78, 0.98], size1: [0.66, 0.8], spin: [-11, 11], color0: 0xffffff, alpha0: 1, alpha1: 0.7, push: 0.7, tint: false, scales: false },
+    { pool: "alpha", cell: CELL.RING, count: 2, min: 2, life: [0.55, 0.7], dir: "up", spread: 0.8, speed: [3.4, 5], height: 0.5, gravity: 14, size0: 0.85, size1: 0.7, spin: [-7, 7], color0: 0x5b5f6b, alpha0: 1, alpha1: 0.6, push: 0.8, tint: false, scales: false },
   ],
   // Dark summoning disc for risers.
   portal: [

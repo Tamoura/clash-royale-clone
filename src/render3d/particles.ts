@@ -19,6 +19,12 @@ export const MODE_GROUND = 1;
  */
 export const MODE_SEGMENT = 2;
 
+/**
+ * An end alpha that means "keep the start alpha, then go quickly over the last
+ * fifth" (a landed arrow stands solid, it does not turn into a ghost).
+ */
+export const HOLD = -1;
+
 /** Everything one particle needs; the CPU writes this once, on emit. */
 export interface ParticleSpec {
   x: number;
@@ -195,7 +201,7 @@ export function sampleParticle(s: ParticleSpec, birth: number, now: number, out:
   out.y = s.y + s.vy * k - 0.5 * s.gravity * a * a;
   out.z = s.z + s.vz * k;
   out.size = s.size0 + (s.size1 - s.size0) * sizeEase(t);
-  out.alpha = (s.a0 + (s.a1 - s.a0) * t) * Math.min(1, t / 0.04);
+  out.alpha = (s.a1 < 0 ? s.a0 * Math.min(1, (1 - t) / 0.2) : s.a0 + (s.a1 - s.a0) * t) * Math.min(1, t / 0.04);
   return out;
 }
 
