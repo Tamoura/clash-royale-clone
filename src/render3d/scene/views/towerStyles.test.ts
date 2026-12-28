@@ -3,8 +3,7 @@ import * as THREE from "three";
 import { ARABIC_LOOK, ISLAMIC_LOOKS, LOOKS, type ArenaLook } from "../../arenaLooks";
 import {
   CLASSIC_LOOK_IDS,
-  DAMAGE_STAGE_1,
-  DAMAGE_STAGE_2,
+  DAMAGE_STAGES,
   GOLDEN_LOOK_IDS,
   LOOK_EXTRAS,
   PLATE_CLEAR_PX,
@@ -20,7 +19,7 @@ import {
   towerStyle,
   type TowerEdition,
 } from "./towerStyles";
-import { KEEP_CHUNKS, STAGE_END, craftKeep, craftRuin } from "./towerCraft";
+import { DOME_LOBES, KEEP_PARTS, PART, POSES, STAGE_END, STAGE_FALL, craftKeep, craftRuin } from "./towerCraft";
 import { towerDome } from "../arena/build";
 
 const ALL: { look: ArenaLook; edition: TowerEdition }[] = [
@@ -108,8 +107,12 @@ describe("tower styles cover every look", () => {
           const n = g.getAttribute("position").count;
           expect(n).toBeGreaterThan(1000);
           for (const name of ["normal", "uv", "color", "aFlags", "aStage"]) expect(g.getAttribute(name).count).toBe(n);
-          // Every chunk but the canopy is there; the canopy only on a king.
-          for (const c of KEEP_CHUNKS) expect(k.ranges.has(c)).toBe(c === "canopy" ? king : true);
+          // Every moving part but the canopy is there; the canopy only on a king.
+          const parts = new Set<number>();
+          const st = g.getAttribute("aStage");
+          for (let i = 0; i < n; i++) parts.add(st.getZ(i));
+          for (let p = 0; p < KEEP_PARTS; p++) expect(parts.has(p), `part ${p}`).toBe(p === PART.canopy ? king : true);
+          expect(k.pivots).toHaveLength(KEEP_PARTS);
           expect(k.gunMesh !== null).toBe(king);
           expect(k.tops.length).toBeGreaterThanOrEqual(4);
           set += (n / 3 + (k.gunMesh ? k.gunMesh.geometry.getAttribute("position").count / 3 : 0)) * (king ? 1 : 2);
@@ -118,6 +121,9 @@ describe("tower styles cover every look", () => {
         const ruin = craftRuin({ king, radius: king ? 1.28 : 0.95, team: 0xe53935, enemyTeam: true, camSide: 1, style, seed: 3 });
         expect(ruin.stump.geometry.getAttribute("position").count).toBeGreaterThan(200);
         expect(ruin.heap.geometry.getAttribute("position").count).toBeGreaterThan(200);
+        // Every heap piece that flies has a matrix to fly by, and the king's canopy comes down too.
+        expect(Math.max(...ruin.flights.map((f) => f.part))).toBeLessThan(POSES);
+        expect(ruin.flights).toHaveLength(king ? 15 : 14);
       }
       // Budget: all six towers at most 60k triangles at L0 (flair 2, look extras, ink included).
       expect(set, `${look.id} ${edition}`).toBeLessThanOrEqual(60000);
@@ -150,6 +156,34 @@ describe("tower styles cover every look", () => {
     expect(stage2).toBeGreaterThan(0); // more cracks, roof hole, torn banner
     expect(k.chips[1]).toHaveLength(1);
     expect(k.chips[2]).toHaveLength(2);
+    expect(k.chips[3]).toHaveLength(1);
+  });
+
+  it("each damage stage shows more than the last, and the roofs, the base and the canopy leave the keep as it falls", () => {
+    for (const [look, edition] of [[LOOKS.meadow, "classic"], [ARABIC_LOOK, "golden"]] as const) {
+      for (const king of [false, true]) {
+        const k = craftKeep({
+          king, radius: king ? 1.28 : 0.95, height: king ? 2.7 : 2.15, team: 0xe53935, enemyTeam: true, camSide: 1, facing: 1, gun: king,
+          flair: towerFlair(0), style: towerStyle(look, edition), dome: towerDome,
+        });
+        const g = k.mesh.geometry;
+        const st = g.getAttribute("aStage") as THREE.BufferAttribute;
+        const fl = g.getAttribute("aFlags") as THREE.BufferAttribute;
+        const marks = [0, 0, 0, 0];
+        let left = 0;
+        for (let i = 0; i < st.count; i++) {
+          // Flat paint (cracks, holes, missing tiles) that shows at each stage.
+          for (let d = 0; d < 4; d++) if (st.getX(i) > 0 && st.getX(i) <= d && d < st.getY(i) && fl.getZ(i) < 0.5) marks[d]++;
+          const part = st.getZ(i);
+          if (st.getY(i) > STAGE_FALL && part !== PART.body && part !== PART.banner) left++;
+        }
+        const tag = `${look.id} ${king ? "king" : "side tower"}`;
+        expect(marks[0], tag).toBe(0);
+        for (let d = 1; d < 4; d++) expect(marks[d] - marks[d - 1], `${tag} stage ${d}`).toBeGreaterThan(100);
+        expect(left, tag).toBe(0);
+        g.dispose();
+      }
+    }
   });
 });
 
@@ -186,13 +220,15 @@ describe("silhouette ink", () => {
     }
   });
 
-  it("builds the Golden Age domes at a lighter tessellation, still at least 12 segments round", () => {
+  it("ribs the Golden Age domes in ten round lobes, each a real shape (no tile picture to shimmer)", () => {
+    // Ten, like the floor's rosette: never a star's 5, 6, 8 or 9.
+    expect(DOME_LOBES).toBe(10);
     const g = keep("golden", 1).mesh.geometry;
     const f = g.getAttribute("aFlags");
     let roof = 0;
     for (let i = 0; i < f.count; i++) if (Math.round(f.getY(i)) === 3 && f.getZ(i) < 0.5) roof++;
-    // Four bulbs at 12 x 10 (216 triangles) plus four 12-sided tips (24), three vertices each.
-    expect(roof).toBe(4 * (216 + 24) * 3);
+    // Four domes of 20 sides and 7 rows, the last row closing to the tip.
+    expect(roof).toBe(4 * 20 * (6 * 2 + 1) * 3);
   });
 });
 
@@ -285,16 +321,17 @@ describe("flair tiers", () => {
 });
 
 describe("damage stages", () => {
-  it("turn at 70% and 40% HP", () => {
-    expect(DAMAGE_STAGE_1).toBe(0.7);
-    expect(DAMAGE_STAGE_2).toBe(0.4);
+  it("turn at two thirds, one third and the last sliver of the health bar", () => {
+    expect(DAMAGE_STAGES).toEqual([0.66, 0.33, 0.15]);
     expect(towerDamageStage(1000, 1000)).toBe(0);
-    expect(towerDamageStage(700, 1000)).toBe(0);
-    expect(towerDamageStage(699, 1000)).toBe(1);
-    expect(towerDamageStage(400, 1000)).toBe(1);
-    expect(towerDamageStage(399, 1000)).toBe(2);
-    expect(towerDamageStage(1, 1000)).toBe(2);
-    expect(towerDamageStage(0, 0)).toBe(2);
+    expect(towerDamageStage(660, 1000)).toBe(0);
+    expect(towerDamageStage(659, 1000)).toBe(1);
+    expect(towerDamageStage(330, 1000)).toBe(1);
+    expect(towerDamageStage(329, 1000)).toBe(2);
+    expect(towerDamageStage(150, 1000)).toBe(2);
+    expect(towerDamageStage(149, 1000)).toBe(3);
+    expect(towerDamageStage(1, 1000)).toBe(3);
+    expect(towerDamageStage(0, 0)).toBe(3);
   });
 });
 

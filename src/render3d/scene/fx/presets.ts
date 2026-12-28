@@ -345,6 +345,30 @@ export const PRESETS: Record<string, readonly Layer[]> = {
   steam: [
     { pool: "alpha", cell: SMOKE, count: 6, life: [0.6, 0.8], delay: [0, 0.3], dir: "up", spread: 0.5, speed: [1.4, 2.2], area: 0.7, edge: true, height: 2.6, drag: 1.2, size0: [0.35, 0.45], size1: [0.9, 1.2], spin: [-1, 1], color0: 0xf08a80, color1: 0xd9655a, alpha0: 0.85, alpha1: 0, push: 0.5 },
   ],
+
+  // --- crown towers (round 12, views/towers.ts) ---
+
+  // A breath of floor dust off a struck wall or where a roof lands: two soft puffs, quickly gone.
+  "tower-dust": [
+    { pool: "alpha", cell: CELL.DUST, count: 3, min: 2, life: [0.26, 0.4], dir: "up", spread: 1.3, speed: [0.5, 1.2], area: 0.25, drag: 2.5, size0: [0.32, 0.42], size1: [0.75, 1.0], spin: [-0.8, 0.8], color0: 0xc9b99c, alpha0: 0.8, alpha1: 0, push: 0.5, floor: true, maxSize: IMPACT_PUFF_MAX },
+  ],
+  // The soft cloud over a falling tower's sinking walls (its rolling ring is
+  // views/towers.ts rollDust): gone within 0.8 s, at its own depth.
+  "tower-cloud": [
+    { pool: "alpha", cell: CELL.DUST, count: 9, min: 5, life: [0.45, 0.7], delay: [0, 0.14], dir: "up", spread: 0.9, speed: [0.8, 1.9], area: 0.75, height: [0.5, 1.5], drag: 1.8, size0: [0.7, 0.95], size1: [1.3, 1.6], spin: [-0.6, 0.6], color0: 0xd9cbb0, alpha0: 0.85, alpha1: 0 },
+  ],
+  // A thin curl of smoke off a badly hurt roof.
+  "tower-wisp": [
+    { pool: "alpha", cell: CELL.WISP, count: 1, life: [1.2, 1.6], dir: "up", spread: 0.25, speed: [0.55, 0.85], area: 0.08, drag: 0.5, gravity: -0.25, size0: [0.3, 0.38], size1: [0.75, 0.95], spin: [-0.5, 0.5], color0: 0x8f877e, color1: 0xb9b2aa, alpha0: 0.62, alpha1: 0, push: 0.6 },
+  ],
+  // Its last embers: one or two tiny warm dots drifting up (no light past the bloom threshold).
+  "tower-ember": [
+    { pool: "add", cell: CELL.EMBER, count: 2, life: [0.7, 1.1], dir: "up", spread: 0.5, speed: [0.7, 1.2], area: 0.1, drag: 0.8, size0: [0.13, 0.17], size1: 0.05, color0: 0xffa040, color1: 0xff5a1e, alpha0: 1, alpha1: 0, push: 1 },
+  ],
+  // The puff a tower's shot leaves behind (cream, small, gone in a quarter of a second).
+  "tower-puff": [
+    { pool: "alpha", cell: CELL.DUST, count: 2, min: 1, life: [0.18, 0.28], dir: "up", spread: 1.2, speed: [0.3, 0.8], area: 0.1, drag: 2, size0: [0.2, 0.26], size1: [0.46, 0.56], spin: [-1, 1], color0: 0xf4ead6, alpha0: 0.8, alpha1: 0, push: 0.6 },
+  ],
 };
 
 const TMP = new THREE.Color();

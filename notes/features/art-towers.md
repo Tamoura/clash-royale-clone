@@ -1,5 +1,7 @@
 # Art package: towers
 
+> Round 12 rebuilt the shapes, the damage and the fall on top of this: see `r12-towers.md`.
+
 Branch `art/towers` (from `art/base`, b7ae4ce), worktree `/home/user/wt-art-towers`, dev port 3203.
 Spec: `notes/features/art-direction-2026-11.md`, "### towers" and the art bible section 2.
 
