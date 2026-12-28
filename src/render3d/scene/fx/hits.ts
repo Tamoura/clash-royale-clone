@@ -220,15 +220,15 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
 /** A shot's hit: its pop's size, colour and heart, and the pieces that fly (cell, count, size, colours). */
 type Hit = readonly [size: number, hex: number, heart: number, cell: number, n: number, piece: number, tints: readonly number[]];
 const { pop: GOLD, heart: CREAM, shards: SHARDS } = BLOW_TINT;
-const SHOT_HIT: Readonly<Record<ShotKind, Hit>> = {
+export const SHOT_HIT: Readonly<Record<ShotKind, Hit>> = {
   arrow: [0.7, GOLD, CREAM, CELL.SHARD, 1, 0.24, SHARDS],
   bullet: [0.95, 0xffa83a, CREAM, CELL.SHARD, 2, 0.26, SHARDS],
   ball: [1.35, 0xe8a85a, CREAM, CELL.SHARD, 3, 0.3, SHARDS],
   axe: [1.1, GOLD, CREAM, CELL.SHARD, 2, 0.3, SHARDS],
   bone: [0.75, GOLD, CREAM, CELL.BONE, 1, 0.42, [0xf2ead4]],
   fire: [1.45, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
-  frost: [1.15, 0x8fd0f4, 0xf4fcff, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
-  spark: [0.85, 0x4ab8f0, 0xf0fbff, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
+  frost: [1.15, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
+  spark: [0.85, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
   magic: [0.95, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
   beam: [0.85, 0xf0b840, CREAM, CELL.SPARK, 1, 0.24, [0xffe08a]],
   wing: [0.8, GOLD, CREAM, CELL.PETAL, 3, 0.34, SHARDS],

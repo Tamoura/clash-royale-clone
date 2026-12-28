@@ -4,6 +4,7 @@ import { linearLuminance } from "./decals";
 import { BLOW_TINT, blowOf } from "../../impactfx";
 import { SHOT_TAIL, type ShotKind } from "../../projectiles";
 import { DECK, TOKEN_IDS, getCard, type CardId } from "../../../game/cards";
+import { SHOT_HIT } from "./hits";
 import { CLIP_CONTACT } from "../../cast/unit";
 import { CLASSIC } from "../../cast/variants.classic";
 import { GOLDEN } from "../../cast/variants.golden";
@@ -68,6 +69,8 @@ describe("ribbons (swing arcs and shot tails)", () => {
   it("strokes and tails stay under the bloom threshold in both ends' colours", () => {
     for (const hex of [BLOW_TINT.stroke, BLOW_TINT.heart, BLOW_TINT.pop]) expect(linearLuminance(hex)).toBeLessThan(0.92);
     for (const k of Object.keys(SHOT_TAIL) as ShotKind[]) {
+      const [, pop, heart] = SHOT_HIT[k];
+      expect(Math.max(linearLuminance(pop), linearLuminance(heart)), k).toBeLessThan(0.9);
       const [seconds, width, core] = SHOT_TAIL[k];
       expect(linearLuminance(core), k).toBeLessThan(0.92);
       // Wide enough to follow on a phone, gone with the hit.

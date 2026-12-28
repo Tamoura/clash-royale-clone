@@ -106,11 +106,11 @@ export function crystalShape(s: number, color: number): THREE.BufferGeometry {
  */
 export function fireShape(s: number): THREE.BufferGeometry {
   return inked([
-    part(ball(s * 0.82), 0xe8501c),
-    part(ball(s * 0.6), 0xffa836, [0, s * 0.4, s * 0.16], undefined, undefined, 0.05),
-    ...[1.9, 1.35, 1.55].map((long, i) => {
+    part(ball(s * 0.92), 0xe8501c),
+    part(ball(s * 0.66), 0xffa836, [0, s * 0.45, s * 0.16], undefined, undefined, 0.05),
+    ...[1.6, 1.05, 1.25].map((long, i) => {
       const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-      return part(ball(s * 0.5), i ? 0xe8501c : 0xff8a26, [Math.cos(a) * s * 0.42, Math.sin(a) * s * 0.42, -s * (0.55 + long * 0.28)], undefined, [0.75, 0.75, long], 0.2);
+      return part(ball(s * 0.5), i ? 0xe8501c : 0xff8a26, [Math.cos(a) * s * 0.5, Math.sin(a) * s * 0.5, -s * (0.45 + long * 0.28)], undefined, [0.75, 0.75, long], 0.2);
     }),
   ], 0.05);
 }

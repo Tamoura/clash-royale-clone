@@ -1,6 +1,6 @@
 /**
  * The particle atlas's cells for blows, shots and landings (indexes 24 to
- * 30; 31 is free), painted in greys like the other cells so the instance
+ * 31), painted in greys like the other cells so the instance
  * colour tints them: an ink rim, one shaded band and a light heart.
  *
  * Owner rule (atlas.ts): no star of any number of points, no crescent, no
@@ -21,10 +21,12 @@ export const HIT_CELL = {
   CHOMP: 27,
   /** A chunky splinter with a lit face and a shaded one (the Golden Age: a chip of glazed tile). */
   SHARD: 28,
-  /** A crisp hoop with an ink line on both sides (landings, twangs; the Golden Age's is strung with round beads). */
+  /** A crisp hoop with an ink line on both sides (landings, twangs; the Golden Age's is a double hoop, like the rim of a brass tray). */
   HOOP: 29,
   /** A short zigzag of lightning, along x. */
   ZAG: 30,
+  /** The pop's cloud without its ink rim: dust off the floor, soft where a rimmed puff read as a rock. */
+  DUST: 31,
 } as const;
 
 type Ctx = CanvasRenderingContext2D;
@@ -85,13 +87,12 @@ function stroke({ ctx, cx, cy, s }: Brush, x0: number, x1: number, y: number, ha
  * on purpose: a cloud that burst, never a flower or a cog.
  */
 const LOBES: ReadonlyArray<readonly [number, number, number]> = [
-  [0.02, 0.27, 0.15], [0.13, 0.3, 0.1], [0.24, 0.26, 0.16], [0.37, 0.31, 0.11], [0.48, 0.25, 0.17],
-  [0.61, 0.3, 0.12], [0.72, 0.28, 0.14], [0.83, 0.32, 0.09], [0.92, 0.27, 0.13],
+  [0.02, 0.25, 0.19], [0.17, 0.34, 0.1], [0.3, 0.24, 0.2], [0.47, 0.33, 0.12], [0.62, 0.23, 0.21], [0.79, 0.35, 0.09], [0.89, 0.3, 0.13],
 ];
 
-function pow(b: Brush): void {
-  // Ink, then the cloud, then it again smaller, lifted toward the light.
-  for (const [k, lift, grow, fill] of [[1, 0, 0.035, INK], [1, 0, 0, BRIGHT], [0.82, 0.035, 0, LIGHT]] as const) {
+/** Ink (or more of the cloud: `rim`), then the cloud, then it again smaller, lifted toward the light. */
+function pow(b: Brush, rim = INK): void {
+  for (const [k, lift, grow, fill] of [[1, 0, 0.035, rim], [1, 0, 0, BRIGHT], [0.82, 0.035, 0, LIGHT]] as const) {
     dot(b, 0, -lift, 0.27 * k + grow, fill);
     for (const [a, d, r] of LOBES) dot(b, Math.cos(a * 6.283) * d * k, Math.sin(a * 6.283) * d * k - lift, r * k + grow, fill);
   }
@@ -122,20 +123,20 @@ function shard(b: Brush, golden: boolean): void {
   } else shape(b, [SPLINTER[0], SPLINTER[1], SPLINTER[2], [0.02, 0.05]], LIGHT);
 }
 
-/** A hoop; the Golden Age's is strung with round beads, like a lamp's chain laid down. */
+/** A hoop; the Golden Age's has a line engraved round its middle, like the rim of a brass tray. */
 function hoop(b: Brush, golden: boolean): void {
   const turn = Array.from({ length: 49 }, (_, i): P => [Math.cos((i * Math.PI) / 24) * 0.41, Math.sin((i * Math.PI) / 24) * 0.41]);
-  for (const [w, r, fill] of [[golden ? 0.11 : 0.14, 0.085, INK], [golden ? 0.062 : 0.092, 0.058, LIGHT]] as const) {
-    shape(b, turn, fill, w);
-    if (golden) for (let i = 0; i < 48; i += 4) dot(b, ...turn[i], r, fill);
-  }
+  shape(b, turn, INK, 0.15);
+  shape(b, turn, LIGHT, 0.1);
+  if (golden) shape(b, turn, INK, 0.026);
 }
 
 /** Paint this module's cells for an edition; `cell` clips to a cell and hands its centre (atlas.ts). */
 export function paintHitCells(ctx: Ctx, s: number, cell: (i: number, paint: (cx: number, cy: number) => void) => void, golden: boolean): void {
   const on = (i: number, paint: (b: Brush, golden: boolean) => void): void => cell(i, (cx, cy) => paint({ ctx, cx, cy, s }, golden));
   on(HIT_CELL.SLASH, (b) => stroke(b, -0.495, 0.495, 0, 0.07));
-  on(HIT_CELL.POW, pow);
+  on(HIT_CELL.POW, (b) => pow(b));
+  on(HIT_CELL.DUST, (b) => pow(b, BRIGHT));
   on(HIT_CELL.CLAW, (b) => [-0.25, 0, 0.25].forEach((y) => stroke(b, Math.abs(y) - 0.48, 0.46 - y * y, y, 0.085)));
   on(HIT_CELL.CHOMP, chomp);
   on(HIT_CELL.SHARD, shard);

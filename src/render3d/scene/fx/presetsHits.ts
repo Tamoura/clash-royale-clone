@@ -4,12 +4,12 @@
  * direction lives here as data. Same contract: nothing here is hot, puffs
  * wear the floor's dust, and nothing sprays rays out of a point.
  */
-import { CELL, SMOKE_CELLS } from "./atlas";
+import { CELL } from "./atlas";
 import type { Layer } from "./presets";
 
 /** A puff of the floor's dust rolling out over the ground. */
 const DUST: Layer = {
-  pool: "alpha", cell: SMOKE_CELLS, count: 5, min: 3, life: [0.36, 0.55], dir: "out", speed: [1.2, 2.4], vy: [0.6, 1.4], area: 0.4, edge: true, height: 0.15,
+  pool: "alpha", cell: CELL.DUST, count: 5, min: 3, life: [0.36, 0.55], dir: "out", speed: [1.2, 2.4], vy: [0.6, 1.4], area: 0.4, edge: true, height: 0.15,
   drag: 3, size0: [0.36, 0.54], size1: [0.66, 1], spin: [-1, 1], color0: 0xc9b99c, alpha0: 0.82, push: 0.5, floor: true, maxSize: 1.2,
 };
 
