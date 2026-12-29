@@ -10,6 +10,7 @@ import { ISLAMIC_LOOKS, LOOKS } from "../../arenaLooks";
 import type { Battle3D } from "../../scene3d";
 import { FAR_EDGE } from "../fit";
 import { FESTIVE_DUSK, duskAmount, floorRamp, rigAt, rigIrradiance } from "../sky";
+import { eveningAt } from "./lamplight";
 import { screenU } from "./backdrop";
 
 // The Golden Age edition (the decorations are never built in Classic).
@@ -260,9 +261,10 @@ describe("Ramadan's dusk sky", () => {
     expect(duskAmount(ISLAMIC_LOOKS.medina, true)).toBe(FESTIVE_DUSK.nightNativeAmount);
     expect(FESTIVE_DUSK.nightNativeAmount).toBeLessThan(FESTIVE_DUSK.amount);
     for (const look of [...Object.values(ISLAMIC_LOOKS), ...Object.values(LOOKS)]) expect(duskAmount(look, false)).toBe(0);
-    // The lanterns are lit as at dusk, never dimmer than the night sets keep them.
-    expect(FESTIVE_DUSK.glow).toBeGreaterThan(0.3);
-    expect(FESTIVE_DUSK.glow).toBeLessThanOrEqual(1);
+    // Every lantern burns from the first second, in the bright day courts too, and shines as at dusk.
+    for (const look of Object.values(ISLAMIC_LOOKS)) expect(eveningAt(look, 0, true, null), look.id).toBe(1);
+    expect(eveningAt(ISLAMIC_LOOKS.courtyard, 0, false, null)).toBe(0);
+    expect(FESTIVE_DUSK.poolPhase).toBeGreaterThan(0.3);
   });
 
   it("is an evening, not a night: a violet zenith over an apricot horizon", () => {

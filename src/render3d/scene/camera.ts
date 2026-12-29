@@ -230,6 +230,21 @@ export function applyShake(b: Battle3D, dt: number): void {
   updateKoZoom(b, dt);
 }
 
+const REST = new THREE.OrthographicCamera();
+
+/**
+ * The camera as it stands at rest: what a shake moves is left out, the KO
+ * zoom is not. The towers' health numbers are placed with it (scene3d.ts),
+ * so a number never jumps while the ground does.
+ */
+export function restingCamera(b: Battle3D): THREE.OrthographicCamera {
+  if (!b.shakeCtl.active || b.showcase) return b.camera;
+  REST.copy(b.camera, false);
+  REST.position.set(CAM_HOME.x, CAM_HOME.y, cameraZForView());
+  REST.updateMatrixWorld(true);
+  return REST;
+}
+
 /**
  * Home diorama: a slow swaying orbit that frames the whole arena in the
  * window at the top of the home screen.

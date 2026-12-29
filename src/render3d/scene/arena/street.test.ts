@@ -24,6 +24,7 @@ import {
   type Street,
 } from "./street";
 import { CELL_BOX, SIGN_COLORS, STREET_ATLAS_H, STREET_ATLAS_W, cellUv, type StreetCell } from "./streetAtlas";
+import { LAMP_UNIFORMS } from "./lamplight";
 
 const ALL: ArenaLook[] = [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)];
 const TOWNS = ALL.filter((l) => l.street);
@@ -52,7 +53,7 @@ describe("a street made from code (round 13)", () => {
   it.each(TOWNS.map((l) => [l.id, l] as const))("%s: the same seed builds the same street", (_id, look) => {
     const [a, b] = [sideStreet(look, 1, 15), sideStreet(look, 1, 15)];
     expect(a.walls.pos).toEqual(b.walls.pos);
-    expect(a.lights).toEqual(b.lights);
+    expect(a.pools).toEqual(b.pools);
     // The two sides are two different streets.
     expect(sideStreet(look, -1, 15).walls.pos.length).not.toBe(a.walls.pos.length);
   });
@@ -85,7 +86,7 @@ describe("a street made from code (round 13)", () => {
         // Over the water: only the marble runs, high up, and the little boat.
         if (Math.abs(p[i + 2]) < 1.1 && p[i + 1] > 1.4 && look.id !== "neon") expect.fail(`a wall at (${p[i].toFixed(2)}, ${p[i + 1].toFixed(2)}, ${p[i + 2].toFixed(2)}) stands in the river`);
       }
-      for (const l of s.lights) expect(Math.abs(l.x) > ARENA_WIDTH / 2 || Math.abs(l.z) > ARENA_HEIGHT / 2, `${l.kind} at (${l.x}, ${l.z})`).toBe(true);
+      for (const l of s.pools) expect(Math.abs(l.x) > ARENA_WIDTH / 2 || Math.abs(l.z) > ARENA_HEIGHT / 2, `a lamp at (${l.x}, ${l.z})`).toBe(true);
     }
   });
 
@@ -110,14 +111,14 @@ describe("a street made from code (round 13)", () => {
     expect([...seen].filter((c) => c.startsWith("sign")).length).toBeGreaterThanOrEqual(6); // many trades
   });
 
-  it.each(NIGHTS.map((l) => [l.id, l] as const))("%s: lists its lamps, windows, doors and signs for the light and the wet floor", (_id, look) => {
-    const lights = streetsOf(look).flatMap((s) => s.lights);
-    for (const kind of ["lamp", "window", "sign", "door"] as const) expect(lights.filter((l) => l.kind === kind).length, kind).toBeGreaterThan(4);
-    for (const l of lights) {
-      for (const v of [l.x, l.y, l.z, l.color, l.size]) expect(Number.isFinite(v)).toBe(true);
-      expect(l.size).toBeGreaterThan(0.1);
-      expect(l.y).toBeGreaterThan(0);
-    }
+  it("its cards come on with the evening's lamps, house by house: dark by day, all lit by night (lamplight.ts)", () => {
+    const mat = ((sideStreet(LOOKS.bone, 1, 15).build("x", glow).children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial);
+    const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+    mat.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    expect(sh.uniforms.uEve).toBe(LAMP_UNIFORMS.uEve); // the very switch every lamp of the set hangs on
+    const latest = /lampOn\( vec2\( ([\d.]+) \+ home \* ([\d.]+)/.exec(sh.vertexShader)!;
+    expect(Number(latest[1])).toBeGreaterThan(0);
+    expect(Number(latest[1]) + Number(latest[2])).toBeLessThan(1);
   });
 
   it("no lit sign or window can be taken for a team's mark", () => {
@@ -218,7 +219,7 @@ describe("the street follows the living sky", () => {
   it("turns with its set for a guest: the far street in the backdrop, the towns in the surround", () => {
     const bd = buildBackdrop(LOOKS.neon, glow);
     expect(bd.group.getObjectByName("far-street")).toBeDefined();
-    expect(bd.streetLights.length).toBeGreaterThan(20);
+    expect(bd.lights.length).toBeGreaterThan(bd.kit.lights.length); // its lamps light the ground too
     for (const [build, look, name] of [[buildClassicScenery, LOOKS.neon, "classic-town"], [buildGoldenSurround, ISLAMIC_LOOKS.souk, "golden-town"]] as const) {
       const surround = new THREE.Group();
       build(surround, look, glow);
@@ -230,7 +231,7 @@ describe("the street follows the living sky", () => {
         g.computeBoundingBox();
         expect(Math.min(Math.abs(g.boundingBox!.min.x), Math.abs(g.boundingBox!.max.x))).toBeGreaterThan(9.5);
       }
-      expect((surround.userData.streets as Street[]).map((s) => s.lights.length > 20)).toEqual([true, true]);
+      expect((surround.userData.streets as Street[]).map((s) => s.pools.length > 0)).toEqual([true, true]);
     }
   });
 });

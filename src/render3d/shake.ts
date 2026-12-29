@@ -12,8 +12,12 @@
  */
 import { reducedMotion } from "../ui/prefs";
 
-/** The most trauma impacts can build (a king tower falling reaches it). */
-export const MAX_TRAUMA = 0.85;
+/**
+ * The most trauma impacts can build (a king tower falling reaches it). A
+ * third lower since round 13: the painted floors are full of fine detail,
+ * and in a harder shake they shimmered.
+ */
+export const MAX_TRAUMA = 0.57;
 /** Default drain rate (trauma per second). */
 export const DECAY_PER_SEC = 1.8;
 

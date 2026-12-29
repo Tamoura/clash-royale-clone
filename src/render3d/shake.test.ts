@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setPrefs } from "../ui/prefs";
+import * as THREE from "three";
 import { MAX_TRAUMA, ShakeController } from "./shake";
+import { applyShake, restingCamera } from "./scene/camera";
+import { CAM_HOME } from "./scene/common";
+import type { Battle3D } from "./scene3d";
 
 describe("trauma-based camera shake", () => {
   it("adds trauma and reports a quadratic intensity", () => {
@@ -14,20 +18,22 @@ describe("trauma-based camera shake", () => {
 
   it("stacks with diminishing returns and clamps at MAX_TRAUMA", () => {
     const s = new ShakeController();
-    s.add(0.4);
-    s.add(0.4); // the second kick lands at 80%
-    expect(Math.sqrt(s.intensity)).toBeCloseTo(0.4 + 0.4 * 0.8);
+    s.add(0.3);
+    s.add(0.2); // the second kick lands at 85%
+    expect(Math.sqrt(s.intensity)).toBeCloseTo(0.3 + 0.2 * 0.85);
     s.add(0.8);
     s.add(0.8); // would overshoot
     expect(Math.sqrt(s.intensity)).toBeCloseTo(MAX_TRAUMA);
-    expect(MAX_TRAUMA).toBeLessThan(1);
+    // The detailed floors shimmered in the old shake (0.85): a third less, and still a punch.
+    expect(MAX_TRAUMA).toBeLessThanOrEqual(0.6);
+    expect(MAX_TRAUMA).toBeGreaterThan(0.5);
   });
 
   it("decays to rest over time", () => {
     const s = new ShakeController();
     s.add(1);
-    s.update(0.5, 1.5); // 0.75 of trauma drains
-    expect(s.intensity).toBeCloseTo((MAX_TRAUMA - 0.75) ** 2, 4);
+    s.update(0.2, 1.5); // 0.3 of trauma drains
+    expect(s.intensity).toBeCloseTo((MAX_TRAUMA - 0.3) ** 2, 4);
     s.update(1, 1.5); // fully drained (clamped)
     expect(s.intensity).toBe(0);
     expect(s.active).toBe(false);
@@ -63,5 +69,25 @@ describe("trauma-based camera shake", () => {
       s.update(1, 1.5);
       expect(s.active).toBe(false);
     });
+  });
+
+  it("leaves the health numbers where they are: they are placed with the camera at rest", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 18, -18, -50, 120);
+    camera.position.copy(CAM_HOME);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld(true);
+    const b = { camera, shakeCtl: new ShakeController(), shakeTime: 0.4, showcase: false } as unknown as Battle3D;
+    const plate = (cam: THREE.Camera): THREE.Vector3 => new THREE.Vector3(0, 3, 13.5).project(cam);
+    const rest = plate(restingCamera(b));
+    expect(restingCamera(b)).toBe(camera); // nothing shakes: the camera itself
+    b.shakeCtl.add(0.5);
+    let jumped = 0;
+    for (let i = 0; i < 6; i++) {
+      applyShake(b, 1 / 30);
+      camera.updateMatrixWorld(true);
+      jumped = Math.max(jumped, plate(camera).distanceTo(rest));
+      expect(plate(restingCamera(b)).distanceTo(rest)).toBeLessThan(1e-9);
+    }
+    expect(jumped).toBeGreaterThan(1e-3); // the picture did shake
   });
 });

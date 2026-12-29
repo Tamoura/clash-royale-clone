@@ -542,7 +542,7 @@ const C = new THREE.Color();
 export function surfaceOf(hex: number): number {
   C.set(hex).getHSL(HSL, THREE.SRGBColorSpace);
   const deg = HSL.h * 360;
-  if (HSL.l > 0.93) return SURF.none;
+  if (HSL.l > 0.93 || HSL.l < 0.2) return SURF.none; // (snow; and the dark inside a doorway or an arch, which shows no stones)
   if (HSL.s > 0.6 && deg > 36 && deg < 52 && HSL.l > 0.4 && HSL.l < 0.75) return SURF.gold;
   if (deg > 12 && deg < 44 && HSL.s > 0.24 && HSL.l > 0.12 && HSL.l < 0.5) return SURF.wood;
   if (HSL.l > 0.6 && deg > 18 && deg < 62 && HSL.s < 0.75) return SURF.worn;
@@ -588,6 +588,15 @@ export function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: 
   const b = surf === SURF.cut ? boxOf(geo, scale) : null;
   const uv = b && g.getAttribute("uv");
   return b && uv ? blockUv(uv, b.width, b.height, b.depth, spin) : boxUv(g.getAttribute("position"), surf, spin);
+}
+
+/** Backdrop pieces whose name says what their colour does not: cloth, straw, sand and the like stay plain, boats and frames are boards. */
+const NAMED: readonly (readonly [RegExp, number])[] = [
+  [/awning|canopy|pennant|sail|flag|kite|tent|rope|string|wheat|hay|dune|beak|stem|hive|dado/, SURF.none],
+  [/boat|sledge|door frame/, SURF.wood],
+];
+export function namedSurf(name: string): number | undefined {
+  return NAMED.find(([re]) => re.test(name))?.[1];
 }
 
 /** The vertex attribute `aSurf` of one piece (its place on the sheet, and its SURF), for a mesh drawn withSurfaces. */
@@ -711,7 +720,8 @@ if (surfShine != 0.0) {
       day = 0.4 + 0.36 * directionalLights[0].color;
     #endif
     gl_FragColor.rgb *= 1.0 + surfShine * (0.42 * glow + 0.3 * gleam - 0.16);
-    gl_FragColor.rgb += surfShine * spot * vec3(1.0, 0.97, 0.9) * day;
+    // A roof's tiles keep more of their own colour: a white spot on each would stripe it like a parasol.
+    gl_FragColor.rgb += surfShine * spot * mix(0.3, 1.0, dome) * vec3(1.0, 0.97, 0.9) * day;
   }
 }`;
 

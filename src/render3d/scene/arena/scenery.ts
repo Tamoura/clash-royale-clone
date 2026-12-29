@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { ARENA_HEIGHT, ARENA_WIDTH, RIVER_HALF_WIDTH } from "../../../game/arena";
 import { stagePalette, type ArenaLook } from "../../arenaLooks";
 import { teamColor } from "../../teamColors";
+import { SURF } from "../../look/surface";
 import { Sculpt, frustum, sculptMaterial, tone } from "../views/towerCraft";
 import type { CrowdSeat } from "./crowd";
 import { SHADOW_SLOPE } from "../sky";
@@ -204,6 +205,7 @@ function pavilion(s: Sculpt, x: number, z: number, k: number, cloth: number, loo
   const canvas = tone(stagePalette(look).awning, 1.0, 0.8);
   const wallH = 0.85 * k;
   const r = 1.05 * k;
+  s.surf = SURF.none; // cloth, all of it
   s.cyl(r * 0.92, r, wallH, canvas, x, wallH / 2, z, 12, (_x, y) => 0.72 + 0.28 * smooth(0, wallH, y));
   // Door flap facing the camera.
   s.box(0.42 * k, wallH * 0.8, 0.05, tone(cloth, 0.7), x, wallH * 0.4, z + r * 0.97, 0, lit);
@@ -218,6 +220,7 @@ function pavilion(s: Sculpt, x: number, z: number, k: number, cloth: number, loo
   s.cyl(0.03, 0.03, 0.7 * k, 0x6e4a28, x, wallH + roofH + 0.3 * k, z, 5);
   s.add(new THREE.SphereGeometry(0.07 * k, 8, 6), GOLD, x, wallH + roofH + 0.02, z);
   s.box(0.5 * k, 0.26 * k, 0.02, cloth, x + 0.27 * k, wallH + roofH + 0.5 * k, z, 0, lit);
+  s.surf = "auto";
 }
 
 /** The stone kerb around the court: dressed blocks, a cap, piers with pyramid caps. */

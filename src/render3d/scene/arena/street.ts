@@ -20,8 +20,7 @@
  * glow colour and whether it is on in one attribute, `iGlow` (r, g, b, on).
  *
  * Built in the host's view; it hangs in the backdrop or the surround, which
- * turn for the guest. `Street.lights` lists every lamp, window, door and
- * sign for the tracks that reflect them or give them beams.
+ * turn for the guest.
  */
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
@@ -30,19 +29,9 @@ import type { QualityLevel } from "../../quality";
 import { LIGHT_RIG, rigAt, type RigState } from "../sky";
 import { tone } from "../views/towerCraft";
 import { hashString } from "./groundPaint";
+import { LAMP_GLSL, LAMP_UNIFORMS } from "./lamplight";
 import type { LightSpot } from "./lightPools";
 import { SIGNS, SIGN_COLORS, cellUv, streetAtlas, type StreetCell } from "./streetAtlas";
-
-/** One light of the street, in the host's view (it turns with its set for a guest). */
-export interface StreetLight {
-  x: number;
-  y: number;
-  z: number;
-  color: number;
-  /** About how wide it is (world units). */
-  size: number;
-  kind: "lamp" | "window" | "sign" | "door";
-}
 
 type V3 = readonly [number, number, number];
 const INK = 0x1c1430;
@@ -53,7 +42,7 @@ export const STREET_CLOCK = { value: 0 };
 export const SIGN_BREATH_SEC = 5;
 export const SIGN_BREATH = 0.14;
 /** Gains over the card's own colour. The brightest heart of a lit card may pass the bloom line; nothing else does. */
-export const STREET_GAIN = { value: 1 };
+export const STREET_GAIN = { value: 1.15 };
 
 // --- The recipe ---------------------------------------------------------------
 
@@ -100,8 +89,8 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
     front: rigLight(rig, false), up: rigLight(rig, true),
     golden, night, ...base, water: look.band.kind === "lava" ? tone(mix(look.band.fill, look.band.glint, 0.3), 1.2) : tone(mix(look.band.fill, night ? 0x7fc0d8 : 0xffffff, night ? 0.36 : 0.2), night ? 1.3 : 0.84, night ? 0.75 : 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
-    high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
-    sky: night ? (golden ? [0.5, 0.5, 0.8] : [0.6, 0.57, 0.86]) : [1.02, 1.0, 0.96],
+    high: night ? (golden ? [0.54, 0.45, 0.7] : [0.52, 0.46, 0.8]) : [1.0, 0.99, 0.96],
+    sky: night ? (golden ? [0.44, 0.44, 0.76] : [0.46, 0.45, 0.78]) : [1.02, 1.0, 0.96],
   };
 }
 
@@ -109,7 +98,7 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
 const SHADE: V3 = [0.36, 0.39, 0.62];
 const HALF: V3 = [0.73, 0.73, 0.85];
 const LIGHT: V3 = [1, 0.98, 0.92];
-const RIM = new THREE.Color(LIGHT_RIG.rimColor);
+const RIM = new THREE.Color();
 
 /**
  * The light the arena's rig throws on a front that faces the camera, or on
@@ -117,6 +106,7 @@ const RIM = new THREE.Color(LIGHT_RIG.rimColor);
  * pixel (each lamp of LIGHT_RIG falls in one band of the ramp on either).
  */
 export function rigLight(rig: RigState, up: boolean): [number, number, number] {
+  RIM.set(LIGHT_RIG.rimColor);
   const t = up ? 1 : 0.5;
   return (["r", "g", "b"] as const).map(
     (c, k) =>
@@ -224,15 +214,16 @@ const CARD_VERT = /* glsl */ `
   attribute vec3 iP; attribute vec3 iU; attribute vec3 iV; attribute vec4 iCell; attribute vec4 iGlow;
   uniform float uClock; uniform float uGain; uniform float uDay;
   varying vec4 vGlow; varying float vAdd; varying vec3 vOff;
+  ${LAMP_GLSL}
 `;
 const CARD_FRAG = /* glsl */ `
   vec4 sheet = texture2D( map, vMapUv );
-  float lit = clamp( ( diffuse.r - 0.3 ) * 2.0, 0.0, 1.0 ) * vGlow.a;
-  if ( vAdd > 0.5 ) diffuseColor = vec4( vGlow.rgb * sheet.a * lit, 0.0 );
-  else diffuseColor = vec4( sheet.rgb * mix( vOff, vGlow.rgb, lit ) * sheet.a, sheet.a );
+  vec3 glow = vGlow.rgb * diffuse.r;
+  if ( vAdd > 0.5 ) diffuseColor = vec4( glow * sheet.a * vGlow.a, 0.0 );
+  else diffuseColor = vec4( sheet.rgb * mix( vOff, glow, vGlow.a ) * sheet.a, sheet.a );
 `;
 
-/** Turn the arena's dimmable glow material (Battle3D.glow) into the cards' material. */
+/** Turn the arena's glow material (Battle3D.glow) into the cards' material: they come on one after another as the evening's lamps do (lamplight.ts). */
 function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: boolean): THREE.MeshBasicMaterial {
   mat.map = map;
   mat.transparent = true;
@@ -241,6 +232,7 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
   mat.blendSrc = THREE.OneFactor;
   mat.blendDst = THREE.OneMinusSrcAlphaFactor;
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, LAMP_UNIFORMS);
     sh.uniforms.uClock = STREET_CLOCK;
     sh.uniforms.uGain = STREET_GAIN;
     sh.uniforms.uDay = { value: night ? 0 : 1 };
@@ -253,7 +245,9 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
         vAdd = iCell.z < 0.0 ? 1.0 : 0.0;
         // Its light off: dark glass by night; by day pale panes, and signs as they are painted.
         vOff = mix( vec3( 0.16, 0.19, 0.34 ), iCell.w < 0.0 ? vec3( 0.86, 0.84, 0.8 ) : vec3( 0.52, 0.56, 0.62 ), uDay * iGlow.a );
-        vGlow = vec4( iGlow.rgb * uGain, iGlow.a );
+        // Each house in its own moment, its lamps and the light they throw together.
+        float home = fract( sin( floor( iP.x / 2.4 ) * 12.99 + floor( iP.z / 3.0 ) * 78.23 ) * 437.58 );
+        vGlow = vec4( iGlow.rgb * uGain, iGlow.a * lampOn( vec2( 0.04 + home * 0.8, home ) ) );
         if ( iCell.w < 0.0 ) vGlow.rgb *= 1.0 - ${SIGN_BREATH.toFixed(2)} * ( 0.5 + 0.5 * sin( uClock * ${((Math.PI * 2) / SIGN_BREATH_SEC).toFixed(3)} + iP.x * 2.0 ) );`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -281,7 +275,6 @@ export class Street {
   /** ...then the light they lay on wall and ground (left out on the low graphics levels). */
   private readonly washes = new Cards(this.pencil);
   private readonly rollers: Roller[] = [];
-  readonly lights: StreetLight[] = [];
   /** Where each house stands: its middle and half its width and depth (never two on one spot). */
   readonly plots: Array<{ x: number; z: number; hw: number; hd: number }> = [];
   /** The lamps that pool light on the ground (lightPools.ts). */
@@ -345,10 +338,10 @@ export class Street {
     if (this.r.night) this.washes.add([x, -0.035, z + len / 2], [w, 0, 0], [0, 0, -len], "streak", hex, gain, true, "glow");
   }
 
-  light(kind: StreetLight["kind"], x: number, y: number, z: number, color: number, size: number, pool = 0): void {
+  /** A lamp's light on the ground round (x, z). */
+  pool(x: number, y: number, z: number, color: number, radius: number): void {
     const { x: ox, z: oz, k } = this.pencil;
-    this.lights.push({ x: ox + x * k, y: y * k, z: oz + z * k, color, size: size * k, kind });
-    if (pool) this.pools.push({ x: ox + x * k, y: y * k, z: oz + z * k + 0.35, color, radius: pool, backdrop: true });
+    this.pools.push({ x: ox + x * k, y: y * k, z: oz + z * k + 0.35, color, radius, backdrop: true });
   }
 
   /** Cobbles over (x0..x1, z0..z1), in stones of one size. */
@@ -423,12 +416,12 @@ export class Street {
   }
 }
 
-/** Hang one side's town in the surround, and leave its lights where build.ts finds them (surround.userData.streets). */
+/** Hang one side's town in the surround, and leave its lamps where build.ts finds them (surround.userData.streets). */
 export function addTown(surround: THREE.Object3D, s: Street, name: string, glow: (color: number) => THREE.MeshBasicMaterial, dressing = "forest"): void {
   const m = s.build(name, glow);
   m.userData.dressing = dressing; // "forest": on every graphics level, once the frame is wide enough to reach it
   surround.add(m);
-  (surround.userData.streets ??= []).push({ lights: s.lights, pools: s.pools });
+  (surround.userData.streets ??= []).push({ pools: s.pools });
 }
 
 /** What the per-frame hook and the graphics ladder need from a street's lights. */
@@ -500,7 +493,6 @@ function windowAt(s: Street, x: number, y: number, z: number, k = 1): void {
     const c2 = tone(s.pick(r.roofs), 1.15);
     for (const e of [-1, 1]) s.face(x + e * (w / 2 + 0.09), y - h / 2, z + 0.03, 0.15, h, "wall2", c2);
   }
-  if (on) s.light("window", x, y, z + 0.05, c, w);
 }
 
 /** A bay: a box of netted or curtained lights standing out from the wall on brackets. */
@@ -513,7 +505,6 @@ function bay(s: Street, x: number, y: number, z: number, w: number): void {
   s.card(x, y, z + d + 0.012, w - 0.02, h - 0.02, "bay", c, 1.4);
   s.slab(x, y + h / 2, z + d + 0.06, w + 0.14, 0.09, d + 0.06, r.golden ? r.trim : tone(s.pick(r.roofs), 1.1));
   for (const e of [-1, 1]) s.slab(x + e * w * 0.32, y - h / 2 - 0.16, z + d * 0.7, 0.09, 0.16, d * 0.7, r.wood, "white", false);
-  s.light("window", x, y, z + d + 0.05, c, w);
   s.wash(x, y - 0.1, z + 0.03, w * 2.1, 1.9, c, 0.16);
 }
 
@@ -529,7 +520,6 @@ function signAt(s: Street, x: number, y: number, z: number, k = 1): void {
   }
   s.wash(x, y, z + 0.02, w * 2.3, w * 2.2, c, 0.3);
   s.card(x, y, z + 0.34, w, w, `sign${i}` as StreetCell, 0xfff2dc, 1.06, true, 0.35, "breathe");
-  s.light("sign", x, y, z + 0.34, c, w);
   s.streak(x, z + 0.1, w * 1.1, 1.25, c, 0.3);
 }
 
@@ -544,7 +534,7 @@ function lampAt(s: Street, x: number, y: number, z: number, c: number, wall = tr
   }
   const zl = z + (wall ? 0.24 : 0.02);
   s.card(x, y, zl, 0.4, 0.52, "lantern", c, 2.0, true, 0.3);
-  s.light("lamp", x, y, zl, c, 0.4, pool);
+  if (pool) s.pool(x, y, zl, c, pool);
   s.streak(x, z + (wall ? 0.25 : 0.1), 0.6, 1.5, c, 0.42);
 }
 
@@ -720,7 +710,7 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
     if (o.shop ?? s.rand() < 0.55) {
       const c = r.glows[0];
       s.card(shopX, 0.52, z + 0.015, shopW, 0.86, "shop", c, 1.35, true);
-      s.light("door", shopX, 0.5, z + 0.1, c, shopW, r.night ? 1.7 : 0);
+      if (r.night) s.pool(shopX, 0.5, z + 0.1, c, 1.7);
       s.streak(shopX, z + 0.08, shopW * 1.1, 1.3, c, 0.36);
       s.wash(shopX, 0.6, z + 0.03, shopW * 1.7, 1.7, c, 0.14);
       s.walls.quad([shopX - shopW / 2 - 0.08, 0.86, z + 0.68], [shopW + 0.16, 0, 0], [0, 0.4, -0.66], s.pick(["awning0", "awning1", "awning2"] as const), 0xffffff);
@@ -730,7 +720,6 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
     } else {
       for (let b = 0; b < bays; b++) if (b !== doorBay) windowAt(s, at(b), 0.66, z);
       lampAt(s, dx + (doorBay ? -1 : 1) * 0.5, 1.12, z, r.golden ? 0xffb850 : 0xffc868);
-      s.light("door", dx, 0.5, z + 0.05, r.glows[0], 0.6);
       plantAt(s, dx + (doorBay ? 1 : -1) * 0.34, 0, z + 0.3);
       if (s.rand() < 0.4) plantAt(s, at(doorBay ? 0 : bays - 1), 0, z + 0.26, 0.44);
     }
@@ -840,7 +829,6 @@ function tower(s: Street, x: number, z: number): void {
     return;
   }
   s.card(x, 5.25, z + 0.015, 1.2, 1.3, "clock", 0xffe2a8, 1.35);
-  s.light("window", x, 5.25, z + 0.05, 0xffe2a8, 1.2);
   s.walls.tri([x - 0.95, 6.25, z + 0.12], [x + 0.95, 6.25, z + 0.12], [x, 8, z - 0.7], [0, 0.45, 0.89], roofs[1], "roof");
   for (const e of [-1, 1]) s.walls.tri([x + e * 0.95, 6.25, z + (e < 0 ? -1.5 : 0.12)], [x + e * 0.95, 6.25, z + (e < 0 ? 0.12 : -1.5)], [x, 8, z - 0.7], [e * 0.89, 0.45, 0], tone(roofs[1], 0.8));
 }
@@ -890,7 +878,7 @@ function canal(s: Street, sx: number, inner: number, outer: number, boat: boolea
   if (boat) s.put(sx * (inner + 2.1), 0.45, 1.3, () => {
     s.face(0, -0.1, 0, 1.7, 0.85, "boat", 0xffffff, false, 0.3);
     s.card(0.62, 0.66, 0.05, 0.3, 0.4, "lantern", s.r.glows[0], 2.0, true, 0.3);
-    s.light("lamp", 0.62, 0.66, 0.05, s.r.glows[0], 0.3, 1.3);
+    s.pool(0.62, 0.66, 0.05, s.r.glows[0], 1.3);
     s.streak(0.62, 0.05, 0.7, 0.8, s.r.glows[0], 0.6);
   });
   // The quay's lamps, drawn out on the water.

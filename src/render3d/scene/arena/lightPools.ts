@@ -1,90 +1,128 @@
 /**
- * Night light: every lantern, torch and brazier the set places pools warm
- * light on the ground beneath it and wears a soft halo, and the towers'
- * windows glow. Pools are additive radial-gradient quads lying just above
- * the floor (under the deploy overlays, which draw after them), halos are
- * camera-facing quads; each family is one InstancedMesh.
+ * Night light: every lantern, torch and lamp the set places pools warm
+ * light on the ground beneath it and wears a small halo, and the castles'
+ * windows glow. Pools are quads lying just above the floor (under the deploy
+ * overlays, which draw after them), halos are camera-facing quads; each
+ * family is one InstancedMesh.
  *
- * They fade in from dusk and are full at night; night-native sets (souk,
- * medina, copper) keep them lit from the start.
+ * Light on a surface shows the surface: a pool lifts what lies under it (the
+ * bricks, the grass) and lays a little of the lamp's own colour on top,
+ * instead of a flat coloured disc. Both in one blend (LIT_BLEND). The court
+ * stays the clearest place on the board: light from round it stops at its
+ * rim (offCourtGlsl), and a halo is hardly wider than its lamp, so the
+ * lamplight never lies over the fight like fog.
+ *
+ * Lamps come on one after another as evening falls (lamplight.ts) and are
+ * full at night; night places (souk, medina, copper, the Marble Run) burn
+ * from the start.
  */
 import * as THREE from "three";
 import { towerSpots, type Side } from "../../../game/arena";
 import type { BattleState } from "../../../game/battle";
 import { toWorld } from "../common";
+import type { QualityLevel } from "../../quality";
+import { offCourtGlsl } from "./beams";
+import { LAMP_GLSL, LAMP_UNIFORMS, duskRamp, momentOf, placeHash, type LightKind } from "./lamplight";
 
 export interface LightSpot {
   x: number;
   y: number;
   z: number;
-  color: number;
-  /** Ground pool radius (world units). */
+  color: THREE.ColorRepresentation;
+  /** Ground pool radius (world units; 0: too high up for one). */
   radius: number;
-  /** Turns with the backdrop for the guest view. */
+  /** Turns with the set (backdrop, surround) for the guest view. */
   backdrop?: boolean;
   /** Belongs to the lantern string at that end (hidden with it). */
   end?: "player" | "enemy";
+  /** What it is (a lamp unless said), and its size across (0.4 unless said). */
+  kind?: LightKind;
+  size?: number;
+  /** Its moment in the evening and its breath's phase (from its place unless said). */
+  on?: number;
+  phase?: number;
+  /** In the outer ring, hidden with it at the lower dressing tiers. */
+  outer?: boolean;
 }
 
-/** How lit the pools are: 0 by day, 1 at night; night-native sets start at NIGHT_NATIVE_FLOOR. */
+/** How strong a burning lamp's light is: NIGHT_NATIVE_FLOOR as it comes on, 1 at full night. */
 export const NIGHT_NATIVE_FLOOR = 0.7;
 export function poolIntensity(dayPhase: number, nightNative = false): number {
-  const p = Math.min(1, Math.max(0, dayPhase));
-  // Dusk ramp: nothing before a third of the arc, full from 85%.
-  const t = Math.min(1, Math.max(0, (p - 0.3) / 0.55));
-  const dusk = t * t * (3 - 2 * t);
+  const dusk = duskRamp(Math.min(1, Math.max(0, dayPhase)));
   return nightNative ? NIGHT_NATIVE_FLOOR + (1 - NIGHT_NATIVE_FLOOR) * dusk : dusk;
 }
 
-/** Pool peak opacity: well under the deploy overlay's read. */
-const POOL_OPACITY = 0.42;
-const HALO_OPACITY = 0.6;
+/** At a pool's middle: how much brighter the floor gets, and the share of the lamp's own colour laid over it. */
+export const POOL_LIFT = 0.5;
+export const POOL_TINT = 0.11;
+/** The day courts' floors are pale already: their pools are this much weaker, so lit sand never turns to milk. */
+const POOL_ON_PALE = 0.6;
+/** Share of a halo's own colour it adds beside its lamp, and on the levels that draw no bloom. */
+const HALO_TINT = 0.34;
+const HALO_ALONE = 1.5;
+/** How far inside the court's rim the light of the lamps round it still reaches. */
+export const RIM_REACH = 0.8;
 
-let radialTex: THREE.DataTexture | null = null;
-/** A shared soft radial falloff (white centre to clear edge). */
-function radial(): THREE.DataTexture {
-  if (radialTex) return radialTex;
-  const n = 64;
-  const data = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const dx = (x + 0.5) / n - 0.5;
-      const dy = (y + 0.5) / n - 0.5;
-      const r = Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2);
-      const a = (1 - r) * (1 - r) * (1 - r * 0.4);
-      const i = (y * n + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = Math.round(a * 255);
-    }
-  }
-  radialTex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
-  radialTex.magFilter = THREE.LinearFilter;
-  radialTex.minFilter = THREE.LinearFilter;
-  radialTex.userData.shared = true;
-  radialTex.needsUpdate = true;
-  return radialTex;
-}
+/** result = light + floor x (1 + lift): the shader's rgb is added, its alpha multiplies what is there; the frame's own alpha stays. */
+export const LIT_BLEND = {
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.SrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+} as const;
 
-const HALO_VERT = /* glsl */ `
+const VERT = /* glsl */ `
+  attribute vec2 aLamp;
+  uniform float uFace;
   varying vec2 vUv;
   varying vec3 vColor;
+  varying float vOn;
+  varying vec2 vGround;
+  varying float vInside;
+  ${LAMP_GLSL}
+  ${offCourtGlsl(-RIM_REACH, RIM_REACH)}
   void main() {
-    vUv = uv;
+    vUv = uv * 2.0 - 1.0;
     vColor = instanceColor;
-    vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    float size = length(instanceMatrix[0].xyz);
-    centre.xy += position.xy * size;
-    gl_Position = projectionMatrix * centre;
+    vOn = lampOn(aLamp);
+    vGround = (instanceMatrix * vec4(position, 1.0)).xz;
+    vInside = step(offCourt(instanceMatrix[3].xz), 0.0); // the crossings' own lanterns
+    vec4 at = modelViewMatrix * instanceMatrix * vec4(uFace > 0.0 ? vec3(0.0) : position, 1.0);
+    // A halo turns to the camera and stands a little nearer than its lamp, so the lamp's own wall never cuts it.
+    if (uFace > 0.0) at.xyz += vec3(position.xy * length(instanceMatrix[0].xyz), uFace);
+    gl_Position = projectionMatrix * at;
+  }
+`;
+const POOL_FRAG = /* glsl */ `
+  uniform float uLevel;
+  uniform float uGain;
+  varying vec2 vUv;
+  varying vec3 vColor;
+  varying float vOn;
+  varying vec2 vGround;
+  varying float vInside;
+  ${offCourtGlsl(-RIM_REACH, RIM_REACH)}
+  void main() {
+    float q = max(0.0, 1.0 - dot(vUv, vUv));
+    float a = q * q * (0.45 + 0.55 * q * q) * vOn * uLevel * uGain * max(0.7 * vInside, offCourt(vGround));
+    gl_FragColor = vec4(vColor * a * ${POOL_TINT.toFixed(3)}, 1.0 + a * ${POOL_LIFT.toFixed(3)});
   }
 `;
 const HALO_FRAG = /* glsl */ `
-  uniform float uIntensity;
+  uniform float uLevel;
+  uniform float uCore;
+  uniform float uGain;
   varying vec2 vUv;
   varying vec3 vColor;
+  varying float vOn;
   void main() {
-    float r = length(vUv - 0.5) * 2.0;
-    float a = pow(max(0.0, 1.0 - r), 2.2) * uIntensity;
-    gl_FragColor = vec4(vColor * a, a);
+    // Powers of one round falloff (no root, no exponential: these quads draw on the weakest tablets too).
+    float q = max(0.0, 1.0 - dot(vUv, vUv));
+    float k = vOn * uLevel;
+    float near = q * q * q;
+    float a = (0.4 * near + 0.6 * near * near * near) * k * uGain;
+    gl_FragColor = vec4(vColor * a * ${HALO_TINT.toFixed(3)} + mix(vColor, vec3(1.0), 0.12) * uCore * k * smoothstep(0.95, 1.0, q), 1.0);
   }
 `;
 
@@ -95,76 +133,85 @@ const SCL = new THREE.Vector3();
 const COL = new THREE.Color();
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
-/** Tower window slits: per tower kind, wall half-size and window height (1.1 scale). */
-const WINDOW = { princess: { half: 1.05, y: 1.32, dx: 0.5 }, king: { half: 1.41, y: 1.62, dx: 0.66 } } as const;
+/** The lit windows of a castle's two front round towers (towerCraft.ts drumWindow), world units: out from its middle, up, toward the camera. */
+const WINDOW = {
+  princess: { dx: 0.92, ys: [1.32, 2.56], dz: 1.25 },
+  king: { dx: 1.24, ys: [1.6, 3.18], dz: 1.68 },
+} as const;
+const WINDOWS_PER_TOWER = 4;
+const WINDOW_COLOR = 0xffb050;
+
+/** Halo width for a lamp of this kind and size: hardly wider than the lamp. */
+const haloSize = ({ kind, size = 0.4 }: LightSpot): number => (kind === "window" || kind === "door" ? 0.4 + size : 0.55 + size * 1.1);
+
+/** The pool a found lamp throws on the ground: none from high up. */
+export function poolRadius(kind: LightKind, y: number, size: number): number {
+  if (y > 2.7) return 0;
+  return (kind === "window" ? 1.1 : kind === "door" ? 1.4 : 1.7) + size;
+}
+
+function family(name: string, n: number, frag: string, face: number, core: number): THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  const geo = new THREE.PlaneGeometry(face ? 1 : 2, face ? 1 : 2);
+  geo.setAttribute("aLamp", new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...LAMP_UNIFORMS, uLevel: { value: 0 }, uFace: { value: face }, uCore: { value: core }, uGain: { value: 1 } },
+    vertexShader: VERT,
+    fragmentShader: frag,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    ...LIT_BLEND,
+  });
+  const m = new THREE.InstancedMesh(geo, mat, n);
+  m.name = name;
+  m.frustumCulled = false;
+  m.visible = false;
+  m.userData.noBatch = true;
+  // The shader reads instanceColor, so it must exist even when unused.
+  for (let i = 0; i < n; i++) m.setColorAt(i, COL.set(0));
+  return m;
+}
 
 export class LightPools {
   readonly group = new THREE.Group();
-  private readonly pools: THREE.InstancedMesh;
-  private readonly halos: THREE.InstancedMesh;
-  private readonly windows: THREE.InstancedMesh;
-  private readonly poolMat: THREE.MeshBasicMaterial;
-  private readonly haloMat: THREE.ShaderMaterial;
-  private readonly windowMat: THREE.MeshBasicMaterial;
+  private readonly pools: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly halos: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly windows: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly towers: Array<{ side: Side; x: number; y: number; kind: "princess" | "king" }> = [];
   private alive = -1;
   private view: Side = "player";
-  private level = -1;
   private endsShown = { player: true, enemy: true };
+  private outerShown = true;
+  private plain = false;
 
-  constructor(private readonly spots: LightSpot[], private readonly nightNative: boolean) {
+  constructor(readonly spots: readonly LightSpot[], private readonly nightNative: boolean) {
     this.group.name = "light pools";
     this.group.userData.noBatch = true;
+    this.group.userData.spots = spots; // every light of the set, for whoever draws with them (tests, tools)
     const n = Math.max(1, spots.length);
-    this.poolMat = new THREE.MeshBasicMaterial({
-      map: radial(),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-      fog: false,
-    });
-    this.pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), this.poolMat, n);
+    this.pools = family("floor light", n, POOL_FRAG, 0, 0);
     this.pools.renderOrder = -1; // under the deploy overlays
-    this.haloMat = new THREE.ShaderMaterial({
-      uniforms: { uIntensity: { value: 0 } },
-      vertexShader: HALO_VERT,
-      fragmentShader: HALO_FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    });
-    this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.haloMat, n);
+    this.pools.material.uniforms["uGain"].value = nightNative ? 1 : POOL_ON_PALE;
+    this.halos = family("halos", n, HALO_FRAG, 0.35, 0);
     for (const side of ["enemy", "player"] as const) {
       for (const t of towerSpots(side)) this.towers.push({ side, x: t.x, y: t.y, kind: t.kind });
     }
-    this.windowMat = new THREE.MeshBasicMaterial({
-      color: 0xffc46b,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      toneMapped: false,
-      fog: false,
-    });
-    const slit = new THREE.PlaneGeometry(0.16, 0.34);
-    this.windows = new THREE.InstancedMesh(slit, this.windowMat, this.towers.length * 2);
-    for (const m of [this.pools, this.halos, this.windows]) {
-      m.frustumCulled = false;
-      m.visible = false;
-      m.userData.noBatch = true;
-      this.group.add(m);
-    }
+    this.windows = family("castle windows", this.towers.length * WINDOWS_PER_TOWER, HALO_FRAG, 0.35, 0.8);
+    this.group.add(this.pools, this.halos, this.windows);
     spots.forEach((s, i) => {
       COL.set(s.color);
       this.pools.setColorAt(i, COL);
       this.halos.setColorAt(i, COL);
+      const on = s.on ?? momentOf(s.kind ?? "lamp", s.x, s.z);
+      const phase = s.phase ?? placeHash(s.z + 3, s.x);
+      for (const m of [this.pools, this.halos]) (m.geometry.getAttribute("aLamp") as THREE.BufferAttribute).setXY(i, on, phase);
     });
-    if (spots.length === 0) {
-      // The halo shader reads instanceColor, so it must exist even when unused.
-      this.pools.setColorAt(0, COL.set(0));
-      this.halos.setColorAt(0, COL);
+    // The castles' lamps are among the first: whoever lives there is at home.
+    COL.set(WINDOW_COLOR);
+    const lamp = this.windows.geometry.getAttribute("aLamp") as THREE.BufferAttribute;
+    for (let i = 0; i < this.windows.count; i++) {
+      this.windows.setColorAt(i, COL);
+      lamp.setXY(i, 0.04 + (i % WINDOWS_PER_TOWER) * 0.06, (i * 0.37) % 1);
     }
     this.layout();
   }
@@ -177,56 +224,62 @@ export class LightPools {
     this.alive = -1;
   }
 
+  /**
+   * As the quality level draws: the outer ring's lamps with their ring, the
+   * halos stronger where there is no bloom to carry the glow, and none on the
+   * castles (whose windows are painted lit) at the levels without beams.
+   */
+  dress(level: Pick<QualityLevel, "dressing" | "bloom" | "beams">): void {
+    for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = level.bloom > 0 ? 1 : HALO_ALONE;
+    this.plain = !level.beams;
+    const outer = level.dressing === "full";
+    if (outer === this.outerShown) return;
+    this.outerShown = outer;
+    this.layout();
+  }
+
   private layout(): void {
     this.spots.forEach((s, i) => {
       const flip = s.backdrop && this.view === "enemy" ? -1 : 1;
-      const shown = !s.end || this.endsShown[s.end];
-      const k = shown ? 1 : 0;
-      POS.set(s.x * flip, 0.015, s.z * flip);
-      SCL.set(s.radius * k, s.radius * k, 1);
-      M.compose(POS, FLAT, SCL);
+      const k = (!s.end || this.endsShown[s.end]) && (!s.outer || this.outerShown) ? 1 : 0;
+      const r = s.radius * k;
+      M.compose(POS.set(s.x * flip, 0.015, s.z * flip), FLAT, SCL.set(r, r, 1));
       this.pools.setMatrixAt(i, M);
-      POS.set(s.x * flip, s.y, s.z * flip);
-      SCL.setScalar(0.85 * k);
-      M.compose(POS, Q.identity(), SCL);
+      M.compose(POS.set(s.x * flip, s.y, s.z * flip), Q.identity(), SCL.setScalar(haloSize(s) * k));
       this.halos.setMatrixAt(i, M);
     });
     this.pools.instanceMatrix.needsUpdate = true;
     this.halos.instanceMatrix.needsUpdate = true;
   }
 
-  /** Place window glows on the face of every standing tower that looks at the camera. */
+  /** Light the front windows of every standing tower, on the side that looks at the camera. */
   private placeWindows(aliveMask: number): void {
     const face = this.view === "player" ? 1 : -1;
     this.towers.forEach((t, i) => {
       const w = toWorld(t.x, t.y);
       const spec = WINDOW[t.kind];
       const on = (aliveMask >> i) & 1;
-      for (let j = 0; j < 2; j++) {
-        POS.set(w.x + (j ? spec.dx : -spec.dx), spec.y, w.z + face * (spec.half + 0.02));
-        Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, face > 0 ? 0 : Math.PI);
-        SCL.setScalar(on);
-        M.compose(POS, Q, SCL);
-        this.windows.setMatrixAt(i * 2 + j, M);
+      for (let j = 0; j < WINDOWS_PER_TOWER; j++) {
+        M.compose(POS.set(w.x + (j & 1 ? spec.dx : -spec.dx), spec.ys[j >> 1], w.z + face * spec.dz), Q.identity(), SCL.setScalar(on * (t.kind === "king" ? 1.05 : 0.9)));
+        this.windows.setMatrixAt(i * WINDOWS_PER_TOWER + j, M);
       }
     });
     this.windows.instanceMatrix.needsUpdate = true;
   }
 
-  /** Per frame: fade with the day phase; windows follow which towers stand. */
-  update(dayPhase: number, state: BattleState | undefined): number {
-    const level = poolIntensity(dayPhase, this.nightNative);
-    if (level !== this.level) {
-      this.level = level;
-      this.poolMat.opacity = POOL_OPACITY * level;
-      this.haloMat.uniforms["uIntensity"].value = HALO_OPACITY * level;
-      this.windowMat.opacity = 0.95 * level;
-      const on = level > 0.001;
-      this.pools.visible = on && this.spots.length > 0;
-      this.halos.visible = on && this.spots.length > 0;
-      this.windows.visible = on;
+  /**
+   * Per frame: `eve` is how far the evening has come (lamplight.ts
+   * eveningAt; which lamps burn), the day phase how strong they shine.
+   * Castle windows follow which towers stand. Returns the strength.
+   */
+  update(dayPhase: number, state: BattleState | undefined, eve = this.nightNative ? 1 : duskRamp(dayPhase)): number {
+    const on = eve > 0.001;
+    const level = on ? NIGHT_NATIVE_FLOOR + (1 - NIGHT_NATIVE_FLOOR) * duskRamp(dayPhase) : 0;
+    for (const m of [this.pools, this.halos, this.windows]) {
+      m.material.uniforms["uLevel"].value = level;
+      m.visible = on && (m === this.windows ? !this.plain : this.spots.length > 0);
     }
-    if (this.windows.visible) {
+    if (on) {
       let mask = 0;
       if (state) {
         for (const e of state.entities) {

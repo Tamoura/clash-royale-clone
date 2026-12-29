@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import type { ArenaLook, BackdropKind } from "../../arenaLooks";
-import { layPiece, sceneSurf } from "../../look/surface";
+import { layPiece, namedSurf, sceneSurf } from "../../look/surface";
 
 export const KIT_TRIANGLE_BUDGET = 2700;
 /** Kits are laid out against this back wall line (before KIT_SHIFT)... */
@@ -92,8 +92,8 @@ export class GeoBuilder {
     return this.pos.length / 9;
   }
 
-  /** Bake `geo` (consumed) at transform `t` in colour `color`; returns its vertex range. */
-  add(geo: THREE.BufferGeometry, color: number, t: Xform): [number, number] {
+  /** Bake `geo` (consumed) at transform `t` in colour `color`, made of `surf` (read off its colour and shape unless said); returns its vertex range. */
+  add(geo: THREE.BufferGeometry, color: number, t: Xform, surf?: number): [number, number] {
     const g = geo.index ? geo.toNonIndexed() : geo;
     if (g !== geo) geo.dispose();
     E.set(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0);
@@ -120,7 +120,7 @@ export class GeoBuilder {
     const n = g.getAttribute("normal");
     if (this.groundShade) {
       const size = S.toArray();
-      const made = layPiece(geo, g, sceneSurf(geo, color, size), this.pieces++ % 12, size).array;
+      const made = layPiece(geo, g, surf ?? sceneSurf(geo, color, size), this.pieces++ % 12, size).array;
       for (let i = 0; i < made.length; i++) this.surf.push(made[i]);
     }
     const c = vivid(color);
@@ -168,7 +168,7 @@ export class Kit {
 
   part(name: string, geo: THREE.BufferGeometry, color: number, t: Xform, opts: { glow?: boolean; team?: boolean; tag?: "decor" } = {}): void {
     const z = (t.z ?? 0) + this.zShift;
-    const range = (opts.glow ? this.glow : this.solid).add(geo, color, { ...t, z });
+    const range = (opts.glow ? this.glow : this.solid).add(geo, color, { ...t, z }, namedSurf(name));
     if (opts.team && !opts.glow) this.team.push(range);
     this.props.push({ name, x: t.x ?? 0, z, tag: opts.tag });
   }

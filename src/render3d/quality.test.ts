@@ -81,6 +81,7 @@ describe("quality ladder", () => {
       dressing: "full",
       crowdAnim: true,
       tufts: true,
+      beams: true,
       mixerHz: 60,
       streetWash: true,
       surfaces: 2,
@@ -102,6 +103,7 @@ describe("quality ladder", () => {
       dressing: "min",
       crowdAnim: false,
       tufts: false,
+      beams: false,
       mixerHz: 20,
       streetWash: false,
       surfaces: 0,
@@ -115,6 +117,10 @@ describe("quality ladder", () => {
     expect(QUALITY_LEVELS.map((l) => l.tufts)).toEqual([true, true, true, false, false]);
     expect(QUALITY_LEVELS.map((l) => l.mixerHz)).toEqual([60, 60, 30, 30, 20]);
     expect(QUALITY_LEVELS.map((l) => l.surfaces)).toEqual([2, 2, 1, 0, 0]);
+  });
+
+  it("draws shafts of light and the castles' window halos on the top three levels only (round 13)", () => {
+    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual([true, true, true, false, false]);
   });
 });
 
