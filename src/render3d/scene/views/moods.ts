@@ -22,6 +22,7 @@ import { fxTeamColor } from "../fx/spells";
 import type { VfxPool } from "../fx/pool";
 import type { EntityView } from "../common";
 import type { Side } from "../../../game/arena";
+import { reducedMotion } from "../../../ui/prefs";
 import type { KitUnit } from "../../cast/unit";
 
 /** What each spell leaves behind. (A Zap's jolt and a Freeze's ice follow the battle's own stun.) */
@@ -207,10 +208,10 @@ export function lastLook(view: EntityView, d: { fx: object; puffed: boolean; ax:
   // One round cartoon cloud with an inked edge: it shows on a pale road, where the dust alone does not.
   const cloud = small ? 0.95 : 1.75;
   one(v, "alpha", 0xefe3cc, 1, { x: at.x, y: at.y + (small ? 0.6 : 1.1), z: at.z, vy: 0.8, size0: cloud * 0.7, size1: cloud, life: 0.26, a0: 1, a1: 0.7, rot: v.rand() * 6, spin: 1.2, cell: CELL.POW, push: -1 });
-  if (small && (d.ax * 7 + d.ay * 13) % 3 > 1) return;
-  const size = small ? 0.62 : 1;
+  if (reducedMotion() || (small && (d.ax * 7 + d.ay * 13) % 3 > 1)) return;
+  const size = small ? 0.55 : 0.85;
   one(v, "alpha", fxTeamColor(side), 1, {
-    x: at.x, y: at.y + 0.9, z: at.z, vx: d.dirX * 0.9 + 0.5, vz: d.dirZ * 0.9, vy: 4.4, gravity: 13, drag: 0.6, life: 1.15,
+    x: at.x, y: at.y + 0.9, z: at.z, vx: d.dirX * 0.9 + 0.5, vz: d.dirZ * 0.9, vy: 4.4, gravity: 13, drag: 0.6, life: 0.85,
     size0: size, size1: size, rot: -0.5, spin: 5.5, a1: 0.9, cell: CELL.FLAG, mode: MODE_BOUNCE, push: -1.2,
   });
 }
