@@ -100,7 +100,10 @@ be timed again on a quiet machine.
 ## How it was checked
 
 - Nine rounds of filming and looking, both editions, phone (390x844@2) and tablet (1024x768@1.5), the same staged
-  fight with whole, hurt and nearly beaten towers next to today's build. 19 of the 22 arena looks were seen.
+  fight with whole, hurt and nearly beaten towers. Six final pairs stand next to today's build.
+- 18 of the 22 arena looks were seen. Not seen: Classic `bone-pit` and `spell-valley`, Golden Age `builders-workshop`
+  and `jungle-arena`. The scenery behind the far King got its surfaces after most of those films, so with it only four
+  looks were seen: both street arenas, the Kite Festival and the training court.
 - Medium and lowest level; a battle started at the lowest level, taken up to high, down to low, to medium and back, and
   a lost graphics context in the middle of it: every picture came back whole. Program and texture counts settle.
 - Six seconds of an empty arena: the light drifts, nothing crawls.
