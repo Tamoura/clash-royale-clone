@@ -164,14 +164,15 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
     // side, so a portrait phone culls it whole.
     addTown(parent, sideStreet(look, sx, TOWN_X), "golden-town", glow);
     const trees = new Sculpt(lit);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8 && look.tree.kind !== "dead"; i++) {
       const x = sx * (TOWN_X + 0.6 + (i >> 1) * 2.7 + rand() * 0.8);
       const z = i % 2 ? 2.3 : -2.7 - rand() * 0.4;
       const k = 0.95 + rand() * 0.45;
       if (look.tree.kind === "palm") palm(trees, x, z, k, look, rand);
       else cypress(trees, x, z, k, look);
     }
-    const m = trees.mesh(sculptMaterial(), "golden-palms")!;
+    const m = trees.mesh(sculptMaterial(), "golden-palms");
+    if (!m) continue;
     m.castShadow = false;
     m.userData.dressing = "forest";
     parent.add(m);

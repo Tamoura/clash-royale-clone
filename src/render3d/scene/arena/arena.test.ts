@@ -511,7 +511,7 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
     const names = parent.children.map((c) => c.name);
     expect(names).toContain("golden-galleries");
     expect(names.filter((n) => n === "golden-town")).toHaveLength(2);
-    expect(names.filter((n) => n === "golden-palms")).toHaveLength(2);
+    expect(names.filter((n) => n === "golden-palms")).toHaveLength(look.tree.kind === "dead" ? 0 : 2); // nothing grows by the copper furnaces
     expect(buildRiver(parent, look).mesh.name).toBe("river");
     expect(buildTufts(look)).toBeNull();
     const img = groundPainter.paint(look, true);

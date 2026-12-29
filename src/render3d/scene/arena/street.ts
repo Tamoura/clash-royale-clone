@@ -98,7 +98,7 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
   const rig = rigAt(look, 0);
   return {
     front: rigLight(rig, 0, 1), up: rigLight(rig, 1, 0),
-    golden, night, ...base, water: tone(mix(look.band.fill, night ? 0x7fc0d8 : 0xffffff, night ? 0.36 : 0.2), night ? 1.3 : 0.84, night ? 0.75 : 0.9),
+    golden, night, ...base, water: look.band.kind === "lava" ? tone(mix(look.band.fill, look.band.glint, 0.3), 1.2) : tone(mix(look.band.fill, night ? 0x7fc0d8 : 0xffffff, night ? 0.36 : 0.2), night ? 1.3 : 0.84, night ? 0.75 : 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
     high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
     sky: night ? (golden ? [0.5, 0.5, 0.8] : [0.6, 0.57, 0.86]) : [1.02, 1.0, 0.96],
@@ -901,17 +901,17 @@ export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 2
   s.put(sx * (inner + 1.9), SIDE_ROWS[1] + 1.7, 1.2, () => cartAt(s, 0, 0));
   s.put(sx * (inner + 3.2), SIDE_ROWS[2] + 1.5, 1.2, () => cartAt(s, 0, 0));
   s.put(sx * (inner + (s.r.golden ? -0.2 : 2.9)), SIDE_ROWS[1] + 3.1, 1.2, () => folkAt(s, 0, 0));
-  if (s.r.golden) canal(s, sx, inner, outer);
+  if (s.r.golden) canal(s, sx, inner, outer, look.band.kind !== "lava");
   else if (s.r.night) runs(s, sx, inner);
   return s;
 }
 
-/** The river goes on through the town between two quays, lamps in the water, a boat home for the night. */
-function canal(s: Street, sx: number, inner: number, outer: number): void {
+/** The river goes on through the town between two quays: lamps in the water, a boat home for the night (none on molten copper). */
+function canal(s: Street, sx: number, inner: number, outer: number, boat: boolean): void {
   for (let x = KERB_X; x < outer; x += 2.7) s.flat(sx * (x + 1.35), -0.045, CANAL, 2.7, CANAL * 2, "water", s.r.water);
   const mid = (sx * (KERB_X + outer)) / 2;
   for (const z of [CANAL + 0.24, -CANAL]) s.slab(mid, -0.05, z, outer - KERB_X, 0.18, 0.28, s.r.trim, "wall2", false);
-  s.put(sx * (inner + 2.1), 0.45, 1.3, () => {
+  if (boat) s.put(sx * (inner + 2.1), 0.45, 1.3, () => {
     s.face(0, -0.1, 0, 1.7, 0.85, "boat", 0xffffff, false, 0.3);
     s.card(0.62, 0.66, 0.05, 0.3, 0.4, "lantern", s.r.glows[0], 2.0, true, 0.3);
     s.light("lamp", 0.62, 0.66, 0.05, s.r.glows[0], 0.3, 1.3);
