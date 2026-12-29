@@ -32,6 +32,14 @@ describe("the moods a spell leaves", () => {
     }
   });
 
+  it("its last frame is rest itself, whenever it comes: no troop is missing for a frame when a mood is over", () => {
+    for (const k of KINDS) for (const t of [MOOD_TIME[k] + 0.001, 60, Infinity]) {
+      if (k === "keen") continue;
+      expect(moodPose(k, t, false, true, newMoodPose()), `${k} ${t}`).toEqual(newMoodPose());
+    }
+    for (const v of Object.values(moodPose("keen", Infinity, false, true, newMoodPose()))) if (typeof v === "number") expect(Number.isFinite(v)).toBe(true);
+  });
+
   it("never carries a body off its spot, nor squashes it out of shape", () => {
     const p = newMoodPose();
     for (const k of KINDS) for (const held of [false, true]) for (let t = 0; t < 3; t += DT) {

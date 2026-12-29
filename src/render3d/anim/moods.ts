@@ -85,6 +85,7 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       return out;
     }
     case "jolt": {
+      if (!held && t >= end) return out;
       const k = held ? 1 : 1 - smooth(t / 0.12);
       // Let go, the head bobs back down past its rest and up again.
       const spring = held || !move ? 0 : Math.sin(TAU * 2.4 * t) * Math.exp(-7 * t);
