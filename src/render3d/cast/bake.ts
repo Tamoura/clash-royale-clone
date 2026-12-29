@@ -30,6 +30,7 @@ import {
   rimGlsl,
   toonRampGlsl,
 } from "../look/material";
+import { FACE_CODE, FACE_VERTEX, faceParts, onFace } from "./smile";
 import { installMetal, isMetal, metalShaders } from "../look/metal";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
@@ -313,6 +314,8 @@ interface Part {
   head: boolean;
   /** Our own primitives of steel or brass: they shine whole (a palette part asks each of its swatches). */
   metal?: boolean;
+  /** The happy mouth (smile.ts): laid on the front of the finished head, no ink, folded away until it smiles. */
+  smile?: boolean;
 }
 
 const baked = new Map<string, Baked>();
@@ -409,6 +412,10 @@ export function bakeVariant(key: string, v: Variant): Baked {
     });
   }
 
+  for (const f of faceParts(v)) {
+    parts.push({ geo: f.geo, matrix: null, bone: HEAD_BONE, remap: null, tile: -2, team: FACE_CODE, color: new THREE.Color(f.color), twoSided: false, flat: true, head: true, smile: true });
+  }
+
   // The head grows about the neck: the head bone's rest position in skin space.
   PIVOT.setFromMatrixPosition(M.copy(src.inverses[HEAD_BONE]).invert());
   const hairBack = v.hairBack;
@@ -492,6 +499,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
         // Taller below the neck; the head (and everything above the neck) rides up rigidly.
         V3.y = V3.y <= PIVOT.y ? V3.y * v.stretch : V3.y + PIVOT.y * (v.stretch - 1);
       }
+      if (p.smile) onFace(V3, position, skinIndex, index, HEAD_BONE);
       position.set([V3.x, V3.y, V3.z], o * 3);
       normal.set([N3.x, N3.y, N3.z], o * 3);
       top = Math.max(top, V3.y);
@@ -528,7 +536,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
       index.push(a, b, c);
       // A cape is one sheet: its back face is drawn too (the shell rules out a double-sided material).
       if (p.twoSided) index.push(a, c, b);
-      else hull.push(a + verts, c + verts, b + verts);
+      else if (!p.smile) hull.push(a + verts, c + verts, b + verts);
     }
     at += pos.count;
   }
@@ -623,15 +631,17 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   const team = TEAM_UNIFORMS[side];
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
+  const face = (mat.userData.face = { value: 0 }); // greet.ts sets it: 0 its own face, 1 the happy one
   mat.onBeforeCompile = (sh) => {
     installMetal(sh);
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
     sh.uniforms.uTeamDark = team.dark;
     sh.uniforms.uRim = RIM_UNIFORM;
+    sh.uniforms.uFace = face;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTeam = teamCode;")
+      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;\nuniform float uFace;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvTeam = teamCode;\n${FACE_VERTEX}`)
       // The shell rides the bones too: skin its normal before pushing it out.
       .replace(
         "vec3 nView = normalize(normalMatrix * outlineNormal);",
@@ -689,7 +699,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see);
   };
-  const key = see ? "cast-v5-see" : "cast-v5";
+  const key = see ? "cast-v6-see" : "cast-v6";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }

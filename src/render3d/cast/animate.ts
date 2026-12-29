@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { QUALITY_LEVELS, currentQuality } from "../quality";
 import type { KitUnit } from "./unit";
 import { castRoster } from "./loader";
+import { copyPose, dropAct, layBones, type ActPose } from "./greet";
 
 /** Characters lean this far toward the camera (render-only, pivot at the feet). */
 export const LEAN_DEG = 14;
@@ -81,6 +82,8 @@ export interface KitPose {
   hit?: boolean;
   /** Fully charged (the Prince): the weapon is couched at its strike pose. */
   charging?: boolean;
+  /** The small act it is in (greet.ts): a hello, a glance back, a happy hop. */
+  act?: ActPose;
 }
 
 // ---------------------------------------------------------------- swarms
@@ -135,15 +138,17 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   if (s.hit) u.hitT = HIT_REACT_TIME;
   if (s.frozen) return; // frozen or stunned: the whole body holds its pose
   u.clock += dt;
-  if (u.mount) castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+  if (u.mount) {
+    castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+    if (s.act?.toss) u.mount.bones[1].rotation.x -= s.act.toss;
+  }
+  dropAct(u);
 
   const leader = swarmLeader(u);
   if (leader) {
     // A swarm member wears its leader's pose (23 bone rotations), not its own mixer.
-    for (let i = 0; i < u.bones.length; i++) {
-      u.bones[i].quaternion.copy(leader.bones[i].quaternion);
-      u.bones[i].position.copy(leader.bones[i].position);
-    }
+    copyPose(u, leader);
+    layBones(u, s.act);
     return;
   }
 
@@ -185,12 +190,15 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   }
   attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);
+  layBones(u, s.act);
 }
 
 /** Start a unit's Death_A (its swarm forgets it; it poses itself from now on). */
 export function startKitDeath(u: KitUnit): void {
   if (u.dying) return;
   u.dying = true;
+  dropAct(u);
+  layBones(u, undefined);
   leaveSwarm(u);
   const death = u.actions.death;
   if (!death) return;

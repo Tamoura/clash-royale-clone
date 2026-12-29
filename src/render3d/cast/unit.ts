@@ -53,6 +53,8 @@ export interface KitUnit {
   /** Seconds accumulated since the mixer last stepped. */
   acc: number;
   dying: boolean;
+  /** What a small act laid over the clips' pose (greet.ts): on this frame, and the bones as the clips had them. */
+  over?: { on: boolean; was: Float32Array };
 }
 
 /**

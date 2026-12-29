@@ -130,25 +130,28 @@ export interface FaceState {
   anger: number;
   /** Knocked out: pupils gone, X-eyes shown. */
   ko: boolean;
+  /** Glad (0..1): the eyes and the mouth open wide, the brows fly up. */
+  joy?: number;
 }
 
 /** Pose the face parts absolutely (no drift across frames). */
 export function poseFace(face: FaceRig, st: FaceState): void {
-  const open = st.ko ? 1 : st.blink ? BLINK_SCALE : 1 - 0.55 * st.squint;
+  const joy = st.ko ? 0 : (st.joy ?? 0);
+  const open = st.ko ? 1 : st.blink && !joy ? BLINK_SCALE : (1 - 0.55 * st.squint) * (1 + 0.25 * joy);
   for (const e of face.eyes) e.scale.y = open;
   for (const r of face.rims) r.scale.y = st.ko ? 1 : Math.max(0.18, open);
   for (const p of face.pupils) {
     p.visible = !st.ko;
     p.scale.y = open;
   }
-  const knit = Math.max(st.anger, st.squint * 0.6);
+  const knit = Math.max(st.anger, st.squint * 0.6) - 0.8 * joy;
   for (const b of face.brows) {
     b.mesh.rotation.z = b.rotZ - b.side * 0.4 * knit;
-    b.mesh.position.y = b.y - 0.02 * knit;
+    b.mesh.position.y = b.y - 0.02 * knit + 0.03 * joy;
   }
   for (const m of face.mouths) {
-    m.mesh.scale.x = m.sx * (1 + 0.45 * st.anger);
-    m.mesh.scale.y = m.sy * (1 + 1.8 * st.anger);
+    m.mesh.scale.x = m.sx * (1 + 0.45 * st.anger + 0.7 * joy);
+    m.mesh.scale.y = m.sy * (1 + 1.8 * st.anger + 1.6 * joy);
   }
   if (st.ko && !face.xEyes) face.xEyes = buildXEyes(face);
   if (face.xEyes) for (const x of face.xEyes) x.visible = st.ko;

@@ -73,6 +73,8 @@ import { SHADOW_SLOPE } from "../sky";
 import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
 import { currentQuality, outlinesEnabled } from "../../quality";
+import { layAct } from "../../cast/greet";
+import { liven, livenOnEvent, type Lively } from "./hello";
 
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
@@ -130,6 +132,8 @@ export interface TroopAnim {
   popFrom: { x: number; z: number } | null;
   /** Walk-cycle half-steps taken (a heavy stomper thuds on each new one). */
   steps: number;
+  /** Its hello, its glances back and its joys (hello.ts), from its first frame on. */
+  live?: Lively;
 }
 
 /** A troop that drops in from the sky (not risers or the slam entrance). */
@@ -836,6 +840,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
   }
 
+  // Your own troops show their faces: a hello, a glance back, a happy hop (hello.ts).
+  const act = anim ? liven(b, view, e, dt, alpha, lost > 0.5, drawn) : null;
   if (view.rig && anim) {
     const rig = view.rig;
     const target = targetOf(b, e);
@@ -880,6 +886,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
           squint: anim.squintT / SQUINT_TIME,
           anger: anim.pose.windup,
           ko: false,
+          joy: act?.face ?? 0,
         });
       }
       // Dazed: the head lolls in a slow circle (frozen heads don't).
@@ -894,7 +901,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     // Layer the entrance, the strike's lunge and the hit's reel on top of the pose.
     strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.6 * sa.move, STRIKE);
     drawSwing(b, view, e, anim, target, inRange && !stunned, alpha, rig.hover ?? 0);
-    layBody(rig.group, view.root.rotation.y, anim, dsx, dsy, dropY);
+    layBody(rig.group, view.root.rotation.y + (act?.yaw ?? 0), anim, dsx, dsy, dropY);
 
     // Flyer blob shadow tracks the bob; walkers kick up dust.
     if (view.blobShadow && rig.hover) {
@@ -941,6 +948,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
         speed: e.speed * pace,
         hit: lost > 0.5,
         charging,
+        act: act ?? undefined,
       },
       dt,
     );
@@ -952,7 +960,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       kit.group.position.set(0, 0, 0);
       kit.group.rotation.set(0, 0, 0);
       kit.group.scale.setScalar(kit.scale);
-      layBody(kit.group, view.root.rotation.y, anim, dsx, dsy, dropY);
+      layBody(kit.group, view.root.rotation.y + (act?.yaw ?? 0), anim, dsx, dsy, dropY);
     }
     // Dazed (stunned, not frozen): a slow wobble while the pose holds.
     if (stunned && !frozen) kit.group.rotation.z += Math.sin(sa.clock * Math.PI * 3) * 0.08;
@@ -977,7 +985,10 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
   }
   // Render-only lean toward the camera (the body only: disc, shadow and bar stay flat).
-  if (view.lean) leanQuaternion(VIEW_DIR.x, VIEW_DIR.z, view.root.rotation.y, view.lean.quaternion);
+  if (view.lean) {
+    leanQuaternion(VIEW_DIR.x, VIEW_DIR.z, view.root.rotation.y, view.lean.quaternion);
+    if (act) layAct(view.lean, view.rig?.hover ?? 0, act);
+  }
   if (view.isTroop) sunBlob(view);
 }
 
@@ -1168,6 +1179,7 @@ function setRecoil(e: Entity, fromX: number, fromY: number, at: number): void {
 export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
   if (!b.syncState) return;
   const now = b.syncState.time;
+  livenOnEvent(b, ev, (b.fx as { now?: number }).now ?? now, (e) => VIEW_OF.get(e)?.anim?.live);
   if (ev.type === "death" && ev.cardId === "stone-golem") {
     const s = sceneAnim(b);
     s.golemFalls = s.golemFalls.filter((f) => now - f.at <= POP_WINDOW);
