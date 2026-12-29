@@ -136,6 +136,7 @@ const RIVER_FRAG = /* glsl */ `
         vec4 m = wetAt(p + vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * 0.3, 0.8);
         col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
       }
+      if (uWet.y > 0.0) col += wetGlow(p + (n2 - 0.5) * vec2(0.5, 0.2)) * 0.9;
       float streak = smoothstep(0.7, 0.8, gNoise(vec2(p.x * 0.5 - t * 0.5, p.y * 8.0)));
       col = mix(col, uGlint, streak * 0.22 * (1.0 - shallow));
       vec2 gp = vec2(p.x * 2.2 - t * 0.5, p.y * 5.0);
@@ -195,6 +196,7 @@ const RIVER_FRAG = /* glsl */ `
         vec4 m = wetAt(p, 0.5);
         col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
       }
+      if (uWet.y > 0.0) col += wetGlow(p) * 0.8;
       float lane = abs(fract(p.y * 1.5) - 0.5);
       float pulse = fract(p.x * 0.08 - t * 0.25 + floor(p.y * 1.5) * 0.37);
       float line = 1.0 - smoothstep(0.0, 0.035, abs(lane - 0.45));

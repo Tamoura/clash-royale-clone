@@ -155,8 +155,9 @@ describe("drawing it", () => {
         passes.push({ target, scene: s, layers: c.layers.mask });
       },
     };
+    sun.shadow.map = {} as THREE.WebGLRenderTarget; // the battle's first frame drew it
     const b = {
-      scene, arenaGroup, renderer, quality: { level: QUALITY_LEVELS[level] }, shadowRenders: 1, dayPhase: 0, still: false, showcase: false,
+      scene, arenaGroup, renderer, sun, quality: { level: QUALITY_LEVELS[level] }, dayPhase: 0, still: false, showcase: false,
       dying: [], rubble: [], projViews: new Map(), syncState: { entities: [] },
     } as unknown as Battle3D;
     buildMirror(b, [{ x: 0, y: 1, z: -16, color: 0xffcc88 }]);
@@ -181,6 +182,16 @@ describe("drawing it", () => {
     expect(s.frame()).toBe(1);
     disposeMirror(s.b);
     expect(MIRROR_UNIFORMS.uWet.value.toArray()).toEqual([0, 0, 0, 0]);
+  });
+
+  it("waits for the sun's shadow map: a new arena or a new map size has none for a frame", () => {
+    const s = stage(0);
+    const map = s.sun.shadow.map;
+    s.sun.shadow.map = null;
+    for (let i = 0; i < 3; i++) expect(s.frame()).toBe(0);
+    s.sun.shadow.map = map;
+    expect(s.frame()).toBe(4);
+    disposeMirror(s.b);
   });
 
   it("one level down the troops are drawn every other frame; below that no scene is drawn at all", () => {

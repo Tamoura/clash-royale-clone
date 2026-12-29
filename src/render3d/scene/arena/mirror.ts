@@ -210,8 +210,8 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
       // Drawn light on the water: the rim of its far side, and a few long glints.
       float up = texture2D(tPuddle, (q + vec2(0.0, 0.5 * uTurn)) / WET_SIZE + 0.5).r - d;
       wet += (uWetHigh + 0.16 + glow) * smoothstep(0.03, 0.0, abs(d - 0.53)) * smoothstep(0.0, 0.2, up) * calm;
-      float glint = smoothstep(0.76, 0.8, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 5.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
-      wet += (uWetHigh * 0.8 + 0.12) * glint * calm;
+      float glint = smoothstep(0.74, 0.82, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 8.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
+      wet += (uWetHigh * 0.6 + 0.1) * glint * calm;
     }
     outgoingLight = min(wet, vec3(0.88));
   }
@@ -630,9 +630,9 @@ class Mirror {
     this.stir = Math.max(0, this.stir - dt);
     this.wait -= dt;
     const fresh = this.day < 0 || turn !== this.turn;
-    // The first frame has no shadows yet: the next one draws the mirror.
-    const ready = b.shadowRenders > 0 || !b.renderer.shadowMap.enabled;
-    const still = ready && (fresh || Math.abs(b.dayPhase - this.day) > 0.04 || (this.stir > 0 && this.wait <= 0));
+    // No shadow map yet (the first frame, a new arena, a new map size): this frame draws one, the next the mirror.
+    if (b.renderer.shadowMap.enabled && !b.sun?.shadow.map) return;
+    const still = fresh || Math.abs(b.dayPhase - this.day) > 0.04 || (this.stir > 0 && this.wait <= 0);
     const every = this.mode === "full" ? 1 : 2;
     const live = this.live !== null && !b.showcase && this.frame % every === 0;
     u.uWet.value.z = this.live && !b.showcase ? 1 : 0;

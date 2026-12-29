@@ -71,7 +71,7 @@ export function puddleAt(look: ArenaLook, x: number, z: number): number {
  * sag] over the whole width, a bulb every GARLAND_STEP; none over the lanes,
  * where the fight is. GARLAND: each bulb's image on the floor [x, z].
  */
-const ROWS = [[-14.6, 0.8], [-9.4, 1.5], [-5.9, 0.9], [-3.6, 0.8], [2.6, 0.8], [5, 0.9], [7.6, 1.5], [13.4, 0.8]] as const;
+const ROWS = [[-14.6, 0.8], [-9.4, 1.5], [-5.9, 0.9], [-3.6, 0.8], [-0.5, 0.4], [2.6, 0.8], [5, 0.9], [7.6, 1.5], [13.4, 0.8]] as const;
 const GARLAND_STEP = 1.45;
 export const GARLAND: ReadonlyArray<readonly [number, number]> = ROWS.flatMap(([z, sag], r) =>
   Array.from({ length: 13 }, (_, i) => (i - 6) * GARLAND_STEP + (r % 2) * 0.5)
