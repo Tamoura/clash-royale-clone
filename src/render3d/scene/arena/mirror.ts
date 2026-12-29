@@ -154,16 +154,16 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
     const vec3 W = vec3(0.3, 0.59, 0.11);
     vec2 q = vGround;
     float t = uWet.w;
-    // How far this spot stands out of its paving (joints under 0, lit lips over it), and its stone's own tilt.
-    float rel = 0.0;
+    // How far this spot stands out of its paving (joints under 0, lit lips over it), and its stone's own tilt; bare ground has neither.
+    float rel = 0.0, h1 = 0.5, h2 = 0.5;
     #ifdef USE_MAP
       float mean = dot(textureLod(map, vMapUv, 4.5).rgb, W);
       rel = clamp(dot(diffuseColor.rgb, W) / max(mean, 0.01) - 1.0, -1.0, 1.0);
+      float row = floor((q.y + ${(ARENA_HEIGHT / 2).toFixed(1)}) / ${sh.toFixed(2)});
+      vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
+      h1 = gHash(id + 3.0);
+      h2 = gHash(id + 71.0);
     #endif
-    float row = floor((q.y + ${(ARENA_HEIGHT / 2).toFixed(1)}) / ${sh.toFixed(2)});
-    vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
-    float h1 = gHash(id + 3.0);
-    float h2 = gHash(id + 71.0);
     float n1 = gNoise(q * 2.3);
     float n2 = gNoise(q * 7.0 + 5.0);
     // Water stands in the joints first and leaves the high stones dry.
