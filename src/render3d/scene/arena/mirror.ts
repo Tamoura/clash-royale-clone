@@ -75,16 +75,38 @@ export interface MirrorLight {
 /** Whether the look's river shows reflections (molten glass does not). */
 const wetBand = (look: ArenaLook): boolean => look.band.kind !== "lava";
 
-/** Texels of puddle map to a tile: the shore is a smooth line between them. */
+/**
+ * The puddle map: red how deep the water lies, green a noise that tiles (the
+ * floor's shader reads it at two sizes; working it out there cost every pixel
+ * of the court eight hashes). PUDDLE_PX texels to a tile: the shore is a smooth
+ * line between them. NOISE_CELLS over the map: 2.3 to a tile.
+ */
 const PUDDLE_PX = 8;
+const NOISE_CELLS = [60, 88] as const;
 function puddleTexture(look: ArenaLook): THREE.DataTexture {
   const w = MIRROR_W * PUDDLE_PX;
   const h = MIRROR_H * PUDDLE_PX;
-  const data = new Uint8Array(w * h);
+  const data = new Uint8Array(w * h * 2);
+  const [nx, ny] = NOISE_CELLS;
+  const dot = Float32Array.from({ length: nx * ny }, (_, i) => Math.abs(Math.sin(i * 127.1 + 3) * 43758.5) % 1);
+  const ease = (f: number): number => f * f * (3 - 2 * f);
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) data[y * w + x] = puddleAt(look, (x + 0.5) / PUDDLE_PX - MIRROR_W / 2, (y + 0.5) / PUDDLE_PX - MIRROR_H / 2) * 255;
+    const v = ((y + 0.5) / h) * ny;
+    const j = Math.floor(v) * nx;
+    const j1 = ((Math.floor(v) + 1) % ny) * nx;
+    const fv = ease(v % 1);
+    for (let x = 0; x < w; x++) {
+      const u = ((x + 0.5) / w) * nx;
+      const i = Math.floor(u);
+      const i1 = (i + 1) % nx;
+      const fu = ease(u % 1);
+      const o = (y * w + x) * 2;
+      data[o] = puddleAt(look, (x + 0.5) / PUDDLE_PX - MIRROR_W / 2, (y + 0.5) / PUDDLE_PX - MIRROR_H / 2) * 255;
+      data[o + 1] = ((dot[j + i] * (1 - fu) + dot[j + i1] * fu) * (1 - fv) + (dot[j1 + i] * (1 - fu) + dot[j1 + i1] * fu) * fv) * 255;
+    }
   }
-  const t = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  const t = new THREE.DataTexture(data, w, h, THREE.RGFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -136,6 +158,7 @@ export const MIRROR_GLSL = /* glsl */ `
     vec2 e = smoothstep(0.5, 0.46, abs(uv - 0.5));
     return a * e.x * e.y;
   }
+  float wetNoise(vec2 p) { return texture2D(tPuddle, p / WET_SIZE + 0.5).g; }
   // The lamps' streaks at p; where a whole street of windows adds up they level off and keep their colours.
   vec3 wetGlow(vec2 p) {
     vec3 g = texture2D(tGlow, wetUv(p)).rgb;
@@ -167,10 +190,11 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
     vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
     float h1 = gHash(id + 3.0);
     float h2 = gHash(id + 71.0);
-    float n1 = gNoise(q * 2.3);
-    float n2 = gNoise(q * 7.0 + 5.0);
+    vec2 spot = texture2D(tPuddle, q / WET_SIZE + 0.5).rg;
+    float pool = spot.r;
+    float n1 = spot.g;
+    float n2 = wetNoise(q * 3.04 + 2.2);
     // Water stands in the joints first and leaves the high stones dry.
-    float pool = texture2D(tPuddle, q / WET_SIZE + 0.5).r;
     float d = pool + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.06 - rel * 0.2;
     float lane = laneAt(q);
     // The thin film between the puddles: deeper colour, and every stone catches the lights its own way.
@@ -186,6 +210,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
       vec2 rip = vec2(sin(q.y * 2.3 + n1 * 5.0 + t * 0.6), cos(q.x * 1.9 + n1 * 6.0 - t * 0.5)) * 0.04;
       float crest = 0.0;
       for (int i = 0; i < ${RINGS}; i++) {
+        if (uRing[i].w <= 0.0) continue;
         vec2 v = q - uRing[i].xy;
         float r = length(v);
         float w = (r - uRing[i].z * 0.75) * 9.0;
@@ -196,8 +221,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
       float pud = smoothstep(0.475, 0.525, d);
       float deep = smoothstep(0.5, 0.75, d);
       // Flat and dark, so it reads as glass and not as a stone: the evening sky, a slow cloud in it.
-      vec2 c = (q + rip * 1.5) * vec2(0.34, 0.8) + vec2(t * 0.04, 3.0);
-      float cloud = smoothstep(0.4, 0.8, gNoise(c) * 0.75 + n1 * 0.25);
+      float cloud = smoothstep(0.4, 0.8, wetNoise((q + rip * 1.5) * vec2(0.15, 0.35) + vec2(t * 0.017, 1.3)) * 0.75 + n1 * 0.25);
       vec3 mir = mix(uWetLow, uWetHigh, cloud * 0.6 + 0.4 * (0.5 - q.y * uTurn / 32.0));
       mir += wetGlow(q + rip) * 0.9;
       if (uWet.x > 0.0) {
@@ -212,7 +236,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
       // Drawn light on the water: the rim of its far side, and a few long glints.
       float up = texture2D(tPuddle, (q + vec2(0.0, 0.5 * uTurn)) / WET_SIZE + 0.5).r - d;
       wet += (uWetHigh + 0.16 + glow) * smoothstep(0.03, 0.0, abs(d - 0.53)) * smoothstep(0.0, 0.2, up) * calm;
-      float glint = smoothstep(0.77, 0.85, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 8.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
+      float glint = smoothstep(0.77, 0.85, wetNoise(vec2(q.x * 0.39 + t * 0.026, q.y * 3.7) + rip * 1.74)) * smoothstep(0.56, 0.7, d);
       wet += (uWetHigh * 0.6 + 0.1) * glint * calm;
     }
     outgoingLight = min(wet, vec3(0.88));
