@@ -187,9 +187,6 @@ const dome = (r: number, w = 10, h = 5): THREE.BufferGeometry =>
   new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, Math.PI / 2);
 const rock = (r: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(r, 0);
 const gem = (r: number): THREE.BufferGeometry => new THREE.OctahedronGeometry(r, 0);
-/** An upright half-disc (an arch head) facing ±z. */
-const archHead = (r: number, depth: number, seg = 8): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, depth, seg, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);
 /** A half-ring arch in the x-y plane, feet on y = 0. */
 const arc = (r: number, tube: number, radial = 3, tubular = 8): THREE.BufferGeometry =>
   new THREE.TorusGeometry(r, tube, radial, tubular, Math.PI);
@@ -796,68 +793,7 @@ function forge(k: Kit): void {
   }
 }
 
-/**
- * The Golden Age palace gate (the BackdropKind keeps its old id "minaret"):
- * an arcade wall with a lantern in every arch, a great gate under a gold
- * horseshoe, two domes either side of it and two wind towers.
- */
-function minaret(k: Kit): void {
-  const L = k.look;
-  const plaster = 0xe8dcc0;
-  const sand = L.tower.plinth;
-  const domeC = L.islamic?.domeKing ?? 0x1aa3a0;
-  const lantern = L.lanterns?.[0] ?? 0xffc46b;
-  const Z = KIT_BACK_Z - 0.5;
-  k.part("arcade wall", box(26, 2.3, 1), plaster, { y: 1.09, z: Z });
-  for (let i = -5; i <= 5; i++) {
-    if (i === 0) continue;
-    k.part("merlon", box(0.55, 0.45, 1), sand, { x: i * 2.2, y: 2.46, z: Z });
-  }
-  // Horseshoe arcade with a lantern in every arch.
-  for (const x of [-9, -6, -3, 3, 6, 9]) {
-    k.part("arch recess", box(1.4, 1.4, 0.06), shade(sand, 0.45), { x, y: 0.66, z: Z + 0.52 });
-    k.part("arch head", archHead(0.7, 0.06), shade(sand, 0.45), { x, y: 1.36, z: Z + 0.52 });
-    k.part("keystone", box(0.22, 0.22, 0.08), GOLD, { x, y: 2.1, z: Z + 0.54 });
-    k.part("lantern", gem(0.17), lantern, { x, y: 1.2, z: Z + 0.62, sy: 1.3 }, { glow: true });
-    k.light(x, 1.2, Z + 0.8, lantern, 1.9);
-  }
-  // The great gate under a gold horseshoe.
-  k.part("gate recess", box(2.6, 2.0, 0.08), shade(sand, 0.4), { y: 0.96, z: Z + 0.53 });
-  k.part("gate head", archHead(1.3, 0.08, 10), shade(sand, 0.4), { y: 1.96, z: Z + 0.53 });
-  k.part("gate rim", arc(1.42, 0.1, 3, 10), GOLD, { y: 1.96, z: Z + 0.6 });
-  // Two domes either side of the gate (the one great dome sat centred,
-  // straight behind the phone HUD's clock chip, and was cut by it).
-  for (const sx of [-1, 1]) {
-    k.part("drum", cyl(1.0, 1.0, 0.5, 10), plaster, { x: sx * 3.2, y: 2.45, z: Z - 0.6 });
-    k.part("great dome", dome(1.05), domeC, { x: sx * 3.2, y: 2.7, z: Z - 0.6, sy: 1.15 });
-    k.part("dome finial", cone(0.08, 0.36, 6), GOLD, { x: sx * 3.2, y: 4.05, z: Z - 0.6 });
-  }
-  // Two wind towers (the Gulf's barjeel, which catch the breeze for the
-  // rooms below): a square shaft, a head with tall dark vents on every
-  // face, crossed timber poles and corner posts. They stand where two
-  // minarets stood; the owner's rule is no tower of worship anywhere (S06).
-  for (const sx of [-1, 1]) {
-    const x = sx * 5.6;
-    const z = Z - 0.4;
-    k.part("wind tower base", box(1.4, 1.0, 1.4), sand, { x, y: 0.44, z });
-    k.part("wind tower", box(1.05, 4.2, 1.05), plaster, { x, y: 3.0, z });
-    k.part("wind tower head", box(1.3, 1.4, 1.3), shade(plaster, 1.04), { x, y: 5.75, z });
-    // Four vents on the face the camera sees, two on each side (the back is never seen).
-    for (const [dx, dz, ry, vents] of [[0, 0.66, 0, [-0.38, -0.13, 0.13, 0.38]], [0.66, 0, Math.PI / 2, [-0.25, 0.25]], [-0.66, 0, Math.PI / 2, [-0.25, 0.25]]] as const) {
-      for (const o of vents) {
-        const ox = ry ? 0 : o;
-        const oz = ry ? o : 0;
-        k.part("wind tower vent", box(0.14, 1.05, 0.05), shade(sand, 0.4), { x: x + dx + ox, y: 5.7, z: z + dz + oz, ry });
-      }
-    }
-    k.part("wind tower cap", box(1.42, 0.12, 1.42), sand, { x, y: 6.5, z });
-    for (const cx of [-0.62, 0.62]) for (const cz of [-0.62, 0.62]) k.part("wind tower post", box(0.16, 0.32, 0.16), plaster, { x: x + cx, y: 6.7, z: z + cz });
-    for (const ry of [0, Math.PI / 2]) k.part("wind tower pole", box(1.7, 0.07, 0.07), 0x6e4a28, { x, y: 4.95, z, ry });
-    k.part("wind tower band", box(1.08, 0.12, 1.08), domeC, { x, y: 4.9, z });
-  }
-}
-
-/** The forecourt behind the far king in the Golden Age: laid slabs from the gate to the court, a clipped tree in a pot at each side. */
+/** The forecourt behind the far king at the palace: laid slabs from the gate to the court, a clipped tree in a pot at each side. */
 function forecourt(k: Kit): void {
   const L = k.look;
   const slab = new THREE.Color(L.islamic?.town.plaster ?? "#b7a17c").getHex();
@@ -978,7 +914,9 @@ function alhambra(k: Kit): void {
 
 const KITS: Record<BackdropKind, (k: Kit) => void> = {
   kiteworks, lighthouse, windmills, lavender, marsh, treehouses, kilns, penguins, marbles, sledging, festival,
-  ice, forge, minaret, oasis, dunes, alhambra,
+  ice, forge, oasis, dunes, alhambra,
+  // The Golden Age street behind the far King is a whole street of its own (street.ts).
+  minaret: () => undefined,
 };
 
 /**
@@ -1013,11 +951,8 @@ function farTerrace(k: Kit): void {
 export function buildKit(kind: BackdropKind, look: ArenaLook): Kit {
   const k = new Kit(look);
   k.zShift = KIT_SHIFT;
-  // Where a whole street stands behind the far King (street.ts), the palace gate makes way for it.
-  if (kind !== "minaret" || !look.street?.far) {
-    KITS[kind](k);
-    if (kind === "minaret" || kind === "alhambra") forecourt(k);
-  }
+  KITS[kind](k);
+  if (kind === "alhambra") forecourt(k);
   farTerrace(k);
   k.zShift = 0;
   return k;

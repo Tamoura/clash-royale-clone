@@ -83,16 +83,17 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
   const golden = !!look.islamic;
   const night = !!look.street?.night;
   const t = look.islamic?.town;
+  const snow = look.ambient === "snow";
   const base = golden
     ? {
-        walls: night ? [0xe0b98c, 0xd19a72, 0xe6cda4, 0xc48f86, 0xd8b0a4] : [mix(t!.plaster, 0xf6ead2, 0.62), mix(t!.plaster, 0xf6ead2, 0.4), mix(t!.plaster, 0xe8b890, 0.55), mix(t!.plaster, 0xf8f0e0, 0.8)],
-        trim: 0xe2c08a, wood: 0x7a4a2c, roofs: [0xc8a27c, 0xb8947c], domes: [0x1aa3a0, look.islamic!.dome, 0xd8b060],
-        ground: night ? 0x8e80a0 : mix(t!.plaster, look.apron, 0.6), glows: [0xffbc66, 0xffc878, 0xffb860, 0xffd898, 0xffbc66, 0x86e0cc],
+        walls: night ? [0xe6bc88, 0xd59a6a, 0xeed4a6, 0xc88e82, 0xdcb2a2].map((c) => mix(t!.plaster, c, 0.82)) : snow ? KASBAH : [0.04, 0.14, 0.24, 0.34].map((k) => mix(mix(t!.plaster, LIMEWASH, 0.72), paletteHex(t!.sand), k)),
+        trim: snow ? 0xf4f8fc : 0xe2c08a, wood: 0x7a4a2c, roofs: snow ? [0xf4f8fc, 0xe6eef6] : [0xc8a27c, 0xb8947c], domes: [0x1aa3a0, look.islamic!.dome, 0xd8b060],
+        ground: night ? mix(look.apron, 0xa098b8, 0.5) : mix(t!.plaster, look.apron, 0.6), glows: [0xffbc66, 0xffc878, 0xffb860, 0xffd898, 0xffbc66, 0x86e0cc],
       }
     : {
-        walls: night ? [0xc87860, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xc48c60, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
-        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x7a8a96, 0x9a7a5a], domes: [0x59c8a0],
-        ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
+        walls: night ? [0xb8785c, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xc48c60, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
+        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x8c9094, 0x9a7a5a], domes: [0x59c8a0],
+        ground: night ? 0x8c86a8 : mix(look.apron, 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
   const rig = rigAt(look, 0);
   return {
@@ -134,8 +135,12 @@ export function rigLight(rig: RigState, ny: number, nz: number): [number, number
   return out;
 }
 
-const hexOf = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
-const mix = (a: string, b: number, t: number): number => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+/** What the town's limewash lifts its plaster toward, and kasbah earth for the snowbound Atlas (whitewash would vanish into the snow). */
+const LIMEWASH = 0xf2e8d4;
+const KASBAH = [0xc98a5c, 0xb87a52, 0xd59c6e];
+/** "r,g,b" (the IslamicTiles format) as a hex number. */
+const paletteHex = (c: string): number => c.split(",").reduce((n, v) => (n << 8) | +v, 0);
+const mix = (a: string | number, b: number, t: number): number => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 
 // --- Two builders ---------------------------------------------------------------
 
@@ -296,6 +301,8 @@ export class Street {
   private readonly washes = new Cards(this.pencil);
   private readonly rollers: Roller[] = [];
   readonly lights: StreetLight[] = [];
+  /** Where each house stands: its middle and half its width and depth (never two on one spot). */
+  readonly plots: Array<{ x: number; z: number; hw: number; hd: number }> = [];
   /** The lamps that pool light on the ground (lightPools.ts). */
   readonly pools: LightSpot[] = [];
   readonly rand: () => number;
@@ -444,6 +451,14 @@ export class Street {
     mesh.add(cards);
     return mesh;
   }
+}
+
+/** Hang one side's town in the surround, and leave its lights where build.ts finds them (surround.userData.streets). */
+export function addTown(surround: THREE.Object3D, s: Street, name: string, glow: (color: number) => THREE.MeshBasicMaterial): void {
+  const m = s.build(name, glow);
+  m.userData.dressing = "forest"; // drawn on every graphics level, once the frame is wide enough to reach it
+  surround.add(m);
+  (surround.userData.streets ??= []).push({ lights: s.lights, pools: s.pools });
 }
 
 /** What the per-frame hook and the graphics ladder need from a street's lights. */
@@ -699,6 +714,8 @@ interface HouseOptions {
 
 /** One house, its front on z, `wide` round x, at `k` times the drawing's size. */
 export function house(s: Street, x: number, z: number, wide: number, o: HouseOptions, k = 1.2): void {
+  const hd = ((o.d ?? DEPTH) * k) / 2;
+  s.plots.push({ x, z: z - hd, hw: wide / 2, hd });
   s.put(x, z, k, () => drawHouse(s, 0, 0, wide / k, o));
 }
 

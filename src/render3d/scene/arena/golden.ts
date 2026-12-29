@@ -1,12 +1,10 @@
 /**
  * The Golden Age surround (art bible section 4): arcaded sandstone galleries
  * hold the crowd down both long sides (instead of bleachers), team-striped
- * souk awnings replace the pavilions, and behind them a town edge: flat-roof
- * houses in the look's own plaster (parapets, arched doors and windows, some
- * domes or upper storeys, never overlapping), street lanterns and palms.
- * Sculpted into vertex-coloured meshes (the galleries one draw; the town,
- * its lamps and the palms one each per side); the crowd seats are returned
- * for crowd.ts.
+ * souk awnings replace the pavilions, and behind them stands the town
+ * (street.ts) with palms or cypresses along its quays. The galleries are one
+ * sculpted draw; the town and its trees are drawn per side. The crowd seats
+ * are returned for crowd.ts.
  *
  * The camera looks from the south at ~49 degrees: the galleries' tops, their
  * south end faces (a horseshoe arcade) and the awnings carry the detail.
@@ -18,7 +16,7 @@ import { THEME } from "../../theme";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 import type { CrowdSeat } from "./crowd";
 import { bunting, contactShadow, setTeam } from "./scenery";
-import { sideStreet } from "./street";
+import { addTown, sideStreet } from "./street";
 
 const lit = (_x: number, _y: number, _z: number, ny: number): number => (ny > 0.7 ? 1.06 : ny < -0.4 ? 0.7 : 1);
 const ao = (_x: number, y: number, _z: number, ny: number): number => (0.72 + 0.28 * Math.min(1, Math.max(0, y / 1.4))) * (ny > 0.7 ? 1.05 : 1);
@@ -37,6 +35,8 @@ function mulberry(seed: number): () => number {
 const GAL_X = ARENA_WIDTH / 2 + 2.2;
 const GAL_DEPTH = 2.0;
 const GAL_H = 1.15;
+/** The first houses, past a lane along the galleries' backs. */
+const TOWN_X = GAL_X + GAL_DEPTH + 1.75;
 
 /** A horseshoe arch head (an upright disc cut low) facing +z, dark inside a light ring. */
 function horseshoe(s: Sculpt, x: number, y: number, z: number, r: number, ring: number, dark: number): void {
@@ -98,192 +98,6 @@ function gallery(s: Sculpt, sx: number, zc: number, len: number, side: "player" 
   bunting(s, sx * (GAL_X + 0.1), GAL_H + 0.95, zc - len / 2, sx * (GAL_X + 0.1), GAL_H + 0.95, zc + len / 2, team, gold, 0.22);
 }
 
-/** The town's tones for one look (see townPalette). */
-export interface TownPalette {
-  /** Wall plasters, picked per house. */
-  walls: number[];
-  /** Roof lips, door and window frames. */
-  trim: number;
-  /** The flat roof deck inside the parapet. */
-  roof: number;
-  /** Painted doors (souk blue, teal, green, oxblood, plain wood), picked per house. */
-  doors: number[];
-  /** Window glass: dark by day, lamp-lit on the night sets. */
-  glass: number;
-  /** Night-native set: windows glow and the walls sit back in the dark. */
-  night: boolean;
-}
-
-/** "#rrggbb" or "r,g,b" (the IslamicTiles formats) as a hex number. */
-function paletteHex(c: string): number {
-  if (c.startsWith("#")) return parseInt(c.slice(1), 16);
-  const [r, g, b] = c.split(",").map((v) => Math.round(+v) & 255);
-  return (r << 16) | (g << 8) | b;
-}
-
-const MIX_A = new THREE.Color();
-const MIX_B = new THREE.Color();
-const mixHex = (a: number, b: number, t: number): number => MIX_A.set(a).lerp(MIX_B.set(b), t).getHex();
-
-/** How far the town's limewash lifts its plaster toward cream. */
-const TOWN_LIFT = 0.72;
-/** Night sets: walls sit back in the dark (lamp-lit windows carry them). */
-const NIGHT_WALL = 0.56;
-
-/** Kasbah earth for the snowbound Atlas: whitewash would vanish into the snow. */
-const KASBAH = [0xc98a5c, 0xb87a52, 0xd59c6e];
-
-/**
- * The town's palette for `look`: walls from the look's town plaster warmed
- * toward its town sand (three tones), trim from its worn sand, and on the
- * night sets dimmed walls with lamp-lit windows, so no house reads as a
- * bright placeholder cube on a dark apron.
- */
-export function townPalette(look: ArenaLook): TownPalette {
-  const t = look.islamic;
-  // The town's own sandy plaster, not the court's: the court floor takes a
-  // hue per look (S02), the houses stay limewashed sandstone.
-  const plaster = t ? paletteHex(t.town.plaster) : 0xf0e6d0;
-  const lane = t ? paletteHex(t.town.sand) : 0xd6b25e;
-  const wear = t ? paletteHex(t.town.wear) : 0xa07c3a;
-  const snow = look.ambient === "snow";
-  const night = look.nightPools;
-  // The town's plaster is a mid value (as the court's was before S02); its
-  // limewash lifts it back toward cream, in four tints toward the
-  // town sand, so the houses stand off the apron and differ from each other.
-  const limewash = mixHex(plaster, 0xf2e8d4, TOWN_LIFT);
-  let walls = snow ? KASBAH : [0.04, 0.14, 0.24, 0.34].map((k) => mixHex(limewash, lane, k));
-  if (night) walls = walls.map((c) => tone(c, NIGHT_WALL, 0.8));
-  const trim = tone(mixHex(wear, plaster, snow ? 0.1 : 0.35), night ? 0.5 : 1);
-  return {
-    walls,
-    trim,
-    roof: snow ? 0xf4f8fc : tone(walls[1], 0.88),
-    doors: [0x1f6f9b, 0x1a8a84, 0x3f7a3a, 0x8a3428, 0x5a3a24].map((c) => (night ? tone(c, 0.55) : c)),
-    glass: night ? 0xffc46b : 0x2a3a5a,
-    night,
-  };
-}
-
-/** A house footprint in the town (centre and half extents, world units). */
-export interface TownLot {
-  x: number;
-  z: number;
-  hw: number;
-  hd: number;
-}
-
-/** Gap kept between neighbouring houses. */
-export const LOT_GAP = 0.3;
-
-/**
- * Lay out one side's town (sx = -1 left, 1 right): up to `count` house lots
- * between the lantern street outside the galleries and the far edge, none
- * overlapping another, none on the canal that runs through.
- */
-export function townLots(sx: number, rand: () => number, count = 15): TownLot[] {
-  const lots: TownLot[] = [];
-  for (let tries = 0; tries < 80 && lots.length < count; tries++) {
-    const k = 0.9 + rand() * 0.5;
-    const hw = (0.6 + rand() * 0.4) * k;
-    const hd = (0.55 + rand() * 0.3) * k;
-    const lot = { x: sx * (GAL_X + GAL_DEPTH + 1.9 + hw + rand() * 6.5), z: (rand() - 0.5) * 38, hw, hd };
-    if (Math.abs(lot.z) < 1.8 + hd) continue;
-    const clear = lots.every(
-      (o) => Math.abs(o.x - lot.x) >= o.hw + lot.hw + LOT_GAP || Math.abs(o.z - lot.z) >= o.hd + lot.hd + LOT_GAP,
-    );
-    if (clear) lots.push(lot);
-  }
-  return lots;
-}
-
-/** Door awnings: saffron, teal, green and plum stripes with cream (never a team colour off the court). */
-const AWNINGS = [0xd99a2b, 0x1a8a84, 0x3f7a3a, 0x7a4a7a];
-
-/** A small arched window on a south face, with a sill. */
-function archWindow(s: Sculpt, trim: Sculpt, x: number, y: number, z: number, w: number, h: number, glass: number, sill: number): void {
-  s.box(w, h, 0.02, glass, x, y, z, 0, () => 1);
-  s.add(new THREE.CircleGeometry(w / 2, 8, 0, Math.PI), glass, x, y + h / 2, z, 0, () => 1);
-  trim.box(w + 0.07, 0.035, 0.05, sill, x, y - h / 2 - 0.01, z + 0.01, 0, lit);
-}
-
-/**
- * A flat-roof house in the look's plaster: a roof lip and a low parapet round
- * the deck, sometimes a set-back upper storey or a dome, an arched door and a
- * pair of arched windows on its south face (lamp-lit on the night sets).
- */
-function house(s: Sculpt, glow: Sculpt, lot: TownLot, pal: TownPalette, look: ArenaLook, rand: () => number): void {
-  const { x, z } = lot;
-  const w = lot.hw * 2;
-  const d = lot.hd * 2;
-  const k = Math.min(w / 1.6, 1.4);
-  const h = (0.95 + rand() * 0.8) * k;
-  const wall = pal.walls[Math.floor(rand() * pal.walls.length)];
-  const wallLt = tone(wall, 1.05);
-  s.box(w, h, d, wall, x, h / 2 - 0.05, z, 0, ao);
-  // The roof: a projecting lip, then a low parapet round a sunken deck.
-  s.box(w + 0.12, 0.08, d + 0.12, pal.trim, x, h, z, 0, lit);
-  const ph = 0.15;
-  const pt = 0.09;
-  for (const sz of [-1, 1]) s.box(w + 0.04, ph, pt, wallLt, x, h + 0.04 + ph / 2, z + sz * (d / 2 - pt / 2 + 0.02), 0, lit);
-  for (const sxx of [-1, 1]) s.box(pt, ph, d - 0.14, wallLt, x + sxx * (w / 2 - pt / 2 + 0.02), h + 0.04 + ph / 2, z, 0, lit);
-  s.box(w - 0.14, 0.02, d - 0.14, pal.roof, x, h + 0.06, z, 0, lit);
-  const roll = rand();
-  if (w > 1.5 && roll < 0.35) {
-    // A set-back upper storey with its own lip.
-    const uw = w * 0.48;
-    const ud = d * 0.5;
-    const uh = h * 0.45;
-    const ux = x + (rand() < 0.5 ? -1 : 1) * (w - uw) * 0.3;
-    const uz = z - d * 0.2;
-    s.box(uw, uh, ud, wall, ux, h + uh / 2, uz, 0, lit);
-    s.box(uw + 0.1, 0.07, ud + 0.1, pal.trim, ux, h + uh, uz, 0, lit);
-    archWindow(pal.night ? glow : s, s, ux, h + uh * 0.5, uz + ud / 2 + 0.012, 0.14 * k, 0.16 * k, pal.glass, pal.trim);
-  } else if (roll < 0.75) {
-    const r = Math.min(w, d) * 0.3;
-    const dome = new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    s.add(dome, rand() < 0.5 ? THEME.turquoise : tone(look.islamic?.dome ?? THEME.teal, 1.05), x, h + 0.06, z, 0, lit);
-    s.add(new THREE.SphereGeometry(0.06 * k, 6, 4), THEME.gold, x, h + r + 0.08, z);
-  }
-  // An arched door, framed in trim, and a pair of arched windows beside it.
-  const south = z + d / 2;
-  const doorX = x + (rand() < 0.5 ? -1 : 1) * w * 0.18;
-  horseshoe(s, doorX, 0.4 * k, south, 0.19 * k, pal.trim, pal.doors[Math.floor(rand() * pal.doors.length)]);
-  if (rand() < 0.55) {
-    // A striped cloth awning over the door, on two thin rods.
-    const stripe = AWNINGS[Math.floor(rand() * AWNINGS.length)];
-    const aw = 0.62 * k;
-    const n = 4;
-    for (let i = 0; i < n; i++) {
-      const g = new THREE.BoxGeometry(aw / n, 0.03, 0.42 * k);
-      g.rotateX(0.42);
-      const c = i % 2 ? 0xf3ead6 : stripe;
-      s.add(g, pal.night ? tone(c, 0.6) : c, doorX - aw / 2 + (i + 0.5) * (aw / n), 0.78 * k, south + 0.18 * k, 0, lit);
-    }
-  } else if (roll >= 0.75 && w > 1.1) {
-    // Rooftop clutter on a plain flat roof: a stair hut and a water jar.
-    s.box(0.36 * k, 0.32 * k, 0.36 * k, wall, x - w * 0.22, h + 0.2 * k, z - d * 0.15, 0, lit);
-    s.cyl(0.09 * k, 0.12 * k, 0.24 * k, 0xa0603a, x + w * 0.25, h + 0.16 * k, z + d * 0.1, 8, lit);
-  }
-  const wx = x + (doorX < x ? 1 : -1) * w * 0.2;
-  const wy = Math.max(0.62 * k, h * 0.62);
-  for (const dx of [-0.16, 0.16]) {
-    archWindow(pal.night ? glow : s, s, wx + dx * k, wy, south + 0.012, 0.15 * k, 0.22 * k, pal.glass, pal.trim);
-  }
-}
-
-/** A street lantern: a bronze post with a bracket and a hanging lamp (its core in the glow mesh). */
-function streetLantern(s: Sculpt, glow: Sculpt, x: number, z: number, toward: number, color: number): void {
-  const bronze = 0x3a2a1c;
-  s.cyl(0.055, 0.08, 1.9, bronze, x, 0.9, z, 6);
-  s.box(0.11, 0.08, 0.11, THEME.gold, x, 1.86, z, 0, lit);
-  s.box(0.44, 0.045, 0.045, bronze, x + toward * 0.2, 1.8, z, 0, lit);
-  const lx = x + toward * 0.38;
-  s.add(new THREE.ConeGeometry(0.16, 0.17, 6), THEME.gold, lx, 1.68, z, 0, lit);
-  glow.add(new THREE.CylinderGeometry(0.12, 0.1, 0.28, 6), color, lx, 1.47, z);
-  s.add(new THREE.ConeGeometry(0.11, 0.11, 6).rotateX(Math.PI), THEME.gold, lx, 1.28, z, 0, lit);
-}
-
 /** A palm: a leaning ringed trunk and a crown of drooping fronds. */
 function palm(s: Sculpt, x: number, z: number, k: number, look: ArenaLook, rand: () => number): void {
   const lean = (rand() - 0.5) * 0.3;
@@ -330,23 +144,14 @@ function stall(s: Sculpt, x: number, z: number, side: "player" | "enemy", rand: 
 
 /**
  * Build the Golden Age surround into `parent`; returns the gallery crowd
- * seats. `glow` makes the dimmable glow material for the lantern cores and
- * the lamp-lit windows.
+ * seats. `glow` makes the dimmable glow material for the town's lights.
  */
 export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glow: (color: number) => THREE.MeshBasicMaterial): CrowdSeat[] {
   const s = new Sculpt(lit);
-  // Per side, so a portrait phone culls them whole: the houses and street
-  // lanterns are the outer ring (hidden below L2), the palms the fallback
-  // that always stays.
-  const town = { [-1]: new Sculpt(lit), [1]: new Sculpt(lit) } as Record<number, Sculpt>;
-  const lamps = { [-1]: new Sculpt(() => 1), [1]: new Sculpt(() => 1) } as Record<number, Sculpt>;
-  const palms = { [-1]: new Sculpt(lit), [1]: new Sculpt(lit) } as Record<number, Sculpt>;
   const rand = mulberry(31337);
   const seats: CrowdSeat[] = [];
   const hd = ARENA_HEIGHT / 2;
   const len = hd - 4.6;
-  const pal = townPalette(look);
-  const lampColors = look.lanterns ?? [0xffc46b];
   for (const sx of [-1, 1]) {
     gallery(s, sx, -hd / 2 - 1.1, len, "enemy", look, seats, rand);
     gallery(s, sx, hd / 2 + 1.1, len, "player", look, seats, rand);
@@ -354,62 +159,24 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
     for (const sz of [-1, 1]) contactShadow(s, sx * (GAL_X + 1), sz * 2.6, 0.9, 0.55, look.apron, 1.3);
     stall(s, sx * (GAL_X + 1), -2.6, "enemy", rand);
     stall(s, sx * (GAL_X + 1), 2.6, "player", rand);
-    if (look.street) {
-      // The town down this side: rows of houses, each with its own bit of street (street.ts).
-      const st = sideStreet(look, sx, GAL_X + GAL_DEPTH + 1.75);
-      const m = st.build("golden-town", glow);
-      m.userData.dressing = "forest";
-      parent.add(m);
-      (parent.userData.streets ??= []).push({ lights: st.lights, pools: st.pools });
-      continue;
+    // The town down this side: rows of houses, each with its own bit of
+    // street (street.ts), and trees along both quays. One group of draws per
+    // side, so a portrait phone culls it whole.
+    addTown(parent, sideStreet(look, sx, TOWN_X), "golden-town", glow);
+    const trees = new Sculpt(lit);
+    for (let i = 0; i < 8; i++) {
+      const x = sx * (TOWN_X + 0.6 + (i >> 1) * 2.7 + rand() * 0.8);
+      const z = i % 2 ? 2.3 : -2.7 - rand() * 0.4;
+      const k = 0.95 + rand() * 0.45;
+      if (look.tree.kind === "palm") palm(trees, x, z, k, look, rand);
+      else cypress(trees, x, z, k, look);
     }
-    // The ground first: a packed-earth street along the galleries, alleys
-    // out to the edge (the apron's own soft patches are its material's: fieldLight.ts).
-    const streetX = sx * (GAL_X + GAL_DEPTH + 0.95);
-    const street = tone(look.apron, 0.86, 0.85);
-    town[sx].box(1.5, 0.02, 40, street, streetX, -0.05, 0, 0, () => 1);
-    for (const az of [-12.5, -6.8, 6.8, 12.5]) {
-      town[sx].box(9.5, 0.02, 0.9, street, sx * (GAL_X + GAL_DEPTH + 5.6), -0.051, az, 0, () => 1);
-    }
-    // The town edge beyond: houses that never overlap, then palms between them.
-    const glowTo = lamps[sx];
-    const lots = townLots(sx, mulberry(7919 + sx));
-    for (const lot of lots) {
-      contactShadow(town[sx], lot.x, lot.z, lot.hw * 1.12 + 0.2, lot.hd * 1.12 + 0.2, look.apron, 1.4);
-      house(town[sx], glowTo, lot, pal, look, rand);
-    }
-    // Street lanterns along the lane between the galleries and the houses.
-    [-15.5, -10, -4.6, 4.6, 10, 15.5].forEach((z, i) => streetLantern(town[sx], glowTo, streetX, z, -sx, lampColors[i % lampColors.length]));
-    for (let i = 0; i < 12; i++) {
-      const x = sx * (GAL_X + GAL_DEPTH + 0.8 + rand() * 7.5);
-      const z = (rand() - 0.5) * 38;
-      const k = 0.9 + rand() * 0.5;
-      if (Math.abs(z) < 1.6) continue;
-      if (Math.abs(x - streetX) < 0.5) continue;
-      if (lots.some((o) => Math.abs(o.x - x) < o.hw + 0.3 && Math.abs(o.z - z) < o.hd + 0.3)) continue;
-      contactShadow(palms[sx], x, z, 0.62 * k, 0.5 * k, look.apron, 2 * k);
-      if (look.tree.kind === "palm") palm(palms[sx], x, z, k, look, rand);
-      else cypress(palms[sx], x, z, k, look);
-    }
+    const m = trees.mesh(sculptMaterial(), "golden-palms")!;
+    m.castShadow = false;
+    m.userData.dressing = "forest";
+    parent.add(m);
   }
   const mesh = s.mesh(sculptMaterial(), "golden-galleries");
   if (mesh) parent.add(mesh);
-  for (const sx of [-1, 1]) {
-    for (const [sc, name, tier] of [[town[sx], "golden-town", "outer"], [palms[sx], "golden-palms", "forest"]] as const) {
-      const m = sc.mesh(sculptMaterial(), name);
-      if (!m) continue;
-      m.castShadow = false;
-      m.userData.dressing = tier;
-      parent.add(m);
-    }
-    const mat = glow(0xffffff);
-    mat.vertexColors = true;
-    const m = lamps[sx].mesh(mat, "golden-town-lamps");
-    if (m) {
-      m.castShadow = m.receiveShadow = false;
-      m.userData.dressing = "outer";
-      parent.add(m);
-    }
-  }
   return seats;
 }

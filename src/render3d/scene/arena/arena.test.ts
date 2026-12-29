@@ -16,7 +16,8 @@ import {
 import { KIT_TRIANGLE_BUDGET, buildKit } from "./kits";
 import { FLOOR_RECIPES, floorRecipe, openTurf } from "./groundPaint";
 import { buildClassicScenery, OUTER_THEMES, orientSurround } from "./scenery";
-import { LOT_GAP, buildGoldenSurround, townLots, townPalette } from "./golden";
+import { buildGoldenSurround } from "./golden";
+import { sideStreet, streetRecipe } from "./street";
 import { ICE_BRIDGE, buildClassicBridges } from "./bridges";
 import { buildRiver } from "./river";
 import { buildTufts } from "./tufts";
@@ -399,7 +400,8 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
   it("keeps the town's sandy limewash whatever colour the court takes", () => {
     for (const look of golden) {
       const recoloured: ArenaLook = { ...look, islamic: { ...look.islamic!, plaster: "#204060", lane: "20,40,60", laneWear: "10,20,30" } };
-      expect(townPalette(recoloured), look.id).toEqual(townPalette(look));
+      expect(streetRecipe(recoloured).walls, look.id).toEqual(streetRecipe(look).walls);
+      expect(streetRecipe(recoloured).ground, look.id).toEqual(streetRecipe(look).ground);
     }
   });
 
@@ -509,7 +511,7 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
     const names = parent.children.map((c) => c.name);
     expect(names).toContain("golden-galleries");
     expect(names.filter((n) => n === "golden-town")).toHaveLength(2);
-    expect(names.filter((n) => n === "golden-palms")).toHaveLength(look.street ? 0 : 2);
+    expect(names.filter((n) => n === "golden-palms")).toHaveLength(2);
     expect(buildRiver(parent, look).mesh.name).toBe("river");
     expect(buildTufts(look)).toBeNull();
     const img = groundPainter.paint(look, true);
@@ -519,36 +521,23 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
   it.each(golden.map((l) => [l.id, l] as const))("%s lamps its town when given the glow material", (_id, look) => {
     const parent = new THREE.Group();
     buildGoldenSurround(parent, look, glow);
-    if (look.street) {
-      // A street's windows, signs and lamps hang on its walls, so they show and hide with them.
-      const towns = parent.children.filter((c) => c.name === "golden-town") as THREE.Mesh[];
-      for (const t of towns) expect([t.userData.dressing, t.castShadow, t.children.map((c) => c.name)]).toEqual(["forest", false, ["street-lights"]]);
-      return;
-    }
-    const lamps = parent.children.filter((c) => c.name === "golden-town-lamps") as THREE.Mesh[];
-    expect(lamps).toHaveLength(2);
-    for (const m of lamps) {
-      expect(m.userData.dressing).toBe("outer");
-      expect(m.castShadow).toBe(false);
-    }
+    // The town's windows, signs and lamps hang on its walls, so they show and hide with them.
+    const towns = parent.children.filter((c) => c.name === "golden-town") as THREE.Mesh[];
+    expect(towns).toHaveLength(2);
+    for (const t of towns) expect([t.userData.dressing, t.castShadow, t.children.map((c) => c.name)]).toEqual(["forest", false, ["street-lights"]]);
   });
 
-  it("lays the Golden Age town out with no overlapping houses and none on the canal", () => {
-    for (const seed of [1, 7, 7918, 7920, 31337]) {
+  it("lays every town out wall to wall with no overlapping houses and none on the canal", () => {
+    for (const look of ALL.filter((l) => l.street)) {
       for (const sx of [-1, 1]) {
-        let a = seed >>> 0;
-        const rand = (): number => {
-          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
-          return a / 4294967296;
-        };
-        const lots = townLots(sx, rand);
-        expect(lots.length).toBeGreaterThanOrEqual(10);
-        for (const [i, p] of lots.entries()) {
+        const { plots } = sideStreet(look, sx, 15);
+        expect(plots.length).toBeGreaterThanOrEqual(12);
+        for (const [i, p] of plots.entries()) {
           expect(Math.sign(p.x)).toBe(sx);
           expect(Math.abs(p.z) - p.hd).toBeGreaterThan(1.7);
-          for (const q of lots.slice(i + 1)) {
-            const apart = Math.abs(p.x - q.x) >= p.hw + q.hw + LOT_GAP || Math.abs(p.z - q.z) >= p.hd + q.hd + LOT_GAP;
-            expect(apart, `lots at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) and (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`).toBe(true);
+          for (const q of plots.slice(i + 1)) {
+            const apart = Math.abs(p.x - q.x) >= p.hw + q.hw - 1e-6 || Math.abs(p.z - q.z) >= p.hd + q.hd + 1;
+            expect(apart, `${look.id}: houses at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) and (${q.x.toFixed(2)}, ${q.z.toFixed(2)})`).toBe(true);
           }
         }
       }
@@ -557,18 +546,20 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
 
   it("tints the town per look, and never paints bright cubes on the night sets or white walls on snow", () => {
     const hsl = { h: 0, s: 0, l: 0 };
-    const light = (c: number): number => new THREE.Color(c).getHSL(hsl).l;
-    const firstWalls = new Set(golden.map((l) => townPalette(l).walls[0]));
-    expect(firstWalls.size).toBeGreaterThanOrEqual(10);
+    const light = (c: number | THREE.Color): number => new THREE.Color(c).getHSL(hsl).l;
+    expect(new Set(golden.map((l) => streetRecipe(l).walls[0])).size).toBe(golden.length);
     for (const look of golden) {
-      const pal = townPalette(look);
-      expect(pal.walls.length).toBeGreaterThanOrEqual(3);
-      for (const w of pal.walls) {
+      const r = streetRecipe(look);
+      expect(r.walls.length).toBeGreaterThanOrEqual(3);
+      for (const w of r.walls) {
         // Walls stand apart from the apron they sit on.
         expect(Math.abs(light(w) - light(look.apron)), look.id).toBeGreaterThan(0.08);
-        if (look.nightPools) expect(light(w), look.id).toBeLessThan(0.35); // the old whitewash: 0.75
+        // By night the lamps carry the houses: up at the roofs the walls sit back in the dark.
+        const c = new THREE.Color(w);
+        const eaves = new THREE.Color(c.r * r.high[0] * r.front[0], c.g * r.high[1] * r.front[1], c.b * r.high[2] * r.front[2]);
+        if (look.nightPools) expect(light(eaves), look.id).toBeLessThan(0.35);
       }
-      expect(pal.glass).toBe(look.nightPools ? 0xffc46b : 0x2a3a5a);
+      if (look.ambient === "snow") for (const w of r.walls) expect(light(w), look.id).toBeLessThan(0.65);
     }
   });
 

@@ -20,7 +20,7 @@ import { teamColor } from "../../teamColors";
 import { Sculpt, frustum, sculptMaterial, tone } from "../views/towerCraft";
 import type { CrowdSeat } from "./crowd";
 import { SHADOW_SLOPE } from "../sky";
-import { sideStreet } from "./street";
+import { addTown, sideStreet } from "./street";
 
 /**
  * A painted contact shadow on the apron under a prop of height `h`: two
@@ -480,11 +480,7 @@ export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook, glo
   for (const sx of [-1, 1]) {
     if (look.street) {
       // A town in place of the wood: rows of houses, each with its own bit of street (street.ts).
-      const st = sideStreet(look, sx, hw + 7);
-      const m = st.build("classic-town", glow);
-      m.userData.dressing = "forest";
-      parent.add(m);
-      (parent.userData.streets ??= []).push({ lights: st.lights, pools: st.pools });
+      addTown(parent, sideStreet(look, sx, hw + 7), "classic-town", glow);
       continue;
     }
     const f = forest[sx];

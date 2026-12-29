@@ -39,12 +39,13 @@ const cellAt = new Map(Object.keys(CELL_BOX).map((c) => [cellUv(c as StreetCell)
 const cellOf = (g: THREE.BufferGeometry, i: number): string => cellAt.get([attr(g, "iCell").getX(i).toFixed(4), attr(g, "iCell").getY(i).toFixed(4)].join())!;
 
 describe("a street made from code (round 13)", () => {
-  it("stands in the two night streets, and nowhere it was not asked for", () => {
+  it("stands in the two night streets, round every Golden Age court, and in a few sunny Classic arenas", () => {
     expect(LOOKS.neon.street).toEqual({ night: true, far: true });
     expect(ISLAMIC_LOOKS.souk.street).toEqual({ night: true, far: true });
-    // ...and in a few sunny arenas, only down the long sides: a portrait phone draws nothing of it.
-    const sunny = TOWNS.filter((l) => !l.street!.night);
+    for (const l of Object.values(ISLAMIC_LOOKS)) expect(l.street?.night, l.id).toBe(l.nightPools);
+    const sunny = Object.values(LOOKS).filter((l) => l.street && !l.street.night);
     expect(sunny.length).toBeGreaterThanOrEqual(2);
+    // Only down their long sides: a portrait phone draws nothing of it.
     for (const l of sunny) expect(l.street!.far, l.id).toBe(false);
   });
 

@@ -535,17 +535,16 @@ export function stagePalette(look: ArenaLook): StagePalette {
   };
 }
 
-/** Which looks stand in a town (see ArenaLook.street): the two night streets, and the towns of the wide view. */
+/** The Classic looks that stand in a town (see ArenaLook.street): the toy town by night, a harbour, the festival's own streets. */
 const STREETS: Readonly<Record<string, ArenaLook["street"]>> = {
-  souk: { night: true, far: true }, neon: { night: true, far: true }, medina: { night: true, far: true },
-  courtyard: { night: false, far: false }, artisans: { night: false, far: false },
-  bone: { night: false, far: false }, royal: { night: false, far: false },
+  neon: { night: true, far: true }, bone: { night: false, far: false }, royal: { night: false, far: false },
 };
 
-// Every look carries its stage palette.
+// Every look carries its stage palette. Every Golden Age arena stands in its town, on the
+// night sets with the lamps lit; the souk's and the palace courts' street runs behind the far King too.
 for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
   look.stage = stagePalette(look);
-  look.street = STREETS[look.id];
+  look.street = look.islamic ? { night: look.nightPools, far: look.backdrop === "minaret" } : STREETS[look.id];
 }
 
 /** Which Islamic world each trophy-road arena is staged in. */
