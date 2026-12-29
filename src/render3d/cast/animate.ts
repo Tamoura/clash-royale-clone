@@ -105,12 +105,14 @@ export function leaveSwarm(u: KitUnit): void {
   if (list.length === 0) swarms.delete(u.swarmKey);
 }
 
-/** The unit whose pose this one copies, or null when it animates itself. */
+/** The unit whose pose this one copies (the first of its swarm on its beat), or null when it animates itself. */
 export function swarmLeader(u: KitUnit): KitUnit | null {
   if (!u.swarmKey) return null;
   const list = swarms.get(u.swarmKey);
-  if (!list || list.length < SWARM_SHARE || list[0] === u) return null;
-  return list[0];
+  if (!list || list.length < SWARM_SHARE) return null;
+  // The first of its own beat, so a swarm steps in a few beats and not as one (mates.ts).
+  for (const o of list) if (o.beat === u.beat) return o === u ? null : o;
+  return null;
 }
 
 /** For tests. */

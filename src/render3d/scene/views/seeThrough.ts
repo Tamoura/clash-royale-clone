@@ -176,6 +176,8 @@ export const SEE_KEEP_SHARE = 0.1;
 export const SEE_STRENGTH = 0.75;
 /** Seconds a window takes to open or close (at once under reduced motion). */
 export const SEE_FADE = 0.2;
+/** Share of a window's radius that is fully open; from there it closes softly. */
+const SEE_OPEN = 0.55;
 /** A window's half-width past the troop's own radius (world units), and half its reach over the head. */
 export const SEE_PAD = 0.2;
 
@@ -252,11 +254,30 @@ export function updateSeeThrough(
   for (const t of towers) {
     const list = lists.get(t.key)!;
     list.sort(byOpen);
-    const n = Math.min(SEE_SLOTS, list.length);
+    // A swarm behind the tower is shown through one window as wide as the pack: its members would take every slot and leave the rest hidden.
+    let small = 0;
+    for (const q of list) if (q.place.radius <= PACK_RADIUS) small++;
+    const pack = small >= PACK_MIN;
+    const split = pack ? packSplit(list) : 0;
+    const packs = pack ? (Number.isNaN(split) ? 1 : 2) : 0;
+    const n = Math.min(SEE_SLOTS, list.length - (pack ? small : 0) + packs);
     for (const w of t.windows) w.uSeeN.value = n;
-    for (let i = 0; i < n; i++) {
-      const q = list[i].place;
-      const amt = states.get(list[i].key)!.amt;
+    let i = 0;
+    for (; i < packs; i++) {
+      packBox(camera, cssW, cssH, list, pxPerUnit, i === 0 ? -Infinity : split, packs === 2 && i === 0 ? split : Infinity);
+      const half = (BOX.x1 - BOX.x0) / 2;
+      const mid = BOX.x0 + half;
+      const cut = Math.min(half, (BOX.y1 - BOX.y0) / 2);
+      for (const w of t.windows) {
+        w.uSeeA.value[i].set(mid, BOX.y0 + cut, mid, BOX.y1 - cut);
+        w.uSeeB.value[i].set(half, BOX.z, SEE_STRENGTH * BOX.amt, Math.max(half * SEE_OPEN, half - PACK_EDGE_PX));
+      }
+    }
+    for (const troop of list) {
+      if (i >= n) break;
+      const q = troop.place;
+      if (pack && q.radius <= PACK_RADIUS) continue;
+      const amt = states.get(troop.key)!.amt;
       V.set(q.x, q.foot, q.z).project(camera);
       const fx = V.x * (cssW / 2);
       const fy = V.y * (cssH / 2);
@@ -268,8 +289,59 @@ export function updateSeeThrough(
       for (const w of t.windows) {
         w.uSeeA.value[i].set(fx, fy, hx, hy);
         // Only the parts nearer the camera than the troop's front drop.
-        w.uSeeB.value[i].set(radius, V.z + q.radius, SEE_STRENGTH * amt, 0);
+        w.uSeeB.value[i].set(radius, V.z + q.radius, SEE_STRENGTH * amt, radius * SEE_OPEN);
       }
+      i++;
     }
+  }
+}
+
+/** Troops this small (tiles; swarmFx.ts SWARM_RADIUS) share one window from this many on. */
+const PACK_RADIUS = 0.3;
+const PACK_MIN = 3;
+/** A pack with this much room (world units) between two neighbours is two packs: the tower between them stays whole. */
+const PACK_GAP = 0.75;
+/** How wide the soft edge of a pack's window is (CSS px). */
+const PACK_EDGE_PX = 7;
+/** A pack's box on screen (CSS px from the canvas centre), the view depth behind which nothing is dropped, and how open its window is. */
+const BOX = { x0: 0, x1: 0, y0: 0, y1: 0, z: 0, amt: 0 };
+const XS: number[] = [];
+
+/** Where the widest gap in the pack is (world x), when it is wide enough to part it; NaN: one pack. */
+function packSplit(list: readonly SeeTroop[]): number {
+  XS.length = 0;
+  for (const q of list) if (q.place.radius <= PACK_RADIUS) XS.push(q.place.x);
+  XS.sort((a, b) => a - b);
+  let at = NaN;
+  let gap = PACK_GAP;
+  for (let i = 1; i < XS.length; i++) {
+    if (XS[i] - XS[i - 1] <= gap) continue;
+    gap = XS[i] - XS[i - 1];
+    at = (XS[i] + XS[i - 1]) / 2;
+  }
+  return at;
+}
+
+/** Fill BOX with the small troops of `list` standing between x `from` and `to`, each grown in as its own window opens (no jump when one joins). */
+function packBox(camera: THREE.OrthographicCamera, cssW: number, cssH: number, list: readonly SeeTroop[], pxPerUnit: number, from: number, to: number): void {
+  BOX.x0 = BOX.y0 = BOX.z = Infinity;
+  BOX.x1 = BOX.y1 = -Infinity;
+  BOX.amt = 0;
+  for (const troop of list) {
+    const q = troop.place;
+    if (q.radius > PACK_RADIUS || q.x <= from || q.x > to) continue;
+    const amt = states.get(troop.key)!.amt;
+    const r = (q.radius + SEE_PAD) * pxPerUnit * amt;
+    V.set(q.x, (q.foot + q.head) / 2, q.z).applyMatrix4(camera.matrixWorldInverse);
+    BOX.z = Math.min(BOX.z, V.z + q.radius);
+    V.set(q.x, (q.foot + q.head) / 2, q.z).project(camera);
+    const x = V.x * (cssW / 2);
+    const y = V.y * (cssH / 2);
+    const tall = ((q.head - q.foot) / 2 + SEE_PAD) * pxPerUnit * amt;
+    BOX.x0 = Math.min(BOX.x0, x - r);
+    BOX.x1 = Math.max(BOX.x1, x + r);
+    BOX.y0 = Math.min(BOX.y0, y - tall);
+    BOX.y1 = Math.max(BOX.y1, y + tall);
+    BOX.amt = Math.max(BOX.amt, amt);
   }
 }

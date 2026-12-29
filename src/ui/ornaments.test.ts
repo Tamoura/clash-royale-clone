@@ -25,7 +25,7 @@ import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
-import { archGateway, brassFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { brassFinial, lanternGate, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
 import { toon } from "../render3d/characters3d";
 import { THEME } from "../render3d/theme";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
@@ -298,17 +298,15 @@ describe("no crescent on a tower that is smashed in battle", () => {
 
 /**
  * Owner rule: no crescent is drawn anywhere, so the arena's fixed pieces
- * carry brass tops too (S06, round 9): the bridges' horseshoe gateways and
- * the domes on their posts.
+ * carry brass tops too (S06, round 9): the bridges' lantern gates and the
+ * domes on their posts.
  */
 describe("no crescent on the Golden Age bridges", () => {
-  it("the gateway and the post domes carry brass tops", () => {
-    // The gateway's only part rings are its semicircular arch and the arch's
-    // gold trim (exactly half a ring, standing over the deck); the crescent
-    // it carried on top (1.35 of a half ring) is gone.
-    expect(crescentsIn(() => archGateway())).toEqual({ partRings: 2, lunes: 0, keeps: 0 });
-    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([Math.PI, Math.PI]);
-    expect(archGateway().getObjectByName("brass-finial")).toBeDefined();
+  it("the lantern gate and the post domes carry no ring, lune or crescent, and the domes brass tops", () => {
+    // The gate was a horseshoe arch (two half rings) until round 14; it is two
+    // posts with a lantern each now, and no part of a ring is left on it.
+    expect(crescentsIn(() => lanternGate())).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([]);
     expect(crescentsIn(() => onionDome(0.16, THEME.teal))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
     expect(onionDome(0.16, THEME.teal).children[3].name).toBe("brass-finial");
   });

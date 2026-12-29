@@ -178,48 +178,33 @@ export function makeLantern(s = 1, lite = false, glass: THREE.Material = unlitGl
 export const BRIDGE_SANDSTONE = 0xc4b08e;
 export const BRIDGE_BRASS = 0xa8843e;
 
-/** A horseshoe-arch gateway straddling a bridge, a brass top and a hanging lantern. */
-export function archGateway(glass?: THREE.Material): THREE.Group {
+/** Height of the bridge gate's stone posts, and how large the lanterns on them are (makeLantern scale). */
+const GATE_POST_H = 0.72;
+const GATE_LANTERN = 1.35;
+
+/**
+ * The Golden Age bridge gate: a stone post with a brass foot and collar on
+ * each side of the deck, a big brass lantern standing on each. An open gate:
+ * its horseshoe arch used to cross the heads of everyone on the bridge, and
+ * the bridge is where the battle is (arena.test.ts holds every bridge to it).
+ */
+export function lanternGate(glass?: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const span = 1.0;
-  const pierH = 1.1;
-  const pierR = 0.16;
+  const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, toon(color));
+    m.position.set(x, y, 0);
+    g.add(m);
+    return m;
+  };
   for (const sx of [-1, 1]) {
-    const pier = new THREE.Mesh(
-      new THREE.CylinderGeometry(pierR, pierR * 1.1, pierH, 10),
-      toon(THEME.sand),
-    );
-    pier.position.set(sx * span, pierH / 2, 0);
-    pier.castShadow = true;
-    g.add(pier);
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(pierR * 1.3, pierR * 1.45, 0.12, 10),
-      toon(THEME.gold),
-    );
-    base.position.set(sx * span, 0.06, 0);
-    g.add(base);
+    add(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 10), THEME.gold, sx * span, 0.07);
+    add(new THREE.CylinderGeometry(0.15, 0.18, GATE_POST_H, 10), THEME.sand, sx * span, GATE_POST_H / 2).castShadow = true;
+    add(new THREE.CylinderGeometry(0.22, 0.17, 0.1, 10), THEME.gold, sx * span, GATE_POST_H + 0.03);
+    const lantern = makeLantern(GATE_LANTERN, false, glass);
+    lantern.position.set(sx * span, GATE_POST_H + 0.1, 0);
+    g.add(lantern);
   }
-  // Semicircular arch (half-torus in the x-y plane) bridging the piers.
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(span, pierR, 8, 20, Math.PI), toon(THEME.sand));
-  arch.position.y = pierH;
-  arch.castShadow = true;
-  g.add(arch);
-  const trim = new THREE.Mesh(
-    new THREE.TorusGeometry(span + pierR * 0.55, pierR * 0.28, 6, 20, Math.PI),
-    toon(THEME.gold),
-  );
-  trim.position.y = pierH;
-  g.add(trim);
-  const fin = brassFinial(0.42);
-  fin.position.set(0, pierH + span + 0.04, 0);
-  g.add(fin);
-  // Lantern on a short chain hung from the keystone.
-  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 4), toon(THEME.gold));
-  chain.position.set(0, pierH + span - 0.32, 0);
-  g.add(chain);
-  const lantern = makeLantern(1.0, false, glass);
-  lantern.position.set(0, pierH + span - 0.7, 0);
-  g.add(lantern);
   return g;
 }
 
@@ -789,15 +774,15 @@ export function finishArena(b: Battle3D): RiverHandle {
   }
 
   if (arabic) {
-    // Ornate sandstone bridges with a horseshoe-arch gateway, parapets,
-    // gold rim, and teal cupola finials at each end.
+    // Ornate sandstone bridges with a lantern gate, parapets, gold rim,
+    // and teal cupola finials at each end.
     const amber = b.glow(0xffb347);
     for (const bx of BRIDGE_XS) {
       const w = toWorld(bx, RIVER_Y);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.06, 2.66), toon(BRIDGE_BRASS));
       rim.position.set(w.x, 0.17, 0);
       b.arenaGroup.add(rim);
-      const gate = archGateway(amber);
+      const gate = lanternGate(amber);
       gate.position.set(w.x, 0.2, 0);
       b.arenaGroup.add(gate);
       for (const side of [-1, 1]) {

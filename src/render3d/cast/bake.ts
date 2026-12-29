@@ -33,6 +33,7 @@ import {
 import { installMetal, isMetal, metalShaders } from "../look/metal";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
+import { MATE_KEY } from "./mates";
 import { CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, TEAM_HUE_SPREAD, bodyMetal, teamHues } from "./rules";
 import type { FileId, Paint, Swatch, Variant } from "./types";
 
@@ -148,9 +149,9 @@ export function swatchOf(u: number, v: number): Swatch {
   return `${Math.min(7, Math.max(0, Math.floor(u * 8)))},${Math.min(3, Math.max(0, Math.floor(v * 4)))}`;
 }
 
-/** 0 none, 1 team main, 2 team dark: what a paint asks of the team uniforms. */
+/** 0 none, 1 team main, 2 team dark, 3 team light: what a paint asks of the team uniforms. */
 function teamCode(p: Paint | undefined): number {
-  return p === "team" ? 1 : p === "teamDark" ? 2 : 0;
+  return p === "team" ? 1 : p === "teamDark" ? 2 : p === "teamLight" ? 3 : 0;
 }
 
 /**
@@ -311,6 +312,8 @@ interface Part {
   squeeze?: number;
   /** Grows with the head about the neck. */
   head: boolean;
+  /** The cap of a swarm it belongs to (0: worn by all). */
+  mate?: number;
   /** Our own primitives of steel or brass: they shine whole (a palette part asks each of its swatches). */
   metal?: boolean;
 }
@@ -406,6 +409,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
       flat: true,
       metal: typeof x.color === "number" && !x.cloth && isMetal(x.color),
       head: bone === HEAD_BONE && !x.fixed,
+      mate: x.mate,
     });
   }
 
@@ -514,7 +518,9 @@ export function bakeVariant(key: string, v: Variant): Baked {
         const want = teamCode(v.paint?.[k]);
         if (want && cloth.has(k)) team = want;
       }
-      teamA[o] = team;
+      // (A cap rides in the same number, four a cap, and its ink with it.)
+      teamA[o] = team + 4 * (p.mate ?? 0);
+      teamA[o + verts] = 4 * (p.mate ?? 0);
       // Armour, helmets, shields and blades shine; a body's cloth, skin and hair never do.
       const k = p.tile >= 0 && tex ? swatchOf(u, w) : null;
       metal[o] = p.metal || (k && !team && metals.has(`${p.tile}:${k}`) && (!p.remap || bodyMetal(v.file, k))) ? 1 : 0;
@@ -608,6 +614,15 @@ export function clearBakes(): void {
 
 // --------------------------------------------------------------- material
 
+/** How far "teamLight" (the mark on a swarm hood) is mixed from the team's colour toward white. */
+export const TEAM_LIGHT = 0.45;
+/** The dark edge painted round a swarm mate: what it leaves of the light, and where it starts and is full (1 - the normal toward the camera). */
+export const MATE_EDGE = "0.26, 0.22, 0.36";
+export const MATE_EDGE_FROM = 0.28;
+/** A mate's ink sits closer behind it than CAST_INK_DEPTH, so it also draws on the mates just behind: a line round every head, not only round the pack. */
+export const MATE_INK_DEPTH = 0.1;
+export const MATE_EDGE_TO = 0.78;
+
 /**
  * A unit's own toon material over its variant's atlas (own instance for
  * the hit and status tints; every field unit shares one compiled program).
@@ -621,6 +636,9 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   castPalette(); // fill the team uniforms on first use
   const mat = new THREE.MeshToonMaterial({ map, color: 0xffffff, vertexColors: true });
   const team = TEAM_UNIFORMS[side];
+  // A swarm mate's shade, cap and edge (mates.ts); a lone troop wears the first cap and no dark edge.
+  const mate = { value: new THREE.Vector4(0, 1, 0, 0) };
+  mat.userData[MATE_KEY] = mate;
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
   mat.onBeforeCompile = (sh) => {
@@ -629,9 +647,12 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.uniforms.uTeamMain = team.main;
     sh.uniforms.uTeamDark = team.dark;
     sh.uniforms.uRim = RIM_UNIFORM;
+    sh.uniforms.uMate = mate;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTeam = teamCode;")
+      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nuniform vec4 uMate;\nvarying float vTeam;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat _cap = floor(teamCode * 0.25 + 0.01);\nvTeam = teamCode - 4.0 * _cap;")
+      // A swarm's caps share one geometry: the ones this mate does not wear are left out.
+      .replace("#include <fog_vertex>", "#include <fog_vertex>\nif (_cap > 0.5 && abs(_cap - uMate.y) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);")
       // The shell rides the bones too: skin its normal before pushing it out.
       .replace(
         "vec3 nView = normalize(normalMatrix * outlineNormal);",
@@ -645,7 +666,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       // (straight back for the battle's orthographic camera, along the ray for a portrait's).
       .replace(
         "vec3 nView = normalize(normalMatrix",
-        `vec3 _back = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -${CAST_INK_DEPTH.toFixed(3)}) : normalize(mvPosition.xyz) * ${CAST_INK_DEPTH.toFixed(3)};
+        `float _d = mix(${CAST_INK_DEPTH.toFixed(3)}, ${MATE_INK_DEPTH.toFixed(3)}, uMate.z);
+         vec3 _back = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -_d) : normalize(mvPosition.xyz) * _d;
          gl_Position = projectionMatrix * vec4(mvPosition.xyz + _back, 1.0);
          vec3 nView = normalize(normalMatrix`,
       );
@@ -653,7 +675,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nvarying float vTeam;",
+        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform vec4 uMate;\nvarying float vTeam;",
       )
       // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour.
       .replace(
@@ -663,7 +685,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
            vec4 _tx = texture2D(map, vMapUv);
            float _sat = max(_tx.r, max(_tx.g, _tx.b)) - min(_tx.r, min(_tx.g, _tx.b));
            if (_sat < 0.06) {
-             vec3 _base = vTeam > 1.5 ? uTeamDark : uTeamMain;
+             vec3 _base = vTeam > 2.5 ? mix(uTeamMain, vec3(1.0), ${TEAM_LIGHT.toFixed(2)}) : vTeam > 1.5 ? uTeamDark : uTeamMain;
+             _base = uMate.x > 0.0 ? mix(_base, vec3(1.0), uMate.x) : _base * (1.0 + uMate.x);
              float _t = clamp((_tx.g - 0.25) / 0.75, 0.0, 1.0);
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
@@ -680,16 +703,17 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       .replace(
         "#include <dithering_fragment>",
         `${INK_FRAGMENT}
-           ${rimGlsl("uRim")}
+           ${rimGlsl("(uRim * (1.0 - uMate.z))")}
+           gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
            float _k = max(_tint.r, max(_tint.g, _tint.b));
            if (_k > 0.001) gl_FragColor.rgb = mix(gl_FragColor.rgb, _tint / _k, min(_k, ${TINT_MAX.toFixed(2)}));
            ${litClampGlsl()}
          }
          #include <dithering_fragment>`,
       );
-    if (see) installSee(sh, see);
+    if (see) installSee(sh, see, "vInk");
   };
-  const key = see ? "cast-v5-see" : "cast-v5";
+  const key = see ? "cast-v6-see" : "cast-v6";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }

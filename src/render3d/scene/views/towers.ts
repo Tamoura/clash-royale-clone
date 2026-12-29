@@ -117,12 +117,26 @@ export interface TowerTeamColors {
 }
 
 /**
+ * Blue before blue: a castle wears its team's colour this much deeper (a
+ * share of its light) than its troops do, so your blue crowd stays clear of
+ * your blue King's roofs, and theirs of theirs, wherever they stand and with
+ * nothing changing on the way. Same hue, so whose castle it is reads as ever.
+ */
+export const CASTLE_SHADE = 0.5;
+const ROOF = new THREE.Color();
+
+/** The keep roof colour for a viewer team in a palette. */
+export function roofColor(team: Side, palette: TeamPalette): number {
+  return ROOF.setHex(teamColor(team, "main", palette)).multiplyScalar(CASTLE_SHADE).getHex();
+}
+
+/**
  * Team colours for a tower of sim side `side` under the current viewpoint,
  * in the team palette pref (colour-blind pair included).
  */
 export function towerTeamColors(side: Side, palette: TeamPalette = teamPalette()): TowerTeamColors {
   const team = teamSide(side);
-  return { team, cloth: teamColor(team, "main", palette), hp: unitHpColor(team, palette) };
+  return { team, cloth: roofColor(team, palette), hp: unitHpColor(team, palette) };
 }
 
 /**
@@ -387,11 +401,6 @@ interface TeamLive {
 }
 const teamLive = new Set<TeamLive>();
 let livePalette: TeamPalette | null = null;
-
-/** The keep roof colour for a viewer team in a palette. */
-function roofColor(team: Side, palette: TeamPalette): number {
-  return teamColor(team, "main", palette);
-}
 
 /** Repaint every live tower and ruin for a palette (roofs, trim, banner, flag, HP fill). */
 export function repaintTowers(palette: TeamPalette): void {
@@ -1289,7 +1298,7 @@ export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, s
   const { stump, heap, flights } = craftRuin({
     king,
     radius: king ? KING_RADIUS : PRINCESS_RADIUS,
-    team: teamColor(team, "main", teamPalette()),
+    team: roofColor(team, teamPalette()),
     enemyTeam: team === "enemy",
     camSide: viewSide === "player" ? 1 : -1,
     style: towerStyle(LOOK, arabic ? "golden" : "classic"),

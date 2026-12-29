@@ -167,7 +167,7 @@ export function beard(color: number, size = 1, y = 1.36): Extra[] {
   ];
 }
 
-const isTeam = (p: Paint): boolean => p === "team" || p === "teamDark";
+const isTeam = (p: Paint): boolean => typeof p !== "number";
 
 /**
  * The top third of a standing body, rest pose, feet at 0 and the crown at
@@ -198,24 +198,48 @@ export function turban(color: Paint, wrap: Paint, y = HEAD_TOP - 0.18, r = 0.5, 
 export const SKULL_Y = 1.75;
 export const SKULL_R = 0.45;
 /** How far the skull hood is tipped back (radians): it covers the back of the skull and leaves the face clear. */
-export const HOOD_TILT = 0.35;
+export const HOOD_TILT = 0.55;
 
 /**
  * A soft team hood for a small skeleton (swarm rule, rules.ts): a dome a
  * little wider than the skull, tipped back so it covers the crown and the
- * back of the skull down to the nape and stops above the eyes, a rolled cuff
- * round its rim and a knot on top in the darker team shade. All cloth.
+ * back of the skull down to the nape and stops above the eyes, and a rolled
+ * cuff round its rim in the darker team shade. On the crown, in a pale team
+ * shade, one of three marks by the mate (mates.ts): a round patch, a padded
+ * ridge from brow to nape, or two little round ears. A pale mark in a dark
+ * ring per head is what the battle camera tells heads apart by. All cloth.
  */
 export function skullHood(): Extra[] {
-  const r = SKULL_R * 1.11;
+  const r = SKULL_R * 1.16;
   const cut = 0.55; // of the half-circle from the pole: the rim sits a little below the skull's middle
   const tip = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(-HOOD_TILT).translate(0, SKULL_Y, -0.02);
   const rimR = r * Math.sin(Math.PI * cut);
   const rimY = r * Math.cos(Math.PI * cut);
+  const mark = (mate: number, geo: () => THREE.BufferGeometry): Extra => x("head", "teamLight", () => tip(geo()), { cloth: true, mate });
   return [
     x("head", "team", () => tip(new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * cut)), { cloth: true }),
     x("head", "teamDark", () => tip(new THREE.TorusGeometry(rimR, 0.08, 6, 16).rotateX(Math.PI / 2).translate(0, rimY, 0)), { cloth: true }),
-    x("head", "teamDark", () => tip(new THREE.SphereGeometry(0.13, 8, 6).translate(0, r, 0)), { cloth: true }),
+    mark(1, () => new THREE.SphereGeometry(r * 0.56, 10, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, r * 0.58, 0)),
+    mark(2, () => new THREE.TorusGeometry(r * 0.97, 0.11, 5, 10, Math.PI * 0.95).rotateY(Math.PI / 2).rotateX(-0.08)),
+    ...[-1, 1].map((side) => mark(3, () => new THREE.SphereGeometry(0.17, 8, 6).translate(side * r * 0.62, r * 0.82, 0))),
+  ];
+}
+
+/**
+ * A militia swarm's turban (Golden Age; swarm rule, rules.ts): the outer
+ * roll in the team's colour round a sand roll, and one of three crowns by
+ * the mate (mates.ts): the round one in the team's colour, a taller felt
+ * cap in its darker shade, or a pale one with the cloth's tail hanging at
+ * the back. All cloth.
+ */
+export function swarmTurban(roll: Paint, y = HEAD_TOP - 0.18, r = 0.5): Extra[] {
+  const crown = (mate: number, color: Paint, geo: () => THREE.BufferGeometry): Extra => x("head", color, geo, { cloth: true, mate });
+  return [
+    ...turban("team", roll, y, r).slice(0, 2),
+    crown(1, "team", () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.9)),
+    crown(2, "teamDark", () => cap(r * 0.74, 0.5, 0, y + 0.2, 0, 1.5)),
+    crown(3, "teamLight", () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.8)),
+    crown(3, "team", () => drape({ top: y + 0.04, bottom: y - 0.72, rx: [r + 0.12, r + 0.16], rz: [r + 0.12, r + 0.16], arc: [Math.PI - 0.32, Math.PI + 0.32], seg: 3, rows: 2, thick: 0.05 })),
   ];
 }
 

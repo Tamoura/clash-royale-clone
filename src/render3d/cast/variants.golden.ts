@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { THEME } from "../theme";
-import { ball, beard, box, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, helmWrap, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
+import { ball, beard, box, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, helmWrap, inHand, musket, pack, quiver, scimitar, swarmTurban, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
 import { SWARM_HEAD_SCALE } from "./rules";
 import type { Paint, Variant } from "./types";
 
@@ -472,7 +472,7 @@ export const GOLDEN: Record<string, Variant> = {
     paint: { "1,0": 0x4a3020, "0,1": SAND, "1,1": "team" },
     headScale: SWARM_HEAD_SCALE,
     extras: [
-      ...turban("team", SAND, HEAD_TOP - 0.18, 0.5),
+      ...swarmTurban(SAND),
       inHand(0x8a5a2e, () => cyl(0.045, 0.05, 2.0, 0, 0.55, 0, 6)),
       inHand(0xd8e2ec, () => cone(0.09, 0.3, 0, 1.68, 0, 0, 0, 6)),
     ],

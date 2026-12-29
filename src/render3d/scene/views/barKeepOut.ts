@@ -16,6 +16,37 @@ const SHIELD_HALF_H = 0.35;
 
 const P = new THREE.Vector3();
 
+/** Share of a troop's height, up from its feet, that a plate may cover without turning to glass: its shins. */
+const SHINS = 0.2;
+
+/**
+ * Where every troop on stage is on screen (CSS px from the top left of a
+ * `w` x `h` canvas), from above its shins to its crown, for the number
+ * plates to thin over (towerHp.ts thin). Reuses `out` and its boxes; returns
+ * how many it filled.
+ */
+export function troopBoxes(views: Iterable<EntityView>, camera: THREE.OrthographicCamera, w: number, h: number, out: PxBox[]): number {
+  let n = 0;
+  const px = (h * camera.zoom) / Math.max(1e-6, camera.top - camera.bottom);
+  for (const v of views) {
+    if (!v.isTroop || !v.root.visible) continue;
+    const p = v.root.position;
+    const lift = (v.hpGroup.userData.lift as number | undefined) ?? 1.6;
+    const foot = p.y + (v.rig?.hover ?? 0);
+    const box = (out[n] ??= { x0: 0, x1: 0, y0: 0, y1: 0 });
+    P.set(p.x, foot + (lift - (v.rig?.hover ?? 0)) * SHINS, p.z).project(camera);
+    const x = ((P.x + 1) / 2) * w;
+    box.y1 = ((1 - P.y) / 2) * h;
+    P.set(p.x, p.y + lift, p.z).project(camera);
+    box.y0 = ((1 - P.y) / 2) * h;
+    const half = Math.max(0.35, (v.hpGroup.userData.half as number | undefined) ?? 0.4) * px;
+    box.x0 = x - half;
+    box.x1 = x + half;
+    n++;
+  }
+  return n;
+}
+
 /**
  * Fill `out` with the bars among `views` and the number `plates` (CSS px
  * from the top left of a `w` x `h` canvas) as `camera` sees them, in view

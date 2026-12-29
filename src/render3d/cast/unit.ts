@@ -52,6 +52,8 @@ export interface KitUnit {
   hitT: number;
   /** Seconds accumulated since the mixer last stepped. */
   acc: number;
+  /** Which beat of its swarm it steps to (mates.ts). */
+  beat: number;
   dying: boolean;
 }
 
@@ -163,6 +165,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     cardId,
     hitT: 0,
     acc: 0,
+    beat: 0,
     dying: false,
     mount,
     caster: mount ? mount.mesh : mesh,

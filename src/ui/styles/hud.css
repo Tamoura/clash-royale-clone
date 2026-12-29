@@ -2386,24 +2386,34 @@
   top: 0;
   box-sizing: border-box;
   /* HP_PLATE_PX at the Settings text size; its width is set from hpPlateWidthPx */
-  height: calc(24px * var(--text-scale));
-  padding: 0 4px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 7px;
+  height: calc(18px * var(--text-scale));
+  padding: 0;
+  border-radius: 6px;
   background: rgba(12, 16, 28, 0.88);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   color: #fff;
+  /* a dark edge of its own: the digits read on any castle when the plate is glass */
+  text-shadow:
+    1px 1px 1px #0c101c,
+    -1px 1px 1px #0c101c,
+    1px -1px 1px #0c101c,
+    -1px -1px 1px #0c101c,
+    0 0 3px #0c101c;
+  transition: background-color 0.25s;
   font-family: var(--cr-font);
   /* HP_NUMBER_FONT_PX at the Settings text size: the digits stand 13 to 14 px at normal size */
   font-size: calc(18px * var(--text-scale));
   font-weight: 400; /* Lilita One is a heavy face; no faux bold */
   font-synthesis: none;
-  line-height: calc(22px * var(--text-scale));
+  line-height: calc(18px * var(--text-scale));
   text-align: center;
   white-space: nowrap;
   direction: ltr;
   unicode-bidi: isolate;
   will-change: transform;
+}
+/* A troop stands behind the plate: only the digits stay (towerHp.ts thin). */
+.tower-hp[data-glass] {
+  background: rgba(12, 16, 28, 0.22);
 }
 /* Arabic-Indic digits come from Baloo Bhaijaan 2, in its extra bold. */
 :root[data-edition="arabic"] .tower-hp {
