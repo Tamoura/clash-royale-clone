@@ -786,6 +786,8 @@ export function row(s: Street, sx: number, x0: number, x1: number, z: number, st
 
 /** The far band's ground meets the sky here (kits.ts). */
 const FAR_Z = -20.1;
+/** How far out the streets go: past both edges of the widest frame, a phone held sideways. */
+const EDGE_X = 33;
 
 /**
  * The street behind the far King: tall houses close on either side of him,
@@ -797,10 +799,10 @@ export function farStreet(look: ArenaLook): Street {
   const { r } = s;
   s.pave(-4.9, 4.9, -20.4, -16.35);
   for (const sx of [-1, 1]) {
-    s.pave(sx < 0 ? -26 : 9.7, sx < 0 ? -9.7 : 26, -17.8, -16.35);
+    s.pave(sx < 0 ? -EDGE_X : 9.7, sx < 0 ? -9.7 : EDGE_X, -17.8, -16.35);
     house(s, sx * 3.68, -18.3, 2.4, { n: sx < 0 || r.golden ? 3 : 2, shop: sx < 0 || r.golden, roof: sx < 0 ? 0.1 : 0.6 }, 1.24);
     row(s, sx, 4.9, 9.7, FAR_Z, () => 3, { hidden: true });
-    row(s, sx, 9.7, 25.6, -17.75, (i) => (i % 3 === 1 ? 3 : 2));
+    row(s, sx, 9.7, EDGE_X, -17.75, (i) => (i % 3 === 1 ? 3 : 2));
     crateAt(s, sx * 2.62, -17.5, 0.42);
     crateAt(s, sx * 2.7, -17.55, 0.3, 0.34);
     lampAt(s, sx * 5.15, 1.75, -17.0, r.glows[0], false, 1.8);
@@ -851,7 +853,7 @@ const CANAL = 1.3;
 const KERB_X = 9.75;
 
 /** One long side's town, from |x| = `inner` outward to `outer`. */
-export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 26): Street {
+export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = EDGE_X): Street {
   const s = new Street(streetRecipe(look), `street:${look.id}:${sx}`);
   const [a, b] = sx < 0 ? [-outer, -KERB_X] : [KERB_X, outer];
   const far = look.street?.far;
