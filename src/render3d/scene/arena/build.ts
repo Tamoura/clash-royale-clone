@@ -30,6 +30,7 @@ import { buildLife, updateLife, type Life } from "./life";
 import { LightPools, type LightSpot } from "./lightPools";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
+import { dressStreets, updateStreets, type Street } from "./street";
 import { buildGoldenSurround } from "./golden";
 import { buildLandmark } from "./landmarks";
 import { warmShaders } from "../post";
@@ -60,6 +61,8 @@ interface ArenaArt {
   level: QualityLevel | null;
   /** The instanced chibi crowd (null when there are no seats). */
   crowd: Crowd | null;
+  /** The streets' light cards (street.ts): signs breathe, marbles roll. */
+  streets: THREE.Object3D[];
   /** Side strips (forest, outer ring) and where their inner edge sits. */
   sides: Array<{ obj: THREE.Object3D; innerX: number; allowed: boolean }>;
   /** Seconds of tower-hit wave left, and the clock it runs on. */
@@ -275,9 +278,10 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   apron.position.y = -0.24;
   apron.receiveShadow = true;
   apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
+  apron.renderOrder = 2; // after everything that stands on it: what they cover is never shaded
   b.arenaGroup.add(apron);
 
-  const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK);
+  const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK, (c) => b.glow(c));
 
   // Strings of glowing lanterns flanking the field (look-dependent).
   // Unlit glow material, so the bloom pass makes them softly radiate;
@@ -580,6 +584,14 @@ export function buildArena(b: Battle3D): void {
   const kitSeats: CrowdSeat[] = backdrop.seats.map((st) => ({ x: st.x, z: st.z, y: st.y, face: 0, side: "enemy" }));
   const crowd = installCrowd(b, [...kitSeats, ...seats]);
   for (const l of backdrop.lights) lights.push({ ...l, backdrop: true });
+  // The streets round the court: their lamps pool light too, and every lamp,
+  // window and sign is listed for whoever reflects them or gives them beams
+  // (host's view; they turn with the set, as applyEndStrings turns it).
+  const sides = (surround.userData.streets ?? []) as Pick<Street, "lights" | "pools">[];
+  for (const st of sides) lights.push(...st.pools);
+  const streetLights = [...backdrop.streetLights, ...sides.flatMap((st) => st.lights)];
+  if (streetLights.length) b.arenaGroup.userData.lights = streetLights;
+  else delete b.arenaGroup.userData.lights;
 
   // The Islamic lane strips are baked into the floor paint now.
   const river = finishArena(b);
@@ -587,7 +599,7 @@ export function buildArena(b: Battle3D): void {
   surround.add(life.group);
   for (const m of [life.butterflies, life.birds]) if (m) b.arenaGroup.add(m);
 
-  const pools = new LightPools(lights, LOOK.nightPools);
+  const pools = new LightPools(lights, LOOK.nightPools || !!LOOK.street?.night);
   b.arenaGroup.add(pools.group);
   const ambient = buildAmbient(LOOK, hashString(`ambient:${LOOK.id}`));
   if (ambient) b.arenaGroup.add(ambient.points);
@@ -602,6 +614,7 @@ export function buildArena(b: Battle3D): void {
     kitSeats: kitSeats.length,
     level: null,
     crowd,
+    streets: b.arenaGroup.getObjectsByProperty("name", "street-lights"),
     sides: [],
     wave: 0,
     waveT: 0,
@@ -909,6 +922,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
       const h = b.renderer.domElement.height || 1;
       updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), b.still, gust * GUST_DRIFT);
     }
+    updateStreets(art.streets, b.hemi, b.sun, b.fillLight, dt, b.still);
     updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, b.still, gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
@@ -989,6 +1003,7 @@ export function applyArenaQuality(b: Battle3D, level: QualityLevel): void {
   const art = ART.get(b);
   if (!art) return;
   art.level = level;
+  dressStreets(b.arenaGroup, level);
   // Tufts on the top three levels; the outer dressing (forest, town) from
   // 'full' and 'inner' down to nothing at 'min' is kept: L4 must still look
   // finished, and those meshes cast no shadow.

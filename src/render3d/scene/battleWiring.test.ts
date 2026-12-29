@@ -179,6 +179,7 @@ describe("the arena follows whoever is watching", () => {
       scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-10, 10, 18, -18), arenaGroup: new THREE.Group(), glowMats, quality: { level: QUALITY_LEVELS[0], index: 0 },
       renderer: { capabilities: {}, shadowMap: {}, domElement: { height: 844 } }, waterTime: 0, dayPhase: 0, gustT: 0, cheer: 0, still: false, festive: false,
       glow: (c: number) => new THREE.MeshBasicMaterial({ color: c, fog: false }),
+      hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), fillLight: new THREE.DirectionalLight(), // the street's walls follow them
     } as unknown as Battle3D;
     buildArena(b);
     const art = arenaArt(b)!;

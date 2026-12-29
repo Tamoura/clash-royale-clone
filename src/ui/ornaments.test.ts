@@ -46,6 +46,7 @@ import { paintStunSwirls } from "../render3d/scene/views/troops";
 import { paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
 import { rosetteShapes } from "../render3d/scene/arena/build";
+import { CELL_BOX, SIGNS, paintStreetAtlas } from "../render3d/scene/arena/streetAtlas";
 import { legendaryFinish } from "./cardFrame";
 import { DECK, TOKEN_IDS, getCard } from "../game/cards";
 import { EMOTE_ARTS, emoteSvg } from "./emoteArt";
@@ -1399,6 +1400,30 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
       }
       expect(r.texts).toEqual([]);
     }
+  });
+
+  it("the streets' sheet in both editions: picture signs, windows, neighbours, cats; no star, no cross, nothing written (round 13)", () => {
+    // The guard sees a window with crossed glazing bars (which these have not).
+    const bars = recordingCanvas();
+    bars.ctx.fillRect(28, 10, 6, 44);
+    bars.ctx.fillRect(9, 29, 44, 6);
+    expect(marksDrawn(bars.pieces)).toHaveLength(1);
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintStreetAtlas(r.ctx, golden);
+      expect(r.texts).toEqual([]);
+      for (const [name, [x, y, w, h]] of Object.entries(CELL_BOX)) {
+        const pieces = r.pieces.filter((p) => {
+          const n = p.pts.length;
+          const [cx, cy] = [p.pts.reduce((s, q) => s + q[0], 0) / n, p.pts.reduce((s, q) => s + q[1], 0) / n];
+          return cx >= x && cx < x + w && cy >= y && cy < y + h;
+        });
+        expect(pieces.length, name).toBeGreaterThan(0);
+        expect(marksDrawn(pieces), `${golden ? "golden" : "classic"} ${name}`).toEqual([]);
+      }
+    }
+    // Eight trades, each with its own picture.
+    expect(Object.keys(CELL_BOX).filter((c) => c.startsWith("sign"))).toHaveLength(SIGNS);
   });
 
   it("the ground marks (one set for both editions): a scorch, cracks, a crater, a ring and a shadow", () => {

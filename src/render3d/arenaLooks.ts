@@ -118,6 +118,12 @@ export interface ArenaLook {
   grade?: { saturation?: number; contrast?: number; tint?: [number, number, number]; vignette?: number };
   /** The Toy Tournament set's own palette (kerb, awnings, banks, crowd). Every look carries one. */
   stage?: StagePalette;
+  /**
+   * Streets of houses round the court (scene/arena/street.ts): down the long
+   * sides, and behind the far King too with `far`; `night` lights them from
+   * the first second.
+   */
+  street?: { night: boolean; far: boolean };
 }
 
 /**
@@ -351,7 +357,7 @@ export const ARABIC_LOOK: ArenaLook = {
   ...LOOKS.neon,
   id: "souk",
   grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.3 },
-  sky: 0x141a38, apron: 0x8a6f48, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
+  sky: 0x141a38, apron: 0x6c5a6e, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
   fogNear: 30, fogFar: 62,
   hemiSky: 0xcfd8ff, hemiGround: 0x4a3a58, hemiIntensity: 0.95, sun: 0xfff2d8, fill: 0xffe2b8,
   nightSky: 0x0a0e24,
@@ -529,9 +535,16 @@ export function stagePalette(look: ArenaLook): StagePalette {
   };
 }
 
-// Every look carries its stage palette.
+/** The Classic looks that stand in a town (see ArenaLook.street): the toy town by night, a harbour, the festival's own streets. */
+const STREETS: Readonly<Record<string, ArenaLook["street"]>> = {
+  neon: { night: true, far: true }, bone: { night: false, far: false }, royal: { night: false, far: false },
+};
+
+// Every look carries its stage palette. Every Golden Age arena stands in its town, on the
+// night sets with the lamps lit; the souk's and the palace courts' street runs behind the far King too.
 for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
   look.stage = stagePalette(look);
+  look.street = look.islamic ? { night: look.nightPools, far: look.backdrop === "minaret" } : STREETS[look.id];
 }
 
 /** Which Islamic world each trophy-road arena is staged in. */
