@@ -699,7 +699,7 @@ export function streetAtlas(golden: boolean): THREE.Texture {
       g.canvas.height = STREET_ATLAS_H;
       paintStreetAtlas(g, golden);
       tex = new THREE.CanvasTexture(g.canvas);
-      tex.anisotropy = 2;
+      tex.minFilter = THREE.LinearMipmapNearestFilter; // the camera never moves nearer: one mip is enough, and a weak tablet reads half as much
     } else {
       tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
       tex.needsUpdate = true;

@@ -278,6 +278,7 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   apron.position.y = -0.24;
   apron.receiveShadow = true;
   apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
+  apron.renderOrder = 2; // after everything that stands on it: what they cover is never shaded
   b.arenaGroup.add(apron);
 
   const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK, (c) => b.glow(c));
@@ -921,7 +922,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
       const h = b.renderer.domElement.height || 1;
       updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), b.still, gust * GUST_DRIFT);
     }
-    updateStreets(art.streets, dt, b.still);
+    updateStreets(art.streets, b.hemi, b.sun, b.fillLight, dt, b.still);
     updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, b.still, gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;

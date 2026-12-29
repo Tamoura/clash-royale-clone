@@ -14,8 +14,8 @@
  * hold rows of them one behind the other, each with its own bit of street.
  *
  * One street is two draws: the walls (one merged mesh on the shared sheet,
- * streetAtlas.ts, the evening painted into its vertices: warm at the doors,
- * cool at the roofs) and the lights (instanced cards: windows, shops, signs,
+ * streetAtlas.ts, all its light painted into the vertices, warm at the doors
+ * and cool at the roofs, so a pixel costs one texture read) and the lights (instanced cards: windows, shops, signs,
  * lamps, and the glow they lay on wall and wet ground). Each card carries its
  * glow colour and whether it is on in one attribute, `iGlow` (r, g, b, on).
  *
@@ -26,7 +26,8 @@
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
 import type { QualityLevel } from "../../quality";
-import { sculptMaterial, tone } from "../views/towerCraft";
+import { LIGHT_RIG, rigAt, type RigState } from "../sky";
+import { tone } from "../views/towerCraft";
 import { hashString } from "./groundPaint";
 import type { LightSpot } from "./lightPools";
 import { SIGNS, SIGN_COLORS, cellUv, streetAtlas, type StreetCell } from "./streetAtlas";
@@ -71,6 +72,9 @@ export interface StreetRecipe {
   low: V3;
   high: V3;
   sky: V3;
+  /** What the arena's light rig gives a front and a roof as the battle starts (rigLight). */
+  front: V3;
+  up: V3;
 }
 
 /** The street a look builds. Night streets are lit from the first second. */
@@ -89,12 +93,44 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
         trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x7a8a96, 0x9a7a5a], domes: [0x59c8a0],
         ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffae58, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
+  const rig = rigAt(look, 0);
   return {
+    front: rigLight(rig, 0, 1), up: rigLight(rig, 1, 0),
     golden, night, ...base, water: tone(mix(look.band.fill, night ? 0x9ab0d8 : 0xffffff, 0.2), night ? 0.92 : 0.84, 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
     high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
     sky: night ? (golden ? [0.5, 0.5, 0.8] : [0.6, 0.57, 0.86]) : [1.02, 1.0, 0.96],
   };
+}
+
+// The coloured toon ramp every arena prop is lit through (characters3d.ts gradientMap): shade, half-tone, light.
+const RAMP: readonly V3[] = [[0.36, 0.39, 0.62], [0.73, 0.73, 0.85], [1, 0.98, 0.92]];
+const L = new THREE.Vector3();
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const RIM = new THREE.Color(LIGHT_RIG.rimColor);
+
+/** The colour the rig's light has on a surface facing (0, ny, nz): what three's toon shader would work out per pixel. */
+export function rigLight(rig: RigState, ny: number, nz: number): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  const add = (at: THREE.Vector3, c: THREE.Color, i: number): void => {
+    L.copy(at).normalize();
+    const u = (L.y * ny + L.z * nz) * 0.5 + 0.5;
+    const [a, b] = [smooth(0.43, 0.53, u), smooth(0.66, 0.8, u)];
+    c.toArray().forEach((v, k) => {
+      const half = RAMP[0][k] + (RAMP[1][k] - RAMP[0][k]) * a;
+      out[k] += (v * i * (half + (RAMP[2][k] - half) * b)) / Math.PI;
+    });
+  };
+  add(LIGHT_RIG.sunPosition, rig.sunColor, rig.sunIntensity);
+  add(LIGHT_RIG.rimPosition, RIM, LIGHT_RIG.rimIntensity);
+  add(LIGHT_RIG.fillPosition, rig.fillColor, rig.fillIntensity);
+  const t = ny * 0.5 + 0.5;
+  const [sky, ground] = [rig.hemiSky.toArray(), rig.hemiGround.toArray()];
+  for (let k = 0; k < 3; k++) out[k] += ((ground[k] + (sky[k] - ground[k]) * t) * rig.hemiIntensity) / Math.PI;
+  return out;
 }
 
 const hexOf = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
@@ -111,26 +147,24 @@ interface Pencil {
   k: number;
 }
 
-/** Everything lit by the scene: quads on the shared sheet, one merged mesh. */
+/** Everything that is not a light: quads on the shared sheet, one merged mesh, its light painted in. */
 class Walls {
   readonly pos: number[] = [];
-  readonly nor: number[] = [];
   readonly uv: number[] = [];
   readonly col: number[] = [];
 
   constructor(private readonly r: StreetRecipe, private readonly at: Pencil) {}
 
   private vert(p: V3, n: V3, u: number, v: number): void {
-    const { low, high, sky } = this.r;
+    const { low, high, sky, front, up } = this.r;
     const { x, z, k: size } = this.at;
     const t = Math.min(1, Math.max(0, (p[1] * size - 0.2) / 3.4));
-    const up = Math.max(0, n[1]);
+    const top = Math.max(0, n[1]) * 0.9;
     this.pos.push(x + p[0] * size, p[1] * size, z + p[2] * size);
-    this.nor.push(n[0], n[1], n[2]);
     this.uv.push(u, v);
     for (let k = 0; k < 3; k++) {
-      const wall = low[k] + (high[k] - low[k]) * t;
-      this.col.push((k ? (k === 1 ? C.g : C.b) : C.r) * (wall + (sky[k] - wall) * up * 0.85));
+      const wall = (low[k] + (high[k] - low[k]) * t) * front[k];
+      this.col.push((k ? (k === 1 ? C.g : C.b) : C.r) * (wall + (sky[k] * up[k] - wall) * top));
     }
   }
 
@@ -376,15 +410,12 @@ export class Street {
     const map = streetAtlas(this.r.golden);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.walls.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.walls.nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(this.walls.uv, 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.walls.col, 3));
     g.computeBoundingSphere();
-    const mat = sculptMaterial(map);
-    mat.alphaTest = 0.5;
-    const mesh = new THREE.Mesh(g, mat);
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, vertexColors: true, alphaTest: 0.5 }));
     mesh.name = name;
-    mesh.receiveShadow = true; // the stands' shadows fall on the cobbles
+    mesh.renderOrder = -2; // first, so the ground under it is never shaded
     mesh.userData.noBatch = true;
 
     const lit = this.cards.count;
@@ -403,7 +434,7 @@ export class Street {
     cards.name = "street-lights";
     cards.renderOrder = -3; // under the light pools and everything a battle draws over its floor
     cards.userData.noBatch = true;
-    cards.userData.street = { all: this.cards.count, lit, rollers: this.rollers, rolling: true } satisfies StreetCards;
+    cards.userData.street = { all: this.cards.count, lit, rollers: this.rollers, rolling: true, dawn: this.r.front } satisfies StreetCards;
     mesh.add(cards);
     return mesh;
   }
@@ -415,6 +446,8 @@ interface StreetCards {
   lit: number;
   rollers: Roller[];
   rolling: boolean;
+  /** The light painted into the walls (StreetRecipe.front). */
+  dawn: V3;
 }
 
 /** The graphics ladder: the low levels keep every house, window and sign, and leave out the light washed over them. */
@@ -430,13 +463,21 @@ export function dressStreets(root: THREE.Object3D, level: Pick<QualityLevel, "tu
 /** Seconds a marble takes down its run. */
 const ROLL_SEC = 26;
 
-/** Per frame: the signs breathe and the marbles roll; with reduced motion the street stands still. */
-export function updateStreets(streets: readonly THREE.Object3D[], dt: number, still: boolean): void {
-  if (still) return;
-  STREET_CLOCK.value += dt;
+/**
+ * Per frame: the walls follow the living sky (their painted light times how
+ * the rig has changed since the start), the signs breathe and the marbles
+ * roll; with reduced motion nothing in the street moves.
+ */
+export function updateStreets(streets: readonly THREE.Object3D[], hemi: THREE.HemisphereLight, sun: THREE.Light, fill: THREE.Light, dt: number, still: boolean): void {
+  if (!streets.length) return;
+  if (!still) STREET_CLOCK.value += dt;
+  const light = rigLight({ hemiSky: hemi.color, hemiGround: hemi.groundColor, hemiIntensity: hemi.intensity, sunColor: sun.color, sunIntensity: sun.intensity, fillColor: fill.color, fillIntensity: fill.intensity }, 0, 1);
   for (const o of streets) {
     const s = o.userData.street as StreetCards;
-    if (!s.rolling || !s.rollers.length || !o.parent?.visible) continue;
+    const walls = o.parent as THREE.Mesh;
+    if (!walls.visible) continue;
+    (walls.material as THREE.MeshBasicMaterial).color.setRGB(light[0] / s.dawn[0], light[1] / s.dawn[1], light[2] / s.dawn[2]);
+    if (still || !s.rolling || !s.rollers.length) continue;
     const at = ((o as THREE.Mesh).geometry as THREE.BufferGeometry).getAttribute("iP") as THREE.InstancedBufferAttribute;
     for (const m of s.rollers) {
       const n = m.track.length / 3 - 1;

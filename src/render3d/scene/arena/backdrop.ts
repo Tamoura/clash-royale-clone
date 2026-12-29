@@ -256,6 +256,7 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
   farGeo.translate(0, -0.45, GROUND_EDGE_Z + 50);
   const far = new THREE.Mesh(farGeo, farGroundMaterial(look));
   far.name = "far ground";
+  far.renderOrder = 3; // last: the court, the apron and the street hide nearly all of it
   group.add(far);
 
   const kit = buildKit(look.backdrop, look);
