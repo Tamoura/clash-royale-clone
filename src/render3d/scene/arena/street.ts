@@ -78,9 +78,9 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
         ground: night ? mix(look.apron, 0xa098b8, 0.5) : mix(t!.plaster, look.apron, 0.6), glows: [0xffbc66, 0xffc878, 0xffb860, 0xffd898, 0xffbc66, 0x86e0cc],
       }
     : {
-        walls: night ? [0xb8785c, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xf4c878, 0xf8ecc8, 0x9cdcc4, 0xfaf0dc, 0xf4b48c, 0xc8c4ee],
-        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : snow ? [0xf4f8fc, 0xe6eef6] : [0xd0824a, 0x4f9c8c, 0xe0a850, 0x9a82c0], domes: [0x59c8a0],
-        ground: night ? 0x8c86a8 : mix(look.apron, 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
+        walls: night ? [0xc4825c, 0xbc6484, 0x5cc0a4, 0xeec062, 0x9a7ce0, 0xe09c7c] : [0xf4c878, 0xf8ecc8, 0x9cdcc4, 0xfaf0dc, 0xf4b48c, 0xc8c4ee],
+        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x8a50b4, 0x2f9c94, 0xc2708c, 0xd89a3c] : snow ? [0xf4f8fc, 0xe6eef6] : [0xd0824a, 0x4f9c8c, 0xe0a850, 0x9a82c0], domes: [0x59c8a0],
+        ground: night ? 0x8c86a8 : mix(look.apron, 0xe8dcc0, 0.35), glows: [0xffb448, 0xffcc70, 0xffb050, 0xffd888, 0xffc058, 0x90f0cc],
       };
   const rig = rigAt(look, 0);
   return {
@@ -484,7 +484,7 @@ function windowAt(s: Street, x: number, y: number, z: number, k = 1): void {
   const c = s.pick(r.glows);
   const w = 0.52 * k;
   const h = 0.66 * k;
-  s.card(x, y, z + 0.015, w, h, cell, c, 1.5, on);
+  s.card(x, y, z + 0.015, w, h, cell, c, 1.7, on);
   s.slab(x, y - h / 2 - 0.05, z + 0.1, w + 0.12, 0.06, 0.1, r.trim, "white", false);
   if (!r.golden && s.rand() < 0.6) {
     const c2 = tone(s.pick(r.roofs), 1.15);
@@ -794,7 +794,7 @@ export function farStreet(look: ArenaLook): Street {
     lampAt(s, sx * 5.15, 1.75, -17.0, r.glows[0], false, 1.8);
   }
   // The gate the street goes on through, and what rises over it.
-  tower(s, r.golden ? -1.05 : -0.25, -20.8);
+  tower(s, r.golden ? -1.05 : -1.5, -20.8); // beside the moon
   s.card(0, 1.08, -20.15, 2.2, 2.2, "gate", 0xffe0b0, 0.95);
   if (r.golden) {
     s.slab(0, 0, -20.2, 5.0, 2.7, 0.9, r.walls[2], "wall2");
@@ -804,7 +804,7 @@ export function farStreet(look: ArenaLook): Street {
     s.walls.quad([-2.6, 2.1, -20.0], [5.2, 0, 0], [0, 0.9, -1.0], "roof", r.roofs[1]);
     s.slab(0, 2.06, -19.98, 5.2, 0.1, 0.1, r.trim, "white", false);
     // A run comes over the roofs, crosses the street under the clock and zigzags down a house front.
-    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.6, 1.0, -17.2]], 0xb48ae8, 0xe0c0ff, 7);
+    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.6, 1.0, -17.2]], 0xe884f4, 0xffd8ff, 7);
   }
   for (const sx of [-1, 1]) lampAt(s, sx * 1.7, 1.7, -20.15, r.glows[0], true, 1.6);
   return s;
