@@ -298,6 +298,7 @@ const DOME_FRAG = /* glsl */ `
   uniform vec3 uBelly;
   uniform vec4 uGlow;
   uniform float uDrift;
+  uniform float uFar;
   varying vec2 vP;
   float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
   float puffs(vec2 p) {
@@ -331,7 +332,7 @@ const DOME_FRAG = /* glsl */ `
     col = mix(col, uZen, pow(z, 0.8));
     vec2 g = (vP - vec2(-5.0, 2.6)) * vec2(0.16, 0.3);
     col += uGlow.rgb * uGlow.a * exp(-dot(g, g) * 1.6);
-    clouds(col, 4.6, 0.62, 1.5, 2.6, 11.0, 0.5, 0.6);
+    if (uFar > 0.0) clouds(col, 4.6, 0.62, 1.5, 2.6, 11.0, 0.5, 0.6);
     clouds(col, 7.4, 1.25, 2.4, 4.9, 37.0, 1.0, 0.92);
     gl_FragColor = vec4(col, 1.0);
   }
@@ -407,6 +408,7 @@ function buildSkyRig(b: Battle3D): SkyRig {
       uBelly: { value: new THREE.Color() },
       uGlow: { value: new THREE.Vector4() },
       uDrift: { value: 0 },
+      uFar: { value: 1 },
     },
     vertexShader: DOME_VERT,
     fragmentShader: DOME_FRAG,
@@ -618,6 +620,8 @@ export function gradeSky(b: Battle3D, dt: number): void {
   sky3.time += dt;
   // The clouds slide by, slower with reduced motion, and rest at the lowest level.
   if (b.quality.level.shadowSize > 0) sky3.dome.uniforms["uDrift"].value += dt * SKY_DRIFT * (b.still ? 0.3 : 1);
+  // The small far clouds are left out where every pixel counts (they pay there for the lamps' light).
+  sky3.dome.uniforms["uFar"].value = b.quality.level.beams === "none" ? 0 : 1;
   followCamera(b, sky3);
   const nightPlace = lampsFrom(LOOK) >= 1;
   const lit = nightPlace ? 0.7 + 0.3 * duskRamp(p) : duskRamp(p);

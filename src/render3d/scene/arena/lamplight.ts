@@ -196,6 +196,7 @@ export function harvestLamps(
     let turner: THREE.Object3D | null = null;
     let end: "player" | "enemy" | undefined;
     for (let p: THREE.Object3D | null = mesh; p && p !== root; p = p.parent) {
+      if (p.name === "festoons") return; // Ramadan's extra lanterns come and go with their switch, and always burn
       if (p.name === "surround" || p.name === "backdrop") turner = p;
       if (p === ends.player) end = "player";
       if (p === ends.enemy) end = "enemy";

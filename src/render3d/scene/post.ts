@@ -124,8 +124,8 @@ export function finalFragmentShader(): string {
       main,
       /* glsl */ `void main() {
         vec4 col = uFxaa > 0.5 ? ApplyFXAA( tDiffuse, resolution.xy, vUv ) : film( texelFetch( tDiffuse, ivec2( gl_FragCoord.xy ), 0 ), vUv );
-        float edge = max( 1.0 - vUv.x / uEdge.y, ( vUv.x - uEdge.z ) / ( 1.0 - uEdge.z ) );
-        col.rgb = mix( col.rgb, vec3( 4.0, 8.0, 20.0 ) / 255.0, uEdge.x * clamp( edge, 0.0, 1.0 ) );
+        float edge = uEdge.x > 0.0 ? max( 1.0 - vUv.x / uEdge.y, ( vUv.x - uEdge.z ) / ( 1.0 - uEdge.z ) ) : 0.0;
+        if ( edge > 0.0 ) col.rgb = mix( col.rgb, vec3( 4.0, 8.0, 20.0 ) / 255.0, uEdge.x * clamp( edge, 0.0, 1.0 ) );
         // A still grain under one step of the screen's own: long night gradients never show bands.
         if ( uGrain > 0.0 ) col.rgb += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) * uGrain;
         gl_FragColor = vec4( min( col.rgb + uFlash, 1.0 ), col.a );

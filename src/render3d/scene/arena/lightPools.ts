@@ -227,7 +227,8 @@ export class LightPools {
    * As the quality level draws: the outer ring's lamps with their ring, the
    * halos stronger where there is no bloom to carry the glow, and at the
    * levels without beams a plain set (no light from tube strips, no wide
-   * reach over the kerb): it must not cost a weak tablet anything.
+   * reach over the kerb, no halos on the castles, whose windows are painted
+   * lit): it must not cost a weak tablet anything.
    */
   dress(level: Pick<QualityLevel, "dressing" | "bloom" | "beams">): void {
     for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = level.bloom > 0 ? 1 : HALO_ALONE;
@@ -277,7 +278,7 @@ export class LightPools {
     const level = on ? NIGHT_NATIVE_FLOOR + (1 - NIGHT_NATIVE_FLOOR) * duskRamp(dayPhase) : 0;
     for (const m of [this.pools, this.halos, this.windows]) {
       m.material.uniforms["uLevel"].value = level;
-      m.visible = on && (m === this.windows || this.spots.length > 0);
+      m.visible = on && (m === this.windows ? !this.plain : this.spots.length > 0);
     }
     if (on) {
       let mask = 0;
