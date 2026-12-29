@@ -223,14 +223,17 @@ describe("cast swarm rule (a packed swarm reads as many small soldiers of one si
     for (const g of [dome, cuff, ...marks]) g.dispose();
   });
 
-  it("every swarm card's headgear comes in three cuts, and the crown of at least one is a pale mark (round 14)", () => {
+  it("every swarm card's headgear comes in three cuts, and every head has something pale among its team cloth (round 14)", () => {
     for (const [ed, roster] of EDITIONS) {
       for (const id of swarmIds(roster)) {
         const head = (roster[id].extras ?? []).filter((x) => x.bone === "head");
         const cuts = new Set(head.map((x) => x.mate ?? 0));
         for (let c = 1; c <= MATE_CAPS; c++) expect(cuts.has(c), `${ed}:${id} cut ${c}`).toBe(true);
         expect(Math.max(...cuts), `${ed}:${id}`).toBe(MATE_CAPS);
-        expect(head.some((x) => x.color === "teamLight"), `${ed}:${id} pale mark`).toBe(true);
+        // A pale mark on each cut's crown, or one pale ring that all three wear.
+        const hsl = { h: 0, s: 0, l: 0 };
+        const pale = (x: Extra): boolean => x.color === "teamLight" || (typeof x.color === "number" && new THREE.Color(x.color).getHSL(hsl, THREE.SRGBColorSpace).l > 0.6);
+        for (let c = 1; c <= MATE_CAPS; c++) expect(head.some((x) => pale(x) && (!x.mate || x.mate === c)), `${ed}:${id} cut ${c} pale`).toBe(true);
         // The hood or turban under the marks is worn by all, in the team's own colour.
         expect(head.some((x) => x.color === "team" && !x.mate), `${ed}:${id}`).toBe(true);
       }

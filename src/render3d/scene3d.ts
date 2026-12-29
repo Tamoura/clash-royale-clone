@@ -994,7 +994,7 @@ export class Battle3D {
       getPrefs().textScale,
       this.hpClockMs,
     );
-    this.hpLayer.thin(this.underPlates, troopBoxes(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.underPlates));
+    this.hpLayer.thin(this.underPlates, troopBoxes(this.views.values(), restingCamera(this), c.clientWidth, c.clientHeight, this.underPlates));
   }
 
   /**

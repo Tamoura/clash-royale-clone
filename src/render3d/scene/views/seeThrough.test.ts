@@ -322,13 +322,18 @@ describe("the windows open, fade and close", () => {
 
   it("a swarm that has parted round the tower opens a window each side and leaves what stands between them whole", () => {
     const { cam, tower } = setup();
-    const xs = [2.6, 2.75, 2.9, 4.1, 4.25, 4.4];
-    const pack: SeeTroop[] = xs.map((x) => ({ key: {}, place: troopAt(x, 23, 1.9, 0.3) }));
-    updateSeeThrough(cam, 390, 844, [tower], pack, 1, true);
+    const at = (gap: number): SeeTroop[] => [-0.3, -0.15, 0, gap, gap + 0.15, gap + 0.3].map((x) => ({ key: {}, place: troopAt(3.5 - gap / 2 + x, 23, 1.9, 0.3) }));
     const w = tower.windows[0];
+    const inner = (): number => Math.min(...[0, 1].map((i) => Math.abs(w.uSeeA.value[i].x - mid) - w.uSeeB.value[i].x));
+    const mid = (toV(troopAt(3.5, 23)).project(cam).x * 390) / 2;
+    // Just parted: the two windows still meet in the middle, so nothing jumps.
+    updateSeeThrough(cam, 390, 844, [tower], at(0.76), 1, true);
     expect(w.uSeeN.value).toBe(2);
-    const mid = (new THREE.Vector3().copy(toV(troopAt(3.5, 23))).project(cam).x * 390) / 2;
-    for (let i = 0; i < 2; i++) expect(Math.abs(w.uSeeA.value[i].x - mid)).toBeGreaterThan(w.uSeeB.value[i].w);
+    expect(inner()).toBeLessThan(0.5);
+    const pack = at(1.8);
+    updateSeeThrough(cam, 390, 844, [tower], pack, 1, true);
+    expect(w.uSeeN.value).toBe(2);
+    expect(inner()).toBeGreaterThan(3);
   });
 
   it("a tower that is no longer passed (it fell) drops the troop's window", () => {

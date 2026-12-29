@@ -265,6 +265,13 @@ export function updateSeeThrough(
     let i = 0;
     for (; i < packs; i++) {
       packBox(camera, cssW, cssH, list, pxPerUnit, i === 0 ? -Infinity : split, packs === 2 && i === 0 ? split : Infinity);
+      if (packs === 2) {
+        // Parting packs keep their windows' inner edges together at first and draw them back as they go: no jump.
+        const at = V.set(split, 0, 0).project(camera).x * (cssW / 2);
+        const k = Math.max(0, (PACK_APART - packGap) / (PACK_APART - PACK_GAP));
+        if (BOX.x0 + BOX.x1 < 2 * at) BOX.x1 += (at - BOX.x1) * k;
+        else BOX.x0 += (at - BOX.x0) * k;
+      }
       const half = (BOX.x1 - BOX.x0) / 2;
       const mid = BOX.x0 + half;
       const cut = Math.min(half, (BOX.y1 - BOX.y0) / 2);
@@ -299,8 +306,11 @@ export function updateSeeThrough(
 /** Troops this small (tiles; swarmFx.ts SWARM_RADIUS) share one window from this many on. */
 const PACK_RADIUS = 0.3;
 const PACK_MIN = 3;
-/** A pack with this much room (world units) between two neighbours is two packs: the tower between them stays whole. */
+/** A pack with this much room (world units) between two neighbours starts to be two packs, and at PACK_APART the tower between them is whole again. */
 const PACK_GAP = 0.75;
+const PACK_APART = 1.5;
+/** The gap packSplit found last. */
+let packGap = 0;
 /** How wide the soft edge of a pack's window is (CSS px). */
 const PACK_EDGE_PX = 7;
 /** A pack's box on screen (CSS px from the canvas centre), the view depth behind which nothing is dropped, and how open its window is. */
@@ -319,6 +329,7 @@ function packSplit(list: readonly SeeTroop[]): number {
     gap = XS[i] - XS[i - 1];
     at = (XS[i] + XS[i - 1]) / 2;
   }
+  packGap = gap;
   return at;
 }
 

@@ -615,12 +615,12 @@ export function clearBakes(): void {
 // --------------------------------------------------------------- material
 
 /** How far "teamLight" (the mark on a swarm hood) is mixed from the team's colour toward white. */
-export const TEAM_LIGHT = 0.45;
-/** The dark edge painted round a swarm mate: what it leaves of the light, and where it starts and is full (1 - the normal toward the camera). */
-export const MATE_EDGE = "0.26, 0.22, 0.36";
+export const TEAM_LIGHT = 0.3;
+/** The dark edge painted round a swarm mate (its pale mark stays whole): what it leaves of the light, and where it starts and is full (1 - the normal toward the camera). */
+export const MATE_EDGE = "0.40, 0.36, 0.50";
 export const MATE_EDGE_FROM = 0.28;
 /** A mate's ink sits closer behind it than CAST_INK_DEPTH, so it also draws on the mates just behind: a line round every head, not only round the pack. */
-export const MATE_INK_DEPTH = 0.1;
+export const MATE_INK_DEPTH = 0.2;
 export const MATE_EDGE_TO = 0.78;
 
 /**
@@ -677,7 +677,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
         "#include <common>",
         "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform vec4 uMate;\nvarying float vTeam;",
       )
-      // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour.
+      // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour, in a swarm mate's own shade
+      // (a pale mark takes no lighter shade on top: no head goes white).
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -686,7 +687,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
            float _sat = max(_tx.r, max(_tx.g, _tx.b)) - min(_tx.r, min(_tx.g, _tx.b));
            if (_sat < 0.06) {
              vec3 _base = vTeam > 2.5 ? mix(uTeamMain, vec3(1.0), ${TEAM_LIGHT.toFixed(2)}) : vTeam > 1.5 ? uTeamDark : uTeamMain;
-             _base = uMate.x > 0.0 ? mix(_base, vec3(1.0), uMate.x) : _base * (1.0 + uMate.x);
+             _base = uMate.x > 0.0 ? mix(_base, vec3(1.0), uMate.x * step(vTeam, 2.5)) : _base * (1.0 + uMate.x);
              float _t = clamp((_tx.g - 0.25) / 0.75, 0.0, 1.0);
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
@@ -704,7 +705,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
         "#include <dithering_fragment>",
         `${INK_FRAGMENT}
            ${rimGlsl("(uRim * (1.0 - uMate.z))")}
-           gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
+           gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * step(vTeam, 2.5) * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
            float _k = max(_tint.r, max(_tint.g, _tint.b));
            if (_k > 0.001) gl_FragColor.rgb = mix(gl_FragColor.rgb, _tint / _k, min(_k, ${TINT_MAX.toFixed(2)}));
            ${litClampGlsl()}

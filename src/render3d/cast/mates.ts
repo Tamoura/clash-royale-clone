@@ -19,7 +19,7 @@ import type { Vector4 } from "three";
 import type { KitUnit } from "./unit";
 
 /** The three shades: a mix toward white (over 0) or toward black (under 0). */
-export const MATE_SHADES: readonly number[] = [0, 0.22, -0.22];
+export const MATE_SHADES: readonly number[] = [0, 0.15, -0.22];
 /** The three sizes, as a share of the card's own: packed bodies leave a little air between them. */
 export const MATE_SIZES: readonly number[] = [0.96, 0.9, 1.0];
 /** Caps a swarm card's geometry holds (Extra.mate 1 to MATE_CAPS). */

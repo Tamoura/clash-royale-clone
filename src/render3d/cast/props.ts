@@ -206,8 +206,9 @@ export const HOOD_TILT = 0.55;
  * back of the skull down to the nape and stops above the eyes, and a rolled
  * cuff round its rim in the darker team shade. On the crown, in a pale team
  * shade, one of three marks by the mate (mates.ts): two little round ears
- * (the card's picture wears them too), a padded ridge from brow to nape, or
- * a round patch. A pale mark in a dark
+ * (the card's picture wears them too), a bobble, or a round pale crown.
+ * Round and whole, each of them: a stripe over a round head bends into an
+ * arc from here, and no crescent is drawn anywhere. A pale mark in a dark
  * ring per head is what the battle camera tells heads apart by. All cloth.
  */
 export function skullHood(): Extra[] {
@@ -220,8 +221,8 @@ export function skullHood(): Extra[] {
   return [
     x("head", "team", () => tip(new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * cut)), { cloth: true }),
     x("head", "teamDark", () => tip(new THREE.TorusGeometry(rimR, 0.08, 6, 16).rotateX(Math.PI / 2).translate(0, rimY, 0)), { cloth: true }),
-    mark(3, () => new THREE.SphereGeometry(r * 0.56, 10, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, r * 0.58, 0)),
-    mark(2, () => new THREE.TorusGeometry(r * 0.97, 0.11, 5, 10, Math.PI * 0.95).rotateY(Math.PI / 2).rotateX(-0.08)),
+    mark(2, () => new THREE.SphereGeometry(0.16, 8, 6).translate(0, r + 0.09, 0)),
+    mark(3, () => new THREE.SphereGeometry(r * 1.03, 14, 2, 0, Math.PI * 2, 0, (Math.PI * cut * 2) / 7)),
     ...[-1, 1].map((side) => mark(1, () => new THREE.SphereGeometry(0.17, 8, 6).translate(side * r * 0.68, r * 0.74, r * 0.3))),
   ];
 }
@@ -229,9 +230,10 @@ export function skullHood(): Extra[] {
 /**
  * A militia swarm's turban (Golden Age; swarm rule, rules.ts): the outer
  * roll in the team's colour round a sand roll, and one of three crowns by
- * the mate (mates.ts): the round one in the team's colour, a taller felt
- * cap in its darker shade, or a pale one with the cloth's tail hanging at
- * the back. All cloth.
+ * the mate (mates.ts): a round one, a taller felt cap in the darker team
+ * shade, or a flat one with the cloth's tail hanging at the back. The sand
+ * roll is each head's pale ring, so the crowns keep the team's own colour.
+ * All cloth.
  */
 export function swarmTurban(roll: Paint, y = HEAD_TOP - 0.18, r = 0.5): Extra[] {
   const crown = (mate: number, color: Paint, geo: () => THREE.BufferGeometry): Extra => x("head", color, geo, { cloth: true, mate });
@@ -239,7 +241,7 @@ export function swarmTurban(roll: Paint, y = HEAD_TOP - 0.18, r = 0.5): Extra[] 
     ...turban("team", roll, y, r).slice(0, 2),
     crown(1, "team", () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.9)),
     crown(2, "teamDark", () => cap(r * 0.74, 0.5, 0, y + 0.2, 0, 1.5)),
-    crown(3, "teamLight", () => cap(r * 0.82, 0.5, 0, y + 0.2, 0, 0.8)),
+    crown(3, "team", () => cap(r * 0.84, 0.5, 0, y + 0.2, 0, 0.6)),
     crown(3, "team", () => drape({ top: y + 0.04, bottom: y - 0.72, rx: [r + 0.12, r + 0.16], rz: [r + 0.12, r + 0.16], arc: [Math.PI - 0.32, Math.PI + 0.32], seg: 3, rows: 2, thick: 0.05 })),
   ];
 }
