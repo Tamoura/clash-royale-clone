@@ -34,7 +34,7 @@ import type { LightSpot } from "./lightPools";
 import { SIGNS, SIGN_COLORS, cellUv, streetAtlas, type StreetCell } from "./streetAtlas";
 
 type V3 = readonly [number, number, number];
-const INK = 0x1c1430;
+export const INK = 0x1c1430;
 
 /** The street's own clock: signs breathe and marbles roll on it (seconds; it stands with reduced motion). */
 export const STREET_CLOCK = { value: 0 };
@@ -414,12 +414,16 @@ export class Street {
   }
 }
 
-/** Hang one side's town in the surround, and leave its lamps where build.ts finds them (surround.userData.streets). */
+/**
+ * Hang one side's town in the surround, and leave its lamps where build.ts
+ * finds them (surround.userData.streets). The lamps of houses the lower
+ * graphics levels leave out ("outer") are marked so, and go with them.
+ */
 export function addTown(surround: THREE.Object3D, s: Street, name: string, glow: (color: number) => THREE.MeshBasicMaterial, dressing = "forest"): void {
   const m = s.build(name, glow);
   m.userData.dressing = dressing; // "forest": on every graphics level, once the frame is wide enough to reach it
   surround.add(m);
-  (surround.userData.streets ??= []).push({ pools: s.pools });
+  (surround.userData.streets ??= []).push({ pools: dressing === "outer" ? s.pools.map((l) => ({ ...l, outer: true })) : s.pools });
 }
 
 /** What the per-frame hook and the graphics ladder need from a street's lights. */
@@ -506,12 +510,16 @@ function bay(s: Street, x: number, y: number, z: number, w: number): void {
   s.wash(x, y - 0.1, z + 0.03, w * 2.1, 1.9, c, 0.16);
 }
 
-/** A picture sign on an iron arm, turned to the street and tipped to be read from above. */
+/**
+ * A picture sign on an iron hanger, turned to the street and tipped to be
+ * read from above. The hanger's bar ends at its two arms: run past them, it
+ * drew a small black cross over every shop (street.test.ts keeps it so).
+ */
 function signAt(s: Street, x: number, y: number, z: number, k = 1): void {
   const i = s.signs++ % SIGNS;
   const c = SIGN_COLORS[s.r.golden ? "golden" : "classic"][i];
   const w = 0.92 * k;
-  s.slab(x, y + w * 0.62, z + 0.3, w * 0.8, 0.05, 0.05, INK, "white", false);
+  s.slab(x, y + w * 0.62, z + 0.3, w * 0.6 + 0.035, 0.05, 0.05, INK, "white", false);
   for (const e of [-1, 1]) {
     s.flat(x + e * w * 0.3, y + w * 0.66, z + 0.3, 0.05, 0.3, "white", INK);
     s.face(x + e * w * 0.3, y + w * 0.4, z + 0.3, 0.035, w * 0.24, "white", INK);
@@ -764,10 +772,10 @@ export function row(s: Street, sx: number, x0: number, x1: number, z: number, st
     if (!o.hidden && s.rand() < 0.45) s.put(sx * (x + w * 0.7), z + 0.9 + s.rand() * 0.3, 1.15, () => folkAt(s, 0, 0));
     x += w;
     if (!o.hidden && x1 - x > 3 && s.rand() < 0.3) {
-      // An alley: dark, a lamp at its end, washing across it.
+      // An alley: dark, washing across it and a lamp at its end, whose hook hangs behind the washing (over the line it stood there like a cross).
       s.put(sx * (x + 0.5), z, 1.2, () => {
         s.face(0, 0, -1.4, 0.95, 2.2, "wall1", tone(s.r.walls[0], 0.4));
-        lampAt(s, 0, 1.3, -1.4, s.r.glows[0], true, 1);
+        lampAt(s, -0.07, 0.9, -1.4, s.r.glows[0], true, 1);
         s.face(0, 1.9, -0.5, 0.95, 0.5, "washing", 0xffffff);
       });
       x += 1;

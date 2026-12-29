@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARENA_HEIGHT, ARENA_WIDTH } from "../../../game/arena";
 import { ISLAMIC_LOOKS, LOOKS, type ArenaLook } from "../../arenaLooks";
 import { deltaE2000 } from "../../colorCheck.testkit";
 import { BLOOM_LUMA, LIT_MAX } from "../../look/material";
 import { QUALITY_LEVELS } from "../../quality";
+import { CAM_HOME } from "../common";
 import { teamColor } from "../../teamColors";
 import { rigAt } from "../sky";
 import { BLOOM } from "../post";
@@ -12,19 +13,21 @@ import { buildBackdrop } from "./backdrop";
 import { buildGoldenSurround } from "./golden";
 import { buildClassicScenery } from "./scenery";
 import {
+  INK,
   SIGN_BREATH,
   SIGN_BREATH_SEC,
   STREET_CLOCK,
+  Street,
   dressStreets,
   farStreet,
   rigLight,
   sideStreet,
   streetRecipe,
   updateStreets,
-  type Street,
 } from "./street";
 import { CELL_BOX, SIGN_COLORS, STREET_ATLAS_H, STREET_ATLAS_W, cellUv, type StreetCell } from "./streetAtlas";
 import { LAMP_UNIFORMS } from "./lamplight";
+import { LightPools, type LightSpot } from "./lightPools";
 
 const ALL: ArenaLook[] = [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)];
 const TOWNS = ALL.filter((l) => l.street);
@@ -153,6 +156,80 @@ describe("a street made from code (round 13)", () => {
   });
 });
 
+/** A thin dark bar as the battle's camera sees it (x across, y up the screen). */
+interface Bar {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Every thin iron bar of what `build` draws, a lantern with the hook it hangs from, and the lines the washing hangs on. A bar's front and top are one bar. */
+function ironOf(build: () => void): Bar[] {
+  const tilt = Math.atan2(CAM_HOME.y, CAM_HOME.z);
+  const [up, back] = [Math.cos(tilt), Math.sin(tilt)];
+  const bars: Bar[] = [];
+  const put = (s: Street, x: number, w: number, y0: number, y1: number, alone = false): void => {
+    const at = (s as unknown as { pencil: { x: number; z: number; k: number } }).pencil;
+    const to = (v: number): number => v * at.k - at.z * back;
+    const bar = { x0: at.x + (x - w / 2) * at.k, x1: at.x + (x + w / 2) * at.k, y0: to(y0), y1: to(y1) };
+    const last = alone ? undefined : bars.at(-1);
+    // The next piece of the bar just drawn: it goes on from there.
+    if (last && Math.abs(last.x0 + last.x1 - bar.x0 - bar.x1) < 1e-6 && bar.y0 < last.y1 + 0.03 && bar.y1 > last.y0 - 0.03) Object.assign(last, { x0: Math.min(last.x0, bar.x0), x1: Math.max(last.x1, bar.x1), y0: Math.min(last.y0, bar.y0), y1: Math.max(last.y1, bar.y1) });
+    else bars.push(bar);
+  };
+  const { face, flat, card } = Street.prototype;
+  const spies = [
+    vi.spyOn(Street.prototype, "face").mockImplementation(function (this: Street, ...a) {
+      const [x, y, z, w, h, cell, hex, , lean = 0] = a;
+      const top = y * up - z * back + h * Math.cos(lean) * up + h * Math.sin(lean) * back;
+      if (hex === INK) put(this, x, w, y * up - z * back, top);
+      else if (cell === "washing") put(this, x, w, top - 0.12 * h, top - 0.06 * h, true); // where the sheet's line is drawn
+      face.apply(this, a);
+    }),
+    vi.spyOn(Street.prototype, "flat").mockImplementation(function (this: Street, ...a) {
+      const [x, y, z, w, d, , hex] = a;
+      if (hex === INK) put(this, x, w, y * up - z * back, y * up - z * back + d * back);
+      flat.apply(this, a);
+    }),
+    vi.spyOn(Street.prototype, "card").mockImplementation(function (this: Street, ...a) {
+      const [x, y, z, , h, cell, , , , lean = 0] = a;
+      const half = (h / 2) * (Math.cos(lean) * up + Math.sin(lean) * back);
+      if (cell === "lantern") put(this, x, 0.16, y * up - z * back - half, y * up - z * back + half);
+      card.apply(this, a);
+    }),
+  ];
+  build();
+  for (const s of spies) s.mockRestore();
+  return bars;
+}
+
+/** Pairs of bars that stand across each other, both going on past the other at either end. */
+function crossings(bars: readonly Bar[], over = 0.02): Array<[Bar, Bar]> {
+  const out: Array<[Bar, Bar]> = [];
+  const lying = bars.filter((b) => b.x1 - b.x0 > 1.5 * (b.y1 - b.y0));
+  for (const s of bars) {
+    if (s.y1 - s.y0 < 1.5 * (s.x1 - s.x0)) continue;
+    for (const l of lying) if (l.x0 < s.x0 - over && l.x1 > s.x1 + over && s.y0 < l.y0 - over && s.y1 > l.y1 + over) out.push([s, l]);
+  }
+  return out;
+}
+
+describe("nothing in a Golden Age street draws a cross", () => {
+  it("the check itself sees one, and not a frame, a corner or a T", () => {
+    const post = { x0: -0.03, x1: 0.03, y0: 0, y1: 1 };
+    expect(crossings([post, { x0: -0.3, x1: 0.3, y0: 0.6, y1: 0.65 }])).toHaveLength(1);
+    expect(crossings([post, { x0: -0.03, x1: 0.6, y0: 0.6, y1: 0.65 }])).toHaveLength(0);
+    expect(crossings([post, { x0: -0.3, x1: 0.3, y0: 0.99, y1: 1.04 }])).toHaveLength(0);
+  });
+
+  it.each(TOWNS.filter((l) => l.islamic).map((l) => [l.id, l] as const))("%s: no sign's hanger, lamp hook, post or washing line stands across another", (_id, look) => {
+    const bars = ironOf(() => void streetsOf(look));
+    expect(bars.length).toBeGreaterThan(40);
+    expect(crossings(bars)).toEqual([]);
+  });
+});
+
 describe("the street stays calm (light-sensitive children, reduced motion)", () => {
   const lamps = (): [THREE.HemisphereLight, THREE.DirectionalLight, THREE.DirectionalLight] => [new THREE.HemisphereLight(), new THREE.DirectionalLight(), new THREE.DirectionalLight()];
   afterEach(() => (STREET_CLOCK.value = 0));
@@ -194,6 +271,42 @@ describe("the street stays calm (light-sensitive children, reduced motion)", () 
     for (let i = 0; i < all; i++) expect(["soft", "streak"].includes(cellOf(g, i)), `card ${i}`).toBe(i >= low);
     dressStreets(root, QUALITY_LEVELS[0]);
     expect(g.instanceCount).toBe(all);
+  });
+});
+
+describe("houses the low graphics levels leave out", () => {
+  it("take their lamps with them: no ball of light hangs in a wood where no house is drawn", () => {
+    for (const look of [LOOKS.bone, LOOKS.meadow]) {
+      const surround = new THREE.Group();
+      buildClassicScenery(surround, look, glow);
+      const houses = surround.children.filter((c) => c.name === "outer-ring" && c.children.some((k) => k.name === "street-lights"));
+      expect(houses.length, look.id).toBeGreaterThan(0);
+      for (const h of houses) expect(h.userData.dressing).toBe("outer");
+      const spots = (surround.userData.streets as { pools: LightSpot[] }[]).flatMap((s) => s.pools);
+      expect(spots.length, look.id).toBeGreaterThan(4);
+      const pools = new LightPools(spots, false);
+      const lit = (): number => {
+        const m = new THREE.Matrix4();
+        let n = 0;
+        for (const name of ["halos", "floor light"]) {
+          const mesh = pools.group.getObjectByName(name) as THREE.InstancedMesh;
+          for (let i = 0; i < spots.length; i++) {
+            mesh.getMatrixAt(i, m);
+            if (Math.hypot(m.elements[0], m.elements[1], m.elements[2]) > 0) n++;
+          }
+        }
+        return n;
+      };
+      for (const level of QUALITY_LEVELS) {
+        pools.dress(level);
+        expect(lit(), `${look.id}, dressing ${level.dressing}`).toBe(level.dressing === "full" ? spots.length * 2 : 0);
+      }
+      pools.dispose();
+    }
+    // A town (the night streets, the Golden side towns) is drawn on every level, and keeps its lamps on every level.
+    const town = new THREE.Group();
+    buildGoldenSurround(town, ISLAMIC_LOOKS.souk, glow);
+    for (const s of town.userData.streets as { pools: LightSpot[] }[]) expect(s.pools.some((l) => l.outer)).toBe(false);
   });
 });
 
