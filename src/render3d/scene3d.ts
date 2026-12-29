@@ -10,6 +10,7 @@ import type { Card, CardId } from "../game/cards";
 import { ShakeController } from "./shake";
 import { HitStopController } from "./hitstop";
 import { QualityGovernor, qualityPinFromUrl } from "./quality";
+import { startMetal } from "./look/metal";
 import { lookForArena } from "./arenaLooks";
 import { setTeamLook } from "./teamColors";
 import type { TroopRig } from "./characters3d";
@@ -33,6 +34,7 @@ import {
 } from "./scene/common";
 import { applyEndStrings, arenaOnEvent, buildArena, updateCrowd, updateRiver } from "./scene/arena/build";
 import { applyFestoons } from "./scene/arena/festoons";
+import { lampGlass } from "./scene/arena/lamplight";
 import { applyLookSky, buildLights, gradeSky, initSky, updateBirds } from "./scene/sky";
 import {
   applyLookFog,
@@ -41,6 +43,7 @@ import {
   frameOrtho,
   initFog,
   koZoomActive,
+  restingCamera,
   showcase,
   updateShowcase,
   type Framing,
@@ -398,7 +401,7 @@ export class Battle3D {
 
   /** @internal An unlit, fog-immune, bloom-ready glow material the living sky can dim. */
   glow(color: number): THREE.MeshBasicMaterial {
-    const mat = new THREE.MeshBasicMaterial({ color, fog: false });
+    const mat = lampGlass(new THREE.MeshBasicMaterial({ color, fog: false }));
     mat.toneMapped = false;
     this.glowMats.push({ mat, base: new THREE.Color(color) });
     return mat;
@@ -963,7 +966,7 @@ export class Battle3D {
     if (!this.hpNumbersOn || this.showcase) return [];
     const c = this.renderer.domElement;
     const r = c.getBoundingClientRect();
-    return towerBarBoxes(this.views.values(), this.camera, c.clientWidth, c.clientHeight).map((b) => ({
+    return towerBarBoxes(this.views.values(), restingCamera(this), c.clientWidth, c.clientHeight).map((b) => ({
       x0: b.x0 + r.left,
       x1: b.x1 + r.left,
       y0: b.y0 + r.top,
@@ -971,7 +974,7 @@ export class Battle3D {
     }));
   }
 
-  /** Move each health number to its bar as this frame drew it. */
+  /** Move each health number to its bar as this frame drew it (but for a shake: restingCamera). */
   private placeHpNumbers(): void {
     if (!this.hpNumbersOn || this.showcase) {
       this.hpLayer.clear();
@@ -984,7 +987,7 @@ export class Battle3D {
     }
     const c = this.renderer.domElement;
     this.hpLayer.update(
-      towerHpSpots(this.views.values(), this.camera, c.clientWidth, c.clientHeight, this.hpSpots),
+      towerHpSpots(this.views.values(), restingCamera(this), c.clientWidth, c.clientHeight, this.hpSpots),
       this.hpObstacles,
       getPrefs().textScale,
       this.hpClockMs,
@@ -1008,6 +1011,7 @@ export class Battle3D {
 
   /** Remove every entity mesh (used on battle restart). */
   reset(): void {
+    startMetal(); // what is built from here on may shine: never decided in the middle of a fight
     this.hitStop.reset();
     stopFieldMoment(this);
     this.flareT = 0;

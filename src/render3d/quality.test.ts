@@ -81,11 +81,14 @@ describe("quality ladder", () => {
       dressing: "full",
       crowdAnim: true,
       tufts: true,
+      beams: true,
       mixerHz: 60,
+      streetWash: true,
+      metal: true,
     });
     expect(l1).toMatchObject({ dprCap: 2, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false, mixerHz: 60 });
-    expect(l2).toMatchObject({ dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, tufts: true, mixerHz: 30 });
-    expect(l3).toMatchObject({ dprCap: 1.5, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, mixerHz: 30 });
+    expect(l2).toMatchObject({ dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, tufts: true, mixerHz: 30, streetWash: true });
+    expect(l3).toMatchObject({ dprCap: 1.5, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, mixerHz: 30, streetWash: false });
     expect(l4).toEqual({
       dprCap: 1.25,
       pixelBudget: 0.75e6,
@@ -100,7 +103,10 @@ describe("quality ladder", () => {
       dressing: "min",
       crowdAnim: false,
       tufts: false,
+      beams: false,
       mixerHz: 20,
+      streetWash: false,
+      metal: false,
     });
   });
 
@@ -110,6 +116,11 @@ describe("quality ladder", () => {
     expect(QUALITY_LEVELS.map((l) => l.crowdAnim)).toEqual([true, true, false, false, false]);
     expect(QUALITY_LEVELS.map((l) => l.tufts)).toEqual([true, true, true, false, false]);
     expect(QUALITY_LEVELS.map((l) => l.mixerHz)).toEqual([60, 60, 30, 30, 20]);
+    expect(QUALITY_LEVELS.map((l) => l.metal)).toEqual([true, true, true, false, false]);
+  });
+
+  it("draws rays of light on the top two levels only (round 13)", () => {
+    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual([true, true, false, false, false]);
   });
 });
 

@@ -43,9 +43,10 @@ import { DIZZY_SWIRL_SVG } from "./whatsNew";
 import { ATLAS_GRID, ATLAS_SIZE, CELL, DECAL_COLS, paintDecalAtlas, paintParticleAtlas } from "../render3d/scene/fx/atlas";
 import { paintGlyphs } from "../render3d/scene/fx/glyphs";
 import { paintStunSwirls } from "../render3d/scene/views/troops";
-import { paintZelligeBand } from "../render3d/scene/views/towerCraft";
+import { STONE_COURSES, STONE_PX, paintStone, paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
 import { rosetteShapes } from "../render3d/scene/arena/build";
+import { CELL_BOX, SIGNS, paintStreetAtlas } from "../render3d/scene/arena/streetAtlas";
 import { legendaryFinish } from "./cardFrame";
 import { DECK, TOKEN_IDS, getCard } from "../game/cards";
 import { EMOTE_ARTS, emoteSvg } from "./emoteArt";
@@ -54,6 +55,9 @@ import { BANNER_LOOKS, plantedBanner } from "./bannersArt";
 import { codeAnimalSvg } from "./codeAnimals";
 import { CODE_WORDS } from "../net/codewords";
 import { BANNER_IDS, OUTFIT_IDS, TRIM_IDS } from "../meta/wardrobe";
+import { MOON_SEAS } from "../render3d/scene/sky";
+import { LightPools } from "../render3d/scene/arena/lightPools";
+import { Beams, SHAFTS } from "../render3d/scene/arena/beams";
 
 /**
  * Every ring and every shape with a hole the code makes while `on`; with
@@ -1401,6 +1405,30 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
     }
   });
 
+  it("the streets' sheet in both editions: picture signs, windows, neighbours, cats; no star, no cross, nothing written (round 13)", () => {
+    // The guard sees a window with crossed glazing bars (which these have not).
+    const bars = recordingCanvas();
+    bars.ctx.fillRect(28, 10, 6, 44);
+    bars.ctx.fillRect(9, 29, 44, 6);
+    expect(marksDrawn(bars.pieces)).toHaveLength(1);
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintStreetAtlas(r.ctx, golden);
+      expect(r.texts).toEqual([]);
+      for (const [name, [x, y, w, h]] of Object.entries(CELL_BOX)) {
+        const pieces = r.pieces.filter((p) => {
+          const n = p.pts.length;
+          const [cx, cy] = [p.pts.reduce((s, q) => s + q[0], 0) / n, p.pts.reduce((s, q) => s + q[1], 0) / n];
+          return cx >= x && cx < x + w && cy >= y && cy < y + h;
+        });
+        expect(pieces.length, name).toBeGreaterThan(0);
+        expect(marksDrawn(pieces), `${golden ? "golden" : "classic"} ${name}`).toEqual([]);
+      }
+    }
+    // Eight trades, each with its own picture.
+    expect(Object.keys(CELL_BOX).filter((c) => c.startsWith("sign"))).toHaveLength(SIGNS);
+  });
+
   it("the ground marks (one set for both editions): a scorch, cracks, a crater, a ring and a shadow", () => {
     const r = recordingCanvas();
     paintDecalAtlas(r.ctx);
@@ -1452,6 +1480,30 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
       } finally {
         vi.doUnmock("../render3d/theme");
         vi.resetModules();
+      }
+    }
+  });
+});
+
+describe("no cross, star or writing on the castles' stones (round 13)", () => {
+  it("stone is laid in bond: a joint never runs on into the course above it (no four corners meet in a cross), and nothing is written", () => {
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintStone(r.ctx, golden);
+      expect(r.texts).toEqual([]);
+      const course = STONE_PX / STONE_COURSES;
+      // Where each course's stones end: the upright joints between them.
+      const joints: number[][] = Array.from({ length: STONE_COURSES }, () => []);
+      for (const p of r.pieces) {
+        const xs = p.pts.map((q) => q[0]);
+        const ys = p.pts.map((q) => q[1]);
+        if (Math.max(...xs) - Math.min(...xs) > STONE_PX / 2) continue; // the joint colour laid under a whole course
+        joints[Math.floor((Math.min(...ys) + Math.max(...ys)) / 2 / course)].push(Math.min(...xs));
+      }
+      for (const [c, at] of joints.entries()) {
+        expect(at.length, `course ${c}`).toBeGreaterThan(0);
+        const next = joints[(c + 1) % STONE_COURSES];
+        for (const x of at) for (const y of next) expect(Math.abs(x - y), `course ${c} at ${x}`).toBeGreaterThan(20);
       }
     }
   });
@@ -1529,5 +1581,51 @@ describe("no star in the Golden Age floor: its tile bands and its emblem (round 
         expect(steady(r, c)).toBeGreaterThan(0.98);
       }
     }
+  });
+});
+
+/**
+ * Round 13 lit the night. Light is drawn, too: the moon has a face now, and
+ * lamps throw halos, pools and beams. The moon stays a full one, never a
+ * crescent or half in shadow, and the light is soft rounds and straight
+ * rays, with no figure in it.
+ */
+describe("the light of the night arenas", () => {
+  it("the moon is full: its grey seas are scattered, clear of its edge, and no side of it is darker than another", () => {
+    const step = (a: number, b: number, v: number): number => {
+      const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    const R = 0.8; // MOON_FRAG's radius
+    const shade = (x: number, y: number): number => Math.min(1, MOON_SEAS.reduce((s, [cx, cy, from, to, dark]) => s + dark * step(from, to, Math.hypot(x - cx, y - cy)), 0));
+    for (const [x, y, from] of MOON_SEAS) expect(Math.hypot(x, y) + from).toBeLessThan(R); // clear of the limb all round
+    const half = (a: number): number => {
+      let sum = 0;
+      let n = 0;
+      for (let x = -R; x <= R; x += 0.02) {
+        for (let y = -R; y <= R; y += 0.02) {
+          if (Math.hypot(x, y) > R || x * Math.cos(a) + y * Math.sin(a) < 0) continue;
+          sum += 1.04 - 0.36 * shade(x, y);
+          n++;
+        }
+      }
+      return sum / n;
+    };
+    const halves = Array.from({ length: 12 }, (_, i) => half((i / 12) * Math.PI * 2));
+    expect(Math.max(...halves) / Math.min(...halves)).toBeLessThan(1.05);
+  });
+
+  it("halos and pools are plain rounds and beams are plain strips: one card each, no star, no ray cross", () => {
+    const spots = [{ x: 9.9, y: 1.9, z: -4, color: 0xffb347, radius: 1.6 }];
+    const pools = new LightPools(spots, true);
+    for (const m of pools.group.children as THREE.InstancedMesh[]) {
+      expect(m.geometry.getAttribute("position").count, m.name).toBe(4);
+      const src = (m.material as THREE.ShaderMaterial).fragmentShader;
+      // Brightness depends on the distance from the middle alone.
+      expect(src, m.name).toContain("dot(vUv, vUv)");
+      expect(src, m.name).not.toMatch(/vUv\.[xy]|atan|abs\(vUv/);
+    }
+    pools.dispose();
+    for (const shafts of Object.values(SHAFTS)) expect(new Beams(shafts).mesh.geometry.getAttribute("position").count).toBe(4);
   });
 });

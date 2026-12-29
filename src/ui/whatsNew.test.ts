@@ -95,9 +95,9 @@ describe("What's new", () => {
     const shown = sheet();
     expect(shown).not.toBeNull();
     expect(shown!.querySelector(".wn-title")!.textContent).toBe("What's new");
-    // Only the newest update shows (round 12, in both editions), led by pictures.
+    // Only the newest update shows (round 13, in both editions), led by pictures.
     expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
-    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("battlelook");
+    expect(shown!.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toContain("nightstreet");
     for (const i of shown!.querySelectorAll(".wn-item")) expect(i.querySelector(".wn-pic")).not.toBeNull();
     (shown!.querySelector(".wn-done") as FakeElement).click();
     expect(sheet()).toBeNull();
@@ -228,8 +228,12 @@ describe("What's new", () => {
     const upToR11 = wn.NEWS.slice(0, wn.NEWS.indexOf(r11) + 1);
     expect(wn.latestNews(upToR11, false)!.id).toBe("2026-12-round-11");
     expect(wn.latestNews(upToR11, true)!.id).toBe("2026-12-round-11");
-    expect(wn.latestNews(wn.NEWS, false)!.id).toBe("2026-12-round-12");
-    expect(wn.latestNews(wn.NEWS, true)!.id).toBe("2026-12-round-12");
+    const r12 = wn.NEWS.find((u) => u.id === "2026-12-round-12")!;
+    const upToR12 = wn.NEWS.slice(0, wn.NEWS.indexOf(r12) + 1);
+    expect(wn.latestNews(upToR12, false)!.id).toBe("2026-12-round-12");
+    expect(wn.latestNews(upToR12, true)!.id).toBe("2026-12-round-12");
+    expect(wn.latestNews(wn.NEWS, false)!.id).toBe("2026-12-round-13");
+    expect(wn.latestNews(wn.NEWS, true)!.id).toBe("2026-12-round-13");
     visit();
     const s = sheet()!;
     expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic)).toEqual(wn.newsItemsFor(wn.latestNews()!, false).map((i) => i.pic));
@@ -563,13 +567,11 @@ describe("What's new", () => {
     const pics: string[] = [];
     for (const ed of ["normal", "arabic"] as const) {
       const golden = ed === "arabic";
-      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-11" });
+      const { wn } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-11" });
       const r12 = wn.NEWS.find((u) => u.id === "2026-12-round-12")!;
-      expect(wn.latestNews(wn.NEWS, golden)).toBe(r12);
       // Shown whether or not friend games are on.
       expect(wn.newsItemsFor(r12, golden, false).map((i) => i.pic)).toEqual(["battlelook"]);
-      visit();
-      const s = sheet()!;
+      const s = await showUpdate(wn, "2026-12-round-12");
       expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["battlelook"]);
       const pic = s.querySelector(".wn-pic--battlelook")!.innerHTML;
       expect(pic).toContain("var(--wn-team");
@@ -583,7 +585,37 @@ describe("What's new", () => {
       }
       for (const words of [...r12.items[0].title, ...r12.items[0].line!]) expect(longestSentence(words), words).toBeLessThanOrEqual(WORDS_PER_LINE);
       (s.querySelector(".wn-done") as FakeElement).click();
-      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-12");
+    }
+    expect(pics[0]).not.toBe(pics[1]);
+  });
+
+  it("round 13: one line in each edition, over this edition's own lit street at night", async () => {
+    const pics: string[] = [];
+    for (const ed of ["normal", "arabic"] as const) {
+      const golden = ed === "arabic";
+      const { wn, visit } = await boot({ ...PLAYED, "cr-clone-arena-theme": ed, "cr-clone-news-seen": "2026-12-round-12" });
+      const r13 = wn.NEWS.find((u) => u.id === "2026-12-round-13")!;
+      expect(wn.latestNews(wn.NEWS, golden)).toBe(r13);
+      // Shown whether or not friend games are on.
+      expect(wn.newsItemsFor(r13, golden, false).map((i) => i.pic)).toEqual(["nightstreet"]);
+      visit();
+      const s = sheet()!;
+      expect(s.querySelectorAll(".wn-item").map((i) => i.dataset.pic), ed).toEqual(["nightstreet"]);
+      const pic = s.querySelector(".wn-pic--nightstreet")!.innerHTML;
+      // A drawing, never writing; and no window bars, which could make a cross.
+      expect(pic).toContain("<svg");
+      expect(pic).not.toContain("<text");
+      pics.push(pic);
+      const text = textOf(s);
+      if (golden) {
+        for (const w of ["أُضيئت الأنوار!", "شوارع مضيئة وقلاع لامعة وساحات أجمل."]) expect(text).toContain(w);
+        expect(text).not.toMatch(/[A-Za-z]/);
+      } else {
+        for (const w of ["Lights on!", "Lit streets, shiny castles and prettier arenas."]) expect(text).toContain(w);
+      }
+      for (const words of [...r13.items[0].title, ...r13.items[0].line!]) expect(longestSentence(words), words).toBeLessThanOrEqual(WORDS_PER_LINE);
+      (s.querySelector(".wn-done") as FakeElement).click();
+      expect(store.data[wn.NEWS_SEEN_KEY], ed).toBe("2026-12-round-13");
     }
     expect(pics[0]).not.toBe(pics[1]);
   });

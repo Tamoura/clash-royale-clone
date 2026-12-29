@@ -230,6 +230,25 @@ describe("silhouette ink", () => {
     // Four domes of 20 sides and 7 rows, the last row closing to the tip.
     expect(roof).toBe(4 * 20 * (6 * 2 + 1) * 3);
   });
+
+  it("glazes every roof with one light, on the side the viewer sees, from either end of the court", () => {
+    for (const edition of ["classic", "golden"] as const) {
+      for (const camSide of [1, -1]) {
+        const g = keep(edition, camSide).mesh.geometry;
+        const [f, uv, pos] = ["aFlags", "uv", "position"].map((k) => g.getAttribute(k));
+        const roof: number[] = [];
+        const lit: number[] = [];
+        for (let i = 0; i < f.count; i++) {
+          if (Math.round(f.getY(i)) !== 3 || f.getZ(i) > 0.5) continue;
+          roof.push(pos.getZ(i));
+          if (Math.hypot(uv.getX(i), uv.getY(i)) < 1) lit.push(pos.getZ(i));
+        }
+        const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+        expect(lit.length / roof.length, `${edition} ${camSide}`).toBeLessThan(0.12); // one small window of light, not a white roof
+        expect((mean(lit) - mean(roof)) * camSide, `${edition} ${camSide}`).toBeGreaterThan(0.15);
+      }
+    }
+  });
 });
 
 describe("plate tops and damage parts", () => {

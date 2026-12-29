@@ -27,9 +27,12 @@ import { makeCrowd, orientSeats, poseCrowd, type Crowd, type CrowdSeat, type Sea
 import { bandGlow, driftClouds, groundLight } from "./fieldLight";
 import { groundTexture, hashString } from "./groundPaint";
 import { buildLife, updateLife, type Life } from "./life";
-import { LightPools, type LightSpot } from "./lightPools";
+import { LightPools, poolRadius, type LightSpot } from "./lightPools";
+import { Beams, SHAFTS } from "./beams";
+import { LAMP_UNIFORMS, WAKE_SEC, dayGlass, eveningAt, harvestLamps } from "./lamplight";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
+import { dressStreets, updateStreets, type Street } from "./street";
 import { buildGoldenSurround } from "./golden";
 import { buildLandmark } from "./landmarks";
 import { warmShaders } from "../post";
@@ -42,7 +45,9 @@ import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 interface ArenaArt {
   backdrop: Backdrop;
   river: RiverHandle;
-  pools: LightPools;
+  /** Every lamp's pool and halo, and the shafts of light (lightArena, once the set is finished). */
+  pools: LightPools | null;
+  beams: Beams | null;
   ambient: Ambient | null;
   /** Pennants, butterflies and the passing flock (life.ts). */
   life: Life;
@@ -60,6 +65,8 @@ interface ArenaArt {
   level: QualityLevel | null;
   /** The instanced chibi crowd (null when there are no seats). */
   crowd: Crowd | null;
+  /** The streets' light cards (street.ts): signs breathe, marbles roll. */
+  streets: THREE.Object3D[];
   /** Side strips (forest, outer ring) and where their inner edge sits. */
   sides: Array<{ obj: THREE.Object3D; innerX: number; allowed: boolean }>;
   /** Seconds of tower-hit wave left, and the clock it runs on. */
@@ -172,7 +179,7 @@ export const BRIDGE_SANDSTONE = 0xc4b08e;
 export const BRIDGE_BRASS = 0xa8843e;
 
 /** A horseshoe-arch gateway straddling a bridge, a brass top and a hanging lantern. */
-export function archGateway(): THREE.Group {
+export function archGateway(glass?: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const span = 1.0;
   const pierH = 1.1;
@@ -210,7 +217,7 @@ export function archGateway(): THREE.Group {
   const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 4), toon(THEME.gold));
   chain.position.set(0, pierH + span - 0.32, 0);
   g.add(chain);
-  const lantern = makeLantern(1.0);
+  const lantern = makeLantern(1.0, false, glass);
   lantern.position.set(0, pierH + span - 0.7, 0);
   g.add(lantern);
   return g;
@@ -275,9 +282,10 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   apron.position.y = -0.24;
   apron.receiveShadow = true;
   apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
+  apron.renderOrder = 2; // after everything that stands on it: what they cover is never shaded
   b.arenaGroup.add(apron);
 
-  const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK);
+  const seats: Seat[] = arabic ? buildGoldenSurround(surround, LOOK, (c) => b.glow(c)) : buildClassicScenery(surround, LOOK, (c) => b.glow(c));
 
   // Strings of glowing lanterns flanking the field (look-dependent).
   // Unlit glow material, so the bloom pass makes them softly radiate;
@@ -363,6 +371,7 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   }
 
   // Lanterns (arabic) or torches (normal) flanking each bridge approach.
+  const amber = arabic ? b.glow(0xffb347) : undefined;
   for (const bx of BRIDGE_XS) {
     const w = toWorld(bx, RIVER_Y);
     for (const sz of [-1, 1]) {
@@ -375,7 +384,7 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
         arm.rotation.z = Math.PI / 2;
         arm.position.set(w.x + 1.32, 1.08, sz * 2.2);
         b.arenaGroup.add(arm);
-        const lantern = makeLantern(0.95);
+        const lantern = makeLantern(0.95, false, amber);
         lantern.position.set(w.x + 1.2, 0.92, sz * 2.2);
         b.arenaGroup.add(lantern);
         lights.push({ x: w.x + 1.2, y: 1.12, z: sz * 2.2, color: 0xffb347, radius: 1.9 });
@@ -500,7 +509,7 @@ export function buildArena(b: Battle3D): void {
   if (prev) {
     // Points and instance buffers are not freed by disposeDeep.
     if (prev.ambient) disposeAmbient(prev.ambient);
-    prev.pools.dispose();
+    prev.pools?.dispose();
     for (const m of [prev.life.pennants, prev.life.butterflies, prev.life.birds]) m?.dispose();
   }
   // The painted playfield slab: a cached floor paint on its top face.
@@ -523,28 +532,9 @@ export function buildArena(b: Battle3D): void {
 
   const hw = ARENA_WIDTH / 2 + 0.45;
   const hd = ARENA_HEIGHT / 2 + 0.15;
-  const stone = LOOK.edging;
-  for (const side of arabic ? [-1, 1] : []) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, ARENA_HEIGHT + 0.9), toon(stone));
-    rail.position.set(side * hw, 0.05, 0);
-    rail.castShadow = true;
-    rail.receiveShadow = true;
-    b.arenaGroup.add(rail);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 1.4, 0.34, 0.5), toon(stone));
-    cap.position.set(0, 0.05, side * hd);
-    cap.castShadow = true;
-    cap.receiveShadow = true;
-    b.arenaGroup.add(cap);
-  }
+
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const post = new THREE.Mesh(
-        new THREE.BoxGeometry(0.7, 0.7, 0.7),
-        toon(LOOK.cornerPost),
-      );
-      post.position.set(sx * hw, 0.18, sz * hd);
-      post.castShadow = true;
-      if (arabic) b.arenaGroup.add(post);
       if (LOOK.neon) {
         // Neon cap on each corner post, picked up by the bloom pass.
         const neon = new THREE.Mesh(
@@ -580,6 +570,7 @@ export function buildArena(b: Battle3D): void {
   const kitSeats: CrowdSeat[] = backdrop.seats.map((st) => ({ x: st.x, z: st.z, y: st.y, face: 0, side: "enemy" }));
   const crowd = installCrowd(b, [...kitSeats, ...seats]);
   for (const l of backdrop.lights) lights.push({ ...l, backdrop: true });
+  for (const st of (surround.userData.streets ?? []) as Pick<Street, "pools">[]) lights.push(...st.pools); // their lamps pool light too
 
   // The Islamic lane strips are baked into the floor paint now.
   const river = finishArena(b);
@@ -587,14 +578,13 @@ export function buildArena(b: Battle3D): void {
   surround.add(life.group);
   for (const m of [life.butterflies, life.birds]) if (m) b.arenaGroup.add(m);
 
-  const pools = new LightPools(lights, LOOK.nightPools);
-  b.arenaGroup.add(pools.group);
   const ambient = buildAmbient(LOOK, hashString(`ambient:${LOOK.id}`));
   if (ambient) b.arenaGroup.add(ambient.points);
   ART.set(b, {
     backdrop,
     river,
-    pools,
+    pools: null,
+    beams: null,
     ambient,
     life,
     surround,
@@ -602,6 +592,7 @@ export function buildArena(b: Battle3D): void {
     kitSeats: kitSeats.length,
     level: null,
     crowd,
+    streets: b.arenaGroup.getObjectsByProperty("name", "street-lights"),
     sides: [],
     wave: 0,
     waveT: 0,
@@ -624,8 +615,46 @@ export function buildArena(b: Battle3D): void {
   batchStatic(b.arenaGroup, notToon, { tint: true });
   batchGlow(b.arenaGroup, b.glowMats);
   batchStatic(b.arenaGroup, (o) => o.userData.noBatch === true);
+  lightArena(b, lights);
   // Warm the new arena's shaders now (during the versus splash), not on the first frame.
   warmShaders(b);
+}
+
+/**
+ * Light the finished set (round 13): the lamps the builders named, and every
+ * other thing that glows, found in the glow meshes themselves. Each gets its
+ * moment in the evening, its pool and its halo (lightPools.ts); the night
+ * streets have rays of moonlight outside the court (beams.ts).
+ */
+function lightArena(b: Battle3D, named: LightSpot[]): void {
+  const art = ART.get(b);
+  if (!art) return;
+  const glow = new Set<THREE.Material>(b.glowMats.map((g) => g.mat));
+  const found = harvestLamps(b.arenaGroup, glow, { player: b.endStringPlayer, enemy: b.endStringEnemy }, named)
+    // What glows on the court itself (the island, the crossings) has its own bright heart and no more.
+    .filter((l) => Math.abs(l.x) > ARENA_WIDTH / 2 || Math.abs(l.z) > ARENA_HEIGHT / 2);
+  art.pools = new LightPools([...named, ...found.map((l) => ({ ...l, radius: poolRadius(l.kind, l.y, l.size) }))], LOOK.nightPools);
+  b.arenaGroup.add(art.pools.group);
+  const shafts = SHAFTS[LOOK.id];
+  art.beams = shafts ? new Beams(shafts) : null;
+  if (art.beams) b.arenaGroup.add(art.beams.mesh);
+  orientLights(b, art);
+  dressLights(art);
+}
+
+/** The lamps' light follows the view: the set's lamps turn with it, a hidden string's go out. */
+function orientLights(b: Battle3D, art: ArenaArt): void {
+  art.pools?.orient(viewSide, {
+    player: !b.endStringPlayer || b.endStringPlayer.visible,
+    enemy: !b.endStringEnemy || b.endStringEnemy.visible,
+  });
+}
+
+/** ...and the quality level: no light from an outer ring that is not drawn, no beams where the level has none. */
+function dressLights(art: ArenaArt): void {
+  if (!art.level) return;
+  art.pools?.dress(art.level);
+  if (art.beams) art.beams.mesh.visible = art.level.beams;
 }
 
 /**
@@ -762,12 +791,13 @@ export function finishArena(b: Battle3D): RiverHandle {
   if (arabic) {
     // Ornate sandstone bridges with a horseshoe-arch gateway, parapets,
     // gold rim, and teal cupola finials at each end.
+    const amber = b.glow(0xffb347);
     for (const bx of BRIDGE_XS) {
       const w = toWorld(bx, RIVER_Y);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.06, 2.66), toon(BRIDGE_BRASS));
       rim.position.set(w.x, 0.17, 0);
       b.arenaGroup.add(rim);
-      const gate = archGateway();
+      const gate = archGateway(amber);
       gate.position.set(w.x, 0.2, 0);
       b.arenaGroup.add(gate);
       for (const side of [-1, 1]) {
@@ -785,10 +815,11 @@ export function finishArena(b: Battle3D): RiverHandle {
         }
       }
     }
-    const decks = goldenBridgeDecks();
-    if (decks && !joinSculpt(b.arenaGroup.getObjectByName("golden-galleries"), decks)) {
-      decks.castShadow = decks.receiveShadow = true;
-      b.arenaGroup.add(decks);
+    for (const part of [goldenKerb(), goldenBridgeDecks()]) {
+      if (part && !joinSculpt(b.arenaGroup.getObjectByName("golden-galleries"), part)) {
+        part.castShadow = part.receiveShadow = true;
+        b.arenaGroup.add(part);
+      }
     }
   } else if (LOOK.band.bridge === "timber") {
     // Hand-built timber crossings: uneven planks over dark bearers, stone
@@ -837,6 +868,20 @@ export function finishArena(b: Battle3D): RiverHandle {
   return river;
 }
 
+/** The kerb round the Golden Age court: the same from either end, like the decks. */
+function goldenKerb(): THREE.Mesh | null {
+  const kerb = new Sculpt();
+  const hw = ARENA_WIDTH / 2 + 0.45;
+  const hd = ARENA_HEIGHT / 2 + 0.15;
+  const stone = tone(LOOK.edging, 1.0, 1.25);
+  for (const side of [-1, 1]) {
+    kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, stone, side * hw, 0.05, 0);
+    kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, stone, 0, 0.05, side * hd);
+    for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 1.06, 1.1), side * hw, 0.18, sz * hd);
+  }
+  return kerb.mesh(sculptMaterial(), "golden-kerb");
+}
+
 /**
  * The Golden Age bridge decks, one sculpted mesh for both: laid sandstone
  * (pale, desaturated, with grout joints and a shaded skirt) under a brass
@@ -869,10 +914,7 @@ export function applyEndStrings(b: Battle3D): void {
   art.backdrop.orient(viewSide);
   // The surround casts (the stands): re-render the shadow map once it turns.
   if (orientSurround(art.surround, viewSide)) b.renderer.shadowMap.needsUpdate = true;
-  art.pools.orient(viewSide, {
-    player: !b.endStringPlayer || b.endStringPlayer.visible,
-    enemy: !b.endStringEnemy || b.endStringEnemy.visible,
-  });
+  orientLights(b, art);
   orientFestoons(b);
   if (art.crowd) {
     // Every spectator turns with his stand to face the court.
@@ -909,12 +951,20 @@ export function updateRiver(b: Battle3D, dt: number): void {
       const h = b.renderer.domElement.height || 1;
       updateAmbient(art.ambient, t, h / Math.max(1e-3, b.camera.top - b.camera.bottom), b.still, gust * GUST_DRIFT);
     }
+    updateStreets(art.streets, b.hemi, b.sun, b.fillLight, dt, b.still);
     updateLife(art.life, t, dt, day, (art.level?.shadowSize ?? 1) > 0, b.still, gust);
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
+    // Lamps and windows come on one after another as the evening falls; a night place wakes in the battle's first seconds.
+    const asleep = !b.still && !b.showcase && b.syncState && b.syncState.time < WAKE_SEC;
+    const eve = eveningAt(LOOK, b.dayPhase, b.festive, asleep ? b.syncState.time : null);
+    LAMP_UNIFORMS.uEve.value = eve;
+    LAMP_UNIFORMS.uGlass.value = dayGlass(LOOK);
+    if (!b.still) LAMP_UNIFORMS.uLampT.value += dt;
     // Ramadan's dusk (S50): the lanterns' pools and the lit windows show as at dusk.
-    art.pools.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState);
+    art.pools?.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState, eve);
+    art.beams?.update(b.camera, b.dayPhase);
     // Far silhouettes sink into the night with the sky.
     art.backdrop.silhouettes.color.setScalar(1 - 0.55 * b.dayPhase);
   }
@@ -989,6 +1039,7 @@ export function applyArenaQuality(b: Battle3D, level: QualityLevel): void {
   const art = ART.get(b);
   if (!art) return;
   art.level = level;
+  dressStreets(b.arenaGroup, level);
   // Tufts on the top three levels; the outer dressing (forest, town) from
   // 'full' and 'inner' down to nothing at 'min' is kept: L4 must still look
   // finished, and those meshes cast no shadow.
@@ -1006,6 +1057,7 @@ export function applyArenaQuality(b: Battle3D, level: QualityLevel): void {
       art.sides.push({ obj: o, innerX, allowed: o.userData.dressing === "forest" || level.dressing === "full" });
     }
   });
+  dressLights(art);
   regionCull(b);
 }
 

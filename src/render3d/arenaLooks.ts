@@ -116,8 +116,16 @@ export interface ArenaLook {
   islamic?: IslamicTiles;
   /** Display-space colour grade (defaults in scene3d when omitted). */
   grade?: { saturation?: number; contrast?: number; tint?: [number, number, number]; vignette?: number };
+  /** Share of the evening's lamps already burning at the start (0 none .. 1 all; the rest follow as evening falls). Night-native sets: all. */
+  lampsLit?: number;
   /** The Toy Tournament set's own palette (kerb, awnings, banks, crowd). Every look carries one. */
   stage?: StagePalette;
+  /**
+   * Streets of houses round the court (scene/arena/street.ts): down the long
+   * sides, and behind the far King too with `far`; `night` lights them from
+   * the first second.
+   */
+  street?: { night: boolean; far: boolean };
 }
 
 /**
@@ -183,7 +191,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Firefly Marsh: a reedy marsh at dusk, a boardwalk and fishing huts on stilts.
   swamp: {
     id: "swamp",
-    grade: { saturation: 1.05, contrast: 1.08, tint: [0.97, 1.03, 0.94], vignette: 0.4 },
+    grade: { saturation: 1.05, contrast: 1.08, tint: [0.97, 1.03, 0.94], vignette: 0.4 }, lampsLit: 0.6,
     sky: 0x2c4a2e, apron: 0x2f4a26, far: 0x1c2f18, fieldSide: 0x4a5a2a, edging: 0x5b4a2a, drift: 0x3f6a33,
     fogNear: 24, fogFar: 56,
     hemiSky: 0xb8d9a8, hemiGround: 0x2a3a1c, hemiIntensity: 0.95, sun: 0xe8f0c8, fill: 0xa8c890,
@@ -199,7 +207,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Pebble Lighthouse: a shingle shore at dusk, the sea, a striped lighthouse on the cliffs.
   bone: {
     id: "bone",
-    grade: { saturation: 1.08, contrast: 1.06, tint: [1.03, 0.99, 1.0], vignette: 0.32 },
+    grade: { saturation: 1.08, contrast: 1.06, tint: [1.03, 0.99, 1.0], vignette: 0.32 }, lampsLit: 0.35,
     sky: 0x6a7ab8, apron: 0x8a7a5a, far: 0x4a5a6a, fieldSide: 0x9c8a5c, edging: 0x8f7a55, drift: 0xc8b890,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xf0e0f0, hemiGround: 0x5a4a3a, hemiIntensity: 1.0, sun: 0xffe0c0, fill: 0xd8c8f0,
@@ -231,8 +239,8 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Glass Kilns: glassmakers' kilns by night, a channel of molten glass.
   forge: {
     id: "forge",
-    grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.45 },
-    sky: 0x2a1410, apron: 0x2e2226, far: 0x160c0a, fieldSide: 0x3a3238, edging: 0x4a3a3a, drift: 0x3a2a2a,
+    grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.45 }, lampsLit: 1,
+    sky: 0x2a1410, apron: 0x261c20, far: 0x160c0a, fieldSide: 0x3a3238, edging: 0x4a3a3a, drift: 0x3a2a2a,
     fogNear: 22, fogFar: 54,
     hemiSky: 0xffb090, hemiGround: 0x5a2c1e, hemiIntensity: 0.9, sun: 0xffcaa0, fill: 0xff8a5a,
     nightSky: 0x120806,
@@ -247,7 +255,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Lavender Fields: rows of lavender under a lilac evening, beehives, a stream.
   mystic: {
     id: "mystic",
-    grade: { saturation: 1.05, contrast: 1.06, tint: [1.03, 1.0, 0.99], vignette: 0.24 },
+    grade: { saturation: 1.05, contrast: 1.06, tint: [1.03, 1.0, 0.99], vignette: 0.24 }, lampsLit: 0.35,
     sky: 0x8a7ac8, apron: 0x5a5a7a, far: 0x5a5a8a, fieldSide: 0x6a5aa0, edging: 0x6a5a7a, drift: 0x8a7ab8,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xdcd2ff, hemiGround: 0x4a3a5a, hemiIntensity: 1.0, sun: 0xffe2c2, fill: 0xe0b8e8,
@@ -327,14 +335,14 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Marble Run: a toy world by night, tall marble runs, a glowing track for a river.
   neon: {
     id: "neon",
-    grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.32 },
-    sky: 0x2c1247, apron: 0x2a1a44, far: 0x190b30, fieldSide: 0x8a7cc2, edging: 0x453e66, drift: 0x554b80,
+    grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.32 }, lampsLit: 1,
+    sky: 0x2c1247, apron: 0x24163c, far: 0x190b30, fieldSide: 0x8a7cc2, edging: 0x453e66, drift: 0x554b80,
     fogNear: 26, fogFar: 58,
     hemiSky: 0xcfe0ff, hemiGround: 0x3a2c58, hemiIntensity: 1.05, sun: 0xeef2ff, fill: 0xd8c2ff,
     nightSky: 0x120830,
-    skyTop: 0x0a0420, skyHorizon: 0x6a2aa0, nightPools: false, backdrop: "marbles", ambient: "stars",
+    skyTop: 0x12145c, skyHorizon: 0x4a58c8, nightPools: false, backdrop: "marbles", ambient: "stars",
     floor: { a: "#8e95b6", b: "#868dae", lane: "rgba(178,162,224,0.78)" },
-    band: { fill: "#262b42", glint: 0xe08aff, foam: 0xb98aff, foamOpacity: 0.3, bridge: "gate", kind: "neon" },
+    band: { fill: "#23283e", glint: 0xe08aff, foam: 0xb98aff, foamOpacity: 0.3, bridge: "gate", kind: "neon" },
     tower: { enemy: "pink", player: "blue", platformEnemy: 0xd2a8d8, platformPlayer: 0xaebeda, plinth: 0x8d93a4, battlement: 0x8d93a4 },
     fencePost: 0x2b2f48, standWall: 0x2e3352, standRoofEnemy: 0xa8236e, cornerPost: 0x3c3a5c,
     neon: { enemy: 0xff4fd8, player: 0x4f8aff }, lanterns: [0xff4fd8, 0x59d6ff, 0xb08aff], torch: 0xd96aff,
@@ -350,12 +358,12 @@ export const LOOKS: Record<string, ArenaLook> = {
 export const ARABIC_LOOK: ArenaLook = {
   ...LOOKS.neon,
   id: "souk",
-  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.3 },
-  sky: 0x141a38, apron: 0x8a6f48, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
+  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.3 }, lampsLit: 0, // (night-native: all of them)
+  sky: 0x141a38, apron: 0x5e4684, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
   fogNear: 30, fogFar: 62,
   hemiSky: 0xcfd8ff, hemiGround: 0x4a3a58, hemiIntensity: 0.95, sun: 0xfff2d8, fill: 0xffe2b8,
   nightSky: 0x0a0e24,
-  skyTop: 0x070a1e, skyHorizon: 0x3a3a78, nightPools: true, backdrop: "minaret", ambient: "fireflies",
+  skyTop: 0x0c1c5a, skyHorizon: 0x3a62b8, nightPools: true, backdrop: "minaret", ambient: "fireflies",
   band: { fill: "#1460c8", glint: 0xcff7ff, foam: 0xe8f4ff, foamOpacity: 0.45, bridge: "stone", kind: "water" },
   tower: { enemy: "sand", player: "sand", platformEnemy: 0xcfc4ab, platformPlayer: 0xcfc4ab, plinth: 0x9c8d74, battlement: 0x9c8d74 },
   fencePost: 0x6e4a28, standWall: 0xb3a890, standRoofEnemy: 0xb02e22, cornerPost: 0xb3a890,
@@ -484,8 +492,8 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     grade: { saturation: 1.15, contrast: 1.07, tint: [1.0, 0.98, 1.05], vignette: 0.36 },
     sky: 0x0c0f2a, far: 0x14163a, apron: 0x4a3e5a, fieldSide: 0x6a6088, edging: 0xcaa23f, drift: 0x5a4e70, fogNear: 26, fogFar: 58,
     hemiSky: 0xc8d0ff, hemiGround: 0x2a2448, hemiIntensity: 0.9, sun: 0xe8ecff, fill: 0xb8a8ff,
-    nightSky: 0x06081a, skyTop: 0x03051a, skyHorizon: 0x2a2a6a, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,
-    band: { fill: "#1a2a78", glint: 0xffe8a0, foam: 0xc8d0ff, foamOpacity: 0.35, bridge: "stone", kind: "water" },
+    nightSky: 0x06081a, skyTop: 0x0a1854, skyHorizon: 0x3a5ab4, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,
+    band: { fill: "#17266e", glint: 0xffe8a0, foam: 0xc8d0ff, foamOpacity: 0.35, bridge: "stone", kind: "water" },
     tower: { ...I.tower, platformEnemy: 0xb8b0c8, platformPlayer: 0xb8b0c8, plinth: 0x7a7090, battlement: 0x7a7090 },
     islamic: tiles({ plaster: "#746b94", town: { plaster: "#857d9a", sand: "176,158,116", wear: "128,112,76" }, medallion: "rgba(60,50,150,0.16)", diamond: "rgba(202,162,63,0.2)", lane: "176,158,116", laneWear: "128,112,76", dome: 0xcaa23f, domeKing: 0xe8c050, emblem: 0xf0c848 }),
   },
@@ -529,9 +537,12 @@ export function stagePalette(look: ArenaLook): StagePalette {
   };
 }
 
-// Every look carries its stage palette.
+// Every look carries its stage palette. Every Golden Age arena stands in its town, and of the Classic ones the Marble
+// Run does (the others keep their woods, with a few houses in the clearings). Only by night does the street run
+// behind the far King too, its lamps lit; by day the set's own landmark stands there, alone against the sky.
 for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
   look.stage = stagePalette(look);
+  look.street = look.islamic ? { night: look.nightPools, far: look.nightPools && look.backdrop === "minaret" } : look.id === "neon" ? { night: true, far: true } : undefined;
 }
 
 /** Which Islamic world each trophy-road arena is staged in. */

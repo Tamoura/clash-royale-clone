@@ -416,6 +416,6 @@ export function cometImpact(v: VfxPool, x: number, y: number, r: number, towers:
   v.emitWorld("embers", w.x, 0.4, w.z, { radius: 1.2, count: 14, delay: 0.14 });
   v.decal("crater", x, y, r * 0.62, { life: 8 });
   v.decal("scorch", x, y, r * 1.05, { life: 8 });
-  v.shake(0.8);
+  v.shake(0.53);
   v.flash(0.12, 2);
 }

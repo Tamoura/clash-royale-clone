@@ -44,6 +44,7 @@ function smooth(e0: number, e1: number, x: number): number {
 
 /** Light painted into a vertex: its place, how far its face looks up, and its index in the (non-indexed) shape. */
 type Shade = (x: number, y: number, z: number, ny: number, i: number) => number;
+type Glint = Shade & { at: number };
 
 /** Accumulates painted geometry into one vertex-coloured mesh. */
 export class Sculpt {
@@ -187,11 +188,14 @@ const stoneCache = new Map<string, THREE.CanvasTexture>();
 /** Courses of stone in one repeat of the stone sheet, and blocks in a course. */
 export const STONE_COURSES = 4;
 const STONE_BLOCKS = 3;
+/** Side of the stone sheet in px. */
+export const STONE_PX = 256;
 
 /**
  * The walls' stone as a near-white multiplier (the vertex colour carries the
- * stone itself): four tall courses of three long blocks, a soft joint, one
- * lit top edge, and a gentle tone per block. Big and quiet on purpose: at
+ * stone itself): four tall courses of three long round-shouldered blocks, a
+ * joint, a lit top edge and a shaded foot, so they look carved, and a gentle
+ * tone per block. Big and quiet on purpose: at
  * phone size a course is about 7 px, so nothing in it can shimmer. The
  * Golden Age's courses alternate cream and honey, the striped masonry of
  * its old city walls.
@@ -200,28 +204,8 @@ export function stoneTexture(golden: boolean): THREE.CanvasTexture {
   const key = golden ? "golden" : "classic";
   const hit = stoneCache.get(key);
   if (hit) return hit;
-  const S = 256;
-  const { c, ctx } = canvas(S);
-  const rh = S / STONE_COURSES;
-  const bw = S / STONE_BLOCKS;
-  const css = (k: number, warm: boolean): string =>
-    warm ? `rgb(${Math.round(255 * k * 0.93)},${Math.round(255 * k * 0.72)},${Math.round(255 * k * 0.5)})` : `rgb(${Math.round(255 * k)},${Math.round(253 * k)},${Math.round(248 * k)})`;
-  // Block tones: fixed, so every tower's wall is the same calm pattern.
-  const tones = [0.97, 0.9, 0.94, 0.9, 0.97, 0.92, 0.95, 0.91, 0.97, 0.92, 0.96, 0.9];
-  for (let row = 0; row < STONE_COURSES; row++) {
-    const warm = golden && row % 2 === 1;
-    const y = row * rh;
-    ctx.fillStyle = css(0.7, warm);
-    ctx.fillRect(0, y, S, rh);
-    for (let k = -1; k <= STONE_BLOCKS; k++) {
-      const x = k * bw + (row % 2 ? bw / 2 : 0);
-      const t = tones[(row * STONE_BLOCKS + ((k + STONE_BLOCKS) % STONE_BLOCKS)) % tones.length];
-      ctx.fillStyle = css(t, warm);
-      ctx.fillRect(x + 2.5, y + 2.5, bw - 5, rh - 5);
-      ctx.fillStyle = css(Math.min(1, t + 0.06), warm);
-      ctx.fillRect(x + 2.5, y + 2.5, bw - 5, 7);
-    }
-  }
+  const { c, ctx } = canvas(STONE_PX);
+  paintStone(ctx, golden);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -229,6 +213,37 @@ export function stoneTexture(golden: boolean): THREE.CanvasTexture {
   tex.userData.shared = true;
   stoneCache.set(key, tex);
   return tex;
+}
+
+/** Paint the stone sheet (see stoneTexture). */
+export function paintStone(ctx: CanvasRenderingContext2D, golden: boolean): void {
+  const S = STONE_PX;
+  const rh = S / STONE_COURSES;
+  const bw = S / STONE_BLOCKS;
+  const css = (k: number, warm: boolean): string =>
+    warm ? `rgb(${Math.round(255 * k * 0.93)},${Math.round(255 * k * 0.72)},${Math.round(255 * k * 0.5)})` : `rgb(${Math.round(255 * k)},${Math.round(253 * k)},${Math.round(248 * k)})`;
+  // Block tones: fixed, so every tower's wall is the same calm pattern.
+  const tones = [0.97, 0.92, 0.95, 0.92, 0.97, 0.93, 0.95, 0.92, 0.97, 0.93, 0.96, 0.92];
+  // A stone set in its joint: the shaded foot it stands on, then its face, a little shorter, then the light along its top.
+  const slab = (x: number, y: number, h: number, k: number, warm: boolean): void => {
+    ctx.fillStyle = css(k, warm);
+    ctx.beginPath();
+    ctx.roundRect(x + 3, y, bw - 6, h, 9);
+    ctx.fill();
+  };
+  for (let row = 0; row < STONE_COURSES; row++) {
+    const warm = golden && row % 2 === 1;
+    const y = row * rh;
+    ctx.fillStyle = css(0.6, warm);
+    ctx.fillRect(0, y, S, rh);
+    for (let k = -1; k <= STONE_BLOCKS; k++) {
+      const x = k * bw + (row % 2 ? bw / 2 : 0);
+      const t = tones[(row * STONE_BLOCKS + ((k + STONE_BLOCKS) % STONE_BLOCKS)) % tones.length];
+      slab(x, y + 3, rh - 6, t * 0.82, warm);
+      slab(x, y + 3, rh - 15, Math.min(1, t + 0.05), warm);
+      slab(x, y + 12, rh - 24, t, warm);
+    }
+  }
 }
 
 // ---- The keep: one mesh, one draw -------------------------------------------------
@@ -295,6 +310,8 @@ export interface PartOpts {
   glow?: number;
   /** UV scale (u, v). */
   uv?: [number, number];
+  /** The UV of a point instead (glazeAt). */
+  uvAt?: (x: number, y: number, z: number) => [number, number];
 }
 
 const VERT_FLOATS = { position: 3, normal: 3, uv: 2, color: 3, aFlags: 4, aStage: 3 } as const;
@@ -334,7 +351,9 @@ export class KeepSculpt {
       const uvSrc = g.getAttribute("uv");
       const uv = new Float32Array(n * 2);
       const [us, vs] = o.uv ?? [1, 1];
-      if (uvSrc) {
+      if (o.uvAt) {
+        for (let i = 0; i < n; i++) uv.set(o.uvAt(pos.getX(i), pos.getY(i), pos.getZ(i)), i * 2);
+      } else if (uvSrc) {
         for (let i = 0; i < n; i++) {
           uv[i * 2] = uvSrc.getX(i) * us;
           uv[i * 2 + 1] = uvSrc.getY(i) * vs;
@@ -642,6 +661,8 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
         "#include <color_fragment>",
         `#include <color_fragment>
          diffuseColor.rgb *= mix( vec3( 1.0 ), uTeam, vKeep.x );
+         // Glaze: a shade deeper, and the light lies on it in one clean round (glazeAt).
+         if ( abs( vKeep.y - 3.0 ) < 0.5 ) diffuseColor.rgb = mix( diffuseColor.rgb * 0.95, vec3( 1.0, 0.96, 0.9 ), 0.75 * ( 1.0 - smoothstep( 0.4, 1.0, length( vMapUv ) ) ) );
          if ( uRuin.w > 0.0 ) {
            vec3 dull = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, ${RUIN_TEAM.toFixed(2)} );
            dull = mix( diffuseColor.rgb * ${RUIN_STONE.toFixed(2)}, mix( dull, uRuin.rgb, ${RUIN_DUST.toFixed(2)} ) * 0.78, vKeep.x );
@@ -658,7 +679,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       .replace("#include <dithering_fragment>", `${litClampGlsl()}\n if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>`);
     installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "tower-keep-v4";
+  mat.customProgramCacheKey = () => "tower-keep-v5";
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -785,6 +806,22 @@ function lipR(rb: number, t: number): number {
   return coneR(rb, t) + rb * 0.1 * (1 - t * 0.6);
 }
 
+/** Half the width of the light on a glazed roof, as the sine of its angle round the roof. */
+const GLAZE_WIDE = 0.38;
+
+/**
+ * Where the light lies on a glazed roof standing at (x, z): one soft round
+ * window of it toward the sun (\`at\`, an angle), at height \`y\`, \`tall\` up and
+ * down from there. A point's UV is its place in that window (the shader
+ * whitens length < 1); the far side of the roof is far outside it.
+ */
+function glazeAt(x: number, z: number, at: number, y: number, tall: number): PartOpts["uvAt"] {
+  return (px, py, pz) => {
+    const d = Math.atan2(px - x, pz - z) - at;
+    return [Math.sin(d) / GLAZE_WIDE, (py - y) / tall + (Math.cos(d) < 0 ? 9 : 0)];
+  };
+}
+
 /** Quiet tones that tell one roof tile from the next. */
 const TILE_TONES = [1.03, 0.94, 0.99] as const;
 
@@ -795,8 +832,9 @@ const TILE_TONES = [1.03, 0.94, 0.99] as const;
  * crisp at any size and never shimmers. The ink is one smooth hull closing
  * to a single tip.
  */
-function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, z: number, tiers: number, seg: number, glint: Shade): void {
+function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, z: number, tiers: number, seg: number, glint: Glint): void {
   const lip = rb * 0.1;
+  const glazed: PartOpts = { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + h * 0.42, h * 0.18) };
   for (let i = 0; i < tiers; i++) {
     const t0 = i / tiers;
     const t1 = (i + 1) / tiers;
@@ -808,9 +846,9 @@ function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, 
     // One broad tile per side of the cone (six vertices each), each its own quiet tone.
     const tile = (n: number): number => TILE_TONES[(Math.floor(n / 6) * 2 + i) % TILE_TONES.length];
     // The course: darkest right under the lip above it, lit toward its own edge.
-    s.add(new THREE.CylinderGeometry(r1, r0, y1 - y0 - lipH, seg, 1, true), 0xffffff, x, (y0 + lipH + y1) / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => (0.64 + 0.42 * smooth(y1, y0 + lipH, py)) * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
+    s.add(new THREE.CylinderGeometry(r1, r0, y1 - y0 - lipH, seg, 1, true), 0xffffff, x, (y0 + lipH + y1) / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => (0.64 + 0.42 * smooth(y1, y0 + lipH, py)) * tile(n) * glint(px - x, py, pz - z, ny, n), glazed);
     // Its lip: a bright rolled edge.
-    s.add(new THREE.CylinderGeometry(r0, r0 * 0.97, lipH, seg, 1, true), 0xffffff, x, y0 + lipH / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => 1.12 * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
+    s.add(new THREE.CylinderGeometry(r0, r0 * 0.97, lipH, seg, 1, true), 0xffffff, x, y0 + lipH / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => 1.12 * tile(n) * glint(px - x, py, pz - z, ny, n), glazed);
   }
   const pts = [new THREE.Vector2(rb + lip, -0.03)];
   for (let i = 0; i <= 3; i++) pts.push(new THREE.Vector2(i === 3 ? 0 : coneR(rb, i / 3) + (i ? lip * 0.5 : lip), (i / 3) * h + (i ? 0 : 0.01)));
@@ -829,7 +867,7 @@ export const DOME_LOBES = 10;
  * city gates. Ribs are shaped and painted (bright ridge, deep furrow), so
  * they read at phone size without a tile picture.
  */
-function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, glint: Shade): void {
+function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, glint: Glint): void {
   const seg = DOME_LOBES * 2;
   const rows = DOME_PROFILE.length - 1;
   const pos: number[] = [];
@@ -859,7 +897,7 @@ function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, g
     const ridge = 0.5 + 0.5 * Math.cos(a * DOME_LOBES);
     const lift = smooth(0, 0.9 * r, py - y);
     return (0.62 + 0.42 * ridge) * (0.82 + 0.2 * lift) * glint(px - x, py, pz - z, ny, 0);
-  }, { team: 1, tex: KEEP_TEX.roof });
+  }, { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + r * 1.16, r * 0.38) });
   s.add(new THREE.LatheGeometry(DOME_PROFILE.map(([pr, ph]) => new THREE.Vector2(pr * r * 1.01, ph * r)), 12), 0, x, y, z, 0, null, { ink: "only" });
 }
 
@@ -968,7 +1006,7 @@ interface Ctx {
   plat: number;
   lit: Shade;
   /** The painted highlight on a round roof: brighter toward the sun and the camera. */
-  glint: Shade;
+  glint: Glint;
   flair: TowerFlair;
   banner: TowerBanner;
   style: TowerStyle;
@@ -989,17 +1027,18 @@ function plainDome(): THREE.Object3D {
   return new THREE.Group();
 }
 
-/** The painted highlight: a soft streak on the side turned to the sun (sky.ts: upper left) and the viewer. */
-function glintFor(camSide: number): Shade {
+/** The painted highlight: a soft streak on the side turned to the sun (sky.ts: upper left) and the viewer (`at`: where a glazed roof shows its light, as an angle). */
+function glintFor(camSide: number): Glint {
   const gx = -0.72;
   const gz = 0.35 + 0.5 * camSide;
   const l = Math.hypot(gx, gz);
-  return (x, _y, z) => {
+  const shade: Shade = (x, _y, z) => {
     const r = Math.hypot(x, z);
     if (r < 1e-3) return 1.1;
     const k = Math.max(0, (x * gx + z * gz) / (r * l));
     return 0.93 + 0.27 * k * k * k;
   };
+  return Object.assign(shade, { at: Math.atan2(gx, 0.85 * camSide) }); // where the viewer sees it, from either end
 }
 
 function ctxFor(spec: KeepSpec2): Ctx {
@@ -1719,7 +1758,7 @@ function buildCanopy(c: Ctx, at: THREE.Vector3): YZ[] {
 }
 
 /** The canopy's roof alone, its eave at (x, y, z) (the heap's fallen one too). Returns its tip's height. */
-function canopyRoof(c: Ctx, s: KeepSculpt, x: number, eave: number, z: number, pr: number, glint: Shade, flair: TowerFlair): number {
+function canopyRoof(c: Ctx, s: KeepSculpt, x: number, eave: number, z: number, pr: number, glint: Glint, flair: TowerFlair): number {
   if (c.golden) {
     // A domed qubba, kept low so the far king's HP plate fits over it on a
     // phone: a short zellige drum on the posts under a team onion dome with
