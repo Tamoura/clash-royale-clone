@@ -242,15 +242,14 @@ export class Beams {
     this.layout();
   }
 
-  showOuter(on: boolean): void {
-    if (on === this.outer) return;
-    this.outer = on;
-    this.layout();
-  }
-
-  setQuality(level: Pick<QualityLevel, "beams">): void {
+  /** As the quality level draws: no beams from an outer ring that is not there, none at all where the level has none. */
+  dress(level: Pick<QualityLevel, "beams" | "dressing">): void {
     this.mesh.visible = level.beams !== "none";
     this.mesh.material.uniforms["uFine"].value = level.beams === "full" ? 1 : 0;
+    const outer = level.dressing === "full";
+    if (outer === this.outer) return;
+    this.outer = outer;
+    this.layout();
   }
 
   /**

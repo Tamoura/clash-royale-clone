@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { towerSpots, type Side } from "../../../game/arena";
 import type { BattleState } from "../../../game/battle";
 import { toWorld } from "../common";
+import type { QualityLevel } from "../../quality";
 import { LAMP_GLSL, LAMP_UNIFORMS, duskRamp, momentOf, placeHash, type LightKind } from "./lamplight";
 
 export interface LightSpot {
@@ -49,12 +50,12 @@ export function poolIntensity(dayPhase: number, nightNative = false): number {
 }
 
 /** At a pool's middle: how much brighter the floor gets, and the share of the lamp's own colour laid over it. */
-export const POOL_LIFT = 0.85;
-export const POOL_TINT = 0.17;
+export const POOL_LIFT = 0.75;
+export const POOL_TINT = 0.13;
 /** The day courts' floors are pale already: their pools are this much weaker, so lit sand never turns to milk. */
 const POOL_ON_PALE = 0.6;
 /** The same round a halo's lamp, and its hot middle (a lamp's own core does the rest). */
-const HALO_LIFT = 0.35;
+const HALO_LIFT = 0.28;
 const HALO_TINT = 0.5;
 /** ...and its strength on the levels that draw no bloom. */
 const HALO_ALONE = 1.8;
@@ -92,8 +93,8 @@ const POOL_FRAG = /* glsl */ `
   varying vec3 vColor;
   varying float vOn;
   void main() {
-    float r = min(1.0, length(vUv));
-    float a = (1.0 - r) * (1.0 - r) * (1.0 + 0.8 * r) * vOn * uLevel * uGain;
+    float q = max(0.0, 1.0 - dot(vUv, vUv));
+    float a = q * q * (0.45 + 0.55 * q * q) * vOn * uLevel * uGain;
     gl_FragColor = vec4(vColor * a * ${POOL_TINT.toFixed(3)}, 1.0 + a * ${POOL_LIFT.toFixed(3)});
   }
 `;
@@ -105,11 +106,13 @@ const HALO_FRAG = /* glsl */ `
   varying vec3 vColor;
   varying float vOn;
   void main() {
-    float r = min(1.0, length(vUv));
+    // Powers of one round falloff (no root, no exponential: these quads draw on the weakest tablets too).
+    float q = max(0.0, 1.0 - dot(vUv, vUv));
     float k = vOn * uLevel;
-    float wide = (1.0 - r) * (1.0 - r);
-    float a = (0.45 * wide * wide + 0.55 * exp(-r * r * 16.0) * (1.0 - r)) * k * uGain;
-    vec3 c = vColor * a * ${HALO_TINT.toFixed(3)} + mix(vColor, vec3(1.0), 0.3) * uCore * k * smoothstep(0.16, 0.0, r);
+    float wide = q * q * q;
+    float tight = wide * wide * wide * wide;
+    float a = (0.4 * wide * q + 0.6 * tight) * k * uGain;
+    vec3 c = vColor * a * ${HALO_TINT.toFixed(3)} + mix(vColor, vec3(1.0), 0.3) * uCore * k * smoothstep(0.972, 1.0, q);
     gl_FragColor = vec4(c, 1.0 + wide * k * ${HALO_LIFT.toFixed(3)});
   }
 `;
@@ -177,6 +180,7 @@ export class LightPools {
   private view: Side = "player";
   private endsShown = { player: true, enemy: true };
   private outerShown = true;
+  private plain = false;
 
   constructor(readonly spots: readonly LightSpot[], private readonly nightNative: boolean) {
     this.group.name = "light pools";
@@ -219,23 +223,27 @@ export class LightPools {
     this.alive = -1;
   }
 
-  /** The outer ring's lamps show with it (its dressing tier). */
-  showOuter(on: boolean): void {
-    if (on === this.outerShown) return;
-    this.outerShown = on;
+  /**
+   * As the quality level draws: the outer ring's lamps with their ring, the
+   * halos stronger where there is no bloom to carry the glow, and at the
+   * levels without beams a plain set (no light from tube strips, no wide
+   * reach over the kerb): it must not cost a weak tablet anything.
+   */
+  dress(level: Pick<QualityLevel, "dressing" | "bloom" | "beams">): void {
+    for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = level.bloom > 0 ? 1 : HALO_ALONE;
+    const [outer, plain] = [level.dressing === "full", level.beams === "none"];
+    if (outer === this.outerShown && plain === this.plain) return;
+    this.outerShown = outer;
+    this.plain = plain;
     this.layout();
-  }
-
-  /** Where the level has no bloom, the halos carry the whole glow. */
-  setBloom(on: boolean): void {
-    for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = on ? 1 : HALO_ALONE;
   }
 
   private layout(): void {
     this.spots.forEach((s, i) => {
       const flip = s.backdrop && this.view === "enemy" ? -1 : 1;
-      const k = (!s.end || this.endsShown[s.end]) && (!s.outer || this.outerShown) ? 1 : 0;
-      M.compose(POS.set(s.x * flip, 0.015, s.z * flip), FLAT, SCL.set(reach(s) * k, reach(s) * k, 1));
+      const k = (!s.end || this.endsShown[s.end]) && (!s.outer || this.outerShown) && !(this.plain && s.kind === "strip") ? 1 : 0;
+      const r = (this.plain ? s.radius : reach(s)) * k;
+      M.compose(POS.set(s.x * flip, 0.015, s.z * flip), FLAT, SCL.set(r, r, 1));
       this.pools.setMatrixAt(i, M);
       M.compose(POS.set(s.x * flip, s.y, s.z * flip), Q.identity(), SCL.setScalar(haloSize(s) * k));
       this.halos.setMatrixAt(i, M);

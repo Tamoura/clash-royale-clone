@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setPrefs } from "../ui/prefs";
+import * as THREE from "three";
 import { MAX_TRAUMA, ShakeController } from "./shake";
+import { applyShake, restingCamera } from "./scene/camera";
+import { CAM_HOME } from "./scene/common";
+import type { Battle3D } from "./scene3d";
 
 describe("trauma-based camera shake", () => {
   it("adds trauma and reports a quadratic intensity", () => {
@@ -65,5 +69,25 @@ describe("trauma-based camera shake", () => {
       s.update(1, 1.5);
       expect(s.active).toBe(false);
     });
+  });
+
+  it("leaves the health numbers where they are: they are placed with the camera at rest", () => {
+    const camera = new THREE.OrthographicCamera(-10, 10, 18, -18, -50, 120);
+    camera.position.copy(CAM_HOME);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld(true);
+    const b = { camera, shakeCtl: new ShakeController(), shakeTime: 0.4, showcase: false } as unknown as Battle3D;
+    const plate = (cam: THREE.Camera): THREE.Vector3 => new THREE.Vector3(0, 3, 13.5).project(cam);
+    const rest = plate(restingCamera(b));
+    expect(restingCamera(b)).toBe(camera); // nothing shakes: the camera itself
+    b.shakeCtl.add(0.5);
+    let jumped = 0;
+    for (let i = 0; i < 6; i++) {
+      applyShake(b, 1 / 30);
+      camera.updateMatrixWorld(true);
+      jumped = Math.max(jumped, plate(camera).distanceTo(rest));
+      expect(plate(restingCamera(b)).distanceTo(rest)).toBeLessThan(1e-9);
+    }
+    expect(jumped).toBeGreaterThan(1e-3); // the picture did shake
   });
 });

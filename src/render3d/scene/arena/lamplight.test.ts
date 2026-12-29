@@ -181,7 +181,8 @@ describe("pools, halos and beams", () => {
     expect(floor * (1 + POOL_LIFT) + POOL_TINT).toBeLessThan(BLOOM.threshold);
     // ...and half way between two lamps of a row (4 apart, reaching 3.5), where both add up.
     const r = 2 / 3.5;
-    const a = (1 - r) ** 2 * (1 + 0.8 * r);
+    const q = 1 - r * r;
+    const a = q * q * (0.45 + 0.55 * q * q);
     const twice = (v: number): number => v * (1 + a * POOL_LIFT) + a * POOL_TINT;
     expect(twice(twice(floor))).toBeLessThan(BLOOM.threshold);
     expect(poolRadius("window", 4, 0.4)).toBe(0); // from high up: the wall only
@@ -195,8 +196,11 @@ describe("pools, halos and beams", () => {
       return new THREE.Vector3(m.elements[12], m.elements[13], Math.hypot(m.elements[0], m.elements[1], m.elements[2]));
     };
     expect(at("halos", 1).z).toBeGreaterThan(0);
-    pools.showOuter(false);
+    expect(at("halos", 3).z).toBeGreaterThan(0);
+    pools.dress(QUALITY_LEVELS[4]);
     expect(at("halos", 1).z).toBe(0); // no light from a house that is not drawn
+    expect(at("halos", 3).z).toBe(0); // and the plain set at the lowest levels
+    expect(at("floor light", 0).z).toBeGreaterThan(0);
     pools.orient("enemy", { player: true, enemy: false });
     expect(at("floor light", 2).z).toBe(0);
     pools.dispose();
@@ -245,7 +249,7 @@ describe("pools, halos and beams", () => {
   it("draws by level: haze and dust on the top two, plain on the third, none below", () => {
     const beams = new Beams(LOOKS.neon, spots);
     const seen = QUALITY_LEVELS.map((l) => {
-      beams.setQuality(l);
+      beams.dress(l);
       return [beams.mesh.visible, beams.mesh.material.uniforms["uFine"].value];
     });
     expect(seen).toEqual([[true, 1], [true, 1], [true, 0], [false, 0], [false, 0]]);
