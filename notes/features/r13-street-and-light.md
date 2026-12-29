@@ -39,11 +39,33 @@ hid the palms, the tents and the windmills, and the drawn bricks and scratches r
 
 Same frame in both builds, 390x844@2, over the court (0,380 to 780,1420), all 22 arenas, opening and evening:
 
-NUMBERS_COURT
+| Place | Opening: colour strength | darkest 5% | floor edges | Evening: colour strength | darkest 5% | floor edges |
+| --- | --- | --- | --- | --- | --- | --- |
+| Spice Souk | 46.9 > 46.9 | 47 > 45 | 11.6 > 11.6 | 53.8 > 53.9 | 37 > 36 | 10.3 > 10.3 |
+| Medina | 54.5 > 54.5 | 36 > 37 | 9.3 > 9.3 | 59.9 > 59.8 | 29 > 29 | 8.3 > 8.3 |
+| Marble Run | 42.8 > 42.3 | 30 > 29 | 5.3 > 5.3 | 48.8 > 48.5 | 25 > 25 | 5.6 > 5.6 |
+| Glass Kilns | 68.4 > 68.4 | 18 > 19 | 8.3 > 8.2 | 65.8 > 65.6 | 13 > 13 | 7.3 > 7.3 |
+| Golden courtyard | 52.5 > 52.5 | 78 > 77 | 9.0 > 9.0 | 54.7 > 54.8 | 63 > 63 | 8.8 > 8.8 |
+| Windmill Gate | 63.2 > 63.1 | 72 > 72 | 6.1 > 6.2 | 65.2 > 65.2 | 59 > 59 | 6.3 > 6.3 |
+| Kite Festival | 43.4 > 43.4 | 84 > 83 | 4.8 > 4.7 | 44.7 > 44.5 | 70 > 69 | 5.3 > 5.3 |
+
+Over all 44 pictures colour strength moves by 0.5 of a point at most, and the floor's edges by 1.2 percent. The darkest 5
+percent is as dark or darker in 42 of them; in two (Medina and Glass Kilns, opening) it reads one step of 255 lighter, from
+the lit windows and lamp posts, too little to see.
 
 ## What it costs
 
-NUMBERS_COST
+| | Round 12 | Round 13 | Gate |
+| --- | --- | --- | --- |
+| Script, whole game, gzip | 822,751 bytes | 839,634 bytes (+16.5 KB) | +25 KB |
+| Frame time, Spice Souk, L0 / L2 / L4 | | -1.2% / -2.5% / -1.6% | +30% / +8% / +3% |
+| Frame time, Marble Run, L0 / L2 / L3 / L4 | | -0.3% / +0.8% / -0.2% / 0.0% | +30% / +8% / +3% / +3% |
+
+Twelve-card fight at L0 (gate 450 calls, 850,000 triangles, 110 textures): Spice Souk 195 / 675,130 / 73, Marble Run 187 /
+630,266 / 74, Windmill Gate 175 / 634,014 / 74. Empty court (gate 220 calls, 300,000 triangles): 101 / 261,764, 107 / 246,700,
+95 / 250,460. The frame times are from software drawing on a server, one frame of each build in turn; no real phone was
+measured. Three rounds of arenas, twelve changes of graphics level and a lost picture context in both editions: the counts
+settle, everything comes back, and the browser's messages are round 12's.
 
 ## How it works
 
@@ -59,7 +81,7 @@ NUMBERS_COST
 - `arena/beams.ts`: a few slender rays of moonlight over the night streets, at L0 and L1. `offCourtGlsl` keeps all of it off
   the court.
 - Nothing flickers: a lamp fades up once and breathes by 6 percent over 4.5 seconds or more, signs by 14 percent in 5
-  seconds. With reduced motion everything stands still.
+  seconds. With reduced motion the street, signs, lamps and moon stand still (round 12's drifting sparks still drift).
 
 ## Guards
 
@@ -71,4 +93,8 @@ written), `arena.test.ts` (each kit's triangle budget).
 
 ## What is left
 
-LEFT
+- A crowd of blue troops right in front of the blue King's roofs still runs together, and the number plates still lie over the
+  fronts of the near castles. Both are as in round 12.
+- On the Marble Run the bridge gates cover the heads of troops that walk under them, as in round 12.
+- On an upright phone the badges and the clock hide much of the far band, so the street is seen best on a tablet.
+- In Glass Kilns, the frozen places and the woods little is new beyond the castles, lamps and sky.
