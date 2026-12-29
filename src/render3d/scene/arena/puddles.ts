@@ -14,12 +14,14 @@ export interface Wetness {
   sky: readonly [number, number];
   /** A street's paving: a stone's width, height and shift from row to row (tiles; groundPaint.ts lays it). */
   lay: readonly [number, number, number];
+  /** What the damp takes from a street's stone it gives back where it has dried, so no court gets darker. */
+  dry: number;
 }
-const polished = (polish: number): Wetness => ({ street: false, polish, sky: [0, 0], lay: [1, 1, 0] });
+const polished = (polish: number): Wetness => ({ street: false, polish, sky: [0, 0], lay: [1, 1, 0], dry: 1 });
 const DRY = polished(0);
 const WET: Readonly<Record<string, Wetness>> = {
-  souk: { street: true, polish: 0, sky: [0x1a2240, 0x6a6686], lay: [0.9, 0.5, 0.5] },
-  neon: { street: true, polish: 0, sky: [0x2a2a4c, 0x8683b0], lay: [1, 1, 0] },
+  souk: { street: true, polish: 0, sky: [0x1a2240, 0x6a6686], lay: [0.9, 0.5, 0.5], dry: 1.02 },
+  neon: { street: true, polish: 0, sky: [0x2a2a4c, 0x8683b0], lay: [1, 1, 0], dry: 1.17 },
   // The penguins' ice and the high peaks' frost; then the palaces' marble and the medina's tiles.
   ice: polished(0.55),
   atlas: polished(0.36),

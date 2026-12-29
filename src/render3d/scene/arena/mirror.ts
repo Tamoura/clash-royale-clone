@@ -15,7 +15,7 @@
  *    does, with a long streak under every lamp, window and door. Below L1
  *    only the streaks are drawn, from the list of lights: no scene pass;
  *  - `live` holds what moves (troops close to a puddle, without their ink, and
- *    the glow of shots), drawn every frame at L0 and every other one at L1.
+ *    shots in flight), drawn every frame at L0 and every other one at L1.
  *
  * A point P of the world lands on the floor spot P.z + SLOPE * P.y (toward
  * the viewer): that shear is the whole projection. Depth is the height over
@@ -149,7 +149,7 @@ const LANE = 1.0;
 const laneX = toWorld(BRIDGE_XS[1], 0).x.toFixed(1);
 
 /** The street's floor: outgoingLight in, wet stone and puddles out. */
-const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
+const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl */ `
   if (uWet.y > 0.0) {
     const vec3 W = vec3(0.3, 0.59, 0.11);
     vec2 q = vGround;
@@ -178,7 +178,7 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
     vec3 glow = wetGlow(q + vec2((h1 - 0.5) * 0.4 + (n2 - 0.5) * 0.3, (h2 - 0.5) * 1.1 + (n1 - 0.5) * 0.5));
     // Damp round the water, drying to pale stone further off.
     float damp = calm * (0.45 + 0.55 * smoothstep(0.0, 0.4, pool + (n1 - 0.5) * 0.25));
-    vec3 wet = outgoingLight * (1.1 - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.95 + 0.6 * h1 * n2 + 1.5 * lip) * face * damp;
+    vec3 wet = outgoingLight * (${dry.toFixed(2)} - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.95 + 0.6 * h1 * n2 + 1.5 * lip) * face * damp;
     if (d > 0.4) {
       // The water hardly moves: a slow swell, and now and then a ring.
       vec2 rip = (vec2(gNoise(q * 1.9 + vec2(t * 0.32, 0.0)), gNoise(q * 1.9 + vec2(7.0, t * 0.27))) - 0.5) * 0.12;
@@ -210,7 +210,7 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
       // Drawn light on the water: the rim of its far side, and a few long glints.
       float up = texture2D(tPuddle, (q + vec2(0.0, 0.5 * uTurn)) / WET_SIZE + 0.5).r - d;
       wet += (uWetHigh + 0.16 + glow) * smoothstep(0.03, 0.0, abs(d - 0.53)) * smoothstep(0.0, 0.2, up) * calm;
-      float glint = smoothstep(0.74, 0.82, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 8.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
+      float glint = smoothstep(0.77, 0.85, gNoise(vec2(q.x * 0.9 + t * 0.06, q.y * 8.5) + rip * 4.0)) * smoothstep(0.56, 0.7, d);
       wet += (uWetHigh * 0.6 + 0.1) * glint * calm;
     }
     outgoingLight = min(wet, vec3(0.88));
@@ -230,7 +230,7 @@ const polishGlsl = (k: number): string => /* glsl */ `
 export function mirrorPatch(look: ArenaLook): { key: string; pars: string; end: string; uniforms: Record<string, THREE.IUniform> } | null {
   const w = wetness(look);
   if (!w.street && w.polish <= 0) return null;
-  return { key: w.street ? "wet" : `gloss${w.polish}`, pars: MIRROR_GLSL, end: w.street ? streetGlsl(w.lay) : polishGlsl(w.polish), uniforms: MIRROR_UNIFORMS };
+  return { key: w.street ? "wet" : `gloss${w.polish}`, pars: MIRROR_GLSL, end: w.street ? streetGlsl(w) : polishGlsl(w.polish), uniforms: MIRROR_UNIFORMS };
 }
 
 // ---- Drawing the maps -----------------------------------------------------------
@@ -330,7 +330,9 @@ const WHITE = new THREE.Color(0xffffff);
 interface TroopParts {
   meshes: THREE.Mesh[];
   triangles: number;
+  /** In the live mirror now, and how well it would show there. */
   on: boolean;
+  score: number;
 }
 
 class Mirror {
@@ -450,7 +452,9 @@ class Mirror {
     for (const o of this.b.rubble) mark(o);
   }
 
-  private views: EntityView[] = [];
+  /** This frame's entities, and its troops by how well they would show (kept arrays: the render loop allocates nothing). */
+  private readonly views: EntityView[] = [];
+  private readonly queue: TroopParts[] = [];
 
   /** One light's image at its spot: `w` wide and `l` long (tiles); `bulb`: the lamp itself is drawn too. */
   private place(i: number, x: number, y: number, z: number, w: number, l: number, color: number, gain: number, bulb = 0): void {
@@ -533,7 +537,7 @@ class Mirror {
   private parts(root: THREE.Object3D): TroopParts {
     let p = this.troops.get(root);
     if (p) return p;
-    p = { meshes: [], triangles: 0, on: false };
+    p = { meshes: [], triangles: 0, on: false, score: 0 };
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshToonMaterial).isMeshToonMaterial) return;
@@ -558,17 +562,19 @@ class Mirror {
   private drawLive(): void {
     if (!this.live) return;
     // The troops nearest to water, as many as the frame can afford. One already showing goes first, so none flickers.
-    const list: Array<{ p: TroopParts; score: number }> = [];
+    const list = this.queue;
+    list.length = 0;
     for (const v of this.views) {
       if (!v.isTroop) continue;
       const p = this.parts(v.root);
-      const score = this.wetUnder(v) + (p.on ? 0.2 : 0);
-      list.push({ p, score });
+      p.score = this.wetUnder(v) + (p.on ? 0.2 : 0);
+      list.push(p);
     }
     list.sort((a, c) => c.score - a.score);
-    let [tri, calls] = [0, 0];
-    for (const { p, score } of list) {
-      const on = score > 0.3 && tri + p.triangles <= LIVE_TRIANGLES && calls + p.meshes.length <= LIVE_DRAWS;
+    let tri = 0;
+    let calls = 0;
+    for (const p of list) {
+      const on = p.score > 0.3 && tri + p.triangles <= LIVE_TRIANGLES && calls + p.meshes.length <= LIVE_DRAWS;
       if (on) {
         tri += p.triangles;
         calls += p.meshes.length;
@@ -637,7 +643,8 @@ class Mirror {
     const live = this.live !== null && !b.showcase && this.frame % every === 0;
     u.uWet.value.z = this.live && !b.showcase ? 1 : 0;
     if (!still && !live) return;
-    this.views = [...views];
+    this.views.length = 0;
+    for (const v of views) this.views.push(v);
     const r = b.renderer;
     const was = r.getRenderTarget();
     const { autoClear } = r;

@@ -222,6 +222,7 @@ describe("toy tournament stage (all 22 looks)", () => {
         // Skip tiles that hold lanes, banks or aprons: sample open floor only.
         if (Math.abs(ty + 0.5 - 16) < 2.2 || Math.abs(tx + 0.5 - 3.5) < 1.6 || Math.abs(tx + 0.5 - 14.5) < 1.6) continue;
         if (Math.abs(ty + 0.5 - 6.5) < 2.4 || Math.abs(ty + 0.5 - 25.5) < 2.4 || ty < 5 || ty > 26) continue;
+        if (wetness(look).street && puddleAt(look, tx + 0.5 - ARENA_WIDTH / 2, ty + 0.5 - ARENA_HEIGHT / 2) > 0.2) continue; // (or a puddle, round 13)
         let sum = 0;
         for (let k = 0; k < 16; k++) sum += luminanceAt(img, tx + 0.125 + (k % 4) * 0.25, ty + 0.125 + Math.floor(k / 4) * 0.25);
         const par = (tx + ty) & 1;
@@ -260,6 +261,9 @@ describe("toy tournament stage (all 22 looks)", () => {
   for (let x = 1.5; x < ARENA_WIDTH - 1; x++) {
     for (let y = 1.5; y < ARENA_HEIGHT - 1; y++) if (openTurf(x, y, 0.3) && Math.abs(y - 16) > 2.4) FIELD_PTS.push([x, y]);
   }
+  /** The same without a street's puddles (round 13): a court's value is its stone's. */
+  const stoneOf = (look: ArenaLook): typeof FIELD_PTS =>
+    FIELD_PTS.filter(([x, y]) => !wetness(look).street || puddleAt(look, x - ARENA_WIDTH / 2, y - ARENA_HEIGHT / 2) < 0.2);
   const LANE_PTS = [[3.5, 10.5], [14.5, 21.5], [3.5, 21], [14.5, 11]] as const;
 
   it.each(ALL.map((l) => [`${l.islamic ? "golden" : "classic"} ${l.id}`, l] as const))(
@@ -314,7 +318,7 @@ describe("toy tournament stage (all 22 looks)", () => {
     (_id, look) => {
       // The night's mood lives in the sky, fog, moon, lanterns and pools;
       // the board loses a quarter of its brightness on screen at most.
-      const field = patchLuma(groundPainter.paint(look, !!look.islamic), FIELD_PTS);
+      const field = patchLuma(groundPainter.paint(look, !!look.islamic), stoneOf(look));
       const day = rigAt(look, 0);
       const night = rigAt(look, 1);
       const floorDay = screenLuma(field, rigIrradiance(day, UP, floorRamp));
@@ -340,7 +344,7 @@ describe("toy tournament stage (all 22 looks)", () => {
     old.sunColor.set(0x8fa8ff);
     old.sunIntensity = 0.8;
     old.fillIntensity *= 0.5;
-    const field = patchLuma(groundPainter.paint(look, false), FIELD_PTS);
+    const field = patchLuma(groundPainter.paint(look, false), stoneOf(look));
     const day = screenLuma(field, rigIrradiance(rigAt(look, 0), UP, floorRamp)) * 255;
     const was = screenLuma(field, rigIrradiance(old, UP, floorRamp)) * 255;
     const now = screenLuma(field, rigIrradiance(rigAt(look, 1), UP, floorRamp)) * 255;
@@ -355,8 +359,7 @@ describe("toy tournament stage (all 22 looks)", () => {
     "%s lies in soft sun and cool shade, and both teams stand off either (round 12)",
     (_id, look) => {
       const img = groundPainter.paint(look, !!look.islamic);
-      // (A street after rain: its stone, clear of the puddles, which have their own test.)
-      const pts = FIELD_PTS.filter(([x, y]) => !wetness(look).street || puddleAt(look, x - ARENA_WIDTH / 2, y - ARENA_HEIGHT / 2) < 0.2);
+      const pts = stoneOf(look); // (a street's puddles have their own test)
       expect(pts.length).toBeGreaterThan(60);
       const mean = patchLuma(img, pts);
       const byLight = [...pts].sort((a, b) => patchLuma(img, [a]) - patchLuma(img, [b]));
@@ -393,10 +396,9 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
   it.each([["classic neon", LOOKS.neon], ["golden souk", ISLAMIC_LOOKS.souk]] as const)("%s: the painted puddles darken no court, and both teams stand off the water (round 13)", (_id, look) => {
     const img = groundPainter.paint(look, !!look.islamic);
     const depth = ([x, y]: readonly [number, number]): number => puddleAt(look, x - ARENA_WIDTH / 2, y - ARENA_HEIGHT / 2);
-    const stone = FIELD_PTS.filter((p) => depth(p) < 0.2);
     const water = FIELD_PTS.filter((p) => depth(p) > 0.62);
     expect(water.length).toBeGreaterThan(12);
-    const dry = patchLuma(img, stone);
+    const dry = patchLuma(img, stoneOf(look));
     expect(patchLuma(img, FIELD_PTS) / dry).toBeGreaterThan(0.88);
     expect(patchLuma(img, water) / dry).toBeGreaterThan(0.6);
     for (const p of water) expect(patchLuma(img, [p]) / dry, `${p}`).toBeLessThan(1.5); // (a lamp in it)
@@ -412,7 +414,7 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
 
   it("gives each Golden Age court its own floor, the night courts about 30% darker", () => {
     expect(new Set(golden.map((l) => l.islamic!.plaster)).size).toBe(golden.length);
-    const fieldOf = (l: ArenaLook): number => patchLuma(groundPainter.paint(l, true), FIELD_PTS);
+    const fieldOf = (l: ArenaLook): number => patchLuma(groundPainter.paint(l, true), stoneOf(l));
     const night = golden.filter((l) => l.nightPools).map(fieldOf);
     const day = golden.filter((l) => !l.nightPools).map(fieldOf);
     expect(night.length).toBe(3);
@@ -454,7 +456,7 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
   };
 
   it.each(golden.map((l) => [l.id, l] as const))("%s court paints a step darker, pinned (S02)", (_id, look) => {
-    const field = patchLuma(groundPainter.paint(look, true), FIELD_PTS);
+    const field = patchLuma(groundPainter.paint(look, true), stoneOf(look));
     expect(Math.abs(field - GOLDEN_COURTS[look.id].field)).toBeLessThan(0.016);
     // Day courts 0.52-0.56 (they painted 0.62-0.63), night courts 0.42-0.46 (0.50-0.51).
     const [lo, hi] = look.nightPools ? [0.42, 0.46] : [0.52, 0.56];
