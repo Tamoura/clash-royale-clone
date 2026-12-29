@@ -1580,44 +1580,54 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
   const depth = new Field(w, h, 6, (x, y) => puddleAt(look, x / P - ARENA_WIDTH / 2, y / P - ARENA_HEIGHT / 2));
   const cloud = new NoiseField(w, h, 8, P, 1.6, seed + 91);
   const fine = new NoiseField(w, h, 4, P, 0.4, seed + 93);
-  const glints = new Field(w, h, 3, (x, y) => vnoise(x / P / 1.3, (y / P) * 5.2, seed + 95));
+  const glints = new Field(w, h, 4, (x, y) => vnoise(x / P / 1.3, (y / P) * 5.2, seed + 95));
   const [low, high] = wet.sky.map((c) => mix3(hexRGB(c), [0.6, 0.6, 0.66], 0.12));
   // The King's castle in the big puddle before him: pale walls between two roofs, much blurred.
   const wall = mix3(hexRGB(look.tower.platformEnemy), [0.9, 0.75, 0.6], 0.4);
   const lamps = (look.lanterns ?? [look.torch]).map(hexRGB);
   const mean = lum3(...(parseColor(look.islamic?.plaster ?? look.floor.a).slice(0, 3) as RGB));
   const ds = new RowOf(depth, w);
+  const cover = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     ds.go(y);
+    const kz = Math.abs((y + 0.5) / P - ARENA_HEIGHT / 2);
+    const row = smoothstep(6.6, 7.4, kz) * (1 - smoothstep(10.2, 11.2, kz)) * 0.42;
     for (let x = 0; x < w; x++) {
-      if (ds.at[x] < 0.36) continue;
+      const at = ds.at[x];
+      if (at < 0.36) continue;
       const i = y * w + x;
       const k = i * 3;
+      const rough = fine.at(x, y);
       const rel = lum3(p.buf[k], p.buf[k + 1], p.buf[k + 2]) / mean - 1;
-      const d = ds.at[x] + (fine.at(x, y) - 0.5) * 0.12 - Math.max(-1, Math.min(1, rel)) * 0.12;
-      p.shade(i, 1 - 0.24 * smoothstep(0.36, 0.47, d));
+      const d = at + (rough - 0.5) * 0.12 - Math.max(-1, Math.min(1, rel)) * 0.12;
+      if (d < 0.47) p.shade(i, 1 - 0.24 * smoothstep(0.36, 0.47, d));
+      if (d <= 0.475) continue;
       const water = smoothstep(0.475, 0.525, d);
-      if (water <= 0) continue;
-      const c = mix3(low, high, 0.1 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.65);
-      const kx = Math.abs((x + 0.5) / P - ARENA_WIDTH / 2);
-      const kz = Math.abs((y + 0.5) / P - ARENA_HEIGHT / 2);
-      const castle = (1 - smoothstep(1.2, 1.9, kx + (fine.at(x, y) - 0.5) * 0.7)) * smoothstep(6.6, 7.4, kz) * (1 - smoothstep(10.2, 11.2, kz)) * 0.42;
-      for (let q = 0; q < 3; q++) c[q] += (wall[q] - c[q]) * castle;
-      for (let n = 0; n < GARLAND.length; n++) {
-        const dx = (x + 0.5) / P - ARENA_WIDTH / 2 - GARLAND[n][0];
-        const dy = (y + 0.5) / P - ARENA_HEIGHT / 2 - GARLAND[n][1];
-        if (dx > 0.6 || dx < -0.6 || dy > 1.8 || dy < -0.9) continue;
-        const a = 0.52 * Math.exp(-dx * dx * 22 - Math.abs(dy) * (dy > 0 ? 1.7 : 3.4)) + (dx * dx + dy * dy < 0.018 ? 0.7 : 0);
-        const lamp = lamps[n % lamps.length];
-        for (let q = 0; q < 3; q++) c[q] += lamp[q] * a;
-      }
-      const rim = 1 - smoothstep(0, 0.035, Math.abs(d - 0.53));
-      const far = ds.at[x] < (y + 14 < h ? depth.at(x, y + 14) : 0) ? 1 : 0;
-      p.blend(i, c, water * (0.72 + 0.24 * smoothstep(0.5, 0.75, d)));
-      p.blend(i, [0.86, 0.9, 1], rim * far * 0.55);
-      p.blend(i, [0.86, 0.9, 1], smoothstep(0.74, 0.79, glints.at(x, y)) * smoothstep(0.56, 0.7, d) * 0.5);
+      const deep = smoothstep(0.5, 0.75, d);
+      const castle = row > 0 ? row * (1 - smoothstep(1.2, 1.9, Math.abs((x + 0.5) / P - ARENA_WIDTH / 2) + (rough - 0.5) * 0.7)) : 0;
+      const a = water * (0.72 + 0.24 * deep);
+      cover[i] = a * 255;
+      p.blend(i, mix3(mix3(low, high, 0.1 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.65), wall, castle), a);
+      if (d < 0.565 && y + 14 < h && depth.at(x, y + 14) > at) p.blend(i, [0.86, 0.9, 1], (1 - smoothstep(0, 0.035, Math.abs(d - 0.53))) * 0.55);
+      else if (d > 0.56) p.blend(i, [0.86, 0.9, 1], smoothstep(0.74, 0.79, glints.at(x, y)) * smoothstep(0.56, 0.7, d) * 0.5);
     }
   }
+  // The garlands' lamps, each over its own few tiles.
+  GARLAND.forEach(([gx, gz], n) => {
+    const lamp = lamps[n % lamps.length];
+    const [cx, cy] = [(gx + ARENA_WIDTH / 2) * P, (gz + ARENA_HEIGHT / 2) * P];
+    for (let y = Math.max(0, Math.floor(cy - 0.9 * P)); y < Math.min(h, cy + 1.8 * P); y++) {
+      const dy = (y + 0.5 - cy) / P;
+      const down = 0.52 * Math.exp(-Math.abs(dy) * (dy > 0 ? 1.7 : 3.4));
+      for (let x = Math.max(0, Math.floor(cx - 0.45 * P)); x < Math.min(w, cx + 0.45 * P); x++) {
+        const i = y * w + x;
+        if (cover[i] === 0) continue;
+        const dx = (x + 0.5 - cx) / P;
+        const a = ((down * Math.exp(-dx * dx * 22) + (dx * dx + dy * dy < 0.018 ? 0.7 : 0)) * cover[i]) / 255;
+        for (let q = 0; q < 3; q++) p.buf[i * 3 + q] += lamp[q] * a;
+      }
+    }
+  });
 }
 
 /**

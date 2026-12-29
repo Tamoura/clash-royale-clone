@@ -18,7 +18,7 @@ export interface Wetness {
 const polished = (polish: number): Wetness => ({ street: false, polish, sky: [0, 0], lay: [1, 1, 0] });
 const DRY = polished(0);
 const WET: Readonly<Record<string, Wetness>> = {
-  souk: { street: true, polish: 0, sky: [0x1a2442, 0x5c688e], lay: [0.9, 0.5, 0.5] },
+  souk: { street: true, polish: 0, sky: [0x1a2240, 0x6a6686], lay: [0.9, 0.5, 0.5] },
   neon: { street: true, polish: 0, sky: [0x2a2a4c, 0x8683b0], lay: [1, 1, 0] },
   // The penguins' ice and the high peaks' frost; then the palaces' marble and the medina's tiles.
   ice: polished(0.55),
