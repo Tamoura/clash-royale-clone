@@ -95,8 +95,9 @@ const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 none.userData.shared = true;
 none.needsUpdate = true;
 
-/** Rings that open in a puddle at once. */
+/** Rings that open in the puddles at once, and how long one lasts (seconds). */
 const RINGS = 3;
+const RING_SEC = 1.7;
 
 /** Shared by the floor, the apron and the river, as the clouds are (fieldLight.ts). */
 export const MIRROR_UNIFORMS = {
@@ -171,13 +172,13 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
     float lane = 1.0 - smoothstep(0.45, ${LANE.toFixed(2)}, abs(abs(q.x) - ${laneX}));
     lane *= smoothstep(9.2, 8.4, abs(q.y));
     // The thin film between the puddles: deeper colour, and every stone catches the lights its own way.
-    float calm = 1.0 - 0.6 * lane;
+    float calm = (1.0 - 0.6 * lane) * (0.74 + 0.26 * smoothstep(3.0, 11.0, abs(q.y)));
     float face = smoothstep(-0.4, 0.0, rel);
     float lip = smoothstep(0.05, 0.25, rel);
     vec3 glow = wetGlow(q + vec2((h1 - 0.5) * 0.4 + (n2 - 0.5) * 0.3, (h2 - 0.5) * 1.1 + (n1 - 0.5) * 0.5));
     // Damp round the water, drying to pale stone further off.
     float damp = calm * (0.45 + 0.55 * smoothstep(0.0, 0.4, pool + (n1 - 0.5) * 0.25));
-    vec3 wet = outgoingLight * (1.1 - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.9 + 0.8 * h1 * n2 + 1.6 * lip) * face * damp;
+    vec3 wet = outgoingLight * (1.1 - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.95 + 0.6 * h1 * n2 + 1.5 * lip) * face * damp;
     if (d > 0.4) {
       // The water hardly moves: a slow swell, and now and then a ring.
       vec2 rip = (vec2(gNoise(q * 1.9 + vec2(t * 0.32, 0.0)), gNoise(q * 1.9 + vec2(7.0, t * 0.27))) - 0.5) * 0.12;
@@ -219,9 +220,9 @@ const streetGlsl = ([sw, sh, shift]: Wetness["lay"]): string => /* glsl */ `
 /** Polished stone and ice: only things show, softly, and never the sky. */
 const polishGlsl = (k: number): string => /* glsl */ `
   if (uWet.x > 0.0) {
-    vec4 m = wetAt(vGround, 1.3);
+    vec4 m = wetAt(vGround, 1.0);
     float face = smoothstep(0.05, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
-    outgoingLight = mix(outgoingLight, m.rgb / max(m.a, 0.01), m.a * ${k.toFixed(3)} * face);
+    outgoingLight = mix(outgoingLight, m.rgb / max(m.a, 0.01) * 0.92, m.a * ${k.toFixed(3)} * face);
   }
 `;
 
@@ -321,8 +322,6 @@ const SMEAR_FRAG = /* glsl */ `
   }
 `;
 
-/** Lamp places kept for shots in flight, after the street's own. */
-const SHOT_LIGHTS = 8;
 const M4 = new THREE.Matrix4();
 const COL = new THREE.Color();
 const HUE = new THREE.Color();
@@ -349,7 +348,6 @@ class Mirror {
   private readonly troops = new WeakMap<THREE.Object3D, TroopParts>();
   private mode: QualityLevel["mirror"] | null = null;
   private turn = 0;
-  private towersUp = -1;
   private day = -1;
   private tagged = false;
   /** Seconds of redraws left after a change, and until the next one (a falling tower is followed, five times a second). */
@@ -358,6 +356,9 @@ class Mirror {
   private frame = 0;
   private time = 0;
   private nextRing = 2;
+  /** Drops falling from the lamps at the edges: seconds each has fallen, and from which lamp. */
+  private drops: THREE.InstancedMesh | null = null;
+  private readonly falling: Array<{ t: number; from: MirrorLight | null }> = [{ t: 0, from: null }, { t: 0, from: null }];
 
   constructor(private readonly b: Battle3D, private readonly lights: readonly MirrorLight[]) {
     this.wet = wetness(LOOK);
@@ -384,12 +385,19 @@ class Mirror {
         depthTest: false,
         depthWrite: false,
       }),
-      lights.length + 6 * 3 + GARLAND.length + SHOT_LIGHTS,
+      lights.length + 6 * 3 + GARLAND.length,
     );
     this.streaks.setColorAt(0, COL.set(0));
     this.smear.frustumCulled = this.streaks.frustumCulled = false;
     this.paint.add(this.smear, this.streaks);
-    if (this.wet.street) this.puddle = puddleTexture(LOOK);
+    if (this.wet.street) {
+      this.puddle = puddleTexture(LOOK);
+      const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xcfe0ff }), this.falling.length);
+      drops.name = "drips";
+      drops.visible = drops.frustumCulled = false;
+      this.drops = drops;
+      b.arenaGroup.add(drops);
+    }
     const u = MIRROR_UNIFORMS;
     u.tPuddle.value = this.puddle ?? none;
     u.uWetLow.value.set(this.wet.sky[0]);
@@ -453,26 +461,21 @@ class Mirror {
 
   /** The street's lights and the standing towers' lit windows and doors, in the viewer's frame. */
   private layLights(): number {
-    const lit = this.b.glowMats[0]?.mat.color;
-    const dim = LOOK.nightPools || !lit ? 1 : Math.min(1, 0.55 + 0.45 * this.b.dayPhase);
+    const dim = LOOK.nightPools ? 1 : 0.75 + 0.25 * this.b.dayPhase; // the lamps burn up as night falls
     let n = 0;
-    const cap = this.streaks.instanceMatrix.count - SHOT_LIGHTS;
     for (const l of this.lights) {
-      if (n >= cap || l.end === viewSide) continue;
+      if (l.end === viewSide) continue;
       const f = l.backdrop ? this.turn : 1;
       const s = l.size ?? 1;
       const wide = l.kind === "sign" ? 0.75 : l.kind === "window" ? 0.42 : l.kind === "door" ? 0.6 : 0.5;
       this.place(n++, l.x * f, l.y, l.z * f, wide * s, 3.4 * s, l.color, 0.85 * dim);
     }
-    this.towersUp = 0;
-    this.towers().forEach(({ x, z, half, y, dx }, i) => {
-      if (!this.b.syncState || !this.standing(x, z)) return;
-      this.towersUp |= 1 << i;
-      if (n + 3 > cap) return;
+    for (const { x, z, half, y, dx } of this.towers()) {
+      if (!this.b.syncState || !this.standing(x, z)) continue;
       const front = z + this.turn * half;
       for (const s of [-1, 1]) this.place(n++, x + s * dx, y, front, 0.34, 2.6, 0xffc46b, 0.6 * dim);
       this.place(n++, x, 0.35, front, 0.6, 3, 0xffb85a, 0.6 * dim);
-    });
+    }
     const colors = LOOK.lanterns ?? [LOOK.torch];
     GARLAND.forEach(([x, z], i) => this.place(n++, x, 0, z, 0.5, 3.2, colors[i % colors.length], 0.8 * dim, 1));
     return n;
@@ -581,25 +584,36 @@ class Mirror {
     this.into(this.live, this.b.scene, this.liveCam);
   }
 
-  /** Slow rings where drops fall from the awnings: one every few seconds, none with reduced motion. */
-  private rings(dt: number): void {
+  /** After the rain: now and then a drop falls from a lamp at the edge, and a ring opens in a puddle. None with reduced motion. */
+  private drip(drops: THREE.InstancedMesh, dt: number): void {
     const rings = MIRROR_UNIFORMS.uRing.value;
     for (const r of rings) {
       r.z += dt;
-      r.w = Math.max(0, 1 - r.z / 1.7) * Math.min(1, r.z * 8);
-      if (r.z > 1.7) r.w = 0;
+      r.w = r.z < RING_SEC && !this.b.still ? (1 - r.z / RING_SEC) * Math.min(1, r.z * 8) : 0;
     }
-    if (this.b.still) {
-      for (const r of rings) r.w = 0;
-      return;
-    }
+    let shown = false;
+    this.falling.forEach((d, i) => {
+      d.t += dt;
+      const y = d.from ? d.from.y - 0.35 - 4.9 * d.t * d.t : -1;
+      if (y <= 0 || this.b.still) d.from = null;
+      else shown = true;
+      const f = d.from?.backdrop ? this.turn : 1;
+      M4.makeScale(0.8, 2, 0.8).setPosition((d.from?.x ?? 0) * f, d.from ? y : -50, (d.from?.z ?? 0) * f);
+      drops.setMatrixAt(i, M4);
+    });
+    if (shown) drops.instanceMatrix.needsUpdate = true;
+    drops.visible = shown;
     this.nextRing -= dt;
-    if (this.nextRing > 0) return;
-    this.nextRing = 1.6 + ((this.time * 7.31) % 1) * 2.2;
-    const i = Math.floor(this.time * 13.7) % PUDDLES.length;
-    const p = PUDDLES[i];
-    const s = (LOOK.islamic ? 1 : -1) * (i % 2 ? 1 : -1);
-    rings[i % RINGS].set(p[0] * s + ((this.time * 3.1) % 1 - 0.5) * p[2], p[1] * (i % 2 ? 1 : -1), 0, 0);
+    if (this.nextRing > 0 || this.b.still) return;
+    const roll = (k: number): number => (Math.sin(this.time * 91.7 + k * 47.3) * 43758.5) % 1;
+    const pick = (k: number, n: number): number => Math.floor(Math.abs(roll(k)) * n) % n;
+    this.nextRing = 1.6 + Math.abs(roll(1)) * 2.4;
+    const p = PUDDLES[pick(2, PUDDLES.length)];
+    const s = (LOOK.islamic ? 1 : -1) * (roll(3) < 0 ? -1 : 1);
+    rings[pick(4, RINGS)].set((p[0] + roll(5) * p[2] * 0.5) * s, p[1] * (roll(3) < 0 ? -1 : 1), 0, 0);
+    const edge = this.lights.filter((l) => l.end !== viewSide && l.y < 6 && (Math.abs(l.x) > 9 || Math.abs(l.z) > 15));
+    const d = this.falling.find((f) => !f.from);
+    if (d && edge.length > 0) Object.assign(d, { t: 0, from: edge[pick(6, edge.length)] });
   }
 
   /** Before each battle frame is drawn. */
@@ -609,7 +623,7 @@ class Mirror {
     const u = MIRROR_UNIFORMS;
     this.time += dt * (b.still ? 0 : 1);
     u.uWet.value.w = this.time % 512;
-    if (this.wet.street) this.rings(dt);
+    if (this.drops && this.glow) this.drip(this.drops, dt);
     if (!this.still && !this.glow) return;
     this.frame++;
     const turn = viewSide === "player" ? 1 : -1;
@@ -666,6 +680,7 @@ class Mirror {
   dispose(): void {
     for (const t of [this.still, this.glow, this.live, this.puddle]) t?.dispose();
     this.streaks.dispose();
+    this.drops?.dispose(); // (its geometry and material go with the arena group)
     this.streaks.geometry.dispose();
     this.streaks.material.dispose();
     this.smear.material.dispose();

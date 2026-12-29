@@ -82,6 +82,7 @@ describe("quality ladder", () => {
       crowdAnim: true,
       tufts: true,
       mixerHz: 60,
+      mirror: "full",
     });
     expect(l1).toMatchObject({ dprCap: 2, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false, mixerHz: 60 });
     expect(l2).toMatchObject({ dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, tufts: true, mixerHz: 30 });
@@ -101,6 +102,7 @@ describe("quality ladder", () => {
       crowdAnim: false,
       tufts: false,
       mixerHz: 20,
+      mirror: "paint",
     });
   });
 

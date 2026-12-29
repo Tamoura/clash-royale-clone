@@ -18,16 +18,15 @@ export interface Wetness {
 const polished = (polish: number): Wetness => ({ street: false, polish, sky: [0, 0], lay: [1, 1, 0] });
 const DRY = polished(0);
 const WET: Readonly<Record<string, Wetness>> = {
-  souk: { street: true, polish: 0, sky: [0x141c3c, 0x4a5288], lay: [0.9, 0.5, 0.5] },
-  neon: { street: true, polish: 0, sky: [0x10204e, 0x4a5cb0], lay: [1, 1, 0] },
-  // The penguins' ice, the snow, the high peaks; then the palaces' marble and the medina's tiles.
-  ice: polished(0.42),
-  snow: polished(0.16),
-  atlas: polished(0.3),
-  alhambra: polished(0.36),
-  andalus: polished(0.24),
-  courtyard: polished(0.2),
-  medina: polished(0.36),
+  souk: { street: true, polish: 0, sky: [0x18224a, 0x525c98], lay: [0.9, 0.5, 0.5] },
+  neon: { street: true, polish: 0, sky: [0x1c2c66, 0x5c76c4], lay: [1, 1, 0] },
+  // The penguins' ice and the high peaks' frost; then the palaces' marble and the medina's tiles.
+  ice: polished(0.55),
+  atlas: polished(0.36),
+  alhambra: polished(0.48),
+  andalus: polished(0.3),
+  courtyard: polished(0.28),
+  medina: polished(0.5),
 };
 export const wetness = (look: ArenaLook): Wetness => WET[look.id] ?? DRY;
 
