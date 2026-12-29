@@ -200,6 +200,8 @@ describe("the joy", () => {
     const top = fs.reduce((a, o) => (o.up > a.up ? o : a));
     expect(top.up).toBeGreaterThan(0.45);
     expect(looks(v, top as ActPose)[1]).toBeGreaterThan(0.6);
+    // The winning blow swings out first.
+    for (const o of fs.slice(0, 6)) expect(Math.abs(o.up) + Math.max(0, Math.abs(o.yaw) - STROLL)).toBeLessThan(0.01);
     // Not again until a while later.
     expect(Math.max(...won(e, [], v, 1.6).map((o) => o.up))).toBe(0);
     expect(Math.max(...won(e, [], v, JOY_GAP + 2).map((o) => o.up))).toBeGreaterThan(0.45);

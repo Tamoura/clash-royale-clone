@@ -74,6 +74,8 @@ const GLANCE_GAP = [2.2, 4.6] as const;
 /** One troop's joys are this far apart, and any two troops' this far (seconds). */
 export const JOY_GAP = 5;
 const JOY_RIPPLE = 0.28;
+/** The winning blow swings out first (seconds), then the hop. */
+const JOY_AFTER = 0.26;
 /** No joy with an enemy troop this near (tiles past its own reach). */
 const JOY_CLEAR = 2.2;
 /** A tower's fall gladdens this many troops within this many tiles. */
@@ -223,7 +225,7 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
   if (fighting) L.foe = target!.id;
   else if (L.foe && !b.byId.has(L.foe)) {
     L.foe = 0;
-    if (!moody && glad(b, L, e, clock)) start(b, L, "joy", clock);
+    if (!moody && glad(b, L, e, clock)) start(b, L, "joy", clock, JOY_AFTER);
   }
   if (L.act) {
     // The fight comes first: whatever it was at, it is over in a moment.
