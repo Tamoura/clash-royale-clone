@@ -1578,9 +1578,12 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
   if (!wet.street) return;
   const { w, h } = p;
   const depth = new Field(w, h, 6, (x, y) => puddleAt(look, x / P - ARENA_WIDTH / 2, y / P - ARENA_HEIGHT / 2));
-  const cloud = new NoiseField(w, h, 8, P, 1.6, seed + 91);
-  const fine = new NoiseField(w, h, 4, P, 0.4, seed + 93);
-  const glints = new Field(w, h, 4, (x, y) => vnoise(x / P / 1.3, (y / P) * 5.2, seed + 95));
+  // Noise is slow to make, and only the water and its edge need any.
+  const noise = (step: number, sx: number, sy: number, s: number): Field =>
+    new Field(w, h, step, (x, y) => (depth.at(Math.min(x, w - 1), Math.min(y, h - 1)) > 0.15 ? vnoise((x / P) * sx, (y / P) * sy, seed + s) : 0.5));
+  const cloud = noise(8, 1 / 1.6, 1 / 1.6, 91);
+  const fine = noise(4, 2.5, 2.5, 93);
+  const glints = noise(4, 1 / 1.3, 5.2, 95);
   const [low, high] = wet.sky.map((c) => mix3(hexRGB(c), [0.6, 0.6, 0.66], 0.12));
   // The King's castle in the big puddle before him: pale walls between two roofs, much blurred.
   const wall = mix3(hexRGB(look.tower.platformEnemy), [0.9, 0.75, 0.6], 0.4);
