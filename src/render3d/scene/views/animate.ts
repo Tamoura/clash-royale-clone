@@ -73,7 +73,7 @@ import { SHADOW_SLOPE } from "../sky";
 import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
 import { currentQuality, outlinesEnabled } from "../../quality";
-import { layAct } from "../../cast/greet";
+import { layAct, restAct } from "../../cast/greet";
 import { FACE } from "../../cast/smile";
 import { liven, livenOnEvent, type Lively } from "./hello";
 
@@ -305,6 +305,8 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   if (anim?.face?.head) anim.face.head.rotation.z = anim.headRoll;
   // A cast character plays its own fall (Death_A); the KO beat then sinks it away.
   if (view.kit) startKitDeath(view.kit);
+  // Out of any hop it was in: the fall starts from its feet.
+  if (view.lean && anim?.live) layAct(view.lean, view.rig?.hover ?? 0, restAct(anim.live.pose));
 
   const now = b.syncState?.time ?? 0;
   const fresh = anim && now - anim.recoilAt <= RECOIL_FRESH;
@@ -881,7 +883,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     });
 
     if (anim.face) {
-      if (!stunned) {
+      if (!stunned || act?.face === FACE.oh) {
         poseFace(anim.face, {
           blink: blinkShut(anim.blink, anim.clock),
           squint: anim.squintT / SQUINT_TIME,

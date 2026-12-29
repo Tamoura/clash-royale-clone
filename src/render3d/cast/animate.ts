@@ -11,7 +11,8 @@ import * as THREE from "three";
 import { QUALITY_LEVELS, currentQuality } from "../quality";
 import type { KitUnit } from "./unit";
 import { castRoster } from "./loader";
-import { copyPose, dropAct, layBones, type ActPose } from "./greet";
+import { FACE } from "./smile";
+import { copyPose, dropAct, layBones, wearFace, type ActPose } from "./greet";
 
 /** Characters lean this far toward the camera (render-only, pivot at the feet). */
 export const LEAN_DEG = 14;
@@ -136,6 +137,7 @@ function stepMixer(u: KitUnit, dt: number): void {
 export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   if (u.dying) return;
   if (s.hit) u.hitT = HIT_REACT_TIME;
+  wearFace(u, s.act?.face ?? FACE.own);
   if (s.frozen) return; // frozen or stunned: the whole body holds its pose
   u.clock += dt;
   if (u.mount) {
@@ -198,7 +200,7 @@ export function startKitDeath(u: KitUnit): void {
   if (u.dying) return;
   u.dying = true;
   dropAct(u);
-  layBones(u, undefined);
+  wearFace(u, FACE.own);
   leaveSwarm(u);
   const death = u.actions.death;
   if (!death) return;

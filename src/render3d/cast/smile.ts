@@ -91,7 +91,7 @@ export function onFace(v: THREE.Vector3, position: Float32Array, skinIndex: Uint
   let best = -Infinity;
   for (let i = 0; i < index.length; i += 3) {
     const a = index[i];
-    if (skinIndex[a * 4] !== head) continue;
+    if (skinIndex[a * 4] !== head || position[a * 3 + 2] < 0) continue; // the front of the head only
     const b = index[i + 1];
     const c = index[i + 2];
     const ax = position[a * 3];

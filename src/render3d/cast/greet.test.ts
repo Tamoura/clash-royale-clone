@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { animateKitTroop } from "./animate";
 import { ARMS, GLANCE_LEN, JOY_LEN, NECK, copyPose, dropAct, glancePose, helloPose, joyPose, layBones, newActPose, restAct, type ActPose, type Hello } from "./greet";
 import { FACE, FACE_VERTEX, faceParts, onFace } from "./smile";
 import { BONES, BONE_INDEX, HEAD_BONE } from "./loader";
@@ -127,11 +128,19 @@ describe("an act laid over the clips", () => {
       layBones(u, o);
     }
     expect(u.bones[HEAD_BONE].quaternion.toArray()).not.toEqual(before[HEAD_BONE]);
-    expect((u.mesh.material as THREE.Material).userData.face.value).toBe(FACE.happy);
     dropAct(u);
     layBones(u, undefined);
     u.bones.forEach((b, i) => b.quaternion.toArray().forEach((v, k) => expect(v).toBeCloseTo(before[i][k], 5)));
-    expect((u.mesh.material as THREE.Material).userData.face.value).toBe(FACE.own);
+  });
+
+  it("a stunned troop holds its pose but wears its \"oh!\"", () => {
+    const u = unit();
+    const held = u.bones.map((b) => b.quaternion.toArray());
+    const act = newActPose();
+    act.face = FACE.oh;
+    animateKitTroop(u, { moving: false, attacking: false, cooldown: 1, hitSpeed: 1, rate: 1, frozen: true, act }, 1 / 30);
+    expect((u.mesh.material as THREE.Material).userData.face.value).toBe(FACE.oh);
+    expect(u.bones.map((b) => b.quaternion.toArray())).toEqual(held);
   });
 
   it("a swarm copies its leader's walk, not the leader's own hop", () => {

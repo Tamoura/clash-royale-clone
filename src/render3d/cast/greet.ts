@@ -270,10 +270,14 @@ export function copyPose(u: KitUnit, leader: KitUnit): void {
 
 const A = new THREE.Quaternion();
 const B = new THREE.Quaternion();
-/** Lay an act's arms, head and face over the pose the clips left (dropAct takes them off again next frame). */
+/** The face a unit wears (smile.ts FACE); also while it is stunned or frozen and its bones hold still. */
+export function wearFace(u: KitUnit, face: number): void {
+  const f = (u.mesh.material as THREE.Material).userData.face as { value: number } | undefined;
+  if (f) f.value = face;
+}
+
+/** Lay an act's arms and head over the pose the clips left (dropAct takes them off again next frame). */
 export function layBones(u: KitUnit, o: ActPose | undefined): void {
-  const face = (u.mesh.material as THREE.Material).userData.face as { value: number } | undefined;
-  if (face) face.value = o?.face ?? FACE.own;
   if (!o || (o.armK <= 0 && !o.headYaw && !o.headUp && !o.headTilt)) return;
   const over = (u.over ??= { on: false, was: new Float32Array(OVER.length * 4) });
   over.on = true;
