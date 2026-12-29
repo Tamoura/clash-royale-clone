@@ -677,9 +677,9 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       )
       // Pale stone, snow and lamps roll off under the bloom threshold, like every lit figure (look/material.ts).
       .replace("#include <dithering_fragment>", `${litClampGlsl()}\n if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>`);
-    installSee(sh, see);
+    installSee(sh, see, "vKeep.z");
   };
-  mat.customProgramCacheKey = () => "tower-keep-v5";
+  mat.customProgramCacheKey = () => "tower-keep-v6";
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {

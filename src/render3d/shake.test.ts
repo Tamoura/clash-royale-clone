@@ -108,9 +108,9 @@ describe("trauma-based camera shake", () => {
       camera.updateMatrixWorld(true);
       const at: { x: number; top: number }[] = [];
       const b = Object.assign(Object.create(Battle3D.prototype), {
-        camera, shakeCtl: new ShakeController(), shakeTime: 0.4, showcase: false, hpNumbersOn: true, hpSpots: [], hpObstacles: [], hpClockMs: 0,
+        camera, shakeCtl: new ShakeController(), shakeTime: 0.4, showcase: false, hpNumbersOn: true, hpSpots: [], hpObstacles: [], underPlates: [], hpClockMs: 0,
         views: new Map([[king.id, view]]), renderer: { domElement: { clientWidth: 390, clientHeight: 720 } },
-        hpLayer: { update: (spots: { x: number; top: number }[]) => void at.push({ x: spots[0].x, top: spots[0].top }) },
+        hpLayer: { update: (spots: { x: number; top: number }[]) => void at.push({ x: spots[0].x, top: spots[0].top }), thin: () => undefined },
       }) as Battle3D;
       const place = (): void => (b as unknown as { placeHpNumbers(): void }).placeHpNumbers();
       place();

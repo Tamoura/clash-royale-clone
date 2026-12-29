@@ -18,9 +18,9 @@ export type Swatch = `${number},${number}`;
 
 /**
  * What a swatch, mesh or primitive is painted with: a fixed signature
- * colour, or the unit's team shade (cloth only, see TEAM RULE in rules.ts).
+ * colour, or one of the unit's team shades (cloth only, see TEAM RULE in rules.ts).
  */
-export type Paint = number | "team" | "teamDark";
+export type Paint = number | "team" | "teamDark" | "teamLight";
 
 /** A primitive prop of our own, skinned rigidly to one bone. */
 export interface Extra {
@@ -34,6 +34,8 @@ export interface Extra {
   open?: boolean;
   /** Team paint is only allowed on cloth (a sash, tabard or mantle): say so. */
   cloth?: boolean;
+  /** Worn only by a swarm mate in this cap (1 to mates.ts MATE_CAPS); left out: worn by all. */
+  mate?: number;
   /** Not scaled with the head even when riding the head bone (default: head extras grow with the head). */
   fixed?: boolean;
 }

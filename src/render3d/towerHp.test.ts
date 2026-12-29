@@ -17,6 +17,7 @@ import {
   HP_PLATE_GAP_PX,
   HP_PLATE_PX,
   HP_SEGMENTS,
+  PLATE_GLASS_SLACK_PX,
   PLATE_SIDE_SETTLE_MS,
   TowerHpLayer,
   fallbackPlate,
@@ -65,11 +66,11 @@ describe("the number", () => {
     expect(hpPlateLabel(4008, false)).toBe("4008");
   });
 
-  it("is set 12 to 14 px tall: an 18 px face, on a 24 px plate (browser-measured digits 13 to 14 px), growing with the text-size setting", () => {
+  it("is set 12 to 14 px tall: an 18 px face, on an 18 px plate (browser-measured digits 13 to 14 px), growing with the text-size setting", () => {
     expect(HP_NUMBER_FONT_PX).toBe(18);
     const css = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string;
     const rule = /\n\.tower-hp \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    // 18 px and 24 px at normal text size; bigger text in Settings makes both bigger (layout code sizes the box to match).
+    // 18 px both at normal text size; bigger text in Settings makes both bigger (layout code sizes the box to match).
     expect(rule).toMatch(new RegExp(`font-size: calc\\(${HP_NUMBER_FONT_PX}px \\* var\\(--text-scale\\)\\)`));
     expect(rule).toMatch(new RegExp(`height: calc\\(${HP_PLATE_PX}px \\* var\\(--text-scale\\)\\)`));
     expect(rule).toMatch(/background: rgba\(12, 16, 28, 0\.88\)/); // a dark plate: white digits at about 17:1
@@ -84,7 +85,7 @@ describe("the number", () => {
   });
 
   it("its plate is wide enough for four digits in either edition", () => {
-    // Lilita One's 4008 is 44 px at 18 px, Baloo Bhaijaan 2's ٤٠٠٨ 31.5 px (browser-measured), plus padding and border.
+    // Lilita One's 4008 is 44 px at 18 px, Baloo Bhaijaan 2's ٤٠٠٨ 31.5 px (browser-measured), plus a sliver of plate.
     expect(hpPlateWidthPx(4, false)).toBeGreaterThanOrEqual(44 + 10);
     expect(hpPlateWidthPx(4, true)).toBeGreaterThanOrEqual(32 + 10);
   });
@@ -127,7 +128,7 @@ describe("where a plate goes", () => {
   });
 
   it("a bar at the screen's very top (a landscape phone's far king): beside it, nudged down onto the screen", () => {
-    const edge = { ...KING, top: 9, mid: 12 };
+    const edge = { ...KING, top: 6, mid: 9 };
     const { box, side } = placeHpPlate(edge, [], 0, false);
     expect(side).toBe("left");
     expect(box.y0).toBe(HP_PLATE_CLEAR_PX);
@@ -271,7 +272,7 @@ describe("a plate does not hop between sides for a frame (camera shake)", () => 
     const left = plateOnSide(KING, "left", [], 0, true).box;
     const side: PxBox = { x0: 0, x1: left.x0 - HP_PLATE_CLEAR_PX, y0: 0, y1: 400 };
     // Something over the bar (not over the place left of it) blocks the room above.
-    const blockAbove: PxBox = { x0: KING.left, x1: 260, y0: 0, y1: KING.top - 1 };
+    const blockAbove: PxBox = { x0: KING.left + HP_PLATE_CLEAR_PX, x1: 260, y0: 0, y1: KING.top - 1 };
     expect(plateOnSide(KING, "left", [side, blockAbove], 0, true).clear).toBe(true);
     layer.update([KING], [side, blockAbove], 1, 0);
     expect(layer.placed(7)!.side).toBe("left");
@@ -284,6 +285,48 @@ describe("a plate does not hop between sides for a frame (camera shake)", () => 
     const far: HpNumberSpot = { ...shook, x: KING.x - 12, left: KING.left - 12, right: KING.right - 12 };
     layer.update([far], [side, blockAbove], 1, 33);
     expect(layer.placed(7)!.side).not.toBe("left");
+  });
+});
+
+describe("a plate over a troop thins to glass (round 14)", () => {
+  const layerWith = (): { layer: TowerHpLayer; el: HTMLElement; box: PxBox } => {
+    const doc = installFakeDom();
+    const layer = new TowerHpLayer(doc.createElement("div") as unknown as HTMLElement);
+    layer.update([KING]);
+    return { layer, el: layer.root.children[0] as unknown as HTMLElement, box: layer.placed(7)!.box };
+  };
+
+  it("only while a troop is behind it, and a troop at its edge never makes it blink", () => {
+    const { layer, el, box } = layerWith();
+    layer.thin([]);
+    expect(el.dataset.glass).toBeUndefined();
+    const troop: PxBox = { x0: box.x1 - 4, x1: box.x1 + 20, y0: box.y0 - 30, y1: box.y1 + 10 };
+    layer.thin([troop]);
+    expect(el.dataset.glass).toBe("");
+    // A step out of it: still glass until it is PLATE_GLASS_SLACK_PX clear.
+    const step = (dx: number): PxBox => ({ ...troop, x0: box.x1 + dx, x1: box.x1 + dx + 24 });
+    layer.thin([step(PLATE_GLASS_SLACK_PX - 1)]);
+    expect(el.dataset.glass).toBe("");
+    layer.thin([step(PLATE_GLASS_SLACK_PX + 1)]);
+    expect(el.dataset.glass).toBeUndefined();
+    layer.thin([step(PLATE_GLASS_SLACK_PX - 1)]);
+    expect(el.dataset.glass).toBeUndefined();
+  });
+
+  it("reads only the troops of this frame in a list that is used again", () => {
+    const { layer, el, box } = layerWith();
+    layer.thin([{ x0: 0, x1: 5, y0: 0, y1: 5 }, { ...box }], 1);
+    expect(el.dataset.glass).toBeUndefined();
+  });
+
+  it("keeps the digits as strong as ever: white, with a dark edge of their own, and only the plate fades", () => {
+    const css = readFileSync(new URL("../ui/styles/hud.css", import.meta.url), "utf8") as string;
+    const rule = /\n\.tower-hp \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule.match(/#0c101c/g)!.length).toBeGreaterThanOrEqual(5);
+    const glass = /\n\.tower-hp\[data-glass\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(glass).toMatch(/background: rgba\(12, 16, 28, 0\.\d+\)/);
+    expect(glass).not.toMatch(/opacity|color:|font/);
+    expect(rule).toMatch(/transition: background-color 0\.25s/);
   });
 });
 
@@ -332,7 +375,8 @@ describe("no side clear (a 320 px phone with the largest text): off the chip it 
   // Classic, 320 x 640, 130% text: the far King's bar under the opponent's name chip, beside the clock.
   const scale = 1.3;
   const s: HpNumberSpot = { id: 1, x: 160, top: 60, mid: 66.6, left: 126, right: 194, value: 4008 };
-  const banner: PxBox = { x0: 6, x1: 89, y0: 9, y1: 51 };
+  // (The chip ends where the plate's row begins: it would stand touching it.)
+  const banner: PxBox = { x0: 6, x1: 89, y0: 9, y1: s.mid - hpPlateHeightPx(scale) / 2 };
   const clock: PxBox = { x0: 178, x1: 262, y0: 8, y1: 60 };
 
   it("no side of its bar is clear", () => {

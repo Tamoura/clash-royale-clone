@@ -2844,7 +2844,8 @@ function buildMagicArcher(): TroopRig {
 /** BATS (art bible 7): violet, with big ears, membrane wings and amber eyes; a team collar (and in the Golden Age a team cap on top). */
 function buildBat(): TroopRig {
   const g = new THREE.Group();
-  const VIOLET = 0x8257c4, VIOLETDK = 0x55388f, EAR = 0xe8a6cf;
+  // (The wings are a pale lilac: dark ones ran together into one shape when five bats flew wing over wing.)
+  const VIOLET = 0x8257c4, VIOLETDK = 0x55388f, EAR = 0xe8a6cf, BATWING = 0xb79ae0;
   const body = sphere(0.18, VIOLET, 0, 0.3, 0);
   body.scale.set(1, 1.05, 0.9);
   g.add(body);
@@ -2861,10 +2862,11 @@ function buildBat(): TroopRig {
     g.add(box(0.025, 0.055, 0.02, 0xf0e8d6, s * 0.035, 0.22, 0.14)); // fang
   }
   g.add(...teamCollar(0.12, 0.2, 0.0, 0.1));
-  if (ARABIC) {
-    // TOP-THIRD RULE (round 10): a little team cap on the crown of the head,
-    // between the ears, where the battle camera looks down on a bat (the
-    // collar alone showed the side a few pixels tall, under the wings).
+  {
+    // TOP-THIRD RULE (round 10, both editions since round 14): a little team
+    // cap on the crown of the head, between the ears, where the battle camera
+    // looks down on a bat (the collar alone showed the side a few pixels
+    // tall, under the wings, and five bats were one dark ribbon).
     const cap = new THREE.Mesh(cachedGeo("bat-cap", () => new THREE.SphereGeometry(0.155, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), toon(0xffffff));
     cap.scale.set(1.22, 0.62, 1.12);
     shadowed(cap, 0, 0.415, -0.01);
@@ -2873,7 +2875,7 @@ function buildBat(): TroopRig {
   }
   const wings: Wing[] = [];
   for (const s of [-1, 1]) {
-    const wing = membraneWing(s, 0.36, 0.28, VIOLETDK, 0x3e2870);
+    const wing = membraneWing(s, 0.36, 0.28, BATWING, VIOLETDK);
     wing.position.set(s * 0.13, 0.33, -0.04);
     wing.rotation.z = s * 0.4;
     g.add(wing);

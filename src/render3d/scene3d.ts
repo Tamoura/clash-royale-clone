@@ -107,7 +107,7 @@ import { getPrefs, reducedMotion } from "../ui/prefs";
 import type { EmoteArt } from "../ui/emoteArt";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
-import { barKeepOuts } from "./scene/views/barKeepOut";
+import { barKeepOuts, troopBoxes } from "./scene/views/barKeepOut";
 
 /** How often the health numbers re-read the HUD chips they keep clear of (ms): the chips change rarely. */
 const HP_OBSTACLE_MS = 250;
@@ -257,6 +257,8 @@ export class Battle3D {
   /** The towers' health numbers, over the canvas (towerHp.ts). */
   private readonly hpLayer: TowerHpLayer;
   private readonly hpSpots: HpNumberSpot[] = [];
+  /** Troops on screen, for the plates over them to thin (reused every frame). */
+  private readonly underPlates: PxBox[] = [];
   /**
    * @internal Your troops behind your own towers show through them
    * (scene/views/seeThrough.ts). Staging and tests can switch it off.
@@ -992,6 +994,7 @@ export class Battle3D {
       getPrefs().textScale,
       this.hpClockMs,
     );
+    this.hpLayer.thin(this.underPlates, troopBoxes(this.views.values(), restingCamera(this), c.clientWidth, c.clientHeight, this.underPlates));
   }
 
   /**

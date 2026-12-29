@@ -12,6 +12,9 @@ import { materialSee } from "../seeThroughShader";
 import { EXTRA_MAX_LIGHTNESS, HEAD_SCALE, extraColor, gradeHsl, type Baked } from "./bake";
 import { SKULL_R, SKULL_Y, TOP_THIRD, drape, skullHood, tabard } from "./props";
 import { isSwarmCard } from "../swarmFx";
+import { teamColor } from "../teamColors";
+import { deltaE2000 } from "../colorCheck.testkit";
+import { MATE_BEATS, MATE_CAPS, MATE_KEY, MATE_SHADES, MATE_SIZES, dressMate, mateOf } from "./mates";
 import { CARDS, type CardId } from "../../game/cards";
 import { mountColors } from "./mounts";
 import type { Edition, Extra, Variant } from "./types";
@@ -143,7 +146,7 @@ function extraTop(x: Extra): number {
   return top;
 }
 
-const isTeamPaint = (p: Extra["color"]): boolean => p === "team" || p === "teamDark";
+const isTeamPaint = (p: Extra["color"]): boolean => typeof p === "string";
 
 describe("cast swarm rule (a packed swarm reads as many small soldiers of one side)", () => {
   const swarmIds = (roster: Record<string, Variant>): string[] =>
@@ -191,7 +194,7 @@ describe("cast swarm rule (a packed swarm reads as many small soldiers of one si
   it("the Classic skull hood covers the crown and the back of the skull and leaves the face clear", () => {
     // The skeleton pack's eyes sit at y 1.58 to 1.70, z 0.22 to 0.30 (rest pose); the skull tops out near 2.17.
     const EYES_TOP = 1.7;
-    const [dome, cuff, knot] = skullHood().map((x) => x.geo());
+    const [dome, cuff, ...marks] = skullHood().map((x) => x.geo());
     const pos = dome.getAttribute("position");
     const v = new THREE.Vector3();
     let frontLow = Infinity;
@@ -207,15 +210,83 @@ describe("cast swarm rule (a packed swarm reads as many small soldiers of one si
     expect(frontLow).toBeGreaterThan(EYES_TOP + 0.05);
     expect(backLow).toBeLessThan(SKULL_Y - 0.15);
     cuff.computeBoundingBox();
-    knot.computeBoundingBox();
-    // The rolled cuff never comes down over the eyes either; the knot sits on top.
+    // The rolled cuff never comes down over the eyes either; the marks sit on top.
     const cp = cuff.getAttribute("position");
     for (let i = 0; i < cp.count; i++) {
       v.fromBufferAttribute(cp, i);
       if (v.z > 0.25) expect(v.y).toBeGreaterThan(EYES_TOP);
     }
-    expect(knot.boundingBox!.max.y).toBeGreaterThan(top);
-    for (const g of [dome, cuff, knot]) g.dispose();
+    for (const m of marks) {
+      m.computeBoundingBox();
+      expect(m.boundingBox!.max.y).toBeGreaterThan(top);
+    }
+    for (const g of [dome, cuff, ...marks]) g.dispose();
+  });
+
+  it("every swarm card's headgear comes in three cuts, and every head has something pale among its team cloth (round 14)", () => {
+    for (const [ed, roster] of EDITIONS) {
+      for (const id of swarmIds(roster)) {
+        const head = (roster[id].extras ?? []).filter((x) => x.bone === "head");
+        const cuts = new Set(head.map((x) => x.mate ?? 0));
+        for (let c = 1; c <= MATE_CAPS; c++) expect(cuts.has(c), `${ed}:${id} cut ${c}`).toBe(true);
+        expect(Math.max(...cuts), `${ed}:${id}`).toBe(MATE_CAPS);
+        // A pale mark on each cut's crown, or one pale ring that all three wear.
+        const hsl = { h: 0, s: 0, l: 0 };
+        const pale = (x: Extra): boolean => x.color === "teamLight" || (typeof x.color === "number" && new THREE.Color(x.color).getHSL(hsl, THREE.SRGBColorSpace).l > 0.6);
+        for (let c = 1; c <= MATE_CAPS; c++) expect(head.some((x) => pale(x) && (!x.mate || x.mate === c)), `${ed}:${id} cut ${c} pale`).toBe(true);
+        // The hood or turban under the marks is worn by all, in the team's own colour.
+        expect(head.some((x) => x.color === "team" && !x.mate), `${ed}:${id}`).toBe(true);
+      }
+      // Nobody else's bake carries parts that only a swarm mate shows.
+      for (const [id, v] of Object.entries(roster)) {
+        if (!(id in CARDS && isSwarmCard(id as CardId))) expect((v.extras ?? []).some((x) => x.mate), `${ed}:${id}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe("swarm mates (a crowd of fifteen, not one lump; round 14)", () => {
+  const swarm = Array.from({ length: 15 }, (_, i) => mateOf(200 + i));
+
+  it("the same place in the pack always looks the same (replays, both players of a friend game)", () => {
+    for (let n = 0; n < 40; n++) expect(mateOf(n)).toEqual(mateOf(n));
+    expect(new Set(swarm.map((m) => m.cap)).size).toBe(MATE_CAPS);
+    expect(new Set(swarm.map((m) => m.beat)).size).toBe(MATE_BEATS);
+    expect(new Set(swarm.map((m) => m.shade)).size).toBe(MATE_SHADES.length);
+  });
+
+  it("the next in line never wears the same cap in the same shade, and no look takes more than a third of the pack", () => {
+    const look = (m: { cap: number; shade: number }): string => `${m.cap}:${m.shade}`;
+    for (let n = 0; n < 60; n++) expect(look(mateOf(n)), String(n)).not.toBe(look(mateOf(n + 1)));
+    const by = new Map<string, number>();
+    for (const m of swarm) by.set(look(m), (by.get(look(m)) ?? 0) + 1);
+    expect(Math.max(...by.values())).toBeLessThanOrEqual(5);
+  });
+
+  it("the three shades stay close to the team's colour: the same hue, and nearer to it than to the other team's", () => {
+    const hsl = { h: 0, s: 0, l: 0 };
+    for (const palette of ["default", "cb"] as const) {
+      for (const side of ["player", "enemy"] as const) {
+        const main = new THREE.Color(teamColor(side, "main", palette));
+        const h0 = main.getHSL(hsl, THREE.SRGBColorSpace).h * 360;
+        for (const s of MATE_SHADES) {
+          const c = main.clone();
+          if (s > 0) c.lerp(new THREE.Color(1, 1, 1), s);
+          else c.multiplyScalar(1 + s);
+          expect(Math.abs(((c.getHSL(hsl, THREE.SRGBColorSpace).h * 360 - h0 + 540) % 360) - 180), `${palette} ${side} ${s}`).toBeLessThan(12);
+          expect(hsl.s, `${palette} ${side} ${s}`).toBeGreaterThan(0.45);
+          const other = teamColor(side === "player" ? "enemy" : "player", "main", palette);
+          expect(deltaE2000(c.getHex(), other)).toBeGreaterThan(2 * deltaE2000(c.getHex(), main.getHex()));
+        }
+      }
+    }
+  });
+
+  it("a mate is never drawn bigger than its card, and hardly smaller", () => {
+    for (const s of MATE_SIZES) {
+      expect(s).toBeLessThanOrEqual(1);
+      expect(s).toBeGreaterThanOrEqual(0.88);
+    }
   });
 });
 
@@ -397,6 +468,28 @@ describe("cast units", () => {
     for (const u of units) root.add(u.group);
     disposeDeep(root);
     expect(swarmSize("test:skeletons:enemy")).toBe(0);
+  });
+
+  it("a dressed swarm steps in MATE_BEATS beats: one pose per beat, and the walk starts a third later on each", () => {
+    const units = Array.from({ length: 15 }, (_, i) => {
+      const u = fakeUnit("skeletons", "test:mates:player");
+      dressMate(u, i);
+      return u;
+    });
+    const leaders = units.filter((u) => swarmLeader(u) === null);
+    expect(leaders).toHaveLength(MATE_BEATS);
+    for (const u of units) expect(swarmLeader(u)?.beat ?? u.beat).toBe(u.beat);
+    expect(new Set(leaders.map((u) => u.actions.walk.time.toFixed(3))).size).toBe(MATE_BEATS);
+    // Its own shade, cap and dark edge; a lone troop has none of them.
+    for (const [i, u] of units.entries()) {
+      const look = (u.mesh.material as THREE.Material).userData[MATE_KEY] as { value: THREE.Vector4 };
+      expect(look.value.toArray()).toEqual([mateOf(i).shade, mateOf(i).cap, 1, 0]);
+    }
+    const lone = fakeUnit("knight", "");
+    expect(((lone.mesh.material as THREE.Material).userData[MATE_KEY] as { value: THREE.Vector4 }).value.toArray()).toEqual([0, 1, 0, 0]);
+    const root = new THREE.Group();
+    for (const u of units) root.add(u.group);
+    disposeDeep(root);
   });
 });
 
