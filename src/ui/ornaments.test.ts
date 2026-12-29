@@ -58,7 +58,6 @@ import { BANNER_IDS, OUTFIT_IDS, TRIM_IDS } from "../meta/wardrobe";
 import { MOON_SEAS } from "../render3d/scene/sky";
 import { LightPools } from "../render3d/scene/arena/lightPools";
 import { Beams, SHAFTS } from "../render3d/scene/arena/beams";
-import { ISLAMIC_LOOKS } from "../render3d/arenaLooks";
 
 /**
  * Every ring and every shape with a hole the code makes while `on`; with
@@ -1627,6 +1626,6 @@ describe("the light of the night arenas", () => {
       expect(src, m.name).not.toMatch(/vUv\.[xy]|atan|abs\(vUv/);
     }
     pools.dispose();
-    for (const look of [ISLAMIC_LOOKS.souk, ISLAMIC_LOOKS.medina]) expect(new Beams(look, SHAFTS[look.id]).mesh.geometry.getAttribute("position").count).toBe(4);
+    for (const shafts of Object.values(SHAFTS)) expect(new Beams(shafts).mesh.geometry.getAttribute("position").count).toBe(4);
   });
 });

@@ -623,8 +623,8 @@ export function buildArena(b: Battle3D): void {
 /**
  * Light the finished set (round 13): the lamps the builders named, and every
  * other thing that glows, found in the glow meshes themselves. Each gets its
- * moment in the evening, its pool and its halo (lightPools.ts); a few looks
- * have shafts of sun or moon outside the court (beams.ts).
+ * moment in the evening, its pool and its halo (lightPools.ts); the night
+ * streets have rays of moonlight outside the court (beams.ts).
  */
 function lightArena(b: Battle3D, named: LightSpot[]): void {
   const art = ART.get(b);
@@ -636,7 +636,7 @@ function lightArena(b: Battle3D, named: LightSpot[]): void {
   art.pools = new LightPools([...named, ...found.map((l) => ({ ...l, radius: poolRadius(l.kind, l.y, l.size) }))], LOOK.nightPools);
   b.arenaGroup.add(art.pools.group);
   const shafts = SHAFTS[LOOK.id];
-  art.beams = shafts ? new Beams(LOOK, shafts) : null;
+  art.beams = shafts ? new Beams(shafts) : null;
   if (art.beams) b.arenaGroup.add(art.beams.mesh);
   orientLights(b, art);
   dressLights(art);

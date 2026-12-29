@@ -197,7 +197,7 @@ const rock = (r: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(
 const crown = (r: number, w = 7, h = 5): THREE.BufferGeometry => new THREE.SphereGeometry(r, w, h);
 const gem = (r: number): THREE.BufferGeometry => new THREE.OctahedronGeometry(r, 0);
 /** The ground behind the far king in a colour of its own, from the court's kerb back to where the sky begins. */
-const yard = (k: Kit, color: number): void => k.part("yard", box(26, 0.04, 4.1), color, { y: -0.02, z: -18.95 });
+const yard = (k: Kit, color: number): void => k.part("yard", box(60, 0.04, 4.1), color, { y: -0.02, z: -18.95 });
 /** An upright half-disc (an arch head) facing ±z. */
 const archHead = (r: number, depth: number, seg = 8): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, depth, seg, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);
@@ -381,9 +381,9 @@ function lighthouse(k: Kit): void {
   for (const [y, r] of [[1.4, 0.88], [2.9, 0.79], [4.4, 0.7]] as const) k.part("light band", cyl(r, r + 0.04, 0.55, 12), 0xc8323a, { x, y, z });
   k.part("light gallery", cyl(0.95, 0.95, 0.14, 12), 0x3a3a44, { x, y: 5.25, z });
   k.part("light rail", new THREE.TorusGeometry(0.92, 0.03, 3, 14), 0x3a3a44, { x, y: 5.55, z, rx: Math.PI / 2 });
-  // (A big lamp under a small cap: it is seen from high up.)
-  k.part("light lamp", cyl(0.62, 0.62, 0.9, 12), 0xffe690, { x, y: 5.75, z }, { glow: true });
-  k.part("light cap", cone(0.56, 0.5, 10), 0xc8323a, { x, y: 6.45, z });
+  // (A round lamp under a small cap: seen from high up, its bright heart faces the viewer.)
+  k.part("light lamp", ball(0.74, 12, 8), 0xffe690, { x, y: 5.8, z }, { glow: true });
+  k.part("light cap", cone(0.42, 0.44, 10), 0xc8323a, { x, y: 6.6, z: z - 0.1 });
   k.part("light vane", ball(0.1, 6, 4), 0x3a3a44, { x, y: 6.76, z });
   k.light(x, 5.6, z + 1.0, 0xfff2b0, 2.6);
   // The keeper's cottage on the other side, a lit window.

@@ -7,7 +7,7 @@ import { BLOOM_LUMA } from "../../look/material";
 import { buildBackdrop } from "./backdrop";
 import { buildGoldenSurround } from "./golden";
 import { ARENA_HEIGHT, ARENA_WIDTH } from "../../../game/arena";
-import { BEAM_MAX, Beams, SHAFTS, offCourtGlsl, skyBeams } from "./beams";
+import { BEAM_MAX, Beams, SHAFTS, moonBeams, offCourtGlsl } from "./beams";
 import { LightPools, POOL_LIFT, POOL_TINT, RIM_REACH, poolRadius, type LightSpot } from "./lightPools";
 import {
   LAMP_BREATH, LAMP_BREATH_RATE, LAMP_CORE, LAMP_GLSL, LAMP_RISE, WAKE_FROM, WAKE_SEC,
@@ -188,7 +188,7 @@ describe("pools, halos and beams", () => {
     // ...and the air over the court, its kerb included, has nothing in it at all.
     for (let x = -9.5; x <= 9.5; x += 0.5) for (let z = -16.5; z <= 16.5; z += 0.5) expect(offCourt(0.6, 1.4, x, z)).toBe(0);
     for (const look of [...Object.keys(SHAFTS)]) {
-      const beams = new Beams(ALL.find((l) => l.id === look)!, SHAFTS[look]);
+      const beams = new Beams(SHAFTS[look]);
       expect(beams.mesh.material.fragmentShader).toContain("* offCourt(vAt.xy)");
       expect(beams.mesh.material.fragmentShader).toContain(offCourtGlsl(0.6, 1.4));
       for (const [x, z] of SHAFTS[look].feet) expect(offCourt(0.6, 1.4, x, z), `${look} ${x}, ${z}`).toBeGreaterThan(0.5);
@@ -225,8 +225,8 @@ describe("pools, halos and beams", () => {
   it("the shafts are one draw, and never as bright as a lamp", () => {
     expect(BEAM_MAX).toBeLessThan(BLOOM.threshold / 2);
     const cam = new THREE.PerspectiveCamera();
-    for (const [id, s] of Object.entries(SHAFTS)) {
-      const beams = new Beams(ALL.find((l) => l.id === id)!, s);
+    for (const s of Object.values(SHAFTS)) {
+      const beams = new Beams(s);
       expect(beams.mesh.geometry.instanceCount).toBe(s.feet.length);
       for (const p of [0, 0.5, 1]) {
         beams.update(cam, p);
@@ -236,15 +236,9 @@ describe("pools, halos and beams", () => {
     }
   });
 
-  it("the sun's shafts go as the evening comes, the moon's come with it", () => {
-    for (const look of ALL) {
-      const [sun0, moon0] = skyBeams(look, 0);
-      const [sun1, moon1] = skyBeams(look, 1);
-      expect(sun0).toBeGreaterThan(0.5);
-      expect(sun1).toBe(0);
-      expect(moon1).toBeGreaterThanOrEqual(moon0);
-      expect(moon1).toBe(1);
-      expect(moon0 > 0.5, look.id).toBe(lampsFrom(look) >= 1);
-    }
+  it("only the night streets have shafts: moonlight, a little stronger as the night goes on; none in a place that is ever bright day", () => {
+    for (const id of Object.keys(SHAFTS)) expect(lampsFrom(ALL.find((l) => l.id === id)!), id).toBeGreaterThanOrEqual(1);
+    expect(moonBeams(0)).toBeGreaterThan(0.5);
+    expect(moonBeams(1)).toBe(1);
   });
 });

@@ -342,7 +342,7 @@ export const LOOKS: Record<string, ArenaLook> = {
     nightSky: 0x120830,
     skyTop: 0x12145c, skyHorizon: 0x4a58c8, nightPools: false, backdrop: "marbles", ambient: "stars",
     floor: { a: "#8e95b6", b: "#868dae", lane: "rgba(178,162,224,0.78)" },
-    band: { fill: "#262b42", glint: 0xe08aff, foam: 0xb98aff, foamOpacity: 0.3, bridge: "gate", kind: "neon" },
+    band: { fill: "#23283e", glint: 0xe08aff, foam: 0xb98aff, foamOpacity: 0.3, bridge: "gate", kind: "neon" },
     tower: { enemy: "pink", player: "blue", platformEnemy: 0xd2a8d8, platformPlayer: 0xaebeda, plinth: 0x8d93a4, battlement: 0x8d93a4 },
     fencePost: 0x2b2f48, standWall: 0x2e3352, standRoofEnemy: 0xa8236e, cornerPost: 0x3c3a5c,
     neon: { enemy: 0xff4fd8, player: 0x4f8aff }, lanterns: [0xff4fd8, 0x59d6ff, 0xb08aff], torch: 0xd96aff,
@@ -493,7 +493,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
     sky: 0x0c0f2a, far: 0x14163a, apron: 0x4a3e5a, fieldSide: 0x6a6088, edging: 0xcaa23f, drift: 0x5a4e70, fogNear: 26, fogFar: 58,
     hemiSky: 0xc8d0ff, hemiGround: 0x2a2448, hemiIntensity: 0.9, sun: 0xe8ecff, fill: 0xb8a8ff,
     nightSky: 0x06081a, skyTop: 0x0a1854, skyHorizon: 0x3a5ab4, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,
-    band: { fill: "#1a2a78", glint: 0xffe8a0, foam: 0xc8d0ff, foamOpacity: 0.35, bridge: "stone", kind: "water" },
+    band: { fill: "#17266e", glint: 0xffe8a0, foam: 0xc8d0ff, foamOpacity: 0.35, bridge: "stone", kind: "water" },
     tower: { ...I.tower, platformEnemy: 0xb8b0c8, platformPlayer: 0xb8b0c8, plinth: 0x7a7090, battlement: 0x7a7090 },
     islamic: tiles({ plaster: "#746b94", town: { plaster: "#857d9a", sand: "176,158,116", wear: "128,112,76" }, medallion: "rgba(60,50,150,0.16)", diamond: "rgba(202,162,63,0.2)", lane: "176,158,116", laneWear: "128,112,76", dome: 0xcaa23f, domeKing: 0xe8c050, emblem: 0xf0c848 }),
   },
@@ -537,16 +537,12 @@ export function stagePalette(look: ArenaLook): StagePalette {
   };
 }
 
-/** The Classic looks that stand in a town (see ArenaLook.street): the toy town by night, a harbour, the festival's own streets. */
-const STREETS: Readonly<Record<string, ArenaLook["street"]>> = {
-  neon: { night: true, far: true }, bone: { night: false, far: false }, royal: { night: false, far: false },
-};
-
-// Every look carries its stage palette. Every Golden Age arena stands in its town. Only by night does the street run
+// Every look carries its stage palette. Every Golden Age arena stands in its town, and of the Classic ones the Marble
+// Run does (the others keep their woods, with a few houses in the clearings). Only by night does the street run
 // behind the far King too, its lamps lit; by day the set's own landmark stands there, alone against the sky.
 for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
   look.stage = stagePalette(look);
-  look.street = look.islamic ? { night: look.nightPools, far: look.nightPools && look.backdrop === "minaret" } : STREETS[look.id];
+  look.street = look.islamic ? { night: look.nightPools, far: look.nightPools && look.backdrop === "minaret" } : look.id === "neon" ? { night: true, far: true } : undefined;
 }
 
 /** Which Islamic world each trophy-road arena is staged in. */

@@ -40,14 +40,13 @@ const cellAt = new Map(Object.keys(CELL_BOX).map((c) => [cellUv(c as StreetCell)
 const cellOf = (g: THREE.BufferGeometry, i: number): string => cellAt.get([attr(g, "iCell").getX(i).toFixed(4), attr(g, "iCell").getY(i).toFixed(4)].join())!;
 
 describe("a street made from code (round 13)", () => {
-  it("stands in the two night streets, round every Golden Age court, and in a few sunny Classic arenas", () => {
+  it("stands behind the far King by night only: by day the set's own landmark is alone there, against the sky", () => {
     expect(LOOKS.neon.street).toEqual({ night: true, far: true });
     expect(ISLAMIC_LOOKS.souk.street).toEqual({ night: true, far: true });
     for (const l of Object.values(ISLAMIC_LOOKS)) expect(l.street?.night, l.id).toBe(l.nightPools);
-    const sunny = Object.values(LOOKS).filter((l) => l.street && !l.street.night);
-    expect(sunny.length).toBeGreaterThanOrEqual(2);
-    // Only down their long sides: a portrait phone draws nothing of it.
-    for (const l of sunny) expect(l.street!.far, l.id).toBe(false);
+    for (const l of ALL) if (!l.street?.night) expect(l.street?.far ?? false, l.id).toBe(false);
+    // The other Classic arenas keep their woods.
+    for (const l of Object.values(LOOKS)) if (l.id !== "neon") expect(l.street, l.id).toBeUndefined();
   });
 
   it.each(TOWNS.map((l) => [l.id, l] as const))("%s: the same seed builds the same street", (_id, look) => {
@@ -112,7 +111,7 @@ describe("a street made from code (round 13)", () => {
   });
 
   it("its cards come on with the evening's lamps, house by house: dark by day, all lit by night (lamplight.ts)", () => {
-    const mat = ((sideStreet(LOOKS.bone, 1, 15).build("x", glow).children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial);
+    const mat = ((sideStreet(ISLAMIC_LOOKS.courtyard, 1, 15).build("x", glow).children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial);
     const sh = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
     mat.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
     expect(sh.uniforms.uEve).toBe(LAMP_UNIFORMS.uEve); // the very switch every lamp of the set hangs on

@@ -93,7 +93,7 @@ export interface QualityLevel {
   crowdAnim: boolean;
   /** Instanced grass tufts on grassy floors (the top three levels). */
   tufts: boolean;
-  /** Rays of sun and moonlight outside the court (scene/arena/beams.ts; the top two levels). */
+  /** Rays of moonlight over the roofs of the night streets (scene/arena/beams.ts; the top two levels). */
   beams: boolean;
   /** Animation mixer rate for the modelled cast (Hz). */
   mixerHz: 20 | 30 | 60;

@@ -341,8 +341,9 @@ export class Street {
     this.pools.push({ x: ox + x * k, y: y * k, z: oz + z * k + 0.35, color, radius, backdrop: true });
   }
 
-  /** Cobbles over (x0..x1, z0..z1), in stones of one size. */
+  /** Cobbles over (x0..x1, z0..z1), in stones of one size: by night, when they shine. By day the bare ground is calmer. */
   pave(x0: number, x1: number, z0: number, z1: number): void {
+    if (!this.r.night) return;
     const nx = Math.max(1, Math.round((x1 - x0) / 2.6));
     const nz = Math.max(1, Math.round((z1 - z0) / 1.5));
     const w = (x1 - x0) / nx;

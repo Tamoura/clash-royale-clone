@@ -661,8 +661,8 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
         "#include <color_fragment>",
         `#include <color_fragment>
          diffuseColor.rgb *= mix( vec3( 1.0 ), uTeam, vKeep.x );
-         // Glaze: the light lies on a roof in one clean round, still in the team's colour at its edge (glazeAt).
-         if ( abs( vKeep.y - 3.0 ) < 0.5 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0, 0.96, 0.9 ), 0.72 * ( 1.0 - smoothstep( 0.35, 1.0, length( vMapUv ) ) ) );
+         // Glaze: a shade deeper, and the light lies on it in one clean round (glazeAt).
+         if ( abs( vKeep.y - 3.0 ) < 0.5 ) diffuseColor.rgb = mix( diffuseColor.rgb * 0.95, vec3( 1.0, 0.96, 0.9 ), 0.75 * ( 1.0 - smoothstep( 0.4, 1.0, length( vMapUv ) ) ) );
          if ( uRuin.w > 0.0 ) {
            vec3 dull = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, ${RUIN_TEAM.toFixed(2)} );
            dull = mix( diffuseColor.rgb * ${RUIN_STONE.toFixed(2)}, mix( dull, uRuin.rgb, ${RUIN_DUST.toFixed(2)} ) * 0.78, vKeep.x );
@@ -807,7 +807,7 @@ function lipR(rb: number, t: number): number {
 }
 
 /** Half the width of the light on a glazed roof, as the sine of its angle round the roof. */
-const GLAZE_WIDE = 0.42;
+const GLAZE_WIDE = 0.38;
 
 /**
  * Where the light lies on a glazed roof standing at (x, z): one soft round
@@ -834,7 +834,7 @@ const TILE_TONES = [1.03, 0.94, 0.99] as const;
  */
 function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, z: number, tiers: number, seg: number, glint: Glint): void {
   const lip = rb * 0.1;
-  const glazed: PartOpts = { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + h * 0.42, h * 0.2) };
+  const glazed: PartOpts = { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + h * 0.42, h * 0.18) };
   for (let i = 0; i < tiers; i++) {
     const t0 = i / tiers;
     const t1 = (i + 1) / tiers;
@@ -897,7 +897,7 @@ function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, g
     const ridge = 0.5 + 0.5 * Math.cos(a * DOME_LOBES);
     const lift = smooth(0, 0.9 * r, py - y);
     return (0.62 + 0.42 * ridge) * (0.82 + 0.2 * lift) * glint(px - x, py, pz - z, ny, 0);
-  }, { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + r * 1.16, r * 0.42) });
+  }, { team: 1, tex: KEEP_TEX.roof, uvAt: glazeAt(x, z, glint.at, y + r * 1.16, r * 0.38) });
   s.add(new THREE.LatheGeometry(DOME_PROFILE.map(([pr, ph]) => new THREE.Vector2(pr * r * 1.01, ph * r)), 12), 0, x, y, z, 0, null, { ink: "only" });
 }
 
