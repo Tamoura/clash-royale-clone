@@ -106,7 +106,8 @@ be timed again on a quiet machine.
   looks were seen: both street arenas, the Kite Festival and the training court.
 - Medium and lowest level; a battle started at the lowest level, taken up to high, down to low, to medium and back, and
   a lost graphics context in the middle of it: every picture came back whole. Program and texture counts settle.
-- Six seconds of an empty arena: the light drifts, nothing crawls.
+- An empty arena, three stills over four seconds: the light drifts, the stones stay put. That nothing crawls while the
+  camera shakes rests on the mip maps and the test that every sheet averages to plain; it was not filmed.
 - The built game (shader text is packed only there) in both editions at high, medium and low: no shader or page error.
 - Tests: `look/surface.test.ts` (the sheets are the same everywhere, average to plain, tile; who gets what; the old
   shader to the letter at the lowest levels; no new shader on a step down; glint before roll-off; what is wood, brass,
