@@ -46,6 +46,7 @@ import { paintStunSwirls } from "../render3d/scene/views/troops";
 import { paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
 import { rosetteShapes } from "../render3d/scene/arena/build";
+import { BLOCK_COURSES, BLOCK_ROW, SCRATCH_LEAN, SHEET, paintSheets } from "../render3d/look/surface";
 import { legendaryFinish } from "./cardFrame";
 import { DECK, TOKEN_IDS, getCard } from "../game/cards";
 import { EMOTE_ARTS, emoteSvg } from "./emoteArt";
@@ -1453,6 +1454,32 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
         vi.doUnmock("../render3d/theme");
         vi.resetModules();
       }
+    }
+  });
+});
+
+describe("no cross, star or writing in the bricks, boards and scratches (round 13)", () => {
+  it("scratches all lean the same way: two of them can never stand upright across each other", () => {
+    const [a, b] = SCRATCH_LEAN;
+    expect(b - a).toBeLessThan(Math.PI / 4);
+    // Never level or upright either: a scratch over a board's joint would be a cross.
+    expect(a).toBeGreaterThan(0.2);
+    expect(b).toBeLessThan(Math.PI / 2 - 0.2);
+  });
+
+  it("stone is laid in bond: a joint never runs on into the course above it (no four corners meet in a cross)", () => {
+    const px = paintSheets();
+    const wear = (x: number, y: number): number => px[(y * SHEET + x) * 4 + 2];
+    const course = SHEET / BLOCK_COURSES;
+    const block = SHEET / BLOCK_ROW;
+    for (let c = 0; c < BLOCK_COURSES; c++) {
+      // The course's upright joints, read half way up it; the next course has solid stone there.
+      const mid = Math.floor((c + 0.5) * course);
+      const above = Math.floor((((c + 1) % BLOCK_COURSES) + 0.5) * course);
+      const joints = Array.from({ length: SHEET }, (_, x) => x).filter((x) => wear(x, mid) < 60);
+      expect(joints.length, `course ${c}`).toBeGreaterThanOrEqual(BLOCK_ROW);
+      for (const x of joints) expect(wear(x, above), `course ${c} at ${x}`).toBeGreaterThan(90);
+      expect(joints.length).toBeLessThan(BLOCK_ROW * block * 0.25);
     }
   });
 });

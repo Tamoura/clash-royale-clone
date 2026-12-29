@@ -189,7 +189,10 @@ export const KEEP_STONE: Record<BrickVariant, number> = {
   bone: 0xeee0c2,
 };
 
-const stoneCache = new Map<string, THREE.CanvasTexture>();
+/** The walls' colour sheets, one per edition; `blocks`: painted for the surfaces (paintBlocks). */
+const stoneCache = new Map<boolean, { tex: THREE.CanvasTexture; blocks: boolean }>();
+/** Side of a stone sheet in px. */
+const STONE_PX = 256;
 
 /** Courses of stone in one repeat of the plain stone sheet, and blocks in a course. */
 export const STONE_COURSES = 4;
@@ -201,9 +204,8 @@ const STONE_BLOCKS = 3;
  * own quiet tone, a little warmer or cooler than the next, and the Golden
  * Age's courses of cream and honey.
  */
-function blockTexture(golden: boolean): THREE.CanvasTexture {
-  const S = 256;
-  const { c, ctx } = canvas(S);
+function paintBlocks(ctx: CanvasRenderingContext2D, golden: boolean): void {
+  const S = STONE_PX;
   const rh = S / BLOCK_COURSES;
   const bw = S / BLOCK_ROW;
   const css = (rgb: readonly number[]): string => `rgb(${rgb.map((v) => Math.round(255 * Math.min(1, v))).join(",")})`;
@@ -218,16 +220,6 @@ function blockTexture(golden: boolean): THREE.CanvasTexture {
       ctx.fillRect(k * bw + (row % 2 ? bw / 2 : 0) + 2, row * rh + 2, bw - 4, rh - 4);
     }
   }
-  return sheetOf(c);
-}
-
-function sheetOf(c: HTMLCanvasElement): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  tex.userData.shared = true;
-  return tex;
 }
 
 /**
@@ -238,18 +230,8 @@ function sheetOf(c: HTMLCanvasElement): THREE.CanvasTexture {
  * Golden Age's courses alternate cream and honey, the striped masonry of
  * its old city walls.
  */
-export function stoneTexture(golden: boolean): THREE.CanvasTexture {
-  const blocks = surfaceTier() > 0;
-  const key = `${golden ? "golden" : "classic"}${blocks ? "-blocks" : ""}`;
-  const hit = stoneCache.get(key);
-  if (hit) return hit;
-  if (blocks) {
-    const tex = blockTexture(golden);
-    stoneCache.set(key, tex);
-    return tex;
-  }
-  const S = 256;
-  const { c, ctx } = canvas(S);
+function paintPlainStone(ctx: CanvasRenderingContext2D, golden: boolean): void {
+  const S = STONE_PX;
   const rh = S / STONE_COURSES;
   const bw = S / STONE_BLOCKS;
   const css = (k: number, warm: boolean): string =>
@@ -270,9 +252,30 @@ export function stoneTexture(golden: boolean): THREE.CanvasTexture {
       ctx.fillRect(x + 2.5, y + 2.5, bw - 5, 7);
     }
   }
-  const tex = sheetOf(c);
-  stoneCache.set(key, tex);
-  return tex;
+}
+
+/**
+ * The walls' colour sheet for an edition: today's drawn stone, or, where the
+ * surfaces are drawn, the blocks' own colours. A game that steps up from the
+ * lowest levels repaints it in place, so standing towers follow.
+ */
+export function stoneTexture(golden: boolean): THREE.CanvasTexture {
+  const blocks = surfaceTier() > 0;
+  let sheet = stoneCache.get(golden);
+  if (sheet && (sheet.blocks || !blocks)) return sheet.tex;
+  const paint = blocks ? paintBlocks : paintPlainStone;
+  if (!sheet) {
+    const tex = new THREE.CanvasTexture(canvas(STONE_PX).c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    tex.userData.shared = true;
+    stoneCache.set(golden, (sheet = { tex, blocks }));
+  }
+  sheet.blocks = blocks;
+  paint((sheet.tex.image as HTMLCanvasElement).getContext("2d")!, golden);
+  sheet.tex.needsUpdate = true;
+  return sheet.tex;
 }
 
 // ---- The keep: one mesh, one draw -------------------------------------------------
@@ -637,6 +640,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
   mat.shadowSide = THREE.BackSide;
   const toonHook = mat.onBeforeCompile.bind(mat);
   mat.onBeforeCompile = (sh, r) => {
+    for (const golden of stoneCache.keys()) stoneTexture(golden); // (repainted if the surfaces have just come on)
     installSurface(sh, { surf: "vKeep.y", uv: "vMapUv", damage: KEEP_HURT });
     toonHook(sh, r);
     Object.assign(sh.uniforms, INK, KEEP_SHARED, uniforms, { uBandTex: { value: zelligeTexture() } });

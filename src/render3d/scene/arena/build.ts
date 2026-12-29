@@ -530,9 +530,9 @@ export function buildArena(b: Battle3D): void {
     const kerb = new Sculpt();
     kerb.surf = SURF.cut;
     for (const side of [-1, 1]) {
-      kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, tone(stone, 1, 1.2), side * hw, 0.05, 0);
-      kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, tone(stone, 1, 1.2), 0, 0.05, side * hd);
-      for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 1, 1.2), side * hw, 0.18, sz * hd);
+      kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, tone(stone, 0.94, 1.1), side * hw, 0.05, 0);
+      kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, tone(stone, 0.94, 1.1), 0, 0.05, side * hd);
+      for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 0.96, 1.1), side * hw, 0.18, sz * hd);
     }
     b.arenaGroup.add(kerb.mesh(sculptMaterial(), "golden-kerb")!);
   }

@@ -293,6 +293,9 @@ PAINT[PLANKS] = ({ h, wear }, rand) => {
   });
 };
 
+/** How scratches lean (radians): all much the same way, so no two of them ever make a cross. */
+export const SCRATCH_LEAN = [0.35, 0.95] as const;
+
 PAINT[METAL] = ({ h, wear, a }, rand) => {
   // Hammered dents, long bright scratches, and warm rust gathered in a few spots.
   a.fill(1);
@@ -307,7 +310,7 @@ PAINT[METAL] = ({ h, wear, a }, rand) => {
   for (let k = 0; k < 13; k++) {
     const x = rand() * D;
     const y = rand() * D;
-    const t = 0.35 + rand() * 0.5 + (rand() < 0.25 ? 1.3 : 0);
+    const t = SCRATCH_LEAN[0] + rand() * (SCRATCH_LEAN[1] - SCRATCH_LEAN[0]);
     const l = 40 + rand() * 90;
     const w = 1.6 + rand() * 1.8;
     segment(x, y, x + Math.cos(t) * l, y + Math.sin(t) * l, w * 2, (i, d, at) => {
