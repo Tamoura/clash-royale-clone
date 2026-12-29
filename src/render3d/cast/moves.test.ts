@@ -1,10 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { BONES, BONE_INDEX } from "./loader";
-import { MOVES, ARM_BONES, moodArms, moveClip, moveContact, type MoveId } from "./moves";
+import { MOVES, ARM_BONES, moodArms, moveClip, moveContact, type Fighter, type MoveId } from "./moves";
 import { CLASSIC } from "./variants.classic";
 import { GOLDEN } from "./variants.golden";
-import type { Variant } from "./types";
 
 /** The rig at rest (positions as the packs have them, no turns). */
 const REST: Record<string, [string | null, number, number, number]> = {
@@ -25,11 +24,12 @@ function rig(): THREE.Bone[] {
 }
 
 const STANCE = new THREE.AnimationClip("Test_Stance", 1, []);
-const SWORD: Pick<Variant, "props"> = { props: ["1H_Sword"] };
+/** A pack's sword: along the slot's own y. */
+const SWORD: Fighter = { tip: new THREE.Vector3(0, 1.4, 0), rider: false };
 const MELEE: MoveId[] = ["slice", "chop", "cleave", "thrust"];
 
 /** Where the weapon points and how big it is, `t` seconds from the blow. */
-function weaponAt(id: MoveId, t: number, v: Pick<Variant, "props" | "mount"> = SWORD): { tip: THREE.Vector3; size: number; bones: THREE.Bone[] } {
+function weaponAt(id: MoveId, t: number, v = SWORD): { tip: THREE.Vector3; size: number; bones: THREE.Bone[] } {
   const bones = rig();
   const clip = moveClip(id, v, STANCE, bones);
   const mixer = new THREE.AnimationMixer(bones[0]);
@@ -93,7 +93,7 @@ describe("our own attack moves", () => {
   });
 
   it("a rider's legs stay on its mount; everyone else's whole body turns", () => {
-    const rider = moveClip("thrust", { props: [], mount: CLASSIC.prince.mount }, STANCE, rig());
+    const rider = moveClip("thrust", { ...SWORD, rider: true }, STANCE, rig());
     expect(rider.tracks.some((t) => /^(root|hips|upperleg)/.test(t.name))).toBe(false);
     expect(rider.tracks.some((t) => t.name === "spine.quaternion" && t.times.length > 3)).toBe(true);
     const foot = moveClip("thrust", SWORD, STANCE, rig());
@@ -101,7 +101,27 @@ describe("our own attack moves", () => {
   });
 
   it("is made once and shared", () => {
-    expect(moveClip("slice", SWORD, STANCE, rig())).toBe(moveClip("slice", { props: ["Knight_Cape", "1H_Sword"] }, STANCE, rig()));
+    expect(moveClip("slice", SWORD, STANCE, rig())).toBe(moveClip("slice", { tip: new THREE.Vector3(0.1, 1.9, 0), rider: false }, STANCE, rig()));
+  });
+
+  it("points a weapon the way it is held: a pack's sword, our own tipped props and the crossbow alike", () => {
+    for (const tip of [new THREE.Vector3(0, 1.4, 0), new THREE.Vector3(0, -0.6, -0.84), new THREE.Vector3(1.06, 0, 0)]) {
+      const bones = rig();
+      const clip = moveClip("thrust", { tip, rider: false }, STANCE, bones);
+      const mixer = new THREE.AnimationMixer(bones[0]);
+      mixer.clipAction(clip).play();
+      mixer.setTime(moveContact("thrust") * clip.duration);
+      bones[0].updateMatrixWorld(true);
+      const q = bones[BONE_INDEX.get("handslotr")!].getWorldQuaternion(new THREE.Quaternion());
+      expect(tip.clone().normalize().applyQuaternion(q).z).toBeGreaterThan(0.95);
+    }
+  });
+
+  it("two blades never cross", () => {
+    for (const b of MOVES.dual.beats) if (b.tip && b.tipL) {
+      expect(b.tip[0]).toBeLessThan(0);
+      expect(b.tipL[0]).toBeGreaterThan(0);
+    }
   });
 
   it("every fighting card of both editions has one, and the ten played most do not all share it", () => {

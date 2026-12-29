@@ -175,7 +175,11 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
     m.puff = last ? Infinity : Math.min(s.clock + 0.42, m.at + SHAKE_AT + 0.06);
     // A curl of smoke off the top of the head, leaning one way and then the other.
     if (last) v.emitWorld("shot-smoke", P.x, P.y + 0.3, P.z, SHAKEN);
-    else one(v, "alpha", 0x8d8a90, 1, { x: P.x, y: P.y + 1.05, z: P.z, vy: 0.9, size0: 0.55 * wide, size1: 1.05 * wide, life: 0.75, a0: 0.95, a1: 0, cell: CELL.WISP, push: -0.9 });
+    else {
+      if (kit) P.set(0, 1.1 * kit.headScale, 0).applyMatrix4(kit.bones[HEAD_BONE].matrixWorld);
+      const lean = m.puff % 0.84 < 0.42 ? 0.25 : -0.25;
+      one(v, "alpha", 0x6a6872, 1, { x: P.x, y: P.y + 0.3, z: P.z, vx: lean, vy: 1.3, size0: 0.7 * (wide || 1), size1: 1.4 * (wide || 1), life: 0.8, a0: 1, a1: 0, rot: lean, cell: CELL.WISP, push: -2.2 });
+    }
   } else if (kind === "jolt" && m.held) {
     m.puff = s.clock + 0.4;
     // A soft crackle on each side of the head, coming and going slowly.

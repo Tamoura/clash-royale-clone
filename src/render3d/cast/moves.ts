@@ -19,7 +19,6 @@
 import * as THREE from "three";
 import type { MoodKind } from "../anim/moods";
 import { BONES, BONE_INDEX, LOWER_BODY } from "./loader";
-import type { Variant } from "./types";
 
 /** The kinds of blow. */
 export type MoveId = "slice" | "chop" | "cleave" | "smash" | "thrust" | "whirl" | "bow" | "gun" | "cast" | "hurl" | "dual";
@@ -201,15 +200,15 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0.74, body: [0, -20, 0], up: 0, r: [[-0.7, -0.6, 0.2], [-0.5, 0, 0.8]], l: LOOSE, tip: [-0.75, 0.6, 0.3], grow: 1 },
     ],
   },
-  // A blade in each hand: both thrown wide like wings, then both shut in front.
+  // A blade in each hand: both high like a V, both down in front, both out low (they never cross, nor lie level).
   dual: {
     beats: [
       { t: -0.42, ...arms([0.6, -0.7, 0.2], [0.4, 0, 0.8]), tip: [-0.7, 0.6, 0.5], tipL: [0.7, 0.6, 0.5], flat: UP },
-      { t: -0.17, body: [-16, 0, 0], up: 0.1, ...arms([0.95, 0.3, -0.2], [1, 0.3, -0.2]), tip: [-1, 0.25, -0.35], tipL: [1, 0.25, -0.35], grow: 1.3 },
-      { t: -0.06, body: [-20, 0, 0], up: 0.16, tip: [-0.95, 0.3, -0.5], tipL: [0.95, 0.3, -0.5] },
-      { t: 0, body: [20, 0, 0], up: 0, ...arms([0.4, 0, 0.9], [-0.1, 0, 1]), tip: [0.1, 0, 1], tipL: [-0.1, 0, 1], grow: 1.5 },
-      { t: 0.05, body: [28, 0, 0], ...arms([0.3, -0.2, 0.9], [-0.45, -0.1, 0.9]), tip: [0.6, -0.1, 0.8], tipL: [-0.6, -0.1, 0.8] },
-      { t: 0.25, body: [25, 0, 0], grow: 1.35 },
+      { t: -0.17, body: [-16, 0, 0], up: 0.1, ...arms([0.95, 0.3, -0.2], [1, 0.3, -0.2]), tip: [-0.8, 0.95, 0.1], tipL: [0.8, 0.95, 0.1], grow: 1.3 },
+      { t: -0.06, body: [-20, 0, 0], up: 0.16, tip: [-0.85, 1, 0], tipL: [0.85, 1, 0] },
+      { t: 0, body: [20, 0, 0], up: 0, ...arms([0.4, 0, 0.9], [0.1, 0, 1]), tip: [-0.08, 0, 1], tipL: [0.08, 0, 1], grow: 1.5 },
+      { t: 0.06, body: [28, 0, 0], ...arms([0.6, -0.4, 0.7], [0.85, -0.5, 0.3]), tip: [-0.75, -0.85, 0.1], tipL: [0.75, -0.85, 0.1] },
+      { t: 0.25, body: [25, 0, 0], tip: [-0.78, -0.9, 0], tipL: [0.78, -0.9, 0], grow: 1.35 },
       { t: 0.46, body: [0, 0, 0], ...arms([0.6, -0.7, 0.2], [0.4, 0, 0.8]), tip: [-0.7, 0.6, 0.5], tipL: [0.7, 0.6, 0.5], grow: 1 },
     ],
   },
@@ -254,10 +253,17 @@ const GRIPS: Readonly<Record<Grip, readonly [Dir, Dir]>> = {
   side: [[1, 0, 0], [0, 1, 0]],
 };
 
-/** The grip of a variant's weapon. */
-function gripOf(v: Pick<Variant, "props">): Grip {
-  if (v.props.some((p) => /Crossbow/.test(p))) return "side";
-  return v.props.some((p) => /Sword|Axe|Staff|Blade/.test(p)) ? "kit" : "held";
+/** What a figure's hand holds, as its bake has it: the far end of it in the hand slot's space (0 for nothing), and whether it rides a mount. */
+export interface Fighter {
+  tip: THREE.Vector3;
+  rider: boolean;
+}
+
+/** The grip a weapon is held in: the axis its far end lies nearest to. */
+function gripOf(tip: THREE.Vector3): Grip {
+  const along = (g: Grip): number => tip.dot(V.set(...GRIPS[g][0]));
+  const all = Object.keys(GRIPS) as Grip[];
+  return tip.lengthSq() < 0.01 ? "held" : all.reduce((a, b) => (along(b) > along(a) + 1e-3 ? b : a));
 }
 
 const ARM = { upperarml: ["l", 0, "lowerarml"], lowerarml: ["l", 1, "wristl"], upperarmr: ["r", 0, "lowerarmr"], lowerarmr: ["r", 1, "wristr"] } as const;
@@ -312,12 +318,12 @@ function solve({ parent, local, bones }: Stance, beat: Beat, slot: readonly THRE
 
 const made = new Map<string, THREE.AnimationClip>();
 
-/** A move's clip for a variant over the stance clip it fights from, `bones` the rig's rest. */
-export function moveClip(id: MoveId, v: Pick<Variant, "props" | "mount" | "extras">, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): THREE.AnimationClip {
-  const grip = gripOf(v);
-  const rider = v.mount !== undefined;
+/** A move's clip for a figure over the stance clip it fights from, `bones` the rig's rest. */
+export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): THREE.AnimationClip {
+  const grip = gripOf(tip);
   const { beats, turns: spun, fists } = MOVES[id];
-  const grows = fists && !armed(v) ? "wrist" : "handslot";
+  // A gauntlet or an orb in the palm grows with the hand; anything longer by itself.
+  const grows = fists && tip.length() < 0.5 ? "wrist" : "handslot";
   const key = `${id}:${grip}:${grows}:${rider ? "rider" : "foot"}:${stance.name}`;
   const hit = made.get(key);
   if (hit) return hit;
@@ -361,14 +367,14 @@ export function moveClip(id: MoveId, v: Pick<Variant, "props" | "mount" | "extra
 const MOOD_ARMS: Readonly<Partial<Record<MoodKind, Pick<Beat, "l" | "r">>>> = {
   // Hands over the ears, elbows out.
   duck: arms([0.9, 0.5, 0.1], [-0.15, 1, 0.1]),
-  // Straight out, stiff.
-  jolt: arms([1, 0.12, 0], [1, 0.3, 0]),
+  // Stiff, out and up: a Y, never a level T (a cross).
+  jolt: arms([0.85, 0.45, 0], [0.8, 0.65, 0]),
   // Hugging itself.
   ice: arms([0.75, -0.6, 0.5], [-0.75, 0.15, 0.75]),
   // Elbows out, hands up beside the head.
   glee: arms([0.85, 0.4, -0.25], [0.55, 0.85, -0.2]),
   // Out for balance.
-  dizzy: arms([1, -0.15, 0], [0.95, 0.25, 0]),
+  dizzy: arms([0.9, -0.5, 0], [0.95, -0.25, 0]),
 };
 /** The arm bones of MOOD_ARMS, by BONES index. */
 export const ARM_BONES: readonly number[] = Object.keys(ARM).map((b) => BONE_INDEX.get(b)!);
@@ -384,9 +390,4 @@ export function moodArms(kind: MoodKind, stance: THREE.AnimationClip, bones: rea
     armPoses.set(key, (pose = all ? ARM_BONES.map((i) => all[i]) : null));
   }
   return pose;
-}
-
-/** Whether a hand holds anything that could grow. */
-function armed(v: Pick<Variant, "props" | "extras">): boolean {
-  return v.props.some((p) => /Sword|Axe|Staff|Blade|Crossbow/.test(p)) || (v.extras ?? []).some((x) => /^handslot/.test(x.bone));
 }

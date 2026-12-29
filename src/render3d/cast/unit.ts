@@ -152,7 +152,8 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     return a;
   };
   // Our own move over the stance it stands in, or the pack's clip.
-  const own = v.move && moveClip(v.move, v, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
+  const tip = tipOf(b, src.inverses[HAND]);
+  const own = v.move && moveClip(v.move, { tip, rider: v.mount !== undefined }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
   const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack, true, own) };
   if (v.mount) {
     actions.lower = mixer.clipAction(bodyClip("Sit_Chair_Idle", "lower"));
@@ -186,7 +187,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     swarmKey,
     side,
     cardId,
-    tip: tipOf(b, src.inverses[HAND]),
+    tip,
     headScale: v.headScale ?? HEAD_SCALE,
     soot: material.userData.soot as { value: number },
     worn: false,
