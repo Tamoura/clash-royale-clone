@@ -154,16 +154,13 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
     const vec3 W = vec3(0.3, 0.59, 0.11);
     vec2 q = vGround;
     float t = uWet.w;
-    // How far this spot stands out of its paving (joints under 0, lit lips over it), and its stone's own tilt; bare ground has neither.
-    float rel = 0.0, h1 = 0.5, h2 = 0.5;
-    #ifdef USE_MAP
-      float mean = dot(textureLod(map, vMapUv, 4.5).rgb, W);
-      rel = clamp(dot(diffuseColor.rgb, W) / max(mean, 0.01) - 1.0, -1.0, 1.0);
-      float row = floor((q.y + ${(ARENA_HEIGHT / 2).toFixed(1)}) / ${sh.toFixed(2)});
-      vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
-      h1 = gHash(id + 3.0);
-      h2 = gHash(id + 71.0);
-    #endif
+    // How far this spot stands out of its paving (joints under 0, lit lips over it), and its stone's own tilt.
+    float mean = dot(textureLod(map, vMapUv, 4.5).rgb, W);
+    float rel = clamp(dot(diffuseColor.rgb, W) / max(mean, 0.01) - 1.0, -1.0, 1.0);
+    float row = floor((q.y + ${(ARENA_HEIGHT / 2).toFixed(1)}) / ${sh.toFixed(2)});
+    vec2 id = vec2(floor((q.x + ${(ARENA_WIDTH / 2).toFixed(1)}) / ${sw.toFixed(2)} + fract(row * ${shift.toFixed(2)})), row);
+    float h1 = gHash(id + 3.0);
+    float h2 = gHash(id + 71.0);
     float n1 = gNoise(q * 2.3);
     float n2 = gNoise(q * 7.0 + 5.0);
     // Water stands in the joints first and leaves the high stones dry.
@@ -181,7 +178,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
     vec3 wet = outgoingLight * (${dry.toFixed(2)} - 0.42 * damp * (0.75 + 0.5 * h2)) + glow * (0.95 + 0.6 * h1 * n2 + 1.5 * lip) * face * damp;
     if (d > 0.4) {
       // The water hardly moves: a slow swell, and now and then a ring.
-      vec2 rip = (vec2(gNoise(q * 1.9 + vec2(t * 0.32, 0.0)), gNoise(q * 1.9 + vec2(7.0, t * 0.27))) - 0.5) * 0.12;
+      vec2 rip = vec2(sin(q.y * 2.3 + n1 * 5.0 + t * 0.6), cos(q.x * 1.9 + n1 * 6.0 - t * 0.5)) * 0.04;
       float crest = 0.0;
       for (int i = 0; i < ${RINGS}; i++) {
         vec2 v = q - uRing[i].xy;
@@ -195,7 +192,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
       float deep = smoothstep(0.5, 0.75, d);
       // Flat and dark, so it reads as glass and not as a stone: the evening sky, a slow cloud in it.
       vec2 c = (q + rip * 1.5) * vec2(0.34, 0.8) + vec2(t * 0.04, 3.0);
-      float cloud = smoothstep(0.4, 0.8, gNoise(c) * 0.7 + gNoise(c * 2.7) * 0.3);
+      float cloud = smoothstep(0.4, 0.8, gNoise(c) * 0.75 + n1 * 0.25);
       vec3 mir = mix(uWetLow, uWetHigh, cloud * 0.6 + 0.4 * (0.5 - q.y * uTurn / 32.0));
       mir += wetGlow(q + rip) * 0.9;
       if (uWet.x > 0.0) {
@@ -217,6 +214,11 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
   }
 `;
 
+/** Bare ground beside the street: damp, and the lamps' light on it. */
+const APRON_GLSL = /* glsl */ `
+  if (uWet.y > 0.0) outgoingLight = min(outgoingLight * 0.93 + wetGlow(vGround) * 0.5, vec3(0.88));
+`;
+
 /** Polished stone and ice: only things show, softly, and never the sky. */
 const polishGlsl = (k: number): string => /* glsl */ `
   if (uWet.x > 0.0) {
@@ -226,11 +228,15 @@ const polishGlsl = (k: number): string => /* glsl */ `
   }
 `;
 
-/** What groundLight (fieldLight.ts) adds to a floor of this look; null for a dry one. */
-export function mirrorPatch(look: ArenaLook): { key: string; pars: string; end: string; uniforms: Record<string, THREE.IUniform> } | null {
+/**
+ * What groundLight (fieldLight.ts) adds to a floor of this look; null for a
+ * dry one. `paved` false: the bare ground round the court (nothing but damp).
+ */
+export function mirrorPatch(look: ArenaLook, paved = true): { key: string; pars: string; end: string; uniforms: Record<string, THREE.IUniform> } | null {
   const w = wetness(look);
-  if (!w.street && w.polish <= 0) return null;
-  return { key: w.street ? "wet" : `gloss${w.polish}`, pars: MIRROR_GLSL, end: w.street ? streetGlsl(w) : polishGlsl(w.polish), uniforms: MIRROR_UNIFORMS };
+  if (!w.street && (w.polish <= 0 || !paved)) return null;
+  const [key, end] = !w.street ? [`gloss${w.polish}`, polishGlsl(w.polish)] : paved ? ["wet", streetGlsl(w)] : ["damp", APRON_GLSL];
+  return { key, pars: MIRROR_GLSL, end, uniforms: MIRROR_UNIFORMS };
 }
 
 // ---- Drawing the maps -----------------------------------------------------------
@@ -262,9 +268,10 @@ class FloorCamera extends THREE.OrthographicCamera {
   }
 }
 
+/** The composer's own pixel format: a graphics driver finishes a shader once per format, and the battle's are finished for this one. */
 const target = (w: number, depth: boolean, mips: boolean): THREE.WebGLRenderTarget =>
   new THREE.WebGLRenderTarget(w, Math.round((w * MIRROR_H) / MIRROR_W), {
-    colorSpace: THREE.SRGBColorSpace,
+    type: THREE.HalfFloatType,
     depthBuffer: depth,
     generateMipmaps: mips,
     minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,

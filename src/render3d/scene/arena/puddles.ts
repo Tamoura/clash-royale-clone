@@ -50,17 +50,18 @@ export const PUDDLES: ReadonlyArray<readonly [number, number, number, number]> =
 const REACH = 1.848;
 export const SHORE = 0.5;
 
+/** Both halves' blobs, ready to add up: x, z and one over the reach either way, for the Golden Age (Classic mirrors x). */
+const BLOBS = Float64Array.from(PUDDLES.flatMap(([x, z, rx, rz]) => [1, -1].flatMap((s) => [x * s, z * s, 1 / (rx * REACH), 1 / (rz * REACH)])));
+
 /** How deep a spot (world units) lies in a puddle: under SHORE dry, 1 the middle of a big one. */
 export function puddleAt(look: ArenaLook, x: number, z: number): number {
-  const flip = look.islamic ? 1 : -1;
+  const at = look.islamic ? x : -x;
   let v = 0;
-  for (const [px, pz, rx, rz] of PUDDLES) {
-    for (const s of [1, -1]) {
-      const dx = (x - px * flip * s) / (rx * REACH);
-      const dz = (z - pz * s) / (rz * REACH);
-      const d = dx * dx + dz * dz;
-      if (d < 1) v += (1 - d) * (1 - d);
-    }
+  for (let i = 0; i < BLOBS.length; i += 4) {
+    const dx = (at - BLOBS[i]) * BLOBS[i + 2];
+    const dz = (z - BLOBS[i + 1]) * BLOBS[i + 3];
+    const d = 1 - dx * dx - dz * dz;
+    if (d > 0) v += d * d;
   }
   // Lobes and bays, not eggs.
   if (v > 0) v += Math.sin(x * 1.5 + Math.sin(z * 1.7) * 1.3) * Math.sin(z * 2.3 + x * 0.6 + 1) * 0.16 * Math.min(1, v * 2);

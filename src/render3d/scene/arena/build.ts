@@ -272,7 +272,7 @@ export class FestoonCurve extends THREE.Curve<THREE.Vector3> {
  */
 export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Object3D): Seat[] {
   // Outer apron framing the arena.
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), groundLight(toon(LOOK.apron), 0.2, bandGlow(LOOK), mirrorPatch(LOOK)));
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(ARENA_WIDTH + 46, 0.36, ARENA_HEIGHT + 10), groundLight(toon(LOOK.apron), 0.2, bandGlow(LOOK), mirrorPatch(LOOK, false)));
   apron.position.y = -0.24;
   apron.receiveShadow = true;
   apron.userData.noBatch = true; // its own ground material (fieldLight.ts)
