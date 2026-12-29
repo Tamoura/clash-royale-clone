@@ -76,6 +76,8 @@ settle, everything comes back, and the browser's messages are round 12's.
 - `views/towerCraft.ts`: `paintStone` (the walls' sheet), `glazeAt` (where the light lies on a roof: a point's UV is its place
   in that window, so it costs one line of shader and nothing moves).
 - `look/metal.ts`: the drawn sky on steel and brass, at L0 to L2 (`metal` in quality.ts); below, the shaders are the old ones.
+  Which of the two a page builds is settled as a battle starts (`Battle3D.reset`), so Auto's one try a level up, from L3 to
+  L2, builds nothing in the middle of a fight: the shine comes with the next battle.
 - `arena/lamplight.ts`: lamp glass, `harvestLamps` (finds every lamp in the finished set), `eveningAt` (which burn now),
   `dayGlass` (an unlit lamp is never duller than it was). `lightPools.ts`: pools at the rim, halos, castle windows.
 - `arena/beams.ts`: a few slender rays of moonlight over the night streets, at L0 and L1. `offCourtGlsl` keeps all of it off
@@ -88,8 +90,11 @@ settle, everything comes back, and the browser's messages are round 12's.
 ## Guards
 
 `street.test.ts` (at most 6 draws and 20,000 triangles; nothing on the court or in the river; no light, wall or roof like a
-team's colour; a far street by night only), `lamplight.test.ts` (nothing lies over the court; rays only in night places),
-`metal.test.ts` (what shines and what never does; the old shader at the lowest levels; a step down builds nothing),
+team's colour; a far street by night only; no two bars, hooks or washing lines of a Golden Age street stand across each
+other; houses the low levels leave out take their lamps with them), `lamplight.test.ts` (nothing lies over the court; rays only in night places),
+`metal.test.ts` (what shines and what never does; the old shader at the lowest levels; a step down or up in a fight builds
+nothing), `battleWiring.test.ts` (the lamps' evening, reduced motion, the guest's side, the rays' levels, warm shaders),
+`shake.test.ts` and `fx.test.ts` (the King's number stands still; the Comet's calmer kick),
 `ornaments.test.ts` (a full moon, plain round halos, the street's sheet, stones laid in bond: no star, no cross, nothing
 written), `arena.test.ts` (each kit's triangle budget).
 

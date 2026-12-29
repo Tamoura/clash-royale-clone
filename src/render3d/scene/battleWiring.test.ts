@@ -9,8 +9,12 @@ import { createBattle, spawnUnits, type BattleState, type Entity } from "../../g
 import type { CardId } from "../../game/cards";
 import type { ParticleSpec } from "../particles";
 import type { Battle3D } from "../scene3d";
-import { CAM_HOME, setViewSide, type EntityView } from "./common";
+import { ISLAMIC_LOOKS, type ArenaLook } from "../arenaLooks";
+import { QUALITY_LEVELS } from "../quality";
+import { CAM_HOME, LOOK, setLook, setViewSide, type EntityView } from "./common";
 import { CELL } from "./fx/atlas";
+import { applyArenaQuality, arenaArt, arenaOnEvent, buildArena, updateRiver } from "./arena/build";
+import { LAMP_UNIFORMS, WAKE_FROM, WAKE_SEC } from "./arena/lamplight";
 import { fxOnEvent, initFx } from "./fx/effects";
 import { ribbonsOf } from "./fx/hits";
 import type { VfxPool } from "./fx/pool";
@@ -28,7 +32,11 @@ beforeAll(() => {
   const ctx = new Proxy({}, { get: (_t, k) => answers[String(k)] ?? (() => undefined), set: () => true });
   vi.stubGlobal("document", { createElement: () => ({ width: 300, height: 150, getContext: () => ctx }) });
 });
-afterEach(() => setViewSide("player"));
+const HOME_LOOK = LOOK;
+afterEach(() => {
+  setViewSide("player");
+  setLook(HOME_LOOK);
+});
 
 interface Stage {
   b: Battle3D;
@@ -170,18 +178,25 @@ describe("the battle drives the new look", () => {
   });
 });
 
+/** A battle's arena without a GPU: what buildArena and updateRiver touch. */
+function arenaStage(look: ArenaLook = LOOK, more: Record<string, unknown> = {}): Battle3D {
+  setLook(look);
+  const b = {
+    scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-10, 10, 18, -18), arenaGroup: new THREE.Group(), glowMats: [], quality: { level: QUALITY_LEVELS[0], index: 0 },
+    renderer: { capabilities: {}, shadowMap: {}, domElement: { height: 844 } }, waterTime: 0, dayPhase: 0, gustT: 0, cheer: 0, still: false, festive: false,
+    glow: (c: number) => new THREE.MeshBasicMaterial({ color: c, fog: false }),
+    hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), fillLight: new THREE.DirectionalLight(), // the street's walls follow them
+    syncState: { time: 0, entities: [] },
+    ...more,
+  } as unknown as Battle3D;
+  b.scene.add(b.arenaGroup);
+  buildArena(b);
+  return b;
+}
+
 describe("the arena follows whoever is watching", () => {
-  it("the guest's river is lit from his end, and the fans who jump are the winner's, in the viewer's colours", async () => {
-    const { arenaArt, arenaOnEvent, buildArena, updateRiver } = await import("./arena/build");
-    const { QUALITY_LEVELS } = await import("../quality");
-    const glowMats: unknown[] = [];
-    const b = {
-      scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-10, 10, 18, -18), arenaGroup: new THREE.Group(), glowMats, quality: { level: QUALITY_LEVELS[0], index: 0 },
-      renderer: { capabilities: {}, shadowMap: {}, domElement: { height: 844 } }, waterTime: 0, dayPhase: 0, gustT: 0, cheer: 0, still: false, festive: false,
-      glow: (c: number) => new THREE.MeshBasicMaterial({ color: c, fog: false }),
-      hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(), fillLight: new THREE.DirectionalLight(), // the street's walls follow them
-    } as unknown as Battle3D;
-    buildArena(b);
+  it("the guest's river is lit from his end, and the fans who jump are the winner's, in the viewer's colours", () => {
+    const b = arenaStage();
     const art = arenaArt(b)!;
     const crown = (winner: "player" | "enemy"): unknown => {
       arenaOnEvent(b, { type: "crown", winner } as never);
@@ -195,5 +210,83 @@ describe("the arena follows whoever is watching", () => {
     expect(art.river.material.uniforms.uView.value).toBe(-1);
     // The guest is the battle's "enemy": when he takes a crown, the near stand (blue) jumps.
     expect([crown("enemy"), crown("player")]).toEqual(["player", "enemy"]);
+  });
+});
+
+describe("the lamps of round 13 are wired to the battle", () => {
+  /** Where each lamp lies on the ground, as drawn (x, z; null: not drawn). */
+  const lampsAt = (b: Battle3D): ([number, number] | null)[] => {
+    const mesh = b.arenaGroup.getObjectByName("floor light") as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    return Array.from({ length: mesh.count }, (_, i) => {
+      mesh.getMatrixAt(i, m);
+      return Math.abs(m.elements[0]) > 0 ? [m.elements[12], m.elements[14]] : null;
+    });
+  };
+
+  it("a night place wakes in the battle's first seconds; by day the lamps wait for the evening", () => {
+    const night = arenaStage(ISLAMIC_LOOKS.souk);
+    const eve = (b: Battle3D, time: number): number => {
+      b.syncState!.time = time;
+      updateRiver(b, 1 / 60);
+      return LAMP_UNIFORMS.uEve.value;
+    };
+    expect(eve(night, 0)).toBeCloseTo(WAKE_FROM, 5);
+    expect(eve(night, WAKE_SEC / 2)).toBeGreaterThan(WAKE_FROM);
+    expect(eve(night, WAKE_SEC)).toBe(1);
+    const day = arenaStage(ISLAMIC_LOOKS.courtyard);
+    expect(eve(day, 0)).toBe(0);
+    day.dayPhase = 1;
+    expect(eve(day, 60)).toBe(1);
+  });
+
+  it("with reduced motion every lamp of a night place burns from the first frame, and none of them breathes", () => {
+    const b = arenaStage(ISLAMIC_LOOKS.souk, { still: true });
+    const clock = LAMP_UNIFORMS.uLampT.value;
+    updateRiver(b, 0.1);
+    expect(LAMP_UNIFORMS.uEve.value).toBe(1);
+    expect(LAMP_UNIFORMS.uLampT.value).toBe(clock);
+    b.still = false;
+    updateRiver(b, 0.1);
+    expect(LAMP_UNIFORMS.uLampT.value).toBeCloseTo(clock + 0.1, 6);
+  });
+
+  it("the guest's street lamps stand where his street does: at his far end, turned with the set", () => {
+    const host = lampsAt(arenaStage(ISLAMIC_LOOKS.souk));
+    setViewSide("enemy");
+    const guest = lampsAt(arenaStage(ISLAMIC_LOOKS.souk));
+    expect(guest).toHaveLength(host.length);
+    const turned = host.filter((p, i) => p && guest[i] && Math.hypot(p[0] + guest[i][0], p[1] + guest[i][1]) < 1e-4);
+    expect(turned.length).toBeGreaterThan(50);
+    // Behind the host's far King, z is negative; behind the guest's, positive.
+    const behind = (at: typeof host, s: number): number => at.filter((p) => p && Math.abs(p[0]) < 6 && p[1] * s > 16.5).length;
+    expect([behind(host, -1), behind(host, 1)]).toEqual([behind(guest, 1), behind(guest, -1)]);
+    expect(behind(host, -1)).toBeGreaterThan(3);
+  });
+
+  it("the rays of moonlight are drawn at the levels that have them, and at no other", () => {
+    const b = arenaStage(ISLAMIC_LOOKS.souk);
+    const rays = b.arenaGroup.getObjectByName("beams")!;
+    for (const level of [...QUALITY_LEVELS].reverse()) {
+      applyArenaQuality(b, level);
+      expect(rays.visible).toBe(level.beams);
+    }
+    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual([true, true, false, false, false]);
+  });
+
+  it("the lamps are in the set before its shaders are made ready, and the last arena's are freed", () => {
+    const seen: boolean[] = [];
+    const b = arenaStage(ISLAMIC_LOOKS.souk, {
+      composer: { readBuffer: {} },
+      renderer: {
+        capabilities: {}, shadowMap: {}, domElement: { height: 844 }, getRenderTarget: () => null, setRenderTarget: () => undefined,
+        compile: (scene: THREE.Scene) => void seen.push(!!scene.getObjectByName("light pools") && !!scene.getObjectByName("beams")),
+      },
+    });
+    expect(seen).toEqual([true]);
+    const freed = vi.spyOn(arenaArt(b)!.pools!, "dispose");
+    b.arenaGroup.clear();
+    buildArena(b);
+    expect(freed).toHaveBeenCalledTimes(1);
   });
 });

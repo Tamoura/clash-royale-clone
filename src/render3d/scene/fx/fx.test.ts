@@ -343,6 +343,21 @@ describe("spell recipes", () => {
     expect(h.shakes).toHaveLength(1);
   });
 
+  it("the Comet's landing kicks the camera once, a third less than it used to (0.8), and still the hardest of the spells", async () => {
+    const { cometImpact } = await import("./comet");
+    const kick = (land: (v: VfxPool) => void): number[] => {
+      const h = host();
+      const v = new VfxPool(h);
+      land(v);
+      for (let f = 0; f < 40; f++) v.update(1 / 60);
+      return h.shakes;
+    };
+    const [comet, ...more] = kick((v) => cometImpact(v, 9, 12, spellRadius("comet")));
+    expect(more).toHaveLength(0);
+    expect(comet).toBeLessThanOrEqual(0.8 * (2 / 3) + 0.005);
+    expect(comet).toBeGreaterThan(Math.max(...kick((v) => castSpell(v, "fireball", 9, 12, "player"))));
+  });
+
   it("every spell's picture lands within 0.15 s of its cast, as its hit shows (the battle applies it at the cast)", async () => {
     const { ARROW_FLIGHT, FIREBALL_FALL, SPELL_LAND_MAX, spellLandDelay } = await import("../../spellTiming");
     expect(FIREBALL_FALL).toBeGreaterThanOrEqual(0.12);

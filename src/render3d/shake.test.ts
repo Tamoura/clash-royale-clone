@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setPrefs } from "../ui/prefs";
 import * as THREE from "three";
 import { MAX_TRAUMA, ShakeController } from "./shake";
@@ -89,5 +89,45 @@ describe("trauma-based camera shake", () => {
       expect(plate(restingCamera(b)).distanceTo(rest)).toBeLessThan(1e-9);
     }
     expect(jumped).toBeGreaterThan(1e-3); // the picture did shake
+  });
+
+  it("...and the battle does place them so, frame by frame: a King's number stands still through a Comet's shake", async () => {
+    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {}, width: 0 }), set: () => true });
+    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) });
+    try {
+      const { Battle3D } = await import("./scene3d");
+      const { buildTowerMesh } = await import("./scene/views/towers");
+      const { createBattle } = await import("../game/battle");
+      const king = createBattle().entities.find((e) => e.side === "player" && e.kind === "king-tower")!;
+      const view = buildTowerMesh(king);
+      view.root.position.set(0, 0, 13.5);
+      view.root.updateMatrixWorld(true);
+      const camera = new THREE.OrthographicCamera(-10, 10, 18, -18, -50, 120);
+      camera.position.copy(CAM_HOME);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld(true);
+      const at: { x: number; top: number }[] = [];
+      const b = Object.assign(Object.create(Battle3D.prototype), {
+        camera, shakeCtl: new ShakeController(), shakeTime: 0.4, showcase: false, hpNumbersOn: true, hpSpots: [], hpObstacles: [], hpClockMs: 0,
+        views: new Map([[king.id, view]]), renderer: { domElement: { clientWidth: 390, clientHeight: 720 } },
+        hpLayer: { update: (spots: { x: number; top: number }[]) => void at.push({ x: spots[0].x, top: spots[0].top }) },
+      }) as Battle3D;
+      const place = (): void => (b as unknown as { placeHpNumbers(): void }).placeHpNumbers();
+      place();
+      b.shakeCtl.add(MAX_TRAUMA);
+      for (let i = 0; i < 6; i++) {
+        applyShake(b, 1 / 60);
+        camera.updateMatrixWorld(true);
+        place();
+      }
+      expect(b.shakeCtl.active).toBe(true);
+      expect(at).toHaveLength(7);
+      for (const p of at) {
+        expect(p.x).toBeCloseTo(at[0].x, 6);
+        expect(p.top).toBeCloseTo(at[0].top, 6);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
