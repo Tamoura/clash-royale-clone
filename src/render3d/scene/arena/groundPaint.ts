@@ -1610,9 +1610,13 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
       const castle = row > 0 ? row * (1 - smoothstep(1.2, 1.9, Math.abs((x + 0.5) / P - ARENA_WIDTH / 2) + (rough - 0.5) * 0.7)) : 0;
       const a = water * (0.72 + 0.24 * deep);
       cover[i] = a * 255;
-      p.blend(i, mix3(mix3(low, high, 0.1 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.65), wall, castle), a);
+      const sky = mix3(low, high, 0.1 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.65);
+      p.blend(i, castle > 0 ? mix3(sky, wall, castle) : sky, a);
       if (d < 0.565 && y + 14 < h && depth.at(x, y + 14) > at) p.blend(i, [0.86, 0.9, 1], (1 - smoothstep(0, 0.035, Math.abs(d - 0.53))) * 0.55);
-      else if (d > 0.56) p.blend(i, [0.86, 0.9, 1], smoothstep(0.74, 0.79, glints.at(x, y)) * smoothstep(0.56, 0.7, d) * 0.5);
+      else if (d > 0.56) {
+        const glint = glints.at(x, y);
+        if (glint > 0.74) p.blend(i, [0.86, 0.9, 1], smoothstep(0.74, 0.79, glint) * smoothstep(0.56, 0.7, d) * 0.5);
+      }
     }
   }
   // The garlands' lamps, each over its own few tiles.

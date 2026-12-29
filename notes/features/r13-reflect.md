@@ -49,7 +49,7 @@ shadow map. That is what makes a true reflection affordable:
 - **Water the colour of glass, not of a team.** First it was a clear blue and
   read as the player's marks, then it was shaded and read as boulders. It is flat
   dark slate now, with a bright rim on its far side. A test holds it away from
-  both team colours. In a reflection colours are 20% quieter, so a red tower's
+  both team colours. In a reflection colours are 30% quieter, so a red tower's
   picture is no spell mark.
 - **Calm under the fight.** Lanes are 60% drier, the middle of the court 25%.
   Puddles only touch the lanes' edges, and bridge heads are dry (tested).
@@ -73,12 +73,31 @@ shadow map. That is what makes a true reflection affordable:
 
 ## Numbers
 
-NUMBERS_HERE
+`tools/perf-budget.mjs`, 390x844@2, top level, 982a169 -> now, as calls /
+triangles / textures. Gates: fight 450 / 850k / 110, empty 220 / 300k; every
+run passed.
+
+| | empty battle | 12-card fight |
+| --- | --- | --- |
+| Spice Souk | 100 / 260,140 / 41 -> 100 / 260,140 / 46 | 192 / 672,966 / 73 -> 195 / 684,316 / 78 |
+| Marble Run | 99 / 249,934 / 41 -> 99 / 249,934 / 46 | 178 / 633,358 / 74 -> 189 / 665,194 / 79 |
+| Palace (day, marble) | 95 / 260,114 / 41 -> 95 / 260,114 / 44 | 188 / 673,346 / 73 -> 204 / 710,503 / 76 |
+| Penguins' bay (day, ice) | 96 / 264,886 / 41 -> 96 / 264,886 / 44 | 174 / 647,900 / 74 -> 187 / 692,404 / 77 |
+| Moonlit Medina | 100 / 259,448 / 44 | 211 / 710,611 / 76 |
+| Windmill Gate (day, river only) | 95 / 250,248 / 43 | 175 / 633,802 / 76 |
+
+The live mirror may add at most 45,000 triangles and 16 draws, whatever stands
+in the water (`LIVE_TRIANGLES`, `LIVE_DRAWS`, tested): the troops nearest to a
+puddle come first. L2 to L4 draw exactly as many calls and triangles as before.
+
+FRAMES_HERE
+
+Script: 829,319 -> SIZE_HERE bytes, all built files, gzip -9.
 
 ## How it was checked
 
 - Filmed on a clock stepped by hand, in both editions, phone (390x844@2) and
-  tablet (1024x768@1.5), about fifteen rounds: a calm board, a crowded fight,
+  tablet (1024x768@1.5), seventeen rounds: a calm board, a crowded fight,
   spells over puddles, a falling tower, the guest's end, L0, L1, L2, L4. Before
   and after pictures use the same scene and frame.
 - Seven arena changes in a row, ten changes of level and a lost graphics context
@@ -98,9 +117,11 @@ NUMBERS_HERE
 - Until the street track is merged, the far band behind the King has few lights,
   so the far stones are quieter than they will be. The mirror reads
   `arenaGroup.userData.lights` ({ x, y, z, color, size, kind }) as soon as it is
-  there, and takes those lights to turn with the stands for the guest.
-- Outside the court (tablets) the ground of the souk is still dry sand; the damp
-  shader is on it already, but it has no puddles or paving of its own.
+  there, and takes those lights to turn with the stands for the guest. (Tried in
+  a scratch merge with that track: its windows and signs run down the far stones
+  as they should; many of them at once level off instead of washing out.)
+- Outside the court (tablets) the ground is only damp: lamplight lies on it, but
+  it has no puddles or paving of its own.
 - On the home screen's little arena the mirror does not follow its slow sway.
 - A shot shows in puddles as itself; the light of a spell's blast does not.
 - Everything was judged from software drawing on a server. A few minutes on a
