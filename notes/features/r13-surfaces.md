@@ -63,6 +63,15 @@ L3 and L4, where the shaders are the old ones to the letter and the texture is n
 A battle that steps down in the middle keeps its shaders and switches the detail off by a uniform, so nothing is built
 in a fight. A step up from the lowest levels repaints the walls' colour sheet in place.
 
+## Changed when the round was joined
+
+- No bricks on cloth or in the dark: a backdrop piece's name says what its colour does not (`namedSurf`: awnings, sails,
+  tents, straw and sand stay plain, boats are boards), and nothing darker than a doorway shows stones.
+- The islands in the river and the Marble Run's bridge plates are plain: they lie in the middle of the fight.
+- Roof tiles take a third of the white glint they had: on the King's flat roof it made a parasol's stripes.
+- A stone's lower edge no longer catches the rim light.
+- The Golden Age kerb keeps round 12's gold.
+
 ## Numbers
 
 `tools/perf-budget.mjs`, 390x844@2, top level, 982a169 -> now, as calls / triangles / textures (gates: fight

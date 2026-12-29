@@ -41,8 +41,6 @@ export const STREET_CLOCK = { value: 0 };
 /** One breath of a sign, in seconds, and how much light it takes. */
 export const SIGN_BREATH_SEC = 5;
 export const SIGN_BREATH = 0.14;
-/** Gains over the card's own colour. The brightest heart of a lit card may pass the bloom line; nothing else does. */
-export const STREET_GAIN = { value: 1 };
 
 // --- The recipe ---------------------------------------------------------------
 
@@ -212,7 +210,7 @@ class Cards {
 
 const CARD_VERT = /* glsl */ `
   attribute vec3 iP; attribute vec3 iU; attribute vec3 iV; attribute vec4 iCell; attribute vec4 iGlow;
-  uniform float uClock; uniform float uGain; uniform float uDay;
+  uniform float uClock; uniform float uDay;
   varying vec4 vGlow; varying float vAdd; varying vec3 vOff;
   ${LAMP_GLSL}
 `;
@@ -234,7 +232,6 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LAMP_UNIFORMS);
     sh.uniforms.uClock = STREET_CLOCK;
-    sh.uniforms.uGain = STREET_GAIN;
     sh.uniforms.uDay = { value: night ? 0 : 1 };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\n${CARD_VERT}`)
@@ -247,7 +244,7 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
         vOff = mix( vec3( 0.16, 0.19, 0.34 ), iCell.w < 0.0 ? vec3( 0.86, 0.84, 0.8 ) : vec3( 0.52, 0.56, 0.62 ), uDay * iGlow.a );
         // Each house in its own moment, its lamps and the light they throw together.
         float home = fract( sin( floor( iP.x / 2.4 ) * 12.99 + floor( iP.z / 3.0 ) * 78.23 ) * 437.58 );
-        vGlow = vec4( iGlow.rgb * uGain, iGlow.a * lampOn( vec2( 0.04 + home * 0.8, home ) ) );
+        vGlow = vec4( iGlow.rgb, iGlow.a * lampOn( vec2( 0.04 + home * 0.8, home ) ) );
         if ( iCell.w < 0.0 ) vGlow.rgb *= 1.0 - ${SIGN_BREATH.toFixed(2)} * ( 0.5 + 0.5 * sin( uClock * ${((Math.PI * 2) / SIGN_BREATH_SEC).toFixed(3)} + iP.x * 2.0 ) );`,
       );
     sh.fragmentShader = sh.fragmentShader

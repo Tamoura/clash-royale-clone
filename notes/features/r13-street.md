@@ -20,6 +20,9 @@ nothing in `src/game`, `src/net` or `server` changed.
   the far King, where a phone shows it.
 - **Signs are pictures**: a loaf, a fish, a kite, a lamp, a shoe, a teapot, a
   bowl of spices (or a cake), a jar (or a marble). Nothing is written.
+- **Behind the far King in every arena.** That band is what a phone held upright shows. Where no whole street runs there,
+  two or three bright houses and shops stand between the set's own landmarks (`FAR_HOUSES`), and roofs look over the
+  stands' awnings. Not in the marsh, which keeps its huts on stilts.
 - **By day too.** All eleven Golden Age arenas have their own town down the
   sides (sand, copper, snow roofs...). The Pebble Lighthouse is a harbour town
   and the Kite Festival has streets. The other Classic arenas keep their woods,
@@ -35,6 +38,8 @@ nothing in `src/game`, `src/net` or `server` changed.
   the screen. Every house faces south; the long sides hold rows of houses one
   behind the other, each with its own bit of street between a roof and the next
   door.
+- **House by house.** Each house's windows, shop, lamps and their wash come on at one moment of the evening (`home` in the
+  cards' shader), on the clock every lamp shares (`lamplight.ts`). By day the panes are pale.
 - **Two draws a street.** The walls are one merged mesh; the lights (windows,
   shops, signs, lamps, and the glow they lay on wall and wet ground) are one
   set of instanced cards. Each card has its glow colour and its switch in one
@@ -46,11 +51,6 @@ nothing in `src/game`, `src/net` or `server` changed.
   tints them by how the rig has changed since the start.
 - `ArenaLook.street = { night, far }` says which looks have one: `far` puts it
   behind the far King too, `night` lights it from the first second.
-- **Every light is listed** for the reflections and the beams, in
-  `arenaGroup.userData.lights`: `{ x, y, z, color, size, kind }`, kind lamp,
-  window, sign or door. Host's view: for a guest (`viewSide === "enemy"`) turn
-  x and z round, as the sets themselves turn. Missing where there is no street.
-- `STREET_GAIN` (a shared uniform) turns all street light up or down.
 
 ## Choices, and why
 
@@ -130,6 +130,13 @@ street plan about 9 KB, less what the old scenery gave back.
 - `ornaments.test.ts` reads the whole painted sheet in both editions: no star,
   no cross, nothing written. It caught two: shop shelves crossing posts, and
   joints in the striped stone.
+
+## Changed when the round was joined
+
+- The upper walls and roofs are darker by night, so the lit windows stand out; lanterns glow less (they veiled the court).
+- Day houses are limewashed in honey, rose and mint (Golden Age) or brightly painted under honey, teal and lilac roofs
+  (Classic).
+- The list of every light (`Street.lights`, for reflections and beams) is gone with what read it.
 
 ## What is left
 

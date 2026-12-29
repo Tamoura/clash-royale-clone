@@ -184,10 +184,9 @@ export class LightPools {
   private outerShown = true;
   private plain = false;
 
-  constructor(readonly spots: readonly LightSpot[], private readonly nightNative: boolean) {
+  constructor(private readonly spots: readonly LightSpot[], private readonly nightNative: boolean) {
     this.group.name = "light pools";
     this.group.userData.noBatch = true;
-    this.group.userData.spots = spots; // every light of the set, for whoever draws with them (tests, tools)
     const n = Math.max(1, spots.length);
     this.pools = family("floor light", n, POOL_FRAG, 0, 0);
     this.pools.renderOrder = -1; // under the deploy overlays
