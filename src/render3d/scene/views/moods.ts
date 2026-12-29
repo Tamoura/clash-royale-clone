@@ -11,7 +11,7 @@ import { getCard, type CardId } from "../../../game/cards";
 import type { BattleEvent, Entity } from "../../../game/battle";
 import { dressMood, undressMood, VIEW_DIR } from "../../cast/animate";
 import { castRoster, HEAD_BONE } from "../../cast/loader";
-import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
+import { MOOD_TIME, SHAKE_AT, SHOWS, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
 import { MODE_BOUNCE } from "../../particles";
 import type { Battle3D } from "../../scene3d";
 import { spellLandDelay } from "../../spellTiming";
@@ -60,6 +60,17 @@ function begin(view: EntityView, kind: MoodKind | null, at: number, held = false
 /** The mood a troop is in (null for none). */
 export const moodOf = (view: EntityView): MoodKind | null => MOODS.get(view)?.kind ?? null;
 
+/** The mood that shows on a troop now (one still on its way does not), and whether it would look round at its player with it. */
+export function moodNow(view: EntityView, clock: number): MoodKind | null {
+  const m = MOODS.get(view);
+  return m?.kind && clock >= m.at ? m.kind : null;
+}
+export function moodShows(view: EntityView, clock: number): boolean {
+  const m = MOODS.get(view);
+  const when = m?.kind ? SHOWS[m.kind] : undefined;
+  return !!when && clock - m!.at > when[0] && clock - m!.at < when[1];
+}
+
 /** A spell reaches everyone in its circle: whoever it is for falls into its mood a moment later, not all at once. */
 export function moodsOnEvent(b: Battle3D, ev: BattleEvent, now: number, viewOf: (e: Entity) => EntityView | undefined): void {
   if (ev.type !== "spell" && ev.type !== "spell-land") return;
@@ -68,8 +79,11 @@ export function moodsOnEvent(b: Battle3D, ev: BattleEvent, now: number, viewOf: 
   if (!kind || card.kind !== "spell" || ((card.landDelay ?? 0) > 0 && ev.type === "spell")) return;
   for (const e of b.byId.values()) {
     if (e.kind !== "troop" || (e.side === ev.side) !== (kind === "glee")) continue;
-    if (Math.hypot(e.x - ev.x, e.y - ev.y) > card.radius + e.radius) continue;
+    const past = Math.hypot(e.x - ev.x, e.y - ev.y) - card.radius - e.radius;
+    if (past > card.knockback + 0.01) continue;
     const view = viewOf(e);
+    // One the blast has already pushed out of its circle: hit if it lost health since it was last drawn.
+    if (past > 0 && !(view && view.lastHp - e.hp > 0.5)) continue;
     // Ice holds whatever comes.
     if (!view || (moodOf(view) === "ice" && MOODS.get(view)!.held)) continue;
     begin(view, kind, now + (ev.type === "spell" ? spellLandDelay(ev.cardId) : 0) + (kind === "dizzy" ? 0 : (e.id % 5) * 0.03));

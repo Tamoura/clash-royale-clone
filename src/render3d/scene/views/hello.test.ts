@@ -7,6 +7,7 @@ import type { ActPose } from "../../cast/greet";
 import type { Battle3D } from "../../scene3d";
 import { setViewSide, type EntityView } from "../common";
 import { JOY_GAP, STROLL, helloOf, liven, livenOnEvent, type Lively } from "./hello";
+import { moodsOnEvent } from "./moods";
 
 const prefs = { still: false };
 
@@ -263,6 +264,90 @@ describe("the oh", () => {
       expect(liven(b, v, e, DT, 0, false, 0)!.face).toBe(FACE.oh);
       Object.assign(v.anim!, { reelT: 0.1, reelP: 0.35 });
       expect(liven(b, v, e, DT, 0, false, 0)!.face).toBe(FACE.own);
+    }
+  });
+});
+
+describe("a spell and a hello, a glance or a joy on the same troop", () => {
+  const spell = (cardId: "fireball" | "heal" | "tornado" | "arrows", e: Entity): BattleEvent => ({ type: "spell", side: cardId === "heal" ? e.side : e.side === "player" ? "enemy" : "player", cardId, x: e.x, y: e.y }) as BattleEvent;
+
+  it("a hello caught by a stun or a spell is over in a moment", () => {
+    for (const how of ["stun", "fireball"] as const) {
+      const e = troop("player");
+      const v = view(e);
+      const b = battle(e);
+      if (how === "fireball") moodsOnEvent(b, spell("fireball", e), 0.3, () => v);
+      let left = 1;
+      for (let f = 0; f < 30; f++, left -= DT) {
+        v.anim!.landed = f > 6;
+        const now = f * DT;
+        const o = liven(b, v, { ...e, deployTimer: left, stunTimer: how === "stun" && now > 0.4 ? 0.5 : 0 }, DT, 0, false, now)!;
+        // The Fireball itself takes a moment to come down (spellTiming.ts).
+        if (now > 0.4 + (how === "fireball" ? 0.5 : 0.2)) {
+          expect(live(v).done).toBe(true);
+          expect(o.up).toBe(0);
+          expect(o.arms).toBeNull();
+        }
+      }
+    }
+  });
+
+  it("sooty, dizzy or healed on its way, a troop of yours looks round at you; in a fight it does not, and theirs never need to", () => {
+    for (const card of ["fireball", "tornado", "heal"] as const) {
+      const run = (e: Entity, foe?: Entity): number => {
+        const v = view(e);
+        const b = foe ? battle(e, foe) : battle(e);
+        liven(b, v, e, DT, 0, false, 0);
+        moodsOnEvent(b, spell(card, e), 0, () => v);
+        let most = -1;
+        for (let t = DT; t < 1.9; t += DT) {
+          const o = liven(b, v, e, DT, 0, false, t)!;
+          // It turns the short way, never past the player, and its neck never past what a neck can.
+          expect(Math.abs(o.headYaw)).toBeLessThan(1.6);
+          const at = v.root.rotation.y + o.yaw + o.headYaw;
+          most = Math.max(most, Math.cos(at));
+        }
+        return most;
+      };
+      expect(run(troop("player"))).toBeGreaterThan(0.6);
+      const foe = troop("enemy", { x: 3.5, y: 22.6 });
+      expect(run(troop("player", { targetId: foe.id }), foe)).toBeLessThan(-0.9);
+      expect(run(troop("enemy"))).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("the eyes are the mood's own: beside them the face only opens or curls its mouth", () => {
+    const e = troop("enemy");
+    const faces = (card: "fireball" | "heal"): Set<number> => {
+      const v = view(e);
+      const b = battle(e);
+      moodsOnEvent(b, spell(card, e), 0, () => v);
+      Object.assign(v.anim!, { reelT: 0.1, reelP: 0.9 });
+      return new Set([0.8, 0.9, 1].map((t) => liven(b, v, e, DT, 0, false, t)!.face));
+    };
+    expect([...faces("fireball")]).toEqual([FACE.gasp]);
+    expect([...faces("heal")]).toEqual([FACE.smile]);
+  });
+
+  it("Watch again at 2x and 4x: a hello fits its shorter second and ends at rest, and nothing hops or looks round", () => {
+    for (const rush of [2, 4]) {
+      const e = troop("player");
+      const v = view(e);
+      const b = battle(e);
+      let smiled = 0;
+      let last = 0;
+      for (let f = 0; f < 60; f++) {
+        const left = Math.max(0, 1 - f * DT * rush);
+        v.anim!.landed = f * DT * rush > 0.2;
+        const o = liven(b, v, { ...e, deployTimer: left }, DT, 0, false, f * DT, f * DT * rush, rush)!;
+        expect(o.up).toBe(0);
+        if (o.face === FACE.happy) smiled++;
+        // No jump from the hello to the march: the arm is home when it is over.
+        if (left <= 0 && last > 0) expect(o.armK).toBeLessThan(0.05);
+        last = left;
+      }
+      expect(smiled * rush).toBeGreaterThan(8);
+      for (let f = 0; f < 300; f++) expect(Math.abs(liven(b, v, e, DT, 0, false, 5 + f * DT, 5 + f * DT * rush, rush)!.headYaw)).toBeLessThan(0.5);
     }
   });
 });

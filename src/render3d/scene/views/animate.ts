@@ -232,6 +232,8 @@ interface SceneAnim {
   /** How far bodies lunge and reel this frame (1, or STILL_SHARE under reduced motion), read once a frame. */
   move: number;
   moveAt: number;
+  /** How much faster than the drawing clock the battle runs: 1, or 2 and 4 in Watch again. */
+  rush: number;
 }
 
 const SCENES = new WeakMap<Battle3D, SceneAnim>();
@@ -241,7 +243,7 @@ const VIEW_OF = new WeakMap<Entity, EntityView>();
 function sceneAnim(b: Battle3D): SceneAnim {
   let s = SCENES.get(b);
   if (!s) {
-    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [], move: 1, moveAt: NaN };
+    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [], move: 1, moveAt: NaN, rush: 1 };
     SCENES.set(b, s);
   }
   return s;
@@ -523,11 +525,13 @@ function shake(b: Battle3D, amount: number): void {
 export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number, alpha: number): void {
   const state = b.syncState;
   const sa = sceneAnim(b);
-  sa.clock = animClock(sa.clock, state.time, alpha, b.hitStop.active);
+  const before = sa.clock;
+  sa.clock = animClock(before, state.time, alpha, b.hitStop.active);
   const drawn = (b.fx as { now?: number }).now ?? sa.clock;
   if (sa.moveAt !== drawn) {
     sa.moveAt = drawn;
     sa.move = reducedMotion() ? STILL_SHARE : 1;
+    if (dt > 0) sa.rush += (Math.min(5, Math.max(0, (sa.clock - before) / dt)) - sa.rush) * 0.2;
   }
   const w = toWorld(e.x, e.y);
   VIEW_OF.set(e, view);
@@ -807,7 +811,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   }
 
   // Your own troops show their faces: a hello, a glance back, a happy hop (hello.ts).
-  const act = anim ? liven(b, view, e, dt, alpha, lost > 0.5, drawn) : null;
+  const act = anim ? liven(b, view, e, dt, alpha, lost > 0.5, drawn, sa.clock, sa.rush) : null;
   if (view.rig && anim) {
     const rig = view.rig;
     const target = targetOf(b, e);
@@ -846,14 +850,14 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     });
 
     if (anim.face) {
-      if (!stunned || act?.face === FACE.oh) {
+      if (!stunned || act?.face !== FACE.own) {
         poseFace(anim.face, {
           blink: blinkShut(anim.blink, anim.clock),
           squint: anim.squintT / SQUINT_TIME,
           anger: anim.pose.windup,
           ko: false,
-          joy: act?.face === FACE.happy ? 1 : 0,
-          oh: act?.face === FACE.oh ? 1 : 0,
+          joy: act?.face === FACE.happy || act?.face === FACE.smile ? 1 : 0,
+          oh: act?.face === FACE.oh || act?.face === FACE.gasp ? 1 : 0,
         });
       }
       // Dazed: the head lolls in a slow circle (frozen heads don't).
@@ -965,7 +969,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     MOOD.frozen = frozen;
     MOOD.raged = raged;
     MOOD.busy = Math.max(anim.pose.windup, anim.pose.strike);
-    MOOD.move = sa.move === 1;
+    MOOD.move = sa.move === 1 && sa.rush < 3; // at four times the speed a shiver would be a flicker
     playMood(b, view, e, MOOD);
   }
   if (view.isTroop) sunBlob(view);

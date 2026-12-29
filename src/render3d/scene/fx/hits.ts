@@ -32,8 +32,12 @@ const WHITE = new THREE.Color(0xffffff);
 /** Claw marks, a bowstring's twang. */
 const CREAM = 0xfff0c8;
 
-/** Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy ones look heavy. */
-export const POP_SIZE = [0, 0.78, 1.18, 1.52, 1.85] as const;
+/**
+ * Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy
+ * ones look heavy. Since the bodies tell a blow by themselves (cast/moves.ts)
+ * a pop marks the spot and leaves both fighters in sight.
+ */
+export const POP_SIZE = [0, 0.62, 0.86, 1.08, 1.3] as const;
 /** Seconds a pop's biggest shape is on screen: far under a quarter second. */
 export const POP_LIFE = 0.16;
 /**
@@ -228,17 +232,17 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
 type Hit = readonly [size: number, hex: number, heart: number, cell: number, n: number, piece: number, tints: readonly number[]];
 const { pop: GOLD, heart: WARM, shards: SHARDS } = BLOW_TINT;
 export const SHOT_HIT: Readonly<Record<ShotKind, Hit>> = {
-  arrow: [0.7, GOLD, WARM, CELL.SHARD, 1, 0.24, SHARDS],
-  bullet: [0.95, 0xffa83a, WARM, CELL.SHARD, 2, 0.26, SHARDS],
-  ball: [1.35, 0xe8a85a, WARM, CELL.SHARD, 3, 0.3, SHARDS],
-  axe: [1.1, GOLD, WARM, CELL.SHARD, 2, 0.3, SHARDS],
-  bone: [0.75, GOLD, WARM, CELL.BONE, 1, 0.42, [0xf2ead4]],
-  fire: [1.45, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
-  frost: [1.15, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
-  spark: [0.85, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
-  magic: [0.95, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
-  beam: [0.85, 0xf0b840, WARM, CELL.SPARK, 1, 0.24, [0xffe08a]],
-  wing: [0.8, GOLD, WARM, CELL.PETAL, 3, 0.34, SHARDS],
+  arrow: [0.6, GOLD, WARM, CELL.SHARD, 1, 0.24, SHARDS],
+  bullet: [0.75, 0xffa83a, WARM, CELL.SHARD, 2, 0.26, SHARDS],
+  ball: [1.0, 0xe8a85a, WARM, CELL.SHARD, 3, 0.3, SHARDS],
+  axe: [0.82, GOLD, WARM, CELL.SHARD, 2, 0.3, SHARDS],
+  bone: [0.65, GOLD, WARM, CELL.BONE, 1, 0.42, [0xf2ead4]],
+  fire: [1.02, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
+  frost: [0.9, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
+  spark: [0.72, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
+  magic: [0.8, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
+  beam: [0.7, 0xf0b840, WARM, CELL.SPARK, 1, 0.24, [0xffe08a]],
+  wing: [0.68, GOLD, WARM, CELL.PETAL, 3, 0.34, SHARDS],
 };
 
 /**

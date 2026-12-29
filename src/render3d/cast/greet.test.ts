@@ -169,11 +169,13 @@ describe("the faces", () => {
 
   it("are folded away until they are asked for, one at a time, the eyes with both", () => {
     // The shader's own rule, run as it is written.
-    const fold = new Function("teamCode", "uFace", `let transformed = 1; const min = Math.min, max = Math.max, abs = Math.abs; ${FACE_VERTEX} return transformed;`) as (c: number, f: number) => number;
-    for (const code of [0, 1, 2]) for (const f of [0, 1, 2]) expect(fold(code, f)).toBe(1);
-    expect([0, 1, 2].map((f) => fold(-1, f))).toEqual([0, 1, 0]);
-    expect([0, 1, 2].map((f) => fold(-2, f))).toEqual([0, 0, 1]);
-    expect([0, 1, 2].map((f) => fold(-3, f))).toEqual([0, 1, 1]);
+    const fold = new Function("teamCode", "uFace", `let transformed = 1; const min = Math.min, max = Math.max, abs = Math.abs, mod = (a, b) => a % b, step = (e, x) => (x < e ? 0 : 1); ${FACE_VERTEX} return transformed;`) as (c: number, f: number) => number;
+    for (const code of [0, 1, 2]) for (const f of Object.values(FACE)) expect(fold(code, f)).toBe(1);
+    // own, happy, oh; then the two mouths alone, for eyes a spell draws (fx/faces.ts).
+    const all = [FACE.own, FACE.happy, FACE.oh, FACE.smile, FACE.gasp];
+    expect(all.map((f) => fold(-1, f))).toEqual([0, 1, 0, 1, 0]);
+    expect(all.map((f) => fold(-2, f))).toEqual([0, 0, 1, 0, 1]);
+    expect(all.map((f) => Math.abs(fold(-3, f)))).toEqual([0, 1, 1, 0, 0]);
   });
 
   it("lie on the front of whatever the head wears", () => {

@@ -26,6 +26,8 @@ export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | 
 export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1, keen: 0 };
 /** Seconds into the soot at which the shake begins. */
 export const SHAKE_AT = 1.4;
+/** From when to when (seconds) a troop on its way looks round at its own player in a mood: see what happened to me! (scene/views/hello.ts) */
+export const SHOWS: Readonly<Partial<Record<MoodKind, readonly [number, number]>>> = { soot: [0.12, 1.3], glee: [0.05, 1.05], dizzy: [0.75, 1.75] };
 /** Seconds a tornado whirls a body before it sways. */
 export const WHIRL_TIME = 0.8;
 

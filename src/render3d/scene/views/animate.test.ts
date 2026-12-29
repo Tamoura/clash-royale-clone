@@ -126,6 +126,17 @@ describe("whoever lives through a spell shows it", () => {
     expect(after(cast("comet", "spell-land"))).toEqual(["soot", null, null]);
   });
 
+  it("one the blast pushed out of its circle is sooty too, one that stood just outside is not", () => {
+    const { b } = fakeScene(10);
+    const { radius } = getCard("fireball") as { radius: number };
+    const hit = { ...troop(9 + radius + 0.5 + 0.6, 20, 0), hp: 50 } as Entity;
+    const by = { ...troop(9 - radius - 0.5 - 0.6, 20, 0, "enemy", 4), hp: 100 } as Entity;
+    const views = new Map([hit, by].map((e) => [e, Object.assign(viewOf(), { lastHp: 100 })]));
+    for (const e of views.keys()) b.byId.set(e.id, e);
+    moodsOnEvent(b, cast("fireball"), 10, (e) => views.get(e));
+    expect([hit, by].map((e) => moodOf(views.get(e)!))).toEqual(["soot", null]);
+  });
+
   it("ice holds whatever else comes", () => {
     const { b } = fakeScene(10);
     viewsOnEvent(b, { type: "spell", side: "player", cardId: "freeze", x: 9, y: 20 });

@@ -8,11 +8,14 @@
  *   showed us only their backs, and hid who had come, for most of a second.
  * - THE STROLL: on the way it walks turned a little to the middle of the
  *   board, and now and then it looks back over its shoulder at you.
+ * - LOOK AT ME: sooty from a Fireball, dizzy from a Tornado or glad of a
+ *   Heal (moods.ts), a troop on its way looks round at you with it.
  * - THE JOY: when it beats the one it fought, or a tower falls near it, one
  *   happy hop on the way; never with another enemy near, and only one or two
  *   of a crowd.
  *
- * The stroll and the joy are only your own troops': nobody cheers at a
+ * A spell or a fight comes first: whatever a troop was at, it is over in a
+ * moment. The stroll and the joy are only your own troops': nobody cheers at a
  * child who has just lost one. "Yours" is the side at the bottom of the screen (viewSide), so in a friend
  * game each child is greeted by their own troops. Reads the battle, never
  * writes it: only the drawn body turns, never the disc, the shadow or an aim.
@@ -27,7 +30,9 @@ import { VIEW_DIR } from "../../cast/index";
 import { FACE } from "../../cast/smile";
 import type { Battle3D } from "../../scene3d";
 import { ARABIC } from "../../theme";
+import type { MoodKind } from "../../anim/moods";
 import { SPAWN_POP_TIME, targetOf, viewSide, type EntityView } from "../common";
+import { moodNow, moodShows } from "./moods";
 
 /** Each kind's own hello. A card without one greets by its weight, a flyer with a loop. */
 const HELLO: Partial<Record<CardId, Hello>> = {
@@ -57,6 +62,11 @@ export const STROLL = 0.42;
 const STROLL_HEAD = 0.35;
 /** The body's turn at a glance back. */
 const GLANCE_BODY = 0.95;
+/** Looking round in a mood it goes on for longer: more with the body and less with the neck. */
+const SHOW_BODY = 1.35;
+const SHOW_HEAD = 1.1;
+/** The mouth that goes with the eyes a mood draws. */
+const MOUTH: Readonly<Partial<Record<MoodKind, number>>> = { soot: FACE.gasp, jolt: FACE.gasp, ice: FACE.gasp, dizzy: FACE.gasp, glee: FACE.smile };
 /** A beast or a mount keeps this share of both: a long body going sideways looks lost, and fills the bridge. */
 const LONG_SHARE = 0.4;
 /** Seconds between two glances back, least and most. */
@@ -73,6 +83,8 @@ const TOWER_NEAR = 7;
 /** Seconds a hard hit's "oh!" stays on a face, and how hard it must be (react.ts reelPower). */
 const OH_TIME = 0.45;
 const OH_POWER = 0.6;
+/** Faster than this a replay is in a rush. */
+const RUSH = 1.5;
 /** Seconds a cut-short act takes to come home. */
 const CUT_TIME = 0.14;
 
@@ -88,6 +100,8 @@ export interface Lively {
   cut: number;
   /** Turned to the middle, 0..1, which way that is, and how freely this body turns (LONG_SHARE). */
   stroll: number;
+  /** How far it has turned to you to show you its mood, 0..1. */
+  show: number;
   side: number;
   ease: number;
   act: "joy" | "glance" | null;
@@ -117,38 +131,49 @@ function begin(e: Entity, yaw: number, x: number, long: boolean): Lively {
   const sent = e.deployTimer > HELLO_SHORT && (e.sourceCardId === null || e.sourceCardId === e.cardId);
   return {
     pose: newActPose(), hello: helloOf(e.cardId!), t: -1, len: 0, done: !sent, cut: 1,
-    stroll: 0, side: inward(x, yaw || Math.PI, e.id), ease: long ? LONG_SHARE : 1, act: null, actT: 0,
+    stroll: 0, show: 0, side: inward(x, yaw || Math.PI, e.id), ease: long ? LONG_SHARE : 1, act: null, actT: 0,
     nextGlance: 1.2 + 2.5 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
   };
 }
 
 /**
  * This frame's act of a troop, theirs or yours. `hurt`: a blow landed on it
- * this frame; `clock`: the drawing clock.
+ * this frame; `clock`: the drawing clock; `battle`: the battle's own, which
+ * its moods run on; `rush`: how much faster than the clock a replay plays
+ * (Watch again at 2x and 4x). In a rush nothing hops or looks round: at four
+ * times the speed that is only a twitch.
  */
-export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alpha: number, hurt: boolean, clock: number): ActPose | null {
+export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alpha: number, hurt: boolean, clock: number, battle = clock, rush = 1): ActPose | null {
   const anim = view.anim;
   if (!anim) return null;
   const own = e.side === viewSide;
   const yaw = view.root.rotation.y;
   const L = (anim.live ??= begin(e, yaw, view.root.position.x, !!anim.arch?.quad));
   const o = restAct(L.pose);
-  const still = b.still; // asked once a frame for the whole scene
-  if (!L.done) {
-    greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt, hurt, still, o);
-    if (!L.done) return o;
-  }
+  const still = b.still || rush > RUSH; // reduced motion is asked once a frame for the whole scene
   const stunned = e.stunTimer > 0;
+  const mood = moodNow(view, battle);
+  if (!L.done) {
+    greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt * Math.max(1, rush), hurt || stunned || (mood !== null && mood !== "keen"), still, o);
+    if (!L.done) return under(o, mood);
+  }
   if (own) {
     // Nobody looks round with a smile while blows are landing on them.
     if (hurt) {
       L.nextGlance = Math.max(L.nextGlance, GLANCE_GAP[0]);
       if (L.act === "glance" && L.cut === 1) L.cut = 0.99;
     }
-    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o);
+    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o, mood !== null && mood !== "keen", moodShows(view, battle));
   }
   // A heavy blow or a stun: "oh!", big eyes and a round mouth, on both sides (a surprise, never a hurt).
-  if (stunned || (anim.reelT < OH_TIME && anim.reelP > OH_POWER)) o.face = FACE.oh;
+  // In a mood its eyes are drawn (moods.ts), so only its mouth joins in.
+  if (mood && MOUTH[mood]) o.face = MOUTH[mood];
+  else if (stunned || (anim.reelT < OH_TIME && anim.reelP > OH_POWER)) o.face = FACE.oh;
+  return under(o, mood);
+}
+/** Under a mood's own eyes a troop only smiles with its mouth. */
+function under(o: ActPose, mood: MoodKind | null): ActPose {
+  if (mood && o.face === FACE.happy) o.face = FACE.smile;
   return o;
 }
 
@@ -173,8 +198,8 @@ function greeting(L: Lively, view: EntityView, dropped: boolean, left: number, r
   if (L.cut < 1) fadeAct(o, smooth(L.cut));
 }
 
-/** Your own troop on its way: the stroll, the glance back and the joy. */
-function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boolean, dt: number, still: boolean, clock: number, o: ActPose): void {
+/** Your own troop on its way: the stroll, the glance back, the joy, and the look round in a mood (`moody`, and `shows` while it does). */
+function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boolean, dt: number, still: boolean, clock: number, o: ActPose, moody: boolean, shows: boolean): void {
   const target = targetOf(b, e);
   const gap = target ? distance(e, target) - e.radius - target.radius - e.attackRange : Infinity;
   const fighting = gap <= 0.05;
@@ -184,14 +209,25 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
   o.yaw = L.side * STROLL * L.ease * L.stroll;
   o.headYaw = L.side * STROLL_HEAD * L.stroll;
   if (still) return;
+  L.show += ((free && shows ? 1 : 0) - L.show) * Math.min(1, dt * 9);
+  if (L.show > 0.01) {
+    o.yaw += (L.side * SHOW_BODY * L.ease - o.yaw) * L.show;
+    o.headYaw += (L.side * SHOW_HEAD - o.headYaw) * L.show;
+    o.headUp = 0.22 * L.show;
+  }
+  if (moody) {
+    // The spell's own act is the one to look at: no glance or hop beside it.
+    L.nextGlance = Math.max(L.nextGlance, GLANCE_GAP[0]);
+    if (L.act && L.cut === 1) L.cut = 0.99;
+  }
   if (fighting) L.foe = target!.id;
   else if (L.foe && !b.byId.has(L.foe)) {
     L.foe = 0;
-    if (glad(b, L, e, clock)) start(b, L, "joy", clock);
+    if (!moody && glad(b, L, e, clock)) start(b, L, "joy", clock);
   }
   if (L.act) {
     // The fight comes first: whatever it was at, it is over in a moment.
-    if ((fighting && !stunned) || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
+    if ((!stunned && (fighting || (L.act === "glance" && !free))) || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
     else L.actT += dt;
     const y = o.yaw;
     const h = o.headYaw;

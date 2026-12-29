@@ -15,8 +15,8 @@
 import * as THREE from "three";
 import type { Variant } from "./types";
 
-/** What a unit's uFace asks for. */
-export const FACE = { own: 0, happy: 1, oh: 2 } as const;
+/** What a unit's uFace asks for. `smile` and `gasp` are the mouths alone, under the eyes a spell draws on it (fx/faces.ts). */
+export const FACE = { own: 0, happy: 1, oh: 2, smile: 4, gasp: 5 } as const;
 /** Team codes of the faces' parts (bake.ts keeps 0, 1 and 2 for cloth): minus the face a part belongs to; the eyes are in both. */
 const SMILE = -1;
 const OH = -2;
@@ -114,4 +114,4 @@ export function onFace(v: THREE.Vector3, position: Float32Array, skinIndex: Uint
 }
 
 /** The vertex shader's share: fold away every face but the one asked for. */
-export const FACE_VERTEX = "if (teamCode < -0.5) transformed *= teamCode < -2.5 ? min(uFace, 1.0) : max(0.0, 1.0 - abs(uFace + teamCode));";
+export const FACE_VERTEX = "if (teamCode < -0.5) transformed *= teamCode < -2.5 ? min(uFace, 1.0) * step(uFace, 2.5) : max(0.0, 1.0 - abs(mod(uFace, 3.0) + teamCode));";
