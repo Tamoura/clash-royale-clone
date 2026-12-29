@@ -113,7 +113,9 @@ export type NewsPic =
   // fort standing (a tower with the builder's hammer).
   | "fort"
   // Round 12 (both editions): battles drawn anew (one of the new castles, hit).
-  | "battlelook";
+  | "battlelook"
+  // Round 13 (both editions): the lit street of the night arenas.
+  | "nightstreet";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -368,6 +370,19 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
       },
     ],
   },
+  {
+    // Round 13: the lamps and windows of the evenings glow, the night arenas
+    // stand in a lit street, castle roofs shine, and the places behind the
+    // far King look like themselves. Nothing to learn, so one line again.
+    id: "2026-12-round-13",
+    items: [
+      {
+        pic: "nightstreet",
+        title: ["Lights on!", "أُضيئت الأنوار!"],
+        line: ["Lit streets, shiny castles and prettier arenas.", "شوارع مضيئة وقلاع لامعة وساحات أجمل."],
+      },
+    ],
+  },
 ] as NewsUpdate[]);
 
 /** Round 11's new cards, as the What's new picture shows them (S44). */
@@ -607,6 +622,32 @@ const castleSvg = (golden: boolean): string => {
   );
 };
 
+/**
+ * Round 13's street at night: two houses with their windows lit, a lamp and a
+ * full moon (the Golden Age: a flat roof and a dome; Classic: tiled gables).
+ * Windows are plain, without bars that could make a cross.
+ */
+const streetSvg = (golden: boolean): string => {
+  const ink = 'stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round"';
+  const glow = "#ffd873";
+  const win = (x: number, y: number): string =>
+    golden
+      ? `<path fill="${glow}" d="M${x} ${y + 5}v-3a2 2 0 0 1 4 0v3z"/>`
+      : `<rect fill="${glow}" x="${x}" y="${y}" width="4" height="5" rx=".8"/>`;
+  const houses = golden
+    ? `<path ${ink} fill="#2fb3a6" d="M5 17C5 12.6 8 11.4 11 8.4C14 11.4 17 12.6 17 17z"/><path ${ink} fill="#d9a878" d="M3 17h16v18H3z"/><path ${ink} fill="#c98f86" d="M28 14h17v21H28z"/><path fill="#f3d9b0" d="M27.4 12.8h18.2v2.4H27.4z"/>`
+    : `<path ${ink} fill="#c98468" d="M3 19h16v16H3z"/><path ${ink} fill="#7a5cc0" d="M1.4 19L11 8.6L20.6 19z"/><path ${ink} fill="#5f86c9" d="M28 17h17v18H28z"/><path ${ink} fill="#2f9aa0" d="M26.4 17L36.5 6.6L46.6 17z"/>`;
+  return (
+    '<svg class="ui-icon" viewBox="0 0 48 40" aria-hidden="true" focusable="false">' +
+    '<rect width="48" height="40" fill="#24377f"/><circle fill="#5a72c4" cx="23.5" cy="8" r="6"/><circle fill="#fdf3d6" cx="23.5" cy="8" r="4"/>' +
+    '<path fill="#5a4a94" d="M0 34h48v6H0z"/>' + houses +
+    win(6, 21) + win(12, 21) + win(31, 19) + win(38, 19) + win(31, 27) +
+    `<path ${ink} fill="#8a5a30" d="M9 35v-4a2 2 0 0 1 4 0v4zM38 35v-5a2.4 2.4 0 0 1 4.8 0v5z"/>` +
+    '<path stroke="#1a1030" stroke-width="1.6" stroke-linecap="round" d="M23.5 37V24"/><circle fill="#ffc53a" fill-opacity=".35" cx="23.5" cy="22" r="6"/><circle fill="#fff4d8" stroke="#1a1030" stroke-width="1.2" cx="23.5" cy="22" r="2.8"/>' +
+    "</svg>"
+  );
+};
+
 /** How long a picture of the modelled characters waits for them before it shows the simpler figures (ms). */
 export const CAST_PICTURE_WAIT_MS = 2500;
 
@@ -791,6 +832,8 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     box.innerHTML = `<i class="wn-big">${icon("crest-3")}</i><i class="wn-big">${icon("crest-8")}</i><i class="wn-lockbadge">${icon("handshake")}</i>`;
   } else if (pic === "battlelook") {
     box.innerHTML = `<i class="wn-landmark">${castleSvg(ARABIC)}</i>`;
+  } else if (pic === "nightstreet") {
+    box.innerHTML = `<i class="wn-landmark">${streetSvg(ARABIC)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;

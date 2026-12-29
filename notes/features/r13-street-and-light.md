@@ -3,7 +3,7 @@
 Drawing only: `src/game`, `src/net` and `server` are untouched; no version, tape or balance number moved. This page
 replaces the notes of the four tracks the round began with (they stay on their branches, `r13/*`).
 
-The owner plays on a phone held upright. It shows the floor, the castles, the troops, and one band behind the far King, so
+A phone held upright comes first. It shows the floor, the castles, the troops, and one band behind the far King, so
 that is where the round's beauty went, and everything that clouded the floor came out. Two judges then compared unlabelled
 pairs of round 12 and round 13: round 13 won every night picture and lost nearly every day picture, because the new houses
 hid the palms, the tents and the windmills, and the drawn bricks and scratches read as speckle. This is what came of it.
@@ -82,6 +82,8 @@ settle, everything comes back, and the browser's messages are round 12's.
   the court.
 - Nothing flickers: a lamp fades up once and breathes by 6 percent over 4.5 seconds or more, signs by 14 percent in 5
   seconds. With reduced motion the street, signs, lamps and moon stand still (round 12's drifting sparks still drift).
+
+**What's new** has one line for the round, "Lights on!" (`nightstreet` in `ui/whatsNew.ts`), over a small drawn street.
 
 ## Guards
 
