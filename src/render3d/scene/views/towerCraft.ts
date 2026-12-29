@@ -132,7 +132,7 @@ function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number,
 function cutSurf(geo: THREE.BufferGeometry, surf: number): number {
   const b = boxOf(geo);
   if (!b || surf === SURF.gold || surf === SURF.none) return surf;
-  if (Math.min(b.width, b.height, b.depth) < CUT_MIN) return b.height < 0.03 ? SURF.none : surf;
+  if (Math.min(b.width, b.height, b.depth) < CUT_MIN) return surf === SURF.wood && b.height >= 0.03 ? surf : SURF.none;
   return surf === SURF.worn ? SURF.cut : surf;
 }
 
@@ -685,7 +685,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
   mat.shadowSide = THREE.BackSide;
   const toonHook = mat.onBeforeCompile.bind(mat);
   mat.onBeforeCompile = (sh, r) => {
-    installSurface(sh, { surf: "aFlags.y", uv: "uv", damage: KEEP_HURT });
+    installSurface(sh, { surf: "vKeep.y", uv: "vMapUv", carried: true, damage: KEEP_HURT });
     toonHook(sh, r);
     Object.assign(sh.uniforms, INK, KEEP_SHARED, uniforms, { uBandTex: { value: zelligeTexture() } });
     sh.vertexShader = sh.vertexShader

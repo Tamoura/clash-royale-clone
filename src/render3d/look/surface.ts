@@ -460,7 +460,6 @@ export function surfaceTexture(): THREE.DataArrayTexture {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = 2;
   tex.userData.shared = true;
   tex.needsUpdate = true;
   SURFACE_UNIFORMS.uSurfTex.value = tex;
@@ -550,6 +549,7 @@ export function surfaceOf(hex: number): number {
   if (HSL.l > 0.93) return SURF.none;
   if (HSL.s > 0.6 && deg > 36 && deg < 52 && HSL.l > 0.4 && HSL.l < 0.75) return SURF.gold;
   if (deg > 12 && deg < 44 && HSL.s > 0.24 && HSL.l > 0.12 && HSL.l < 0.5) return SURF.wood;
+  if (HSL.l > 0.6 && deg > 18 && deg < 62 && HSL.s < 0.75) return SURF.worn;
   if (HSL.s < 0.5 && HSL.l > 0.2 && !(deg > 60 && deg < 170 && HSL.s > 0.2)) return SURF.worn;
   return SURF.none;
 }
@@ -600,9 +600,7 @@ const FRAG_PARS = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray uSurfTex;
 uniform float uSurfOn;
-uniform float uSurfT;
-varying vec2 vSurfUv;
-varying vec4 vSurf;`;
+uniform float uSurfT;`;
 
 /** World Y laid over the surface: along it and up it (tops run across the screen). */
 const ALONG = /* glsl */ `
@@ -612,17 +610,18 @@ const ALONG = /* glsl */ `
   vec3 bend = -along * slope.x - cross(normal, along) * slope.y;`;
 
 /** Bend the normal (tier 2) and paint the wear, after the material has its normal and its colour. */
-const bendGlsl = (damage: string, full: boolean): string => /* glsl */ `
+const bendGlsl = (surf: string, uv: string, damage: string, full: boolean): string => /* glsl */ `
 float surfShine = 0.0;
+vec4 kit = uSurfKit[int(${surf} + 0.5)];
 if (uSurfOn > 0.5) {
-  vec4 sd = texture(uSurfTex, vec3(vSurfUv, floor(vSurf.x + 0.5)));
-  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y;${full ? ALONG : ""}
+  vec4 sd = texture(uSurfTex, vec3(${uv}, kit.x));
+  vec2 slope = (sd.xy - 0.50196) * 2.0 * kit.y;${full ? ALONG : ""}
   // (On metal the dark half of the wear is rust, below.)
-  float tone = 1.0 + (vSurf.w < 0.0 ? max(sd.z - 0.5, 0.0) : sd.z - 0.5) * 2.0 * vSurf.z + 0.36 * ${full ? `dot(bend, ${PAINT_LIGHT})` : "dot(slope, vec2(0.52, -0.83))"};
+  float tone = 1.0 + (kit.w < 0.0 ? max(sd.z - 0.5, 0.0) : sd.z - 0.5) * 2.0 * kit.z + 0.36 * ${full ? `dot(bend, ${PAINT_LIGHT})` : "dot(slope, vec2(0.52, -0.83))"};
   ${
     !full || damage === "0.0"
       ? ""
-      : `if (vSurf.w == 0.0 && vSurf.z > 0.0) {
+      : `if (kit.w == 0.0 && kit.z > 0.0) {
     // Chips: the stone breaks away where the damage has passed what it can take.
     float hurt = ${damage};
     float gone = 1.0 - smoothstep(hurt - 0.05, hurt, sd.w);
@@ -632,9 +631,9 @@ if (uSurfOn > 0.5) {
   }
   diffuseColor.rgb *= tone;
   ${full ? "normal = normalize(normal + bend);" : ""}
-  surfShine = vSurf.w * sd.w;
+  surfShine = kit.w * sd.w;
   // Rust: where a dark metal has lost its shine it turns a warm brown.
-  if (vSurf.w < -0.6 && vSurf.w > -0.75) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.13, 0.05), 0.6 * (1.0 - sd.w));
+  if (kit.w < -0.6 && kit.w > -0.75) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.13, 0.05), 0.6 * (1.0 - sd.w));
 }`;
 
 /**
@@ -642,7 +641,7 @@ if (uSurfOn > 0.5) {
  * dark skyline, a bright sky, one long cloud. Glaze stays itself under a soft
  * window of light. Never past the bloom line.
  */
-const shineGlsl = (full: boolean): string => /* glsl */ `
+const shineGlsl = (full: boolean, dome: string): string => /* glsl */ `
 if (surfShine != 0.0) {
   vec3 sr = reflect(-geometryViewDir, normal);
   float up = dot(sr, viewMatrix[1].xyz);
@@ -656,7 +655,7 @@ if (surfShine != 0.0) {
     gl_FragColor.rgb *= mix(1.0, sky, -surfShine);
   } else {
     // (A dome's ribs break the light up, so its window is wider than a flat tile's.)
-    float dome = step(0.6, vSurf.w);
+    float dome = ${dome};
     float spot = smoothstep(0.88 - 0.18 * dome, 0.94 - 0.08 * dome, at);
     float glow = smoothstep(0.2, 0.9, at);
     vec3 day = vec3(1.0);
@@ -668,27 +667,31 @@ if (surfShine != 0.0) {
   }
 }`;
 
+type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> };
+
 /**
  * Teach a three.js toon shader (in onBeforeCompile) the surfaces. `surf` is
- * the vertex shader's expression for the piece's SURF, `uv` for its place on
- * the sheet; `damage` (fragment, 0..1) chips stone away. A no-op at tier 0.
- * The material's cache key must carry surfaceTier().
+ * the expression for the piece's SURF and `uv` for its place on the sheet:
+ * the vertex shader's, or with `carried` the fragment shader's, where the
+ * material already hands them on. `damage` (fragment, 0..1) chips stone away.
+ * A no-op at tier 0. The material's cache key must carry surfaceTier().
  */
-export function installSurface(
-  sh: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> },
-  o: { surf: string; uv: string; damage?: string; clamp?: boolean },
-): void {
-  if (surfaceTier() === 0) return;
+export function installSurface(sh: Shader, o: { surf: string; uv: string; carried?: boolean; damage?: string; clamp?: boolean }): void {
+  const tier = surfaceTier();
+  if (tier === 0) return;
   surfaceTexture();
   Object.assign(sh.uniforms, SURFACE_UNIFORMS);
-  sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\nuniform vec4 uSurfKit[${KIT.length}];\nvarying vec2 vSurfUv;\nvarying vec4 vSurf;`)
-    .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSurf = uSurfKit[int(${o.surf} + 0.5)];\nvSurfUv = ${o.uv};`);
-  const full = surfaceTier() > 1;
+  const hand = o.carried ? "" : "\nvarying vec3 vSurf;";
+  if (hand) {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>${hand}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSurf = vec3(${o.uv}, ${o.surf});`);
+  }
+  const [surf, uv] = o.carried ? [o.surf, o.uv] : ["vSurf.z", "vSurf.xy"];
   sh.fragmentShader = sh.fragmentShader
-    .replace("#include <common>", `#include <common>${FRAG_PARS}`)
-    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(o.damage ?? "0.0", full)}`)
-    .replace("#include <dithering_fragment>", `${shineGlsl(full)}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
+    .replace("#include <common>", `#include <common>${FRAG_PARS}\nuniform vec4 uSurfKit[${KIT.length}];${hand}`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(surf, uv, o.damage ?? "0.0", tier > 1)}`)
+    .replace("#include <dithering_fragment>", `${shineGlsl(tier > 1, "step(0.6, kit.w)")}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
 }
 
 /**
@@ -705,35 +708,20 @@ const METAL_SPAN = 1.3;
  * The same for a troop: only its metal (the vertex attribute `metal`, 0..1)
  * shows scratches and the drawn sky; cloth, skin and hair stay clean.
  */
-export function installMetal(sh: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }, metal = "metal"): void {
-  if (surfaceTier() === 0) return;
-  surfaceTexture();
-  Object.assign(sh.uniforms, SURFACE_UNIFORMS);
-  sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", `#include <common>\n${metal === "metal" ? "attribute float metal;" : ""}\nvarying vec2 vSurfUv;\nvarying vec4 vSurf;`)
-    .replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
-vSurf = vec4(${METAL.toFixed(1)}, 0.5, 0.5, ${metal});
-vSurfUv = vec2(position.x + 0.6 * position.z, position.y + 0.5 * position.z) / ${METAL_SPAN.toFixed(2)};`,
-    );
+export function installMetal(sh: Shader, metal = "metal"): void {
   const full = surfaceTier() > 1;
+  if (surfaceTier() === 0) return;
+  if (full) surfaceTexture();
+  Object.assign(sh.uniforms, SURFACE_UNIFORMS);
+  // Its place on the sheet and how much of a metal it is; the lighter version has no scratches to place.
+  const hand = full ? "varying vec3 vMetal;" : "varying float vMetal;";
+  const [amount, at] = full ? ["vMetal.z", `vec3(vec2(position.x + 0.6 * position.z, position.y + 0.5 * position.z) / ${METAL_SPAN.toFixed(2)}, ${metal})`] : ["vMetal", metal];
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>\n${metal === "metal" ? "attribute float metal;" : ""}\n${hand}`)
+    .replace("#include <begin_vertex>", `#include <begin_vertex>\nvMetal = ${at};`);
+  const scratches = `\nif (uSurfOn > 0.5) diffuseColor.rgb *= 1.0 + 1.4 * vMetal.z * max(texture(uSurfTex, vec3(vMetal.xy, ${METAL.toFixed(1)})).z - 0.5, 0.0);`;
   sh.fragmentShader = sh.fragmentShader
-    .replace("#include <common>", `#include <common>${FRAG_PARS}`)
-    .replace(
-      "#include <normal_fragment_maps>",
-      `#include <normal_fragment_maps>
-float surfShine = -vSurf.w * uSurfOn;
-${
-  full
-    ? `if (uSurfOn > 0.5) {
-  vec4 sd = texture(uSurfTex, vec3(vSurfUv, vSurf.x));
-  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y * vSurf.w;${ALONG}
-  diffuseColor.rgb *= 1.0 + max(sd.z - 0.5, 0.0) * 2.0 * vSurf.z * vSurf.w;
-  normal = normalize(normal + bend);
-}`
-    : ""
-}`,
-    )
-    .replace("#include <dithering_fragment>", `${shineGlsl(full)}\n#include <dithering_fragment>`);
+    .replace("#include <common>", `#include <common>${FRAG_PARS}\n${hand}`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\nfloat surfShine = -${amount} * uSurfOn;${full ? scratches : ""}`)
+    .replace("#include <dithering_fragment>", `${shineGlsl(full, "0.0")}\n#include <dithering_fragment>`);
 }
