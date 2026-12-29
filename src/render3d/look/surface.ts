@@ -22,9 +22,10 @@
  * It holds still: the sheets have mip maps, which fade every slope to flat
  * and every tone to plain as a surface gets small, so nothing can crawl.
  *
- * Who gets it (quality.ts `surfaces`): 2 at L0 and L1, 1 (no drawn sky on
- * stone and wood, no chips) at L2, 0 below: the shader is then the old one,
- * to the letter. See surfaceTier for a step down in the middle of a battle.
+ * Who gets it (quality.ts `surfaces`): 2 (everything) at L0 and L1; 1 at L2:
+ * the castles' stones and tiles without the bent normal and the chips, and
+ * the shine of metal; the scenery stays plain. 0 below: the shaders are then
+ * the old ones, to the letter. See surfaceTier for a step down in a battle.
  */
 import * as THREE from "three";
 import { currentQuality } from "../quality";
@@ -736,12 +737,12 @@ type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<s
  * Teach a three.js toon shader (in onBeforeCompile) the surfaces. By itself
  * it reads the vertex attribute `aSurf`; a material whose fragments already
  * know theirs says where (`surf`, and its place `uv`). `damage` (fragment,
- * 0..1) chips stone away. A no-op at tier 0. The material's cache key must
- * carry surfaceTier().
+ * 0..1) chips stone away. A no-op at tier 0, and for scenery at tier 1. The
+ * material's cache key must carry surfaceTier().
  */
 export function installSurface(sh: Shader, own?: { surf: string; uv: string; damage: string }): void {
   const tier = surfaceTier();
-  if (tier === 0) return;
+  if (tier < (own ? 1 : 2)) return;
   surfaceTexture();
   Object.assign(sh.uniforms, SURFACE_UNIFORMS);
   const hand = own ? "" : "\nvarying vec3 vSurf;";

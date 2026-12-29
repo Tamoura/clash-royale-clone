@@ -97,8 +97,8 @@ export interface QualityLevel {
   mixerHz: 20 | 30 | 60;
   /**
    * Bricks, boards and shine on what things are made of (look/surface.ts):
-   * 2 all of it, 1 the bumps and the shine of metal and glaze without the
-   * chips, 0 today's plain toon colour (the shaders are then the old ones).
+   * 2 all of it, 1 a lighter version on the castles and the troops' metal
+   * only, 0 plain toon colour (the shaders are then the old ones).
    */
   surfaces: 0 | 1 | 2;
 }

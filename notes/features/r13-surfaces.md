@@ -56,8 +56,9 @@ geometry, add the attribute `layPiece(geo, placed, sceneSurf(geo, color), n)` as
 
 ## Who gets it
 
-`surfaces` in quality.ts: 2 at L0 and L1, 1 at L2 (no bent normal, no chips, no wandering gleam: about 80% of the look),
-0 at L3 and L4, where the shaders are the old ones to the letter and the texture is never painted.
+`surfaces` in quality.ts: 2 at L0 and L1. 1 at L2: the castles' stones, boards and tiles (without the bent normal, the
+chips and the wandering gleam) and the troops' metal; the scenery stays plain, because it covers the most pixels. 0 at
+L3 and L4, where the shaders are the old ones to the letter and the texture is never painted.
 
 A battle that steps down in the middle keeps its shaders and switches the detail off by a uniform, so nothing is built
 in a fight. A step up from the lowest levels repaints the walls' colour sheet in place.

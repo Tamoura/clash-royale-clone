@@ -113,10 +113,13 @@ describe("who gets it", () => {
     expect(SURFACE_UNIFORMS.uSurfOn.value).toBe(1);
   });
 
-  it("the medium level's shader is another one, and shorter", () => {
+  it("the medium level keeps the castles' stones and tiles in a shorter shader, and leaves the scenery plain", () => {
     pin("medium");
+    const plain = shader();
+    installSurface(plain);
+    expect(plain).toEqual(shader());
     const lite = shader();
-    installSurface(lite);
+    installSurface(lite, { surf: "vKeep.y", uv: "vMapUv", damage: "0.5" });
     resetSurfaceTier();
     pin("high");
     const full = shader();
