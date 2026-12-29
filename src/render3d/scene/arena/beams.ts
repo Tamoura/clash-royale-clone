@@ -48,14 +48,14 @@ const FAR_FEET = [[-8.6, -15.6, 1.7], [-4.4, -18.4, 1.2], [5.4, -18.2, 1.4], [9.
 /** The looks with shafts of their own; the other night places share the moon's. */
 export const SHAFTS: Readonly<Record<string, Shafts>> = {
   // Between the big trees, the workshops' gables, the palms and the lattice of the artisans' yard.
-  jungle: { light: "sun", color: 0xfff0a8, strength: 0.17, feet: SIDE_FEET },
-  workshop: { light: "sun", color: 0xffd890, strength: 0.15, feet: SIDE_FEET },
-  oasis: { light: "sun", color: 0xfff0b8, strength: 0.13, feet: SIDE_FEET },
-  artisans: { light: "sun", color: 0xffdc98, strength: 0.15, feet: SIDE_FEET },
-  mystic: { light: "sun", color: 0xffd0a8, strength: 0.13, feet: FAR_FEET },
-  souk: { light: "moon", color: 0x9cc4ff, strength: 0.1, feet: FAR_FEET },
-  medina: { light: "moon", color: 0xa8bcff, strength: 0.1, feet: FAR_FEET },
-  neon: { light: "moon", color: 0xa0b8ff, strength: 0.1, feet: FAR_FEET },
+  jungle: { light: "sun", color: 0xfff0a8, strength: 0.24, feet: SIDE_FEET },
+  workshop: { light: "sun", color: 0xffd890, strength: 0.24, feet: SIDE_FEET },
+  oasis: { light: "sun", color: 0xfff0b8, strength: 0.2, feet: SIDE_FEET },
+  artisans: { light: "sun", color: 0xffdc98, strength: 0.24, feet: SIDE_FEET },
+  mystic: { light: "sun", color: 0xffd0a8, strength: 0.18, feet: FAR_FEET },
+  souk: { light: "moon", color: 0x9cc4ff, strength: 0.15, feet: FAR_FEET },
+  medina: { light: "moon", color: 0xa8bcff, strength: 0.15, feet: FAR_FEET },
+  neon: { light: "moon", color: 0xa0b8ff, strength: 0.15, feet: FAR_FEET },
 };
 
 const VERT = /* glsl */ `
@@ -208,7 +208,7 @@ export class Beams {
       const flat = s.kind === "window" || s.kind === "door" || s.kind === "sign";
       const shown = (!s.end || this.ends[s.end]) && (!s.outer || this.outer);
       // A lamp's cone stands under it and leans a little into the court; a window's light falls out toward the viewer.
-      const lean = flat ? 0 : -Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - 8.5)) * 0.9;
+      const lean = flat ? 0 : -Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - 8.5)) * (Math.abs(x) < 11 ? 2.2 : 0.6);
       const w = flat ? size * 0.55 : 0.12 + size * 0.2;
       this.from.setXYZW(i, x, s.y - (flat ? 0 : 0.1), z, w);
       this.to.setXYZW(i, x + lean, 0, z + turn * (flat ? 0.35 + s.y * 0.75 : 0.55), flat ? w * 1.5 + s.y * 0.22 : Math.max(0.8, Math.min(1.9, s.radius * 0.62)));

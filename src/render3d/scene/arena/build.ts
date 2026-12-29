@@ -671,6 +671,7 @@ function dressLights(art: ArenaArt): void {
   if (!art.level) return;
   const outer = art.level.dressing === "full";
   art.pools?.showOuter(outer);
+  art.pools?.setBloom(art.level.bloom > 0);
   art.beams?.showOuter(outer);
   art.beams?.setQuality(art.level);
 }

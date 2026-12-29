@@ -57,7 +57,7 @@ const clampTo = (v: number, [lo, hi]: readonly [number, number]): number => Math
 /** The look's grade held inside GRADE_LIMITS (film.ts). */
 export function gradeFor(look: Pick<ArenaLook, "grade">): FilmGrade {
   const g = { ...DEFAULT_GRADE, ...(look.grade ?? {}) };
-  for (const k of ["saturation", "contrast", "vignette", "split", "lift"] as const) g[k] = clampTo(g[k], GRADE_LIMITS[k]);
+  for (const k of ["saturation", "contrast", "vignette", "split", "lift", "moon"] as const) g[k] = clampTo(g[k], GRADE_LIMITS[k]);
   return g;
 }
 

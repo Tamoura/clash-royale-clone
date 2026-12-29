@@ -371,9 +371,12 @@ const MOON_FRAG = /* glsl */ `
     float r = 0.8;
     float d = length(vP);
     float moon = smoothstep(r, r - 0.04, d);
-    float craters = 1.0 - 0.12 * smoothstep(0.22, 0.18, length(vP - vec2(-0.2, 0.15)));
+    // Grey seas on a pale face, a soft limb: a moon, not a small sun (it stays under the bloom line).
+    float seas = smoothstep(0.3, 0.12, length(vP - vec2(-0.24, 0.2))) + smoothstep(0.24, 0.08, length(vP - vec2(0.12, 0.3)))
+      + 0.8 * smoothstep(0.22, 0.08, length((vP - vec2(0.2, -0.16)) * vec2(0.8, 1.2))) + 0.6 * smoothstep(0.14, 0.05, length(vP - vec2(-0.3, -0.24)));
+    float face = 0.86 - 0.2 * min(1.0, seas) - 0.16 * smoothstep(0.45, 1.0, d / r);
     float halo = exp(-max(0.0, d - r * 0.6) * 2.2) * 0.4;
-    vec3 col = uColor * moon * 1.35 * craters + uColor * halo * 0.6;
+    vec3 col = uColor * moon * face + uColor * vec3(0.7, 0.82, 1.1) * halo * 0.6 * (1.0 - moon);
     float a = max(moon, halo) * uIntensity;
     gl_FragColor = vec4(col * uIntensity, a);
   }
@@ -446,7 +449,7 @@ function buildSkyRig(b: Battle3D): SkyRig {
   const moon = new THREE.ShaderMaterial({
     uniforms: {
       uIntensity: { value: 0 },
-      uColor: { value: new THREE.Color(0xfff4d8) },
+      uColor: { value: new THREE.Color(0xf4f1e6) },
     },
     vertexShader: MOON_VERT,
     fragmentShader: MOON_FRAG,

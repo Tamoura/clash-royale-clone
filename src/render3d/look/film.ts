@@ -31,6 +31,8 @@ export interface FilmGrade {
   split: number;
   /** How far black is lifted into the shade's colour (0 .. 1). */
   lift: number;
+  /** Moonlight (0 .. 1): how far the middle tones, too, turn blue, their brightness kept. By day none. */
+  moon: number;
 }
 
 /** What a look that names nothing gets: clear, a little warm in the sun, a little cool in the shade. */
@@ -43,15 +45,16 @@ export const DEFAULT_GRADE: Readonly<FilmGrade> = {
   lights: 0xffe2a8,
   split: 0.4,
   lift: 0.35,
+  moon: 0,
 };
-export const GRADE_LIMITS = { saturation: [1.04, 1.16], contrast: [1.03, 1.08], vignette: [0, 0.24], split: [0, 1], lift: [0, 1] } as const;
+export const GRADE_LIMITS = { saturation: [1.04, 1.16], contrast: [1.03, 1.08], vignette: [0, 0.24], split: [0, 1], lift: [0, 1], moon: [0, 1] } as const;
 
 /** The night every arena falls into: moonlit blue shade, lamplight at the bright end. */
-export const EVENING_GRADE = { shadows: 0x2f56c0, lights: 0xffb861, split: 0.85, lift: 0.7 } as const;
+export const EVENING_GRADE = { shadows: 0x2f56c0, lights: 0xffb861, split: 0.85, lift: 0.7, moon: 1 } as const;
 /** How far the evening takes a day arena over (its own pair keeps the rest). */
 export const EVENING_SHARE = 0.6;
 /** Ramadan's evenings: lilac shade and honey light, over any look. */
-export const DUSK_GRADE = { shadows: 0x7f5fd0, lights: 0xffc070, split: 0.8, lift: 0.5 } as const;
+export const DUSK_GRADE = { shadows: 0x7f5fd0, lights: 0xffc070, split: 0.8, lift: 0.5, moon: 0 } as const;
 export const DUSK_SHARE = 0.65;
 
 /** The furthest a team colour may move under any grade, against the plain one (OKLab distance; about 0.02 is just visible side by side). */
@@ -60,6 +63,9 @@ export const TEAM_DRIFT = 0.025;
 /** OKLab chroma the shade's and the light's tone add at full split. */
 const SHADE_TONE = 0.055;
 const LIGHT_TONE = 0.036;
+/** ...and a full moon's cast on everything that is neither a team's colour nor lamplight. */
+const MOON_CAST = 0.055;
+const MOONLIGHT = 0x5a68e8;
 /** Lightness black is lifted by at full lift. */
 const LIFT = 0.045;
 /**
@@ -126,12 +132,13 @@ const GUARDED: readonly (readonly [number, number, number, number, number])[] = 
   [260, 18, 40, 0.05, 0.13],
 ];
 
-/** 0 .. 1: how much a colour of chroma `c` and hue (a, b) is one of the guarded ones. */
-export function hueGuard(a: number, b: number, c: number): number {
+/** 0 .. 1: how much a colour of chroma `c` and hue (a, b) is one of the guarded ones (`teams`: only team red and team blue). */
+export function hueGuard(a: number, b: number, c: number, teams = false): number {
   if (c < 0.03) return 0;
   const h = (Math.atan2(b, a) * 180) / Math.PI;
   let g = 0;
   for (const [mid, full, out, from, all] of GUARDED) {
+    if (teams && mid === 60) continue;
     const d = Math.abs(((h - mid + 540) % 360) - 180);
     g = Math.max(g, (1 - ramp(full, out, d)) * ramp(from, all, c));
   }
@@ -152,6 +159,7 @@ export function acesFilmic(r: number, g: number, b: number, exposure: number, ou
 }
 
 const LAB: Rgb = [0, 0, 0];
+const MOON = toneOf(MOONLIGHT);
 
 /** One grade's constants, worked out once a table. */
 interface Tones {
@@ -165,7 +173,7 @@ function gradeInto(r: number, g: number, b: number, f: Readonly<FilmGrade>, t: T
   const c0 = Math.hypot(a0, b0);
   const guard = hueGuard(a0, b0, c0);
   // Contrast that never clips an end: strongest through the middle.
-  let L = L0 + (f.contrast - 1) * (L0 - 0.6) * 8.5 * L0 * (1 - L0);
+  let L = L0 + (f.contrast - 1) * (L0 - 0.6) * 10 * L0 * (1 - L0);
   // Shade: black opens into colour. Light: a soft shoulder.
   L += LIFT * f.lift * (1 - L) ** 9;
   if (L > SHOULDER) {
@@ -182,10 +190,15 @@ function gradeInto(r: number, g: number, b: number, f: Readonly<FilmGrade>, t: T
   };
   const dark = SHADE_TONE * free * takes(t.shade) * (1 - ramp(0.3, 0.72, L0)) * ramp(-0.05, 0.22, L);
   const bright = LIGHT_TONE * free * takes(t.light) * ramp(0.62, 0.92, L0) * (1 - 0.5 * ramp(0.95, 1, L0));
-  a += t.shade[0] * dark + t.light[0] * bright;
-  bb += t.shade[1] * dark + t.light[1] * bright;
+  // Sand, wood, stone and grass turn moonlit; strong colours (the teams', a lamp's) stay what they are.
+  const cast = MOON_CAST * f.moon * (1 - hueGuard(a0, b0, c0, true)) * (1 - ramp(0.1, 0.17, c0)) * (1 - ramp(0.8, 0.96, L0)) * ramp(0.05, 0.3, L0);
+  L += 0.45 * cast; // (blue counts for less light: this keeps the field as bright as it was)
+  a += t.shade[0] * dark + MOON[0] * cast + t.light[0] * bright;
+  bb += t.shade[1] * dark + MOON[1] * cast + t.light[1] * bright;
   fromOklab(L, a, bb, out);
-  for (let i = 0; i < 3; i++) out[i] = clamp01(toSrgb(clamp01(out[i])) * (1 + (f.tint[i] - 1) * (1 - guard)));
+  // The white balance warms sand, wood and faces alike; only the two sides' own colours stay out of it.
+  const balance = 1 - hueGuard(a0, b0, c0, true);
+  for (let i = 0; i < 3; i++) out[i] = clamp01(toSrgb(clamp01(out[i])) * (1 + (f.tint[i] - 1) * balance));
   return out;
 }
 
@@ -235,12 +248,13 @@ const mixHex = (x: number, y: number, t: number): number => {
 };
 
 /** `f` taken `t` of the way to another pair of tones (its contrast, colour and corners stay). */
-export function towardPair(f: Readonly<FilmGrade>, to: Pick<FilmGrade, "shadows" | "lights" | "split" | "lift">, t: number): FilmGrade {
+export function towardPair(f: Readonly<FilmGrade>, to: Pick<FilmGrade, "shadows" | "lights" | "split" | "lift" | "moon">, t: number): FilmGrade {
   return {
     ...f,
     shadows: mixHex(f.shadows, to.shadows, t),
     lights: mixHex(f.lights, to.lights, t),
     split: f.split + (to.split - f.split) * t,
     lift: f.lift + (to.lift - f.lift) * t,
+    moon: Math.max(f.moon, to.moon),
   };
 }

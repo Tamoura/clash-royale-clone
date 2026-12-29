@@ -51,9 +51,13 @@ export function poolIntensity(dayPhase: number, nightNative = false): number {
 /** At a pool's middle: how much brighter the floor gets, and the share of the lamp's own colour laid over it. */
 export const POOL_LIFT = 0.85;
 export const POOL_TINT = 0.17;
+/** The day courts' floors are pale already: their pools are this much weaker, so lit sand never turns to milk. */
+const POOL_ON_PALE = 0.6;
 /** The same round a halo's lamp, and its hot middle (a lamp's own core does the rest). */
 const HALO_LIFT = 0.35;
 const HALO_TINT = 0.5;
+/** ...and its strength on the levels that draw no bloom. */
+const HALO_ALONE = 1.8;
 
 /** result = light + floor x (1 + lift): the shader's rgb is added, its alpha multiplies what is there; the frame's own alpha stays. */
 export const LIT_BLEND = {
@@ -83,18 +87,20 @@ const VERT = /* glsl */ `
 `;
 const POOL_FRAG = /* glsl */ `
   uniform float uLevel;
+  uniform float uGain;
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vOn;
   void main() {
     float r = min(1.0, length(vUv));
-    float a = (1.0 - r) * (1.0 - r) * (1.0 + 0.8 * r) * vOn * uLevel;
+    float a = (1.0 - r) * (1.0 - r) * (1.0 + 0.8 * r) * vOn * uLevel * uGain;
     gl_FragColor = vec4(vColor * a * ${POOL_TINT.toFixed(3)}, 1.0 + a * ${POOL_LIFT.toFixed(3)});
   }
 `;
 const HALO_FRAG = /* glsl */ `
   uniform float uLevel;
   uniform float uCore;
+  uniform float uGain;
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vOn;
@@ -102,7 +108,7 @@ const HALO_FRAG = /* glsl */ `
     float r = min(1.0, length(vUv));
     float k = vOn * uLevel;
     float wide = (1.0 - r) * (1.0 - r);
-    float a = (0.45 * wide * wide + 0.55 * exp(-r * r * 16.0) * (1.0 - r)) * k;
+    float a = (0.45 * wide * wide + 0.55 * exp(-r * r * 16.0) * (1.0 - r)) * k * uGain;
     vec3 c = vColor * a * ${HALO_TINT.toFixed(3)} + mix(vColor, vec3(1.0), 0.3) * uCore * k * smoothstep(0.16, 0.0, r);
     gl_FragColor = vec4(c, 1.0 + wide * k * ${HALO_LIFT.toFixed(3)});
   }
@@ -129,6 +135,10 @@ const haloSize = (s: LightSpot): number => {
   return s.kind === "strip" ? 1.3 : s.kind === "window" ? 0.7 + size * 1.7 : s.kind === "door" || s.kind === "sign" ? 0.8 + size * 1.9 : 1.1 + size * 2;
 };
 
+/** The lamps along the long sides reach over the kerb: on a phone, where they hang out of the picture, their light still comes in from the edges. */
+const SIDE_REACH = 3.5;
+const reach = (s: LightSpot): number => (s.radius > 0 && Math.abs(s.x) > 9 && Math.abs(s.x) < 11 && Math.abs(s.z) < 15.5 ? Math.max(s.radius, SIDE_REACH) : s.radius);
+
 /** The pool a found or exported light throws on the ground: none from high up. */
 export function poolRadius(kind: LightKind, y: number, size: number): number {
   if (y > 2.7) return 0;
@@ -139,7 +149,7 @@ function family(name: string, n: number, frag: string, face: number, core: numbe
   const geo = new THREE.PlaneGeometry(face ? 1 : 2, face ? 1 : 2);
   geo.setAttribute("aLamp", new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...LAMP_UNIFORMS, uLevel: { value: 0 }, uFace: { value: face }, uCore: { value: core } },
+    uniforms: { ...LAMP_UNIFORMS, uLevel: { value: 0 }, uFace: { value: face }, uCore: { value: core }, uGain: { value: 1 } },
     vertexShader: VERT,
     fragmentShader: frag,
     transparent: true,
@@ -175,6 +185,7 @@ export class LightPools {
     const n = Math.max(1, spots.length);
     this.pools = family("floor light", n, POOL_FRAG, 0, 0);
     this.pools.renderOrder = -1; // under the deploy overlays
+    this.pools.material.uniforms["uGain"].value = nightNative ? 1 : POOL_ON_PALE;
     this.halos = family("halos", n, HALO_FRAG, 0.35, 0);
     for (const side of ["enemy", "player"] as const) {
       for (const t of towerSpots(side)) this.towers.push({ side, x: t.x, y: t.y, kind: t.kind });
@@ -215,11 +226,16 @@ export class LightPools {
     this.layout();
   }
 
+  /** Where the level has no bloom, the halos carry the whole glow. */
+  setBloom(on: boolean): void {
+    for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = on ? 1 : HALO_ALONE;
+  }
+
   private layout(): void {
     this.spots.forEach((s, i) => {
       const flip = s.backdrop && this.view === "enemy" ? -1 : 1;
       const k = (!s.end || this.endsShown[s.end]) && (!s.outer || this.outerShown) ? 1 : 0;
-      M.compose(POS.set(s.x * flip, 0.015, s.z * flip), FLAT, SCL.set(s.radius * k, s.radius * k, 1));
+      M.compose(POS.set(s.x * flip, 0.015, s.z * flip), FLAT, SCL.set(reach(s) * k, reach(s) * k, 1));
       this.pools.setMatrixAt(i, M);
       M.compose(POS.set(s.x * flip, s.y, s.z * flip), Q.identity(), SCL.setScalar(haloSize(s) * k));
       this.halos.setMatrixAt(i, M);

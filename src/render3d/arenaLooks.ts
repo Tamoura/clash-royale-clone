@@ -353,7 +353,7 @@ export const LOOKS: Record<string, ArenaLook> = {
 export const ARABIC_LOOK: ArenaLook = {
   ...LOOKS.neon,
   id: "souk",
-  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.22, shadows: 0x0f7a98, lights: 0xffb04a, split: 1.0, lift: 0.8 }, lampsLit: 0, // (night-native: all of them)
+  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.22, shadows: 0x0f7a98, lights: 0xffb04a, split: 1.0, lift: 0.8, moon: 0.7 }, lampsLit: 0, // (night-native: all of them)
   sky: 0x141a38, apron: 0x8a6f48, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
   fogNear: 30, fogFar: 62,
   hemiSky: 0xcfd8ff, hemiGround: 0x4a3a58, hemiIntensity: 0.95, sun: 0xfff2d8, fill: 0xffe2b8,
@@ -484,7 +484,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Moonlit Medina: the legendary night city of lanterns and gold, on indigo tile.
   medina: {
     ...I, id: "medina",
-    grade: { saturation: 1.15, contrast: 1.07, tint: [1.0, 0.98, 1.05], vignette: 0.22, shadows: 0x1f4ac8, lights: 0xffc860, split: 0.9, lift: 0.8 },
+    grade: { saturation: 1.15, contrast: 1.07, tint: [1.0, 0.98, 1.05], vignette: 0.22, shadows: 0x1f4ac8, lights: 0xffc860, split: 0.9, lift: 0.8, moon: 0.5 },
     sky: 0x0c0f2a, far: 0x14163a, apron: 0x4a3e5a, fieldSide: 0x6a6088, edging: 0xcaa23f, drift: 0x5a4e70, fogNear: 26, fogFar: 58,
     hemiSky: 0xc8d0ff, hemiGround: 0x2a2448, hemiIntensity: 0.9, sun: 0xe8ecff, fill: 0xb8a8ff,
     nightSky: 0x06081a, skyTop: 0x03051a, skyHorizon: 0x2a2a6a, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,
