@@ -26,10 +26,10 @@ interface Shafts {
   feet: readonly (readonly [x: number, z: number, width: number])[];
 }
 /** From the viewer's upper left, and steep, so that one on the right does not cross the court on its way down. */
-const LEAN = [-3, 15, -2] as const;
+const LEAN = [-6, 14, -2] as const;
 
-const SIDE_FEET = [[-11.8, -11, 1.5], [-13.4, -3.5, 1.7], [-11.6, 5.5, 1.5], [13, -13, 1.6], [14.2, -5, 1.8], [13, 4, 1.5]] as const;
-const FAR_FEET = [[-7.2, -18.6, 1.1], [3.4, -19.6, 1], [8.8, -18.4, 1.2], ...SIDE_FEET] as const;
+const SIDE_FEET = [[-13.6, -10, 0.5], [-12.6, -10.4, 0.28], [-14.6, 4.5, 0.55], [-13.2, 5, 0.3], [17, -8, 0.5], [18.2, -7.4, 0.3], [17.4, 3, 0.5]] as const;
+const FAR_FEET = [[-3.4, -18.8, 0.34], [-2.5, -19, 0.2], [4.6, -18.8, 0.34], [5.5, -19, 0.2], ...SIDE_FEET] as const;
 
 /** The looks with shafts of their own. */
 export const SHAFTS: Readonly<Record<string, Shafts>> = {

@@ -875,7 +875,7 @@ function goldenKerb(): THREE.Mesh | null {
   kerb.surf = SURF.cut;
   const hw = ARENA_WIDTH / 2 + 0.45;
   const hd = ARENA_HEIGHT / 2 + 0.15;
-  const stone = tone(LOOK.edging, 1.0, 1.35);
+  const stone = tone(LOOK.edging, 1.0, 1.25);
   for (const side of [-1, 1]) {
     kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, stone, side * hw, 0.05, 0);
     kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, stone, 0, 0.05, side * hd);

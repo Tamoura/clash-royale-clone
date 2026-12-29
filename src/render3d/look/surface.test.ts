@@ -13,6 +13,7 @@ import {
   installMetal,
   installSurface,
   isMetal,
+  namedSurf,
   paintSheets,
   resetSurfaceTier,
   surfaceOf,
@@ -166,6 +167,13 @@ describe("what things are made of", () => {
     for (const c of [0xf2c14e, 0xd9a93f]) expect(surfaceOf(c)).toBe(SURF.gold);
     for (const c of [0xd2dae6, 0xf0e6d0, 0x8a8a90]) expect(surfaceOf(c)).toBe(SURF.worn);
     for (const c of [0x4f9a3c, 0xf4f8fc, 0x1f9c98, TEAM.default.player.main, TEAM.default.enemy.main]) expect(surfaceOf(c)).toBe(SURF.none);
+  });
+
+  it("never draws bricks on cloth or inside a dark opening: awnings, sails, tents, doorways and arches stay plain", () => {
+    for (const c of [0x2a2018, 0x3a2414, 0x1c1430]) expect(surfaceOf(c), c.toString(16)).toBe(SURF.none); // what lies in shadow
+    for (const name of ["far awning", "canopy stripe", "boat sail", "tent wall", "tent roof", "kite", "pennant", "bunting rope", "hay bale", "dune"]) expect(namedSurf(name), name).toBe(SURF.none);
+    for (const name of ["rowing boat", "door frame", "sledge seat"]) expect(namedSurf(name), name).toBe(SURF.wood);
+    for (const name of ["palace wall", "far tier", "gate pillar", "cabin"]) expect(namedSurf(name), name).toBeUndefined(); // its colour and shape say
   });
 
   it("only steel and brass shine on a troop: never skin, hair, bone, leather, cream cloth or a team colour", () => {
