@@ -92,12 +92,12 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
       }
     : {
         walls: night ? [0xb8785c, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xc48c60, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
-        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x8c9094, 0x9a7a5a], domes: [0x59c8a0],
+        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : snow ? [0xf4f8fc, 0xe6eef6] : [0xa86a4a, 0x8c9094, 0x9a7a5a], domes: [0x59c8a0],
         ground: night ? 0x8c86a8 : mix(look.apron, 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
   const rig = rigAt(look, 0);
   return {
-    front: rigLight(rig, 0, 1), up: rigLight(rig, 1, 0),
+    front: rigLight(rig, false), up: rigLight(rig, true),
     golden, night, ...base, water: look.band.kind === "lava" ? tone(mix(look.band.fill, look.band.glint, 0.3), 1.2) : tone(mix(look.band.fill, night ? 0x7fc0d8 : 0xffffff, night ? 0.36 : 0.2), night ? 1.3 : 0.84, night ? 0.75 : 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
     high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
@@ -106,33 +106,26 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
 }
 
 // The coloured toon ramp every arena prop is lit through (characters3d.ts gradientMap): shade, half-tone, light.
-const RAMP: readonly V3[] = [[0.36, 0.39, 0.62], [0.73, 0.73, 0.85], [1, 0.98, 0.92]];
-const L = new THREE.Vector3();
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+const SHADE: V3 = [0.36, 0.39, 0.62];
+const HALF: V3 = [0.73, 0.73, 0.85];
+const LIGHT: V3 = [1, 0.98, 0.92];
 const RIM = new THREE.Color(LIGHT_RIG.rimColor);
 
-/** The colour the rig's light has on a surface facing (0, ny, nz): what three's toon shader would work out per pixel. */
-export function rigLight(rig: RigState, ny: number, nz: number): [number, number, number] {
-  const out: [number, number, number] = [0, 0, 0];
-  const add = (at: THREE.Vector3, c: THREE.Color, i: number): void => {
-    L.copy(at).normalize();
-    const u = (L.y * ny + L.z * nz) * 0.5 + 0.5;
-    const [a, b] = [smooth(0.43, 0.53, u), smooth(0.66, 0.8, u)];
-    c.toArray().forEach((v, k) => {
-      const half = RAMP[0][k] + (RAMP[1][k] - RAMP[0][k]) * a;
-      out[k] += (v * i * (half + (RAMP[2][k] - half) * b)) / Math.PI;
-    });
-  };
-  add(LIGHT_RIG.sunPosition, rig.sunColor, rig.sunIntensity);
-  add(LIGHT_RIG.rimPosition, RIM, LIGHT_RIG.rimIntensity);
-  add(LIGHT_RIG.fillPosition, rig.fillColor, rig.fillIntensity);
-  const t = ny * 0.5 + 0.5;
-  const [sky, ground] = [rig.hemiSky.toArray(), rig.hemiGround.toArray()];
-  for (let k = 0; k < 3; k++) out[k] += ((ground[k] + (sky[k] - ground[k]) * t) * rig.hemiIntensity) / Math.PI;
-  return out;
+/**
+ * The light the arena's rig throws on a front that faces the camera, or on
+ * what faces the sky (`up`): what three's toon shader would work out for every
+ * pixel (each lamp of LIGHT_RIG falls in one band of the ramp on either).
+ */
+export function rigLight(rig: RigState, up: boolean): [number, number, number] {
+  const t = up ? 1 : 0.5;
+  return (["r", "g", "b"] as const).map(
+    (c, k) =>
+      ((rig.hemiGround[c] * (1 - t) + rig.hemiSky[c] * t) * rig.hemiIntensity +
+        rig.sunColor[c] * rig.sunIntensity * (up ? LIGHT : HALF)[k] +
+        RIM[c] * LIGHT_RIG.rimIntensity * (up ? LIGHT : SHADE)[k] +
+        rig.fillColor[c] * rig.fillIntensity * (up ? HALF : LIGHT)[k]) /
+      Math.PI,
+  ) as [number, number, number];
 }
 
 /** What the town's limewash lifts its plaster toward, and kasbah earth for the snowbound Atlas (whitewash would vanish into the snow). */
@@ -196,18 +189,6 @@ class Walls {
     this.vert(a, n, cu, cv);
     this.vert(b, n, cu + cw, cv);
     this.vert(c, n, cu + cw / 2, cv + ch);
-  }
-
-  /** Any small geometry (consumed), one colour. */
-  add(geo: THREE.BufferGeometry, hex: number, x: number, y: number, z: number): void {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    const [cu, cv] = cellUv("white");
-    const p = g.getAttribute("position");
-    const n = g.getAttribute("normal");
-    C.set(hex);
-    for (let i = 0; i < p.count; i++) this.vert([p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z], [n.getX(i), n.getY(i), n.getZ(i)], cu, cv);
-    g.dispose();
-    geo.dispose();
   }
 }
 
@@ -403,10 +384,10 @@ export class Street {
       }
       if (i % 8 === 3 && a.y > 0.8) this.slab(a.x, -0.05, a.z - 0.1, 0.1, a.y, 0.1, this.r.wood, "white", false);
     }
-    // It ends in a round tub of marbles.
-    const end = at[n];
-    this.walls.add(new THREE.CylinderGeometry(0.46, 0.36, 0.5, 10), this.r.wood, end.x, 0.2, end.z + 0.1);
-    for (let i = 0; i < 5; i++) this.card(end.x + Math.cos(i * 1.26) * 0.2, 0.5, end.z + 0.1 + Math.sin(i * 1.26) * 0.14, 0.3, 0.3, "marble", this.r.glows[i], 0.95, true, 0.7);
+    // It ends in a basket of marbles.
+    const { x, z } = at[n];
+    this.face(x, -0.04, z + 0.25, 1, 1, "basket", 0xffffff, false, 0.25);
+    for (let i = 0; i < 4; i++) this.card(x + (i - 1.5) * 0.2, 0.72 + (i % 2) * 0.1, z + 0.2, 0.3, 0.3, "marble", this.r.glows[i], 1, true, 0.5);
     const track = new Float32Array(at.length * 3);
     at.forEach((p, i) => p.toArray(track, i * 3));
     for (let i = 0; i < marbles; i++) {
@@ -454,9 +435,9 @@ export class Street {
 }
 
 /** Hang one side's town in the surround, and leave its lights where build.ts finds them (surround.userData.streets). */
-export function addTown(surround: THREE.Object3D, s: Street, name: string, glow: (color: number) => THREE.MeshBasicMaterial): void {
+export function addTown(surround: THREE.Object3D, s: Street, name: string, glow: (color: number) => THREE.MeshBasicMaterial, dressing = "forest"): void {
   const m = s.build(name, glow);
-  m.userData.dressing = "forest"; // drawn on every graphics level, once the frame is wide enough to reach it
+  m.userData.dressing = dressing; // "forest": on every graphics level, once the frame is wide enough to reach it
   surround.add(m);
   (surround.userData.streets ??= []).push({ lights: s.lights, pools: s.pools });
 }
@@ -492,7 +473,7 @@ const ROLL_SEC = 26;
 export function updateStreets(streets: readonly THREE.Object3D[], hemi: THREE.HemisphereLight, sun: THREE.Light, fill: THREE.Light, dt: number, still: boolean): void {
   if (!streets.length) return;
   if (!still) STREET_CLOCK.value += dt;
-  const light = rigLight({ hemiSky: hemi.color, hemiGround: hemi.groundColor, hemiIntensity: hemi.intensity, sunColor: sun.color, sunIntensity: sun.intensity, fillColor: fill.color, fillIntensity: fill.intensity }, 0, 1);
+  const light = rigLight({ hemiSky: hemi.color, hemiGround: hemi.groundColor, hemiIntensity: hemi.intensity, sunColor: sun.color, sunIntensity: sun.intensity, fillColor: fill.color, fillIntensity: fill.intensity }, false);
   for (const o of streets) {
     const s = o.userData.street as StreetCards;
     const walls = o.parent as THREE.Mesh;
@@ -631,7 +612,7 @@ function flatRoof(s: Street, x: number, z: number, w: number, d: number, H: numb
     const q = Math.min(w, d) * 0.34;
     s.slab(x, H, z - d / 2 + q * 1.05, q * 2.1, 0.22, q * 2.1, wall);
     dome(s, x, H + 0.22, z - d / 2, q, s.pick(r.domes));
-    s.walls.add(new THREE.ConeGeometry(0.05, 0.34, 5), 0xe8b850, x, H + 0.32 + q, z - d / 2);
+    s.walls.tri([x - 0.06, H + 0.2 + q, z - d / 2], [x + 0.06, H + 0.2 + q, z - d / 2], [x, H + 0.6 + q, z - d / 2], [0, 0, 1], 0xe8b850);
   } else if (what < 0.55) {
     // A stair head with its own lit door.
     const e = s.rand() < 0.5 ? -1 : 1;
@@ -837,46 +818,41 @@ export function farStreet(look: ArenaLook): Street {
     lampAt(s, sx * 5.15, 1.75, -17.0, r.glows[0], false, 1.8);
   }
   // The gate the street goes on through, and what rises over it.
+  tower(s, r.golden ? -1.05 : -0.25, -20.8);
+  s.card(0, 1.08, -20.15, 2.2, 2.2, "gate", 0xffe0b0, 0.95);
   if (r.golden) {
     s.slab(0, 0, -20.2, 5.0, 2.7, 0.9, r.walls[2], "wall2");
     for (let i = -3; i <= 3; i++) s.slab(i * 0.7, 2.7, -20.15, 0.42, 0.26, 0.3, r.trim, "white", false);
-    s.card(0, 1.12, -20.15, 2.3, 2.3, "gate", 0xffe0b0, 0.95);
-    windTower(s, -1.05, -20.9);
   } else {
-    s.slab(0, 0, -20.2, 5.0, 2.2, 0.3, r.walls[0], "wall0");
+    s.face(0, 0, -20.2, 5.0, 2.2, "wall0", r.walls[0]);
     s.walls.quad([-2.6, 2.1, -20.0], [5.2, 0, 0], [0, 0.9, -1.0], "roof", r.roofs[1]);
     s.slab(0, 2.06, -19.98, 5.2, 0.1, 0.1, r.trim, "white", false);
-    s.card(0, 1.0, -20.15, 2.0, 2.0, "gate", 0xffe0b0, 0.95);
-    clockTower(s, -0.25, -20.7);
     // A run comes over the roofs, crosses the street under the clock and zigzags down a house front.
-    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.7, 1.0, -17.15]], 0xb48ae8, 0xe0c0ff, 7);
+    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.6, 1.0, -17.2]], 0xb48ae8, 0xe0c0ff, 7);
   }
   for (const sx of [-1, 1]) lampAt(s, sx * 1.7, 1.7, -20.15, r.glows[0], true, 1.6);
   return s;
 }
 
-/** A wind tower: a square shaft that catches the breeze for the rooms below, a lamp-lit room under its vents. */
-function windTower(s: Street, x: number, z: number): void {
-  const { r } = s;
-  s.slab(x, 0, z, 1.25, 6.4, 1.2, r.walls[0], "wall0");
-  s.slab(x, 4.9, z + 0.06, 1.38, 0.12, 1.3, r.domes[0], "white", false);
-  for (const dx of [-0.42, -0.14, 0.14, 0.42]) s.card(x + dx, 5.62, z + 0.012, 0.17, 0.95, "win0", r.glows[1], 1.1);
-  s.card(x, 4.2, z + 0.012, 0.5, 0.66, "win1", r.glows[0], 1.4);
-  s.slab(x, 6.4, z + 0.08, 1.42, 0.14, 1.36, r.trim, "white", false);
-  for (const e of [-1, 1]) s.slab(x + e * 0.6, 6.54, z + 0.06, 0.18, 0.24, 0.18, r.trim, "white", false);
-}
-
-/** The toy town's clock tower: boards, a lit face, a pointed roof. */
-function clockTower(s: Street, x: number, z: number): void {
-  const { r } = s;
-  s.slab(x, 0, z, 1.5, 6.2, 1.4, r.walls[2], "wall1");
-  for (const y of [2.4, 4.3]) s.slab(x, y, z + 0.06, 1.62, 0.12, 1.5, r.trim, "white", false);
+/**
+ * What rises over the gate. Golden Age: a wind tower, a square shaft that
+ * catches the breeze for the rooms below. Classic: the toy town's clock
+ * tower, a lit face under a pointed roof.
+ */
+function tower(s: Street, x: number, z: number): void {
+  const { golden, walls, trim, domes, roofs, glows } = s.r;
+  const w = golden ? 1.25 : 1.5;
+  s.slab(x, 0, z, w, 6.3, w, walls[golden ? 0 : 2], golden ? "wall0" : "wall1");
+  for (const y of golden ? [4.9, 6.3] : [2.4, 4.3]) s.slab(x, y, z + 0.06, w + 0.14, 0.13, w + 0.12, y === 4.9 ? domes[0] : trim, "white", false);
+  s.card(x, golden ? 4.2 : 3.4, z + 0.015, 0.56, 0.7, "win1", glows[0], 1.5);
+  if (golden) {
+    for (let i = 0; i < 4; i++) s.card(x + (i - 1.5) * 0.28, 5.62, z + 0.015, 0.17, 0.95, "win0", glows[1], 1.1);
+    return;
+  }
   s.card(x, 5.25, z + 0.015, 1.2, 1.3, "clock", 0xffe2a8, 1.35);
   s.light("window", x, 5.25, z + 0.05, 0xffe2a8, 1.2);
-  s.card(x, 3.4, z + 0.015, 0.6, 0.72, "win1", r.glows[0], 1.5);
-  const c = r.roofs[1];
-  s.walls.tri([x - 0.95, 6.15, z + 0.12], [x + 0.95, 6.15, z + 0.12], [x, 7.9, z - 0.7], [0, 0.45, 0.89], c, "roof");
-  for (const e of [-1, 1]) s.walls.tri([x + e * 0.95, 6.15, z + (e < 0 ? -1.5 : 0.12)], [x + e * 0.95, 6.15, z + (e < 0 ? 0.12 : -1.5)], [x, 7.9, z - 0.7], [e * 0.89, 0.45, 0], tone(c, 0.8));
+  s.walls.tri([x - 0.95, 6.25, z + 0.12], [x + 0.95, 6.25, z + 0.12], [x, 8, z - 0.7], [0, 0.45, 0.89], roofs[1], "roof");
+  for (const e of [-1, 1]) s.walls.tri([x + e * 0.95, 6.25, z + (e < 0 ? -1.5 : 0.12)], [x + e * 0.95, 6.25, z + (e < 0 ? 0.12 : -1.5)], [x, 8, z - 0.7], [e * 0.89, 0.45, 0], tone(roofs[1], 0.8));
 }
 
 /** Rows of a side town: the z of each front. A street's width between a roof and the next door, and the river kept clear. */
@@ -903,6 +879,16 @@ export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 2
   s.put(sx * (inner + (s.r.golden ? -0.2 : 2.9)), SIDE_ROWS[1] + 3.1, 1.2, () => folkAt(s, 0, 0));
   if (s.r.golden) canal(s, sx, inner, outer, look.band.kind !== "lava");
   else if (s.r.night) runs(s, sx, inner);
+  return s;
+}
+
+/** Houses one by one in the clearings of a wood, at `spots` (|x|, z on the right side; the left is its turned twin). */
+export function village(look: ArenaLook, sx: number, spots: ReadonlyArray<readonly [number, number]>): Street {
+  const s = new Street(streetRecipe(look), `village:${look.id}:${sx}`);
+  spots.forEach(([x, z], i) => {
+    s.pave(sx * x - 1.5, sx * x + 1.5, z * sx - 0.6, z * sx + 1.7);
+    house(s, sx * x, z * sx + 0.6, 2.2 + (i % 3) * 0.2, { n: 1 + (i % 2), shop: i % 4 === 1 });
+  });
   return s;
 }
 

@@ -197,7 +197,7 @@ describe("the street follows the living sky", () => {
   it("the light painted into it is the rig's own, and it dims with the board toward night, never to black", () => {
     for (const look of TOWNS) {
       const r = streetRecipe(look);
-      expect(r.front).toEqual(rigLight(rigAt(look, 0), 0, 1));
+      expect(r.front).toEqual(rigLight(rigAt(look, 0), false));
       const rig = rigAt(look, 1);
       const hemi = new THREE.HemisphereLight(rig.hemiSky, rig.hemiGround, rig.hemiIntensity);
       const sun = new THREE.DirectionalLight(rig.sunColor, rig.sunIntensity);

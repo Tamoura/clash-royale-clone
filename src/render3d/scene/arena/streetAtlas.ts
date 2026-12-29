@@ -22,14 +22,14 @@ export const STREET_ATLAS_H = 576;
 
 /** Every cell with its size in pixels, packed in rows in this order. */
 const CELLS = [
-  ["wall0", 128, 64], ["wall1", 128, 64], ["wall2", 128, 64], ["wall3", 128, 64],
+  ["wall0", 128, 64], ["wall1", 128, 64], ["wall2", 128, 64], ["shop", 128, 64],
   ["roof", 128, 64], ["cobble", 128, 64], ["awning0", 128, 64], ["awning1", 128, 64],
-  ["awning2", 128, 64], ["shop", 128, 64], ["washing", 128, 64], ["door0", 64, 64], ["door1", 64, 64],
+  ["awning2", 128, 64], ["boat", 128, 64], ["washing", 128, 64], ["door0", 64, 64], ["door1", 64, 64],
   ["win0", 64, 64], ["win1", 64, 64], ["winCat", 64, 64], ["winPlant", 64, 64], ["winWave", 64, 64], ["winSmall", 64, 64], ["cat0", 64, 64], ["cat1", 64, 64],
   ["plant", 64, 64], ["basket", 64, 64], ["lantern", 64, 64], ["wheel", 64, 64], ["soft", 64, 64], ["streak", 64, 64], ["white", 64, 64], ["clock", 64, 64],
   ["sign0", 96, 96], ["sign1", 96, 96], ["sign2", 96, 96], ["sign3", 96, 96], ["sign4", 96, 96],
   ["sign5", 96, 96], ["sign6", 96, 96], ["sign7", 96, 96], ["bay", 96, 96], ["gate", 64, 96], ["marble", 64, 96],
-  ["folk0", 64, 64], ["folk1", 64, 64], ["folk2", 64, 64], ["folk3", 64, 64], ["boat", 128, 64], ["rug", 64, 64], ["water", 64, 64],
+  ["folk0", 64, 64], ["folk1", 64, 64], ["folk2", 64, 64], ["folk3", 64, 64], ["rug", 64, 64], ["water", 64, 64],
 ] as const;
 export type StreetCell = (typeof CELLS)[number][0];
 export const SIGNS = 8;
@@ -115,14 +115,14 @@ function dice(seed: number): () => number {
 // --- Walls and ground -------------------------------------------------------
 
 /** Big toy bricks: five courses, some darker, with a lit top edge. */
-function bricks(g: G, r: () => number, rows = 5, wide = 32): void {
+function bricks(g: G, r: () => number): void {
   box(g, 0, 0, 128, 64, grey(0.56));
-  const h = 64 / rows;
-  for (let j = 0; j < rows; j++) {
-    for (let i = -1; i < 128 / wide; i++) {
-      const x = i * wide + (j % 2 ? wide / 2 : 0);
-      box(g, x + 1.5, j * h + 1.5, wide - 3, h - 3, grey(0.78 + r() * 0.2));
-      box(g, x + 1.5, j * h + 1.5, wide - 3, 2, "rgba(255,255,255,.35)");
+  const h = 12.8;
+  for (let j = 0; j < 5; j++) {
+    for (let i = -1; i < 4; i++) {
+      const x = i * 32 + (j % 2) * 16;
+      box(g, x + 1.5, j * h + 1.5, 29, h - 3, grey(0.78 + r() * 0.2));
+      box(g, x + 1.5, j * h + 1.5, 29, 2, "rgba(255,255,255,.35)");
       if (r() < 0.2) line(g, [x + 6, j * h + 5, x + 12 + r() * 8, j * h + 7], 1.4, "rgba(20,10,40,.4)"); // a scratch
     }
   }
@@ -281,23 +281,26 @@ function door(g: G, golden: boolean, c: string, dark: string): void {
   for (const x of [27, 37]) oval(g, x, 46, 2, 2, "#ffd880");
 }
 
+/** A slanted wooden net over (x, y, w, h): the Golden Age's window screens. */
+function netting(g: G, x: number, y: number, w: number, h: number): void {
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  for (let i = -6; i < 9; i++) {
+    line(g, [x + i * 8.5, y, x + i * 8.5 + 38, y + 54], 2.3, "#7a4a30");
+    line(g, [x + i * 8.5 + 21, y, x + i * 8.5 - 17, y + 54], 2.3, "#7a4a30");
+  }
+  g.restore();
+}
+
 /** A window with the light on: a round head and a slanted net in the Golden Age, curtains in the toy town. */
 function pane(g: G, golden: boolean, net: boolean): void {
   if (golden) {
     arch(g, 5, 1, 54, 62, INK);
     arch(g, 8, 4, 48, 60, "#a8764a");
     arch(g, 13, 10, 38, 53, lamplight(g, 32, 38, 34));
-    if (net) {
-      g.save();
-      g.beginPath();
-      g.rect(13, 11, 38, 53);
-      g.clip();
-      for (let i = -4; i < 9; i++) {
-        line(g, [i * 9, 10, i * 9 + 40, 64], 2.4, "#7a4a30");
-        line(g, [i * 9 + 24, 10, i * 9 - 16, 64], 2.4, "#7a4a30");
-      }
-      g.restore();
-    }
+    if (net) netting(g, 13, 11, 38, 53);
     return;
   }
   box(g, 3, 1, 58, 62, INK);
@@ -495,7 +498,6 @@ function painters(golden: boolean): Record<StreetCell, (g: G) => void> {
     wall0: (g) => (golden ? plaster(g, r, false) : bricks(g, r)),
     wall1: (g) => (golden ? plaster(g, r, true) : boards(g, r, false)),
     wall2: (g) => (golden ? stripes(g, r) : boards(g, r, true)),
-    wall3: (g) => (golden ? bricks(g, r, 6, 26) : plaster(g, r, true)),
     roof: (g) => (golden ? slabs(g, r) : shingles(g, r)),
     cobble: (g) => cobbles(g, r),
     awning0: (g) => awning(g, cloth[0], cream),
@@ -600,15 +602,8 @@ function painters(golden: boolean): Record<StreetCell, (g: G) => void> {
         const x = 7 + i * 29;
         g.fillStyle = lamplight(g, x + 12, 40, 46);
         g.fillRect(x, 10, 24, 58);
-        if (golden) for (let k = -3; k < 6; k++) {
-          g.save();
-          g.beginPath();
-          g.rect(x, 10, 24, 58);
-          g.clip();
-          line(g, [x + k * 8, 10, x + k * 8 + 40, 68], 2.2, "#7a4a30");
-          line(g, [x + k * 8 + 16, 10, x + k * 8 - 24, 68], 2.2, "#7a4a30");
-          g.restore();
-        } else box(g, x, 30, 24, 3, "#7a5040");
+        if (golden) netting(g, x, 10, 24, 58);
+        else box(g, x, 30, 24, 3, "#7a5040");
       }
       for (let i = 0; i < 6; i++) box(g, 7 + i * 14, 74, 11, 15, golden ? "#6a3f28" : "#c8b498");
     },

@@ -15,7 +15,7 @@ import {
 } from "./groundPaint";
 import { KIT_TRIANGLE_BUDGET, buildKit } from "./kits";
 import { FLOOR_RECIPES, floorRecipe, openTurf } from "./groundPaint";
-import { buildClassicScenery, OUTER_THEMES, orientSurround } from "./scenery";
+import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
 import { sideStreet, streetRecipe } from "./street";
 import { ICE_BRIDGE, buildClassicBridges } from "./bridges";
@@ -487,12 +487,11 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
     expect(seats.length).toBeGreaterThan(120);
     const names = parent.children.map((c) => c.name);
     expect(names).toContain("classic-scenery");
-    // A wood with its set pieces down both long sides, or a town of streets in its place.
+    // A wood with a village in its clearings down both long sides, or a town of streets in its place.
     const town = look.street ? 2 : 0;
     expect(names.filter((n) => n === "classic-town")).toHaveLength(town);
     expect(names.filter((n) => n === "classic-forest")).toHaveLength(2 - town);
     expect(names.filter((n) => n === "outer-ring")).toHaveLength(2 - town);
-    expect(OUTER_THEMES[look.id] !== undefined).toBe(!look.street);
     const bridges = buildClassicBridges(parent, look, () => new THREE.MeshBasicMaterial());
     if (look.band.bridge !== "timber") expect(bridges.length).toBeGreaterThan(0);
     const river = buildRiver(parent, look);
