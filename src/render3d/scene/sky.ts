@@ -363,6 +363,17 @@ const MOON_VERT = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
+/**
+ * The moon's grey seas: x, y, how far out each fades and where it is full,
+ * and how dark. Small, round and scattered over the whole face, so it always
+ * reads as a full moon (ornaments.test.ts: no side of it is ever in shadow).
+ */
+export const MOON_SEAS: readonly (readonly [x: number, y: number, from: number, to: number, dark: number])[] = [
+  [-0.24, 0.2, 0.3, 0.12, 1],
+  [0.14, 0.3, 0.24, 0.08, 1],
+  [0.22, -0.16, 0.24, 0.08, 0.8],
+  [-0.26, -0.26, 0.2, 0.06, 0.7],
+];
 const MOON_FRAG = /* glsl */ `
   uniform float uIntensity;
   uniform vec3 uColor;
@@ -372,8 +383,7 @@ const MOON_FRAG = /* glsl */ `
     float d = length(vP);
     float moon = smoothstep(r, r - 0.04, d);
     // Grey seas on a pale face, a soft limb: a moon, not a small sun (it stays under the bloom line).
-    float seas = smoothstep(0.3, 0.12, length(vP - vec2(-0.24, 0.2))) + smoothstep(0.24, 0.08, length(vP - vec2(0.12, 0.3)))
-      + 0.8 * smoothstep(0.22, 0.08, length((vP - vec2(0.2, -0.16)) * vec2(0.8, 1.2))) + 0.6 * smoothstep(0.14, 0.05, length(vP - vec2(-0.3, -0.24)));
+    float seas = ${MOON_SEAS.map(([x, y, from, to, k]) => `${k.toFixed(2)} * smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, length(vP - vec2(${x.toFixed(2)}, ${y.toFixed(2)})))`).join(" + ")};
     float face = 0.86 - 0.2 * min(1.0, seas) - 0.16 * smoothstep(0.45, 1.0, d / r);
     float halo = exp(-max(0.0, d - r * 0.6) * 2.2) * 0.4;
     vec3 col = uColor * moon * face + uColor * vec3(0.7, 0.82, 1.1) * halo * 0.6 * (1.0 - moon);
