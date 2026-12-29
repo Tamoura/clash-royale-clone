@@ -240,7 +240,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   forge: {
     id: "forge",
     grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.45 }, lampsLit: 1,
-    sky: 0x2a1410, apron: 0x2e2226, far: 0x160c0a, fieldSide: 0x3a3238, edging: 0x4a3a3a, drift: 0x3a2a2a,
+    sky: 0x2a1410, apron: 0x261c20, far: 0x160c0a, fieldSide: 0x3a3238, edging: 0x4a3a3a, drift: 0x3a2a2a,
     fogNear: 22, fogFar: 54,
     hemiSky: 0xffb090, hemiGround: 0x5a2c1e, hemiIntensity: 0.9, sun: 0xffcaa0, fill: 0xff8a5a,
     nightSky: 0x120806,
@@ -336,7 +336,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   neon: {
     id: "neon",
     grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.32 }, lampsLit: 1,
-    sky: 0x2c1247, apron: 0x2a1a44, far: 0x190b30, fieldSide: 0x8a7cc2, edging: 0x453e66, drift: 0x554b80,
+    sky: 0x2c1247, apron: 0x24163c, far: 0x190b30, fieldSide: 0x8a7cc2, edging: 0x453e66, drift: 0x554b80,
     fogNear: 26, fogFar: 58,
     hemiSky: 0xcfe0ff, hemiGround: 0x3a2c58, hemiIntensity: 1.05, sun: 0xeef2ff, fill: 0xd8c2ff,
     nightSky: 0x120830,

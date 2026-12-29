@@ -56,7 +56,7 @@ export function poolIntensity(dayPhase: number, nightNative = false): number {
 export const POOL_LIFT = 0.5;
 export const POOL_TINT = 0.08;
 /** The day courts' floors are pale already: their pools are this much weaker, so lit sand never turns to milk. */
-const POOL_ON_PALE = 0.6;
+const POOL_ON_PALE = 0.45;
 /** Share of a halo's own colour it adds beside its lamp, and on the levels that draw no bloom. */
 const HALO_TINT = 0.34;
 const HALO_ALONE = 1.5;
@@ -105,7 +105,7 @@ const POOL_FRAG = /* glsl */ `
   ${offCourtGlsl(-RIM_REACH, RIM_REACH)}
   void main() {
     float q = max(0.0, 1.0 - dot(vUv, vUv));
-    float a = q * q * (0.45 + 0.55 * q * q) * vOn * uLevel * uGain * max(0.7 * vInside, offCourt(vGround));
+    float a = q * q * (0.45 + 0.55 * q * q) * vOn * uLevel * uGain * max(0.5 * vInside, offCourt(vGround));
     gl_FragColor = vec4(vColor * a * ${POOL_TINT.toFixed(3)}, 1.0 + a * ${POOL_LIFT.toFixed(3)});
   }
 `;
