@@ -114,19 +114,23 @@ export function beforeClips(view: EntityView): void {
   if (view.kit) undressMood(view.kit);
 }
 
+/** How far the face looking along F looks our way: 1 straight at us, 0 side on. */
+const facing = (): number => -(F.x * VIEW_DIR.x + F.z * VIEW_DIR.z) + F.y * 0.5;
+
 /** A figure's face: its middle into P, the way it looks into F; returns how wide its eyes go. */
 function findFace(kit: KitUnit): number {
   const head = kit.bones[HEAD_BONE];
   head.updateWorldMatrix(true, false);
   F.setFromMatrixColumn(head.matrixWorld, 2).normalize();
-  P.set(0, 0.53 * kit.headScale, 0.5 * kit.headScale).applyMatrix4(head.matrixWorld);
+  // A face turned aside: its eyes sit further round the head, so further in from its edge.
+  P.set(0, 0.53 * kit.headScale, (0.5 - 0.2 * (1 - Math.min(1, facing()))) * kit.headScale).applyMatrix4(head.matrixWorld);
   return 1.12 * kit.headScale * kit.scale;
 }
 
 /** Eyes on the face just found, as far as it looks our way. */
 function drawEyes(layer: FaceLayer | undefined, eyes: EyeKind, wide: number): void {
-  const see = -(F.x * VIEW_DIR.x + F.z * VIEW_DIR.z) + F.y * 0.5;
-  if (wide && see > 0.2) layer?.eyes(eyes, P.x, P.y, P.z, wide, Math.min(1, see / 0.65), 0);
+  const see = facing();
+  if (wide && see > 0.2) layer?.eyes(eyes, P.x, P.y, P.z, wide, Math.min(1, see * 1.15), 0);
 }
 
 /** Put this frame's mood on a troop's body: call last, over its pose, its lunge and its lean. */
