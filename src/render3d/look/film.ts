@@ -54,7 +54,7 @@ export const EVENING_GRADE = { shadows: 0x2f56c0, lights: 0xffb861, split: 0.85,
 /** How far the evening takes a day arena over (its own pair keeps the rest). */
 export const EVENING_SHARE = 0.6;
 /** Ramadan's evenings: lilac shade and honey light, over any look. */
-export const DUSK_GRADE = { shadows: 0x7f5fd0, lights: 0xffc070, split: 0.8, lift: 0.5, moon: 0.4 } as const;
+export const DUSK_GRADE = { shadows: 0x7f5fd0, lights: 0xffc070, split: 0.8, lift: 0.5, moon: 0.2 } as const;
 export const DUSK_SHARE = 0.65;
 
 /** The furthest a team colour may move under any grade, against the plain one (OKLab distance; about 0.02 is just visible side by side). */
