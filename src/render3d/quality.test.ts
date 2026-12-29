@@ -81,6 +81,8 @@ describe("quality ladder", () => {
       dressing: "full",
       crowdAnim: true,
       tufts: true,
+      beams: "full",
+      grain: true,
       mixerHz: 60,
     });
     expect(l1).toMatchObject({ dprCap: 2, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false, mixerHz: 60 });
@@ -100,6 +102,8 @@ describe("quality ladder", () => {
       dressing: "min",
       crowdAnim: false,
       tufts: false,
+      beams: "none",
+      grain: false,
       mixerHz: 20,
     });
   });
@@ -110,6 +114,11 @@ describe("quality ladder", () => {
     expect(QUALITY_LEVELS.map((l) => l.crowdAnim)).toEqual([true, true, false, false, false]);
     expect(QUALITY_LEVELS.map((l) => l.tufts)).toEqual([true, true, true, false, false]);
     expect(QUALITY_LEVELS.map((l) => l.mixerHz)).toEqual([60, 60, 30, 30, 20]);
+  });
+
+  it("draws light in the air on the top three levels, plainer on the third, and grain on the top one only (round 13)", () => {
+    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual(["full", "full", "plain", "none", "none"]);
+    expect(QUALITY_LEVELS.map((l) => l.grain)).toEqual([true, false, false, false, false]);
   });
 });
 

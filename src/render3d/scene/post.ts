@@ -15,6 +15,8 @@ import { getPrefs, onPrefs } from "../../ui/prefs";
 import { LOOK } from "./common";
 import { setOutlinesVisible } from "../outlineMaterial";
 import { SCREEN_FLASH_MAX } from "../look/material";
+import { DEFAULT_GRADE, DUSK_GRADE, DUSK_SHARE, EVENING_GRADE, EVENING_SHARE, FILM_SIZE, GRADE_LIMITS, bakeFilm, towardPair, type FilmGrade } from "../look/film";
+import type { ArenaLook } from "../arenaLooks";
 import {
   QUALITY_LEVELS,
   autoStartFor,
@@ -33,46 +35,45 @@ import { noteLowGraphics, registerGfxNote } from "../gfxNote";
 import { applyArenaQuality } from "./arena/build";
 
 /**
- * Display-space colour grade (art bible section 5): saturation about 1.12,
- * contrast 1.06, a subtle split tone and a vignette of at most 0.24. Looks
- * may lean a little either way, inside GRADE_LIMITS.
- */
-export const DEFAULT_GRADE = { saturation: 1.12, contrast: 1.06, tint: [1, 1, 1] as [number, number, number], vignette: 0.2 };
-export const GRADE_LIMITS = { saturation: [1.04, 1.16], contrast: [1.03, 1.08], vignette: [0, 0.24] } as const;
-/** Split tone: shadows lean cool, highlights warm (multipliers at each end). */
-export const SPLIT_TONE = { shadows: [0.96, 0.98, 1.04], highlights: [1.03, 1.0, 0.96] } as const;
-
-/**
  * The bloom contract (art bible section 5): only emissive cores (fireball and
  * comet cores, sparks, elixir, lanterns and neon at night, lava) exceed the
  * linear threshold. Lit albedo stays under it: a white toon surface under the
  * full daylight rig reads about 0.8 linear (the diffuse BRDF divides by pi).
  */
 export const BLOOM = { threshold: 0.92, strength: 0.32, radius: 0.3 } as const;
+/**
+ * By night the same cores (the threshold never moves) glow a little stronger
+ * and reach further, so a lamp wears a soft halo in its own colour.
+ */
+export const NIGHT_BLOOM = { strength: 0.5, radius: 0.6 } as const;
 /** setFlash never whites out more than this. */
 export const MAX_FLASH = SCREEN_FLASH_MAX;
 
+/** The still grain's size, screen values 0..1 (levels with QualityLevel.grain). */
+export const GRAIN = 1.4 / 255;
+
 const clampTo = (v: number, [lo, hi]: readonly [number, number]): number => Math.min(hi, Math.max(lo, v));
 
-/** The look's grade held inside GRADE_LIMITS. */
-export function gradeFor(look: { grade?: { saturation?: number; contrast?: number; tint?: [number, number, number]; vignette?: number } }): {
-  saturation: number;
-  contrast: number;
-  tint: [number, number, number];
-  vignette: number;
-} {
+/** The look's grade held inside GRADE_LIMITS (film.ts). */
+export function gradeFor(look: Pick<ArenaLook, "grade">): FilmGrade {
   const g = { ...DEFAULT_GRADE, ...(look.grade ?? {}) };
-  return {
-    saturation: clampTo(g.saturation, GRADE_LIMITS.saturation),
-    contrast: clampTo(g.contrast, GRADE_LIMITS.contrast),
-    tint: g.tint,
-    vignette: clampTo(g.vignette, GRADE_LIMITS.vignette),
-  };
+  for (const k of ["saturation", "contrast", "vignette", "split", "lift"] as const) g[k] = clampTo(g[k], GRADE_LIMITS[k]);
+  return g;
+}
+
+/** The grade a battle opens in and the one its evening ends in; Ramadan's dusk (festive) colours both. */
+export function gradesFor(look: Pick<ArenaLook, "grade" | "nightPools">, festive: boolean): [FilmGrade, FilmGrade] {
+  const own = gradeFor(look);
+  const day = festive ? towardPair(own, DUSK_GRADE, DUSK_SHARE) : own;
+  // A night-native look is in its evening from the start.
+  return [day, look.nightPools ? day : towardPair(day, EVENING_GRADE, EVENING_SHARE)];
 }
 
 /**
  * The whole display transform in one full-screen pass:
- *   graded(uv) = grade(sRGB(ACES(exposure · hdr(uv))))   (the old Output + Grade passes)
+ *   graded(uv) = film(hdr(uv))
+ * where film is one small 3D table baked per arena (look/film.ts): exposure,
+ * ACES, sRGB and the look's grade in a single read, day blending into night.
  * FXAA then runs on the graded colour: three's FXAA reads the colour it
  * outputs through one Sample() hook, which is rewired to graded(). Its 9 to
  * 21 luma reads for edge detection only need a perceptual brightness, so
@@ -91,37 +92,23 @@ export function finalFragmentShader(): string {
     throw new Error("FXAAShader layout changed: update finalFragmentShader()");
   }
   const graded = /* glsl */ `
-    uniform float saturation;
-    uniform float contrast;
-    uniform vec3 tint;
+    uniform float toneMappingExposure;
+    uniform sampler3D tFilm;
     uniform float vignette;
     uniform float uFlash;
     uniform float uFxaa;
+    uniform float uGrain;
     uniform vec3 uEdge; // edge shade: alpha, left stop, right stop (vUv.x)
 
-    #include <tonemapping_pars_fragment>
-
-    vec4 graded( sampler2D tex2D, vec2 uv ) {
-      vec4 c = texture( tex2D, uv );
-      #if defined( ACES_FILMIC_TONE_MAPPING )
-        c.rgb = ACESFilmicToneMapping( c.rgb );
-      #elif defined( NEUTRAL_TONE_MAPPING )
-        c.rgb = NeutralToneMapping( c.rgb );
-      #elif defined( LINEAR_TONE_MAPPING )
-        c.rgb = LinearToneMapping( c.rgb );
-      #endif
-      #ifdef SRGB_TRANSFER
-        c = sRGBTransferOETF( c );
-      #endif
-      float l = dot( c.rgb, vec3( 0.299, 0.587, 0.114 ) );
-      vec3 col = mix( vec3( l ), c.rgb, saturation );
-      col = ( col - 0.5 ) * contrast + 0.5;
-      col *= tint;
-      // Split tone: shadows lean cool, highlights warm (a painted, sunlit read).
-      col *= mix( vec3( ${SPLIT_TONE.shadows.join(", ")} ), vec3( ${SPLIT_TONE.highlights.join(", ")} ), smoothstep( 0.12, 0.82, l ) );
+    vec4 film( vec4 c, vec2 uv ) {
+      vec3 hdr = max( c.rgb, 0.0 );
+      vec3 col = texture( tFilm, sqrt( hdr / ( 1.0 + hdr ) ) * ${((FILM_SIZE - 1) / FILM_SIZE).toFixed(6)} + ${(0.5 / FILM_SIZE).toFixed(6)} ).rgb;
       vec2 d = uv - 0.5;
       col *= 1.0 - vignette * smoothstep( 0.35, 0.95, dot( d, d ) * 2.2 );
-      return vec4( clamp( col, 0.0, 1.0 ), c.a );
+      return vec4( col, c.a );
+    }
+    vec4 graded( sampler2D tex2D, vec2 uv ) {
+      return film( texture( tex2D, uv ), uv );
     }`;
   return fxaa
     .replace("varying vec2 vUv;", `varying vec2 vUv;\n${graded}`)
@@ -136,9 +123,11 @@ export function finalFragmentShader(): string {
     .replace(
       main,
       /* glsl */ `void main() {
-        vec4 col = uFxaa > 0.5 ? ApplyFXAA( tDiffuse, resolution.xy, vUv ) : graded( tDiffuse, vUv );
+        vec4 col = uFxaa > 0.5 ? ApplyFXAA( tDiffuse, resolution.xy, vUv ) : film( texelFetch( tDiffuse, ivec2( gl_FragCoord.xy ), 0 ), vUv );
         float edge = max( 1.0 - vUv.x / uEdge.y, ( vUv.x - uEdge.z ) / ( 1.0 - uEdge.z ) );
         col.rgb = mix( col.rgb, vec3( 4.0, 8.0, 20.0 ) / 255.0, uEdge.x * clamp( edge, 0.0, 1.0 ) );
+        // A still grain under one step of the screen's own: long night gradients never show bands.
+        if ( uGrain > 0.0 ) col.rgb += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) * uGrain;
         gl_FragColor = vec4( min( col.rgb + uFlash, 1.0 ), col.a );
       }`,
     );
@@ -148,25 +137,16 @@ export function finalFragmentShader(): string {
 function finalShader(renderer: THREE.WebGLRenderer): THREE.ShaderMaterialParameters & {
   uniforms: Record<string, THREE.IUniform>;
 } {
-  const defines: Record<string, string> = {};
-  if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) {
-    defines.SRGB_TRANSFER = "";
-  }
-  if (renderer.toneMapping === THREE.ACESFilmicToneMapping) defines.ACES_FILMIC_TONE_MAPPING = "";
-  else if (renderer.toneMapping === THREE.NeutralToneMapping) defines.NEUTRAL_TONE_MAPPING = "";
-  else if (renderer.toneMapping === THREE.LinearToneMapping) defines.LINEAR_TONE_MAPPING = "";
   return {
     name: "FinalShader",
-    defines,
     uniforms: {
       tDiffuse: { value: null },
       resolution: { value: new THREE.Vector2(1 / 1024, 1 / 512) },
       toneMappingExposure: { value: renderer.toneMappingExposure },
-      saturation: { value: DEFAULT_GRADE.saturation },
-      contrast: { value: DEFAULT_GRADE.contrast },
-      tint: { value: new THREE.Vector3(1, 1, 1) },
+      tFilm: { value: filmTexture() },
       vignette: { value: DEFAULT_GRADE.vignette },
       uFlash: { value: 0 },
+      uGrain: { value: 0 },
       uFxaa: { value: 1 },
       uEdge: { value: new THREE.Vector3(...edgeShadeStops(0, 1)) },
     },
@@ -175,15 +155,66 @@ function finalShader(renderer: THREE.WebGLRenderer): THREE.ShaderMaterialParamet
   };
 }
 
-/** Push the current look's colour grade into the final pass (after a look change). */
+/** The film table's texture: FILM_SIZE a side, filled by gradeFilm. */
+function filmTexture(): THREE.Data3DTexture {
+  const t = new THREE.Data3DTexture(new Uint8Array(FILM_SIZE ** 3 * 4), FILM_SIZE, FILM_SIZE, FILM_SIZE);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.UnsignedByteType;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.name = "film";
+  return t;
+}
+
+interface FilmState {
+  look: ArenaLook;
+  festive: boolean;
+  /** The look's own table and its evening's (the same one for a night-native look). */
+  day: Uint8Array;
+  night: Uint8Array;
+  /** The blend shown now, in FILM_STEPS (-1: none yet). */
+  step: number;
+}
+const FILMS = new WeakMap<Battle3D, FilmState>();
+/** Day turns to night in this many steps of the table (each too small to see). */
+const FILM_STEPS = 64;
+
+/**
+ * Per frame (sky.ts gradeSky): the film follows the evening. Tables are
+ * baked when the look or Ramadan's dusk changes, a few milliseconds each;
+ * between them a step of the evening only mixes the two. The bloom reaches
+ * further by night.
+ */
+export function gradeFilm(b: Battle3D): void {
+  if (!b.finalPass) return;
+  const u = b.finalPass.material.uniforms;
+  let f = FILMS.get(b);
+  if (!f || f.look !== LOOK || f.festive !== b.festive) {
+    const [day, night] = gradesFor(LOOK, b.festive);
+    const k = b.renderer.toneMappingExposure;
+    const table = bakeFilm(day, k);
+    f = { look: LOOK, festive: b.festive, day: table, night: night === day ? table : bakeFilm(night, k), step: -1 };
+    FILMS.set(b, f);
+    u["vignette"].value = day.vignette;
+  }
+  const step = Math.round(Math.min(1, Math.max(0, b.dayPhase)) * FILM_STEPS);
+  if (step === f.step) return;
+  f.step = step;
+  const tex = u["tFilm"].value as THREE.Data3DTexture;
+  const out = tex.image.data as Uint8Array;
+  if (f.day === f.night) out.set(f.day);
+  else for (let i = 0, t = step / FILM_STEPS; i < out.length; i++) out[i] = f.day[i] + (f.night[i] - f.day[i]) * t + 0.5;
+  tex.needsUpdate = true;
+  if (b.bloom) {
+    const n = Math.max(LOOK.nightPools ? 1 : (LOOK.lampsLit ?? 0), step / FILM_STEPS);
+    b.bloom.strength = BLOOM.strength + (NIGHT_BLOOM.strength - BLOOM.strength) * n;
+    b.bloom.radius = BLOOM.radius + (NIGHT_BLOOM.radius - BLOOM.radius) * n;
+  }
+}
+
+/** Push the current look's film grade into the final pass (after a look change). */
 export function applyGrade(b: Battle3D): void {
   if (!b.finalPass) return;
-  const g = gradeFor(LOOK);
-  const u = b.finalPass.material.uniforms;
-  u["saturation"].value = g.saturation;
-  u["contrast"].value = g.contrast;
-  (u["tint"].value as THREE.Vector3).set(g.tint[0], g.tint[1], g.tint[2]);
-  u["vignette"].value = g.vignette;
+  gradeFilm(b);
   // setArenaLook rebuilt the light rig and the set: re-apply the shadow
   // and rim settings to the new lights and re-render the shadow map.
   applyLightQuality(b);
@@ -628,6 +659,7 @@ export function applyQuality(b: Battle3D): void {
   const u = b.finalPass.material.uniforms;
   (u["resolution"].value as THREE.Vector2).set(1 / (w * dpr), 1 / (h * dpr));
   u["uFxaa"].value = level.fxaa ? 1 : 0;
+  u["uGrain"].value = level.grain ? GRAIN : 0;
   applyEdgeShade(b, w);
   applyLightQuality(b);
   setOutlinesVisible(outlinesEnabled());

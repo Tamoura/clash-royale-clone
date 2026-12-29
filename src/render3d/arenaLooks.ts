@@ -12,6 +12,7 @@
  * they kept their ids when S06 re-themed them; the comment over each look
  * names the place it shows now.
  */
+import type { FilmGrade } from "./look/film";
 
 export type BrickVariant =
   | "sand" | "pink" | "blue" | "grey" | "marble" | "dark" | "ice" | "moss" | "bone";
@@ -114,8 +115,10 @@ export interface ArenaLook {
   rock: number;
   /** Islamic edition only: zellige floor, lane, dome and emblem colours. */
   islamic?: IslamicTiles;
-  /** Display-space colour grade (defaults in scene3d when omitted). */
-  grade?: { saturation?: number; contrast?: number; tint?: [number, number, number]; vignette?: number };
+  /** The film grade (look/film.ts): colour, contrast, corners and the look's own pair of tones, shade and light. */
+  grade?: Partial<FilmGrade>;
+  /** Share of the evening's lamps already burning at the start (0 none .. 1 all; the rest follow as evening falls). Night-native sets: all. */
+  lampsLit?: number;
   /** The Toy Tournament set's own palette (kerb, awnings, banks, crowd). Every look carries one. */
   stage?: StagePalette;
 }
@@ -167,7 +170,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Windmill Gate: farm meadows, timber bridges, a gate between two windmills.
   meadow: {
     id: "meadow",
-    grade: { saturation: 1.16, contrast: 1.1, tint: [1.02, 1.0, 0.97], vignette: 0.3 },
+    grade: { saturation: 1.16, contrast: 1.1, tint: [1.02, 1.0, 0.97], vignette: 0.16, shadows: 0x2f7fb0, lights: 0xffe08a, split: 0.45, lift: 0.4 },
     sky: 0x7ec8ff, apron: 0x4f9a3c, far: 0x3d7a2f, fieldSide: 0x8a6a3c, edging: 0x8b6b45, drift: 0x5fae4c,
     fogNear: 30, fogFar: 70,
     hemiSky: 0xcfe2ff, hemiGround: 0x5f8a4c, hemiIntensity: 0.95, sun: 0xffedc8, fill: 0xffe2b8,
@@ -183,7 +186,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Firefly Marsh: a reedy marsh at dusk, a boardwalk and fishing huts on stilts.
   swamp: {
     id: "swamp",
-    grade: { saturation: 1.05, contrast: 1.08, tint: [0.97, 1.03, 0.94], vignette: 0.4 },
+    grade: { saturation: 1.05, contrast: 1.08, tint: [0.97, 1.03, 0.94], vignette: 0.22, shadows: 0x1f6f78, lights: 0xf0e07a, split: 0.6, lift: 0.6 }, lampsLit: 0.6,
     sky: 0x2c4a2e, apron: 0x2f4a26, far: 0x1c2f18, fieldSide: 0x4a5a2a, edging: 0x5b4a2a, drift: 0x3f6a33,
     fogNear: 24, fogFar: 56,
     hemiSky: 0xb8d9a8, hemiGround: 0x2a3a1c, hemiIntensity: 0.95, sun: 0xe8f0c8, fill: 0xa8c890,
@@ -199,7 +202,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Pebble Lighthouse: a shingle shore at dusk, the sea, a striped lighthouse on the cliffs.
   bone: {
     id: "bone",
-    grade: { saturation: 1.08, contrast: 1.06, tint: [1.03, 0.99, 1.0], vignette: 0.32 },
+    grade: { saturation: 1.08, contrast: 1.06, tint: [1.03, 0.99, 1.0], vignette: 0.2, shadows: 0x4a5ab8, lights: 0xffb48a, split: 0.7, lift: 0.5 }, lampsLit: 0.35,
     sky: 0x6a7ab8, apron: 0x8a7a5a, far: 0x4a5a6a, fieldSide: 0x9c8a5c, edging: 0x8f7a55, drift: 0xc8b890,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xf0e0f0, hemiGround: 0x5a4a3a, hemiIntensity: 1.0, sun: 0xffe0c0, fill: 0xd8c8f0,
@@ -215,7 +218,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Sledge Hill: a snowy hillside of cabins and pines, sledges and snowmen.
   snow: {
     id: "snow",
-    grade: { saturation: 1.02, contrast: 1.04, tint: [0.97, 1.0, 1.05], vignette: 0.22 },
+    grade: { saturation: 1.02, contrast: 1.04, tint: [0.97, 1.0, 1.05], vignette: 0.14, shadows: 0x4a78c8, lights: 0xfff0c8, split: 0.5, lift: 0.4 },
     sky: 0x9fc8e8, apron: 0xe8f0f6, far: 0xc8d8e8, fieldSide: 0x8c8a86, edging: 0x7a7268, drift: 0xf4f8fb,
     fogNear: 30, fogFar: 68,
     hemiSky: 0xe8f4ff, hemiGround: 0x8a9ab0, hemiIntensity: 1.05, sun: 0xfff6e8, fill: 0xd8e8ff,
@@ -231,7 +234,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Glass Kilns: glassmakers' kilns by night, a channel of molten glass.
   forge: {
     id: "forge",
-    grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.45 },
+    grade: { saturation: 1.12, contrast: 1.14, tint: [1.07, 0.97, 0.9], vignette: 0.24, shadows: 0x5a2f8a, lights: 0xffa040, split: 0.7, lift: 0.6 }, lampsLit: 1,
     sky: 0x2a1410, apron: 0x2e2226, far: 0x160c0a, fieldSide: 0x3a3238, edging: 0x4a3a3a, drift: 0x3a2a2a,
     fogNear: 22, fogFar: 54,
     hemiSky: 0xffb090, hemiGround: 0x5a2c1e, hemiIntensity: 0.9, sun: 0xffcaa0, fill: 0xff8a5a,
@@ -247,7 +250,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Lavender Fields: rows of lavender under a lilac evening, beehives, a stream.
   mystic: {
     id: "mystic",
-    grade: { saturation: 1.05, contrast: 1.06, tint: [1.03, 1.0, 0.99], vignette: 0.24 },
+    grade: { saturation: 1.05, contrast: 1.06, tint: [1.03, 1.0, 0.99], vignette: 0.18, shadows: 0x5a48c0, lights: 0xffcf8a, split: 0.7, lift: 0.5 }, lampsLit: 0.35,
     sky: 0x8a7ac8, apron: 0x5a5a7a, far: 0x5a5a8a, fieldSide: 0x6a5aa0, edging: 0x6a5a7a, drift: 0x8a7ab8,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xdcd2ff, hemiGround: 0x4a3a5a, hemiIntensity: 1.0, sun: 0xffe2c2, fill: 0xe0b8e8,
@@ -263,7 +266,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Kite Workshop (the first arena): a timber yard where kites are built, a mill stream.
   workshop: {
     id: "workshop",
-    grade: { saturation: 1.08, contrast: 1.06, tint: [1.05, 1.0, 0.92], vignette: 0.3 },
+    grade: { saturation: 1.08, contrast: 1.06, tint: [1.05, 1.0, 0.92], vignette: 0.2, shadows: 0x3a6aa0, lights: 0xffd07a, split: 0.6, lift: 0.4 },
     sky: 0x8a6a4a, apron: 0x6a4a2a, far: 0x3a2a1a, fieldSide: 0x7a5a3a, edging: 0x9a6a3a, drift: 0x8a6a4a,
     fogNear: 26, fogFar: 60,
     hemiSky: 0xffe8c8, hemiGround: 0x5a3a1a, hemiIntensity: 1.0, sun: 0xfff0d0, fill: 0xffd8a0,
@@ -279,7 +282,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Kite Festival (the top arena): a festival meadow of flags, stalls and kites in the sky.
   royal: {
     id: "royal",
-    grade: { saturation: 1.1, contrast: 1.05, tint: [1.02, 1.0, 0.97], vignette: 0.22 },
+    grade: { saturation: 1.1, contrast: 1.05, tint: [1.02, 1.0, 0.97], vignette: 0.14, shadows: 0x3a7ac0, lights: 0xffe6a0, split: 0.45, lift: 0.35 },
     sky: 0x6aa8e8, apron: 0xd8d0c0, far: 0x8a9ab0, fieldSide: 0xc8c0b0, edging: 0xd9a93f, drift: 0xe0d8c8,
     fogNear: 32, fogFar: 72,
     hemiSky: 0xf0f6ff, hemiGround: 0x8a8070, hemiIntensity: 1.05, sun: 0xfff6e0, fill: 0xffe8c8,
@@ -295,7 +298,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Penguin Bay: sea ice and igloos, penguins on the floes.
   ice: {
     id: "ice",
-    grade: { saturation: 1.02, contrast: 1.05, tint: [0.95, 1.0, 1.07], vignette: 0.24 },
+    grade: { saturation: 1.02, contrast: 1.05, tint: [0.95, 1.0, 1.07], vignette: 0.14, shadows: 0x2a7ac0, lights: 0xffe6d0, split: 0.5, lift: 0.4 },
     sky: 0x5a8ac8, apron: 0xd0e4f4, far: 0x8ab0d8, fieldSide: 0x7a9ab8, edging: 0x6a8aa8, drift: 0xe8f4ff,
     fogNear: 30, fogFar: 68,
     hemiSky: 0xd8ecff, hemiGround: 0x5a7a9a, hemiIntensity: 1.0, sun: 0xfff6e8, fill: 0xc8e0ff,
@@ -311,7 +314,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Treehouse Woods: big round trees with treehouses and rope bridges, a woodland stream.
   jungle: {
     id: "jungle",
-    grade: { saturation: 1.12, contrast: 1.07, tint: [0.99, 1.03, 0.95], vignette: 0.34 },
+    grade: { saturation: 1.12, contrast: 1.07, tint: [0.99, 1.03, 0.95], vignette: 0.2, shadows: 0x1f7f7a, lights: 0xffe67a, split: 0.55, lift: 0.45 },
     sky: 0x3a7a4a, apron: 0x2a5a2a, far: 0x163a1a, fieldSide: 0x5a4a2a, edging: 0x6a5a3a, drift: 0x2f7a3a,
     fogNear: 24, fogFar: 58,
     hemiSky: 0xc8f0c8, hemiGround: 0x1a3a1a, hemiIntensity: 1.0, sun: 0xfff2d8, fill: 0xa0e0a0,
@@ -327,7 +330,7 @@ export const LOOKS: Record<string, ArenaLook> = {
   // Marble Run: a toy world by night, tall marble runs, a glowing track for a river.
   neon: {
     id: "neon",
-    grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.32 },
+    grade: { saturation: 1.15, contrast: 1.06, tint: [1.0, 0.98, 1.04], vignette: 0.22, shadows: 0x1a5ad0, lights: 0xffd0a0, split: 0.8, lift: 0.8 }, lampsLit: 1,
     sky: 0x2c1247, apron: 0x2a1a44, far: 0x190b30, fieldSide: 0x8a7cc2, edging: 0x453e66, drift: 0x554b80,
     fogNear: 26, fogFar: 58,
     hemiSky: 0xcfe0ff, hemiGround: 0x3a2c58, hemiIntensity: 1.05, sun: 0xeef2ff, fill: 0xd8c2ff,
@@ -350,7 +353,7 @@ export const LOOKS: Record<string, ArenaLook> = {
 export const ARABIC_LOOK: ArenaLook = {
   ...LOOKS.neon,
   id: "souk",
-  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.3 },
+  grade: { saturation: 1.1, contrast: 1.05, tint: [1.04, 1.0, 0.96], vignette: 0.22, shadows: 0x0f7a98, lights: 0xffb04a, split: 1.0, lift: 0.8 }, lampsLit: 0, // (night-native: all of them)
   sky: 0x141a38, apron: 0x8a6f48, far: 0x241d3e, fieldSide: 0xa89870, edging: 0xc8a85c, drift: 0xb89a68,
   fogNear: 30, fogFar: 62,
   hemiSky: 0xcfd8ff, hemiGround: 0x4a3a58, hemiIntensity: 0.95, sun: 0xfff2d8, fill: 0xffe2b8,
@@ -379,7 +382,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Training Ground: a sunny whitewashed courtyard on honey sandstone.
   courtyard: {
     ...I, id: "courtyard",
-    grade: { saturation: 1.12, contrast: 1.09, tint: [1.0, 1.0, 1.0], vignette: 0.22 },
+    grade: { saturation: 1.12, contrast: 1.09, tint: [1.0, 1.0, 1.0], vignette: 0.16, shadows: 0x2f7aa8, lights: 0xffe0a0, split: 0.45, lift: 0.35 },
     sky: 0x8fcbea, far: 0x6f9a52, apron: 0xb89868, fogNear: 42, fogFar: 88,
     hemiSky: 0xffffff, hemiGround: 0x8a7a5a, hemiIntensity: 0.98, sun: 0xfff6e0, fill: 0xfff0d0,
     nightSky: 0x1a2350, skyTop: 0x3a8ad8, skyHorizon: 0xd8eef8, nightPools: false, backdrop: "minaret", ambient: "petals", lanterns: [0xffd27a, 0x7fe3d6],
@@ -389,7 +392,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Palm Oasis: green tile and turquoise round a clear spring.
   oasis: {
     ...I, id: "oasis",
-    grade: { saturation: 1.16, contrast: 1.09, tint: [0.98, 1.03, 1.0], vignette: 0.24 },
+    grade: { saturation: 1.16, contrast: 1.09, tint: [0.98, 1.03, 1.0], vignette: 0.16, shadows: 0x1f8a90, lights: 0xffe6a0, split: 0.5, lift: 0.35 },
     sky: 0x9fe0dc, far: 0x4f8f4a, apron: 0xc9a870, fogNear: 42, fogFar: 88,
     hemiSky: 0xf2fff8, hemiGround: 0x6a7a4a, hemiIntensity: 0.98, sun: 0xfff8e0, fill: 0xe8ffe8,
     nightSky: 0x10304a, skyTop: 0x3aa0d0, skyHorizon: 0xd8f4ec, nightPools: false, backdrop: "oasis", ambient: "leaves", lanterns: [0xffe08a, 0x6fe0b0],
@@ -400,7 +403,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Sand Valley: hot ochre dunes round a terracotta court at noon.
   dunes: {
     ...I, id: "dunes",
-    grade: { saturation: 1.1, contrast: 1.09, tint: [1.06, 1.0, 0.92], vignette: 0.26 },
+    grade: { saturation: 1.1, contrast: 1.09, tint: [1.06, 1.0, 0.92], vignette: 0.18, shadows: 0x4a6ab8, lights: 0xffcf80, split: 0.6, lift: 0.4 },
     sky: 0xf2cf98, far: 0xd8a868, apron: 0xc89858, drift: 0xe0b878, fieldSide: 0xc8a070, fogNear: 42, fogFar: 88,
     hemiSky: 0xfff0d8, hemiGround: 0x9a7048, hemiIntensity: 0.98, sun: 0xffe8c0, fill: 0xffd8a8,
     nightSky: 0x2a1a38, skyTop: 0x5a9ad8, skyHorizon: 0xffe2b4, nightPools: false, backdrop: "dunes", ambient: "sand", lanterns: [0xffb050, 0xffe08a],
@@ -411,7 +414,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Copper Citadel: copper-brown stone, copper domes, a molten copper channel.
   copper: {
     ...I, id: "copper",
-    grade: { saturation: 1.12, contrast: 1.08, tint: [1.07, 0.98, 0.92], vignette: 0.36 },
+    grade: { saturation: 1.12, contrast: 1.08, tint: [1.07, 0.98, 0.92], vignette: 0.22, shadows: 0x2a6090, lights: 0xff9a48, split: 0.8, lift: 0.7 },
     sky: 0x3a1c22, far: 0x2a1418, apron: 0x5a3228, fieldSide: 0x7a4a38, edging: 0xb87333, drift: 0x6a3a2a, fogNear: 26, fogFar: 58,
     hemiSky: 0xffd8c0, hemiGround: 0x6a3424, hemiIntensity: 0.95, sun: 0xffd0a0, fill: 0xff9a6a,
     nightSky: 0x1a0a10, skyTop: 0x12060a, skyHorizon: 0x8a3020, nightPools: true, backdrop: "forge", ambient: "embers", lanterns: [0xff8a3a, 0xffc46b], torch: 0xff7a2a,
@@ -423,7 +426,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Andalusian Gardens: ivory arcades, a warm stone court, green-and-blue tile bands, cypresses.
   andalus: {
     ...I, id: "andalus",
-    grade: { saturation: 1.14, contrast: 1.09, tint: [0.99, 1.02, 1.01], vignette: 0.24 },
+    grade: { saturation: 1.14, contrast: 1.09, tint: [0.99, 1.02, 1.01], vignette: 0.16, shadows: 0x2a7aa0, lights: 0xffe8b0, split: 0.45, lift: 0.35 },
     sky: 0xa8d8f0, far: 0x3f7a44, apron: 0xb8a078, fogNear: 42, fogFar: 88,
     hemiSky: 0xf8fff8, hemiGround: 0x5a7048, hemiIntensity: 0.98, sun: 0xfff6e8, fill: 0xf0fff0,
     nightSky: 0x142848, skyTop: 0x4a9ae0, skyHorizon: 0xe2f2fa, nightPools: false, backdrop: "alhambra", ambient: "petals", lanterns: [0xfff0b0, 0x8fe0c0],
@@ -435,7 +438,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   artisans: {
     ...I, id: "artisans",
     // A neutral light, so the olive court reads olive and not honey beside the Training Ground.
-    grade: { saturation: 1.08, contrast: 1.09, tint: [1.0, 1.0, 0.98], vignette: 0.3 },
+    grade: { saturation: 1.08, contrast: 1.09, tint: [1.0, 1.0, 0.98], vignette: 0.18, shadows: 0x4a5aa8, lights: 0xffd890, split: 0.55, lift: 0.4 },
     sky: 0xd8b888, far: 0x7a5a38, apron: 0x8a6440, fieldSide: 0x9a7650, fogNear: 42, fogFar: 88,
     hemiSky: 0xfff4e4, hemiGround: 0x6a4a30, hemiIntensity: 0.98, sun: 0xfff4e0, fill: 0xffecd0,
     nightSky: 0x2a1c20, skyTop: 0x6a8ac0, skyHorizon: 0xf4d8a8, nightPools: false, backdrop: "minaret", ambient: "none", lanterns: [0xffc46b, 0xffe08a],
@@ -446,7 +449,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Alhambra Palace: a rose court, deep red and gold, royal domes.
   alhambra: {
     ...I, id: "alhambra",
-    grade: { saturation: 1.12, contrast: 1.09, tint: [1.04, 0.99, 0.98], vignette: 0.26 },
+    grade: { saturation: 1.12, contrast: 1.09, tint: [1.04, 0.99, 0.98], vignette: 0.18, shadows: 0x5a5ac8, lights: 0xffd08a, split: 0.6, lift: 0.4 },
     sky: 0x9cc8ec, far: 0x5a7a4a, apron: 0xc8a888, fogNear: 42, fogFar: 88,
     hemiSky: 0xfff8f0, hemiGround: 0x7a5a50, hemiIntensity: 0.98, sun: 0xfff2e0, fill: 0xffe8e0,
     nightSky: 0x201838, skyTop: 0x3a80d8, skyHorizon: 0xf8dccb, nightPools: false, backdrop: "alhambra", ambient: "petals", lanterns: [0xffd27a, 0xff9a8a],
@@ -458,7 +461,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Atlas Peaks: snowbound kasbah, a slate court, cedar forest.
   atlas: {
     ...I, id: "atlas",
-    grade: { saturation: 1.06, contrast: 1.09, tint: [0.97, 1.0, 1.05], vignette: 0.24 },
+    grade: { saturation: 1.06, contrast: 1.09, tint: [0.97, 1.0, 1.05], vignette: 0.14, shadows: 0x3a70c8, lights: 0xfff0d0, split: 0.5, lift: 0.4 },
     sky: 0xcfe4f4, far: 0xe8f0f8, apron: 0xd8e2ec, drift: 0xf4f8fc, fieldSide: 0xb8c4d0, fogNear: 42, fogFar: 88,
     hemiSky: 0xf4faff, hemiGround: 0x8a9ab0, hemiIntensity: 0.98, sun: 0xf8fbff, fill: 0xe8f0ff,
     nightSky: 0x1a2848, skyTop: 0x5a90d0, skyHorizon: 0xeef6fc, nightPools: false, backdrop: "ice", ambient: "snow", lanterns: [0xffe0a0, 0x9fd8ff],
@@ -470,7 +473,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Pomegranate Orchards (بساتين الرمّان; the id stays): a mauve rose court and orchard green.
   ghouta: {
     ...I, id: "ghouta",
-    grade: { saturation: 1.16, contrast: 1.09, tint: [1.02, 1.01, 0.99], vignette: 0.24 },
+    grade: { saturation: 1.16, contrast: 1.09, tint: [1.02, 1.01, 0.99], vignette: 0.16, shadows: 0x7a5ac8, lights: 0xffd0a0, split: 0.5, lift: 0.35 },
     sky: 0xb0dcf0, far: 0x4a8a3a, apron: 0xb89a70, fogNear: 42, fogFar: 88,
     hemiSky: 0xfff8fa, hemiGround: 0x6a7a48, hemiIntensity: 0.98, sun: 0xfff4e8, fill: 0xffeef0,
     nightSky: 0x241a3a, skyTop: 0x4a9ad8, skyHorizon: 0xf8e2ea, nightPools: false, backdrop: "oasis", ambient: "petals", lanterns: [0xffb0c8, 0xffe08a],
@@ -481,7 +484,7 @@ export const ISLAMIC_LOOKS: Record<string, ArenaLook> = {
   // Moonlit Medina: the legendary night city of lanterns and gold, on indigo tile.
   medina: {
     ...I, id: "medina",
-    grade: { saturation: 1.15, contrast: 1.07, tint: [1.0, 0.98, 1.05], vignette: 0.36 },
+    grade: { saturation: 1.15, contrast: 1.07, tint: [1.0, 0.98, 1.05], vignette: 0.22, shadows: 0x1f4ac8, lights: 0xffc860, split: 0.9, lift: 0.8 },
     sky: 0x0c0f2a, far: 0x14163a, apron: 0x4a3e5a, fieldSide: 0x6a6088, edging: 0xcaa23f, drift: 0x5a4e70, fogNear: 26, fogFar: 58,
     hemiSky: 0xc8d0ff, hemiGround: 0x2a2448, hemiIntensity: 0.9, sun: 0xe8ecff, fill: 0xb8a8ff,
     nightSky: 0x06081a, skyTop: 0x03051a, skyHorizon: 0x2a2a6a, nightPools: true, backdrop: "minaret", ambient: "fireflies", lanterns: [0xffc46b, 0xffe08a, 0x9fd8ff, 0xff9ac0], torch: 0xffd27a,

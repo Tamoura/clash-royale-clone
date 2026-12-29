@@ -3,15 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   BLOOM,
   BLOOM_HALF_PX,
-  DEFAULT_GRADE,
   DIORAMA_DPR,
   MAX_FLASH,
-  SPLIT_TONE,
+  NIGHT_BLOOM,
+  GRAIN,
   TROOP_CASTERS_PER_UNIT,
   bloomScaleFor,
   edgeShadeStops,
   finalFragmentShader,
+  gradeFilm,
   gradeFor,
+  gradesFor,
   prepareLightVariants,
   registerTroopCaster,
   renderDpr,
@@ -25,7 +27,8 @@ import {
   drawHiddenOnce,
 } from "./post";
 import { LIGHT_RIG, SHADOW_SLOPE, SUN_DIRECTION } from "./sky";
-import { CAM_HOME } from "./common";
+import { CAM_HOME, LOOK, setLook } from "./common";
+import { FILM_SIZE } from "../look/film";
 import { toon } from "../characters3d";
 import { ISLAMIC_LOOKS, LOOKS } from "../arenaLooks";
 import type { Battle3D } from "../scene3d";
@@ -47,17 +50,20 @@ describe("fused final pass", () => {
     expect(luma![0]).toContain("toneMappingExposure");
     expect(luma![0]).not.toContain("graded(");
     expect(luma![0]).not.toContain("Sample(");
-    // The only raw fetches: graded() (one per pixel) and the luma reads.
+    // The only raw fetches: graded() (one per pixel), the luma reads, and the pixel itself where FXAA is off.
     expect(src.match(/texture\(\s*tex2D,\s*uv\s*\)/g)).toHaveLength(2);
+    expect(src.match(/texelFetch\(/g)).toHaveLength(1);
     // The 5-argument overload still forwards to the 2-argument one.
     expect(src).toMatch(/float SampleLuminance\( sampler2D tex2D, vec2 texSize, vec2 uv, float uOffset, float vOffset \)/);
   });
 
-  it("tone-maps, converts to sRGB, grades, and adds the flash", () => {
+  it("reads the whole display transform (tone map, sRGB, grade) from the film table in one fetch, and adds the flash", () => {
     const src = finalFragmentShader();
-    expect(src).toContain("#include <tonemapping_pars_fragment>");
-    expect(src).toContain("ACESFilmicToneMapping( c.rgb )");
-    expect(src).toContain("sRGBTransferOETF( c )");
+    expect(src).toContain("uniform sampler3D tFilm;");
+    // The table is read on filmAxis (look/film.ts), at the middle of its end texels.
+    expect(src).toMatch(/texture\( tFilm, sqrt\( hdr \/ \( 1\.0 \+ hdr \) \) \* 0\.958333 \+ 0\.020833 \)/);
+    expect(src.match(/tFilm,/g)).toHaveLength(1);
+    expect(src).not.toContain("ToneMapping(");
     expect(src).toMatch(/col\.rgb \+ uFlash/);
     expect(src.match(/void main\(\)/g)).toHaveLength(1);
   });
@@ -178,6 +184,20 @@ describe("art bible contract (stage)", () => {
     expect(BLOOM.radius).toBeLessThanOrEqual(0.35);
   });
 
+  it("reaches further by night with the same cores: the threshold never moves", () => {
+    expect(Object.keys(NIGHT_BLOOM)).toEqual(["strength", "radius"]);
+    expect(NIGHT_BLOOM.strength).toBeGreaterThan(BLOOM.strength);
+    expect(NIGHT_BLOOM.strength).toBeLessThanOrEqual(0.55);
+    expect(NIGHT_BLOOM.radius).toBeLessThanOrEqual(0.65);
+  });
+
+  it("keeps the grain still and finer than two steps of the screen", () => {
+    expect(GRAIN).toBeLessThan(2 / 255);
+    const src = finalFragmentShader();
+    expect(src).not.toMatch(/time/i); // still: the same speck on every frame
+    expect(src.indexOf("* uGrain;")).toBeGreaterThan(src.indexOf("uEdge.x *")); // over the finished colour, under the flash
+  });
+
   it("keeps a white toon surface under the full daylight rig below the bloom threshold", () => {
     // Toon diffuse = albedo * irradiance / pi, where each directional light
     // passes through the shared painted ramp (characters3d) and the
@@ -264,13 +284,39 @@ describe("art bible contract (stage)", () => {
       expect(g.contrast).toBeGreaterThanOrEqual(1.03);
       expect(g.contrast).toBeLessThanOrEqual(1.08);
     }
-    expect(DEFAULT_GRADE).toMatchObject({ saturation: 1.12, contrast: 1.06 });
+    expect(gradeFor({})).toMatchObject({ saturation: 1.12, contrast: 1.06 });
   });
 
-  it("bakes the split tone into the final pass", () => {
-    const src = finalFragmentShader();
-    expect(src).toContain(`vec3( ${SPLIT_TONE.shadows.join(", ")} )`);
-    expect(src).toContain(`vec3( ${SPLIT_TONE.highlights.join(", ")} )`);
+  it("follows the evening and Ramadan's dusk: a table a step, the bloom further out by night, nothing baked twice", () => {
+    const uniforms = { tFilm: { value: new THREE.Data3DTexture(new Uint8Array(FILM_SIZE ** 3 * 4), FILM_SIZE, FILM_SIZE, FILM_SIZE) }, vignette: { value: 0 } };
+    const bloom = { strength: 0, radius: 0 };
+    const b = { finalPass: { material: { uniforms } }, bloom, renderer: { toneMappingExposure: 1.08 }, dayPhase: 0, festive: false } as unknown as Battle3D;
+    const data = uniforms.tFilm.value.image.data as Uint8Array;
+    const mean = (): number => data.reduce((a, v) => a + v, 0) / data.length;
+    const was = LOOK;
+    try {
+      setLook(LOOKS.meadow);
+      gradeFilm(b);
+      const [day, version] = [mean(), uniforms.tFilm.value.version];
+      expect(day).toBeGreaterThan(60);
+      expect(bloom).toEqual({ strength: BLOOM.strength, radius: BLOOM.radius });
+      gradeFilm(b);
+      expect(uniforms.tFilm.value.version).toBe(version); // a calm frame uploads nothing
+      b.dayPhase = 1;
+      gradeFilm(b);
+      expect(uniforms.tFilm.value.version).toBeGreaterThan(version);
+      expect(bloom.strength).toBeCloseTo(NIGHT_BLOOM.strength, 9);
+      const night = data.slice();
+      b.festive = true;
+      gradeFilm(b);
+      expect(data).not.toEqual(night);
+      expect(gradesFor(LOOKS.meadow, true)[0].shadows).not.toBe(gradesFor(LOOKS.meadow, false)[0].shadows);
+      // A night place is in its evening from the start: one table.
+      const [open, close] = gradesFor(ISLAMIC_LOOKS.souk, false);
+      expect(open).toBe(close);
+    } finally {
+      setLook(was);
+    }
   });
 
   it("casts troop shadows on the top level only, both editions, read live", () => {

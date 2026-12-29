@@ -27,7 +27,9 @@ import { makeCrowd, orientSeats, poseCrowd, type Crowd, type CrowdSeat, type Sea
 import { bandGlow, driftClouds, groundLight } from "./fieldLight";
 import { groundTexture, hashString } from "./groundPaint";
 import { buildLife, updateLife, type Life } from "./life";
-import { LightPools, type LightSpot } from "./lightPools";
+import { LightPools, poolRadius, type LightSpot } from "./lightPools";
+import { Beams } from "./beams";
+import { LAMP_UNIFORMS, WAKE_SEC, eveningAt, exportedLights, harvestLamps, lampsFrom, near } from "./lamplight";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
@@ -36,13 +38,16 @@ import { warmShaders } from "../post";
 import { emblemTones, floorColor } from "./classicLandmarks";
 import { floorPrint } from "./floorPrint";
 import { applyFestoons, orientFestoons } from "./festoons";
+import { FIREBALL_FALL } from "../../spellTiming";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
 /** Everything the arena art keeps per Battle3D between frames. */
 interface ArenaArt {
   backdrop: Backdrop;
   river: RiverHandle;
-  pools: LightPools;
+  /** Every lamp's pool, halo and beam (lightArena, once the set is finished). */
+  pools: LightPools | null;
+  beams: Beams | null;
   ambient: Ambient | null;
   /** Pennants, butterflies and the passing flock (life.ts). */
   life: Life;
@@ -172,7 +177,7 @@ export const BRIDGE_SANDSTONE = 0xc4b08e;
 export const BRIDGE_BRASS = 0xa8843e;
 
 /** A horseshoe-arch gateway straddling a bridge, a brass top and a hanging lantern. */
-export function archGateway(): THREE.Group {
+export function archGateway(glass?: THREE.Material): THREE.Group {
   const g = new THREE.Group();
   const span = 1.0;
   const pierH = 1.1;
@@ -210,7 +215,7 @@ export function archGateway(): THREE.Group {
   const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 4), toon(THEME.gold));
   chain.position.set(0, pierH + span - 0.32, 0);
   g.add(chain);
-  const lantern = makeLantern(1.0);
+  const lantern = makeLantern(1.0, false, glass);
   lantern.position.set(0, pierH + span - 0.7, 0);
   g.add(lantern);
   return g;
@@ -363,6 +368,7 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
   }
 
   // Lanterns (arabic) or torches (normal) flanking each bridge approach.
+  const amber = arabic ? b.glow(0xffb347) : undefined;
   for (const bx of BRIDGE_XS) {
     const w = toWorld(bx, RIVER_Y);
     for (const sz of [-1, 1]) {
@@ -375,7 +381,7 @@ export function decorate(b: Battle3D, lights: LightSpot[], surround: THREE.Objec
         arm.rotation.z = Math.PI / 2;
         arm.position.set(w.x + 1.32, 1.08, sz * 2.2);
         b.arenaGroup.add(arm);
-        const lantern = makeLantern(0.95);
+        const lantern = makeLantern(0.95, false, amber);
         lantern.position.set(w.x + 1.2, 0.92, sz * 2.2);
         b.arenaGroup.add(lantern);
         lights.push({ x: w.x + 1.2, y: 1.12, z: sz * 2.2, color: 0xffb347, radius: 1.9 });
@@ -496,11 +502,12 @@ export function makeSnowDrift(x: number, z: number, scale: number): THREE.Mesh {
 }
 
 export function buildArena(b: Battle3D): void {
+  b.arenaGroup.userData.lights = undefined; // the last set's exported lights went with it
   const prev = ART.get(b);
   if (prev) {
     // Points and instance buffers are not freed by disposeDeep.
     if (prev.ambient) disposeAmbient(prev.ambient);
-    prev.pools.dispose();
+    prev.pools?.dispose();
     for (const m of [prev.life.pennants, prev.life.butterflies, prev.life.birds]) m?.dispose();
   }
   // The painted playfield slab: a cached floor paint on its top face.
@@ -587,15 +594,12 @@ export function buildArena(b: Battle3D): void {
   surround.add(life.group);
   for (const m of [life.butterflies, life.birds]) if (m) b.arenaGroup.add(m);
 
-  const pools = new LightPools(lights, LOOK.nightPools);
-  b.arenaGroup.add(pools.group);
-  const ambient = buildAmbient(LOOK, hashString(`ambient:${LOOK.id}`));
-  if (ambient) b.arenaGroup.add(ambient.points);
   ART.set(b, {
     backdrop,
     river,
-    pools,
-    ambient,
+    pools: null,
+    beams: null,
+    ambient: null,
     life,
     surround,
     homeSeats: [...kitSeats, ...seats].map((st) => ({ x: st.x, z: st.z, face: st.face })),
@@ -624,8 +628,51 @@ export function buildArena(b: Battle3D): void {
   batchStatic(b.arenaGroup, notToon, { tint: true });
   batchGlow(b.arenaGroup, b.glowMats);
   batchStatic(b.arenaGroup, (o) => o.userData.noBatch === true);
+  lightArena(b, lights);
   // Warm the new arena's shaders now (during the versus splash), not on the first frame.
   warmShaders(b);
+}
+
+/**
+ * Light the finished set (round 13): the lamps the builders named (`named`),
+ * those the set exports as data (userData.lights, lamplight.ts), and every
+ * other thing that glows, found in the glow meshes themselves. Each gets its
+ * moment in the evening, its pool and halo (lightPools.ts) and its beam
+ * (beams.ts); the fireflies gather round them.
+ */
+function lightArena(b: Battle3D, named: LightSpot[]): void {
+  const art = ART.get(b);
+  if (!art) return;
+  const exported = exportedLights(b.arenaGroup).filter((l) => !named.some((n) => near(n, l)));
+  for (const l of exported) named.push({ ...l, radius: poolRadius(l.kind, l.y, l.size) });
+  const glow = new Set<THREE.Material>(b.glowMats.map((g) => g.mat));
+  const found = harvestLamps(b.arenaGroup, glow, { player: b.endStringPlayer, enemy: b.endStringEnemy }, named)
+    // Tube light over the crossings glows by itself: no halo over the fight.
+    .filter((l) => l.kind !== "strip" || Math.abs(l.x) > ARENA_WIDTH / 2 || Math.abs(l.z) > ARENA_HEIGHT / 2 - 1);
+  const spots = [...named, ...found.map((l) => ({ ...l, radius: poolRadius(l.kind, l.y, l.size) }))];
+  art.pools = new LightPools(spots, LOOK.nightPools);
+  art.beams = new Beams(LOOK, spots);
+  b.arenaGroup.add(art.pools.group, art.beams.mesh);
+  art.ambient = buildAmbient(LOOK, hashString(`ambient:${LOOK.id}`), spots);
+  if (art.ambient) b.arenaGroup.add(art.ambient.points);
+  orientLights(b, art);
+  dressLights(art);
+}
+
+/** The lamps' light follows the view: the set's lamps turn with it, a hidden string's go out. */
+function orientLights(b: Battle3D, art: ArenaArt): void {
+  const ends = { player: !b.endStringPlayer || b.endStringPlayer.visible, enemy: !b.endStringEnemy || b.endStringEnemy.visible };
+  art.pools?.orient(viewSide, ends);
+  art.beams?.orient(viewSide, ends);
+}
+
+/** ...and the quality level: no light from an outer ring that is not drawn, no beams where the level has none. */
+function dressLights(art: ArenaArt): void {
+  if (!art.level) return;
+  const outer = art.level.dressing === "full";
+  art.pools?.showOuter(outer);
+  art.beams?.showOuter(outer);
+  art.beams?.setQuality(art.level);
 }
 
 /**
@@ -762,12 +809,13 @@ export function finishArena(b: Battle3D): RiverHandle {
   if (arabic) {
     // Ornate sandstone bridges with a horseshoe-arch gateway, parapets,
     // gold rim, and teal cupola finials at each end.
+    const amber = b.glow(0xffb347);
     for (const bx of BRIDGE_XS) {
       const w = toWorld(bx, RIVER_Y);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.06, 2.66), toon(BRIDGE_BRASS));
       rim.position.set(w.x, 0.17, 0);
       b.arenaGroup.add(rim);
-      const gate = archGateway();
+      const gate = archGateway(amber);
       gate.position.set(w.x, 0.2, 0);
       b.arenaGroup.add(gate);
       for (const side of [-1, 1]) {
@@ -869,10 +917,7 @@ export function applyEndStrings(b: Battle3D): void {
   art.backdrop.orient(viewSide);
   // The surround casts (the stands): re-render the shadow map once it turns.
   if (orientSurround(art.surround, viewSide)) b.renderer.shadowMap.needsUpdate = true;
-  art.pools.orient(viewSide, {
-    player: !b.endStringPlayer || b.endStringPlayer.visible,
-    enemy: !b.endStringEnemy || b.endStringEnemy.visible,
-  });
+  orientLights(b, art);
   orientFestoons(b);
   if (art.crowd) {
     // Every spectator turns with his stand to face the court.
@@ -913,8 +958,15 @@ export function updateRiver(b: Battle3D, dt: number): void {
     for (const end of [b.endStringEnemy, b.endStringPlayer]) {
       if (end) end.position.x = gust > 0 ? Math.sin(t * 13) * GUST_SWAY * gust : 0;
     }
+    // Lamps and windows come on one after another as the evening falls; a night place wakes in the battle's first seconds.
+    const asleep = !b.still && !b.showcase && b.syncState && b.syncState.time < WAKE_SEC;
+    const eve = eveningAt(LOOK, b.dayPhase, b.festive, asleep ? b.syncState.time : null);
+    LAMP_UNIFORMS.uEve.value = eve;
+    LAMP_UNIFORMS.uGlass.value = lampsFrom(LOOK) > 0 ? 0.6 : 0.35;
+    if (!b.still) LAMP_UNIFORMS.uLampT.value += dt;
     // Ramadan's dusk (S50): the lanterns' pools and the lit windows show as at dusk.
-    art.pools.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState);
+    art.pools?.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState, eve);
+    art.beams?.update(b.camera, b.dayPhase, dt);
     // Far silhouettes sink into the night with the sky.
     art.backdrop.silhouettes.color.setScalar(1 - 0.55 * b.dayPhase);
   }
@@ -955,6 +1007,13 @@ export function updateCrowd(b: Battle3D, dt: number): void {
 const BIG_SPELLS: ReadonlySet<string> = new Set(["fireball", "freeze", "tornado"]);
 const GASP_SEC = 0.9;
 
+/** The spells that light the evening air (beams.ts strike): their core's colour, how wide, and when they land. */
+const SPELL_GLOW: Partial<Record<string, { on: "spell" | "spell-land"; color: number; width: number; delay: number }>> = {
+  comet: { on: "spell-land", color: 0xff9a50, width: 2.6, delay: 0 },
+  fireball: { on: "spell", color: 0xffa050, width: 1.7, delay: FIREBALL_FALL },
+  zap: { on: "spell", color: 0xbfe0ff, width: 1.2, delay: 0 },
+};
+
 /** Squared distance (tiles) within which an attack counts as a tower hit. */
 const TOWER_HIT_R2 = 2.2 * 2.2;
 
@@ -968,6 +1027,12 @@ export function arenaOnEvent(b: Battle3D, ev: BattleEvent): void {
   if (!art) return;
   if (ev.type === "crown") art.fans = viewSide === "player" ? ev.winner : ev.winner === "player" ? "enemy" : "player"; // the seats wear the viewer's colours
   else if (ev.type === "spell-land" || (ev.type === "spell" && BIG_SPELLS.has(ev.cardId))) art.gasp = GASP_SEC;
+  // In the evening air a spell with a bright core throws a short glow upward, as it lands.
+  const core = ev.type === "spell-land" || ev.type === "spell" ? SPELL_GLOW[ev.cardId] : undefined;
+  if (core && ev.type === core.on && !b.still && "x" in ev) {
+    const w = toWorld(ev.x, ev.y);
+    art.beams?.strike(w.x, w.z, core.color, core.width, core.delay);
+  }
   if (ev.type !== "attack" || art.wave > 0.3) return;
   for (const side of ["player", "enemy"] as const) {
     for (const t of towerSpots(side)) {
@@ -1006,6 +1071,7 @@ export function applyArenaQuality(b: Battle3D, level: QualityLevel): void {
       art.sides.push({ obj: o, innerX, allowed: o.userData.dressing === "forest" || level.dressing === "full" });
     }
   });
+  dressLights(art);
   regionCull(b);
 }
 

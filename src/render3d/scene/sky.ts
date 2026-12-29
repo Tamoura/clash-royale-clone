@@ -19,7 +19,8 @@ import type { Battle3D } from "../scene3d";
 import type { ArenaLook } from "../arenaLooks";
 import { LOOK, toWorld } from "./common";
 import { startFlock } from "./arena/life";
-import { poolIntensity } from "./arena/lightPools";
+import { duskRamp, lampsFrom } from "./arena/lamplight";
+import { gradeFilm } from "./post";
 import { LANTERN_FLARE_GAIN, LANTERN_FLARE_SEC, flourishEnvelope } from "./arena/flourish";
 
 // gradeSky scratch colours (no per-frame allocation).
@@ -30,8 +31,6 @@ const MOON_GROUND = new THREE.Color(0x141a30);
 const SUNSET = new THREE.Color(0xffb070);
 const MOON = new THREE.Color(0x8fa8ff);
 const WHITE = new THREE.Color(0xffffff);
-const SKY_LUM = new THREE.Color();
-const HSL = { h: 0, s: 0, l: 0 };
 const ZEN = new THREE.Color();
 const HOR = new THREE.Color();
 const FOG = new THREE.Color();
@@ -71,9 +70,7 @@ export const FESTIVE_DUSK = {
   /** The sky's fill turns this share toward an evening violet (its brightness kept): violet shade, amber light. */
   hemi: 0x9a86d8,
   hemiShare: 0.25,
-  /** The lanterns' glow by day, as at dusk (0.3 by day otherwise, 1 at night). */
-  glow: 0.85,
-  /** The lantern pools and lit windows as at this day phase (lightPools.ts): lit, as at dusk. */
+  /** The strength of the lantern pools and lit windows, as at this day phase (lightPools.ts); every lamp burns (lamplight.ts eveningAt). */
   poolPhase: 0.55,
 } as const;
 const DUSK_HEMI = new THREE.Color(FESTIVE_DUSK.hemi);
@@ -585,15 +582,13 @@ export function gradeSky(b: Battle3D, dt: number): void {
   b.sun.color.copy(rig.sunColor);
   b.sun.intensity = rig.sunIntensity;
   b.fillLight.intensity = rig.fillIntensity;
-  // Lanterns/neon: dim by day (unless the look is already a night set),
-  // fully lit by night.
-  const skyLum = SKY_LUM.set(LOOK.sky).getHSL(HSL).l;
-  const dayGlow = Math.max(skyLum > 0.35 ? 0.3 : 0.8, b.festive ? FESTIVE_DUSK.glow : 0);
-  // A phase's lantern flare (Golden Age, arena/flourish.ts): one swell.
+  // The film's grade follows the evening (post.ts).
+  gradeFilm(b);
+  // Lanterns and neon: which burn, and how bright, is the lamp glass's own
+  // business (arena/lamplight.ts); here only a phase's lantern flare (Golden Age, arena/flourish.ts): one swell.
   const flare = 1 + LANTERN_FLARE_GAIN * flourishEnvelope(b.flareT, LANTERN_FLARE_SEC);
   b.flareT = Math.max(0, b.flareT - dt);
-  const glow = (dayGlow + (1 - dayGlow) * p) * flare;
-  for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(glow);
+  for (const g of b.glowMats) g.mat.color.copy(g.base).multiplyScalar(flare);
   // Sheet lightning as overtime begins: one soft swell of light far off,
   // never a flicker (it used to strobe the whole board; light-sensitive
   // children play this).
@@ -611,10 +606,11 @@ export function gradeSky(b: Battle3D, dt: number): void {
   // The clouds slide by, slower with reduced motion, and rest at the lowest level.
   if (b.quality.level.shadowSize > 0) sky3.dome.uniforms["uDrift"].value += dt * SKY_DRIFT * (b.still ? 0.3 : 1);
   followCamera(b, sky3);
-  const lit = poolIntensity(p, LOOK.nightPools);
-  for (const lamp of sky3.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? 3 * lit : 0;
-  // Moon and stars: always over night-native sets, otherwise from dusk.
-  const night = LOOK.nightPools ? 1 : lit;
+  const nightPlace = lampsFrom(LOOK) >= 1;
+  const lit = nightPlace ? 0.7 + 0.3 * duskRamp(p) : duskRamp(p);
+  for (const lamp of sky3.bridgeLights) lamp.intensity = qualityIndex(b) === 0 ? (LOOK.band.kind === "neon" ? 1.4 : 3) * lit : 0;
+  // Moon and stars: always over the night places, otherwise from dusk.
+  const night = nightPlace ? 1 : lit;
   sky3.stars.uniforms["uTime"].value = sky3.time;
   sky3.stars.uniforms["uIntensity"].value = night * (1 - flash);
   sky3.moon.uniforms["uIntensity"].value = night;

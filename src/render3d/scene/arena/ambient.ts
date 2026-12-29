@@ -132,8 +132,15 @@ export interface Ambient {
   count: number;
 }
 
-/** Build the weather for `look`, or null for "none". `seed` keeps it deterministic. */
-export function buildAmbient(look: ArenaLook, seed: number): Ambient | null {
+/** Share of a night place's fireflies that keep to the lamplight. */
+export const GATHER = 0.7;
+
+/**
+ * Build the weather for `look`, or null for "none". `seed` keeps it
+ * deterministic. Fireflies (and the Marble Run's glints) gather round the
+ * lamps in `lights`: specks of light drifting inside the light.
+ */
+export function buildAmbient(look: ArenaLook, seed: number, lights: readonly { x: number; y: number; z: number }[] = []): Ambient | null {
   if (look.ambient === "none") return null;
   const kind = look.ambient;
   const count = Math.max(20, Math.min(60, Math.round(AMBIENT_COUNT[kind] * particleScale())));
@@ -144,6 +151,8 @@ export function buildAmbient(look: ArenaLook, seed: number): Ambient | null {
     s ^= s << 5;
     return (s >>> 0) / 4294967296;
   };
+  // Lamps inside the weather's own box only.
+  const lamps = kind === "fireflies" || kind === "stars" ? lights.filter((l) => l.y < 2.6 && Math.abs(l.x) < 10.5 && Math.abs(l.z) < 18.5) : [];
   const pos = new Float32Array(count * 3);
   const rnd = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
@@ -151,6 +160,11 @@ export function buildAmbient(look: ArenaLook, seed: number): Ambient | null {
     pos[i * 3 + 1] = rand();
     pos[i * 3 + 2] = rand();
     for (let k = 0; k < 4; k++) rnd[i * 4 + k] = rand();
+    const l = lamps.length > 0 && rnd[i * 4] < GATHER ? lamps[Math.floor(rnd[i * 4 + 1] * lamps.length)] : null;
+    if (!l) continue;
+    // Within a step of the lamp, low over its pool.
+    pos[i * 3] = Math.min(1, Math.max(0, (l.x + (pos[i * 3] - 0.5) * 3 - BOX_MIN.x) / BOX_SIZE.x));
+    pos[i * 3 + 2] = Math.min(1, Math.max(0, (l.z + (pos[i * 3 + 2] - 0.5) * 3 - BOX_MIN.z) / BOX_SIZE.z));
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
