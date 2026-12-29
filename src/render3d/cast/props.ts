@@ -205,8 +205,9 @@ export const HOOD_TILT = 0.55;
  * little wider than the skull, tipped back so it covers the crown and the
  * back of the skull down to the nape and stops above the eyes, and a rolled
  * cuff round its rim in the darker team shade. On the crown, in a pale team
- * shade, one of three marks by the mate (mates.ts): a round patch, a padded
- * ridge from brow to nape, or two little round ears. A pale mark in a dark
+ * shade, one of three marks by the mate (mates.ts): two little round ears
+ * (the card's picture wears them too), a padded ridge from brow to nape, or
+ * a round patch. A pale mark in a dark
  * ring per head is what the battle camera tells heads apart by. All cloth.
  */
 export function skullHood(): Extra[] {
@@ -219,9 +220,9 @@ export function skullHood(): Extra[] {
   return [
     x("head", "team", () => tip(new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * cut)), { cloth: true }),
     x("head", "teamDark", () => tip(new THREE.TorusGeometry(rimR, 0.08, 6, 16).rotateX(Math.PI / 2).translate(0, rimY, 0)), { cloth: true }),
-    mark(1, () => new THREE.SphereGeometry(r * 0.56, 10, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, r * 0.58, 0)),
+    mark(3, () => new THREE.SphereGeometry(r * 0.56, 10, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, r * 0.58, 0)),
     mark(2, () => new THREE.TorusGeometry(r * 0.97, 0.11, 5, 10, Math.PI * 0.95).rotateY(Math.PI / 2).rotateX(-0.08)),
-    ...[-1, 1].map((side) => mark(3, () => new THREE.SphereGeometry(0.17, 8, 6).translate(side * r * 0.62, r * 0.82, 0))),
+    ...[-1, 1].map((side) => mark(1, () => new THREE.SphereGeometry(0.17, 8, 6).translate(side * r * 0.68, r * 0.74, r * 0.3))),
   ];
 }
 
