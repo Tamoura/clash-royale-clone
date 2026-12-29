@@ -30,7 +30,7 @@ import {
   rimGlsl,
   toonRampGlsl,
 } from "../look/material";
-import { FACE_CODE, FACE_VERTEX, faceParts, onFace } from "./smile";
+import { FACE_VERTEX, faceParts, onFace } from "./smile";
 import { installMetal, isMetal, metalShaders } from "../look/metal";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
@@ -314,7 +314,7 @@ interface Part {
   head: boolean;
   /** Our own primitives of steel or brass: they shine whole (a palette part asks each of its swatches). */
   metal?: boolean;
-  /** The happy mouth (smile.ts): laid on the front of the finished head, no ink, folded away until it smiles. */
+  /** A part of its smile or its "oh!" (smile.ts): laid on the front of the finished head, no ink, folded away until asked for. */
   smile?: boolean;
 }
 
@@ -413,7 +413,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
   }
 
   for (const f of faceParts(v)) {
-    parts.push({ geo: f.geo, matrix: null, bone: HEAD_BONE, remap: null, tile: -2, team: FACE_CODE, color: new THREE.Color(f.color), twoSided: false, flat: true, head: true, smile: true });
+    parts.push({ geo: f.geo, matrix: null, bone: HEAD_BONE, remap: null, tile: -2, team: f.code, color: new THREE.Color(f.color), twoSided: false, flat: true, head: true, smile: true });
   }
 
   // The head grows about the neck: the head bone's rest position in skin space.
@@ -631,7 +631,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   const team = TEAM_UNIFORMS[side];
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
-  const face = (mat.userData.face = { value: 0 }); // greet.ts sets it: 0 its own face, 1 the happy one
+  const face = (mat.userData.face = { value: 0 }); // which face it wears (smile.ts FACE), set by greet.ts
   mat.onBeforeCompile = (sh) => {
     installMetal(sh);
     installInk(sh);

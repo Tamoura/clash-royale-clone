@@ -1,21 +1,26 @@
 /**
- * THE HAPPY FACE of a cast character (round 14): a big open smile and wide
- * eyes it shows for a moment (greet.ts), folded away the rest of the time.
+ * THE FACES of a cast character (round 14): a big open smile, or a round
+ * "oh!", with wide eyes. It shows one for a moment (greet.ts); the rest of
+ * the time they are folded away and it wears its own.
  *
  * At battle size a head is about 24 px wide on a phone and an eye 2 px, so
  * only two things can change a face there: the MOUTH (the packs' heads have
  * none) and the size of the EYES. Brows, cheeks and lids are a pixel or
  * less: they are left as they are.
  *
- * It is part of the one baked draw. A team code below zero marks its
+ * They are part of the one baked draw. A team code below zero marks their
  * vertices: they sit at the origin, no size at all, until the unit's uFace
- * says smile.
+ * asks for them.
  */
 import * as THREE from "three";
 import type { Variant } from "./types";
 
-/** Team code of a face's parts (bake.ts keeps 0, 1 and 2 for cloth). */
-export const FACE_CODE = -1;
+/** What a unit's uFace asks for. */
+export const FACE = { own: 0, happy: 1, oh: 2 } as const;
+/** Team codes of the faces' parts (bake.ts keeps 0, 1 and 2 for cloth): minus the face a part belongs to; the eyes are in both. */
+const SMILE = -1;
+const OH = -2;
+const EYES = -3;
 
 /** The mouth: half as wide as `w`, its middle at `y` (rest pose, before the head grows). */
 const MOUTH = { w: 0.2, y: 1.38, up: 0.06, down: 0.15 };
@@ -51,25 +56,36 @@ const LIT = 0xffc04a;
 const LUM = new THREE.Color();
 const hollow = (v: Variant): boolean => typeof v.paint?.["0,0"] === "number" && LUM.setHex(v.paint["0,0"]).getHSL({ h: 0, s: 0, l: 0 }).l < 0.05;
 
-/** The parts of a variant's happy face. */
-export function faceParts(v: Variant): { geo: THREE.BufferGeometry; color: number }[] {
-  if (hollow(v)) {
-    return [...[-1, 1].map((s) => ({ geo: oval(s * EYE.x, EYE.y - 0.02, 0.07, 0.09, 0.02), color: LIT })), { geo: lip(topLip, lowLip), color: LIT }];
-  }
-  return [
-    ...[-1, 1].flatMap((s) => [
-      { geo: oval(s * EYE.x, EYE.y, EYE.rx, EYE.ry, 0), color: 0x1f1a24 },
-      { geo: oval(s * EYE.x + 0.022, EYE.y + 0.042, 0.03, 0.036, 0.012), color: 0xfff6e6 },
-    ]),
-    { geo: lip(topLip, lowLip), color: DARK },
-    { geo: lip((x) => topLip(x) - 0.006, (x) => Math.max(lowLip(x), topLip(x) - 0.052), 6, 0.86).translate(0, 0, 0.012), color: TEETH },
+/** One part of a face: a flat shape at its place on the head, its colour and its team code. */
+export interface FacePart {
+  geo: THREE.BufferGeometry;
+  color: number;
+  code: number;
+}
+
+/** The parts of a variant's faces. */
+export function faceParts(v: Variant): FacePart[] {
+  const lit = hollow(v);
+  const dark = lit ? LIT : DARK;
+  const out: FacePart[] = [
+    { geo: lip(topLip, lowLip), color: dark, code: SMILE },
+    { geo: oval(0, MOUTH.y - 0.04, 0.085, 0.105, 0), color: dark, code: OH },
   ];
+  for (const s of [-1, 1]) {
+    if (lit) out.push({ geo: oval(s * EYE.x, EYE.y - 0.02, 0.07, 0.09, 0.02), color: LIT, code: EYES });
+    else {
+      out.push({ geo: oval(s * EYE.x, EYE.y, EYE.rx, EYE.ry, 0), color: 0x1f1a24, code: EYES });
+      out.push({ geo: oval(s * EYE.x + 0.022, EYE.y + 0.042, 0.03, 0.036, 0.012), color: 0xfff6e6, code: EYES });
+    }
+  }
+  if (!lit) out.push({ geo: lip((x) => topLip(x) - 0.006, (x) => Math.max(lowLip(x), topLip(x) - 0.052), 6, 0.86).translate(0, 0, 0.012), color: TEETH, code: SMILE });
+  return out;
 }
 
 /** How far the mouth stands off the face it is laid on. */
 const OFF = 0.02;
 
-/** Lay a mouth's vertex on the front of the head baked so far (`position`, `index`): the frontmost surface at its x and y. */
+/** Lay a face's vertex on the front of the head baked so far (`position`, `index`): the frontmost surface at its x and y. */
 export function onFace(v: THREE.Vector3, position: Float32Array, skinIndex: Uint16Array, index: readonly number[], head: number): void {
   const lift = v.z + OFF;
   let best = -Infinity;
@@ -97,5 +113,5 @@ export function onFace(v: THREE.Vector3, position: Float32Array, skinIndex: Uint
   if (best > -Infinity) v.z = best + lift;
 }
 
-/** The vertex shader's share: fold the happy face away until it is wanted. */
-export const FACE_VERTEX = "if (teamCode < -0.5) transformed *= uFace;";
+/** The vertex shader's share: fold away every face but the one asked for. */
+export const FACE_VERTEX = "if (teamCode < -0.5) transformed *= teamCode < -2.5 ? min(uFace, 1.0) : max(0.0, 1.0 - abs(uFace + teamCode));";

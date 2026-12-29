@@ -4,13 +4,16 @@
  * - THE HELLO: a troop you sent drops in looking at you, and in the rest of
  *   its deploy second it greets you in its own way, then turns and marches
  *   the moment the battle lets it.
+ *   Theirs greet you across the river: turned to their own player they
+ *   showed us only their backs, and hid who had come, for most of a second.
  * - THE STROLL: on the way it walks turned a little to the middle of the
  *   board, and now and then it looks back over its shoulder at you.
  * - THE JOY: when it beats the one it fought, or a tower falls near it, one
  *   happy hop on the way; never with another enemy near, and only one or two
  *   of a crowd.
  *
- * "Yours" is the side at the bottom of the screen (viewSide), so in a friend
+ * The stroll and the joy are only your own troops': nobody cheers at a
+ * child who has just lost one. "Yours" is the side at the bottom of the screen (viewSide), so in a friend
  * game each child is greeted by their own troops. Reads the battle, never
  * writes it: only the drawn body turns, never the disc, the shadow or an aim.
  */
@@ -20,8 +23,9 @@ import { reducedMotion } from "../../../ui/prefs";
 import { archetypeFor } from "../../anim/archetypes";
 import { hash01 } from "../../anim/hash";
 import { SIM_DT, clampAlpha } from "../../anim/interp";
-import { GLANCE_LEN, JOY_LEN, glancePose, helloPose, joyPose, newActPose, restAct, smooth, type ActPose, type Hello } from "../../cast/greet";
+import { GLANCE_LEN, JOY_LEN, fadeAct, glancePose, helloPose, joyPose, newActPose, restAct, smooth, type ActPose, type Hello } from "../../cast/greet";
 import { VIEW_DIR } from "../../cast/index";
+import { FACE } from "../../cast/smile";
 import type { Battle3D } from "../../scene3d";
 import { ARABIC } from "../../theme";
 import { SPAWN_POP_TIME, targetOf, viewSide, type EntityView } from "../common";
@@ -55,7 +59,7 @@ const STROLL_HEAD = 0.35;
 /** The body's turn at a glance back. */
 const GLANCE_BODY = 0.95;
 /** Seconds between two glances back, least and most. */
-const GLANCE_GAP = [3.2, 6.5] as const;
+const GLANCE_GAP = [2.2, 4.6] as const;
 /** One troop's joys are this far apart, and any two troops' this far (seconds). */
 export const JOY_GAP = 5;
 const JOY_RIPPLE = 0.28;
@@ -65,14 +69,21 @@ const JOY_CLEAR = 2.2;
 const TOWER_JOYS = 3;
 const TOWER_NEAR = 7;
 
+/** Seconds a hard hit's "oh!" stays on a face, and how hard it must be (react.ts reelPower). */
+const OH_TIME = 0.45;
+const OH_POWER = 0.6;
+/** Seconds a cut-short act takes to come home. */
+const CUT_TIME = 0.14;
+
 /** What a troop is up to, kept on its view's animation state. */
 export interface Lively {
   pose: ActPose;
   hello: Hello;
-  /** Seconds into its hello (-1: still in the air), how long it is, and whether it is over or was cut short. */
+  /** Seconds into its hello (-1: still in the air), how long it is, and whether it is over. */
   t: number;
   len: number;
   done: boolean;
+  /** How much is left of an act a blow or a fight cut short (1: all of it). */
   cut: number;
   /** Turned to the middle, 0..1, and which way that is. */
   stroll: number;
@@ -110,61 +121,75 @@ function begin(e: Entity, yaw: number, x: number): Lively {
 }
 
 /**
- * This frame's act of a troop (null: none, it is only itself). `hurt`: a
- * blow landed on it this frame; `clock`: the drawing clock.
+ * This frame's act of a troop, theirs or yours. `hurt`: a blow landed on it
+ * this frame; `clock`: the drawing clock.
  */
 export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alpha: number, hurt: boolean, clock: number): ActPose | null {
   const anim = view.anim;
-  if (!anim || e.side !== viewSide) return null;
+  if (!anim) return null;
+  const own = e.side === viewSide;
   const yaw = view.root.rotation.y;
   const L = (anim.live ??= begin(e, yaw, view.root.position.x));
   const o = restAct(L.pose);
   const still = reducedMotion();
   if (!L.done) {
-    const left = e.deployTimer - clampAlpha(alpha) * SIM_DT;
-    const landed = view.spawnStyle === "drop" || view.spawnStyle === "pop" ? anim.landed : view.spawnT >= SPAWN_POP_TIME;
-    if (landed) {
-      if (L.t < 0) L.len = Math.min(HELLO_LONG, left - TURN_TIME * 0.6);
-      L.t = Math.max(0, L.t) + dt;
-    }
-    // Hit in the middle of it: enough of that, it turns to the fight at once.
-    if (hurt || L.cut < 1) L.cut = Math.max(0, L.cut - dt / 0.12);
-    const facing = smooth(left / TURN_TIME) * smooth(L.cut);
-    if (left <= 0 || L.cut <= 0) L.done = true;
-    else {
-      if (L.t >= 0 && L.len >= HELLO_SHORT) helloPose(L.hello, L.t, L.len, still, o);
-      else o.face = 1;
-      o.yaw += toPlayer(yaw, L.side) * facing;
-      if (facing < 0.5) o.face = 0;
-      return o;
-    }
+    greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt, hurt, still, o);
+    if (!L.done) return o;
   }
+  const stunned = e.stunTimer > 0;
+  if (own) onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o);
+  // A heavy blow or a stun: "oh!", big eyes and a round mouth, on both sides (a surprise, never a hurt).
+  if (stunned || (anim.reelT < OH_TIME && anim.reelP > OH_POWER)) o.face = FACE.oh;
+  return o;
+}
+
+/** The hello: `left` seconds until it may march, `round` the turn to the one it greets. */
+function greeting(L: Lively, view: EntityView, dropped: boolean, left: number, round: number, dt: number, hurt: boolean, still: boolean, o: ActPose): void {
+  const landed = view.spawnStyle === "drop" || view.spawnStyle === "pop" ? dropped : view.spawnT >= SPAWN_POP_TIME;
+  if (landed) {
+    if (L.t < 0) L.len = Math.min(HELLO_LONG, left - TURN_TIME * 0.6);
+    L.t = Math.max(0, L.t) + dt;
+  }
+  // Hit in the middle of it: enough of that, it turns to the fight at once.
+  if (hurt || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
+  if (left <= 0 || L.cut <= 0) {
+    L.done = true;
+    L.cut = 1;
+    return;
+  }
+  if (L.t >= 0 && L.len >= HELLO_SHORT) helloPose(L.hello, L.t, L.len, still, o);
+  const facing = smooth(left / TURN_TIME);
+  o.yaw += round * facing;
+  o.face = facing > 0.5 && L.cut === 1 ? FACE.happy : FACE.own;
+  if (L.cut < 1) fadeAct(o, smooth(L.cut));
+}
+
+/** Your own troop on its way: the stroll, the glance back and the joy. */
+function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boolean, dt: number, still: boolean, clock: number, o: ActPose): void {
   const target = targetOf(b, e);
   const gap = target ? distance(e, target) - e.radius - target.radius - e.attackRange : Infinity;
   const fighting = gap <= 0.05;
-  const stunned = e.stunTimer > 0;
-  if (stunned) return o.yaw === 0 && !L.stroll ? null : strolled(L, o);
   // Straight ahead for a fight, and a moment before it.
   const free = !fighting && gap > 1.2;
   L.stroll += ((free ? 1 : 0) - L.stroll) * Math.min(1, dt * 7);
-  if (still) return strolled(L, o);
-  if (fighting) {
-    L.foe = target!.id;
-    L.act = null;
-  } else if (L.foe && !b.byId.has(L.foe)) {
+  o.yaw = L.side * STROLL * L.stroll;
+  o.headYaw = L.side * STROLL_HEAD * L.stroll;
+  if (still) return;
+  if (fighting) L.foe = target!.id;
+  else if (L.foe && !b.byId.has(L.foe)) {
     L.foe = 0;
     if (glad(b, L, e, clock)) start(b, L, "joy", clock);
   }
-  strolled(L, o);
   if (L.act) {
-    L.actT += dt;
-    if (L.act === "joy") {
-      if (L.actT >= 0) joyPose(L.actT, toPlayer(yaw, L.side) * 0.86, o);
-      if (L.actT >= JOY_LEN) L.act = null;
-    } else {
-      glancePose(L.actT, L.side * GLANCE_BODY, L.side, o);
-      if (L.actT >= GLANCE_LEN) L.act = null;
-    }
+    // The fight comes first: whatever it was at, it is over in a moment.
+    if ((fighting && !stunned) || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
+    else L.actT += dt;
+    const y = o.yaw;
+    const h = o.headYaw;
+    if (L.act === "glance") glancePose(L.actT, L.side * GLANCE_BODY, L.side, o);
+    else if (L.actT >= 0) joyPose(L.actT, toPlayer(yaw, L.side) * 0.86, o);
+    if (L.cut < 1) fadeAct(o, smooth(L.cut), y, h);
+    if (L.cut <= 0 || L.actT >= (L.act === "joy" ? JOY_LEN : GLANCE_LEN)) L.act = null;
   } else if (free && gap > 3) {
     L.nextGlance -= dt;
     if (L.nextGlance <= 0) {
@@ -172,19 +197,13 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
       if (!crowd(e) || e.id % 4 === 0) start(b, L, "glance", clock);
     }
   }
-  return o;
 }
 
 const crowd = (e: Entity): boolean => e.radius <= 0.32;
 
-function strolled(L: Lively, o: ActPose): ActPose {
-  o.yaw = L.side * STROLL * L.stroll;
-  o.headYaw = L.side * STROLL_HEAD * L.stroll;
-  return o;
-}
-
 function start(b: Battle3D, L: Lively, act: "joy" | "glance", clock: number, wait = 0): void {
   L.act = act;
+  L.cut = 1;
   L.actT = -wait;
   if (act === "joy") {
     L.joyAt = clock;

@@ -12,14 +12,13 @@
 import * as THREE from "three";
 import { BONE_INDEX, HEAD_BONE } from "./loader";
 import { mirror, parentsOf, poseValues, type Dir, type Key } from "./poses";
+import { FACE } from "./smile";
 import type { KitUnit } from "./unit";
 
 /** How a troop says hello. One handful, shared by character. */
 export type Hello = "wave" | "cheer" | "proud" | "shy" | "stomp" | "twirl" | "loop" | "toss";
 /** What a troop is up to. */
 export type Act = Hello | "joy" | "glance";
-/** The faces a cast head can show over its own (bake.ts draws them; 0 is its own). */
-export const FACE = { own: 0, happy: 1 } as const;
 
 /** One frame of an act. Turns are radians, heights tiles; everything at rest is 0 (scales 1). */
 export interface ActPose {
@@ -40,6 +39,7 @@ export interface ActPose {
   armK: number;
   /** A mount's head, thrown up (radians). */
   toss: number;
+  /** Which face it wears (smile.ts FACE). */
   face: number;
 }
 
@@ -53,6 +53,21 @@ export function restAct(o: ActPose): ActPose {
   o.arms = null;
   o.face = FACE.own;
   return o;
+}
+
+/** Bring an act home early: `k` of it is left, over a body turned `yaw` and a head turned `head`. */
+export function fadeAct(o: ActPose, k: number, yaw = 0, head = 0): void {
+  o.up *= k;
+  o.roll *= k;
+  o.nod *= k;
+  o.headUp *= k;
+  o.headTilt *= k;
+  o.armK *= k;
+  o.toss *= k;
+  o.sxz = 1 + (o.sxz - 1) * k;
+  o.sy = 1 + (o.sy - 1) * k;
+  o.yaw = yaw + (o.yaw - yaw) * k;
+  o.headYaw = head + (o.headYaw - head) * k;
 }
 
 export const smooth = (t: number): number => {
@@ -79,13 +94,13 @@ const keys = (...k: Omit<Key, "t">[]): Key[] => k.map((x, t) => ({ t, ...x }));
  */
 const UP = both([0.75, 0.6, -0.15], [0.55, 0.85, -0.1]);
 const OUT = both([0.95, 0.05, -0.1], [0.75, 0.65, 0]);
-const ARMS: Partial<Record<Act, Key[]>> = {
-  wave: keys(oneArm(78), oneArm(32), oneArm(78), oneArm(32), oneArm(78)),
-  shy: keys(oneArm(98), oneArm(70), oneArm(98), oneArm(70), oneArm(98)),
+export const ARMS: Partial<Record<Act, Key[]>> = {
+  wave: keys(oneArm(80), oneArm(30), oneArm(80), oneArm(30)),
+  shy: keys(oneArm(98), oneArm(70), oneArm(98), oneArm(70)),
   toss: keys(oneArm(72), oneArm(40), oneArm(72), oneArm(40)),
   cheer: keys(OUT, UP, OUT, UP, OUT),
   joy: keys(OUT, UP, UP, OUT),
-  stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT),
+  stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2])),
   twirl: keys(both([1, 0.1, 0], [1, 0.25, 0]), both([1, 0.25, 0], [1, 0.45, 0])),
   // Chest out: the weapon arm up with a bent elbow, the other fist on the hip.
   proud: keys({ aim: { upperarmr: [-0.85, 0.45, 0], lowerarmr: [-0.35, 0.95, 0.05], upperarml: [0.85, -0.5, -0.25], lowerarml: [-0.35, -0.75, 0.45] } }),
@@ -113,7 +128,7 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
   const hop = Math.abs(Math.sin((Math.PI * t) / HOP));
   switch (kind) {
     case "wave":
-      o.roll = Math.sin((t / len) * Math.PI * 4) * 0.13 * env;
+      o.roll = Math.sin(u * Math.PI * 3) * 0.14 * env;
       o.headTilt = 0.14 * env;
       o.up = hop * 0.08 * env;
       break;
@@ -135,7 +150,7 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
       break;
     case "stomp": {
       // Two heavy steps on the spot, side to side.
-      const s = Math.sin((t / len) * Math.PI * 4);
+      const s = Math.sin(u * Math.PI * 2);
       const down = 1 - Math.abs(s);
       o.roll = s * 0.15 * env;
       o.up = Math.abs(s) * 0.16 * env;
@@ -154,7 +169,7 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
       break;
     case "toss":
       o.nod = -0.2 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * env;
-      o.toss = (0.35 + 0.25 * Math.sin((t / len) * Math.PI * 4)) * env;
+      o.toss = (0.35 + 0.25 * Math.sin(u * Math.PI * 3)) * env;
       break;
   }
   return o;

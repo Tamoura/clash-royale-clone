@@ -74,6 +74,7 @@ import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIE
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
 import { currentQuality, outlinesEnabled } from "../../quality";
 import { layAct } from "../../cast/greet";
+import { FACE } from "../../cast/smile";
 import { liven, livenOnEvent, type Lively } from "./hello";
 
 /** A troop view's animation state (created on its first frame). */
@@ -886,7 +887,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
           squint: anim.squintT / SQUINT_TIME,
           anger: anim.pose.windup,
           ko: false,
-          joy: act?.face ?? 0,
+          joy: act?.face === FACE.happy ? 1 : 0,
+          oh: act?.face === FACE.oh ? 1 : 0,
         });
       }
       // Dazed: the head lolls in a slow circle (frozen heads don't).
