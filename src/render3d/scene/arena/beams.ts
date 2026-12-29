@@ -25,8 +25,10 @@ import type { Side } from "../../../game/arena";
 export const CALM = 0.3;
 /** The strongest any beam adds at its brightest (linear light; bloom starts at 0.92). */
 export const BEAM_MAX = 0.42;
+/** ...and a spell's own glow, at its landing. */
+export const STRIKE_MAX = 0.75;
 /** A spell's glow in the air: seconds, and the gap before the next one may begin. */
-export const STRIKE_SEC = 0.6;
+export const STRIKE_SEC = 0.9;
 export const STRIKE_GAP = 0.45;
 const STRIKES = 3;
 
@@ -69,6 +71,7 @@ const VERT = /* glsl */ `
   varying vec4 vTint;
   varying vec3 vAt;       // the ground under the pixel (x, z), and the pixel's height
   varying float vSeed;
+  varying float vFull;    // 1: a spell's own glow, which the calm over the court leaves alone (it is over in a blink)
   ${LAMP_GLSL}
   void main() {
     vB = position.xy;
@@ -81,12 +84,13 @@ const VERT = /* glsl */ `
     else if (aLamp.z < 2.5) k *= uSky.y;
     else {
       float t = (uSky.z - aLamp.x) / ${STRIKE_SEC.toFixed(2)};
-      k *= t < 0.0 || t > 1.0 ? 0.0 : smoothstep(0.0, 0.12, t) * (1.0 - t) * (1.0 - t);
+      k *= t < 0.0 || t > 1.0 ? 0.0 : smoothstep(0.0, 0.1, t) * (1.0 - t) * sqrt(1.0 - t);
     }
     // Seen end on a card would show its edge: it fades out first.
     k *= smoothstep(0.08, 0.4, length(cross(normalize(along), uSight)));
     vTint = vec4(aTint.rgb, k);
     vSeed = aLamp.y;
+    vFull = step(2.5, aLamp.z);
     vAt = vec3(p.x, p.z - p.y * uSight.z / uSight.y, p.y);
     gl_Position = k > 0.0005 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
   }
@@ -98,6 +102,7 @@ const FRAG = /* glsl */ `
   varying vec4 vTint;
   varying vec3 vAt;
   varying float vSeed;
+  varying float vFull;
   float bh(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float bn(vec2 p) {
     vec2 i = floor(p);
@@ -110,7 +115,8 @@ const FRAG = /* glsl */ `
     float v = vB.y;
     // Bright at its source, gone where it lands: no edge anywhere, none on the floor.
     float a = across * across * smoothstep(0.0, 0.08, v) * (1.0 - v) * (1.15 - 0.4 * v) * smoothstep(-0.05, 0.9, vAt.z + 0.25);
-    float calm = max(smoothstep(6.6, 9.6, abs(vAt.x)), smoothstep(12.5, 16.0, abs(vAt.y)));
+    float calm = max(vFull, smoothstep(6.6, 9.6, abs(vAt.x)));
+    calm = max(calm, smoothstep(12.5, 16.0, abs(vAt.y)));
     a *= mix(${CALM.toFixed(2)}, 1.0, calm);
     if (uFine > 0.5 && a > 0.002) {
       vec2 q = vec2(vB.x * 2.3 + vSeed * 17.0, v * 1.3 - uLampT * 0.05);
@@ -123,7 +129,7 @@ const FRAG = /* glsl */ `
       vec2 d = fract(g) - 0.5 - 0.28 * vec2(sin(uLampT * (0.3 + r * 0.4) + r * 40.0), cos(uLampT * (0.25 + r * 0.3) + r * 70.0));
       a += a * step(0.62, r) * smoothstep(0.012, 0.0, dot(d, d)) * 5.0;
     }
-    gl_FragColor = vec4(vTint.rgb * min(a * vTint.w, ${BEAM_MAX.toFixed(2)}), 1.0);
+    gl_FragColor = vec4(vTint.rgb * min(a * vTint.w, mix(${BEAM_MAX.toFixed(2)}, ${STRIKE_MAX.toFixed(2)}, vFull)), 1.0);
   }
 `;
 
@@ -260,9 +266,9 @@ export class Beams {
     const i = this.fixed + this.next;
     this.next = (this.next + 1) % STRIKES;
     this.from.setXYZW(i, x, 0.15, z, width * 0.6);
-    this.to.setXYZW(i, x, 6.5, z, width);
+    this.to.setXYZW(i, x, 8, z, width * 1.25);
     COL.set(color);
-    this.tint.setXYZW(i, COL.r, COL.g, COL.b, 0.9 * night);
+    this.tint.setXYZW(i, COL.r, COL.g, COL.b, 2.6 * night);
     this.lamp.setXYZ(i, at, 0, 3);
     for (const a of [this.from, this.to, this.tint, this.lamp]) a.needsUpdate = true;
     return true;

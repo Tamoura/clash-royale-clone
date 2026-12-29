@@ -126,7 +126,7 @@ export interface FoundLamp {
   on: number;
   phase: number;
   /** Turns with the set for the guest's view (in the backdrop or the surround). */
-  turns: boolean;
+  backdrop: boolean;
   /** Hangs on the end string at that end, and is hidden with it. */
   end?: "player" | "enemy";
   /** In the outer ring (hidden at the lower dressing tiers). */
@@ -264,7 +264,7 @@ export function harvestLamps(
         out.push({
           x: mid.x + (size.x >= size.z ? u * size.x : 0), y: mid.y, z: mid.z + (size.x < size.z ? u * size.z : 0),
           color: c.col, size: kind === "strip" ? 0.5 : Math.max(size.x, size.y), kind, on, phase,
-          turns: turner !== null, end, outer: mesh.userData.dressing === "outer",
+          backdrop: turner !== null, end, outer: mesh.userData.dressing === "outer",
         });
       }
       for (const i of c.verts) {
@@ -288,7 +288,7 @@ export function exportedLights(root: THREE.Object3D): FoundLamp[] {
       const kind = l.kind ?? "lamp";
       out.push({
         x: l.x!, y: l.y!, z: l.z!, color: new THREE.Color(l.color), size: l.size ?? 0.3, kind,
-        on: momentOf(kind, l.x!, l.z!), phase: placeHash(l.z! + 3, l.x!), turns: true, outer: false,
+        on: momentOf(kind, l.x!, l.z!), phase: placeHash(l.z! + 3, l.x!), backdrop: true, outer: false,
       });
     }
   });
