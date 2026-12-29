@@ -236,18 +236,19 @@ export function layAct(node: THREE.Object3D, pivotY: number, o: ActPose): void {
 /** The bones an act lays over the clips, and their numbers in BONES. */
 const OVER = ["upperarml", "lowerarml", "upperarmr", "lowerarmr", "head"].map((n) => BONE_INDEX.get(n)!);
 const HEAD_AT = OVER.length - 1;
-const lined = new Map<string, number[][]>();
+const lined = new Map<Act, WeakMap<THREE.AnimationClip, number[][]>>();
 
 /** An act's arms over this unit's idle: for each of the four limbs, one rotation a key. */
 function armsOf(u: KitUnit, act: Act): number[][] | null {
   const k = ARMS[act];
   if (!k) return null;
   const idle = u.actions.idle.getClip();
-  const key = `${act}:${idle.name}`;
-  let v = lined.get(key);
+  let by = lined.get(act);
+  if (!by) lined.set(act, (by = new WeakMap()));
+  let v = by.get(idle);
   if (!v) {
     const all = poseValues(k, idle, parentsOf(u), u.bones.map((b) => b.quaternion), u.bones.map((b) => b.position));
-    lined.set(key, (v = OVER.map((i) => all[i])));
+    by.set(idle, (v = OVER.map((i) => all[i])));
   }
   return v;
 }

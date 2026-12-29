@@ -665,17 +665,18 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.uniforms.uMate = mate;
     sh.uniforms.uFace = face;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nuniform vec4 uMate;\nuniform float uFace;\nvarying float vTeam;\nvarying float vHead;")
+      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nuniform vec4 uMate;\nuniform float uFace;\nuniform float uSoot;\nvarying float vTeam;")
       // Soot settles on the hat, the helmet and the hair, never on team cloth and never on skin
       // (a sooty face wears drawn smudges, fx/faces.ts): patchy, a little lighter here and there.
+      // vTeam below zero says how sooty: one number the less to carry to every pixel.
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
          float _cap = floor(max(teamCode, 0.0) * 0.25 + 0.01);
-         vTeam = teamCode - 4.0 * _cap;
+         vTeam = max(0.0, teamCode - 4.0 * _cap);
          ${FACE_VERTEX}
          #ifdef USE_SKINNING
-           vHead = abs(vTeam) > 0.1 ? 0.0 : dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.72 + 0.28 * sin(position.x * 9.0 + position.y * 7.0));
+           if (uSoot > 0.0 && abs(teamCode - 4.0 * _cap) < 0.1) vTeam = -uSoot * dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.72 + 0.28 * sin(position.x * 9.0 + position.y * 7.0));
          #endif`,
       )
       // A swarm's caps share one geometry: the ones this mate does not wear are left out.
@@ -702,7 +703,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform vec4 uMate;\nuniform float uSoot;\nvarying float vTeam;\nvarying float vHead;",
+        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform vec4 uMate;\nvarying float vTeam;",
       )
       // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour, in a swarm mate's own shade
       // (a pale mark takes no lighter shade on top: no head goes white).
@@ -719,8 +720,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
            }
-         }
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${ASH.join(", ")}) + diffuseColor.rgb * ${ASH_LEAVES.toFixed(2)}, clamp(vHead * uSoot, 0.0, 1.0));`,
+         } else if (vTeam < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${ASH.join(", ")}) + diffuseColor.rgb * ${ASH_LEAVES.toFixed(2)}, min(1.0, -vTeam));`,
       )
       // Statuses and hit flashes MIX toward their colour (magnitude = amount): never additive light.
       .replace(
@@ -742,7 +742,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see, "vInk");
   };
-  const key = see ? "cast-v6-see" : "cast-v6";
+  const key = see ? "cast-v7-see" : "cast-v7";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }
