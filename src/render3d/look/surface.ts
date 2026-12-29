@@ -4,11 +4,11 @@
  * plaster. All painted in code, once, into one small texture that every toon
  * material shares; no pictures, no new shapes, no extra draw.
  *
- * One texture, eight square sheets (a texture array, 256 px each, tileable):
+ * One texture, eight square sheets (a texture array, 128 px each, tileable):
  *   red, green  the slope of the surface (its bumps, as a normal map)
  *   blue        wear: over 0.5 a worn, lighter edge; under 0.5 a joint, a corner, dirt
- *   alpha       on shiny sheets, how well this spot shines (a scratch does not);
- *               on stone and plaster, how much damage it takes before this spot chips
+ *   alpha       on shiny sheets, how well this spot shines (a joint or rust does not);
+ *               on stone, how much damage it takes before this spot chips
  *
  * A piece says what it is made of by one number per vertex (SURF), and its UV
  * says where on the sheet it lies (boxUv lays it out in world units, so
@@ -58,7 +58,7 @@ export const SURF = {
 export type Surf = (typeof SURF)[keyof typeof SURF];
 
 /** Side of a sheet in texels, and how many there are. */
-export const SHEET = 256;
+export const SHEET = 128;
 const SHEETS = 8;
 const BLOCKS = 0;
 const PLANKS = 1;
@@ -78,7 +78,7 @@ const KIT: readonly (readonly [number, number, number, number])[] = [
   [WORN, 0, 0, 0],
   [BLOCKS, 1.1, 0.34, 0],
   [WORN, 0, 0, 0],
-  [TILES, 0.9, 0.3, 0.6],
+  [TILES, 0.9, 0.3, 0.55],
   [MOSAIC, 0, 0, 0.3],
   [PLANKS, 1, 0.42, 0],
   [METAL, 0.4, 0.2, -1],
@@ -106,9 +106,14 @@ export const SURFACE_UNIFORMS = {
 
 // ---- Painting -------------------------------------------------------------------
 
+// Everything below is measured on a sheet D wide; it is painted S texels wide.
+
 type Field = Float32Array;
-const N = SHEET;
-const wrap = (v: number): number => ((v % N) + N) % N;
+const D = 256;
+const S = SHEET;
+/** Drawing units in a texel. */
+const K = D / S;
+const wrap = (v: number, n = D): number => ((v % n) + n) % n;
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const step = (a: number, b: number, x: number): number => {
   const t = clamp01((x - a) / (b - a));
@@ -129,22 +134,33 @@ function random(seed: number): () => number {
 function noise(out: Field, cu: number, cv: number, amp: number, rand: () => number): void {
   const g = new Float32Array(cu * cv);
   for (let i = 0; i < g.length; i++) g[i] = (rand() * 2 - 1) * amp;
-  const row = new Float32Array(N);
-  for (let y = 0; y < N; y++) {
-    const fy = (y / N) * cv;
+  for (let y = 0; y < S; y++) {
+    const fy = (y / S) * cv;
     const y0 = Math.floor(fy);
     const ty = step(0, 1, fy - y0);
     const a = y0 * cu;
     const b = ((y0 + 1) % cv) * cu;
-    for (let i = 0; i < cu; i++) row[i] = g[a + i] + (g[b + i] - g[a + i]) * ty;
-    for (let x = 0; x < N; x++) {
-      const fx = (x / N) * cu;
+    let last = -1;
+    let p = 0;
+    let q = 0;
+    for (let x = 0; x < S; x++) {
+      const fx = (x / S) * cu;
       const x0 = Math.floor(fx);
+      if (x0 !== last) {
+        last = x0;
+        const x1 = (x0 + 1) % cu;
+        p = g[a + x0] + (g[b + x0] - g[a + x0]) * ty;
+        q = g[a + x1] + (g[b + x1] - g[a + x1]) * ty;
+      }
       const tx = fx - x0;
-      const p = row[x0];
-      out[y * N + x] += p + (row[(x0 + 1) % cu] - p) * tx * tx * (3 - 2 * tx);
+      out[y * S + x] += p + (q - p) * tx * tx * (3 - 2 * tx);
     }
   }
+}
+
+/** Run `put(i, x, y)` over every texel. */
+function each(put: (i: number, x: number, y: number) => void): void {
+  for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) put(j * S + k, (k + 0.5) * K, (j + 0.5) * K);
 }
 
 /** Run `put(i, distance, along)` over the texels within `reach` of the segment a-b (tileable). */
@@ -152,11 +168,18 @@ function segment(ax: number, ay: number, bx: number, by: number, reach: number, 
   const dx = bx - ax;
   const dy = by - ay;
   const l2 = dx * dx + dy * dy || 1;
-  for (let y = Math.floor(Math.min(ay, by) - reach); y <= Math.max(ay, by) + reach; y++) {
-    for (let x = Math.floor(Math.min(ax, bx) - reach); x <= Math.max(ax, bx) + reach; x++) {
-      const t = clamp01(((x - ax) * dx + (y - ay) * dy) / l2);
-      const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
-      if (d < reach) put(wrap(y) * N + wrap(x), d, t);
+  const j1 = Math.ceil((Math.max(ay, by) + reach) / K);
+  const i1 = Math.ceil((Math.max(ax, bx) + reach) / K);
+  for (let j = Math.floor((Math.min(ay, by) - reach) / K); j <= j1; j++) {
+    const y = (j + 0.5) * K - ay;
+    const row = wrap(j, S) * S;
+    for (let i = Math.floor((Math.min(ax, bx) - reach) / K); i <= i1; i++) {
+      const x = (i + 0.5) * K - ax;
+      const t = clamp01((x * dx + y * dy) / l2);
+      const ex = x - dx * t;
+      const ey = y - dy * t;
+      const d2 = ex * ex + ey * ey;
+      if (d2 < reach * reach) put(row + wrap(i, S), Math.sqrt(d2), t);
     }
   }
 }
@@ -190,7 +213,7 @@ interface Sheet {
 export const BLOCK_COURSES = 6;
 export const BLOCK_ROW = 4;
 
-/** Damage chips: how much damage (0..1) breaks them, kept in the alpha sheet of stone and plaster. */
+/** Damage chips: how much damage (0..1) breaks them, kept in the alpha of stone. */
 function chips(s: Sheet, rand: () => number, spots: [number, number, number][], cracks: [number, number, number, number][]): void {
   s.a.fill(1);
   for (const [x, y, r] of spots) {
@@ -211,59 +234,53 @@ const PAINT: ((s: Sheet, rand: () => number) => void)[] = [];
 
 PAINT[BLOCKS] = ({ h, wear, a }, rand) => {
   // Round-shouldered blocks, each a little higher, darker or tilted than the next.
-  const ch = N / BLOCK_COURSES;
-  const bw = N / BLOCK_ROW;
-  const rough = new Float32Array(N * N);
+  const ch = D / BLOCK_COURSES;
+  const bw = D / BLOCK_ROW;
+  const rough = new Float32Array(S * S);
   noise(rough, 16, 16, 1, rand);
   const own: number[][] = [];
   for (let i = 0; i < BLOCK_COURSES * BLOCK_ROW; i++) own.push([rand() - 0.5, rand() - 0.5, rand() - 0.5]);
-  for (let y = 0; y < N; y++) {
+  each((i, x, y) => {
     const r = Math.floor(y / ch);
     const fy = y - r * ch;
     // The colour sheet is painted from the top down: its odd courses are the even ones here.
     const shift = r % 2 ? 0 : bw / 2;
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const px = wrap(x - shift);
-      const k = Math.floor(px / bw);
-      const fx = px - k * bw;
-      const n = rough[i];
-      // Distance in from the block's edge, its corners rounded and its edge nibbled.
-      const ex = Math.min(fx, bw - fx);
-      const ey = Math.min(fy, ch - fy);
-      const c = 11;
-      const d = (ex < c && ey < c ? c - Math.hypot(c - ex, c - ey) : Math.min(ex, ey)) + n * 2.6;
-      const o = own[r * BLOCK_ROW + k];
-      h[i] = step(0.5, 9, d) * (9 + o[0] * 3) + n * 0.9 + (o[1] * fx) / 26;
-      const edge = step(3, 6, d) * (1 - step(7, 14, d));
-      wear[i] = 0.5 + (step(0.5, 5, d) - 1) * 0.5 + edge * 0.26 + o[2] * 0.34 + n * 0.08;
-    }
-  }
+    const px = wrap(x - shift);
+    const k = Math.floor(px / bw);
+    const fx = px - k * bw;
+    const n = rough[i];
+    // Distance in from the block's edge, its corners rounded and its edge nibbled.
+    const ex = Math.min(fx, bw - fx);
+    const ey = Math.min(fy, ch - fy);
+    const c = 11;
+    const d = (ex < c && ey < c ? c - Math.hypot(c - ex, c - ey) : Math.min(ex, ey)) + n * 2.6;
+    const o = own[r * BLOCK_ROW + k];
+    h[i] = step(0.5, 9, d) * (9 + o[0] * 3) + n * 0.9 + (o[1] * fx) / 26;
+    const edge = step(3, 6, d) * (1 - step(7, 14, d));
+    wear[i] = 0.5 + (step(0.5, 5, d) - 1) * 0.5 + edge * 0.26 + o[2] * 0.34 + n * 0.08;
+  });
   chips({ h, wear, a }, rand, [[0, 60, 15], [64, 0, 13], [160, 128, 16], [130, 213, 14], [215, 85, 12], [40, 130, 13]], [[60, 120, 1.3, 120], [200, 250, -1.8, 100]]);
 };
 
-PAINT[PLANKS] = ({ h, wear, a }, rand) => {
+PAINT[PLANKS] = ({ h, wear }, rand) => {
   // Five boards side by side, grain running up them, two nails at each end.
   const boards = 5;
-  const bw = N / boards;
-  const wave = new Float32Array(N * N);
+  const bw = D / boards;
+  const wave = new Float32Array(S * S);
   noise(wave, 10, 3, 1, rand);
   const own: number[][] = [];
-  for (let i = 0; i < boards; i++) own.push([rand() - 0.5, rand() * 6.28, Math.floor(rand() * N)]);
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const k = Math.floor(x / bw);
-      const fx = x - k * bw;
-      const o = own[k];
-      const end = Math.abs(wrap(y - o[2] + N / 2) - N / 2);
-      const d = Math.min(fx, bw - fx, end);
-      const grain = Math.sin(fx * 0.72 + wave[i] * 3.4 + o[1]);
-      const line = step(0.55, 1, grain);
-      h[i] = step(0.5, 7, d) * 9 - line * 1.6;
-      wear[i] = 0.5 + (step(0.5, 5, d) - 1) * 0.5 + step(3, 7, d) * (1 - step(7, 14, d)) * 0.24 - line * 0.2 + o[0] * 0.3;
-    }
-  }
+  for (let i = 0; i < boards; i++) own.push([rand() - 0.5, rand() * 6.28, Math.floor(rand() * D)]);
+  each((i, x, y) => {
+    const k = Math.floor(x / bw);
+    const fx = x - k * bw;
+    const o = own[k];
+    const end = Math.abs(wrap(y - o[2] + D / 2) - D / 2);
+    const d = Math.min(fx, bw - fx, end);
+    const grain = Math.sin(fx * 0.72 + wave[i] * 3.4 + o[1]);
+    const line = step(0.55, 1, grain);
+    h[i] = step(0.5, 7, d) * 9 - line * 1.6;
+    wear[i] = 0.5 + (step(0.5, 5, d) - 1) * 0.5 + step(3, 7, d) * (1 - step(7, 14, d)) * 0.24 - line * 0.2 + o[0] * 0.3;
+  });
   own.forEach((o, k) => {
     for (const [dx, dy] of [[0.3, 16], [0.7, 16], [0.3, -16], [0.7, -16]]) {
       const x = (k + dx) * bw;
@@ -274,23 +291,22 @@ PAINT[PLANKS] = ({ h, wear, a }, rand) => {
       });
     }
   });
-  a.fill(0);
 };
 
 PAINT[METAL] = ({ h, wear, a }, rand) => {
   // Hammered dents, long bright scratches, and warm rust gathered in a few spots.
   a.fill(1);
-  const soft = new Float32Array(N * N);
+  const soft = new Float32Array(S * S);
   noise(soft, 6, 6, 1, rand);
   noise(h, 9, 9, 3.2, rand);
-  for (let i = 0; i < N * N; i++) {
+  for (let i = 0; i < S * S; i++) {
     const rust = step(0.42, 0.8, soft[i]);
     wear[i] = 0.5 - rust * 0.5;
     a[i] = 1 - rust;
   }
   for (let k = 0; k < 13; k++) {
-    const x = rand() * N;
-    const y = rand() * N;
+    const x = rand() * D;
+    const y = rand() * D;
     const t = 0.35 + rand() * 0.5 + (rand() < 0.25 ? 1.3 : 0);
     const l = 40 + rand() * 90;
     const w = 1.6 + rand() * 1.8;
@@ -309,8 +325,8 @@ PAINT[WORN] = (s, rand) => {
   noise(h, 9, 9, 3, rand);
   noise(wear, 5, 5, 0.2, rand);
   for (let k = 0; k < 12; k++) {
-    const x = rand() * N;
-    const y = rand() * N;
+    const x = rand() * D;
+    const y = rand() * D;
     const r = 5 + rand() * 6;
     segment(x, y, x + r * 2.4, y + r * (rand() - 0.5), r, (i, d) => {
       const m = 1 - step(r * 0.2, r, d);
@@ -321,10 +337,9 @@ PAINT[WORN] = (s, rand) => {
   chips(s, rand, [[40, 60, 16], [180, 90, 14], [120, 210, 18], [230, 180, 13]], [[80, 20, 1.2, 130], [170, 150, 0.4, 100], [20, 200, -0.7, 90]]);
 };
 
-PAINT[PLASTER] = (s, rand) => {
+PAINT[PLASTER] = ({ h, wear }, rand) => {
   // Limewash laid on with a trowel: long low sweeps, two hairline cracks,
   // and here and there it has come away from the bricks under it.
-  const { h, wear } = s;
   noise(h, 4, 9, 4, rand);
   noise(h, 9, 22, 1.4, rand);
   noise(wear, 5, 4, 0.09, rand);
@@ -336,112 +351,97 @@ PAINT[PLASTER] = (s, rand) => {
       wear[i] = Math.min(wear[i], 0.5 - m * 0.3);
     });
   }
-  const bare = new Float32Array(N * N).fill(1);
+  const bare = new Float32Array(S * S).fill(1);
   for (const [x, y, r] of [[30, 40, 30], [70, 52, 24], [150, 205, 32], [186, 214, 22], [232, 112, 20]]) {
     segment(x, y, x + r * 0.5, y, r * 1.5, (i, d) => (bare[i] = Math.min(bare[i], d / r)));
   }
-  const edge = new Float32Array(N * N);
+  const edge = new Float32Array(S * S);
   noise(edge, 18, 18, 0.2, rand);
-  for (let y = 0; y < N; y++) {
+  each((i, x, y) => {
     const r = Math.floor(y / 16);
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const d = bare[i] + edge[i];
-      const gone = 1 - step(0.72, 0.8, d);
-      if (gone > 0) {
-        const fx = (x + (r % 2 ? 16 : 0)) % 32;
-        const fy = y - r * 16;
-        const brick = step(0.5, 4, Math.min(fx, 32 - fx, fy, 16 - fy));
-        h[i] += gone * (brick * 6 - 9 - h[i]);
-        wear[i] += gone * (0.06 + brick * 0.17 + ((r * 7 + Math.floor(((x + (r % 2 ? 16 : 0)) % N) / 32) * 5) % 4) * 0.03 - wear[i]);
-      }
-      // A pale broken lip round the hole.
-      wear[i] += step(0.78, 0.82, d) * (1 - step(0.84, 0.95, d)) * 0.2;
+    const d = bare[i] + edge[i];
+    const gone = 1 - step(0.72, 0.8, d);
+    if (gone > 0) {
+      const fx = (x + (r % 2 ? 16 : 0)) % 32;
+      const fy = y - r * 16;
+      const brick = step(0.5, 4, Math.min(fx, 32 - fx, fy, 16 - fy));
+      h[i] += gone * (brick * 6 - 9 - h[i]);
+      wear[i] += gone * (0.06 + brick * 0.17 + ((r * 7 + Math.floor(((x + (r % 2 ? 16 : 0)) % D) / 32) * 5) % 4) * 0.03 - wear[i]);
     }
-  }
-  chips(s, rand, [[30, 40, 20], [150, 60, 16], [90, 180, 22], [220, 210, 17]], [[120, 120, 1.0, 110]]);
+    // A pale broken lip round the hole.
+    wear[i] += step(0.78, 0.82, d) * (1 - step(0.84, 0.95, d)) * 0.2;
+  });
 };
 
 PAINT[TILES] = ({ h, wear, a }, rand) => {
   // Four round tiles across, four courses up: a barrel with a rounded lip, its shine broken at the joints.
-  const t = N / 4;
+  const t = D / 4;
   const own = Array.from({ length: 16 }, () => rand() - 0.5);
-  for (let y = 0; y < N; y++) {
+  each((i, x, y) => {
     const r = Math.floor(y / t);
     const v = (y - r * t) / t;
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const k = Math.floor(x / t);
-      const u = ((x - k * t) / t) * 2 - 1;
-      const round = Math.sqrt(Math.max(0, 1 - u * u * 0.94));
-      // The lip hangs lower in the middle of a tile than at its sides.
-      const lip = step(0, 0.16, v - (1 - round) * 0.2);
-      const o = own[r * 4 + k];
-      h[i] = round * 26 * (0.75 + 0.25 * lip) + (1 - v) * 6 * lip;
-      wear[i] = 0.5 + (step(0, 0.3, 1 - Math.abs(u)) - 1) * 0.5 + (lip - 1) * 0.3 + o * 0.3 + step(0.12, 0.2, v) * (1 - step(0.2, 0.36, v)) * 0.12;
-      a[i] = step(0.04, 0.3, 1 - Math.abs(u)) * lip;
-    }
-  }
+    const k = Math.floor(x / t);
+    const u = ((x - k * t) / t) * 2 - 1;
+    const round = Math.sqrt(Math.max(0, 1 - u * u * 0.94));
+    // The lip hangs lower in the middle of a tile than at its sides.
+    const lip = step(0, 0.16, v - (1 - round) * 0.2);
+    const o = own[r * 4 + k];
+    h[i] = round * 26 * (0.75 + 0.25 * lip) + (1 - v) * 6 * lip;
+    wear[i] = 0.5 + (step(0, 0.3, 1 - Math.abs(u)) - 1) * 0.5 + (lip - 1) * 0.3 + o * 0.3 + step(0.12, 0.2, v) * (1 - step(0.2, 0.36, v)) * 0.12;
+    a[i] = step(0.04, 0.3, 1 - Math.abs(u)) * lip;
+  });
 };
 
 PAINT[MOSAIC] = ({ h, wear, a }, rand) => {
   // Small square glazed tiles, no two laid quite level, so a light breaks up over them.
   const n = 8;
-  const t = N / n;
+  const t = D / n;
   const own = Array.from({ length: n * n }, () => [rand() - 0.5, rand() - 0.5, rand() - 0.5]);
-  for (let y = 0; y < N; y++) {
+  each((i, x, y) => {
     const r = Math.floor(y / t);
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const k = Math.floor(x / t);
-      const u = x - k * t;
-      const v = y - r * t;
-      const d = Math.min(u, t - u, v, t - v);
-      const o = own[r * n + k];
-      const in_ = step(0.5, 4, d);
-      h[i] = in_ * 4 + (o[0] * u + o[1] * v) * 0.3;
-      wear[i] = 0.5 + (in_ - 1) * 0.4 + o[2] * 0.34;
-      a[i] = in_ * (0.75 + o[2] * 0.5);
-    }
-  }
+    const k = Math.floor(x / t);
+    const u = x - k * t;
+    const v = y - r * t;
+    const d = Math.min(u, t - u, v, t - v);
+    const o = own[r * n + k];
+    const in_ = step(0.5, 4, d);
+    h[i] = in_ * 4 + (o[0] * u + o[1] * v) * 0.3;
+    wear[i] = 0.5 + (in_ - 1) * 0.4 + o[2] * 0.34;
+    a[i] = in_ * (0.75 + o[2] * 0.5);
+  });
 };
 
-PAINT[WEAVE] = ({ h, wear, a }) => {
+PAINT[WEAVE] = ({ h, wear }) => {
   // Over and under, and two broad folds.
-  const t = N / 10;
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const over = (Math.floor(x / t) + Math.floor(y / t)) % 2 ? 1 : 0;
-      const w = Math.sin(((over ? x : y) / t) * Math.PI) ** 2;
-      h[i] = w * 3 + Math.sin((x / N) * Math.PI * 4) * 6;
-      wear[i] = 0.42 + w * 0.16;
-    }
-  }
-  a.fill(0);
+  const t = D / 10;
+  each((i, x, y) => {
+    const over = (Math.floor(x / t) + Math.floor(y / t)) % 2 ? 1 : 0;
+    const w = Math.sin(((over ? x : y) / t) * Math.PI) ** 2;
+    h[i] = w * 3 + Math.sin((x / D) * Math.PI * 4) * 6;
+    wear[i] = 0.42 + w * 0.16;
+  });
 };
 
 /** Every sheet, packed (R, G slope; B wear; A mask). Pure arithmetic: the same bytes on every device. */
 export function paintSheets(): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(N * N * 4 * SHEETS);
+  const out = new Uint8Array(S * S * 4 * SHEETS);
   for (let l = 0; l < SHEETS; l++) {
-    const s: Sheet = { h: new Float32Array(N * N), wear: new Float32Array(N * N).fill(0.5), a: new Float32Array(N * N) };
+    const s: Sheet = { h: new Float32Array(S * S), wear: new Float32Array(S * S).fill(0.5), a: new Float32Array(S * S) };
     PAINT[l](s, random(977 + l * 131));
     // Wear averages to plain, so a small surface keeps today's colour.
     let mean = 0;
-    for (let i = 0; i < N * N; i++) mean += s.wear[i] = clamp01(s.wear[i]);
-    const lift = 0.5 - mean / (N * N);
-    for (let y = 0; y < N; y++) {
-      const up = ((y + 1) % N) * N;
-      const dn = ((y + N - 1) % N) * N;
-      for (let x = 0; x < N; x++) {
-        const i = y * N + x;
-        const o = (l * N * N + i) * 4;
-        // Slope in texels, a rise of 2 texels in 1 filling the range.
-        const sx = (s.h[y * N + ((x + 1) % N)] - s.h[y * N + ((x + N - 1) % N)]) / 4;
-        const sy = (s.h[up + x] - s.h[dn + x]) / 4;
-        out[o] = 128 + Math.round(127 * Math.max(-1, Math.min(1, sx)));
-        out[o + 1] = 128 + Math.round(127 * Math.max(-1, Math.min(1, sy)));
+    for (let i = 0; i < S * S; i++) mean += s.wear[i] = clamp01(s.wear[i]);
+    const lift = 0.5 - mean / (S * S);
+    // A slope, half as steep as it is drawn (a rise of 2 in 1 fills the range).
+    const slope = (d: number): number => 128 + Math.round(127 * Math.max(-1, Math.min(1, d / (4 * K))));
+    for (let j = 0; j < S; j++) {
+      const up = ((j + 1) % S) * S;
+      const dn = ((j + S - 1) % S) * S;
+      for (let k = 0; k < S; k++) {
+        const i = j * S + k;
+        const o = (l * S * S + i) * 4;
+        out[o] = slope(s.h[j * S + ((k + 1) % S)] - s.h[j * S + ((k + S - 1) % S)]);
+        out[o + 1] = slope(s.h[up + k] - s.h[dn + k]);
         out[o + 2] = Math.round(255 * clamp01(s.wear[i] + lift));
         out[o + 3] = Math.round(255 * clamp01(s.a[i]));
       }
@@ -454,7 +454,7 @@ export function paintSheets(): Uint8Array<ArrayBuffer> {
 export function surfaceTexture(): THREE.DataArrayTexture {
   let tex = SURFACE_UNIFORMS.uSurfTex.value;
   if (tex) return tex;
-  tex = new THREE.DataArrayTexture(paintSheets(), N, N, SHEETS);
+  tex = new THREE.DataArrayTexture(paintSheets(), S, S, SHEETS);
   tex.format = THREE.RGBAFormat;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -611,16 +611,16 @@ const ALONG = /* glsl */ `
   along = al > 0.02 ? along * inversesqrt(al) : viewMatrix[0].xyz;
   vec3 bend = -along * slope.x - cross(normal, along) * slope.y;`;
 
-/** Bend the normal and paint the wear (after the material has its normal and its colour). */
-const bendGlsl = (damage: string): string => /* glsl */ `
+/** Bend the normal (tier 2) and paint the wear, after the material has its normal and its colour. */
+const bendGlsl = (damage: string, full: boolean): string => /* glsl */ `
 float surfShine = 0.0;
 if (uSurfOn > 0.5) {
   vec4 sd = texture(uSurfTex, vec3(vSurfUv, floor(vSurf.x + 0.5)));
-  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y;${ALONG}
+  vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y;${full ? ALONG : ""}
   // (On metal the dark half of the wear is rust, below.)
-  float tone = 1.0 + (vSurf.w < 0.0 ? max(sd.z - 0.5, 0.0) : sd.z - 0.5) * 2.0 * vSurf.z + dot(bend, ${PAINT_LIGHT}) * 0.36;
+  float tone = 1.0 + (vSurf.w < 0.0 ? max(sd.z - 0.5, 0.0) : sd.z - 0.5) * 2.0 * vSurf.z + 0.36 * ${full ? `dot(bend, ${PAINT_LIGHT})` : "dot(slope, vec2(0.52, -0.83))"};
   ${
-    damage === "0.0"
+    !full || damage === "0.0"
       ? ""
       : `if (vSurf.w == 0.0 && vSurf.z > 0.0) {
     // Chips: the stone breaks away where the damage has passed what it can take.
@@ -631,7 +631,7 @@ if (uSurfOn > 0.5) {
   }`
   }
   diffuseColor.rgb *= tone;
-  normal = normalize(normal + bend);
+  ${full ? "normal = normalize(normal + bend);" : ""}
   surfShine = vSurf.w * sd.w;
   // Rust: where a dark metal has lost its shine it turns a warm brown.
   if (vSurf.w < -0.6 && vSurf.w > -0.75) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.13, 0.05), 0.6 * (1.0 - sd.w));
@@ -642,20 +642,22 @@ if (uSurfOn > 0.5) {
  * dark skyline, a bright sky, one long cloud. Glaze stays itself under a soft
  * window of light. Never past the bloom line.
  */
-const SHINE = /* glsl */ `
+const shineGlsl = (full: boolean): string => /* glsl */ `
 if (surfShine != 0.0) {
   vec3 sr = reflect(-geometryViewDir, normal);
   float up = dot(sr, viewMatrix[1].xyz);
   // A gleam that wanders over whatever is flat, a long way from the next one.
   vec3 lamp = normalize(vec3(-0.5 + 0.07 * sin(uSurfT), 0.62, 0.6));
   float at = dot(sr, lamp);
-  float gleam = smoothstep(0.86, 1.0, sin(dot(vViewPosition.xy, vec2(0.62, -0.48)) + uSurfT * 1.0));
+  float gleam = ${full ? "smoothstep(0.86, 1.0, sin(dot(vViewPosition.xy, vec2(0.62, -0.48)) + uSurfT))" : "0.0"};
   if (surfShine < 0.0) {
     // The skyline, the sky over it, and a bright bank of cloud up and to the left.
     float sky = 0.6 + 0.12 * smoothstep(-0.9, -0.5, -up) + 0.38 * smoothstep(-0.3, 0.1, up) + 0.24 * smoothstep(0.35, 0.5, at) + 0.4 * smoothstep(0.8, 0.9, at) + 0.4 * gleam;
     gl_FragColor.rgb *= mix(1.0, sky, -surfShine);
   } else {
-    float spot = smoothstep(0.88, 0.94, at);
+    // (A dome's ribs break the light up, so its window is wider than a flat tile's.)
+    float dome = step(0.6, vSurf.w);
+    float spot = smoothstep(0.88 - 0.18 * dome, 0.94 - 0.08 * dome, at);
     float glow = smoothstep(0.2, 0.9, at);
     vec3 day = vec3(1.0);
     #if NUM_DIR_LIGHTS > 0
@@ -682,10 +684,11 @@ export function installSurface(
   sh.vertexShader = sh.vertexShader
     .replace("#include <common>", `#include <common>\nuniform vec4 uSurfKit[${KIT.length}];\nvarying vec2 vSurfUv;\nvarying vec4 vSurf;`)
     .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSurf = uSurfKit[int(${o.surf} + 0.5)];\nvSurfUv = ${o.uv};`);
+  const full = surfaceTier() > 1;
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", `#include <common>${FRAG_PARS}`)
-    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(o.damage ?? "0.0")}`)
-    .replace("#include <dithering_fragment>", `${SHINE}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(o.damage ?? "0.0", full)}`)
+    .replace("#include <dithering_fragment>", `${shineGlsl(full)}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
 }
 
 /**
@@ -714,19 +717,23 @@ export function installMetal(sh: { vertexShader: string; fragmentShader: string;
 vSurf = vec4(${METAL.toFixed(1)}, 0.5, 0.5, ${metal});
 vSurfUv = vec2(position.x + 0.6 * position.z, position.y + 0.5 * position.z) / ${METAL_SPAN.toFixed(2)};`,
     );
+  const full = surfaceTier() > 1;
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", `#include <common>${FRAG_PARS}`)
     .replace(
       "#include <normal_fragment_maps>",
       `#include <normal_fragment_maps>
-float surfShine = 0.0;
-if (uSurfOn > 0.5) {
+float surfShine = -vSurf.w * uSurfOn;
+${
+  full
+    ? `if (uSurfOn > 0.5) {
   vec4 sd = texture(uSurfTex, vec3(vSurfUv, vSurf.x));
   vec2 slope = (sd.xy - 0.50196) * 2.0 * vSurf.y * vSurf.w;${ALONG}
   diffuseColor.rgb *= 1.0 + max(sd.z - 0.5, 0.0) * 2.0 * vSurf.z * vSurf.w;
   normal = normalize(normal + bend);
-  surfShine = -vSurf.w;
+}`
+    : ""
 }`,
     )
-    .replace("#include <dithering_fragment>", `${SHINE}\n#include <dithering_fragment>`);
+    .replace("#include <dithering_fragment>", `${shineGlsl(full)}\n#include <dithering_fragment>`);
 }

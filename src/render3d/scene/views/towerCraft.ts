@@ -1204,7 +1204,7 @@ function buildBase(c: Ctx): void {
   const { s, R, plat, tr, tx, flair, stoneLt } = c;
   s.part = PART.still;
   const pw = R * 1.45;
-  s.add(frustum(pw, pw - 0.06, 0, 0.16), tone(plat, 1.04), 0, 0, 0, 0);
+  s.box(pw * 2 - 0.04, 0.16, pw * 2 - 0.04, tone(plat, 1.04), 0, 0.08, 0, 0, null, { tex: KEEP_TEX.cut });
   // Team inlay border with gold corner studs: whose tower this is, from above.
   const trimW = 0.18;
   const inlay = pw - 0.17;
@@ -1214,7 +1214,7 @@ function buildBase(c: Ctx): void {
     for (const t of [-1, 1]) s.cyl(0.13, 0.15, 0.1, GOLD, sd * inlay, 0.2, t * inlay, 10);
   }
   // One broad plinth: a shaded face under a bright top edge.
-  s.add(frustum(R * 1.23, R * 1.2, 0.16, PLINTH_Y - 0.06, 0, false), c.stoneDk, 0, 0, 0, 0, (_x, y) => 0.86 + 0.2 * ((y - 0.16) / 0.2), { ink: true });
+  s.add(frustum(R * 1.23, R * 1.2, 0.16, PLINTH_Y - 0.06, 0, false), c.stoneDk, 0, 0, 0, 0, (_x, y) => 0.86 + 0.2 * ((y - 0.16) / 0.2), { ink: true, tex: KEEP_TEX.brick });
   s.add(frustum(R * 1.215, R * 1.19, PLINTH_Y - 0.06, PLINTH_Y, 0, true), stoneLt, 0, 0, 0, 0);
   // The team course round the foot of the walls and towers.
   const trim = flair.gildedTrim ? flair.trim : 0xffffff;
@@ -1374,9 +1374,9 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
   const z = camSide * (c.R * 1.02 + 0.075);
   const face = zFace(camSide);
   // Whole banner (stages 0-1): cloth, a lighter field, swallow tails.
-  const whole: PartOpts = { team: 1, to: 2 };
+  const whole: PartOpts = { team: 1, to: 2, tex: KEEP_TEX.cloth };
   s.add(facePlaneBox(bw, bh, 0.04, face, 0, top - bh / 2, Math.abs(z)), 0xffffff, 0, 0, 0, 0, (_x, y) => 0.82 + 0.22 * smooth(top - bh, top, y), whole);
-  s.add(facePlaneBox(bw - 0.13, bh - 0.12, 0.045, face, 0, top - bh / 2 + 0.01, Math.abs(z) + 0.004), 0xffffff, 0, 0, 0, 0, null, { team: 0.8, to: 2 });
+  s.add(facePlaneBox(bw - 0.13, bh - 0.12, 0.045, face, 0, top - bh / 2 + 0.01, Math.abs(z) + 0.004), 0xffffff, 0, 0, 0, 0, null, { ...whole, team: 0.8 });
   for (const sx of [-1, 1]) {
     const tail = new THREE.ConeGeometry(bw / 3.4, 0.22, 4);
     tail.rotateX(Math.PI);
@@ -1387,7 +1387,7 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
   emblem(0, top - bh * 0.48, z + camSide * 0.035, { to: 2 });
   bannerPattern(c, bw, bh, top, z + camSide * 0.035);
   // Torn banner (stage 2): a ragged, shorter cloth hanging askew, still in full team colour.
-  const torn: PartOpts = { team: 0.92, from: 2 };
+  const torn: PartOpts = { team: 0.92, from: 2, tex: KEEP_TEX.cloth };
   const tg = facePlaneBox(bw * 0.9, bh * 0.62, 0.04, face, 0, 0, Math.abs(z));
   tg.rotateZ(0.1 * camSide);
   tg.translate(0, top - bh * 0.33, 0);
