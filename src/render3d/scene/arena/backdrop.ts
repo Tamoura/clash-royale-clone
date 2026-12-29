@@ -25,7 +25,7 @@ import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitSeat } from "./kits";
 import { makeWaterfall, type WaterfallHandle } from "./river";
-import { farStreet } from "./street";
+import { farHouses, farStreet } from "./street";
 import type { LightSpot } from "./lightPools";
 
 /** Camera "up" on screen for the host view: a world point's screen height is p·UP. */
@@ -288,7 +288,7 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
     group.add(waterfall.mesh);
   }
 
-  const street = look.street?.far ? farStreet(look) : null;
+  const street = look.street?.far ? farStreet(look) : farHouses(look);
   if (street) group.add(street.build("far-street", glow));
 
   const silMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });

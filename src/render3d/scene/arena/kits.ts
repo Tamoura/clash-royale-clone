@@ -452,7 +452,7 @@ function windmills(k: Kit): void {
   k.part("cart sacks", ball(0.28, 6, 4), 0xe8dcc0, { x: 2.7, y: 0.75, z: -18.0, sx: 1.4, sy: 0.8 });
 }
 
-/** Lavender Fields: rows of lavender, a farmhouse, beehives and olive trees. */
+/** Lavender Fields: rows of lavender, beehives and olive trees (its farm is street.ts farHouses). */
 function lavender(k: Kit): void {
   const L = k.look;
   // Rows of lavender running across the back, purple domes in lines.
@@ -462,14 +462,6 @@ function lavender(k: Kit): void {
       k.part("lavender", dome(0.5, 6, 3), (i + row) % 2 ? 0x8a6ad0 : 0x7a5ac0, { x: -11.0 + i * 4.4 + (row % 2) * 1.4, y: 0.0, z, sx: 4.0, sy: 1.1, sz: 0.8 });
     }
   }
-  // The farmhouse: limewash walls, a terracotta roof, a lit window.
-  const fx = -4.6;
-  const fz = -19.6;
-  k.part("farmhouse", box(2.6, 1.5, 1.6), 0xf2ead8, { x: fx, y: 0.72, z: fz });
-  gable(k, "farmhouse roof", 2.8, 1.8, 1.0, 0xb8603a, fx, 1.45, fz);
-  k.part("farmhouse door", box(0.42, 0.8, 0.04), 0x6a4a8a, { x: fx - 0.5, y: 0.4, z: fz + 0.82 });
-  k.part("farmhouse window", box(0.34, 0.34, 0.04), 0xffd27a, { x: fx + 0.6, y: 0.85, z: fz + 0.82 }, { glow: true });
-  k.part("chimney", box(0.3, 0.7, 0.3), 0xd8c8b0, { x: fx + 0.8, y: 2.3, z: fz - 0.2 });
   // Beehives on a bench, right of the centre line.
   for (let i = 0; i < 3; i++) {
     const x = 3.0 + i * 0.9;
@@ -677,7 +669,7 @@ function sledging(k: Kit): void {
   k.part("snow hill", dome(1, 12, 4), 0xe8f0f8, { x: 6.0, y: -0.1, z: KIT_BACK_Z - 1.4, sx: 5.0, sy: 2.6, sz: 2.4 });
   k.part("sledge run", box(0.8, 0.04, 5.2), 0xc8dcee, { x: -3.6, y: 1.5, z: KIT_BACK_Z - 0.4, rx: 0.62, ry: 0.35 });
   // Log cabins, snow on the roofs and lamps in the windows.
-  for (const [x, z, s] of [[-7.2, -19.2, 1.0], [3.6, -19.8, 1.1]] as const) {
+  for (const [x, z, s] of [[-7.2, -19.2, 1.0]] as const) {
     k.part("cabin", box(1.9 * s, 1.2 * s, 1.4 * s), 0x8a5a32, { x, y: 0.58 * s, z });
     gable(k, "cabin roof", 2.2 * s, 1.7 * s, 1.0 * s, 0xf8fcff, x, 1.2 * s, z);
     k.part("cabin window", box(0.4 * s, 0.34 * s, 0.04), 0xffd27a, { x: x - 0.4 * s, y: 0.7 * s, z: z + 0.73 * s }, { glow: true });

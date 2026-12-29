@@ -75,13 +75,13 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
   const snow = look.ambient === "snow";
   const base = golden
     ? {
-        walls: night ? [0xe6bc88, 0xd59a6a, 0xeed4a6, 0xc88e82, 0xdcb2a2].map((c) => mix(t!.plaster, c, 0.82)) : snow ? KASBAH : [0.04, 0.14, 0.24, 0.34].map((k) => mix(mix(t!.plaster, LIMEWASH, 0.72), paletteHex(t!.sand), k)),
+        walls: night ? [0xe6bc88, 0xd59a6a, 0xeed4a6, 0xc88e82, 0xdcb2a2].map((c) => mix(t!.plaster, c, 0.82)) : snow ? KASBAH : [0xf6ecd8, 0xf4d490, 0xeeb898, 0xc2dcc6].map((c, i) => mix(mix(mix(t!.plaster, LIMEWASH, 0.72), paletteHex(t!.sand), 0.1), c, i ? 0.62 : 0.2)), // limewash, and its washes of honey, rose and mint
         trim: snow ? 0xf4f8fc : 0xe2c08a, wood: 0x7a4a2c, roofs: snow ? [0xf4f8fc, 0xe6eef6] : [0xc8a27c, 0xb8947c], domes: [0x1aa3a0, look.islamic!.dome, 0xd8b060],
         ground: night ? mix(look.apron, 0xa098b8, 0.5) : mix(t!.plaster, look.apron, 0.6), glows: [0xffbc66, 0xffc878, 0xffb860, 0xffd898, 0xffbc66, 0x86e0cc],
       }
     : {
-        walls: night ? [0xb8785c, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xc48c60, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
-        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : snow ? [0xf4f8fc, 0xe6eef6] : [0xa86a4a, 0x8c9094, 0x9a7a5a], domes: [0x59c8a0],
+        walls: night ? [0xb8785c, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xf4c878, 0xf8ecc8, 0x9cdcc4, 0xfaf0dc, 0xf4b48c, 0xc8c4ee],
+        trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : snow ? [0xf4f8fc, 0xe6eef6] : [0xd0824a, 0x4f9c8c, 0xe0a850, 0x9a82c0], domes: [0x59c8a0],
         ground: night ? 0x8c86a8 : mix(look.apron, 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
   const rig = rigAt(look, 0);
@@ -810,6 +810,41 @@ export function farStreet(look: ArenaLook): Street {
     s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.6, 1.0, -17.2]], 0xb48ae8, 0xe0c0ff, 7);
   }
   for (const sx of [-1, 1]) lampAt(s, sx * 1.7, 1.7, -20.15, r.glows[0], true, 1.6);
+  return s;
+}
+
+/** One house behind the far King: where its front stands, how wide it is, its storeys, a shop or a home. */
+type FarPlot = readonly [x: number, z: number, wide: number, storeys: number, shop?: boolean];
+/**
+ * Where no whole street runs behind the far King, a few houses stand between
+ * the set's own landmarks: in the two gaps a phone sees, between him and the
+ * stands, and looking over the stands' awnings.
+ */
+const FAR_HOUSES: Readonly<Record<string, readonly FarPlot[]>> = {
+  meadow: [[-2.85, -18.9, 1.7, 1], [3.05, -18.9, 1.9, 1, true]],
+  bone: [[3.75, -18.7, 2.2, 2, true]],
+  snow: [[-4.05, -18.8, 1.9, 1], [3.7, -18.6, 2.3, 2, true]],
+  mystic: [[-3.75, -18.5, 2.3, 2, true], [3.9, -19.3, 2.1, 2]],
+  royal: [[3.7, -18.5, 2.3, 2, true]],
+  ice: [[3.1, -18.8, 1.9, 1, true]],
+  jungle: [[-2.7, -18.9, 1.6, 1], [2.7, -18.9, 1.6, 1]],
+  oasis: [[-3.95, -19, 2.1, 2, true], [4.05, -18.9, 1.9, 2]],
+  ghouta: [[-3.9, -18.9, 2.1, 2], [4.05, -19, 1.9, 2, true]],
+  dunes: [[-3.5, -19.1, 2.1, 2], [4.4, -18.9, 1.9, 2, true]],
+  copper: [[-3.75, -18.8, 2.3, 2, true], [3.75, -18.8, 2.3, 2]],
+  andalus: [[3.7, -18.8, 2.3, 2, true]],
+  alhambra: [[-3.7, -18.8, 2.3, 2, true]],
+  atlas: [[-4.0, -18.8, 2.1, 2], [3.75, -18.7, 2.2, 2, true]],
+};
+export function farHouses(look: ArenaLook): Street | null {
+  const plots = FAR_HOUSES[look.id];
+  if (!plots) return null;
+  const s = new Street(streetRecipe(look), `far:${look.id}`);
+  for (const [x, z, wide, n, shop = false] of plots) {
+    s.pave(x - wide / 2 - 0.2, x + wide / 2 + 0.2, z - 0.2, z + 1.4);
+    house(s, x, z, wide, { n, shop }, 1.15);
+  }
+  for (const sx of [-1, 1]) row(s, sx, 5.9, 9.7, FAR_Z, () => 2, { hidden: true });
   return s;
 }
 
