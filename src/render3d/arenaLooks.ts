@@ -542,11 +542,11 @@ const STREETS: Readonly<Record<string, ArenaLook["street"]>> = {
   neon: { night: true, far: true }, bone: { night: false, far: false }, royal: { night: false, far: false },
 };
 
-// Every look carries its stage palette. Every Golden Age arena stands in its town, on the
-// night sets with the lamps lit; the souk's and the palace courts' street runs behind the far King too.
+// Every look carries its stage palette. Every Golden Age arena stands in its town. Only by night does the street run
+// behind the far King too, its lamps lit; by day the set's own landmark stands there, alone against the sky.
 for (const look of [...Object.values(LOOKS), ...Object.values(ISLAMIC_LOOKS)]) {
   look.stage = stagePalette(look);
-  look.street = look.islamic ? { night: look.nightPools, far: look.backdrop === "minaret" } : STREETS[look.id];
+  look.street = look.islamic ? { night: look.nightPools, far: look.nightPools && look.backdrop === "minaret" } : STREETS[look.id];
 }
 
 /** Which Islamic world each trophy-road arena is staged in. */

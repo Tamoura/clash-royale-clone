@@ -56,6 +56,14 @@ export function lampsFrom(look: ArenaLook): number {
   return look.nightPools ? 1 : (look.lampsLit ?? 0);
 }
 
+const SKY_LUM = new THREE.Color();
+const HSL = { h: 0, s: 0, l: 0 };
+/** How bright an unlit lamp's glass is by day (a share of its colour): plain in a bright place, nearly its own colour under a duller sky. */
+export function dayGlass(look: ArenaLook): number {
+  const bright = SKY_LUM.set(look.sky).getHSL(HSL).l > 0.35;
+  return !bright ? 0.8 : lampsFrom(look) > 0 ? 0.6 : 0.35;
+}
+
 /** Dusk's ramp over the day phase: nothing before a third of the arc, full from 85%. */
 export function duskRamp(dayPhase: number): number {
   const t = Math.min(1, Math.max(0, (dayPhase - 0.3) / 0.55));

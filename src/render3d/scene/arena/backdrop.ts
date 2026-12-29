@@ -20,12 +20,11 @@ import type { ArenaLook, BackdropKind } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { CAM_HOME } from "../common";
 import { teamColor as liveTeamColor } from "../../teamColors";
-import { withSurfaces } from "../../look/surface";
 import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitSeat } from "./kits";
 import { makeWaterfall, type WaterfallHandle } from "./river";
-import { farHouses, farStreet } from "./street";
+import { farStreet } from "./street";
 import type { LightSpot } from "./lightPools";
 
 /** Camera "up" on screen for the host view: a world point's screen height is p·UP. */
@@ -264,7 +263,7 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
   let solid: THREE.Mesh | null = null;
   const solidGeo = kit.solid.build();
   if (solidGeo) {
-    const mat = withSurfaces(toon(0xffffff));
+    const mat = toon(0xffffff);
     mat.vertexColors = true;
     solid = new THREE.Mesh(solidGeo, mat);
     solid.name = "kit";
@@ -288,7 +287,7 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
     group.add(waterfall.mesh);
   }
 
-  const street = look.street?.far ? farStreet(look) : farHouses(look);
+  const street = look.street?.far ? farStreet(look) : null;
   if (street) group.add(street.build("far-street", glow));
 
   const silMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });

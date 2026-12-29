@@ -30,7 +30,7 @@ import {
   rimGlsl,
   toonRampGlsl,
 } from "../look/material";
-import { installMetal, isMetal, surfaceTier } from "../look/surface";
+import { installMetal, isMetal, metalShaders } from "../look/metal";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
 import { CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, TEAM_HUE_SPREAD, bodyMetal, teamHues } from "./rules";
@@ -690,7 +690,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     if (see) installSee(sh, see);
   };
   const key = see ? "cast-v5-see" : "cast-v5";
-  mat.customProgramCacheKey = () => `${key}-${surfaceTier()}`;
+  mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }
 

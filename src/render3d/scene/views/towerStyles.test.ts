@@ -19,7 +19,7 @@ import {
   towerStyle,
   type TowerEdition,
 } from "./towerStyles";
-import { DOME_LOBES, KEEP_PARTS, KEEP_TEX, PART, POSES, STAGE_END, STAGE_FALL, craftKeep, craftRuin } from "./towerCraft";
+import { DOME_LOBES, KEEP_PARTS, PART, POSES, STAGE_END, STAGE_FALL, craftKeep, craftRuin } from "./towerCraft";
 import { towerDome } from "../arena/build";
 
 const ALL: { look: ArenaLook; edition: TowerEdition }[] = [
@@ -226,7 +226,7 @@ describe("silhouette ink", () => {
     const g = keep("golden", 1).mesh.geometry;
     const f = g.getAttribute("aFlags");
     let roof = 0;
-    for (let i = 0; i < f.count; i++) if (Math.round(f.getY(i)) === KEEP_TEX.dome && f.getZ(i) < 0.5) roof++;
+    for (let i = 0; i < f.count; i++) if (Math.round(f.getY(i)) === 3 && f.getZ(i) < 0.5) roof++;
     // Four domes of 20 sides and 7 rows, the last row closing to the tip.
     expect(roof).toBe(4 * 20 * (6 * 2 + 1) * 3);
   });

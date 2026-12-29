@@ -568,14 +568,14 @@ function dome(s: Street, x: number, y: number, z: number, q: number, hex: number
     const mid = ((i + 0.5) / n) * Math.PI * 2;
     const up = Math.sin(((j + 0.5) / 4) * (Math.PI / 2));
     const nrm: V3 = [Math.sin(mid) * (1 - up * 0.8), up, Math.cos(mid) * (1 - up * 0.8)];
-    const c = tone(hex, (i % 2 ? 0.78 : 1.06) * (1 + j * 0.12));
+    const c = tone(hex, (i % 2 ? 0.88 : 1.04) * (1 + j * 0.12));
     s.walls.tri(at(i, j), at(i + 1, j), at(i + 1, j + 1), nrm, c);
     if (j < 3) s.walls.tri(at(i, j), at(i + 1, j + 1), at(i, j + 1), nrm, c);
   }
 }
 
 /** Golden Age: a flat roof behind a low wall, with whatever lives up there. */
-function flatRoof(s: Street, x: number, z: number, w: number, d: number, H: number, wall: number, what = s.rand()): void {
+function flatRoof(s: Street, x: number, z: number, w: number, d: number, H: number, wall: number, what = s.rand(), domed = s.pick(s.r.domes)): void {
   const { r } = s;
   s.flat(x, H, z, w, d, "roof", s.pick(r.roofs));
   const lip = tone(wall, 1.08);
@@ -586,7 +586,7 @@ function flatRoof(s: Street, x: number, z: number, w: number, d: number, H: numb
   if (what < 0.3) {
     const q = Math.min(w, d) * 0.34;
     s.slab(x, H, z - d / 2 + q * 1.05, q * 2.1, 0.22, q * 2.1, wall);
-    dome(s, x, H + 0.22, z - d / 2, q, s.pick(r.domes));
+    dome(s, x, H + 0.22, z - d / 2, q, domed);
     s.walls.tri([x - 0.06, H + 0.2 + q, z - d / 2], [x + 0.06, H + 0.2 + q, z - d / 2], [x, H + 0.6 + q, z - d / 2], [0, 0, 1], 0xe8b850);
   } else if (what < 0.55) {
     // A stair head with its own lit door.
@@ -607,10 +607,8 @@ function flatRoof(s: Street, x: number, z: number, w: number, d: number, H: numb
 }
 
 /** Classic: a tiled roof along the street, a gable to it, or a shop's stepped front with a row of bulbs. */
-function toyRoof(s: Street, x: number, z: number, w: number, d: number, H: number, wall: number, cell: StreetCell): void {
+function toyRoof(s: Street, x: number, z: number, w: number, d: number, H: number, wall: number, cell: StreetCell, kind = s.rand(), c = s.pick(s.r.roofs)): void {
   const { r } = s;
-  const c = s.pick(r.roofs);
-  const kind = s.rand();
   const half = w / 2 + 0.1;
   if (kind < 0.5) {
     const rise = 0.95;
@@ -662,14 +660,22 @@ interface HouseOptions {
   /** A shop or a home on the ground floor (else by chance). */
   shop?: boolean;
   d?: number;
-  /** What stands on a flat roof, 0..1 (flatRoof). */
+  /** What stands on a flat roof (flatRoof), or the kind of a tiled one (toyRoof), 0..1. */
   roof?: number;
-  /** Upper floors only (the ground floor is behind the stands). */
+  /** Upper floors only (the ground floor is behind the stands, or behind a marble run). */
   hidden?: boolean;
+  /** Its own wall, roof or dome colour (else by chance). */
+  wall?: number;
+  top?: number;
+  /** The drawing's size: bigger is fewer, larger windows on the same front. */
+  k?: number;
+  /** A plain front: no bay or balcony, no crates and baskets out on the street. */
+  tidy?: boolean;
 }
 
 /** One house, its front on z, `wide` round x, at `k` times the drawing's size. */
-export function house(s: Street, x: number, z: number, wide: number, o: HouseOptions, k = 1.2): void {
+export function house(s: Street, x: number, z: number, wide: number, o: HouseOptions): void {
+  const k = o.k ?? 1.2;
   const hd = ((o.d ?? DEPTH) * k) / 2;
   s.plots.push({ x, z: z - hd, hw: wide / 2, hd });
   s.put(x, z, k, () => drawHouse(s, 0, 0, wide / k, o));
@@ -678,7 +684,7 @@ export function house(s: Street, x: number, z: number, wide: number, o: HouseOpt
 function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions): void {
   const { r } = s;
   const d = o.d ?? DEPTH;
-  const wall = s.pick(r.walls);
+  const wall = o.wall ?? s.pick(r.walls);
   const cell = s.pick(["wall0", "wall1", "wall2", "wall0"] as const);
   const H = GROUND_FLOOR + (o.n - 1) * STOREY;
   const bays = Math.max(2, Math.round(w / 0.92));
@@ -712,8 +718,8 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
       s.wash(shopX, 0.6, z + 0.03, shopW * 1.7, 1.7, c, 0.14);
       s.walls.quad([shopX - shopW / 2 - 0.08, 0.86, z + 0.68], [shopW + 0.16, 0, 0], [0, 0.4, -0.66], s.pick(["awning0", "awning1", "awning2"] as const), 0xffffff);
       signAt(s, dx, 1.42, z + out, 1);
-      for (let i = 0; i < 2 + s.rand() * 2; i++) basketAt(s, shopX - shopW * 0.4 + i * 0.44, 0, z + 0.36 + (i % 2) * 0.12, 0.46);
-      if (s.rand() < 0.6) crateAt(s, shopX + shopW * 0.42, z + 0.5, 0.36);
+      for (let i = 0; !o.tidy && i < 2 + s.rand() * 2; i++) basketAt(s, shopX - shopW * 0.4 + i * 0.44, 0, z + 0.36 + (i % 2) * 0.12, 0.46);
+      if (!o.tidy && s.rand() < 0.6) crateAt(s, shopX + shopW * 0.42, z + 0.5, 0.36);
     } else {
       for (let b = 0; b < bays; b++) if (b !== doorBay) windowAt(s, at(b), 0.66, z);
       lampAt(s, dx + (doorBay ? -1 : 1) * 0.5, 1.12, z, r.golden ? 0xffb850 : 0xffc868);
@@ -722,7 +728,7 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
     }
   }
   // Upstairs: a window to each bay, one floor with a bay or a balcony.
-  const special = s.rand();
+  const special = o.tidy ? 0.6 : s.rand();
   for (let i = 1; i < o.n; i++) {
     const y = GROUND_FLOOR + (i - 1) * STOREY + 0.56;
     const zf = z + out;
@@ -742,8 +748,8 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
       plantAt(s, bx - w * 0.2, y - 0.43, zf + 0.3, 0.4);
     }
   }
-  if (r.golden) flatRoof(s, x, z, w, d, H, wall, o.roof);
-  else toyRoof(s, x, top, w, d, H, wall, cell);
+  if (r.golden) flatRoof(s, x, z, w, d, H, wall, o.roof, o.top);
+  else toyRoof(s, x, top, w, d, H, wall, cell, o.roof, o.top);
 }
 
 /** A row of houses wall to wall from |x| = x0 to x1 on side `sx`, fronts on z; an alley now and then. */
@@ -776,94 +782,53 @@ const FAR_Z = -20.1;
 const EDGE_X = 33;
 
 /**
- * The street behind the far King: tall houses close on either side of him,
- * a gate between them, the backs of the stands filled with lit upper floors,
- * and the row going on past the corners for wide screens.
+ * The street behind the far King, by night. A phone held upright shows two
+ * gaps of it, one each side of him, so each gap holds one big thing that
+ * reads at a glance: on the left a shop with its sign; on the right a house
+ * with its lights on or, on the Marble Run, a marble run. Between them stands
+ * a gate, quiet, for his health bar lies over it. Lit upper floors look over
+ * the stands, and the row goes on past the corners for wide screens.
  */
 export function farStreet(look: ArenaLook): Street {
   const s = new Street(streetRecipe(look), `street:${look.id}`);
   const { r } = s;
+  const big = 1.5;
   s.pave(-4.9, 4.9, -20.4, -16.35);
   for (const sx of [-1, 1]) {
     s.pave(sx < 0 ? -EDGE_X : 9.7, sx < 0 ? -9.7 : EDGE_X, -17.8, -16.35);
-    house(s, sx * 3.68, -18.3, 2.4, { n: sx < 0 || r.golden ? 3 : 2, shop: sx < 0 || r.golden, roof: sx < 0 ? 0.1 : 0.6 }, 1.24);
-    row(s, sx, 4.9, 9.7, FAR_Z, () => 3, { hidden: true });
+    row(s, sx, 4.9, 9.7, FAR_Z, () => 2, { hidden: true, k: big });
     row(s, sx, 9.7, EDGE_X, -17.75, (i) => (i % 3 === 1 ? 3 : 2));
-    crateAt(s, sx * 2.62, -17.5, 0.42);
-    crateAt(s, sx * 2.7, -17.55, 0.3, 0.34);
     lampAt(s, sx * 5.15, 1.75, -17.0, r.glows[0], false, 1.8);
   }
-  // The gate the street goes on through, and what rises over it.
-  tower(s, r.golden ? -1.05 : -1.5, -20.8); // beside the moon
   s.card(0, 1.08, -20.15, 2.2, 2.2, "gate", 0xffe0b0, 0.95);
   if (r.golden) {
+    house(s, -3.68, -18.3, 2.4, { n: 2, k: big, shop: true, tidy: true, wall: r.walls[1], roof: 0.1, top: 0x54f0a4 });
+    house(s, 3.68, -18.3, 2.4, { n: 2, k: big, shop: false, tidy: true, wall: r.walls[4], roof: 0.9 });
     s.slab(0, 0, -20.2, 5.0, 2.7, 0.9, r.walls[2], "wall2");
     for (let i = -3; i <= 3; i++) s.slab(i * 0.7, 2.7, -20.15, 0.42, 0.26, 0.3, r.trim, "white", false);
   } else {
+    house(s, -3.68, -18.3, 2.4, { n: 2, k: big, shop: true, tidy: true, wall: r.walls[3], roof: 0.6, top: r.roofs[0] });
+    house(s, 3.68, -19.2, 2.4, { n: 2, k: big, hidden: true, tidy: true, wall: r.walls[2], roof: 0.2, top: r.roofs[2] });
+    clockTower(s, -1.5, -20.8);
     s.face(0, 0, -20.2, 5.0, 2.2, "wall0", r.walls[0]);
     s.walls.quad([-2.6, 2.1, -20.0], [5.2, 0, 0], [0, 0.9, -1.0], "roof", r.roofs[1]);
     s.slab(0, 2.06, -19.98, 5.2, 0.1, 0.1, r.trim, "white", false);
-    // A run comes over the roofs, crosses the street under the clock and zigzags down a house front.
-    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.6, 1.0, -17.2]], 0xe884f4, 0xffd8ff, 7);
+    // The marble run of the Marble Run: from a high start it goes to and fro down four ramps into a basket.
+    s.run([[4.2, 2.1, -18.85], [2.5, 1.85, -18.6], [2.35, 1.7, -18.3], [4.05, 1.4, -18.1], [4.2, 1.25, -17.8], [2.5, 0.95, -17.6], [2.35, 0.8, -17.3], [3.9, 0.5, -17.1]], 0xe884f4, 0xffd8ff, 4);
   }
   for (const sx of [-1, 1]) lampAt(s, sx * 1.7, 1.7, -20.15, r.glows[0], true, 1.6);
   return s;
 }
 
-/** One house behind the far King: where its front stands, how wide it is, its storeys, a shop or a home. */
-type FarPlot = readonly [x: number, z: number, wide: number, storeys: number, shop?: boolean];
-/**
- * Where no whole street runs behind the far King, a few houses stand between
- * the set's own landmarks: in the two gaps a phone sees, between him and the
- * stands, and looking over the stands' awnings.
- */
-const FAR_HOUSES: Readonly<Record<string, readonly FarPlot[]>> = {
-  meadow: [[-2.85, -18.9, 1.7, 1], [3.05, -18.9, 1.9, 1, true]],
-  bone: [[3.75, -18.7, 2.2, 2, true]],
-  snow: [[-4.05, -18.8, 1.9, 1], [3.7, -18.6, 2.3, 2, true]],
-  mystic: [[-3.75, -18.5, 2.3, 2, true], [3.9, -19.3, 2.1, 2]],
-  royal: [[3.7, -18.5, 2.3, 2, true]],
-  ice: [[3.1, -18.8, 1.9, 1, true]],
-  jungle: [[-2.7, -18.9, 1.6, 1], [2.7, -18.9, 1.6, 1]],
-  oasis: [[-3.95, -19, 2.1, 2, true], [4.05, -18.9, 1.9, 2]],
-  ghouta: [[-3.9, -18.9, 2.1, 2], [4.05, -19, 1.9, 2, true]],
-  dunes: [[-3.5, -19.1, 2.1, 2], [4.4, -18.9, 1.9, 2, true]],
-  copper: [[-3.75, -18.8, 2.3, 2, true], [3.75, -18.8, 2.3, 2]],
-  andalus: [[3.7, -18.8, 2.3, 2, true]],
-  alhambra: [[-3.7, -18.8, 2.3, 2, true]],
-  atlas: [[-4.0, -18.8, 2.1, 2], [3.75, -18.7, 2.2, 2, true]],
-  workshop: [], forge: [], // (their workshops and kilns fill the gaps: only the roofs over the stands)
-};
-export function farHouses(look: ArenaLook): Street | null {
-  const plots = FAR_HOUSES[look.id];
-  if (!plots) return null;
-  const s = new Street(streetRecipe(look), `far:${look.id}`);
-  for (const [x, z, wide, n, shop = false] of plots) {
-    s.pave(x - wide / 2 - 0.2, x + wide / 2 + 0.2, z - 0.2, z + 1.4);
-    house(s, x, z, wide, { n, shop }, 1.15);
-  }
-  for (const sx of [-1, 1]) row(s, sx, 5.9, 9.7, FAR_Z, () => 2, { hidden: true });
-  return s;
-}
-
-/**
- * What rises over the gate. Golden Age: a wind tower, a square shaft that
- * catches the breeze for the rooms below. Classic: the toy town's clock
- * tower, a lit face under a pointed roof.
- */
-function tower(s: Street, x: number, z: number): void {
-  const { golden, walls, trim, domes, roofs, glows } = s.r;
-  const w = golden ? 1.25 : 1.5;
-  s.slab(x, 0, z, w, 6.3, w, walls[golden ? 0 : 2], golden ? "wall0" : "wall1");
-  for (const y of golden ? [4.9, 6.3] : [2.4, 4.3]) s.slab(x, y, z + 0.06, w + 0.14, 0.13, w + 0.12, y === 4.9 ? domes[0] : trim, "white", false);
-  s.card(x, golden ? 4.2 : 3.4, z + 0.015, 0.56, 0.7, "win1", glows[0], 1.5);
-  if (golden) {
-    for (let i = 0; i < 4; i++) s.card(x + (i - 1.5) * 0.28, 5.62, z + 0.015, 0.17, 0.95, "win0", glows[1], 1.1);
-    return;
-  }
-  s.card(x, 5.25, z + 0.015, 1.2, 1.3, "clock", 0xffe2a8, 1.35);
-  s.walls.tri([x - 0.95, 6.25, z + 0.12], [x + 0.95, 6.25, z + 0.12], [x, 8, z - 0.7], [0, 0.45, 0.89], roofs[1], "roof");
-  for (const e of [-1, 1]) s.walls.tri([x + e * 0.95, 6.25, z + (e < 0 ? -1.5 : 0.12)], [x + e * 0.95, 6.25, z + (e < 0 ? 0.12 : -1.5)], [x, 8, z - 0.7], [e * 0.89, 0.45, 0], tone(roofs[1], 0.8));
+/** The toy town's clock tower beside the moon: a lit face under a pointed roof, low enough for a phone to show all of it. */
+function clockTower(s: Street, x: number, z: number): void {
+  const { walls, trim, roofs } = s.r;
+  const w = 1.5;
+  s.slab(x, 0, z, w, 5.2, w, walls[2], "wall1");
+  for (const y of [2.4, 3.2]) s.slab(x, y, z + 0.06, w + 0.14, 0.13, w + 0.12, trim, "white", false);
+  s.card(x, 4.15, z + 0.015, 1.2, 1.3, "clock", 0xffe2a8, 1.35);
+  s.walls.tri([x - 0.95, 5.15, z + 0.12], [x + 0.95, 5.15, z + 0.12], [x, 6.7, z - 0.7], [0, 0.45, 0.89], roofs[1], "roof");
+  for (const e of [-1, 1]) s.walls.tri([x + e * 0.95, 5.15, z + (e < 0 ? -1.5 : 0.12)], [x + e * 0.95, 5.15, z + (e < 0 ? 0.12 : -1.5)], [x, 6.7, z - 0.7], [e * 0.89, 0.45, 0], tone(roofs[1], 0.8));
 }
 
 /** Rows of a side town: the z of each front. A street's width between a roof and the next door, and the river kept clear. */

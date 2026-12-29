@@ -29,7 +29,7 @@ import { groundTexture, hashString } from "./groundPaint";
 import { buildLife, updateLife, type Life } from "./life";
 import { LightPools, poolRadius, type LightSpot } from "./lightPools";
 import { Beams, SHAFTS } from "./beams";
-import { LAMP_UNIFORMS, WAKE_SEC, eveningAt, harvestLamps, lampsFrom } from "./lamplight";
+import { LAMP_UNIFORMS, WAKE_SEC, dayGlass, eveningAt, harvestLamps } from "./lamplight";
 import { buildRiver, type RiverHandle } from "./river";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { dressStreets, updateStreets, type Street } from "./street";
@@ -40,7 +40,6 @@ import { emblemTones, floorColor } from "./classicLandmarks";
 import { floorPrint } from "./floorPrint";
 import { applyFestoons, orientFestoons } from "./festoons";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
-import { SURF } from "../../look/surface";
 
 /** Everything the arena art keeps per Battle3D between frames. */
 interface ArenaArt {
@@ -869,10 +868,9 @@ export function finishArena(b: Battle3D): RiverHandle {
   return river;
 }
 
-/** The kerb round the Golden Age court, a run of cut stones (look/surface.ts); the same from either end, like the decks. */
+/** The kerb round the Golden Age court: the same from either end, like the decks. */
 function goldenKerb(): THREE.Mesh | null {
   const kerb = new Sculpt();
-  kerb.surf = SURF.cut;
   const hw = ARENA_WIDTH / 2 + 0.45;
   const hd = ARENA_HEIGHT / 2 + 0.15;
   const stone = tone(LOOK.edging, 1.0, 1.25);
@@ -962,7 +960,7 @@ export function updateRiver(b: Battle3D, dt: number): void {
     const asleep = !b.still && !b.showcase && b.syncState && b.syncState.time < WAKE_SEC;
     const eve = eveningAt(LOOK, b.dayPhase, b.festive, asleep ? b.syncState.time : null);
     LAMP_UNIFORMS.uEve.value = eve;
-    LAMP_UNIFORMS.uGlass.value = lampsFrom(LOOK) > 0 ? 0.6 : 0.35;
+    LAMP_UNIFORMS.uGlass.value = dayGlass(LOOK);
     if (!b.still) LAMP_UNIFORMS.uLampT.value += dt;
     // Ramadan's dusk (S50): the lanterns' pools and the lit windows show as at dusk.
     art.pools?.update(b.festive ? Math.max(b.dayPhase, FESTIVE_DUSK.poolPhase) : b.dayPhase, b.syncState, eve);

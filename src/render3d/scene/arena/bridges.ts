@@ -20,7 +20,6 @@ import * as THREE from "three";
 import { BRIDGE_XS, RIVER_Y } from "../../../game/arena";
 import type { ArenaLook } from "../../arenaLooks";
 import { toWorld } from "../common";
-import { SURF } from "../../look/surface";
 import { Sculpt, sculptMaterial, tone } from "../views/towerCraft";
 
 const lit = (_x: number, _y: number, _z: number, ny: number): number => (ny > 0.7 ? 1.06 : ny < -0.4 ? 0.7 : 1);
@@ -131,10 +130,8 @@ function gatehouse(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
   s.box(2.1, 0.24, HALF_LEN * 2, SLATE, x, 0.1, 0, 0, lit);
   // A tiled slate deck framed in thin gold strips (two flat gold slabs
   // read as yellow UI squares in black frames).
-  s.surf = SURF.none; // plain plates underfoot: the troops cross here
   s.box(1.7, 0.08, 2.0, 0x4a5172, x, 0.25, 0, 0, lit);
   s.box(1.15, 0.09, 1.3, 0x5c6488, x, 0.27, 0, 0, lit);
-  s.surf = "auto";
   for (const sx of [-1, 1]) s.box(0.06, 0.1, 2.0, GOLD, x + sx * 0.85, 0.26, 0, 0, lit);
   for (const sz of [-1, 1]) s.box(1.15, 0.1, 0.05, GOLDLT, x, 0.28, sz * 0.65, 0, lit);
   for (const sz of [-1, 1]) {

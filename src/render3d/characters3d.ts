@@ -21,7 +21,7 @@ import {
   syncRim,
   toonRampGlsl,
 } from "./look/material";
-import { COLOR_METAL, installMetal, surfaceTier } from "./look/surface";
+import { COLOR_METAL, installMetal, metalShaders } from "./look/metal";
 import { currentQuality } from "./quality";
 import { ARABIC, THEME } from "./theme";
 import { SPARKS } from "../ui/sparksColors";
@@ -213,7 +213,7 @@ function addRimLight(
   dark: THREE.Color | null = null,
 ): void {
   mat.onBeforeCompile = (sh) => {
-    // A baked creature's or building's steel and brass shine (look/surface.ts).
+    // A baked creature's or building's steel and brass shine (look/metal.ts).
     if (cacheKey === "baked") installMetal(sh, COLOR_METAL);
     if (ink) installInk(sh);
     if (ink && mat.userData.aoTop) sh.uniforms.uAoTop = mat.userData.aoTop;
@@ -259,7 +259,7 @@ function addRimLight(
     );
   };
   // Explicit key lets Three share this one shader variant across the roster.
-  mat.customProgramCacheKey = () => (cacheKey === "baked" ? `baked-${surfaceTier()}` : cacheKey);
+  mat.customProgramCacheKey = () => (cacheKey === "baked" ? `baked-${metalShaders()}` : cacheKey);
 }
 
 export function toon(color: number): THREE.MeshToonMaterial {

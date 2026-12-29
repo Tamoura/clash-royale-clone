@@ -377,16 +377,17 @@ export const MOON_SEAS: readonly (readonly [x: number, y: number, from: number, 
 const MOON_FRAG = /* glsl */ `
   uniform float uIntensity;
   uniform vec3 uColor;
+  uniform vec3 uAir;
   varying vec2 vP;
   void main() {
     float r = 0.8;
     float d = length(vP);
     float moon = smoothstep(r, r - 0.04, d);
-    // Grey seas on a bright face, a soft limb, and a round of blue light in the air about it.
+    // Grey seas on a bright face, a soft limb, and a round of light in the air about it.
     float seas = ${MOON_SEAS.map(([x, y, from, to, k]) => `${k.toFixed(2)} * smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, length(vP - vec2(${x.toFixed(2)}, ${y.toFixed(2)})))`).join(" + ")};
     float face = 1.04 - 0.36 * min(1.0, seas) - 0.2 * smoothstep(0.45, 1.0, d / r);
     float halo = max(0.0, (1.6 - d) / (1.6 - r));
-    vec3 col = uColor * moon * face + vec3(0.16, 0.27, 0.62) * halo * halo * (1.0 - moon);
+    vec3 col = uColor * moon * face + uAir * halo * halo * (1.0 - moon);
     gl_FragColor = vec4(col * uIntensity, 1.0);
   }
 `;
@@ -459,6 +460,7 @@ function buildSkyRig(b: Battle3D): SkyRig {
     uniforms: {
       uIntensity: { value: 0 },
       uColor: { value: new THREE.Color(0xf4f1e6) },
+      uAir: { value: new THREE.Vector3() },
     },
     vertexShader: MOON_VERT,
     fragmentShader: MOON_FRAG,
@@ -640,6 +642,8 @@ export function gradeSky(b: Battle3D, dt: number): void {
     ZEN.lerp(WHITE, 0.4 * flash);
     HOR.lerp(WHITE, 0.45 * flash);
   }
+  // The air about the moon: blue, or a warm haze over the kilns and the copper market.
+  (sky3.moon.uniforms["uAir"].value as THREE.Vector3).fromArray(LOOK.band.kind === "lava" ? [0.42, 0.17, 0.06] : [0.16, 0.27, 0.62]);
   const u = sky3.dome.uniforms;
   (u["uFog"].value as THREE.Color).copy(FOG);
   (u["uHor"].value as THREE.Color).copy(HOR);
