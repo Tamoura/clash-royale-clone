@@ -331,9 +331,9 @@ function stall(s: Sculpt, x: number, z: number, side: "player" | "enemy", rand: 
 /**
  * Build the Golden Age surround into `parent`; returns the gallery crowd
  * seats. `glow` makes the dimmable glow material for the lantern cores and
- * the lamp-lit windows (without it they are sculpted lit).
+ * the lamp-lit windows.
  */
-export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glow?: (color: number) => THREE.Material): CrowdSeat[] {
+export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glow: (color: number) => THREE.MeshBasicMaterial): CrowdSeat[] {
   const s = new Sculpt(lit);
   // Per side, so a portrait phone culls them whole: the houses and street
   // lanterns are the outer ring (hidden below L2), the palms the fallback
@@ -354,10 +354,10 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
     for (const sz of [-1, 1]) contactShadow(s, sx * (GAL_X + 1), sz * 2.6, 0.9, 0.55, look.apron, 1.3);
     stall(s, sx * (GAL_X + 1), -2.6, "enemy", rand);
     stall(s, sx * (GAL_X + 1), 2.6, "player", rand);
-    if (look.street && glow) {
+    if (look.street) {
       // The town down this side: rows of houses, each with its own bit of street (street.ts).
       const st = sideStreet(look, sx, GAL_X + GAL_DEPTH + 1.75);
-      const m = st.build("golden-town", glow as (color: number) => THREE.MeshBasicMaterial);
+      const m = st.build("golden-town", glow);
       m.userData.dressing = "forest";
       parent.add(m);
       (parent.userData.streets ??= []).push({ lights: st.lights, pools: st.pools });
@@ -372,7 +372,7 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
       town[sx].box(9.5, 0.02, 0.9, street, sx * (GAL_X + GAL_DEPTH + 5.6), -0.051, az, 0, () => 1);
     }
     // The town edge beyond: houses that never overlap, then palms between them.
-    const glowTo = glow ? lamps[sx] : town[sx];
+    const glowTo = lamps[sx];
     const lots = townLots(sx, mulberry(7919 + sx));
     for (const lot of lots) {
       contactShadow(town[sx], lot.x, lot.z, lot.hw * 1.12 + 0.2, lot.hd * 1.12 + 0.2, look.apron, 1.4);
@@ -402,15 +402,13 @@ export function buildGoldenSurround(parent: THREE.Object3D, look: ArenaLook, glo
       m.userData.dressing = tier;
       parent.add(m);
     }
-    if (glow) {
-      const mat = glow(0xffffff);
-      (mat as THREE.MeshBasicMaterial).vertexColors = true;
-      const m = lamps[sx].mesh(mat, "golden-town-lamps");
-      if (m) {
-        m.castShadow = m.receiveShadow = false;
-        m.userData.dressing = "outer";
-        parent.add(m);
-      }
+    const mat = glow(0xffffff);
+    mat.vertexColors = true;
+    const m = lamps[sx].mesh(mat, "golden-town-lamps");
+    if (m) {
+      m.castShadow = m.receiveShadow = false;
+      m.userData.dressing = "outer";
+      parent.add(m);
     }
   }
   return seats;

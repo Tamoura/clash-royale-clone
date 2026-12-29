@@ -645,40 +645,9 @@ function penguins(k: Kit): void {
   k.part("fish tail", cone(0.1, 0.16, 3), 0x8aa0b8, { x: 4.5, y: 0.08, z: -17.7, rz: Math.PI / 2, sz: 0.3 });
 }
 
-/** Marble Run: two tall toy marble runs, zigzag ramps on posts, glass marbles, stacked blocks. */
+/** Marble Run: the toy street itself is street.ts; here lie the big glass marbles left out to play. */
 function marbles(k: Kit): void {
-  const L = k.look;
-  const toys = [0xe0455a, 0x3b6fe0, 0xf2c14e, 0x59c8a0, 0xb070e0];
-  const pink = L.neon?.enemy ?? 0xff4fd8;
-  const cyan = 0x59d6ff;
-  // A low toy shelf along the back, building blocks stacked on it.
-  k.part("toy shelf", box(26, 1.0, 1.0), 0x3a3560, { y: 0.44, z: KIT_BACK_Z - 0.6 });
-  for (let i = -4; i <= 4; i++) {
-    const h = 0.6 + ((i * 7 + 13) % 5) * 0.2;
-    k.part("block", box(1.1, h, 0.9), toys[(i + 7) % toys.length], { x: i * 2.8, y: 0.94 + h / 2, z: KIT_BACK_Z - 0.6, ry: i * 0.3 });
-  }
-  // The two runs: a post, ramps zigzagging down it, a funnel on top.
-  for (const sx of [-1, 1]) {
-    const x = sx * 4.2;
-    const z = -20.0;
-    k.part("run post", box(0.3, 5.2, 0.3), 0xf2ece0, { x, y: 2.56, z });
-    for (let r = 0; r < 5; r++) {
-      const y = 0.7 + r * 0.95;
-      const dir = r % 2 ? 1 : -1;
-      k.part("run ramp", box(2.2, 0.08, 0.36), toys[(r + (sx > 0 ? 2 : 0)) % toys.length], { x: x + dir * 0.9, y, z: z + 0.3, rz: dir * 0.22 });
-      k.part("ramp rail", box(2.2, 0.05, 0.05), r % 2 ? pink : cyan, { x: x + dir * 0.9, y: y + 0.1, z: z + 0.5, rz: dir * 0.22 }, { glow: true });
-      k.part("run marble", ball(0.14, 6, 4), toys[(r + 3) % toys.length], { x: x + dir * (0.3 + r * 0.25), y: y + 0.2, z: z + 0.3 });
-    }
-    k.part("run funnel", cone(0.7, 0.8, 10), sx < 0 ? 0xf2c14e : 0x59c8a0, { x, y: 5.6, z, rx: Math.PI });
-    k.part("funnel rim", new THREE.TorusGeometry(0.7, 0.05, 3, 10), sx < 0 ? pink : cyan, { x, y: 6.0, z, rx: Math.PI / 2 }, { glow: true });
-    k.light(x, 3, z + 0.8, sx < 0 ? pink : cyan, 2.0);
-  }
-  // A heap of big glass marbles and a spinning top resting on its side, at the front.
-  for (const [x, z, c] of [[-1.8, -17.8, 0], [-1.3, -18.1, 1], [-1.6, -18.4, 2], [1.8, -17.9, 3], [2.2, -18.3, 4]] as const) {
-    k.part("marble", ball(0.24, 8, 6), toys[c], { x, y: 0.24, z });
-  }
-  k.part("top", cone(0.4, 0.6, 10), 0xe0455a, { x: 6.2, y: 0.3, z: -18.0, rz: 1.2 });
-  k.part("top stem", cyl(0.05, 0.05, 0.4, 5), 0xf2ece0, { x: 5.9, y: 0.4, z: -18.0, rz: 1.2 });
+  for (const [x, z, c] of [[-2.0, -17.5, 0xf2c14e], [-1.5, -17.8, 0x59c8a0], [2.0, -17.6, 0xb070e0], [2.4, -18.0, 0xf09a4a]] as const) k.part("marble", ball(0.24, 8, 6), c, { x, y: 0.24, z });
 }
 
 /** One snowman: three snowballs, coal eyes, a carrot nose, a scarf and twig arms. */
@@ -1040,19 +1009,12 @@ function farTerrace(k: Kit): void {
   }
 }
 
-/** What stands before the street behind the far King (street.ts builds the street itself). */
-function streetFront(k: Kit): void {
-  if (k.look.islamic) return;
-  // Big glass marbles and a spinning top left out to play.
-  for (const [x, z, c] of [[-2.0, -17.5, 0xf2c14e], [-1.5, -17.8, 0x59c8a0], [2.0, -17.6, 0xb070e0], [2.4, -18.0, 0xf09a4a]] as const) k.part("marble", ball(0.24, 8, 6), c, { x, y: 0.24, z });
-}
-
 /** Build the kit for `kind`, dressed in the look's palette. */
 export function buildKit(kind: BackdropKind, look: ArenaLook): Kit {
   const k = new Kit(look);
   k.zShift = KIT_SHIFT;
-  if (look.street?.far) streetFront(k);
-  else {
+  // Where a whole street stands behind the far King (street.ts), the palace gate makes way for it.
+  if (kind !== "minaret" || !look.street?.far) {
     KITS[kind](k);
     if (kind === "minaret" || kind === "alhambra") forecourt(k);
   }

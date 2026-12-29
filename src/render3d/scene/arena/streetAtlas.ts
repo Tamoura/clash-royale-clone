@@ -251,7 +251,7 @@ function shop(g: G, golden: boolean): void {
     }
     box(g, 5, y, 118, 3, "#4a2a26");
   }
-  for (const x of [0, 40, 84, 123]) box(g, x, 0, 5, 64, "#4a2c2c");
+  for (const x of [0, 123]) box(g, x, 0, 5, 64, "#4a2c2c"); // no posts between: with a shelf they would make crosses
   box(g, 0, 0, 128, 5, "#4a2c2c");
 }
 
@@ -360,8 +360,8 @@ function folk(g: G, golden: boolean, i: number): void {
 
 /** The eight trades: the board's own light (street.ts lays it on the wall and the lights list carries it). */
 export const SIGN_COLORS: Readonly<Record<"golden" | "classic", readonly number[]>> = {
-  golden: [0xffb84a, 0x3fd0b8, 0xffd070, 0xffa850, 0xb89aff, 0x58d8a0, 0xffc040, 0x6fe0d0],
-  classic: [0xffc050, 0x4fe0c0, 0xffe070, 0xffb060, 0xb894ff, 0x7fe08a, 0xffd050, 0x70e0d8],
+  golden: [0xffc050, 0x3fd0b8, 0xffd070, 0xffba68, 0xb89aff, 0x58d8a0, 0xffc040, 0x6fe0d0],
+  classic: [0xffc050, 0x4fe0c0, 0xffe070, 0xffbe70, 0xb894ff, 0x7fe08a, 0xffd050, 0x70e0d8],
 };
 const hex = (c: number): string => `#${c.toString(16).padStart(6, "0")}`;
 

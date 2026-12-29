@@ -25,6 +25,7 @@
  */
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
+import { BLOOM_LUMA, litClamp } from "../../look/material";
 import type { QualityLevel } from "../../quality";
 import { LIGHT_RIG, rigAt, type RigState } from "../sky";
 import { tone } from "../views/towerCraft";
@@ -86,17 +87,17 @@ export function streetRecipe(look: ArenaLook): StreetRecipe {
     ? {
         walls: night ? [0xe0b98c, 0xd19a72, 0xe6cda4, 0xc48f86, 0xd8b0a4] : [mix(t!.plaster, 0xf6ead2, 0.62), mix(t!.plaster, 0xf6ead2, 0.4), mix(t!.plaster, 0xe8b890, 0.55), mix(t!.plaster, 0xf8f0e0, 0.8)],
         trim: 0xe2c08a, wood: 0x7a4a2c, roofs: [0xc8a27c, 0xb8947c], domes: [0x1aa3a0, look.islamic!.dome, 0xd8b060],
-        ground: night ? 0x8e80a0 : mix(t!.plaster, look.apron, 0.6), glows: [0xffb45c, 0xffc878, 0xffa448, 0xffd898, 0xffb45c, 0x86e0cc],
+        ground: night ? 0x8e80a0 : mix(t!.plaster, look.apron, 0.6), glows: [0xffbc66, 0xffc878, 0xffb860, 0xffd898, 0xffbc66, 0x86e0cc],
       }
     : {
         walls: night ? [0xc87860, 0xb06a7a, 0x7fbfa8, 0xe2c27c, 0xa48fd0, 0xd8a48c] : [0xd8876a, 0xf0dcae, 0xa8d0b8, 0xf2e8d6, 0xe8b88a, 0xb8c4d8],
         trim: 0xf4e6cc, wood: 0x6a4632, roofs: night ? [0x9a78a8, 0x5a9a90, 0xb87a78, 0xc09a5a] : [0xa86a4a, 0x7a8a96, 0x9a7a5a], domes: [0x59c8a0],
-        ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffae58, 0xffe0a0, 0xffc870, 0xa8f0d0],
+        ground: night ? 0x8c86a8 : mix(hexOf(look.apron), 0xe8dcc0, 0.35), glows: [0xffbe60, 0xffd488, 0xffba6a, 0xffe0a0, 0xffc870, 0xa8f0d0],
       };
   const rig = rigAt(look, 0);
   return {
     front: rigLight(rig, 0, 1), up: rigLight(rig, 1, 0),
-    golden, night, ...base, water: tone(mix(look.band.fill, night ? 0x9ab0d8 : 0xffffff, 0.2), night ? 0.92 : 0.84, 0.9),
+    golden, night, ...base, water: tone(mix(look.band.fill, night ? 0x7fc0d8 : 0xffffff, night ? 0.36 : 0.2), night ? 1.3 : 0.84, night ? 0.75 : 0.9),
     low: night ? [1.3, 0.98, 0.7] : [0.84, 0.82, 0.86],
     high: night ? (golden ? [0.62, 0.52, 0.74] : [0.64, 0.56, 0.9]) : [1.0, 0.99, 0.96],
     sky: night ? (golden ? [0.5, 0.5, 0.8] : [0.6, 0.57, 0.86]) : [1.02, 1.0, 0.96],
@@ -162,10 +163,14 @@ class Walls {
     const top = Math.max(0, n[1]) * 0.9;
     this.pos.push(x + p[0] * size, p[1] * size, z + p[2] * size);
     this.uv.push(u, v);
-    for (let k = 0; k < 3; k++) {
+    const c = [C.r, C.g, C.b].map((v0, k) => {
       const wall = (low[k] + (high[k] - low[k]) * t) * front[k];
-      this.col.push((k ? (k === 1 ? C.g : C.b) : C.r) * (wall + (sky[k] * up[k] - wall) * top));
-    }
+      return v0 * (wall + (sky[k] * up[k] - wall) * top);
+    });
+    // A white wall in full sun rolls off under the bloom line, as the troops do (look/material.ts).
+    const l = c[0] * BLOOM_LUMA[0] + c[1] * BLOOM_LUMA[1] + c[2] * BLOOM_LUMA[2];
+    const roll = l > 0 ? litClamp(l) / l : 1;
+    this.col.push(c[0] * roll, c[1] * roll, c[2] * roll);
   }
 
   /** A quad from its lower left corner `o` along `u` and `v` (seen from the side u x v points to). */
@@ -295,11 +300,12 @@ export class Street {
   readonly pools: LightSpot[] = [];
   readonly rand: () => number;
   /** Which picture hangs out next: neighbours never sell the same thing. */
-  signs = 0;
+  signs: number;
 
   constructor(readonly r: StreetRecipe, seed: string) {
     this.walls = new Walls(r, this.pencil);
     let a = hashString(seed) >>> 0;
+    this.signs = a % SIGNS;
     this.rand = () => {
       a = (a + 0x6d2b79f5) | 0;
       let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -368,7 +374,7 @@ export class Street {
 
   /** A marble run through `pts`: a coloured trough with two glowing rails, on posts; `marbles` roll down it. */
   run(pts: readonly V3[], hex: number, rail: number, marbles: number): void {
-    const n = (pts.length - 1) * 5;
+    const n = (pts.length - 1) * 8;
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
     const at = curve.getSpacedPoints(n);
     const W = 0.2;
@@ -388,7 +394,7 @@ export class Street {
         const east = dir[0] > 0;
         this.walls.quad(east ? [o[0], o[1] - 0.12, o[2]] : [o[0] + dir[0], o[1] + dir[1] - 0.12, o[2] + dir[2]], east ? long : [-long[0], -long[1], -long[2]], [0, 0.24, 0], "white", hex);
       }
-      if (i % 5 === 2 && a.y > 0.8) this.slab(a.x, -0.05, a.z - 0.1, 0.1, a.y, 0.1, this.r.wood, "white", false);
+      if (i % 8 === 3 && a.y > 0.8) this.slab(a.x, -0.05, a.z - 0.1, 0.1, a.y, 0.1, this.r.wood, "white", false);
     }
     // It ends in a round tub of marbles.
     const end = at[n];
@@ -401,7 +407,7 @@ export class Street {
       const p = at[Math.floor(phase * n)];
       const c = [0xffd060, 0x7ff0c0, 0xd0a0ff, 0xffa860][i % 4];
       this.rollers.push({ card: this.cards.count, track, phase });
-      this.card(p.x, p.y + 0.2, p.z, 0.4, 0.4, "marble", c, 1.25, true, 0.7);
+      this.card(p.x, p.y + 0.2, p.z, 0.46, 0.46, "marble", c, 1.3, true, 0.7);
     }
   }
 
@@ -479,6 +485,7 @@ export function updateStreets(streets: readonly THREE.Object3D[], hemi: THREE.He
     (walls.material as THREE.MeshBasicMaterial).color.setRGB(light[0] / s.dawn[0], light[1] / s.dawn[1], light[2] / s.dawn[2]);
     if (still || !s.rolling || !s.rollers.length) continue;
     const at = ((o as THREE.Mesh).geometry as THREE.BufferGeometry).getAttribute("iP") as THREE.InstancedBufferAttribute;
+    at.clearUpdateRanges(); // of a frame that never drew it
     for (const m of s.rollers) {
       const n = m.track.length / 3 - 1;
       const f = ((STREET_CLOCK.value / ROLL_SEC + m.phase) % 1) * n;
@@ -825,7 +832,7 @@ export function farStreet(look: ArenaLook): Street {
     s.card(0, 1.0, -20.15, 2.0, 2.0, "gate", 0xffe0b0, 0.95);
     clockTower(s, -0.25, -20.7);
     // A run comes over the roofs, crosses the street under the clock and zigzags down a house front.
-    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.2], [3.0, 1.8, -16.9], [4.7, 1.0, -16.8]], 0xb48ae8, 0xe0c0ff, 7);
+    s.run([[-9.6, 7.0, -20.8], [-6.6, 6.6, -20.4], [-3.4, 6.2, -19.6], [0, 5.5, -19.2], [3.2, 5.0, -19.0], [5.3, 4.2, -18.0], [4.4, 3.4, -17.3], [2.7, 2.6, -17.25], [3.0, 1.8, -17.1], [4.7, 1.0, -17.15]], 0xb48ae8, 0xe0c0ff, 7);
   }
   for (const sx of [-1, 1]) lampAt(s, sx * 1.7, 1.7, -20.15, r.glows[0], true, 1.6);
   return s;
@@ -876,7 +883,7 @@ export function sideStreet(look: ArenaLook, sx: number, inner: number, outer = 2
   });
   s.put(sx * (inner + 1.9), SIDE_ROWS[1] + 1.7, 1.2, () => cartAt(s, 0, 0));
   s.put(sx * (inner + 3.2), SIDE_ROWS[2] + 1.5, 1.2, () => cartAt(s, 0, 0));
-  s.put(sx * (inner - 0.2), SIDE_ROWS[1] + 3.1, 1.2, () => folkAt(s, 0, 0));
+  s.put(sx * (inner + (s.r.golden ? -0.2 : 2.9)), SIDE_ROWS[1] + 3.1, 1.2, () => folkAt(s, 0, 0));
   if (s.r.golden) canal(s, sx, inner, outer);
   else if (s.r.night) runs(s, sx, inner);
   return s;

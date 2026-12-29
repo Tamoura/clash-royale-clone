@@ -328,11 +328,11 @@ function terrace(s: Sculpt, sx: number, zc: number, len: number, cloth: number, 
  * Build the classic surround into `parent`; returns the terrace crowd seats.
  * `phoneReach` is how far past the court a portrait phone sees (bushes there).
  */
-/** Outer-ring theme per look (art bible section 4). */
-export type OuterTheme = "village" | "chalets" | "basalt" | "toys";
+/** Outer-ring theme per look (art bible section 4); the looks with a street have a town there instead (ArenaLook.street). */
+export type OuterTheme = "village" | "chalets" | "basalt";
 export const OUTER_THEMES: Readonly<Record<string, OuterTheme>> = {
-  meadow: "village", swamp: "village", jungle: "village", workshop: "village", royal: "village",
-  bone: "village", mystic: "village", snow: "chalets", ice: "chalets", forge: "basalt", neon: "toys",
+  meadow: "village", swamp: "village", jungle: "village", workshop: "village",
+  mystic: "village", snow: "chalets", ice: "chalets", forge: "basalt",
 };
 
 /** Where the outer ring's set pieces stand: clear of the river, spread along the side. */
@@ -429,22 +429,10 @@ function outerPiece(s: Sculpt, theme: OuterTheme, i: number, x: number, z: numbe
       s.box(1.0, 0.7, 0.8, 0x3a3236, x, 0.35, z + 1.2, 0, lit);
       s.box(0.5, 0.25, 0.04, 0xff8a3a, x, 0.35, z + 1.61, 0, () => 1);
       break;
-    case "toys": {
-      // The Marble Run's toy town: a stack of building blocks, a marble on top.
-      const blocks = [0xe0455a, 0x3b6fe0, 0xf2c14e, 0x59c8a0, 0xb070e0];
-      let y = 0;
-      for (let k = 0; k < 3; k++) {
-        const sz = 1.2 - k * 0.25;
-        s.box(sz, sz * 0.8, sz, blocks[(i + k) % blocks.length], x + (k % 2 ? 0.12 : -0.1), y + sz * 0.4, z, (i + k) * 0.4, lit);
-        y += sz * 0.8;
-      }
-      s.add(new THREE.SphereGeometry(0.32, 10, 8), blocks[(i + 3) % blocks.length], x, y + 0.3, z, 0, lit);
-      break;
-    }
   }
 }
 
-export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook, glow?: (color: number) => THREE.MeshBasicMaterial): CrowdSeat[] {
+export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook, glow: (color: number) => THREE.MeshBasicMaterial): CrowdSeat[] {
   const s = new Sculpt(lit);
   // The forest and the outer ring, per side: off-screen on a portrait phone
   // (frustum-culled whole), and they never cast (their shadows would fall off
@@ -490,7 +478,8 @@ export function buildClassicScenery(parent: THREE.Object3D, look: ArenaLook, glo
   const pine = look.tree.kind === "pine";
   const theme = OUTER_THEMES[look.id] ?? "village";
   for (const sx of [-1, 1]) {
-    if (look.street && glow) {
+    if (look.street) {
+      // A town in place of the wood: rows of houses, each with its own bit of street (street.ts).
       const st = sideStreet(look, sx, hw + 7);
       const m = st.build("classic-town", glow);
       m.userData.dressing = "forest";

@@ -481,13 +481,16 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
 
   it.each(classic.map((l) => [l.id, l] as const))("%s builds its surround, bridges, river and crowd", (_id, look) => {
     const parent = new THREE.Group();
-    const seats = buildClassicScenery(parent, look);
+    const seats = buildClassicScenery(parent, look, glow);
     expect(seats.length).toBeGreaterThan(120);
     const names = parent.children.map((c) => c.name);
     expect(names).toContain("classic-scenery");
-    expect(names.filter((n) => n === "classic-forest")).toHaveLength(2);
-    expect(names.filter((n) => n === "outer-ring")).toHaveLength(2);
-    expect(OUTER_THEMES[look.id]).toBeDefined();
+    // A wood with its set pieces down both long sides, or a town of streets in its place.
+    const town = look.street ? 2 : 0;
+    expect(names.filter((n) => n === "classic-town")).toHaveLength(town);
+    expect(names.filter((n) => n === "classic-forest")).toHaveLength(2 - town);
+    expect(names.filter((n) => n === "outer-ring")).toHaveLength(2 - town);
+    expect(OUTER_THEMES[look.id] !== undefined).toBe(!look.street);
     const bridges = buildClassicBridges(parent, look, () => new THREE.MeshBasicMaterial());
     if (look.band.bridge !== "timber") expect(bridges.length).toBeGreaterThan(0);
     const river = buildRiver(parent, look);
@@ -501,12 +504,12 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
 
   it.each(golden.map((l) => [l.id, l] as const))("%s builds its galleries, town and canal", (_id, look) => {
     const parent = new THREE.Group();
-    const seats = buildGoldenSurround(parent, look);
+    const seats = buildGoldenSurround(parent, look, glow);
     expect(seats.length).toBeGreaterThan(80);
     const names = parent.children.map((c) => c.name);
     expect(names).toContain("golden-galleries");
     expect(names.filter((n) => n === "golden-town")).toHaveLength(2);
-    expect(names.filter((n) => n === "golden-palms")).toHaveLength(2);
+    expect(names.filter((n) => n === "golden-palms")).toHaveLength(look.street ? 0 : 2);
     expect(buildRiver(parent, look).mesh.name).toBe("river");
     expect(buildTufts(look)).toBeNull();
     const img = groundPainter.paint(look, true);
@@ -516,6 +519,12 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
   it.each(golden.map((l) => [l.id, l] as const))("%s lamps its town when given the glow material", (_id, look) => {
     const parent = new THREE.Group();
     buildGoldenSurround(parent, look, glow);
+    if (look.street) {
+      // A street's windows, signs and lamps hang on its walls, so they show and hide with them.
+      const towns = parent.children.filter((c) => c.name === "golden-town") as THREE.Mesh[];
+      for (const t of towns) expect([t.userData.dressing, t.castShadow, t.children.map((c) => c.name)]).toEqual(["forest", false, ["street-lights"]]);
+      return;
+    }
     const lamps = parent.children.filter((c) => c.name === "golden-town-lamps") as THREE.Mesh[];
     expect(lamps).toHaveLength(2);
     for (const m of lamps) {
@@ -649,8 +658,8 @@ describe("the ring wears the viewer's colours (online guest, ?viewpoint=enemy)",
     return out;
   };
   const cases: [string, (parent: THREE.Object3D) => unknown][] = [
-    ["Classic meadow", (p) => buildClassicScenery(p, LOOKS.meadow)],
-    ["Golden Age", (p) => buildGoldenSurround(p, Object.values(ISLAMIC_LOOKS)[0])],
+    ["Classic meadow", (p) => buildClassicScenery(p, LOOKS.meadow, glow)],
+    ["Golden Age", (p) => buildGoldenSurround(p, Object.values(ISLAMIC_LOOKS)[0], glow)],
   ];
   for (const palette of ["default", "cb"] as const) {
     for (const [name, build] of cases) {
@@ -678,7 +687,7 @@ describe("the ring wears the viewer's colours (online guest, ?viewpoint=enemy)",
 
   it("the crowd turns with its stands: the opponent's fans at the far end, facing the court", () => {
     const parent = new THREE.Group();
-    const seats = buildClassicScenery(parent, LOOKS.meadow);
+    const seats = buildClassicScenery(parent, LOOKS.meadow, glow);
     const home = seats.map((st) => ({ x: st.x, z: st.z, face: st.face }));
     for (const view of ["player", "enemy"] as const) {
       orientSeats(seats, home, view);
