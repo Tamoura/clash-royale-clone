@@ -197,7 +197,7 @@ const rock = (r: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(
 const crown = (r: number, w = 7, h = 5): THREE.BufferGeometry => new THREE.SphereGeometry(r, w, h);
 const gem = (r: number): THREE.BufferGeometry => new THREE.OctahedronGeometry(r, 0);
 /** The ground behind the far king in a colour of its own, from the court's kerb back to where the sky begins. */
-const yard = (k: Kit, color: number): void => k.part("yard", box(60, 0.04, 4.1), color, { y: -0.02, z: -18.95 });
+const yard = (k: Kit, color: number): void => k.part("yard", box(90, 0.04, 4.1), color, { y: -0.02, z: -18.95 });
 /** An upright half-disc (an arch head) facing ±z. */
 const archHead = (r: number, depth: number, seg = 8): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, depth, seg, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2);
@@ -370,8 +370,8 @@ function kiteworks(k: Kit): void {
 function lighthouse(k: Kit): void {
   const cliff = 0x8a8270;
   // The sea, from the shore to the sky, between two low headlands.
-  k.part("sea", box(26, 0.04, 3.3), 0x4aa0b4, { y: 0.03, z: -21.75 });
-  k.part("surf", box(26, 0.05, 0.16), 0xf0f8ff, { y: 0.03, z: -20.1 });
+  k.part("sea", box(90, 0.04, 3.3), 0x4aa0b4, { y: 0.03, z: -21.75 });
+  k.part("surf", box(90, 0.05, 0.16), 0xf0f8ff, { y: 0.03, z: -20.1 });
   for (const [x, sy] of [[-12, 1.6], [-7.6, 1.2], [8.2, 1.3], [12.4, 1.7]] as const) k.part("cliff", rock(1), x < 0 ? cliff : shade(cliff, 0.85), { x, y: 0.5, z: KIT_BACK_Z - 0.6, sx: 2.4, sy, sz: 1.3, ry: x });
   // The lighthouse on its rock, left of the centre line.
   const x = -3.6;

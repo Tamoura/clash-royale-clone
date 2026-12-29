@@ -1027,7 +1027,7 @@ function plainDome(): THREE.Object3D {
   return new THREE.Group();
 }
 
-/** The painted highlight: a soft streak on the side turned to the sun (sky.ts: upper left) and the viewer (`at`: that side, as an angle). */
+/** The painted highlight: a soft streak on the side turned to the sun (sky.ts: upper left) and the viewer (`at`: where a glazed roof shows its light, as an angle). */
 function glintFor(camSide: number): Glint {
   const gx = -0.72;
   const gz = 0.35 + 0.5 * camSide;
@@ -1038,7 +1038,7 @@ function glintFor(camSide: number): Glint {
     const k = Math.max(0, (x * gx + z * gz) / (r * l));
     return 0.93 + 0.27 * k * k * k;
   };
-  return Object.assign(shade, { at: Math.atan2(gx, gz) });
+  return Object.assign(shade, { at: Math.atan2(gx, 0.85 * camSide) }); // where the viewer sees it, from either end
 }
 
 function ctxFor(spec: KeepSpec2): Ctx {
