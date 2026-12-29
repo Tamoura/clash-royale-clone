@@ -182,7 +182,6 @@ export class LightPools {
   private view: Side = "player";
   private endsShown = { player: true, enemy: true };
   private outerShown = true;
-  private plain = false;
 
   constructor(private readonly spots: readonly LightSpot[], private readonly nightNative: boolean) {
     this.group.name = "light pools";
@@ -226,11 +225,11 @@ export class LightPools {
   /**
    * As the quality level draws: the outer ring's lamps with their ring, the
    * halos stronger where there is no bloom to carry the glow, and none on the
-   * castles (whose windows are painted lit) at the levels without beams.
+   * castles (whose windows are painted lit) without that ring: it must not
+   * cost a weak tablet anything.
    */
-  dress(level: Pick<QualityLevel, "dressing" | "bloom" | "beams">): void {
+  dress(level: Pick<QualityLevel, "dressing" | "bloom">): void {
     for (const m of [this.halos, this.windows]) m.material.uniforms["uGain"].value = level.bloom > 0 ? 1 : HALO_ALONE;
-    this.plain = !level.beams;
     const outer = level.dressing === "full";
     if (outer === this.outerShown) return;
     this.outerShown = outer;
@@ -276,7 +275,7 @@ export class LightPools {
     const level = on ? NIGHT_NATIVE_FLOOR + (1 - NIGHT_NATIVE_FLOOR) * duskRamp(dayPhase) : 0;
     for (const m of [this.pools, this.halos, this.windows]) {
       m.material.uniforms["uLevel"].value = level;
-      m.visible = on && (m === this.windows ? !this.plain : this.spots.length > 0);
+      m.visible = on && (m === this.windows ? this.outerShown : this.spots.length > 0);
     }
     if (on) {
       let mask = 0;

@@ -93,7 +93,7 @@ export interface QualityLevel {
   crowdAnim: boolean;
   /** Instanced grass tufts on grassy floors (the top three levels). */
   tufts: boolean;
-  /** Shafts of sun and moonlight outside the court (scene/arena/beams.ts), and halos on the castles' windows (lightPools.ts). */
+  /** Rays of sun and moonlight outside the court (scene/arena/beams.ts; the top two levels). */
   beams: boolean;
   /** Animation mixer rate for the modelled cast (Hz). */
   mixerHz: 20 | 30 | 60;
@@ -143,10 +143,10 @@ const L0: QualityLevel = {
 // the shadow map, FXAA, rim and ink and runs the mixers at 20 Hz.
 const L1: QualityLevel = { ...L0, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false };
 const L2: QualityLevel = {
-  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30, surfaces: 1,
+  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, beams: false, mixerHz: 30, surfaces: 1,
 };
 const L3: QualityLevel = {
-  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, beams: false, streetWash: false, surfaces: 0,
+  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, streetWash: false, surfaces: 0,
 };
 const L4: QualityLevel = {
   ...L3,

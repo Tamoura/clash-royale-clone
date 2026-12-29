@@ -38,7 +38,7 @@ Marble Run's evening), the bare floor as calm (its edge measure within 2 percent
 - `arena/lightPools.ts`: pools, halos and the castles' windows, one instanced draw each.
 - `arena/beams.ts`: the rays, one draw, in eight looks. `offCourtGlsl` is what keeps light off the court: 0 over it and
   its kerb. The pools use it too, turned a little inward.
-- `beams` in quality.ts: rays, and halos on the castles' windows, at L0 to L2.
+- `beams` in quality.ts: the rays at L0 and L1. The castles' windows have halos down to L2; below, they are painted lit.
 - Nothing flickers: a lamp fades up once and breathes by 6 percent over four and a half seconds or more. With reduced
   motion lamps burn from the start and nothing breathes.
 

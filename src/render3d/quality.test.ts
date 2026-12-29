@@ -119,8 +119,8 @@ describe("quality ladder", () => {
     expect(QUALITY_LEVELS.map((l) => l.surfaces)).toEqual([2, 2, 1, 0, 0]);
   });
 
-  it("draws shafts of light and the castles' window halos on the top three levels only (round 13)", () => {
-    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual([true, true, true, false, false]);
+  it("draws rays of light on the top two levels only (round 13)", () => {
+    expect(QUALITY_LEVELS.map((l) => l.beams)).toEqual([true, true, false, false, false]);
   });
 });
 
