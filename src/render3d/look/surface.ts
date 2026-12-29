@@ -481,14 +481,8 @@ export function boxUv(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttrib
   const n = pos.count;
   const uv = new Float32Array(n * 2);
   const k = 1 / SPAN[surf];
-  let lo = [Infinity, Infinity, Infinity];
-  let hi = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < n; i++) {
-    const p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
-    lo = lo.map((v, a) => Math.min(v, p[a]));
-    hi = hi.map((v, a) => Math.max(v, p[a]));
-  }
-  const size = hi.map((v, a) => v - lo[a]);
+  // (Only boards need the piece's size, to run along its longer side.)
+  const size = surf === SURF.wood ? new THREE.Box3().setFromBufferAttribute(pos as THREE.BufferAttribute).getSize(new THREE.Vector3()) : null;
   for (let t = 0; t + 2 < n; t += 3) {
     const [ax, ay, az] = [pos.getX(t), pos.getY(t), pos.getZ(t)];
     const [ux, uy, uz] = [pos.getX(t + 1) - ax, pos.getY(t + 1) - ay, pos.getZ(t + 1) - az];
@@ -501,9 +495,7 @@ export function boxUv(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttrib
     const l = Math.hypot(nx, nz) || 1;
     const tx = top ? 1 : nz / l;
     const tz = top ? 0 : -nx / l;
-    const wide = Math.abs(tx) * size[0] + Math.abs(tz) * size[2];
-    const tall = top ? size[2] : size[1];
-    const turn = surf === SURF.wood && wide > tall * 1.15;
+    const turn = size !== null && Math.abs(tx) * size.x + Math.abs(tz) * size.z > (top ? size.z : size.y) * 1.15;
     for (let j = t; j < t + 3; j++) {
       const a = (pos.getX(j) * tx + pos.getZ(j) * tz) * k + spin * 0.37;
       const b = (top ? -pos.getZ(j) : pos.getY(j)) * k + spin * 0.61;
@@ -661,7 +653,11 @@ const ALONG = /* glsl */ `
   along = al > 0.02 ? along * inversesqrt(al) : viewMatrix[0].xyz;
   vec3 bend = -along * slope.x - cross(normal, along) * slope.y;`;
 
-/** Bend the normal (tier 2) and paint the wear, after the material has its normal and its colour. */
+/**
+ * Bend the normal (tier 2) and paint the wear, after the material has its
+ * normal and its colour. Stone chips where the damage has passed what the
+ * spot can take: darker, with a pale broken rim.
+ */
 const bendGlsl = (surf: string, uv: string, damage: string, full: boolean): string => /* glsl */ `
 float surfShine = 0.0;
 vec4 kit = uSurfKit[int(${surf} + 0.5)];
@@ -674,7 +670,6 @@ if (uSurfOn > 0.5) {
     !full || damage === "0.0"
       ? ""
       : `if (kit.w == 0.0 && kit.z > 0.0) {
-    // Chips: the stone breaks away where the damage has passed what it can take.
     float hurt = ${damage};
     float gone = 1.0 - smoothstep(hurt - 0.05, hurt, sd.w);
     float rim = (1.0 - smoothstep(hurt, hurt + 0.07, sd.w)) * (1.0 - gone);

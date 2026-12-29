@@ -524,18 +524,7 @@ export function buildArena(b: Battle3D): void {
 
   const hw = ARENA_WIDTH / 2 + 0.45;
   const hd = ARENA_HEIGHT / 2 + 0.15;
-  const stone = LOOK.edging;
-  if (arabic) {
-    // The kerb round the court: a run of cut stones (look/surface.ts), one draw.
-    const kerb = new Sculpt();
-    kerb.surf = SURF.cut;
-    for (const side of [-1, 1]) {
-      kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, tone(stone, 0.94, 1.1), side * hw, 0.05, 0);
-      kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, tone(stone, 0.94, 1.1), 0, 0.05, side * hd);
-      for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 0.96, 1.1), side * hw, 0.18, sz * hd);
-    }
-    b.arenaGroup.add(kerb.mesh(sculptMaterial(), "golden-kerb")!);
-  }
+
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       if (LOOK.neon) {
@@ -778,10 +767,11 @@ export function finishArena(b: Battle3D): RiverHandle {
         }
       }
     }
-    const decks = goldenBridgeDecks();
-    if (decks && !joinSculpt(b.arenaGroup.getObjectByName("golden-galleries"), decks)) {
-      decks.castShadow = decks.receiveShadow = true;
-      b.arenaGroup.add(decks);
+    for (const part of [goldenKerb(), goldenBridgeDecks()]) {
+      if (part && !joinSculpt(b.arenaGroup.getObjectByName("golden-galleries"), part)) {
+        part.castShadow = part.receiveShadow = true;
+        b.arenaGroup.add(part);
+      }
     }
   } else if (LOOK.band.bridge === "timber") {
     // Hand-built timber crossings: uneven planks over dark bearers, stone
@@ -828,6 +818,21 @@ export function finishArena(b: Battle3D): RiverHandle {
   }
 
   return river;
+}
+
+/** The kerb round the Golden Age court, a run of cut stones (look/surface.ts); the same from either end, like the decks. */
+function goldenKerb(): THREE.Mesh | null {
+  const kerb = new Sculpt();
+  kerb.surf = SURF.cut;
+  const hw = ARENA_WIDTH / 2 + 0.45;
+  const hd = ARENA_HEIGHT / 2 + 0.15;
+  const stone = tone(LOOK.edging, 0.94, 1.1);
+  for (const side of [-1, 1]) {
+    kerb.box(0.5, 0.34, ARENA_HEIGHT + 0.9, stone, side * hw, 0.05, 0);
+    kerb.box(ARENA_WIDTH + 1.4, 0.34, 0.5, stone, 0, 0.05, side * hd);
+    for (const sz of [-1, 1]) kerb.box(0.7, 0.7, 0.7, tone(LOOK.cornerPost, 0.96, 1.1), side * hw, 0.18, sz * hd);
+  }
+  return kerb.mesh(sculptMaterial(), "golden-kerb");
 }
 
 /**
