@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { BONES, BONE_INDEX } from "./loader";
-import { MOVES, ARM_BONES, moodArms, moveClip, moveContact, type Fighter, type MoveId } from "./moves";
+import { MOVES, ARM_BONES, moodArms, moveClip, moveContact, moveOf, type Fighter, type MoveId } from "./moves";
+import { DEFAULT_CHAMPION } from "../../game/customcard";
+import { championVariant } from "./champion";
 import { CLASSIC } from "./variants.classic";
 import { GOLDEN } from "./variants.golden";
 
@@ -46,13 +48,21 @@ describe("our own attack moves", () => {
 
   it("start and end in the same stance, wind up under six tenths of a second and are over soon after", () => {
     for (const id of ids) {
-      const b = MOVES[id].beats;
+      const { beats: b, end } = MOVES[id];
       expect(b[0].t, id).toBeLessThan(-0.35);
       expect(b[0].t, id).toBeGreaterThanOrEqual(-0.6);
-      expect(b[b.length - 1].t, id).toBeLessThanOrEqual(0.8);
+      expect(end, id).toBeLessThanOrEqual(0.8);
+      expect(end, id).toBeGreaterThan(b[b.length - 1].t);
       for (let i = 1; i < b.length; i++) expect(b[i].t, `${id} beat ${i}`).toBeGreaterThan(b[i - 1].t);
       expect(b.some((k) => k.t === 0) || id === "whirl" || id === "bow" || id === "gun", id).toBe(true);
-      expect(b[b.length - 1].grow, id).toBe(1);
+      const clip = moveClip(id, SWORD, STANCE, rig());
+      for (const t of clip.tracks) {
+        const n = t.getValueSize();
+        const [a, z] = [Array.from(t.values.slice(0, n)), Array.from(t.values.slice(-n))];
+        // The same turn may come back as its negative (a quaternion's other name).
+        const same = (k: number): boolean => a.every((v, i) => Math.abs(v - k * z[i]) < 1e-4);
+        expect(same(1) || same(-1), `${id} ${t.name}`).toBe(true);
+      }
       expect(moveContact(id), id).toBeGreaterThan(0.3);
       expect(moveContact(id), id).toBeLessThan(0.62);
     }
@@ -127,12 +137,16 @@ describe("our own attack moves", () => {
   it("every fighting card of both editions has one, and the ten played most do not all share it", () => {
     for (const [ed, cast] of [["classic", CLASSIC], ["golden", GOLDEN]] as const) {
       for (const [id, v] of Object.entries(cast)) {
-        if (/^(tower-|cannoneer|duchess)/.test(id)) continue;
-        expect(v.move && MOVES[v.move], `${ed}:${id}`).toBeTruthy();
+        expect(MOVES[moveOf(v)!], `${ed}:${id}`).toBeTruthy();
       }
     }
+    // The Studio's champion too, whatever it holds.
+    for (const weapon of ["sword", "axe", "hammer", "spear", "bow", "staff", "none"] as const) {
+      const v = championVariant({ ...DEFAULT_CHAMPION, look: { ...DEFAULT_CHAMPION.look, weapon } }, "classic");
+      if (v) expect(MOVES[moveOf(v)!], weapon).toBeTruthy();
+    }
     const ten = ["knight", "archers", "giant", "musketeer", "mini-pekka", "skeletons", "wizard", "valkyrie", "hog-rider", "prince"];
-    expect(new Set(ten.map((id) => CLASSIC[id].move)).size).toBeGreaterThanOrEqual(8);
+    expect(new Set(ten.map((id) => moveOf(CLASSIC[id]))).size).toBeGreaterThanOrEqual(8);
   });
 });
 

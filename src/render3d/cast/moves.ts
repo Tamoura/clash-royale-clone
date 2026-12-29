@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import type { MoodKind } from "../anim/moods";
 import { BONES, BONE_INDEX, LOWER_BODY } from "./loader";
+import type { Variant } from "./types";
 
 /** The kinds of blow. */
 export type MoveId = "slice" | "chop" | "cleave" | "smash" | "thrust" | "whirl" | "bow" | "gun" | "cast" | "hurl" | "dual";
@@ -52,6 +53,8 @@ interface Beat {
 
 export interface Move {
   beats: readonly Beat[];
+  /** When it is back in its first beat, ready for the next. */
+  end: number;
   /** Directions turn with the body (a spinner's), instead of staying on the ground plan. */
   turns?: boolean;
   /** Bare fists grow, not a weapon. */
@@ -59,6 +62,7 @@ export interface Move {
 }
 
 const UP: Dir = [0, 1, 0];
+const NONE: Turn = [0, 0, 0];
 const mirror = (d: Dir): Dir => [-d[0], d[1], d[2]];
 /** Both arms alike (given for the left one). */
 const arms = (a: Dir, b: Dir): Pick<Beat, "l" | "r"> => ({ l: [a, b], r: [mirror(a), mirror(b)] });
@@ -81,6 +85,7 @@ function turns(t0: number, t1: number, a: number, b: number, more: Partial<Beat>
 export const MOVES: Readonly<Record<MoveId, Move>> = {
   // Sword far out to the right, body coiled after it; a flat sweep across the front; arm and sword hang far left.
   slice: {
+    end: 0.5,
     beats: [
       { t: -0.44, body: [0, -15, 0], r: [[-0.7, -0.6, 0.1], [-0.6, 0, 0.7]], l: LOOSE, tip: [-0.75, 0.55, 0.4], flat: UP },
       { t: -0.17, body: [-8, -68, 0], chest: [0, -18, 8], head: [0, 40, 0], up: -0.05, r: [[-0.95, 0.25, -0.2], [-1, 0.3, -0.1]], tip: [-1, 0.2, -0.3], grow: 1.25 },
@@ -89,11 +94,11 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0.05, body: [12, 52, 0], chest: [0, 18, -8], head: [0, -30, 0], r: [[0.6, 0, 0.8], [0.95, 0, 0.3]], tip: [1, 0.05, 0.25] },
       { t: 0.09, body: [12, 66, 0], tip: [1, 0.12, -0.25] },
       { t: 0.27, body: [10, 60, 0], tip: [1, 0.05, -0.2], grow: 1.35 },
-      { t: 0.5, body: [0, -15, 0], chest: [0, 0, 0], head: [0, 0, 0], up: 0, r: [[-0.7, -0.6, 0.1], [-0.6, 0, 0.7]], tip: [-0.75, 0.55, 0.4], grow: 1 },
     ],
   },
   // Up on its toes, the tool hanging down behind the right shoulder; over the top; bent down over it.
   chop: {
+    end: 0.46,
     beats: [
       { t: -0.4, r: [[-0.7, -0.6, 0.2], [-0.5, 0.2, 0.7]], l: LOOSE, tip: [-0.5, 0.85, 0.2], flat: [0, 0, 1] },
       { t: -0.17, body: [-24, -22, 0], up: 0.12, r: [[-0.75, 0.65, -0.2], [-0.6, 0.75, -0.3]], l: [[0.8, 0.1, 0.5], [0.7, 0.3, 0.6]], tip: [-0.6, 0.05, -0.9], flat: [0, 1, 0], grow: 1.25 },
@@ -102,11 +107,11 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [22, 4, 0], up: 0, r: [[-0.4, 0.1, 0.9], [-0.15, -0.1, 1]], l: [[0.7, -0.3, -0.6], [0.8, -0.1, -0.6]], tip: [-0.12, 0.05, 1], grow: 1.6 },
       { t: 0.05, body: [28, 24, 0], up: -0.08, r: [[-0.1, -0.3, 0.95], [0.6, -0.3, 0.8]], tip: [0.65, -0.45, 0.6] },
       { t: 0.25, body: [26, 26, 0], tip: [0.68, -0.5, 0.5], grow: 1.4 },
-      { t: 0.46, body: [0, 0, 0], up: 0, r: [[-0.7, -0.6, 0.2], [-0.5, 0.2, 0.7]], l: LOOSE, tip: [-0.5, 0.85, 0.2], flat: [0, 0, 1], grow: 1 },
     ],
   },
   // The great sword: both hands high, the blade down the whole back; a hop; over the top and into the ground.
   cleave: {
+    end: 0.64,
     beats: [
       { t: -0.52, r: [[-0.5, -0.7, 0.5], [0.1, 0.1, 1]], l: [[0.3, -0.7, 0.6], [-0.5, 0.1, 0.8]], tip: [-0.7, 0.75, 0.2], flat: [0, 0, 1] },
       { t: -0.22, body: [-22, -26, 0], up: 0.05, r: [[-0.75, 0.7, 0], [-0.2, 0.9, -0.4]], l: [[0.3, 0.9, 0.3], [-0.5, 0.8, -0.2]], tip: [-0.72, 0.1, -0.8], flat: UP, grow: 1.12 },
@@ -115,11 +120,11 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [26, 0, 0], up: 0, r: [[-0.4, 0, 0.9], [0.2, -0.2, 1]], l: [[0.4, 0, 0.9], [-0.2, -0.2, 1]], tip: [-0.05, -0.05, 1], grow: 1.32 },
       { t: 0.05, body: [30, 24, 0], up: -0.1, r: [[-0.1, -0.3, 0.95], [0.7, -0.5, 0.6]], l: [[0.8, -0.4, 0.4], [0.5, -0.5, 0.7]], tip: [0.75, -0.55, 0.4] },
       { t: 0.36, body: [27, 28, 0], tip: [0.75, -0.62, 0.32], grow: 1.25 },
-      { t: 0.64, body: [0, 0, 0], up: 0, r: [[-0.5, -0.7, 0.5], [0.1, 0.1, 1]], l: [[0.3, -0.7, 0.6], [-0.5, 0.1, 0.8]], tip: [-0.7, 0.75, 0.2], flat: [0, 0, 1], grow: 1 },
     ],
   },
   // Two fists thrown wide and high beside the head, big; both down in front with the whole body.
   smash: {
+    end: 0.62,
     fists: true,
     beats: [
       { t: -0.5, ...arms([0.75, -0.65, 0.1], [0.6, -0.4, 0.7]) },
@@ -128,55 +133,55 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [30, 0, 0], up: -0.04, ...arms([0.45, 0, 0.9], [0.2, -0.2, 1]), grow: 2 },
       { t: 0.05, body: [34, 0, 0], up: -0.14, ...arms([0.6, -0.5, 0.7], [0.35, -0.7, 0.6]) },
       { t: 0.3, body: [31, 0, 0], grow: 1.7 },
-      { t: 0.62, body: [0, 0, 0], up: 0, ...arms([0.75, -0.65, 0.1], [0.6, -0.4, 0.7]), grow: 1 },
     ],
   },
   // Side on, the shaft swung out to the right; then the whole length of arm and shaft straight ahead.
   thrust: {
+    end: 0.46,
     beats: [
       { t: -0.42, body: [0, -20, 0], r: [[-0.7, -0.6, 0.2], [-0.4, -0.1, 0.9]], l: LOOSE, tip: [-0.6, 0.5, 0.7], flat: UP },
       { t: -0.18, body: [-14, -64, 0], head: [0, 40, 0], r: [[-0.8, 0.1, -0.7], [-0.8, 0.3, -0.2]], l: [[0.5, -0.1, 0.9], [0, 0.2, 1]], tip: [-0.95, 0.45, 0.1], grow: 1.1 },
       { t: -0.07, body: [-17, -72, 0], tip: [-1, 0.4, -0.05] },
       { t: 0, body: [18, 34, 0], head: [0, -20, 0], up: -0.06, r: [[-0.35, 0.05, 1], [-0.1, 0.05, 1]], l: [[0.7, -0.2, -0.7], [0.8, 0, -0.6]], tip: [-0.12, 0.1, 1], grow: 1.5 },
       { t: 0.24, body: [20, 38, 0], tip: [-0.1, 0.05, 1], grow: 1.42 },
-      { t: 0.46, body: [0, -20, 0], head: [0, 0, 0], up: 0, r: [[-0.7, -0.6, 0.2], [-0.4, -0.1, 0.9]], l: LOOSE, tip: [-0.6, 0.5, 0.7], grow: 1 },
     ],
   },
   // Coiled far round to the right, both arms and the axe straight out; a turn and a half, the head going by; a wide stop.
   whirl: {
+    end: 0.66,
     turns: true,
     beats: [
       { t: -0.5, body: [0, -20, 0], r: [[-0.7, -0.5, 0.4], [-0.3, 0, 0.9]], l: [[0.3, -0.6, 0.7], [-0.6, 0.2, 0.7]], tip: [-0.75, 0.6, 0.2], flat: UP },
       { t: -0.24, body: [4, -120, 0], up: -0.1, r: [[-1, 0, 0.1], [-1, 0.05, 0]], l: [[-0.3, 0, 0.95], [-0.9, 0.05, 0.4]], tip: [-1, 0.05, 0], grow: 1.3 },
       ...turns(-0.13, 0.32, -128, 432, { up: 0.06, grow: 1.45 }),
       { t: 0.44, body: [4, 440, 0], up: -0.06, grow: 1.3 },
-      { t: 0.66, body: [0, 340, 0], up: 0, r: [[-0.7, -0.5, 0.4], [-0.3, 0, 0.9]], l: [[0.3, -0.6, 0.7], [-0.6, 0.2, 0.7]], tip: [-0.75, 0.6, 0.2], grow: 1 },
     ],
   },
   // The bow raised level like an arch over the head and drawn; let go, both arms fly open and it stands out to the right.
   bow: {
+    end: 0.4,
     beats: [
       { t: -0.42, body: [0, 10, 0], r: [[-0.7, -0.7, 0.1], [-0.6, -0.5, 0.6]], l: LOOSE, tip: [-0.5, 0.8, 0.3], flat: [-0.7, 0, 0.7] },
       { t: -0.2, body: [-10, 50, 0], head: [0, -40, 0], r: [[-0.1, 0.5, 0.85], [0, 0.65, 0.75]], l: [[0.8, 0.3, -0.5], [-0.3, 0.6, 0.7]], tip: [-1, 0.12, 0], flat: [0, 0.2, 1], grow: 1.6 },
       { t: -0.03, body: [-18, 56, 0], l: [[0.8, 0.3, -0.7], [0.1, 0.5, 0.6]], grow: 1.75 },
       { t: 0.035, body: [-14, 6, 0], head: [0, 0, 0], up: 0.08, r: [[-0.9, 0.4, 0.3], [-0.95, 0.45, 0.1]], l: [[0.9, 0.4, -0.2], [0.9, 0.5, -0.3]], tip: [-0.35, 0.9, 0.2], flat: [-0.8, 0, 0.6], grow: 1.55 },
       { t: 0.18, body: [-10, 4, 0], up: 0, grow: 1.4 },
-      { t: 0.4, body: [0, 10, 0], r: [[-0.7, -0.7, 0.1], [-0.6, -0.5, 0.6]], l: LOOSE, tip: [-0.5, 0.8, 0.3], flat: [-0.7, 0, 0.7], grow: 1 },
     ],
   },
   // The long barrel, held out to the right, swings ahead and levels; the shot throws it back out and the body with it.
   gun: {
+    end: 0.44,
     beats: [
       { t: -0.46, body: [0, -30, 0], r: [[-0.7, -0.6, 0.2], [-0.4, 0, 0.9]], l: [[0.3, -0.5, 0.8], [-0.6, 0.1, 0.8]], tip: [-0.95, 0.2, 0.3], flat: UP },
       { t: -0.2, body: [2, -44, 0], head: [0, 34, 0], up: -0.08, r: [[-0.85, 0, 0.4], [-0.35, 0.2, 0.9]], l: [[-0.1, 0, 1], [-0.7, 0.1, 0.7]], tip: [-0.12, 0.15, 1], grow: 1.3 },
       { t: -0.01, body: [5, -44, 0], grow: 1.35 },
       { t: 0.035, body: [-30, -40, 0], up: 0.14, r: [[-0.9, 0.3, 0], [-0.8, 0.6, 0]], l: [[0.9, 0.1, 0.4], [0.9, 0.3, 0.3]], tip: [-0.9, 0.62, -0.25], grow: 1.5 },
       { t: 0.2, body: [-22, -38, 0], up: 0, tip: [-0.95, 0.5, 0] },
-      { t: 0.44, body: [0, -30, 0], head: [0, 0, 0], r: [[-0.7, -0.6, 0.2], [-0.4, 0, 0.9]], l: [[0.3, -0.5, 0.8], [-0.6, 0.1, 0.8]], tip: [-0.95, 0.2, 0.3], grow: 1 },
     ],
   },
   // On its toes, the staff (or the open hand) high out to the right with its light growing; flung forward from there.
   cast: {
+    end: 0.44,
     fists: true,
     beats: [
       { t: -0.5, r: [[-0.6, -0.7, 0.2], [-0.5, 0, 0.8]], l: LOOSE, tip: [-0.35, 0.95, 0.1], flat: [0, 0, 1] },
@@ -185,11 +190,11 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [16, 16, 0], up: 0, r: [[-0.4, 0.2, 0.9], [-0.2, 0.1, 1]], l: [[0.7, -0.2, -0.6], [0.8, 0, -0.6]], tip: [-0.05, 0.3, 1], grow: 1.9 },
       { t: 0.06, body: [18, 30, 0], r: [[0, 0.1, 1], [0.5, 0.15, 0.9]], tip: [0.6, 0.35, 0.75] },
       { t: 0.22, body: [18, 34, 0], tip: [0.7, 0.3, 0.7], grow: 1.6 },
-      { t: 0.44, body: [0, 0, 0], r: [[-0.6, -0.7, 0.2], [-0.5, 0, 0.8]], l: LOOSE, tip: [-0.35, 0.95, 0.1], grow: 1 },
     ],
   },
   // Wound right round with the axe trailing; it leaves the hand on the blow, the empty arm stays out after it.
   hurl: {
+    end: 0.74,
     beats: [
       { t: -0.55, body: [0, -20, 0], r: [[-0.7, -0.6, 0.2], [-0.5, 0, 0.8]], l: LOOSE, tip: [-0.75, 0.6, 0.3], flat: UP },
       { t: -0.2, body: [-14, -88, 0], head: [0, 50, 0], up: -0.05, r: [[-0.8, 0.3, -0.5], [-0.8, 0.3, -0.5]], l: [[0.4, 0.1, 0.9], [0.2, 0.3, 0.9]], tip: [-0.85, 0.2, -0.5], grow: 1.3 },
@@ -197,11 +202,11 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [16, 20, 0], head: [0, 0, 0], r: [[-0.4, 0.2, 0.9], [-0.1, 0.15, 1]], l: [[0.7, -0.3, -0.6], [0.8, 0, -0.6]], tip: [0, 0.1, 1], grow: 1.3 },
       { t: 0.03, body: [22, 40, 0], grow: 0.02 },
       { t: 0.5, body: [16, 32, 0] },
-      { t: 0.74, body: [0, -20, 0], up: 0, r: [[-0.7, -0.6, 0.2], [-0.5, 0, 0.8]], l: LOOSE, tip: [-0.75, 0.6, 0.3], grow: 1 },
     ],
   },
   // A blade in each hand: both high like a V, both down in front, both out low (they never cross, nor lie level).
   dual: {
+    end: 0.46,
     beats: [
       { t: -0.42, ...arms([0.6, -0.7, 0.2], [0.4, 0, 0.8]), tip: [-0.7, 0.6, 0.5], tipL: [0.7, 0.6, 0.5], flat: UP },
       { t: -0.17, body: [-16, 0, 0], up: 0.1, ...arms([0.95, 0.3, -0.2], [1, 0.3, -0.2]), tip: [-0.8, 0.95, 0.1], tipL: [0.8, 0.95, 0.1], grow: 1.3 },
@@ -209,16 +214,33 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0, body: [20, 0, 0], up: 0, ...arms([0.4, 0, 0.9], [0.1, 0, 1]), tip: [-0.08, 0, 1], tipL: [0.08, 0, 1], grow: 1.5 },
       { t: 0.06, body: [28, 0, 0], ...arms([0.6, -0.4, 0.7], [0.85, -0.5, 0.3]), tip: [-0.75, -0.85, 0.1], tipL: [0.75, -0.85, 0.1] },
       { t: 0.25, body: [25, 0, 0], tip: [-0.78, -0.9, 0], tipL: [0.78, -0.9, 0], grow: 1.35 },
-      { t: 0.46, body: [0, 0, 0], ...arms([0.6, -0.7, 0.2], [0.4, 0, 0.8]), tip: [-0.7, 0.6, 0.5], tipL: [0.7, 0.6, 0.5], grow: 1 },
     ],
   },
 };
 
 /** Where in a move's clip (0..1) its blow lands. */
 export function moveContact(id: MoveId): number {
-  const b = MOVES[id].beats;
-  return -b[0].t / (b[b.length - 1].t - b[0].t);
+  const { beats, end } = MOVES[id];
+  return -beats[0].t / (end - beats[0].t);
 }
+
+/** The move that takes the place of each of the packs' attack clips (a variant may name another: types.ts `move`). */
+const FOR_CLIP: Readonly<Record<string, MoveId>> = {
+  "1H_Melee_Attack_Slice_Diagonal": "slice",
+  "1H_Melee_Attack_Chop": "chop",
+  "1H_Melee_Attack_Stab": "thrust",
+  "2H_Melee_Attack_Chop": "cleave",
+  "2H_Melee_Attack_Spin": "whirl",
+  "Dualwield_Melee_Attack_Chop": "dual",
+  Unarmed_Melee_Attack_Punch_A: "smash",
+  Throw: "hurl",
+  "1H_Ranged_Shoot": "bow",
+  "2H_Ranged_Shoot": "gun",
+  Spellcast_Shoot: "cast",
+  Spellcast_Raise: "cast",
+};
+/** How a figure on the field fights (a tower's crew keeps the pack's own clip: it stands among battlements). */
+export const moveOf = (v: Pick<Variant, "attack" | "move">): MoveId | undefined => v.move ?? FOR_CLIP[v.attack];
 
 const DEG = Math.PI / 180;
 const E = new THREE.Euler();
@@ -321,7 +343,10 @@ const made = new Map<string, THREE.AnimationClip>();
 /** A move's clip for a figure over the stance clip it fights from, `bones` the rig's rest. */
 export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): THREE.AnimationClip {
   const grip = gripOf(tip);
-  const { beats, turns: spun, fists } = MOVES[id];
+  const { beats: way, end, turns: spun, fists } = MOVES[id];
+  // Home again by the way it stood (a spinner on round to where it looked).
+  const home: Beat = { up: 0, body: NONE, chest: NONE, head: NONE, ...way[0], grow: 1, t: end };
+  const beats = [...way, home];
   // A gauntlet or an orb in the palm grows with the hand; anything longer by itself.
   const grows = fists && tip.length() < 0.5 ? "wrist" : "handslot";
   const key = `${id}:${grip}:${grows}:${rider ? "rider" : "foot"}:${stance.name}`;

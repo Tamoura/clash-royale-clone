@@ -121,7 +121,7 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
   const held: MoodKind | null = s.frozen ? "ice" : s.stunned ? "jolt" : null;
   if (held && !(m?.held && m.kind === held)) m = begin(view, held, s.clock, true);
   else if (!held && m?.held) {
-    if (m.kind === "ice" && view.kit) b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
+    if (m.kind === "ice") b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
     begin(view, m.kind, s.clock);
   }
   if (s.raged && (!m || !m.kind)) m = begin(view, "keen", s.clock);

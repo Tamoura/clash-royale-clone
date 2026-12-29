@@ -13,7 +13,7 @@ import { DEPLOY_DELAY, distance, type BattleEvent, type Entity } from "../../../
 import { getCard } from "../../../game/cards";
 import { HOLD_SLACK, RAGE_BOOST, isRaged, moveGoal } from "../../../game/sim";
 import { reducedMotion } from "../../../ui/prefs";
-import { animateTroop, toon, type TroopRig } from "../../characters3d";
+import { animateTroop, type TroopRig } from "../../characters3d";
 import { damageLabel } from "../../popups";
 import { blobShadowScale, DUST_INTERVAL } from "../../ground";
 import { blowOf, blowTrauma, type Blow } from "../../impactfx";
@@ -77,7 +77,7 @@ import { troopShadowLevel } from "../post";
 import { SHADOW_SLOPE } from "../sky";
 import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
-import { currentQuality, outlinesEnabled } from "../../quality";
+import { currentQuality } from "../../quality";
 
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
@@ -124,9 +124,6 @@ export interface TroopAnim {
   /** The attack timer last frame, and whether this blow's stroke is already in the air. */
   cd: number;
   swung: boolean;
-  frozen: boolean;
-  /** Translucent ice hull, built on the first freeze. */
-  ice: THREE.Object3D[] | null;
   /** Seconds this unit waits in its deploy group's drop stagger. */
   dropDelay: number;
   landed: boolean;
@@ -299,7 +296,6 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   view.hpGroup.visible = false;
   if (view.stunSwirls) view.stunSwirls.visible = false;
   if (view.deployRing) view.deployRing.visible = false;
-  if (anim?.ice) for (const m of anim.ice) m.visible = false;
   view.root.traverse((o) => {
     if ((o as THREE.Sprite).isSprite) o.visible = false;
   });
@@ -440,8 +436,6 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     lit: false,
     cd: e.cooldown,
     swung: false,
-    frozen: false,
-    ice: null,
     dropDelay: drops(view) && !popFrom ? dropDelay(index, e.deployTimer) : 0,
     landed: !drops(view),
     popFrom,
@@ -454,44 +448,6 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
 function campDoor(b: Battle3D, e: Entity): { x: number; z: number } | null {
   const door = campDoorFor(e, b.syncState.entities, sceneAnim(b).campFalls, b.syncState.time);
   return door ? toWorld(door.x, door.y) : null;
-}
-
-/** Shared translucent ice for frozen units (never disposed per unit). */
-let iceMat: THREE.MeshToonMaterial | null = null;
-
-function iceMaterial(): THREE.MeshToonMaterial {
-  if (!iceMat) {
-    iceMat = toon(0xa8ecff);
-    iceMat.map = null;
-    iceMat.transparent = true;
-    iceMat.opacity = 0.3;
-    iceMat.depthWrite = false;
-    iceMat.emissive.setRGB(0.03, 0.1, 0.15);
-    iceMat.userData.shared = true;
-  }
-  return iceMat;
-}
-
-/** A thin ice hull over the body: each sizeable part, scaled 1.06 in place. */
-function buildIceShell(rig: TroopRig): THREE.Object3D[] {
-  const parts: THREE.Mesh[] = [];
-  rig.group.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || o.name === "outline" || o.name === "ice") return;
-    const geo = mesh.geometry as THREE.BufferGeometry;
-    if (!geo.boundingSphere) geo.computeBoundingSphere();
-    const r = (geo.boundingSphere?.radius ?? 0) * Math.max(o.scale.x, o.scale.y, o.scale.z);
-    if (r >= 0.1) parts.push(mesh);
-  });
-  const mat = iceMaterial();
-  return parts.map((m) => {
-    const shell = new THREE.Mesh(m.geometry, mat);
-    shell.name = "ice";
-    shell.scale.setScalar(1.06);
-    shell.renderOrder = 2;
-    m.add(shell);
-    return shell;
-  });
 }
 
 function insideFreeze(s: SceneAnim, e: Entity, now: number): boolean {
@@ -513,17 +469,6 @@ function insideFreeze(s: SceneAnim, e: Entity, now: number): boolean {
 export function isFrozen(b: Battle3D, e: Entity): boolean {
   if (e.kind !== "troop" || e.stunTimer <= 0) return false;
   return insideFreeze(sceneAnim(b), e, b.syncState.time);
-}
-
-/** Show or hide the ice hull as `frozen` flips; a thaw bursts into shards. */
-export function setFrozen(b: Battle3D, anim: TroopAnim, rig: TroopRig, e: Entity, frozen: boolean): void {
-  if (frozen === anim.frozen) return;
-  anim.frozen = frozen;
-  // (At the lowest level a body has no ink line, and the shell alone would turn it into a pale ghost.)
-  if (frozen && !anim.ice && outlinesEnabled()) anim.ice = buildIceShell(rig);
-  if (anim.ice) for (const m of anim.ice) m.visible = frozen;
-  // Thaw: the ice cracks off in a burst of shards.
-  if (!frozen) b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
 }
 
 /**
@@ -782,7 +727,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   const stunned = e.kind === "troop" && e.stunTimer > 0;
   const frozen = isFrozen(b, e);
   const slowed = e.kind === "troop" && e.slowTimer > 0;
-  if (anim && view.rig) setFrozen(b, anim, view.rig, e, frozen);
 
   // Emissive glow chain: damage flash > frozen > rage pink > charge gold > slow.
   const raged = e.kind === "troop" && isRaged(state, e);
@@ -1190,6 +1134,7 @@ export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
     return;
   }
   if (d.anim) {
+    if (d.view.kit?.actions.death?.isRunning()) stepKitDeath(d.view.kit, dt); // less motion: it falls as it is tossed
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
     if (d.view.anim) lastLook(d.view, d.anim, !had && d.anim.puffed, d.view.anim.side, d.anim.height < 2);
     return;

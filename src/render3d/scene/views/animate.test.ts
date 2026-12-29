@@ -1,73 +1,94 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
 import type { BattleEvent, Entity } from "../../../game/battle";
 import { getCard } from "../../../game/cards";
 import { buildTroop } from "../../characters3d";
 import type { Battle3D } from "../../scene3d";
 import { SWARM_PUFF_CAP } from "../../swarmFx";
 import { fxTeamColor } from "../fx/spells";
-import { dropLanded, isFrozen, setFrozen, viewsOnEvent, type TroopAnim } from "./animate";
+import { faceOf } from "../../anim/face";
+import type { EntityView } from "../common";
+import type { FaceLayer } from "../fx/faces";
+import type { VfxPart, VfxPool } from "../fx/pool";
+import { dropLanded, isFrozen, viewsOnEvent } from "./animate";
+import { endMood, initMoods, moodOf, moodsOnEvent, playMood } from "./moods";
+
+beforeAll(() => {
+  // No canvas in node: the eyes' picture stays blank (faces.ts draws only where it can).
+  vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
+});
+afterAll(() => vi.unstubAllGlobals());
 
 /** Just enough of a battle view for the status code. */
 function fakeScene(time: number) {
   const emit = vi.fn();
+  const fx = { emit, emitWorld: vi.fn(), spawn: vi.fn(), parts: [] as VfxPart[] };
   const b = {
     syncState: { time },
     byId: new Map<number, Entity>(),
-    fx: { emit },
+    fx,
+    scene: new THREE.Scene(),
     hitStop: { punch: vi.fn(), active: false },
   } as unknown as Battle3D;
-  return { b, emit };
+  initMoods(b, fx as unknown as VfxPool, false);
+  return { b, emit, fx };
 }
 
-function troop(x: number, y: number, stunTimer: number): Entity {
-  return { kind: "troop", side: "enemy", x, y, radius: 0.5, stunTimer } as unknown as Entity;
+function troop(x: number, y: number, stunTimer: number, side = "enemy", id = 3): Entity {
+  return { id, kind: "troop", side, x, y, radius: 0.5, stunTimer } as unknown as Entity;
 }
 
-function anim(): TroopAnim {
-  return { frozen: false, ice: null } as unknown as TroopAnim;
+function viewOf(): EntityView {
+  const rig = buildTroop("knight");
+  const root = new THREE.Group();
+  root.add(rig.group);
+  return { root, rig, isTroop: true, anim: { face: faceOf(rig.group) } } as unknown as EntityView;
 }
 
-/** One frame of the status block as updateTroop runs it. */
-function frame(b: Battle3D, a: TroopAnim, rig: ReturnType<typeof buildTroop>, e: Entity): boolean {
+/** One frame of the status block as updateTroop runs it; returns the mood and how many drawings (eyes, ice) it put up. */
+function frame(b: Battle3D, view: EntityView, e: Entity, clock = b.syncState.time) {
   const frozen = isFrozen(b, e);
-  setFrozen(b, a, rig, e, frozen);
-  return frozen;
+  view.rig!.group.position.set(0, 0, 0);
+  view.rig!.group.rotation.set(0, 0, 0);
+  playMood(b, view, e, { clock, stunned: e.stunTimer > 0, frozen, raged: false, busy: 0, move: true });
+  const layer = (b.fx as unknown as { parts: FaceLayer[] }).parts[0];
+  layer.flush();
+  return { frozen, mood: moodOf(view), drawn: layer.mesh.visible ? (layer.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0 };
 }
 
 describe("freeze vs stun", () => {
-  it("an on-hit stun of exactly one second dazes without icing over", () => {
+  it("an on-hit stun of exactly one second jolts without icing over", () => {
     const ew = getCard("electro-wizard");
     if (ew.kind !== "troop") throw new Error("electro-wizard troop");
     const { b, emit } = fakeScene(10);
-    const rig = buildTroop("knight");
-    const a = anim();
+    const view = viewOf();
     const e = troop(9, 20, 1); // the longest on-hit stun the game has had
     expect(ew.unit.stunOnHit).toBeLessThanOrEqual(1);
-    expect(frame(b, a, rig, e)).toBe(false);
-    expect(a.ice).toBeNull();
+    expect(frame(b, view, e)).toMatchObject({ frozen: false, mood: "jolt" });
     e.stunTimer = 0;
-    expect(frame(b, a, rig, e)).toBe(false);
+    expect(frame(b, view, e, 11).mood).toBe("jolt"); // springing back
+    expect(frame(b, view, e, 12)).toMatchObject({ mood: null, drawn: 0 });
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("a Freeze spell ices the units it caught and shards burst on thaw", () => {
+  it("a Freeze spell stands the units it caught in a block of ice, and shards burst on thaw", () => {
     const { b, emit } = fakeScene(10);
     const freeze = getCard("freeze");
     const ev: BattleEvent = { type: "spell", side: "player", cardId: "freeze", x: 9, y: 20 };
     viewsOnEvent(b, ev);
-    const rig = buildTroop("knight");
-    const a = anim();
+    const view = viewOf();
     const caught = troop(9.5, 20, freeze.kind === "spell" ? freeze.stunSeconds : 4);
-    expect(frame(b, a, rig, caught)).toBe(true);
-    expect(a.ice?.length).toBeGreaterThan(0);
-    expect(a.ice!.every((m) => m.visible)).toBe(true);
+    const held = frame(b, view, caught);
+    expect(held).toMatchObject({ frozen: true, mood: "ice" });
+    expect(held.drawn).toBeGreaterThan(0);
+    expect(emit).not.toHaveBeenCalled();
     caught.stunTimer = 0;
-    expect(frame(b, a, rig, caught)).toBe(false);
-    expect(a.ice!.every((m) => !m.visible)).toBe(true);
+    expect(frame(b, view, caught, 14).frozen).toBe(false);
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit.mock.calls[0][0]).toBe("chips");
+    expect(frame(b, view, caught, 16)).toMatchObject({ mood: null, drawn: 0 });
 
-    // Stunned outside the blast: a daze, not ice.
+    // Stunned outside the blast: a jolt, not ice.
     const far = troop(2, 5, 1);
     expect(isFrozen(b, far)).toBe(false);
   });
@@ -77,6 +98,59 @@ describe("freeze vs stun", () => {
     viewsOnEvent(b, { type: "spell", side: "player", cardId: "freeze", x: 9, y: 20 });
     (b.syncState as { time: number }).time = 30;
     expect(isFrozen(b, troop(9, 20, 1))).toBe(false);
+  });
+});
+
+describe("whoever lives through a spell shows it", () => {
+  const cast = (cardId: "fireball" | "arrows" | "heal" | "tornado" | "comet", type: "spell" | "spell-land" = "spell"): BattleEvent =>
+    ({ type, side: "player", cardId, x: 9, y: 20 }) as BattleEvent;
+
+  it("each spell its own mood, for those it is meant for, inside its circle", () => {
+    const { b } = fakeScene(10);
+    const near = troop(9.5, 20, 0);
+    const far = troop(2, 5, 0, "enemy", 4);
+    const mine = troop(9, 21, 0, "player", 5);
+    const views = new Map([near, far, mine].map((e) => [e, viewOf()]));
+    for (const e of views.keys()) b.byId.set(e.id, e);
+    const after = (ev: BattleEvent): (string | null)[] => {
+      for (const v of views.values()) endMood(v);
+      moodsOnEvent(b, ev, 10, (e) => views.get(e));
+      return [near, far, mine].map((e) => moodOf(views.get(e)!));
+    };
+    expect(after(cast("fireball"))).toEqual(["soot", null, null]);
+    expect(after(cast("arrows"))).toEqual(["duck", null, null]);
+    expect(after(cast("tornado"))).toEqual(["dizzy", null, null]);
+    expect(after(cast("heal"))).toEqual([null, null, "glee"]);
+    // The Comet leaves its soot when it lands, not when it is cast.
+    expect(after(cast("comet"))).toEqual([null, null, null]);
+    expect(after(cast("comet", "spell-land"))).toEqual(["soot", null, null]);
+  });
+
+  it("ice holds whatever else comes", () => {
+    const { b } = fakeScene(10);
+    viewsOnEvent(b, { type: "spell", side: "player", cardId: "freeze", x: 9, y: 20 });
+    const e = troop(9, 20, 4);
+    const view = viewOf();
+    b.byId.set(e.id, e);
+    frame(b, view, e);
+    moodsOnEvent(b, cast("fireball"), 10, () => view);
+    expect(moodOf(view)).toBe("ice");
+  });
+
+  it("the body is bent, never the spot: the root stays where the battle says", () => {
+    const { b } = fakeScene(10);
+    const e = troop(9, 20, 0);
+    const view = viewOf();
+    view.root.position.set(1, 0, 2);
+    b.byId.set(e.id, e);
+    moodsOnEvent(b, cast("tornado"), 10, () => view);
+    let bent = 0;
+    for (let t = 10; t < 13; t += 1 / 30) {
+      frame(b, view, e, t);
+      expect(view.root.position.toArray()).toEqual([1, 0, 2]);
+      bent = Math.max(bent, Math.abs(view.rig!.group.rotation.z));
+    }
+    expect(bent).toBeGreaterThan(0.1);
   });
 });
 

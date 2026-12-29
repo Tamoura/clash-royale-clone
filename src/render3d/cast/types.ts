@@ -79,7 +79,7 @@ export interface Variant {
   idle: string;
   walk: string;
   attack: string;
-  /** Our own attack move (moves.ts), played instead of the pack's `attack` clip. */
+  /** Its own attack move, where the one that stands in for `attack` (moves.ts) is not it. */
   move?: MoveId;
   /** Where in the attack clip the blow lands (0..1). */
   strike: number;

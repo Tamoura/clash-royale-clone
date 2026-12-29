@@ -20,7 +20,7 @@
 
 export type MoodKind = "soot" | "jolt" | "ice" | "duck" | "glee" | "dizzy" | "keen";
 /** The eyes drawn over a face (scene/fx/faces.ts paints them). */
-export type EyeKind = "wide" | "shut" | "tight" | "happy" | "swirl" | "left" | "right" | "keen" | "soot" | "sootShut";
+export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | "keen" | "soot" | "sootShut";
 
 /** Seconds each mood lasts. The jolt and the ice hold for as long as the battle says; this is what follows. */
 export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1, keen: 0 };
@@ -125,7 +125,8 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       out.arms = move ? k : 0;
       if (move) {
         // Two hops, the second a small one.
-        out.up = 0.34 * Math.max(0, Math.sin((Math.PI * (t - 0.12)) / 0.42)) * (t < 0.54 ? 1 : t < 0.96 ? 0 : 0) + (t > 0.54 && t < 0.96 ? 0.18 * Math.sin((Math.PI * (t - 0.54)) / 0.42) : 0);
+        const hop = (t - 0.12) / 0.42;
+        if (hop > 0 && hop < 2) out.up = (hop < 1 ? 0.34 : 0.18) * Math.sin(Math.PI * (hop % 1));
         out.tilt = 0.14 * k * Math.sin((TAU * t) / 0.84);
       }
       out.sy = 1 + 0.07 * k;

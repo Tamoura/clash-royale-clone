@@ -9,7 +9,7 @@ import type { Side } from "../../game/arena";
 import { HEAD_SCALE, atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
 import { BONE_INDEX, bodyClip, clipSpeed, clips, sitHipY, type Source } from "./loader";
 import { makeMount, type Mount } from "./mounts";
-import { moveClip, moveContact } from "./moves";
+import { moveClip, moveContact, moveOf } from "./moves";
 import type { Variant } from "./types";
 
 export interface KitUnit {
@@ -153,7 +153,8 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
   };
   // Our own move over the stance it stands in, or the pack's clip.
   const tip = tipOf(b, src.inverses[HAND]);
-  const own = v.move && moveClip(v.move, { tip, rider: v.mount !== undefined }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
+  const move = crew ? undefined : moveOf(v);
+  const own = move && moveClip(move, { tip, rider: v.mount !== undefined }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
   const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack, true, own) };
   if (v.mount) {
     actions.lower = mixer.clipAction(bodyClip("Sit_Chair_Idle", "lower"));
@@ -178,7 +179,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     actions,
     weights: [1, 0, 0],
     height: (b.top + seatY) * v.scale,
-    strike: v.move ? moveContact(v.move) : (CLIP_CONTACT[v.attack] ?? v.strike),
+    strike: move ? moveContact(move) : (CLIP_CONTACT[v.attack] ?? v.strike),
     pace: 1,
     scale: v.scale,
     skeleton,

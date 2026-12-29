@@ -16,7 +16,7 @@ export const FACE_CAP = 96;
 /** One pair of eyes in the picture (px), four in a row; the ice block stands under them. */
 const EW = 128;
 const EH = 96;
-export const FACE_CELLS: readonly EyeKind[] = ["wide", "shut", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut"];
+export const FACE_CELLS: readonly EyeKind[] = ["wide", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut"];
 const ICE = { x: 0, y: EH * 3, w: 256, h: 256 } as const;
 const SIZE = { w: EW * 4, h: EH * 3 + ICE.h } as const;
 
@@ -62,7 +62,7 @@ export function paintEyes(c: CanvasRenderingContext2D, kind: EyeKind): void {
       c.stroke();
     }
   }
-  if (kind === "shut" || kind === "sootShut") both((x) => line(() => (c.moveTo(x - 15, 0), c.quadraticCurveTo(x, 11, x + 15, 0))));
+  if (kind === "sootShut") both((x) => line(() => (c.moveTo(x - 15, 0), c.quadraticCurveTo(x, 11, x + 15, 0))));
   else if (kind === "tight") both((x, s) => line(() => (c.moveTo(x + 13 * s, -13), c.lineTo(x - 11 * s, 0), c.lineTo(x + 13 * s, 13))));
   else if (kind === "happy") {
     both((x, s) => {
