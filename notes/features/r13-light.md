@@ -68,13 +68,42 @@ air, and a picture that looks like a film.
 | --- | --- | --- | --- |
 | L0, L1 | full: haze and lit dust | yes, with bloom | L0 only |
 | L2 | plain | yes, halos stronger (no bloom) | no |
-| L3, L4 | none | the plain set: no tube-light halos, smaller pools | no |
+| L3, L4 | none | the plain set: no halos on castles or tube light, smaller pools, no small far clouds | no |
 
 New fields on `QualityLevel`: `beams` and `grain`.
 
 ## Numbers
 
-NUMBERS
+Twelve-card fight, 390x844 at twice the pixels, graphics level L0, as today and
+now (drawing calls / triangles / textures; the budget is 450 / 850k / 110 in a
+fight and 220 / 300k empty):
+
+| | empty | fight, usual cards | fight, newest cards |
+| --- | --- | --- | --- |
+| Neon street, today | 99 / 249,934 / 41 | 179 / 633,496 / 74 | 264 / 607,058 |
+| Neon street, now | 105 / 250,504 / 41 | 183 / 633,522 / 74 | 272 / 609,460 |
+| Golden souk, today | 100 / 260,140 / 41 | 193 / 673,376 / 73 | 266 / 646,700 / 72 |
+| Golden souk, now | 100 / 260,566 / 41 | 192 / 673,400 / 73 | 265 / 644,970 / 72 |
+| Treehouse Woods, today | 100 / 256,196 / 41 | 178 / 639,218 / 74 | |
+| Treehouse Woods, now | 101 / 256,290 / 41 | 179 / 639,308 / 74 | |
+| Golden courtyard, today | 95 / 259,606 / 41 | 187 / 672,436 / 73 | |
+| Golden courtyard, now | 95 / 259,720 / 41 | 189 / 673,090 / 73 | |
+
+Frame time, now against today: both builds in one browser, drawing the same
+frame in turn, the middle of the paired ratios (software drawing, a shared and
+busy machine: read it to about one per cent):
+
+| | L4 | L3 | L2 | L0 |
+| --- | --- | --- | --- | --- |
+| Neon street | +1.5 % | +2.2 % | +3.4 % | +2.6 % |
+| Golden souk | -0.7 % | +1.4 % | +1.0 % | +2.8 % |
+| Treehouse Woods | +1.5 % | | -1.6 % | +2.4 % |
+| Allowed | 3 % | 3 % | 8 % | 30 % |
+
+Final pass alone: 9.8 to 10.3 ms. Baking a film table: about 7 ms, two a look.
+Finding the lamps: under 1 ms, 26 ms the very first time. Script: 829.4 to
+836.9 kB gzip (+7.5 kB). Battle start at a quarter of the speed: no difference
+that stands out of the noise (1.4 to 3.5 s now, 1.7 to 4.2 s today).
 
 ## How it was checked
 
@@ -83,8 +112,11 @@ NUMBERS
   arenas on a tablet, dusk at five moments, Ramadan, the guest's end, every
   graphics level, five spells in both streets.
 - Three rounds of arenas in one page: the same geometries, textures and shaders
-  after each. Ten quality changes and a lost graphics context in a battle: no
-  black or stale picture.
+  after each. Twenty-five quality changes and a lost graphics context in a
+  battle: no black or stale picture, and the same counts as today's build after
+  every step (one shader more).
+- Reduced motion in both streets: every lamp lit from the first frame, nothing
+  moving.
 - Tests: `film.test.ts` (274 cases), `lamplight.test.ts`, and new cases in the
   post, quality, shake, festoon and ornament tests. The ornament guard now
   covers the moon (always full, no side in shadow) and the shape of every halo.
