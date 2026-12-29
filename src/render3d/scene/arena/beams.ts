@@ -19,6 +19,7 @@ import type { ArenaLook } from "../../arenaLooks";
 import type { QualityLevel } from "../../quality";
 import { LAMP_GLSL, LAMP_UNIFORMS, duskRamp, momentOf, placeHash } from "./lamplight";
 import type { LightSpot } from "./lightPools";
+import { NOISE_GLSL } from "./fieldLight";
 import type { Side } from "../../../game/arena";
 
 /** Share of a beam's strength left over the lanes, where the troops are. */
@@ -40,24 +41,24 @@ interface Shafts {
   strength: number;
   feet: readonly (readonly [x: number, z: number, width: number])[];
 }
-const SUN_LEAN = [-7.5, 12, -1.5] as const;
-const MOON_LEAN = [-5, 13, -3] as const;
+const SUN_LEAN = [-10, 15, -2] as const;
+const MOON_LEAN = [-7, 17, -4] as const;
 
 /** The far band and the long sides; the middle of the court gets none. */
-const SIDE_FEET = [[-9.6, -11, 1.5], [-6.2, -17.4, 1.3], [-10.4, -3.5, 1.2], [9.4, -14.6, 1.6], [6.4, -18, 1], [10.2, -5.6, 1.3], [-10, 6.5, 1.4], [10, 5, 1.2]] as const;
-const FAR_FEET = [[-8.6, -15.6, 1.7], [-4.4, -18.4, 1.2], [5.4, -18.2, 1.4], [9.6, -13, 1.6], [-10.2, -5, 1.4], [10.4, -1.5, 1.3]] as const;
+const SIDE_FEET = [[-9.4, -10.5, 2.4], [-5, -15.5, 2], [-10.2, 1, 2.2], [9.2, -13.6, 2.6], [4.6, -16.6, 1.8], [10, -3.6, 2.4], [-9.8, 11, 2.2], [10, 7, 2.2]] as const;
+const FAR_FEET = [[-8.8, -13.4, 2.4], [-3.6, -16.4, 1.9], [5, -16.4, 2.1], [9.6, -12.6, 2.4], [-10, -3, 2.2], [10.2, 0.5, 2.2]] as const;
 
 /** The looks with shafts of their own; the other night places share the moon's. */
 export const SHAFTS: Readonly<Record<string, Shafts>> = {
   // Between the big trees, the workshops' gables, the palms and the lattice of the artisans' yard.
-  jungle: { light: "sun", color: 0xfff0a8, strength: 0.24, feet: SIDE_FEET },
-  workshop: { light: "sun", color: 0xffd890, strength: 0.24, feet: SIDE_FEET },
-  oasis: { light: "sun", color: 0xfff0b8, strength: 0.2, feet: SIDE_FEET },
-  artisans: { light: "sun", color: 0xffdc98, strength: 0.24, feet: SIDE_FEET },
-  mystic: { light: "sun", color: 0xffd0a8, strength: 0.18, feet: FAR_FEET },
-  souk: { light: "moon", color: 0x9cc4ff, strength: 0.15, feet: FAR_FEET },
-  medina: { light: "moon", color: 0xa8bcff, strength: 0.15, feet: FAR_FEET },
-  neon: { light: "moon", color: 0xa0b8ff, strength: 0.15, feet: FAR_FEET },
+  jungle: { light: "sun", color: 0xfff0a8, strength: 0.15, feet: SIDE_FEET },
+  workshop: { light: "sun", color: 0xffd890, strength: 0.15, feet: SIDE_FEET },
+  oasis: { light: "sun", color: 0xfff0b8, strength: 0.12, feet: SIDE_FEET },
+  artisans: { light: "sun", color: 0xffdc98, strength: 0.13, feet: SIDE_FEET },
+  mystic: { light: "sun", color: 0xffd0a8, strength: 0.12, feet: FAR_FEET },
+  souk: { light: "moon", color: 0x9cc4ff, strength: 0.095, feet: FAR_FEET },
+  medina: { light: "moon", color: 0xa8bcff, strength: 0.095, feet: FAR_FEET },
+  neon: { light: "moon", color: 0xa0b8ff, strength: 0.095, feet: FAR_FEET },
 };
 
 const VERT = /* glsl */ `
@@ -71,7 +72,7 @@ const VERT = /* glsl */ `
   varying vec4 vTint;
   varying vec3 vAt;       // the ground under the pixel (x, z), and the pixel's height
   varying float vSeed;
-  varying float vFull;    // 1: a spell's own glow, which the calm over the court leaves alone (it is over in a blink)
+  varying vec2 vIs;       // x 1: a shaft from the sky; y 1: a spell's own glow, which the calm over the court leaves alone (it is over in a blink)
   ${LAMP_GLSL}
   void main() {
     vB = position.xy;
@@ -90,7 +91,7 @@ const VERT = /* glsl */ `
     k *= smoothstep(0.08, 0.4, length(cross(normalize(along), uSight)));
     vTint = vec4(aTint.rgb, k);
     vSeed = aLamp.y;
-    vFull = step(2.5, aLamp.z);
+    vIs = vec2(step(0.5, aLamp.z) - step(2.5, aLamp.z), step(2.5, aLamp.z));
     vAt = vec3(p.x, p.z - p.y * uSight.z / uSight.y, p.y);
     gl_Position = k > 0.0005 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
   }
@@ -102,34 +103,30 @@ const FRAG = /* glsl */ `
   varying vec4 vTint;
   varying vec3 vAt;
   varying float vSeed;
-  varying float vFull;
-  float bh(vec2 p) { p = fract(p * vec2(0.1031, 0.1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-  float bn(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(bh(i), bh(i + vec2(1.0, 0.0)), f.x), mix(bh(i + vec2(0.0, 1.0)), bh(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
+  varying vec2 vIs;
+  ${NOISE_GLSL}
   void main() {
     float across = 1.0 - vB.x * vB.x;
     float v = vB.y;
-    // Bright at its source, gone where it lands: no edge anywhere, none on the floor.
-    float a = across * across * smoothstep(0.0, 0.08, v) * (1.0 - v) * (1.15 - 0.4 * v) * smoothstep(-0.05, 0.9, vAt.z + 0.25);
-    float calm = max(vFull, smoothstep(6.6, 9.6, abs(vAt.x)));
+    // Bright at its source and gone where it lands; a shaft from the sky comes out of nowhere. No edge anywhere, none on the floor.
+    float along = mix(smoothstep(0.0, 0.08, v) * (1.0 - v) * (1.15 - 0.4 * v), smoothstep(0.0, 0.5, v) * smoothstep(1.0, 0.62, v), vIs.x);
+    float a = across * across * along * smoothstep(-0.05, 0.9, vAt.z + 0.25);
+    float calm = max(vIs.y, smoothstep(6.6, 9.6, abs(vAt.x)));
     calm = max(calm, smoothstep(12.5, 16.0, abs(vAt.y)));
     a *= mix(${CALM.toFixed(2)}, 1.0, calm);
     if (uFine > 0.5 && a > 0.002) {
-      vec2 q = vec2(vB.x * 2.3 + vSeed * 17.0, v * 1.3 - uLampT * 0.05);
-      float haze = bn(q * vec2(2.2, 1.0));
+      // Haze lies across a lamp's cone in slow folds; a shaft from the sky is a bundle of rays.
+      vec2 q = vec2(vB.x * mix(2.5, 5.0, vIs.x) + vSeed * 17.0, v * mix(1.3, 0.35, vIs.x) - uLampT * 0.05);
+      float haze = gNoise(q * vec2(2.0, 1.0));
       a *= 0.35 + 1.3 * haze * haze + 0.3 * haze;
       // Dust that crosses the light: a few specks, each drifting its own slow way.
       vec2 g = vec2(vAt.x, vAt.z * 0.9 - vAt.y * 0.35) * 1.9 + vec2(uLampT * 0.06, uLampT * 0.045);
       vec2 cell = floor(g);
-      float r = bh(cell + 3.7);
+      float r = gHash(cell + 3.7);
       vec2 d = fract(g) - 0.5 - 0.28 * vec2(sin(uLampT * (0.3 + r * 0.4) + r * 40.0), cos(uLampT * (0.25 + r * 0.3) + r * 70.0));
       a += a * step(0.62, r) * smoothstep(0.012, 0.0, dot(d, d)) * 5.0;
     }
-    gl_FragColor = vec4(vTint.rgb * min(a * vTint.w, mix(${BEAM_MAX.toFixed(2)}, ${STRIKE_MAX.toFixed(2)}, vFull)), 1.0);
+    gl_FragColor = vec4(vTint.rgb * min(a * vTint.w, mix(${BEAM_MAX.toFixed(2)}, ${STRIKE_MAX.toFixed(2)}, vIs.y)), 1.0);
   }
 `;
 

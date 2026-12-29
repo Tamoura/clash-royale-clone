@@ -94,13 +94,13 @@ export function lampGlass<T extends THREE.MeshBasicMaterial>(mat: T): T {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, LAMP_UNIFORMS);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aLamp;\nvarying vec3 vLamp;\n" + LAMP_GLSL)
-      .replace("#include <fog_vertex>", "#include <fog_vertex>\nvLamp = vec3(lampOn(aLamp), abs(normalize(normalMatrix * normal).z), 0.0);");
+      .replace("#include <common>", "#include <common>\nattribute vec2 aLamp;\nvarying vec2 vLamp;\n" + LAMP_GLSL)
+      .replace("#include <fog_vertex>", "#include <fog_vertex>\nvLamp = vec2(lampOn(aLamp), abs(normalize(normalMatrix * normal).z));");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLamp;\nuniform float uGlass;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vLamp;\nuniform float uGlass;")
       .replace(
         "#include <opaque_fragment>",
-        `float lampL = max(0.06, dot(outgoingLight, vec3(0.299, 0.587, 0.114)));
+        /* glsl */ `float lampL = max(0.06, dot(outgoingLight, vec3(0.299, 0.587, 0.114)));
         vec3 lampC = outgoingLight / lampL;
         float lampF = smoothstep(0.25, 1.0, vLamp.y);
         vec3 lampHot = mix(outgoingLight * ${LAMP_RIM.toFixed(2)}, mix(lampC, vec3(1.0), 0.08) * ${LAMP_CORE.toFixed(2)}, lampF * lampF * lampF);
