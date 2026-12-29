@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import type { ArenaLook } from "../../arenaLooks";
+import { SURF } from "../../look/surface";
 import { Sculpt, tone } from "../views/towerCraft";
 
 /** Half-length along the canal (world units): the bridges' decks start at 4.5. */
@@ -113,12 +114,14 @@ export function island(k: Kit, stone: number, halfX = LANDMARK_HALF_X - 0.07, ha
   const { s } = k;
   const kerb = tone(stone, 0.72, 0.9);
   const len = 2 * (halfX - halfZ);
+  s.surf = SURF.none; // plain: it lies in the middle of the fight, and what stands on it is the thing to see
   // Kerb: a little wider, a little lower.
   s.box(len, TOP + 0.04, 2 * (halfZ + 0.04), kerb, 0, (TOP - 0.04) / 2 - 0.04, 0, 0, lit);
   for (const sx of [-1, 1]) s.add(new THREE.CylinderGeometry(halfZ + 0.04, halfZ + 0.06, TOP + 0.04, 12), kerb, sx * (halfX - halfZ), (TOP - 0.04) / 2 - 0.04, 0, 0, lit);
   // The paved top.
   s.box(len, 0.06, 2 * halfZ, stone, 0, TOP - 0.03, 0, 0, lit);
   for (const sx of [-1, 1]) s.add(new THREE.CylinderGeometry(halfZ, halfZ, 0.06, 12), stone, sx * (halfX - halfZ), TOP - 0.03, 0, 0, lit);
+  s.surf = "auto";
 }
 
 /** A clay jar: a round body and a short neck. */

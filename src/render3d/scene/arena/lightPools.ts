@@ -54,7 +54,7 @@ export function poolIntensity(dayPhase: number, nightNative = false): number {
 
 /** At a pool's middle: how much brighter the floor gets, and the share of the lamp's own colour laid over it. */
 export const POOL_LIFT = 0.5;
-export const POOL_TINT = 0.11;
+export const POOL_TINT = 0.08;
 /** The day courts' floors are pale already: their pools are this much weaker, so lit sand never turns to milk. */
 const POOL_ON_PALE = 0.6;
 /** Share of a halo's own colour it adds beside its lamp, and on the levels that draw no bloom. */
@@ -196,7 +196,7 @@ export class LightPools {
     for (const side of ["enemy", "player"] as const) {
       for (const t of towerSpots(side)) this.towers.push({ side, x: t.x, y: t.y, kind: t.kind });
     }
-    this.windows = family("castle windows", this.towers.length * WINDOWS_PER_TOWER, HALO_FRAG, 0.35, 0.8);
+    this.windows = family("castle windows", this.towers.length * WINDOWS_PER_TOWER, HALO_FRAG, 0.35, 0.6);
     this.group.add(this.pools, this.halos, this.windows);
     spots.forEach((s, i) => {
       COL.set(s.color);

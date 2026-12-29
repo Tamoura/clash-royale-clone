@@ -33,7 +33,7 @@ export const LAMP_UNIFORMS = {
 };
 
 /** A lamp's core, as bloom luminance (over BLOOM.threshold, 0.92), and its rim as a share of its colour. */
-export const LAMP_CORE = 1.7;
+export const LAMP_CORE = 1.15;
 export const LAMP_RIM = 0.95;
 /** Share of the evening one lamp takes to come up. */
 export const LAMP_RISE = 0.022;

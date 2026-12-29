@@ -666,7 +666,9 @@ const ALONG = /* glsl */ `
 /**
  * Bend the normal (tier 2) and paint the wear, after the material has its
  * normal and its colour. Stone chips where the damage has passed what the
- * spot can take: darker, with a pale broken rim.
+ * spot can take: darker, with a pale broken rim. The normal never bends
+ * toward the ground: seen from above, a stone's lower edge would catch the
+ * rim light, a pale line under every block.
  */
 const bendGlsl = (surf: string, uv: string, damage: string, full: boolean): string => /* glsl */ `
 float surfShine = 0.0;
@@ -687,7 +689,7 @@ if (uSurfOn > 0.5) {
   }`
   }
   diffuseColor.rgb *= tone;
-  ${full ? "normal = normalize(normal + bend);" : ""}
+  ${full ? "normal = normalize(normal + bend - viewMatrix[1].xyz * min(dot(bend, viewMatrix[1].xyz), 0.0));" : ""}
   surfShine = kit.w * sd.w;
   // Rust: where a dark metal has lost its shine it turns a warm brown.
   if (kit.w < -0.6 && kit.w > -0.75) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.13, 0.05), 0.6 * (1.0 - sd.w));

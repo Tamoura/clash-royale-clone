@@ -42,7 +42,7 @@ export const STREET_CLOCK = { value: 0 };
 export const SIGN_BREATH_SEC = 5;
 export const SIGN_BREATH = 0.14;
 /** Gains over the card's own colour. The brightest heart of a lit card may pass the bloom line; nothing else does. */
-export const STREET_GAIN = { value: 1.15 };
+export const STREET_GAIN = { value: 1 };
 
 // --- The recipe ---------------------------------------------------------------
 
@@ -533,7 +533,7 @@ function lampAt(s: Street, x: number, y: number, z: number, c: number, wall = tr
     s.slab(x - 0.06, y + 0.29, z + 0.02, 0.4, 0.055, 0.06, INK, "white", false);
   }
   const zl = z + (wall ? 0.24 : 0.02);
-  s.card(x, y, zl, 0.4, 0.52, "lantern", c, 2.0, true, 0.3);
+  s.card(x, y, zl, 0.4, 0.52, "lantern", c, 1.5, true, 0.3);
   if (pool) s.pool(x, y, zl, c, pool);
   s.streak(x, z + (wall ? 0.25 : 0.1), 0.6, 1.5, c, 0.42);
 }
@@ -835,6 +835,7 @@ const FAR_HOUSES: Readonly<Record<string, readonly FarPlot[]>> = {
   andalus: [[3.7, -18.8, 2.3, 2, true]],
   alhambra: [[-3.7, -18.8, 2.3, 2, true]],
   atlas: [[-4.0, -18.8, 2.1, 2], [3.75, -18.7, 2.2, 2, true]],
+  workshop: [], forge: [], // (their workshops and kilns fill the gaps: only the roofs over the stands)
 };
 export function farHouses(look: ArenaLook): Street | null {
   const plots = FAR_HOUSES[look.id];
@@ -912,7 +913,7 @@ function canal(s: Street, sx: number, inner: number, outer: number, boat: boolea
   for (const z of [CANAL + 0.24, -CANAL]) s.slab(mid, -0.05, z, outer - KERB_X, 0.18, 0.28, s.r.trim, "wall2", false);
   if (boat) s.put(sx * (inner + 2.1), 0.45, 1.3, () => {
     s.face(0, -0.1, 0, 1.7, 0.85, "boat", 0xffffff, false, 0.3);
-    s.card(0.62, 0.66, 0.05, 0.3, 0.4, "lantern", s.r.glows[0], 2.0, true, 0.3);
+    s.card(0.62, 0.66, 0.05, 0.3, 0.4, "lantern", s.r.glows[0], 1.5, true, 0.3);
     s.pool(0.62, 0.66, 0.05, s.r.glows[0], 1.3);
     s.streak(0.62, 0.05, 0.7, 0.8, s.r.glows[0], 0.6);
   });
