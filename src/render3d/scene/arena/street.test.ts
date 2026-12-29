@@ -174,6 +174,10 @@ describe("the street stays calm (light-sensitive children, reduced motion)", () 
     updateStreets([cards], ...lamps(), 0.5, false);
     const moved = places().filter((v, i) => Math.abs(v - start[i]) > 1e-4).length;
     expect(moved).toBeGreaterThan(5);
+    // The first frame after a sleep can step backwards; the clock never does.
+    STREET_CLOCK.value = 0;
+    updateStreets([cards], ...lamps(), -0.2, false);
+    expect(STREET_CLOCK.value).toBe(0);
     // A frame that never reaches the graphics card does not pile up work for the next one.
     for (let i = 0; i < 50; i++) updateStreets([cards], ...lamps(), 0.03, false);
     expect((at as THREE.InstancedBufferAttribute).updateRanges.length).toBeLessThanOrEqual(12);

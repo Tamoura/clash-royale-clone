@@ -95,6 +95,8 @@ export interface QualityLevel {
   tufts: boolean;
   /** Animation mixer rate for the modelled cast (Hz). */
   mixerHz: 20 | 30 | 60;
+  /** The light a street's lamps and signs lay on its walls and wet stones (arena/street.ts; the top three levels). */
+  streetWash: boolean;
 }
 
 /** Set dressing tiers (see QualityLevel.dressing). */
@@ -123,6 +125,7 @@ const L0: QualityLevel = {
   crowdAnim: true,
   tufts: true,
   mixerHz: 60,
+  streetWash: true,
 };
 // Art bible section 11: L1 halves bloom and keeps a static 1024 map (troops
 // fall back to blobs); L2 drops bloom, caps DPR at 1.5, freezes the crowd and
@@ -133,7 +136,7 @@ const L2: QualityLevel = {
   ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30,
 };
 const L3: QualityLevel = {
-  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false,
+  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, streetWash: false,
 };
 const L4: QualityLevel = {
   ...L3,

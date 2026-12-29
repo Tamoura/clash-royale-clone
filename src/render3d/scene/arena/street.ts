@@ -442,11 +442,11 @@ interface StreetCards {
 }
 
 /** The graphics ladder: the low levels keep every house, window and sign, and leave out the light washed over them. */
-export function dressStreets(root: THREE.Object3D, level: Pick<QualityLevel, "tufts" | "crowdAnim">): void {
+export function dressStreets(root: THREE.Object3D, level: Pick<QualityLevel, "streetWash" | "crowdAnim">): void {
   root.traverse((o) => {
     const s = o.userData.street as StreetCards | undefined;
     if (!s) return;
-    ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = level.tufts ? s.all : s.lit;
+    ((o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry).instanceCount = level.streetWash ? s.all : s.lit;
     s.rolling = level.crowdAnim;
   });
 }
@@ -462,7 +462,7 @@ const MARBLE = new THREE.Vector3();
  */
 export function updateStreets(streets: readonly THREE.Object3D[], hemi: THREE.HemisphereLight, sun: THREE.Light, fill: THREE.Light, dt: number, still: boolean): void {
   if (!streets.length) return;
-  if (!still) STREET_CLOCK.value += dt;
+  if (!still) STREET_CLOCK.value += Math.max(0, dt); // (a page back from sleep can hand in a step backwards)
   const light = rigLight({ hemiSky: hemi.color, hemiGround: hemi.groundColor, hemiIntensity: hemi.intensity, sunColor: sun.color, sunIntensity: sun.intensity, fillColor: fill.color, fillIntensity: fill.intensity }, false);
   for (const o of streets) {
     const s = o.userData.street as StreetCards;
