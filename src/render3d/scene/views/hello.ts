@@ -19,7 +19,6 @@
  */
 import { distance, type BattleEvent, type Entity } from "../../../game/battle";
 import type { CardId } from "../../../game/cards";
-import { reducedMotion } from "../../../ui/prefs";
 import { archetypeFor } from "../../anim/archetypes";
 import { hash01 } from "../../anim/hash";
 import { SIM_DT, clampAlpha } from "../../anim/interp";
@@ -131,7 +130,7 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
   const yaw = view.root.rotation.y;
   const L = (anim.live ??= begin(e, yaw, view.root.position.x));
   const o = restAct(L.pose);
-  const still = reducedMotion();
+  const still = b.still; // asked once a frame for the whole scene
   if (!L.done) {
     greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt, hurt, still, o);
     if (!L.done) return o;
@@ -230,7 +229,7 @@ function glad(b: Battle3D, L: Lively, e: Entity, clock: number): boolean {
 
 /** A tower of theirs fell: the nearest few of your troops hop for joy, one after another. */
 export function livenOnEvent(b: Battle3D, ev: BattleEvent, clock: number, liveOf: (e: Entity) => Lively | undefined): void {
-  if (ev.type !== "death" || (ev.kind !== "princess-tower" && ev.kind !== "king-tower") || ev.side === viewSide || reducedMotion()) return;
+  if (ev.type !== "death" || (ev.kind !== "princess-tower" && ev.kind !== "king-tower") || ev.side === viewSide || b.still) return;
   const near = [...b.byId.values()]
     .filter((e) => e.kind === "troop" && e.side === viewSide && Math.hypot(e.x - ev.x, e.y - ev.y) <= TOWER_NEAR)
     .sort((p, q) => Math.hypot(p.x - ev.x, p.y - ev.y) - Math.hypot(q.x - ev.x, q.y - ev.y));

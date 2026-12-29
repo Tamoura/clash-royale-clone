@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BattleEvent, Entity } from "../../../game/battle";
 import { CARDS } from "../../../game/cards";
 import { VIEW_DIR } from "../../cast/index";
@@ -8,8 +8,7 @@ import type { Battle3D } from "../../scene3d";
 import { setViewSide, type EntityView } from "../common";
 import { JOY_GAP, STROLL, helloOf, liven, livenOnEvent, type Lively } from "./hello";
 
-const prefs = vi.hoisted(() => ({ still: false }));
-vi.mock("../../../ui/prefs", async (real) => ({ ...(await real<object>()), reducedMotion: () => prefs.still }));
+const prefs = { still: false };
 
 const DT = 1 / 30;
 let nextId = 1;
@@ -29,7 +28,7 @@ function view(e: Entity): EntityView {
   } as unknown as EntityView;
 }
 
-const battle = (...es: Entity[]): Battle3D => ({ byId: new Map(es.map((e) => [e.id, e])) }) as unknown as Battle3D;
+const battle = (...es: Entity[]): Battle3D => ({ still: prefs.still, byId: new Map(es.map((e) => [e.id, e])) }) as unknown as Battle3D;
 const live = (v: EntityView): Lively => v.anim!.live!;
 /** Which way (x, z) a drawn body looks. */
 const looks = (v: EntityView, o: ActPose): [number, number] => [Math.sin(v.root.rotation.y + o.yaw), Math.cos(v.root.rotation.y + o.yaw)];
