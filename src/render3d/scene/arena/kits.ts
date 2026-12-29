@@ -415,7 +415,7 @@ function windmill(k: Kit, x: number, z: number, s: number): void {
   k.part("mill tower", cyl(0.62 * s, 0.95 * s, 3.4 * s, 10), 0xf2ece0, { x, y: 1.7 * s, z });
   k.part("mill door", box(0.42 * s, 0.7 * s, 0.05), 0x5a3a20, { x, y: 0.35 * s, z: z + 0.9 * s });
   k.part("mill window", box(0.26 * s, 0.3 * s, 0.05), 0xffd27a, { x, y: 1.9 * s, z: z + 0.75 * s }, { glow: true });
-  k.part("mill cap", cone(0.8 * s, 0.9 * s, 10), 0x5a3a28, { x, y: 3.85 * s, z });
+  k.part("mill cap", cone(0.84 * s, 0.95 * s, 10), 0xc4603c, { x, y: 3.85 * s, z });
   const hubY = 3.5 * s;
   const hubZ = z + 0.85 * s;
   k.part("mill hub", cyl(0.14 * s, 0.14 * s, 0.3 * s, 8), 0x3a2a1a, { x, y: hubY, z: hubZ, rx: Math.PI / 2 });
@@ -437,12 +437,12 @@ function windmill(k: Kit, x: number, z: number, s: number): void {
 function windmills(k: Kit): void {
   const L = k.look;
   const hedge = L.tree.leafA;
-  // Wheat and pasture on low rounded hills across the back, a hedge in front of them.
+  // Wheat and pasture on low rounded hills across the back, a hedge in front of them (open at the gate).
   for (let i = 0; i < 9; i++) {
     const x = -12 + i * 3 + (i % 2) * 0.6;
     k.part("wheat", dome(1, 10, 3), [0xe4c060, 0x8fbf4a, 0xd8b04a, 0xb8c850][i % 4], { x, y: -0.1, z: KIT_BACK_Z - 0.5 - (i % 2) * 0.9, sx: 2.9, sy: 0.75 + (i % 3) * 0.3, sz: 1.0 });
   }
-  for (let i = -6; i <= 6; i++) k.part("hedge", dome(1, 8, 3), i % 2 ? hedge : shade(hedge, 0.85), { x: i * 2, y: -0.05, z: KIT_BACK_Z + 0.2, sx: 1.2, sy: 0.55, sz: 0.5, ry: i });
+  for (let i = -6; i <= 6; i++) if (Math.abs(i) > 1) k.part("hedge", dome(1, 8, 3), i % 2 ? hedge : shade(hedge, 0.85), { x: i * 2, y: -0.05, z: KIT_BACK_Z + 0.2, sx: 1.2, sy: 0.55, sz: 0.5, ry: i });
   // The gate: two stone pillars with ball tops and a timber beam.
   for (const sx of [-1, 1]) {
     k.part("gate pillar", box(0.6, 2.0, 0.6), 0xb8ad98, { x: sx * 1.5, y: 0.98, z: -19.6 });
@@ -452,7 +452,10 @@ function windmills(k: Kit): void {
   windmill(k, -4.4, -20.2, 1.15);
   windmill(k, 4.6, -20.6, 1.0);
   // Hay bales and a farm cart.
-  for (const [x, z] of [[-7.0, -18.2], [-6.4, -18.6], [7.2, -18.3]] as const) k.part("hay bale", cyl(0.45, 0.45, 0.7, 10), 0xe0be5a, { x, y: 0.4, z, rz: Math.PI / 2 });
+  for (const [x, y, z] of [[-2.9, 0.4, -18.4], [-2.4, 0.4, -17.7], [3.9, 0.4, -18.6]] as const) {
+    k.part("hay bale", cyl(0.46, 0.46, 0.8, 12), 0xf0c65a, { x, y, z, rx: Math.PI / 2, rz: 0.2 });
+    k.part("hay end", cyl(0.24, 0.24, 0.82, 10), 0xc89a3c, { x, y, z, rx: Math.PI / 2, rz: 0.2 });
+  }
   k.part("cart bed", box(1.3, 0.2, 0.8), 0x8a5a2a, { x: 2.8, y: 0.5, z: -18.0 });
   for (const sz of [-0.42, 0.42]) k.part("cart wheel", new THREE.TorusGeometry(0.3, 0.06, 4, 10), 0x5a3a20, { x: 2.8, y: 0.32, z: -18.0 + sz });
   k.part("cart sacks", ball(0.28, 6, 4), 0xe8dcc0, { x: 2.7, y: 0.75, z: -18.0, sx: 1.4, sy: 0.8 });
