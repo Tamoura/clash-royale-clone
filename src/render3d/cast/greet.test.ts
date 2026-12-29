@@ -72,7 +72,9 @@ describe("no gesture is a salute or a prayer", () => {
   });
 
   it("a raised weapon arm is bent at the elbow, and the one-armed hellos swing", () => {
-    const [p] = ARMS.proud!;
+    // Where it is held (the first key is only the swing up from the side).
+    const p = ARMS.proud![1];
+    expect(ARMS.proud![2].aim).toEqual(p.aim);
     const a = new THREE.Vector3(...p.aim!.upperarmr!).normalize();
     expect(a.dot(new THREE.Vector3(...p.aim!.lowerarmr!).normalize())).toBeLessThan(0.85);
     for (const act of ["wave", "shy", "toss"] as const) {

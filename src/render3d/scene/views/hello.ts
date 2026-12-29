@@ -137,7 +137,14 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
     if (!L.done) return o;
   }
   const stunned = e.stunTimer > 0;
-  if (own) onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o);
+  if (own) {
+    // Nobody looks round with a smile while blows are landing on them.
+    if (hurt) {
+      L.nextGlance = Math.max(L.nextGlance, GLANCE_GAP[0]);
+      if (L.act === "glance" && L.cut === 1) L.cut = 0.99;
+    }
+    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o);
+  }
   // A heavy blow or a stun: "oh!", big eyes and a round mouth, on both sides (a surprise, never a hurt).
   if (stunned || (anim.reelT < OH_TIME && anim.reelP > OH_POWER)) o.face = FACE.oh;
   return o;

@@ -69,7 +69,7 @@ export function faceParts(v: Variant): FacePart[] {
   const dark = lit ? LIT : DARK;
   const out: FacePart[] = [
     { geo: lip(topLip, lowLip), color: dark, code: SMILE },
-    { geo: oval(0, MOUTH.y - 0.04, 0.085, 0.105, 0), color: dark, code: OH },
+    { geo: oval(0, MOUTH.y - 0.045, 0.105, 0.125, 0), color: dark, code: OH },
   ];
   for (const s of [-1, 1]) {
     if (lit) out.push({ geo: oval(s * EYE.x, EYE.y - 0.02, 0.07, 0.09, 0.02), color: LIT, code: EYES });

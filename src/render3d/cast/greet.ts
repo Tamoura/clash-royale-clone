@@ -86,6 +86,9 @@ const oneArm = (out: number): Omit<Key, "t"> => {
 };
 const keys = (...k: Omit<Key, "t">[]): Key[] => k.map((x, t) => ({ t, ...x }));
 
+/** Chest out, one fist on the hip, the weapon arm as given. */
+const proud = (upperarmr: Dir, lowerarmr: Dir): Omit<Key, "t"> => ({ aim: { upperarmr, lowerarmr, upperarml: [0.85, -0.5, -0.25], lowerarml: [-0.35, -0.75, 0.45] } });
+
 /*
  * The hands stay WIDE of the big head, where the battle camera sees them
  * (poses.ts says why). No hand is ever held flat to the brow or the chest,
@@ -102,10 +105,12 @@ export const ARMS: Partial<Record<Act, Key[]>> = {
   joy: keys(OUT, UP, UP, OUT),
   stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2])),
   twirl: keys(both([1, 0.1, 0], [1, 0.25, 0]), both([1, 0.25, 0], [1, 0.45, 0])),
-  // Chest out: the weapon arm up with a bent elbow, the other fist on the hip.
-  proud: keys({ aim: { upperarmr: [-0.85, 0.45, 0], lowerarmr: [-0.35, 0.95, 0.05], upperarml: [0.85, -0.5, -0.25], lowerarml: [-0.35, -0.75, 0.45] } }),
+  // The weapon swings up from the side and stays there, the elbow bent.
+  proud: keys(proud([-0.95, 0.1, -0.1], [-0.95, 0.35, -0.3]), proud([-0.9, 0.5, 0], [-0.6, 0.8, -0.5]), proud([-0.9, 0.5, 0], [-0.6, 0.8, -0.5])),
 };
 
+/** How much a troop puffs itself up for its hello: a face is only some 24 px wide on a phone. */
+const PUFF = 0.12;
 /** Seconds a hop of the cheer takes. */
 const HOP = 0.29;
 
@@ -125,6 +130,7 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
     o.armK = env;
   }
   if (still) return o;
+  const grow = 1 + PUFF * env;
   const hop = Math.abs(Math.sin((Math.PI * t) / HOP));
   switch (kind) {
     case "wave":
@@ -172,6 +178,8 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
       o.toss = (0.35 + 0.25 * Math.sin(u * Math.PI * 3)) * env;
       break;
   }
+  o.sy *= grow;
+  o.sxz *= grow;
   return o;
 }
 
