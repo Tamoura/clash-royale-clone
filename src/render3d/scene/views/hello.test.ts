@@ -159,6 +159,15 @@ describe("on the way", () => {
     }
   });
 
+  it("a mount never goes sideways: its rider looks back, it does not turn off its way", () => {
+    const e = troop("player", { cardId: "prince", sourceCardId: "prince" });
+    const v = view(e);
+    Object.assign(v.anim!, { arch: { attackStyle: "thrust", weight: "medium", quad: "trot" } });
+    const fs = walk(battle(e), v, e, 12);
+    expect(Math.max(...fs.map((o) => Math.abs(o.yaw)))).toBeLessThan(0.45);
+    expect(Math.max(...fs.map((o) => Math.abs(o.head)))).toBeGreaterThan(1);
+  });
+
   it("goes straight at the one it fights", () => {
     const foe = troop("enemy", { x: 3.5, y: 22.6 });
     const e = troop("player", { targetId: foe.id });

@@ -57,6 +57,8 @@ export const STROLL = 0.42;
 const STROLL_HEAD = 0.35;
 /** The body's turn at a glance back. */
 const GLANCE_BODY = 0.95;
+/** A beast or a mount keeps this share of both: a long body going sideways looks lost, and fills the bridge. */
+const LONG_SHARE = 0.4;
 /** Seconds between two glances back, least and most. */
 const GLANCE_GAP = [2.2, 4.6] as const;
 /** One troop's joys are this far apart, and any two troops' this far (seconds). */
@@ -84,9 +86,10 @@ export interface Lively {
   done: boolean;
   /** How much is left of an act a blow or a fight cut short (1: all of it). */
   cut: number;
-  /** Turned to the middle, 0..1, and which way that is. */
+  /** Turned to the middle, 0..1, which way that is, and how freely this body turns (LONG_SHARE). */
   stroll: number;
   side: number;
+  ease: number;
   act: "joy" | "glance" | null;
   actT: number;
   /** Seconds until its next glance back, and how many it has had. */
@@ -109,12 +112,12 @@ function toPlayer(yaw: number, side: number): number {
 /** Which way a troop at world x turns to face the middle of the board: +1 to its left. */
 const inward = (x: number, yaw: number, id: number): number => (Math.abs(x) < 1.2 ? (id % 2 ? 1 : -1) : x * Math.cos(yaw) > 0 ? -1 : 1);
 
-function begin(e: Entity, yaw: number, x: number): Lively {
+function begin(e: Entity, yaw: number, x: number, long: boolean): Lively {
   // Only a troop its own card brought greets; one a camp, a drum or a fallen golem sent out just goes.
   const sent = e.deployTimer > HELLO_SHORT && (e.sourceCardId === null || e.sourceCardId === e.cardId);
   return {
     pose: newActPose(), hello: helloOf(e.cardId!), t: -1, len: 0, done: !sent, cut: 1,
-    stroll: 0, side: inward(x, yaw || Math.PI, e.id), act: null, actT: 0,
+    stroll: 0, side: inward(x, yaw || Math.PI, e.id), ease: long ? LONG_SHARE : 1, act: null, actT: 0,
     nextGlance: 1.2 + 2.5 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
   };
 }
@@ -128,7 +131,7 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
   if (!anim) return null;
   const own = e.side === viewSide;
   const yaw = view.root.rotation.y;
-  const L = (anim.live ??= begin(e, yaw, view.root.position.x));
+  const L = (anim.live ??= begin(e, yaw, view.root.position.x, !!anim.arch?.quad));
   const o = restAct(L.pose);
   const still = b.still; // asked once a frame for the whole scene
   if (!L.done) {
@@ -178,7 +181,7 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
   // Straight ahead for a fight, and a moment before it.
   const free = !fighting && gap > 1.2;
   L.stroll += ((free ? 1 : 0) - L.stroll) * Math.min(1, dt * 7);
-  o.yaw = L.side * STROLL * L.stroll;
+  o.yaw = L.side * STROLL * L.ease * L.stroll;
   o.headYaw = L.side * STROLL_HEAD * L.stroll;
   if (still) return;
   if (fighting) L.foe = target!.id;
@@ -192,7 +195,7 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
     else L.actT += dt;
     const y = o.yaw;
     const h = o.headYaw;
-    if (L.act === "glance") glancePose(L.actT, L.side * GLANCE_BODY, L.side, o);
+    if (L.act === "glance") glancePose(L.actT, L.side * GLANCE_BODY * L.ease, L.side, o);
     else if (L.actT >= 0) joyPose(L.actT, toPlayer(yaw, L.side) * 0.86, o);
     if (L.cut < 1) fadeAct(o, smooth(L.cut), y, h);
     if (L.cut <= 0 || L.actT >= (L.act === "joy" ? JOY_LEN : GLANCE_LEN)) L.act = null;
