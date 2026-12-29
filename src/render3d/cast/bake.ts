@@ -284,6 +284,8 @@ export interface Baked {
   bodyCount: number;
   /** The same buffers without the shell, for the see-through deploy ghost. */
   ghost?: THREE.BufferGeometry;
+  /** The far end of what the right hand holds, in its slot's own space (unit.ts; the origin for a bare hand). */
+  tip?: THREE.Vector3;
   /** Top of the model in rig units (before the variant scale). */
   top: number;
   /** Half-width of the model in rig units (before the variant scale). */

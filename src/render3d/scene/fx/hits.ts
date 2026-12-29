@@ -262,6 +262,23 @@ export function shotImpact(b: Battle3D, v: VfxPool, style: ProjectileStyle, x: n
   if (kind === "magic") quad(v, CELL.HOOP, x, y, z, 1.7, 0.7, 0.22, tints[0], 0.3, 0, OVER + 0.4);
 }
 
+/**
+ * Light gathers over a caster's raised hand at world (x, y, z), for the
+ * `time` its spell takes to come: motes drawn in from both sides, and a soft
+ * ball that swells and is flung with the shot. In the shot's own colour.
+ */
+export function gather(v: VfxPool, style: ProjectileStyle, x: number, y: number, z: number, time: number): void {
+  const [, hex, heart] = SHOT_HIT[style.kind];
+  v.layered(5);
+  one(v, "alpha", hex, 1, { x, y, z, size0: 0.25, size1: 1.35, life: time, a0: 0.55, a1: 0.9, cell: CELL.SOFT, push: -OVER });
+  one(v, "add", heart, 0.8, { x, y, z, size0: 0.1, size1: 0.6, life: time, a0: 0.7, a1: 0.9, cell: CELL.SOFT, push: -OVER - 0.2 });
+  for (let i = 0; i < 4; i++) {
+    const a = (i * 1.7 + v.rand()) * 1.57;
+    const [dx, dy] = [Math.cos(a), Math.sin(a) * 0.8];
+    one(v, "alpha", heart, 1, { x: x + dx, y: y + dy, z, vx: -dx / time, vy: -dy / time, size0: 0.26, size1: 0.12, life: time * 0.95, a0: 0.4, a1: 1, cell: CELL.DROP, push: -OVER - 0.3 });
+  }
+}
+
 /** A shot leaves the hand, the bow or the barrel at world (x, y, z) toward (dx, dz). */
 export function shotFlash(b: Battle3D, v: VfxPool, style: ProjectileStyle, x: number, y: number, z: number, dx: number, dz: number): void {
   const { glow, impactColor, kind } = style;

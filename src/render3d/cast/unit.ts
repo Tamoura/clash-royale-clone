@@ -49,6 +49,8 @@ export interface KitUnit {
   swarmKey: string;
   side: Side;
   cardId: string;
+  /** The far end of its weapon, in the right hand slot's own space. */
+  tip: THREE.Vector3;
   /** Its head's size about the neck, and how sooty it is (0..1, a live uniform: bake.ts). */
   headScale: number;
   soot: { value: number };
@@ -78,6 +80,20 @@ export const CLIP_CONTACT: Readonly<Record<string, number>> = {
   Unarmed_Melee_Attack_Punch_A: 0.35,
   Throw: 0.54,
 };
+
+const HAND = BONE_INDEX.get("handslotr")!;
+/** The far end of what a variant's right hand holds, in the hand slot's space: found once a bake. */
+function tipOf(b: Baked, inverse: THREE.Matrix4): THREE.Vector3 {
+  if (b.tip) return b.tip;
+  const tip = (b.tip = new THREE.Vector3());
+  const at = b.geometry.getAttribute("position");
+  const bone = b.geometry.getAttribute("skinIndex");
+  const p = new THREE.Vector3();
+  for (let i = 0; i < b.vertices; i++) {
+    if (bone.getX(i) === HAND && p.fromBufferAttribute(at, i).applyMatrix4(inverse).lengthSq() > tip.lengthSq()) tip.copy(p);
+  }
+  return tip;
+}
 
 /** Assemble a unit of a baked variant for a (viewer-relative) side. */
 export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side: Side, swarmKey: string, crew = false): KitUnit {
@@ -170,6 +186,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     swarmKey,
     side,
     cardId,
+    tip: tipOf(b, src.inverses[HAND]),
     headScale: v.headScale ?? HEAD_SCALE,
     soot: material.userData.soot as { value: number },
     worn: false,

@@ -16,7 +16,7 @@ export const FACE_CAP = 96;
 /** One pair of eyes in the picture (px), four in a row; the ice block stands under them. */
 const EW = 128;
 const EH = 96;
-const CELLS: readonly EyeKind[] = ["wide", "shut", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut"];
+export const FACE_CELLS: readonly EyeKind[] = ["wide", "shut", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut"];
 const ICE = { x: 0, y: EH * 3, w: 256, h: 256 } as const;
 const SIZE = { w: EW * 4, h: EH * 3 + ICE.h } as const;
 
@@ -109,7 +109,7 @@ export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, gold
   const lid = [[0.15, 0], [0.88, 0.015], [0.965, 0.15], [0.035, 0.135]] as const;
   const front = [[0.035, 0.135], [0.965, 0.15], [1, 0.95], [0.94, 1], [0.05, 0.99], [0, 0.93]] as const;
   c.lineJoin = "round";
-  for (const [pts, a] of [[front, 0.12], [lid, 0.6]] as const) {
+  for (const [pts, a] of [[front, 0.05], [lid, 0.6]] as const) {
     shape(pts);
     c.globalAlpha = a;
     c.fillStyle = pts === lid ? pale : mid;
@@ -120,7 +120,7 @@ export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, gold
   c.save();
   c.clip();
   c.strokeStyle = c.fillStyle = pale;
-  for (const [lw, a] of [[40, 0.14], [16, 0.55]] as const) {
+  for (const [lw, a] of [[34, 0.12], [16, 0.5]] as const) {
     c.globalAlpha = a;
     c.lineWidth = lw;
     shape(front);
@@ -151,7 +151,7 @@ function facePicture(golden: boolean): THREE.CanvasTexture {
   cv.height = SIZE.h;
   const c = cv.getContext("2d");
   if (c) {
-    CELLS.forEach((kind, i) => {
+    FACE_CELLS.forEach((kind, i) => {
       c.save();
       c.translate(((i % 4) + 0.5) * EW, (Math.floor(i / 4) + 0.5) * EH);
       paintEyes(c, kind);
@@ -245,7 +245,7 @@ export class FaceLayer implements VfxPart {
 
   /** A pair of eyes at world (x, y, z) for this frame, `w` world units wide, narrowed to `turn` (1 full face, 0 side on). */
   eyes(kind: EyeKind, x: number, y: number, z: number, w: number, turn: number, tilt: number): void {
-    const i = CELLS.indexOf(kind);
+    const i = FACE_CELLS.indexOf(kind);
     this.put(x, y, z, 0.7, w * turn, (w * EH) / EW, tilt, 1, (i % 4) * EW, Math.floor(i / 4) * EH, EW, EH);
   }
 

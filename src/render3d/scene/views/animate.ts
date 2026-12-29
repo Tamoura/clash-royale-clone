@@ -63,7 +63,10 @@ import {
 import { addShake } from "../camera";
 import { landmarkLeap } from "../arena/landmarks";
 import { contactRing, damagePopup, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
-import { pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { gather, pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { projectileStyle } from "../../projectiles";
+import { BONE_INDEX } from "../../cast/loader";
+import type { KitUnit } from "../../cast/unit";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
 import { fxTeamColor, rageLick } from "../fx/spells";
@@ -116,6 +119,8 @@ export interface TroopAnim {
   reelP: number;
   /** A melee fighter's blow (null for shooters): its swing's stroke and its weight. */
   blow: Blow | null;
+  /** A caster's light is already gathering for this spell. */
+  lit: boolean;
   /** The attack timer last frame, and whether this blow's stroke is already in the air. */
   cd: number;
   swung: boolean;
@@ -151,8 +156,8 @@ const SAME_HIT = 0.12;
 /** Seconds between two licks of flame at an enraged troop's feet (they come up left and right in turn). */
 const RAGE_LICK = 0.2;
 /** Emissive tints for status poses. */
-/** Iced over, but still itself: a colder light on it, not a coat of white (a child must see whose it is). */
-const FROZEN_TINT = [0.02, 0.12, 0.22] as const;
+/** Iced over, but still itself: a breath of cold light on it (the block of ice round it says the rest: moods.ts). */
+const FROZEN_TINT = [0.01, 0.05, 0.09] as const;
 const SLOW_TINT = [0.12, 0.04, 0.17] as const;
 /** Hit flash on troops: a mix toward #FFF4E0 of at most HIT_FLASH_PEAK (art bible 6: never white, never blooms). */
 export const HIT_FLASH = [1, 0.957, 0.878] as const;
@@ -251,6 +256,7 @@ const MOOD = { clock: 0, stunned: false, frozen: false, raged: false, busy: 0, m
 const STRIKE = newStrikePose();
 const REEL = newReelPose();
 const WIDE = new THREE.Vector3();
+const HAND = BONE_INDEX.get("handslotr")!;
 /** A speed line over a troop falling in: its top and its foot. */
 const STREAK = new Float32Array(6);
 
@@ -431,6 +437,7 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     reelT: REEL_TIME,
     reelP: 0,
     blow: e.attackRange > 1 ? null : blowOf(e.cardId),
+    lit: false,
     cd: e.cooldown,
     swung: false,
     frozen: false,
@@ -904,7 +911,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
 
     // Layer the entrance, the strike's lunge and the hit's reel on top of the pose.
-    strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.6 * sa.move, STRIKE);
+    strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.85 * sa.move, STRIKE);
     drawSwing(b, view, e, anim, target, inRange && !stunned, alpha, rig.hover ?? 0);
     layBody(rig.group, view.root.rotation.y, anim, dsx, dsy, dropY);
 
@@ -965,6 +972,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       swingCurve(next, e.hitSpeed, striking, anim.arch.attackStyle, anim.pose);
       strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : sa.move, STRIKE);
       drawSwing(b, view, e, anim, target, inRange && acting, alpha, 0);
+      if (anim.arch.attackStyle === "cast") gatherLight(b, kit, e, anim, next);
       kit.group.position.set(0, 0, 0);
       kit.group.rotation.set(0, 0, 0);
       kit.group.scale.setScalar(kit.scale);
@@ -1095,6 +1103,18 @@ function rageLicks(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, dt
   anim.lickSide = -anim.lickSide;
   const p = view.root.position;
   rageLick(b.fx as VfxPool, p.x + anim.lickSide * (e.radius + 0.22), p.y + (view.rig?.hover ?? 0) * 0.8, p.z, 0.85 + e.radius * 0.7);
+}
+
+/** As a caster's hand goes up, light gathers over it until the spell goes (hits.ts gather), once for each cast. */
+function gatherLight(b: Battle3D, kit: KitUnit, e: Entity, anim: TroopAnim, next: number): void {
+  const up = anim.pose.windup > 0.45;
+  if (up && !anim.lit) {
+    const hand = kit.bones[HAND];
+    hand.updateWorldMatrix(true, false);
+    WIDE.copy(kit.tip).applyMatrix4(hand.matrixWorld); // a staff's head, or the bare palm
+    gather(b.fx as VfxPool, projectileStyle(e.cardId, e.kind), WIDE.x, WIDE.y, WIDE.z, Math.max(0.1, next));
+  }
+  anim.lit = up;
 }
 
 /**

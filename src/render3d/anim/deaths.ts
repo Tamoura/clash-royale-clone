@@ -387,7 +387,7 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
     const u = Math.min(1, Math.max(0, t - 0.07) / (d.duration - EXIT_TIME - 0.07));
     tip(root, d, 0.3 * u, Math.PI * 2 * TWIRL_TURNS * u * (1.25 - 0.25 * u));
     root.position.set(d.fromX + d.dirX * TWIRL_FAR * u, TWIRL_HIGH * 4 * u * (1 - 0.72 * u) * 0.72, d.fromZ + d.dirZ * TWIRL_FAR * u);
-    go(d, root, t, TWIRL_FAR);
+    go(d, root, t, TWIRL_FAR, d.height * 0.42);
     if (u === 0) root.scale.y *= 1 - 0.22 * Math.sin((Math.PI * t) / 0.14);
     return;
   }
@@ -412,12 +412,13 @@ function ko(d: DeathAnim): void {
  * The last moments of every body: a puff of the floor's own dust goes up over
  * it (`out` tiles along its fall) and it squashes inside. One of a swarm
  * raises a single small cloud, or fifteen at once would fill the field.
+ * `high`: how far up the body is by then (whoever beat it stands in front).
  */
-function go(d: DeathAnim, root: THREE.Object3D, t: number, out: number): void {
+function go(d: DeathAnim, root: THREE.Object3D, t: number, out: number, high = 0): void {
   const s = t - (d.duration - EXIT_TIME);
   root.scale.setScalar(d.scale * exitSize(s));
   if (s <= 0 || d.puffed) return;
   d.puffed = true;
   const swarm = d.height < SMALL_BODY;
-  d.fx.emit("poof", d.ax + d.dirX * out, d.ay + d.dirZ * out, { radius: swarm ? 0.72 : Math.min(1.25, 0.5 + d.height * 0.22), count: swarm ? 1 : 3 });
+  d.fx.emit("poof", d.ax + d.dirX * out, d.ay + d.dirZ * out, { radius: swarm ? 0.72 : Math.min(1.25, 0.5 + d.height * 0.22), count: swarm ? 1 : 3, z: high });
 }

@@ -185,6 +185,7 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   else if (s.attacking) {
     if (s.cooldown <= pre) t = u.strike * d - s.cooldown * speed;
     else if (since <= post) t = u.strike * d + since * speed;
+    if (since >= 0 && since < dt) u.acc = 1; // the blow shows on its own frame, however seldom the mixer steps
   }
   attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);

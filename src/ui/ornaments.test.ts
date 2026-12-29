@@ -42,6 +42,7 @@ import { helperCrestArt } from "./helperArt";
 import { DIZZY_SWIRL_SVG } from "./whatsNew";
 import { ATLAS_GRID, ATLAS_SIZE, CELL, DECAL_COLS, paintDecalAtlas, paintParticleAtlas } from "../render3d/scene/fx/atlas";
 import { paintGlyphs } from "../render3d/scene/fx/glyphs";
+import { FACE_CELLS, paintEyes, paintIce } from "../render3d/scene/fx/faces";
 import { paintStunSwirls } from "../render3d/scene/views/troops";
 import { STONE_COURSES, STONE_PX, paintStone, paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
@@ -1446,6 +1447,21 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
       expect(r.pieces.length).toBeGreaterThan(0);
       expect(r.texts.join("")).not.toContain("*");
       for (const t of r.texts) expect(marksTyped(t), t).toEqual([]);
+    }
+  });
+
+  it("the eyes and the ice block a spell leaves on a troop, in both editions", () => {
+    for (const kind of FACE_CELLS) {
+      const r = recordingCanvas();
+      paintEyes(r.ctx, kind);
+      expect(r.pieces.length, kind).toBeGreaterThan(0);
+      expect(marksDrawn(r.pieces), kind).toEqual([]);
+    }
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintIce(r.ctx, 256, 256, golden);
+      expect(r.pieces.length).toBeGreaterThan(0);
+      expect(marksDrawn(r.pieces)).toEqual([]);
     }
   });
 
