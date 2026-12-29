@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Dev-only sheet of the small acts of the cast (src/render3d/cast/greet.ts) through the battle camera's angle:
+     one column per card, one row per moment of its hello. ?edition=golden ?cards=knight,giant ?act=hello|joy|glance|oh
+     ?h=140 (px a figure is drawn tall) ?team=enemy -->
+<html>
+  <head><meta charset="utf-8" /><title>Hello sheet</title><style>html, body { margin: 0; background: #86b85a; } canvas { image-rendering: pixelated; } .t { position: absolute; font: 11px/1 monospace; color: #fff; background: #0009; padding: 2px; }</style></head>
+  <body>
+    <script type="module">
+      import * as THREE from "three";
+      import { loadKitTroops, makeKitTroop, animateKitTroop, kitTroopCards, leanQuaternion } from "/src/render3d/cast/index.ts";
+      import { newActPose, restAct, helloPose, joyPose, glancePose, layAct, JOY_LEN, GLANCE_LEN } from "/src/render3d/cast/greet.ts";
+      import { helloOf } from "/src/render3d/scene/views/hello.ts";
+      const q = new URLSearchParams(location.search);
+      const edition = q.get("edition") === "golden" ? "golden" : "classic";
+      await loadKitTroops();
+      const cards = (q.get("cards") || kitTroopCards(edition).filter((c) => c !== "skeleton-army").join(",")).split(",");
+      const act = q.get("act") || "hello";
+      const team = q.get("team") || "player";
+      const px = Number(q.get("h") || 140) / 3.4; // px per tile
+      const times = (q.get("at") || (act === "glance" ? "0,0.2,0.4,0.6,0.8" : "0.05,0.2,0.35,0.5")).split(",").map(Number);
+      const cw = 3.1, ch = 3.9;
+      const W = Math.round(cards.length * cw * px), H = Math.round(times.length * ch * px);
+      const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      r.setPixelRatio(1); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+      document.body.appendChild(r.domElement);
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x86b85a);
+      scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x7d9a5c, 0.8));
+      const sun = new THREE.DirectionalLight(0xffedc8, 1.7); sun.position.set(-10, 18, 8); scene.add(sun);
+      const DIR = new THREE.Vector3(0, -30, -26).normalize();
+      const s0 = Math.sqrt(1 - DIR.y * DIR.y);
+      const cam = new THREE.OrthographicCamera(-W / px / 2, W / px / 2, H / px / 2, -H / px / 2, -200, 300);
+      cam.position.copy(DIR).multiplyScalar(-60); cam.lookAt(0, 0, 0);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0);
+      cards.forEach((card, i) => times.forEach((t, k) => {
+        const u = makeKitTroop(card, team, edition, false); if (!u) return;
+        const o = restAct(newActPose()); const walk = act !== "hello" && act !== "oh";
+        if (act === "hello") { helloPose(helloOf(card), t, 0.56, q.has("still"), o); o.yaw += Math.PI; }
+        else if (act === "oh") o.face = 2, o.yaw = Math.PI;
+        else if (act === "joy") joyPose(t, 2.6, o); else { o.yaw = -0.4; o.headYaw = -0.4; glancePose(t * GLANCE_LEN, -0.75, -1, o); }
+        const root = new THREE.Group(), lean = new THREE.Group(); root.add(lean); lean.add(u.group); root.rotation.y = Math.PI;
+        const x = (i + 0.5) * cw - (cards.length * cw) / 2, y = H / px / 2 - (k + 1) * ch + 0.6;
+        root.position.copy(right).multiplyScalar(x).addScaledVector(up, y);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), new THREE.MeshBasicMaterial({ color: team === "player" ? 0x3b82f6 : 0xe53935 })); ring.rotation.x = -Math.PI / 2; root.add(ring);
+        for (let n = 0; n < 12 + k * 5; n++) animateKitTroop(u, { moving: walk, attacking: false, cooldown: 1, hitSpeed: 1.2, rate: 1, frozen: false, act: o }, 0.033);
+        leanQuaternion(DIR.x, DIR.z, Math.PI, lean.quaternion); layAct(lean, 0, o);
+        scene.add(root);
+        if (!k) { const d = document.createElement("div"); d.className = "t"; d.textContent = card; d.style.cssText = `left:${i * cw * px + 4}px;top:2px`; document.body.appendChild(d); }
+      }));
+      r.render(scene, cam); window.__ready = true;
+    </script>
+  </body>
+</html>

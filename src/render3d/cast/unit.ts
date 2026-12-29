@@ -64,6 +64,8 @@ export interface KitUnit {
   /** Which beat of its swarm it steps to (mates.ts). */
   beat: number;
   dying: boolean;
+  /** What a small act laid over the clips' pose (greet.ts): on this frame, and the bones as the clips had them. */
+  over?: { on: boolean; was: Float32Array };
 }
 
 /**

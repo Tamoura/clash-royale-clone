@@ -1,0 +1,268 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { BattleEvent, Entity } from "../../../game/battle";
+import { CARDS } from "../../../game/cards";
+import { VIEW_DIR } from "../../cast/index";
+import { FACE } from "../../cast/smile";
+import type { ActPose } from "../../cast/greet";
+import type { Battle3D } from "../../scene3d";
+import { setViewSide, type EntityView } from "../common";
+import { JOY_GAP, STROLL, helloOf, liven, livenOnEvent, type Lively } from "./hello";
+
+const prefs = { still: false };
+
+const DT = 1 / 30;
+let nextId = 1;
+
+/** A troop as the battle has it, frozen: the drawing may not write a thing on it. */
+function troop(side: "player" | "enemy", over: Partial<Entity> = {}): Entity {
+  return Object.freeze({
+    id: nextId++, kind: "troop", side, cardId: "knight", sourceCardId: "knight", x: 3.5, y: side === "player" ? 24 : 8, radius: 0.45,
+    attackRange: 0.8, deployTimer: 0, stunTimer: 0, targetId: null, hp: 100, maxHp: 100, ...over,
+  }) as Entity;
+}
+
+function view(e: Entity): EntityView {
+  return {
+    root: { rotation: { y: e.side === "player" ? Math.PI : 0 }, position: { x: e.x - 9, y: 0, z: e.y - 16 } },
+    spawnStyle: "drop", spawnT: 1, isTroop: true, anim: { landed: true, reelT: 9, reelP: 0 },
+  } as unknown as EntityView;
+}
+
+const battle = (...es: Entity[]): Battle3D => ({ still: prefs.still, byId: new Map(es.map((e) => [e.id, e])) }) as unknown as Battle3D;
+const live = (v: EntityView): Lively => v.anim!.live!;
+/** Which way (x, z) a drawn body looks. */
+const looks = (v: EntityView, o: ActPose): [number, number] => [Math.sin(v.root.rotation.y + o.yaw), Math.cos(v.root.rotation.y + o.yaw)];
+
+/** Run a troop's whole deploy second; `at` sees every frame. */
+function deploy(v: EntityView, e: Entity, at: (o: ActPose, left: number) => void, hurtAt = -1): void {
+  const b = battle(e);
+  for (let f = 0; f <= 30; f++) {
+    const left = 1 - f * DT;
+    v.anim!.landed = f > 6;
+    at(liven(b, v, { ...e, deployTimer: Math.max(0, left) }, DT, 0, f === hurtAt, f * DT)!, left);
+  }
+}
+
+beforeEach(() => {
+  prefs.still = false;
+  setViewSide("player");
+  VIEW_DIR.x = 0;
+  VIEW_DIR.z = -0.65;
+});
+afterEach(() => setViewSide("player"));
+
+describe("the hello", () => {
+  it("your troop drops in and greets looking at you, and faces its way when it may march", () => {
+    const e = troop("player");
+    const v = view(e);
+    let smiled = 0;
+    deploy(v, e, (o, left) => {
+      const [, z] = looks(v, o);
+      if (left > 0.3) {
+        expect(z, `at ${left}`).toBeGreaterThan(0.99);
+        expect(o.face).toBe(FACE.happy);
+        smiled++;
+      }
+      if (left <= 0) {
+        expect(z).toBeLessThan(-0.95);
+        expect(o.face).toBe(FACE.own);
+      }
+    });
+    expect(smiled).toBeGreaterThan(15);
+    expect(live(v).done).toBe(true);
+  });
+
+  it("in a friend game each child is greeted by their own troops", () => {
+    setViewSide("enemy");
+    VIEW_DIR.z = 0.65;
+    const e = troop("enemy");
+    const v = view(e);
+    deploy(v, e, (o, left) => {
+      if (left > 0.3) expect(looks(v, o)[1]).toBeLessThan(-0.99);
+      if (left <= 0) expect(looks(v, o)[1]).toBeGreaterThan(0.95);
+    });
+  });
+
+  it("their troops greet across the river: they never show you their backs", () => {
+    const e = troop("enemy", { cardId: "wizard", sourceCardId: "wizard" });
+    const v = view(e);
+    let moved = 0;
+    deploy(v, e, (o) => {
+      expect(looks(v, o)[1]).toBeGreaterThan(0.99);
+      moved = Math.max(moved, o.up);
+    });
+    expect(moved).toBeGreaterThan(0.05);
+  });
+
+  it("a blow in the middle of it ends it at once", () => {
+    const e = troop("player");
+    const v = view(e);
+    deploy(
+      v,
+      e,
+      (o, left) => {
+        if (left < 0.2) expect(looks(v, o)[1]).toBeLessThan(-0.85);
+      },
+      10,
+    );
+    expect(live(v).done).toBe(true);
+  });
+
+  it("only a troop its own card brought greets", () => {
+    const e = troop("player", { cardId: "skeletons", sourceCardId: "witch", radius: 0.28 });
+    const v = view(e);
+    deploy(v, e, (o) => {
+      expect(o.face).toBe(FACE.own);
+      expect(looks(v, o)[1]).toBeLessThan(-0.8);
+    });
+  });
+
+  it("every troop card has one, and the kinds are shared by at most a third of the cards", () => {
+    const n: Record<string, number> = {};
+    let all = 0;
+    for (const c of Object.values(CARDS)) {
+      if (c.kind !== "troop") continue;
+      all++;
+      const h = helloOf(c.id, false);
+      n[h] = (n[h] ?? 0) + 1;
+      expect(helloOf(c.id, true)).toBeTruthy();
+    }
+    expect(Object.keys(n).length).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...Object.values(n))).toBeLessThanOrEqual(all / 3);
+  });
+});
+
+/** Walk a troop for `sec` seconds; returns every frame's act (a copy of what a test asks). */
+function walk(b: Battle3D, v: EntityView, e: Entity, sec: number, from = 0): { yaw: number; up: number; face: number; head: number }[] {
+  const out = [];
+  for (let f = 0; f < sec / DT; f++) {
+    const o = liven(b, v, e, DT, 0, false, from + f * DT)!;
+    out.push({ yaw: o.yaw, up: o.up, face: o.face, head: o.headYaw });
+  }
+  return out;
+}
+
+describe("on the way", () => {
+  it("strolls turned to the middle of the board and looks back now and then, for a while", () => {
+    for (const [x, side] of [[3.5, 1], [14.5, -1]] as const) {
+      const e = troop("player", { x });
+      const v = view(e);
+      const fs = walk(battle(e), v, e, 20);
+      const calm = fs.filter((o) => o.face === FACE.own && Math.abs(o.yaw) > STROLL * 0.98 && Math.abs(o.yaw) < STROLL * 1.02);
+      expect(calm.length).toBeGreaterThan(fs.length * 0.4);
+      // Still plainly marching up the board, turned to the middle.
+      expect(looks(v, { yaw: calm[0].yaw } as ActPose)[1]).toBeLessThan(-0.85);
+      expect(Math.sign(looks(v, { yaw: calm[0].yaw } as ActPose)[0])).toBe(side);
+      const back = fs.filter((o) => o.face === FACE.happy).length / fs.length;
+      expect(back).toBeGreaterThan(0.1);
+      expect(back).toBeLessThan(0.4);
+    }
+  });
+
+  it("a mount never goes sideways: its rider looks back, it does not turn off its way", () => {
+    const e = troop("player", { cardId: "prince", sourceCardId: "prince" });
+    const v = view(e);
+    Object.assign(v.anim!, { arch: { attackStyle: "thrust", weight: "medium", quad: "trot" } });
+    const fs = walk(battle(e), v, e, 12);
+    expect(Math.max(...fs.map((o) => Math.abs(o.yaw)))).toBeLessThan(0.45);
+    expect(Math.max(...fs.map((o) => Math.abs(o.head)))).toBeGreaterThan(1);
+  });
+
+  it("goes straight at the one it fights", () => {
+    const foe = troop("enemy", { x: 3.5, y: 22.6 });
+    const e = troop("player", { targetId: foe.id });
+    const v = view(e);
+    const fs = walk(battle(e, foe), v, e, 2);
+    for (const o of fs) expect(Math.abs(o.yaw) + Math.abs(o.head)).toBeLessThan(1e-6);
+  });
+
+  it("their troops only walk: no stroll, no glance, no hop", () => {
+    const e = troop("enemy");
+    const v = view(e);
+    for (const o of walk(battle(e), v, e, 12)) expect(o).toEqual({ yaw: 0, up: 0, face: FACE.own, head: 0 });
+  });
+});
+
+/** A troop that has just seen the last of `foe`; `others` are still about. */
+function won(e: Entity, others: Entity[] = [], v = view(e), from = 0): { yaw: number; up: number }[] {
+  const foe = troop("enemy", { x: e.x, y: e.y - 1.4 });
+  const fight = { ...e, targetId: foe.id };
+  walk(battle(e, foe, ...others), v, fight, 0.5, from);
+  return walk(battle(e, ...others), v, e, 0.9, from + 0.5);
+}
+
+describe("the joy", () => {
+  it("one hop after a win, and it shows you its face at the top", () => {
+    const e = troop("player");
+    const v = view(e);
+    const fs = won(e, [], v);
+    const top = fs.reduce((a, o) => (o.up > a.up ? o : a));
+    expect(top.up).toBeGreaterThan(0.45);
+    expect(looks(v, top as ActPose)[1]).toBeGreaterThan(0.6);
+    // Not again until a while later.
+    expect(Math.max(...won(e, [], v, 1.6).map((o) => o.up))).toBe(0);
+    expect(Math.max(...won(e, [], v, JOY_GAP + 2).map((o) => o.up))).toBeGreaterThan(0.45);
+  });
+
+  it("never with another enemy near", () => {
+    const e = troop("player");
+    expect(Math.max(...won(e, [troop("enemy", { x: 5, y: 22 })]).map((o) => o.up))).toBe(0);
+  });
+
+  it("never a whole crowd at once", () => {
+    const foe = troop("enemy", { x: 3.5, y: 23 });
+    const pack = Array.from({ length: 15 }, (_, i) => troop("player", { cardId: "skeleton-army", radius: 0.28, x: 3 + (i % 5) * 0.3, y: 24 + Math.floor(i / 5) * 0.3 }));
+    const views = pack.map(view);
+    const with_ = battle(...pack, foe);
+    const without = battle(...pack);
+    (without as unknown as { byId: Map<number, Entity> }).byId.delete(foe.id);
+    for (let f = 0; f < 6; f++) pack.forEach((e, i) => liven(with_, views[i], { ...e, targetId: foe.id }, DT, 0, false, f * DT));
+    let most = 0;
+    for (let f = 6; f < 40; f++) most = Math.max(most, pack.filter((e, i) => liven(f < 6 ? with_ : without, views[i], e, DT, 0, false, f * DT)!.up > 0).length);
+    expect(most).toBeLessThanOrEqual(3);
+  });
+
+  it("a tower of theirs that falls gladdens the nearest few; one of yours nobody", () => {
+    const near = [0, 1, 2, 3, 4].map((i) => troop("player", { x: 3 + i * 0.6, y: 9 }));
+    const far = troop("player", { x: 14, y: 28 });
+    const all = [...near, far];
+    const views = new Map(all.map((e) => [e, view(e)]));
+    const b = battle(...all);
+    for (const e of all) liven(b, views.get(e)!, e, DT, 0, false, 0);
+    const fall = (side: "player" | "enemy"): BattleEvent => ({ type: "death", kind: "princess-tower", cardId: null, side, x: 3.5, y: 6.5 });
+    livenOnEvent(b, fall("player"), 0, (e) => views.get(e)?.anim?.live);
+    expect(all.filter((e) => live(views.get(e)!).act === "joy")).toHaveLength(0);
+    livenOnEvent(b, fall("enemy"), 0, (e) => views.get(e)?.anim?.live);
+    const glad = all.filter((e) => live(views.get(e)!).act === "joy");
+    expect(glad).toHaveLength(3);
+    expect(glad).not.toContain(far);
+    // One after another, never in step.
+    expect(new Set(glad.map((e) => live(views.get(e)!).actT)).size).toBe(3);
+  });
+
+  it("under reduced motion nobody hops or glances", () => {
+    prefs.still = true;
+    const e = troop("player");
+    const v = view(e);
+    for (const o of [...won(e, [], v), ...walk(battle(e), v, e, 12, 3)]) {
+      expect(o.up).toBe(0);
+      expect(Math.abs(o.yaw)).toBeLessThanOrEqual(STROLL + 1e-9);
+    }
+  });
+});
+
+describe("the oh", () => {
+  it("a stun and a heavy blow show it on both sides, a scratch does not", () => {
+    for (const side of ["player", "enemy"] as const) {
+      const e = troop(side);
+      const v = view(e);
+      const b = battle(e);
+      expect(liven(b, v, e, DT, 0, false, 0)!.face).toBe(FACE.own);
+      expect(liven(b, v, { ...e, stunTimer: 0.5 }, DT, 0, false, 0)!.face).toBe(FACE.oh);
+      Object.assign(v.anim!, { reelT: 0.1, reelP: 0.9 });
+      expect(liven(b, v, e, DT, 0, false, 0)!.face).toBe(FACE.oh);
+      Object.assign(v.anim!, { reelT: 0.1, reelP: 0.35 });
+      expect(liven(b, v, e, DT, 0, false, 0)!.face).toBe(FACE.own);
+    }
+  });
+});

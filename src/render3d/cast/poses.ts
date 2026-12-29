@@ -16,12 +16,12 @@ import type { KitUnit } from "./unit";
 export type CrewPose = "cheer" | "shrug" | "wave";
 
 /** A direction in the CHARACTER's frame: x its left hand's side, y up, z its front. */
-type Dir = readonly [number, number, number];
+export type Dir = readonly [number, number, number];
 /** A turn in the character's frame, radians about x, then y, then z (the head's nod, turn and tilt). */
 type Turn = readonly [number, number, number];
 /** The limbs a pose aims: each points its bone (shoulder to elbow, elbow to wrist) along a direction. */
 type Limb = "upperarml" | "lowerarml" | "upperarmr" | "lowerarmr";
-interface Key {
+export interface Key {
   t: number;
   /** Where each limb points at this moment (the others keep the idle). */
   aim?: Readonly<Partial<Record<Limb, Dir>>>;
@@ -39,7 +39,7 @@ const LIMB_END: Readonly<Record<Limb, (typeof BONES)[number]>> = {
 
 const DEG = Math.PI / 180;
 /** Mirror a left-side direction for the right arm. */
-const mirror = (d: Dir): Dir => [-d[0], d[1], d[2]];
+export const mirror = (d: Dir): Dir => [-d[0], d[1], d[2]];
 /** Both arms pointing as `upper` and `lower` (given for the left arm), and a head turn. */
 const both = (upper: Dir, lower: Dir, head?: Turn): Omit<Key, "t"> => ({
   aim: { upperarml: upper, lowerarml: lower, upperarmr: mirror(upper), lowerarmr: mirror(lower) },
@@ -139,6 +139,31 @@ export function poseClip(
   const hit = made.get(key);
   if (hit) return hit;
   const def = CREW_POSES[pose];
+  const values = poseValues(def.keys, idle, parents, rest, offsets);
+  const times = def.keys.map((k) => k.t);
+  const tracks: THREE.KeyframeTrack[] = [];
+  BONES.forEach((bone, i) => {
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values[i]));
+    // Positions (the hips' height) stay at the idle's first frame.
+    const pos = idle.tracks.find((t) => t.name === `${bone}.position`);
+    if (pos) {
+      const v = pos.values;
+      tracks.push(new THREE.VectorKeyframeTrack(`${bone}.position`, [0, def.length], [v[0], v[1], v[2], v[0], v[1], v[2]]));
+    }
+  });
+  const clip = new THREE.AnimationClip(`crew-${key}`, def.length, tracks);
+  made.set(key, clip);
+  return clip;
+}
+
+/** Each bone's own rotation (four numbers a key, by BONES index) at a pose's `keys`, made over an idle clip. */
+export function poseValues(
+  keys: readonly Key[],
+  idle: THREE.AnimationClip,
+  parents: readonly number[],
+  rest: readonly THREE.Quaternion[],
+  offsets: readonly THREE.Vector3[],
+): number[][] {
   // The idle's first pose, and each bone's rotation in the character's frame.
   const local = BONES.map((b, i) => firstQuat(idle, b) ?? rest[i].clone());
   const model: THREE.Quaternion[] = [];
@@ -148,7 +173,7 @@ export function poseClip(
   });
   const index = (b: string): number => (BONES as readonly string[]).indexOf(b);
   const values: number[][] = BONES.map(() => []);
-  for (const k of def.keys) {
+  for (const k of keys) {
     // Each bone's change in the character's frame, parents first (BONES lists them first).
     const delta: THREE.Quaternion[] = [];
     BONES.forEach((bone, i) => {
@@ -172,26 +197,17 @@ export function poseClip(
       values[i].push(q.x, q.y, q.z, q.w);
     });
   }
-  const times = def.keys.map((k) => k.t);
-  const tracks: THREE.KeyframeTrack[] = [];
-  BONES.forEach((bone, i) => {
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, values[i]));
-    // Positions (the hips' height) stay at the idle's first frame.
-    const pos = idle.tracks.find((t) => t.name === `${bone}.position`);
-    if (pos) {
-      const v = pos.values;
-      tracks.push(new THREE.VectorKeyframeTrack(`${bone}.position`, [0, def.length], [v[0], v[1], v[2], v[0], v[1], v[2]]));
-    }
-  });
-  const clip = new THREE.AnimationClip(`crew-${key}`, def.length, tracks);
-  made.set(key, clip);
-  return clip;
+  return values;
 }
 
 /** The clip a pose plays on a unit: the pose made over the unit's own idle. */
 function clipFor(u: KitUnit, pose: CrewPose): THREE.AnimationClip | null {
-  const parents = u.bones.map((b) => (b.parent && (b.parent as THREE.Bone).isBone ? u.bones.indexOf(b.parent as THREE.Bone) : -1));
-  return poseClip(pose, u.actions.idle.getClip(), parents, u.bones.map((b) => b.quaternion), u.bones.map((b) => b.position));
+  return poseClip(pose, u.actions.idle.getClip(), parentsOf(u), u.bones.map((b) => b.quaternion), u.bones.map((b) => b.position));
+}
+
+/** Each bone's parent by BONES index, -1 for none. */
+export function parentsOf(u: Pick<KitUnit, "bones">): number[] {
+  return u.bones.map((b) => (b.parent && (b.parent as THREE.Bone).isBone ? u.bones.indexOf(b.parent as THREE.Bone) : -1));
 }
 
 /**

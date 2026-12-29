@@ -11,6 +11,8 @@ import * as THREE from "three";
 import { QUALITY_LEVELS, currentQuality } from "../quality";
 import type { KitUnit } from "./unit";
 import { BONE_INDEX, HEAD_BONE, castRoster } from "./loader";
+import { FACE } from "./smile";
+import { copyPose, dropAct, layBones, wearFace, type ActPose } from "./greet";
 
 /** Characters lean this far toward the camera (render-only, pivot at the feet). */
 export const LEAN_DEG = 14;
@@ -81,6 +83,8 @@ export interface KitPose {
   hit?: boolean;
   /** Fully charged (the Prince): the weapon is couched at its strike pose. */
   charging?: boolean;
+  /** The small act it is in (greet.ts): a hello, a glance back, a happy hop. */
+  act?: ActPose;
 }
 
 // ---------------------------------------------------------------- swarms
@@ -135,20 +139,22 @@ function stepMixer(u: KitUnit, dt: number): void {
 export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   if (u.dying) return;
   if (s.hit) u.hitT = HIT_REACT_TIME;
+  wearFace(u, s.act?.face ?? FACE.own);
   if (s.frozen) return; // frozen or stunned: the whole body holds its pose
   u.clock += dt;
-  if (u.mount) castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+  if (u.mount) {
+    castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+    if (s.act?.toss) u.mount.bones[1].rotation.x -= s.act.toss;
+  }
+  dropAct(u);
 
   const leader = swarmLeader(u);
   if (leader) {
     // A swarm member wears its leader's pose (23 bone rotations), not its own mixer.
-    for (let i = 0; i < u.bones.length; i++) {
-      u.bones[i].quaternion.copy(leader.bones[i].quaternion);
-      u.bones[i].position.copy(leader.bones[i].position);
-    }
-    // Its leader's mood is its own business; the blade that grows through a blow is not.
-    if (leader.worn) MOOD_BONES.forEach((b, i) => u.bones[b].quaternion.copy(leader.kept[i]));
+    copyPose(u, leader);
+    // The blade that grows through a blow is the whole swarm's.
     for (const b of HOLDS) u.bones[b].scale.copy(leader.bones[b].scale);
+    layBones(u, s.act);
     return;
   }
 
@@ -191,6 +197,7 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   }
   attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);
+  layBones(u, s.act);
 }
 
 /** The bones a mood bends (anim/moods.ts): the arms, in the order of moves.ts ARM_BONES, and the head. */
@@ -233,6 +240,8 @@ export function undressMood(u: KitUnit): void {
 export function startKitDeath(u: KitUnit, fall = true): void {
   if (u.dying) return;
   u.dying = true;
+  dropAct(u);
+  wearFace(u, FACE.own);
   leaveSwarm(u);
   const death = u.actions.death;
   if (!death || !fall) return;
