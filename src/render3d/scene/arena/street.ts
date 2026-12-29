@@ -692,7 +692,7 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
   const { r } = s;
   const d = o.d ?? DEPTH;
   const wall = s.pick(r.walls);
-  const cell = s.pick(["wall0", "wall1", "wall2", r.golden ? "wall0" : "wall0"] as const);
+  const cell = s.pick(["wall0", "wall1", "wall2", "wall0"] as const);
   const H = GROUND_FLOOR + (o.n - 1) * STOREY;
   const bays = Math.max(2, Math.round(w / 0.92));
   const bw = w / bays;
@@ -746,7 +746,7 @@ function drawHouse(s: Street, x: number, z: number, w: number, o: HouseOptions):
       windowAt(s, at(doorBay), y, zf, 0.92);
       continue;
     }
-    for (let b = 0; b < bays; b++) if (!(o.shop !== false && i === 1 && b === doorBay && o.n === 2 && special > 0.92)) windowAt(s, at(b), y + (i === 1 && b === doorBay ? 0.1 : 0), zf);
+    for (let b = 0; b < bays; b++) windowAt(s, at(b), y + (i === 1 && b === doorBay ? 0.1 : 0), zf); // over a sign, a little higher
     if (special > 0.72 && i === 1) {
       // A balcony: a shelf, a rail, pots on it.
       const bx = x + (doorBay ? -1 : 1) * w * 0.14;
