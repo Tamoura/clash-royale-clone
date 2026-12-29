@@ -514,7 +514,8 @@ export function bakeVariant(key: string, v: Variant): Baked {
         const want = teamCode(v.paint?.[k]);
         if (want && cloth.has(k)) team = want;
       }
-      teamA[o] = team;
+      // -1 marks a face's skin: soot never colours it (castMaterial).
+      teamA[o] = !team && p.tile === 0 && tex && SKIN_SWATCHES[v.file]?.includes(swatchOf(u, w)) ? -1 : team;
       // Armour, helmets, shields and blades shine; a body's cloth, skin and hair never do.
       const k = p.tile >= 0 && tex ? swatchOf(u, w) : null;
       metal[o] = p.metal || (k && !team && metals.has(`${p.tile}:${k}`) && (!p.remap || bodyMetal(v.file, k))) ? 1 : 0;
@@ -623,15 +624,26 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   const team = TEAM_UNIFORMS[side];
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
+  const soot = (mat.userData.soot = { value: 0 });
   mat.onBeforeCompile = (sh) => {
     installMetal(sh);
+    sh.uniforms.uSoot = soot;
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
     sh.uniforms.uTeamDark = team.dark;
     sh.uniforms.uRim = RIM_UNIFORM;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTeam = teamCode;")
+      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;\nvarying float vHead;")
+      // Soot settles on the hat, the helmet and the hair, never on team cloth and never on skin
+      // (a sooty face wears drawn smudges, fx/faces.ts): patchy, a little lighter here and there.
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         vTeam = teamCode;
+         #ifdef USE_SKINNING
+           vHead = abs(teamCode) > 0.5 ? 0.0 : dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.86 + 0.14 * sin(position.x * 9.0 + position.y * 7.0));
+         #endif`,
+      )
       // The shell rides the bones too: skin its normal before pushing it out.
       .replace(
         "vec3 nView = normalize(normalMatrix * outlineNormal);",
@@ -653,7 +665,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nvarying float vTeam;",
+        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform float uSoot;\nvarying float vTeam;\nvarying float vHead;",
       )
       // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour.
       .replace(
@@ -668,7 +680,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
            }
-         }`,
+         }
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SOOT.join(", ")}) + diffuseColor.rgb * 0.05, clamp(vHead * uSoot, 0.0, 1.0));`,
       )
       // Statuses and hit flashes MIX toward their colour (magnitude = amount): never additive light.
       .replace(
@@ -689,7 +702,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see);
   };
-  const key = see ? "cast-v5-see" : "cast-v5";
+  const key = see ? "cast-v6-see" : "cast-v6";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }
@@ -701,6 +714,9 @@ export function bakedSize(b: Baked, scale: number): { height: number; width: num
 
 /** Render hook shared by every cast mesh: keep the ink width in step with the canvas. */
 export const castBeforeRender = fitInk;
+
+/** Soot's own colour (linear): a neutral ash grey. */
+const SOOT = [0.026, 0.026, 0.03];
 
 /** Team code helpers for tests. */
 export const TEAM_CODE = { none: 0, main: 1, dark: 2 } as const;

@@ -6,9 +6,10 @@
  */
 import * as THREE from "three";
 import type { Side } from "../../game/arena";
-import { atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
+import { HEAD_SCALE, atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
 import { BONE_INDEX, bodyClip, clipSpeed, clips, sitHipY, type Source } from "./loader";
 import { makeMount, type Mount } from "./mounts";
+import { moveClip, moveContact } from "./moves";
 import type { Variant } from "./types";
 
 export interface KitUnit {
@@ -48,6 +49,12 @@ export interface KitUnit {
   swarmKey: string;
   side: Side;
   cardId: string;
+  /** Its head's size about the neck, and how sooty it is (0..1, a live uniform: bake.ts). */
+  headScale: number;
+  soot: { value: number };
+  /** A mood bends its arms and head right now, and the clips' own pose of those bones (animate.ts dressMood). */
+  worn: boolean;
+  kept: THREE.Quaternion[];
   /** Seconds left of the hit react. */
   hitT: number;
   /** Seconds accumulated since the mixer last stepped. */
@@ -119,8 +126,8 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
 
   const mixer = new THREE.AnimationMixer(group);
   const used = new Set<string>();
-  const action = (name: string, play = true): THREE.AnimationAction => {
-    let clip = v.mount && name !== "Death_A" ? bodyClip(name, "upper") : (clips.get(name) ?? clips.get("Idle")!);
+  const action = (name: string, play = true, own?: THREE.AnimationClip): THREE.AnimationAction => {
+    let clip = own ? own : v.mount && name !== "Death_A" ? bodyClip(name, "upper") : (clips.get(name) ?? clips.get("Idle")!);
     // Two roles on one clip (a rider's idle and walk) need two actions: the mixer keeps one per clip.
     if (used.has(clip.name)) clip = roleCopy(clip, used.size);
     used.add(clip.name);
@@ -128,7 +135,9 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     if (play) a.play();
     return a;
   };
-  const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack) };
+  // Our own move over the stance it stands in, or the pack's clip.
+  const own = v.move && moveClip(v.move, v, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
+  const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack, true, own) };
   if (v.mount) {
     actions.lower = mixer.clipAction(bodyClip("Sit_Chair_Idle", "lower"));
     actions.lower.play();
@@ -152,7 +161,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     actions,
     weights: [1, 0, 0],
     height: (b.top + seatY) * v.scale,
-    strike: CLIP_CONTACT[v.attack] ?? v.strike,
+    strike: v.move ? moveContact(v.move) : (CLIP_CONTACT[v.attack] ?? v.strike),
     pace: 1,
     scale: v.scale,
     skeleton,
@@ -161,6 +170,10 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     swarmKey,
     side,
     cardId,
+    headScale: v.headScale ?? HEAD_SCALE,
+    soot: material.userData.soot as { value: number },
+    worn: false,
+    kept: [],
     hitT: 0,
     acc: 0,
     dying: false,

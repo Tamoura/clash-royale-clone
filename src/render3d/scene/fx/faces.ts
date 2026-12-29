@@ -1,0 +1,275 @@
+/**
+ * The eyes a mood puts on a face, and the block of ice round a frozen troop
+ * (anim/moods.ts): flat drawings that always face the camera, all of them in
+ * ONE draw call over one small picture painted here in code. They are listed
+ * afresh every frame (add) into arrays made once, so nothing is allocated
+ * while a battle runs, and the draw is off when no one is in a mood.
+ */
+import * as THREE from "three";
+import { INK_COLOR } from "../../look/material";
+import type { EyeKind } from "../../anim/moods";
+import type { VfxPart } from "./pool";
+
+/** Drawings at once. */
+export const FACE_CAP = 96;
+
+/** One pair of eyes in the picture (px), four in a row; the ice block stands under them. */
+const EW = 128;
+const EH = 96;
+const CELLS: readonly EyeKind[] = ["wide", "shut", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut"];
+const ICE = { x: 0, y: EH * 3, w: 256, h: 256 } as const;
+const SIZE = { w: EW * 4, h: EH * 3 + ICE.h } as const;
+
+const CREAM = "#f6efe0";
+const ink = `#${INK_COLOR.toString(16).padStart(6, "0")}`;
+
+/** Paint a pair of eyes round (0, 0): the left one at -28, the right one at 28. */
+export function paintEyes(c: CanvasRenderingContext2D, kind: EyeKind): void {
+  c.lineCap = c.lineJoin = "round";
+  // A line drawn in ink over a wider cream one: it reads on soot, on steel and on skin.
+  const line = (path: () => void, w = 9): void => {
+    for (const [style, width] of [[CREAM, w + 9], [ink, w]] as const) {
+      c.strokeStyle = style;
+      c.lineWidth = width;
+      c.beginPath();
+      path();
+      c.stroke();
+    }
+  };
+  const both = (draw: (x: number, side: number) => void): void => {
+    draw(-28, -1);
+    draw(28, 1);
+  };
+  const disc = (x: number, y: number, r: number, fill: string): void => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  };
+  const ball = (x: number): void => {
+    disc(x, 0, 27, ink);
+    disc(x, 0, 21, CREAM);
+  };
+  const sooty = kind === "soot" || kind === "sootShut";
+  if (sooty) {
+    // Ash smudged by a sleeve: grey streaks on the cheeks, the brow and the chin, the skin clear round them.
+    c.strokeStyle = "#50525c";
+    for (const [x, y, dx, dy, w] of [[-44, 26, 20, 8, 13], [-38, 38, 12, 3, 8], [30, 30, 16, -8, 14], [32, 40, 10, -4, 7], [-6, -38, 26, 5, 11], [2, 34, 9, 3, 10]]) {
+      c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + dx, y + dy);
+      c.stroke();
+    }
+  }
+  if (kind === "shut" || kind === "sootShut") both((x) => line(() => (c.moveTo(x - 15, 0), c.quadraticCurveTo(x, 11, x + 15, 0))));
+  else if (kind === "tight") both((x, s) => line(() => (c.moveTo(x + 13 * s, -13), c.lineTo(x - 11 * s, 0), c.lineTo(x + 13 * s, 13))));
+  else if (kind === "happy") {
+    both((x, s) => {
+      c.fillStyle = "#ff7f9c";
+      c.beginPath();
+      c.ellipse(x + 13 * s, 26, 15, 10, 0, 0, 7);
+      c.fill();
+    });
+    both((x) => line(() => (c.moveTo(x - 15, 5), c.quadraticCurveTo(x, -24, x + 15, 5))));
+  } else if (kind === "swirl") {
+    both((x, s) => {
+      ball(x);
+      c.strokeStyle = ink;
+      c.lineWidth = 5;
+      c.beginPath();
+      for (let i = 0; i <= 26; i++) {
+        const a = i * 0.45 * s;
+        c.lineTo(x + Math.cos(a) * i * 0.66, Math.sin(a) * i * 0.66);
+      }
+      c.stroke();
+    });
+  } else {
+    both(ball);
+    const look = kind === "left" ? -9 : kind === "right" ? 9 : 0;
+    both((x, s) => disc(x + look - (kind === "keen" ? 4 * s : 0), kind === "keen" ? 4 : 0, kind === "wide" || sooty ? 7 : 10, ink));
+    // Determined: two thick brows down toward the middle, over the tops of the eyes.
+    if (kind === "keen") both((x, s) => line(() => (c.moveTo(x + 24 * s, -24), c.lineTo(x - 17 * s, -10)), 12));
+  }
+}
+
+/**
+ * Paint the ice block into a w x h box: a chunky cube seen a little from
+ * above, clear in the middle, frosty at its rim, with a bright lid and two
+ * slanting lights. Broad and square: cut ice, never a gem or a box to lie in.
+ */
+export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, golden: boolean): void {
+  const [deep, mid, pale] = golden ? ["#2a9ab0", "#8fe0e0", "#e4faf6"] : ["#3a86d8", "#9cd6ff", "#e8f6ff"];
+  const shape = (pts: readonly (readonly [number, number])[]): void => {
+    c.beginPath();
+    for (const [x, y] of pts) c.lineTo(6 + x * (w - 12), 6 + y * (h - 12));
+    c.closePath();
+  };
+  // The lid's four corners, then the front down to a foot broader than the top.
+  const lid = [[0.15, 0], [0.88, 0.015], [0.965, 0.15], [0.035, 0.135]] as const;
+  const front = [[0.035, 0.135], [0.965, 0.15], [1, 0.95], [0.94, 1], [0.05, 0.99], [0, 0.93]] as const;
+  c.lineJoin = "round";
+  for (const [pts, a] of [[front, 0.26], [lid, 0.62]] as const) {
+    shape(pts);
+    c.globalAlpha = a;
+    c.fillStyle = pts === lid ? pale : mid;
+    c.fill();
+  }
+  // Frost gathers inside the front's rim.
+  shape(front);
+  c.save();
+  c.clip();
+  c.strokeStyle = c.fillStyle = pale;
+  for (const [lw, a] of [[56, 0.16], [36, 0.24], [18, 0.5]] as const) {
+    c.globalAlpha = a;
+    c.lineWidth = lw;
+    shape(front);
+    c.stroke();
+  }
+  c.globalAlpha = 0.55;
+  for (const [x, y, dx, dy, t] of [[0.09, 0.47, 0.17, -0.22, 0.08], [0.09, 0.57, 0.09, -0.12, 0.035], [0.72, 0.92, 0.17, -0.22, 0.07]]) {
+    shape([[x, y], [x + dx, y + dy], [x + dx + t, y + dy], [x + t, y]]);
+    c.fill();
+  }
+  c.restore();
+  c.globalAlpha = 0.95;
+  c.strokeStyle = deep;
+  for (const [pts, lw] of [[lid, 4], [front, 7]] as const) {
+    shape(pts);
+    c.lineWidth = lw;
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+/** The picture all the drawings come from (made once a page: every battle shares it). */
+let picture: THREE.CanvasTexture | null = null;
+function facePicture(golden: boolean): THREE.CanvasTexture {
+  if (picture) return picture;
+  const cv = document.createElement("canvas");
+  cv.width = SIZE.w;
+  cv.height = SIZE.h;
+  const c = cv.getContext("2d");
+  if (c) {
+    CELLS.forEach((kind, i) => {
+      c.save();
+      c.translate(((i % 4) + 0.5) * EW, (Math.floor(i / 4) + 0.5) * EH);
+      paintEyes(c, kind);
+      c.restore();
+    });
+    c.translate(ICE.x, ICE.y);
+    paintIce(c, ICE.w, ICE.h, golden);
+  }
+  picture = new THREE.CanvasTexture(cv);
+  picture.colorSpace = THREE.SRGBColorSpace;
+  picture.flipY = false;
+  picture.userData.shared = true;
+  return picture;
+}
+
+// aAt: where, and how far toward the camera; aBox: size, tilt, strength; aCell: its part of the picture.
+const VERT = /* glsl */ `attribute vec4 aAt;
+attribute vec4 aBox;
+attribute vec4 aCell;
+varying vec2 vUv2;
+varying float vA;
+void main() {
+vUv2 = aCell.xy + aCell.zw * vec2(position.x + 0.5, 0.5 - position.y);
+vA = aBox.w;
+vec2 p = position.xy * aBox.xy;
+float c = cos(aBox.z), s = sin(aBox.z);
+vec4 v = viewMatrix * vec4(aAt.xyz, 1.0);
+v.xyz += vec3(p.x * c - p.y * s, p.x * s + p.y * c, aAt.w);
+gl_Position = projectionMatrix * v;
+}`;
+const FRAG = /* glsl */ `uniform sampler2D uMap;
+varying vec2 vUv2;
+varying float vA;
+void main() {
+gl_FragColor = texture2D(uMap, vUv2);
+gl_FragColor.a *= vA;
+if (gl_FragColor.a < 0.02) discard;
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
+
+export class FaceLayer implements VfxPart {
+  readonly mesh: THREE.Mesh;
+  private readonly at = new Float32Array(FACE_CAP * 4);
+  private readonly box = new Float32Array(FACE_CAP * 4);
+  private readonly cell = new Float32Array(FACE_CAP * 4);
+  private readonly attrs: THREE.InstancedBufferAttribute[];
+  private readonly geo = new THREE.InstancedBufferGeometry();
+  private used = 0;
+
+  constructor(golden: boolean) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    this.geo.index = quad.index;
+    this.geo.setAttribute("position", quad.getAttribute("position"));
+    this.attrs = [this.at, this.box, this.cell].map((a) => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute);
+    this.geo.setAttribute("aAt", this.attrs[0]);
+    this.geo.setAttribute("aBox", this.attrs[1]);
+    this.geo.setAttribute("aCell", this.attrs[2]);
+    this.geo.instanceCount = 1;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: facePicture(golden) } },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh.name = "faces";
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    this.mesh.visible = false;
+  }
+
+  private put(x: number, y: number, z: number, push: number, w: number, h: number, tilt: number, a: number, u: number, v: number, uw: number, vh: number): void {
+    if (this.used >= FACE_CAP) return;
+    const i = this.used++ * 4;
+    const { at, box, cell } = this;
+    at[i] = x;
+    at[i + 1] = y;
+    at[i + 2] = z;
+    at[i + 3] = push;
+    box[i] = w;
+    box[i + 1] = h;
+    box[i + 2] = tilt;
+    box[i + 3] = a;
+    cell[i] = u / SIZE.w;
+    cell[i + 1] = v / SIZE.h;
+    cell[i + 2] = uw / SIZE.w;
+    cell[i + 3] = vh / SIZE.h;
+  }
+
+  /** A pair of eyes at world (x, y, z) for this frame, `w` world units wide, narrowed to `turn` (1 full face, 0 side on). */
+  eyes(kind: EyeKind, x: number, y: number, z: number, w: number, turn: number, tilt: number): void {
+    const i = CELLS.indexOf(kind);
+    this.put(x, y, z, 0.7, w * turn, (w * EH) / EW, tilt, 1, (i % 4) * EW, Math.floor(i / 4) * EH, EW, EH);
+  }
+
+  /** A block of ice round world (x, y, z) for this frame. */
+  ice(x: number, y: number, z: number, w: number, h: number, a: number): void {
+    this.put(x, y, z, 1, w, h, 0, a, ICE.x, ICE.y, ICE.w, ICE.h);
+  }
+
+  /** Upload this frame's drawings and start the next frame's list. */
+  flush(): void {
+    const n = this.used;
+    this.used = 0;
+    this.mesh.visible = n > 0;
+    if (!n) return;
+    this.geo.instanceCount = n;
+    for (const a of this.attrs) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * 4);
+      a.needsUpdate = true;
+    }
+  }
+
+  reset(): void {
+    this.used = 0;
+    this.mesh.visible = false;
+  }
+}

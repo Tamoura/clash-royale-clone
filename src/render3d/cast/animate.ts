@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { QUALITY_LEVELS, currentQuality } from "../quality";
 import type { KitUnit } from "./unit";
-import { castRoster } from "./loader";
+import { BONE_INDEX, HEAD_BONE, castRoster } from "./loader";
 
 /** Characters lean this far toward the camera (render-only, pivot at the feet). */
 export const LEAN_DEG = 14;
@@ -144,6 +144,9 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
       u.bones[i].quaternion.copy(leader.bones[i].quaternion);
       u.bones[i].position.copy(leader.bones[i].position);
     }
+    // Its leader's mood is its own business; the blade that grows through a blow is not.
+    if (leader.worn) MOOD_BONES.forEach((b, i) => u.bones[b].quaternion.copy(leader.kept[i]));
+    for (const b of HOLDS) u.bones[b].scale.copy(leader.bones[b].scale);
     return;
   }
 
@@ -185,6 +188,42 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   }
   attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);
+}
+
+/** The bones a mood bends (anim/moods.ts): the arms, in the order of moves.ts ARM_BONES, and the head. */
+export const MOOD_BONES: readonly number[] = [...["upperarml", "lowerarml", "upperarmr", "lowerarmr"].map((b) => BONE_INDEX.get(b)!), HEAD_BONE];
+const HANDS = ["wristl", "wristr"].map((b) => BONE_INDEX.get(b)!);
+/** What a move makes grow: a weapon's slot, or a bare hand. */
+const HOLDS = [...HANDS, BONE_INDEX.get("handslotl")!, BONE_INDEX.get("handslotr")!];
+const TURN = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Bend a unit's arms toward a mood's own pose (`k` 0..1) and turn and stretch
+ * its head, over whatever its clips did. The clips' pose is kept beside it and
+ * given back before they play on (the mixer only writes what has changed).
+ */
+export function dressMood(u: KitUnit, arms: readonly THREE.Quaternion[] | null, k: number, turn: number, tall: number, hands: number): void {
+  if (u.worn) return;
+  u.worn = true;
+  MOOD_BONES.forEach((b, i) => {
+    const q = u.bones[b].quaternion;
+    (u.kept[i] ??= new THREE.Quaternion()).copy(q);
+    if (arms && i < 4 && k > 0) q.slerp(arms[i], k);
+  });
+  const head = u.bones[HEAD_BONE];
+  if (turn) head.quaternion.multiply(TURN.setFromAxisAngle(UP, turn));
+  head.scale.set(1, tall, 1);
+  if (arms && k > 0) for (const b of HANDS) u.bones[b].scale.setScalar(1 + (hands - 1) * k);
+}
+
+/** Take a mood off again (see dressMood). */
+export function undressMood(u: KitUnit): void {
+  if (!u.worn) return;
+  u.worn = false;
+  MOOD_BONES.forEach((b, i) => u.bones[b].quaternion.copy(u.kept[i]));
+  u.bones[HEAD_BONE].scale.setScalar(1);
+  for (const b of HANDS) u.bones[b].scale.setScalar(1);
 }
 
 /** Start a unit's Death_A (its swarm forgets it; it poses itself from now on). */

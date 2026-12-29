@@ -158,8 +158,8 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const y = contactHeight(target) + (target?.kind === "troop" ? 0.7 : 0.35) * away;
   const size = POP_SIZE[weight];
   v.layered(8);
-  // Along the swing: from the attacker's left shoulder down to the right.
-  const along = viewAngle(b, -dz, -0.5, dx);
+  // Along the swing: from the attacker's right shoulder down to the left.
+  const along = viewAngle(b, dz, -0.4, -dx);
   if (kind === "claw") quad(v, CELL.CLAW, x, y, z, size, size * 1.5, POP_LIFE, CREAM, 0.6, along);
   // The teeth close: the quad shrinks as it bites.
   else if (kind === "bite") quad(v, CELL.CHOMP, x, y, z, size * 1.6, size, POP_LIFE, CREAM);
@@ -189,16 +189,16 @@ const swingTime = (blow: Blow): number => (0.08 + 0.02 * blow.weight) * (blow.sw
 
 /**
  * How the weapon travels: the curve's other axis (toward the attacker's
- * right hand, and up) and its angles from the front. A slice goes from high
- * on the left to low on the right; a chop from over the right shoulder down
+ * right hand, and up) and its angles from the front, as the figures' own moves
+ * go (cast/moves.ts). A slice goes level from far right to far left; a chop from over the right shoulder down
  * across the front (leaned out to the side: straight down the middle the
  * stroke would fold up on itself); a spin right round; a thrust straight
  * out (a0 and a1 are shares of its reach).
  */
 const PATHS = {
-  slice: [-0.93, 0.38, 1.75, -1.45],
+  slice: [0.97, 0.2, 1.8, -1.6],
   chop: [0.86, 0.55, 1.85, -1],
-  spin: [-1, 0, 3.9, -3],
+  spin: [1, 0, 3.9, -3],
   thrust: [0, 0, 0.1, 1],
 } as const;
 

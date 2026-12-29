@@ -27,6 +27,7 @@ import type { EmoteArt } from "../../../ui/emoteArt";
 import { SPELL_MIN_PARTICLES, castAbility, castSpell, fxTeamColor, megaSlam as slamRecipe, spellRadius, type SpellContext, type TowerHit } from "./spells";
 import { cometImpact, warmComets } from "./comet";
 import { diggerEmerge } from "./burrow";
+import { initMoods } from "../views/moods";
 import { contactHeight, initHits, meleeContact, one, pieces, ribbonsOf, shotFlash, shotImpact, whoStands } from "./hits";
 import { RIBBON_POINTS } from "./ribbons";
 import { arrowShape, axeShape, ballShape, boneShape, bulletShape, crystalShape, falconShape, fireShape, kiteShape } from "./shotShapes";
@@ -158,6 +159,7 @@ export function initFx(b: Battle3D): VfxPool {
   b.fx = v;
   warmComets(b, v);
   initHits(b, v); // swing arcs and shot tails (ribbons.ts)
+  initMoods(b, v, arabic); // the eyes and the ice a spell leaves (views/moods.ts)
   const st = fxState(b);
   v.parts.push({
     flush: () => undefined,
