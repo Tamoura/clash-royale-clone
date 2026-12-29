@@ -18,8 +18,10 @@ court. This is what stayed after the cuts, and what was cut and why.
 ## The court is round 12's
 
 Measured on the same frame, 390x844@2, over the court (0,380 to 780,1420): in all 22 arenas, opening and evening, the
-mean saturation is within 0.6 of a point of round 12, the darkest 5 percent no lighter (one level of 255 lighter in the
-Marble Run's evening), the bare floor as calm (its edge measure within 2 percent). What had made the haze, each found by switching one thing off at a time:
+mean saturation is within 0.6 of a point of round 12 and the bare floor as calm (its edge measure from 2.4 percent below
+to 1.2 percent above). The darkest 5 percent is as dark or darker in 40 of the 44 pictures. In four it reads one step of
+255 lighter, 0.1 to 0.6 of a step when measured finely: Pebble Lighthouse, the Glass Kilns and the Medina at the opening,
+the Marble Run in the evening. What had made the haze, each found by switching one thing off at a time:
 
 | Cause | What became of it |
 | --- | --- |
@@ -29,6 +31,13 @@ Marble Run's evening), the bare floor as calm (its edge measure within 2 percent
 | Pools of 3.5 units reaching in over the kerb, brightening the floor by three quarters | pools end 0.8 of a tile inside the edge (`RIM_REACH`), and are weaker |
 | Stronger, wider bloom by night, and lamp cores at 1.7 | round 12's bloom; cores at 1.15, only just over the line |
 | A stone's lower edge caught the rim light: a pale line under every block of the kerb | the normal never bends toward the ground (look/surface.ts) |
+
+## What it costs
+
+On an upright phone, twelve of the newest cards fighting: 266 calls and 647k triangles in the souk, 272 and 604k in the
+Marble Run, 262 and 608k in the Windmill Gate, all inside the budget. Against round 12, drawn in software: from 2 percent
+faster to 6.4 percent slower a frame (the slowest is the Marble Run at L2). The script grew by 21.9 kB gzipped, all of
+round 13 together. No real phone was measured.
 
 ## How it works
 
