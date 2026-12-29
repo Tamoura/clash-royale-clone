@@ -61,7 +61,8 @@ export interface MirrorLight {
   x: number;
   y: number;
   z: number;
-  color: number;
+  color: THREE.ColorRepresentation;
+  /** About how wide it is; a lantern's when left out. */
   size?: number;
   kind?: "lamp" | "window" | "sign" | "door";
   /** Stands by the backdrop or the stands: turns with them for the guest. */
@@ -437,14 +438,19 @@ class Mirror {
     this.day = -1; // draw afresh
   }
 
-  /** Everything still that is worth seeing twice: lit or glowing, solid, not flat on the ground. */
+  /**
+   * Everything still that is worth seeing twice: lit or glowing, solid (or
+   * light laid over what is behind it), not flat on the ground. A mesh may ask
+   * for itself with userData.mirror true or false.
+   */
   private tag(): void {
     const mark = (root: THREE.Object3D): void =>
       root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || Array.isArray(m.material)) return;
         const mat = m.material as THREE.MeshToonMaterial & THREE.MeshBasicMaterial;
-        if ((mat.isMeshToonMaterial || mat.isMeshBasicMaterial) && !mat.transparent && !mat.userData.ground) m.layers.enable(STILL_LAYER);
+        const solid = !mat.transparent || (mat.blending === THREE.CustomBlending && mat.blendSrc === THREE.OneFactor && mat.blendDst === THREE.OneMinusSrcAlphaFactor);
+        if (o.userData.mirror ?? ((mat.isMeshToonMaterial || mat.isMeshBasicMaterial) && solid && !mat.userData.ground)) m.layers.enable(STILL_LAYER);
       });
     if (!this.tagged) {
       this.tagged = true;
@@ -464,7 +470,7 @@ class Mirror {
   private readonly queue: TroopParts[] = [];
 
   /** One light's image at its spot: `w` wide and `l` long (tiles); `bulb`: the lamp itself is drawn too. */
-  private place(i: number, x: number, y: number, z: number, w: number, l: number, color: number, gain: number, bulb = 0): void {
+  private place(i: number, x: number, y: number, z: number, w: number, l: number, color: THREE.ColorRepresentation, gain: number, bulb = 0): void {
     M4.makeScale(w, l, bulb).setPosition(x * this.turn, z * this.turn + SLOPE * y, 0);
     this.streaks.setMatrixAt(i, M4);
     this.streaks.setColorAt(i, COL.set(color).multiply(HUE.set(color).lerp(WHITE, 0.4)).multiplyScalar(gain));
@@ -477,7 +483,7 @@ class Mirror {
     for (const l of this.lights) {
       if (l.end === viewSide) continue;
       const f = l.backdrop ? this.turn : 1;
-      const s = l.size ?? 1;
+      const s = Math.min(1.6, 0.6 + (l.size ?? 0.4)); // (a small window still draws a streak one can see)
       const wide = l.kind === "sign" ? 0.75 : l.kind === "window" ? 0.42 : l.kind === "door" ? 0.6 : 0.5;
       this.place(n++, l.x * f, l.y, l.z * f, wide * s, 3.4 * s, l.color, 0.85 * dim);
     }

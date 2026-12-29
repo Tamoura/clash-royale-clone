@@ -254,6 +254,29 @@ describe("drawing it", () => {
     disposeMirror(s.b);
   });
 
+  it("a street's own lights and its cards of light are taken in; a mesh may ask to stay out", () => {
+    const s = stage(0);
+    disposeMirror(s.b);
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+    const shy = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial());
+    shy.userData.mirror = false;
+    s.b.arenaGroup.add(card, shy);
+    const streaks = (lights: unknown): number => {
+      s.b.arenaGroup.userData.lights = lights;
+      buildMirror(s.b, [{ x: 0, y: 1, z: -16, color: 0xffcc88 }]);
+      s.frame();
+      const paint = s.passes.at(-2)!.scene;
+      disposeMirror(s.b);
+      return (paint.children[1] as THREE.InstancedMesh).count;
+    };
+    const plain = streaks(undefined);
+    const lamp = { x: 4, y: 2.2, z: -18, color: 0xff8855, size: 0.4, kind: "sign" };
+    expect(streaks([lamp, { ...lamp, x: -4 }])).toBe(plain + 2);
+    expect(streaks([lamp, { x: 0.1, y: 1, z: -16, color: 0xffcc88, size: 0.3, kind: "lamp" }])).toBe(plain + 1); // one of them build.ts named already
+    const still = s.passes[0].layers;
+    expect([card, shy].map((o) => (o.layers.mask & still) !== 0)).toEqual([true, false]);
+  });
+
   it("a crowd in the water stays inside its budget", () => {
     for (const [n, tri] of [[60, 200], [12, 6000]]) {
       const s = stage(0, n, tri);
