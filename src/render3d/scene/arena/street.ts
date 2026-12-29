@@ -249,7 +249,7 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
       .replace("#include <uv_vertex>", "vMapUv = iCell.xy + uv * abs( iCell.zw );")
       .replace(
         "#include <begin_vertex>",
-        `vec3 transformed = iP + iU * position.x + iV * position.y;
+        /* glsl */ `vec3 transformed = iP + iU * position.x + iV * position.y;
         vAdd = iCell.z < 0.0 ? 1.0 : 0.0;
         // Its light off: dark glass by night; by day pale panes, and signs as they are painted.
         vOff = mix( vec3( 0.16, 0.19, 0.34 ), iCell.w < 0.0 ? vec3( 0.86, 0.84, 0.8 ) : vec3( 0.52, 0.56, 0.62 ), uDay * iGlow.a );
@@ -266,10 +266,10 @@ function cardMaterial(mat: THREE.MeshBasicMaterial, map: THREE.Texture, night: b
 
 // --- The street under construction ----------------------------------------------
 
-/** A marble rolling down a run: its card, its track (x, y, z triples) and where it started. */
+/** A marble rolling down a run: its card, its track and where it started. */
 interface Roller {
   card: number;
-  track: Float32Array;
+  track: readonly THREE.Vector3[];
   phase: number;
 }
 
@@ -363,39 +363,28 @@ export class Street {
   /** A marble run through `pts`: a coloured trough with two glowing rails, on posts; `marbles` roll down it. */
   run(pts: readonly V3[], hex: number, rail: number, marbles: number): void {
     const n = (pts.length - 1) * 8;
-    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-    const at = curve.getSpacedPoints(n);
+    const at = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))).getSpacedPoints(n);
     const W = 0.2;
     for (let i = 0; i < n; i++) {
-      const [a, b] = [at[i], at[i + 1]];
-      const dir: V3 = [b.x - a.x, b.y - a.y, b.z - a.z];
-      const l = Math.hypot(dir[0], dir[2]) || 1;
-      const side: V3 = [-dir[2] / l, 0, dir[0] / l];
-      const k = 1.04;
-      const long: V3 = [dir[0] * k, dir[1] * k, dir[2] * k];
-      this.walls.quad([a.x - side[0] * W, a.y, a.z - side[2] * W], [side[0] * W * 2, 0, side[2] * W * 2], long, "white", tone(hex, 0.8));
-      for (const e of [-1, 1]) {
-        const o: V3 = [a.x + side[0] * W * e, a.y, a.z + side[2] * W * e];
-        this.cards.add([o[0] + dir[0] / 2, o[1] + dir[1] / 2 + 0.09, o[2] + dir[2] / 2], long, [-side[0] * 0.09, 0, -side[2] * 0.09], "white", rail, 1.3, true);
-        // The trough's outer wall, where it runs across the screen.
-        if (side[2] * e <= 0.2) continue;
-        const east = dir[0] > 0;
-        this.walls.quad(east ? [o[0], o[1] - 0.12, o[2]] : [o[0] + dir[0], o[1] + dir[1] - 0.12, o[2] + dir[2]], east ? long : [-long[0], -long[1], -long[2]], [0, 0.24, 0], "white", hex);
-      }
+      const a = at[i];
+      const d = at[i + 1].clone().sub(a).multiplyScalar(1.04);
+      const [sx, sz] = [-d.z, d.x].map((v) => (v * W) / Math.hypot(d.x, d.z));
+      this.walls.quad([a.x - sx, a.y, a.z - sz], [sx * 2, 0, sz * 2], [d.x, d.y, d.z], "white", tone(hex, 0.8));
+      for (const e of [-1, 1]) this.cards.add([a.x + sx * e + d.x / 2, a.y + 0.09 + d.y / 2, a.z + sz * e + d.z / 2], [d.x, d.y, d.z], [-sx * 0.45, 0, -sz * 0.45], "white", rail, 1.3, true);
+      // The trough's outer wall, on the side the camera sees.
+      const e = Math.sign(d.x) || 1;
+      const p = e > 0 ? a : at[i + 1];
+      this.walls.quad([p.x + sx * e, p.y - 0.12, p.z + sz * e], [d.x * e, d.y * e, d.z * e], [0, 0.24, 0], "white", hex);
       if (i % 8 === 3 && a.y > 0.8) this.slab(a.x, -0.05, a.z - 0.1, 0.1, a.y, 0.1, this.r.wood, "white", false);
     }
     // It ends in a basket of marbles.
     const { x, z } = at[n];
     this.face(x, -0.04, z + 0.25, 1, 1, "basket", 0xffffff, false, 0.25);
     for (let i = 0; i < 4; i++) this.card(x + (i - 1.5) * 0.2, 0.72 + (i % 2) * 0.1, z + 0.2, 0.3, 0.3, "marble", this.r.glows[i], 1, true, 0.5);
-    const track = new Float32Array(at.length * 3);
-    at.forEach((p, i) => p.toArray(track, i * 3));
     for (let i = 0; i < marbles; i++) {
-      const phase = i / marbles;
-      const p = at[Math.floor(phase * n)];
-      const c = [0xffd060, 0x7ff0c0, 0xd0a0ff, 0xffa860][i % 4];
-      this.rollers.push({ card: this.cards.count, track, phase });
-      this.card(p.x, p.y + 0.2, p.z, 0.46, 0.46, "marble", c, 1.3, true, 0.7);
+      this.rollers.push({ card: this.cards.count, track: at, phase: i / marbles });
+      const p = at[Math.floor((i / marbles) * n)];
+      this.card(p.x, p.y + 0.2, p.z, 0.46, 0.46, "marble", [0xffd060, 0x7ff0c0, 0xd0a0ff, 0xffa860][i % 4], 1.3, true, 0.7);
     }
   }
 
@@ -464,6 +453,7 @@ export function dressStreets(root: THREE.Object3D, level: Pick<QualityLevel, "tu
 
 /** Seconds a marble takes down its run. */
 const ROLL_SEC = 26;
+const MARBLE = new THREE.Vector3();
 
 /**
  * Per frame: the walls follow the living sky (their painted light times how
@@ -483,12 +473,10 @@ export function updateStreets(streets: readonly THREE.Object3D[], hemi: THREE.He
     const at = ((o as THREE.Mesh).geometry as THREE.BufferGeometry).getAttribute("iP") as THREE.InstancedBufferAttribute;
     at.clearUpdateRanges(); // of a frame that never drew it
     for (const m of s.rollers) {
-      const n = m.track.length / 3 - 1;
-      const f = ((STREET_CLOCK.value / ROLL_SEC + m.phase) % 1) * n;
-      const i = Math.floor(f) * 3;
-      const k = f - Math.floor(f);
-      const p = m.track;
-      at.setXYZ(m.card, p[i] + (p[i + 3] - p[i]) * k, p[i + 1] + (p[i + 4] - p[i + 1]) * k + 0.2, p[i + 2] + (p[i + 5] - p[i + 2]) * k);
+      const f = ((STREET_CLOCK.value / ROLL_SEC + m.phase) % 1) * (m.track.length - 1);
+      const i = Math.floor(f);
+      const p = MARBLE.lerpVectors(m.track[i], m.track[i + 1], f - i);
+      at.setXYZ(m.card, p.x, p.y + 0.2, p.z);
       at.addUpdateRange(m.card * 3, 3);
     }
     at.needsUpdate = true;
