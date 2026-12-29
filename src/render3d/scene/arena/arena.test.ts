@@ -15,6 +15,7 @@ import {
 } from "./groundPaint";
 import { KIT_TRIANGLE_BUDGET, buildKit } from "./kits";
 import { FLOOR_RECIPES, floorRecipe, openTurf } from "./groundPaint";
+import { puddleAt, wetness } from "./puddles";
 import { buildClassicScenery, OUTER_THEMES, orientSurround } from "./scenery";
 import { LOT_GAP, buildGoldenSurround, townLots, townPalette } from "./golden";
 import { ICE_BRIDGE, buildClassicBridges } from "./bridges";
@@ -354,8 +355,11 @@ describe("toy tournament stage (all 22 looks)", () => {
     "%s lies in soft sun and cool shade, and both teams stand off either (round 12)",
     (_id, look) => {
       const img = groundPainter.paint(look, !!look.islamic);
-      const mean = patchLuma(img, FIELD_PTS);
-      const byLight = [...FIELD_PTS].sort((a, b) => patchLuma(img, [a]) - patchLuma(img, [b]));
+      // (A street after rain: its stone, clear of the puddles, which have their own test.)
+      const pts = FIELD_PTS.filter(([x, y]) => !wetness(look).street || puddleAt(look, x - ARENA_WIDTH / 2, y - ARENA_HEIGHT / 2) < 0.2);
+      expect(pts.length).toBeGreaterThan(60);
+      const mean = patchLuma(img, pts);
+      const byLight = [...pts].sort((a, b) => patchLuma(img, [a]) - patchLuma(img, [b]));
       const n = Math.round(byLight.length / 5);
       const [shade, sun] = [byLight.slice(0, n), byLight.slice(-n)];
       // Depth: the sunniest fifth is clearly lighter than the shadiest...
@@ -385,6 +389,26 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
       }
     },
   );
+
+  it.each([["classic neon", LOOKS.neon], ["golden souk", ISLAMIC_LOOKS.souk]] as const)("%s: the painted puddles darken no court, and both teams stand off the water (round 13)", (_id, look) => {
+    const img = groundPainter.paint(look, !!look.islamic);
+    const depth = ([x, y]: readonly [number, number]): number => puddleAt(look, x - ARENA_WIDTH / 2, y - ARENA_HEIGHT / 2);
+    const stone = FIELD_PTS.filter((p) => depth(p) < 0.2);
+    const water = FIELD_PTS.filter((p) => depth(p) > 0.62);
+    expect(water.length).toBeGreaterThan(12);
+    const dry = patchLuma(img, stone);
+    expect(patchLuma(img, FIELD_PTS) / dry).toBeGreaterThan(0.88);
+    expect(patchLuma(img, water) / dry).toBeGreaterThan(0.6);
+    for (const p of water) expect(patchLuma(img, [p]) / dry, `${p}`).toBeLessThan(1.5); // (a lamp in it)
+    const c = [0, 1, 2].map((k) => {
+      let sum = 0;
+      for (const [x, y] of water) sum += img.data[(Math.floor(y * img.pxPerUnit) * img.width + Math.floor(x * img.pxPerUnit)) * 4 + k];
+      return Math.round(sum / water.length);
+    });
+    const hex = (c[0] << 16) | (c[1] << 8) | c[2];
+    expect(deltaE2000(teamColor("player", "main", "default", look.id), hex)).toBeGreaterThan(20);
+    expect(deltaE2000(teamColor("enemy", "main", "default", look.id), hex)).toBeGreaterThan(30);
+  });
 
   it("gives each Golden Age court its own floor, the night courts about 30% darker", () => {
     expect(new Set(golden.map((l) => l.islamic!.plaster)).size).toBe(golden.length);

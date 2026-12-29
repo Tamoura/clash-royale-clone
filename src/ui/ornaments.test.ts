@@ -24,7 +24,7 @@ import { EDITION_COPY, editionArtMarkup } from "./screens/editionGate";
 import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
-import { ARABIC_LOOK } from "../render3d/arenaLooks";
+import { ARABIC_LOOK, ISLAMIC_LOOKS, LOOKS } from "../render3d/arenaLooks";
 import { archGateway, brassFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
 import { toon } from "../render3d/characters3d";
 import { THEME } from "../render3d/theme";
@@ -46,6 +46,7 @@ import { paintStunSwirls } from "../render3d/scene/views/troops";
 import { paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
 import { rosetteShapes } from "../render3d/scene/arena/build";
+import { SHORE, puddleAt } from "../render3d/scene/arena/puddles";
 import { legendaryFinish } from "./cardFrame";
 import { DECK, TOKEN_IDS, getCard } from "../game/cards";
 import { EMOTE_ARTS, emoteSvg } from "./emoteArt";
@@ -1527,6 +1528,71 @@ describe("no star in the Golden Age floor: its tile bands and its emblem (round 
         const r = ring(pts);
         const c: Pt = [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
         expect(steady(r, c)).toBeGreaterThan(0.98);
+      }
+    }
+  });
+});
+
+/**
+ * After the rain (round 13): a puddle's shore is drawn by chance and layout,
+ * so a thin curved one could read as a crescent. Every lake on both streets
+ * must fill its own outline: a crescent fills about half of its hull or less.
+ */
+describe("no puddle of the wet streets is a crescent (round 13)", () => {
+  type Dot = readonly [number, number];
+  const hullArea = (dots: readonly Dot[]): number => {
+    const p = [...dots].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const side = (from: readonly Dot[]): Dot[] => {
+      const out: Dot[] = [];
+      for (const c of from) {
+        while (out.length > 1) {
+          const [a, b] = out.slice(-2);
+          if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break;
+          out.pop();
+        }
+        out.push(c);
+      }
+      return out.slice(0, -1);
+    };
+    const hull = [...side(p), ...side([...p].reverse())];
+    return Math.abs(hull.reduce((sum, a, i) => sum + a[0] * hull[(i + 1) % hull.length][1] - hull[(i + 1) % hull.length][0] * a[1], 0) / 2);
+  };
+  /** The lakes of a field (more than `least` cells of side `step`), each as its cells' corners. */
+  const lakes = (wet: (x: number, z: number) => boolean, step = 0.125, least = 40): { cells: number; fill: number }[] => {
+    const [w, h] = [Math.round(19 / step), Math.round(33 / step)];
+    const at = (i: number): boolean => wet(((i % w) + 0.5) * step - 9.5, (Math.floor(i / w) + 0.5) * step - 16.5);
+    const left = new Set(Array.from({ length: w * h }, (_, i) => i).filter(at));
+    const out: { cells: number; fill: number }[] = [];
+    while (left.size > 0) {
+      const todo = [left.values().next().value!];
+      left.delete(todo[0]);
+      const dots: Dot[] = [];
+      let cells = 0;
+      while (todo.length > 0) {
+        const i = todo.pop()!;
+        cells++;
+        const [x, y] = [i % w, Math.floor(i / w)];
+        dots.push([x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]);
+        for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (left.delete(n)) todo.push(n);
+      }
+      if (cells > least) out.push({ cells, fill: cells / hullArea(dots) });
+    }
+    return out;
+  };
+
+  it("the guard sees a crescent lake, and lets a round and a long one be (the guard itself works)", () => {
+    const disc = (x: number, z: number, r: number): boolean => x * x + z * z < r * r;
+    expect(lakes((x, z) => disc(x, z, 3) && !disc(x - 1.4, z, 2.6))[0].fill).toBeLessThan(0.6);
+    expect(lakes((x, z) => disc(x, z, 2))[0].fill).toBeGreaterThan(0.95);
+    expect(lakes((x, z) => disc(x / 3, z, 1))[0].fill).toBeGreaterThan(0.93);
+  });
+
+  it("every lake is broad, in both editions, at every depth its shore wanders to", () => {
+    for (const look of [ISLAMIC_LOOKS.souk, LOOKS.neon]) {
+      for (const shore of [SHORE - 0.07, SHORE, SHORE + 0.07]) {
+        const found = lakes((x, z) => puddleAt(look, x, z) > shore);
+        expect(found.length, look.id).toBeGreaterThan(6);
+        for (const l of found) expect(l.fill, `${look.id} at ${shore}: a lake of ${l.cells} cells`).toBeGreaterThan(0.72);
       }
     }
   });

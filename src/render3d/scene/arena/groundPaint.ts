@@ -1581,7 +1581,7 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
   const cloud = new NoiseField(w, h, 8, P, 1.6, seed + 91);
   const fine = new NoiseField(w, h, 4, P, 0.4, seed + 93);
   const glints = new Field(w, h, 3, (x, y) => vnoise(x / P / 1.3, (y / P) * 5.2, seed + 95));
-  const [low, high] = wet.sky.map((c) => mix3(hexRGB(c), [0.6, 0.62, 0.8], 0.2));
+  const [low, high] = wet.sky.map((c) => mix3(hexRGB(c), [0.6, 0.6, 0.66], 0.12));
   // The King's castle in the big puddle before him: pale walls between two roofs, much blurred.
   const wall = mix3(hexRGB(look.tower.platformEnemy), [0.9, 0.75, 0.6], 0.4);
   const lamps = (look.lanterns ?? [look.torch]).map(hexRGB);
@@ -1598,7 +1598,7 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
       p.shade(i, 1 - 0.24 * smoothstep(0.36, 0.47, d));
       const water = smoothstep(0.475, 0.525, d);
       if (water <= 0) continue;
-      const c = mix3(low, high, 0.2 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.75);
+      const c = mix3(low, high, 0.1 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.65);
       const kx = Math.abs((x + 0.5) / P - ARENA_WIDTH / 2);
       const kz = Math.abs((y + 0.5) / P - ARENA_HEIGHT / 2);
       const castle = (1 - smoothstep(1.2, 1.9, kx + (fine.at(x, y) - 0.5) * 0.7)) * smoothstep(6.6, 7.4, kz) * (1 - smoothstep(10.2, 11.2, kz)) * 0.42;
@@ -1607,7 +1607,7 @@ function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void 
         const dx = (x + 0.5) / P - ARENA_WIDTH / 2 - GARLAND[n][0];
         const dy = (y + 0.5) / P - ARENA_HEIGHT / 2 - GARLAND[n][1];
         if (dx > 0.6 || dx < -0.6 || dy > 1.8 || dy < -0.9) continue;
-        const a = 0.75 * Math.exp(-dx * dx * 22 - Math.abs(dy) * (dy > 0 ? 1.7 : 3.4)) + (dx * dx + dy * dy < 0.018 ? 0.9 : 0);
+        const a = 0.52 * Math.exp(-dx * dx * 22 - Math.abs(dy) * (dy > 0 ? 1.7 : 3.4)) + (dx * dx + dy * dy < 0.018 ? 0.7 : 0);
         const lamp = lamps[n % lamps.length];
         for (let q = 0; q < 3; q++) c[q] += lamp[q] * a;
       }
