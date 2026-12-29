@@ -20,6 +20,10 @@ export const FACE_CELLS: readonly EyeKind[] = ["wide", "tight", "happy", "swirl"
 const ICE = { x: 0, y: EH * 3, w: 256, h: 256 } as const;
 const SIZE = { w: EW * 4, h: EH * 3 + ICE.h } as const;
 
+/** The smudges of a sooty face: a light ash, and where they lie (from, how far, how wide; px round the middle of the eyes). */
+export const SMUDGE = "#8f929c";
+export const SMUDGES = [[-50, 29, 15, 5, 7], [-45, 40, 9, 3, 5], [36, 33, 15, -5, 7], [38, 43, 9, -3, 5]] as const;
+
 const CREAM = "#f6efe0";
 const ink = `#${INK_COLOR.toString(16).padStart(6, "0")}`;
 
@@ -52,9 +56,9 @@ export function paintEyes(c: CanvasRenderingContext2D, kind: EyeKind): void {
   };
   const sooty = kind === "soot" || kind === "sootShut";
   if (sooty) {
-    // Ash smudged by a sleeve: grey streaks on the cheeks, the brow and the chin, the skin clear round them.
-    c.strokeStyle = "#50525c";
-    for (const [x, y, dx, dy, w] of [[-44, 26, 20, 8, 13], [-38, 38, 12, 3, 8], [30, 30, 16, -8, 14], [32, 40, 10, -4, 7], [-6, -38, 26, 5, 11], [2, 34, 9, 3, 10]]) {
+    // Ash smudged by a sleeve: two thin light streaks on each cheek. The face itself stays clear: never a dark mask.
+    c.strokeStyle = SMUDGE;
+    for (const [x, y, dx, dy, w] of SMUDGES) {
       c.lineWidth = w;
       c.beginPath();
       c.moveTo(x, y);

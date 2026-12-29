@@ -675,7 +675,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
          vTeam = teamCode - 4.0 * _cap;
          ${FACE_VERTEX}
          #ifdef USE_SKINNING
-           vHead = abs(vTeam) > 0.1 ? 0.0 : dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.86 + 0.14 * sin(position.x * 9.0 + position.y * 7.0));
+           vHead = abs(vTeam) > 0.1 ? 0.0 : dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.72 + 0.28 * sin(position.x * 9.0 + position.y * 7.0));
          #endif`,
       )
       // A swarm's caps share one geometry: the ones this mate does not wear are left out.
@@ -720,7 +720,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
              diffuseColor.rgb = _c * vec3(vColor);
            }
          }
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SOOT.join(", ")}) + diffuseColor.rgb * 0.05, clamp(vHead * uSoot, 0.0, 1.0));`,
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${ASH.join(", ")}) + diffuseColor.rgb * ${ASH_LEAVES.toFixed(2)}, clamp(vHead * uSoot, 0.0, 1.0));`,
       )
       // Statuses and hit flashes MIX toward their colour (magnitude = amount): never additive light.
       .replace(
@@ -755,8 +755,13 @@ export function bakedSize(b: Baked, scale: number): { height: number; width: num
 /** Render hook shared by every cast mesh: keep the ink width in step with the canvas. */
 export const castBeforeRender = fitInk;
 
-/** Soot's own colour (linear): a neutral ash grey. */
-const SOOT = [0.026, 0.026, 0.03];
+/**
+ * Soot is a dusting of ash (linear), never black paint: it leaves this much
+ * of what lies under it, so a hat, a veil or a head of hair keeps its own
+ * colour, and no head goes dark round the big eyes.
+ */
+export const ASH = [0.085, 0.085, 0.095] as const;
+export const ASH_LEAVES = 0.34;
 
 /** The code of a face's skin: far under the first cloth (1), so it is never tinted; soot asks for it by name. */
 const SKIN_CODE = 0.25;
