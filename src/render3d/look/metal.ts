@@ -15,21 +15,29 @@ import { currentQuality } from "../quality";
 /** 1 on, 0 off (a battle that stepped down to L3 or L4 keeps its shaders and pays for one multiply). */
 export const METAL_ON = { value: 1 };
 
-/** Whether any metal has been drawn since the page opened (see metalShaders). */
-let seen = false;
+/** Whether the shaders carry the shine (null: none has been built yet). See metalShaders. */
+let shines: boolean | null = null;
 
 /**
- * Whether a material compiles the shine. It never goes back while the page is
- * open: a battle that steps down in the middle switches it off by a uniform
- * (syncMetal), so no shader is built in the fight.
+ * Whether a material compiles the shine. The first one to ask settles it by
+ * the level in force, and after that only a battle's start turns it on
+ * (startMetal), so a change of level never has a second set of shaders built
+ * in the middle of a fight: a step down switches the shine off by a uniform
+ * (syncMetal), and after a step up (Auto's one try, from L3 to L2) the
+ * troops stay plain until the next battle.
  */
 export function metalShaders(): boolean {
-  return (seen ||= currentQuality().metal);
+  return (shines ??= currentQuality().metal);
 }
 
-/** For tests: forget what was drawn. */
+/** A battle starts (Battle3D.reset, when every troop and tower is built anew): metal shines from here on if this level has it. It never goes back while the page is open. */
+export function startMetal(): void {
+  shines ||= currentQuality().metal;
+}
+
+/** For tests: forget what was built. */
 export function resetMetalShaders(): void {
-  seen = false;
+  shines = null;
 }
 
 /** Follow the live quality level (every frame, by syncRim). */

@@ -10,6 +10,7 @@ import type { Card, CardId } from "../game/cards";
 import { ShakeController } from "./shake";
 import { HitStopController } from "./hitstop";
 import { QualityGovernor, qualityPinFromUrl } from "./quality";
+import { startMetal } from "./look/metal";
 import { lookForArena } from "./arenaLooks";
 import { setTeamLook } from "./teamColors";
 import type { TroopRig } from "./characters3d";
@@ -1010,6 +1011,7 @@ export class Battle3D {
 
   /** Remove every entity mesh (used on battle restart). */
   reset(): void {
+    startMetal(); // what is built from here on may shine: never decided in the middle of a fight
     this.hitStop.reset();
     stopFieldMoment(this);
     this.flareT = 0;
