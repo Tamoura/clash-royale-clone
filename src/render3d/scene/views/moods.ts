@@ -1,0 +1,217 @@
+/**
+ * The moods a spell leaves on the troops that live through it, put on the
+ * bodies (anim/moods.ts has the poses, fx/faces.ts the eyes and the ice).
+ *
+ * Reads the battle and never writes it. Everything here happens to the BODY:
+ * the disc, the shadow, the health bar and the aim stay on the true spot. A
+ * troop that strikes strikes: its arms leave the mood for the blow.
+ */
+import * as THREE from "three";
+import { getCard, type CardId } from "../../../game/cards";
+import type { BattleEvent, Entity } from "../../../game/battle";
+import { dressMood, undressMood, VIEW_DIR } from "../../cast/animate";
+import { castRoster, HEAD_BONE } from "../../cast/loader";
+import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
+import { MODE_BOUNCE } from "../../particles";
+import type { Battle3D } from "../../scene3d";
+import { spellLandDelay } from "../../spellTiming";
+import { CELL } from "../fx/atlas";
+import { FaceLayer } from "../fx/faces";
+import { one } from "../fx/hits";
+import { fxTeamColor } from "../fx/spells";
+import type { VfxPool } from "../fx/pool";
+import type { EntityView } from "../common";
+import type { Side } from "../../../game/arena";
+import { reducedMotion } from "../../../ui/prefs";
+import type { KitUnit } from "../../cast/unit";
+
+/** What each spell leaves behind. (A Zap's jolt and a Freeze's ice follow the battle's own stun.) */
+const LEAVES: Readonly<Partial<Record<CardId, MoodKind>>> = { fireball: "soot", comet: "soot", arrows: "duck", heal: "glee", tornado: "dizzy" };
+
+/** A troop's mood: which, since when (drawing time), whether the battle still holds it, and when its next puff is due. */
+interface Mood {
+  kind: MoodKind | null;
+  at: number;
+  held: boolean;
+  puff: number;
+  /** The arms' own pose in this mood (cast/moves.ts), for a modelled figure. */
+  arms: readonly THREE.Quaternion[] | null;
+}
+const MOODS = new WeakMap<EntityView, Mood>();
+/** By the battle's effects pool (a dying troop knows that, not its battle). */
+const LAYERS = new WeakMap<object, FaceLayer>();
+
+/** Hang the eyes and the ice on the pool's clock (once per view). */
+export function initMoods(b: Battle3D, v: VfxPool, golden: boolean): void {
+  const layer = new FaceLayer(golden);
+  LAYERS.set(v, layer);
+  b.scene.add(layer.mesh);
+  v.parts.push(layer);
+}
+
+function begin(view: EntityView, kind: MoodKind | null, at: number, held = false): Mood {
+  let m = MOODS.get(view);
+  if (!m) MOODS.set(view, (m = { kind, at, held, puff: at, arms: null }));
+  const { kit } = view;
+  const arms = kind && kit ? (castRoster()?.moodArms(kind, kit.actions.idle.getClip(), kit.bones) ?? null) : null;
+  return Object.assign(m, { kind, at, held, puff: at + 0.12, arms });
+}
+
+/** The mood a troop is in (null for none). */
+export const moodOf = (view: EntityView): MoodKind | null => MOODS.get(view)?.kind ?? null;
+
+/** A spell reaches everyone in its circle: whoever it is for falls into its mood a moment later, not all at once. */
+export function moodsOnEvent(b: Battle3D, ev: BattleEvent, now: number, viewOf: (e: Entity) => EntityView | undefined): void {
+  if (ev.type !== "spell" && ev.type !== "spell-land") return;
+  const kind = LEAVES[ev.cardId];
+  const card = getCard(ev.cardId);
+  if (!kind || card.kind !== "spell" || ((card.landDelay ?? 0) > 0 && ev.type === "spell")) return;
+  for (const e of b.byId.values()) {
+    if (e.kind !== "troop" || (e.side === ev.side) !== (kind === "glee")) continue;
+    if (Math.hypot(e.x - ev.x, e.y - ev.y) > card.radius + e.radius) continue;
+    const view = viewOf(e);
+    // Ice holds whatever comes.
+    if (!view || (moodOf(view) === "ice" && MOODS.get(view)!.held)) continue;
+    begin(view, kind, now + (ev.type === "spell" ? spellLandDelay(ev.cardId) : 0) + (kind === "dizzy" ? 0 : (e.id % 5) * 0.03));
+  }
+}
+
+/** The state of a troop this frame, as updateTroop knows it. */
+export interface MoodInput {
+  /** The shared drawing clock (seconds). */
+  clock: number;
+  stunned: boolean;
+  frozen: boolean;
+  raged: boolean;
+  /** 0..1: how busy the arms are with a blow. */
+  busy: number;
+  /** False under less motion. */
+  move: boolean;
+}
+
+const POSE = newMoodPose();
+const P = new THREE.Vector3();
+const F = new THREE.Vector3();
+/** The ash that flies off a sooty head when it shakes. */
+const SHAKEN = { radius: 1.8, count: 5, color: 0x7a7678 };
+
+/** Give a unit its bones back before its clips play on. */
+export function beforeClips(view: EntityView): void {
+  if (view.kit) undressMood(view.kit);
+}
+
+/** A figure's face: its middle into P, the way it looks into F; returns how wide its eyes go. */
+function findFace(kit: KitUnit): number {
+  const head = kit.bones[HEAD_BONE];
+  head.updateWorldMatrix(true, false);
+  F.setFromMatrixColumn(head.matrixWorld, 2).normalize();
+  P.set(0, 0.53 * kit.headScale, 0.5 * kit.headScale).applyMatrix4(head.matrixWorld);
+  return 1.12 * kit.headScale * kit.scale;
+}
+
+/** Eyes on the face just found, as far as it looks our way. */
+function drawEyes(layer: FaceLayer | undefined, eyes: EyeKind, wide: number): void {
+  const see = -(F.x * VIEW_DIR.x + F.z * VIEW_DIR.z) + F.y * 0.5;
+  if (wide && see > 0.2) layer?.eyes(eyes, P.x, P.y, P.z, wide, Math.min(1, see / 0.65), 0);
+}
+
+/** Put this frame's mood on a troop's body: call last, over its pose, its lunge and its lean. */
+export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput): void {
+  let m = MOODS.get(view);
+  // The battle's own hold comes first: ice, then a stun; let go, the mood runs out from there.
+  const held: MoodKind | null = s.frozen ? "ice" : s.stunned ? "jolt" : null;
+  if (held && !(m?.held && m.kind === held)) m = begin(view, held, s.clock, true);
+  else if (!held && m?.held) {
+    if (m.kind === "ice") b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
+    begin(view, m.kind, s.clock);
+  }
+  if (s.raged && (!m || !m.kind)) m = begin(view, "keen", s.clock);
+  if (!m?.kind) return;
+  const { kind } = m;
+  const t = s.clock - m.at;
+  if (!m.held && (kind === "keen" ? !s.raged : t >= MOOD_TIME[kind])) m.kind = null;
+  const p = moodPose(m.kind ?? kind, m.kind ? t : Infinity, m.held, s.move, POSE);
+  if (!m.kind) p.nod = 0;
+  const kit = view.kit;
+  const g = view.rig?.group ?? kit?.group;
+  if (!g) return;
+  g.position.x += p.x;
+  g.position.y += p.up;
+  g.rotation.x += p.nod;
+  g.rotation.y += p.turn;
+  g.rotation.z += p.tilt;
+  g.scale.x *= p.sxz;
+  g.scale.y *= p.sy;
+  g.scale.z *= p.sxz;
+  if (kit) {
+    kit.soot.value = p.soot;
+    dressMood(kit, m.arms, p.arms * (1 - s.busy), p.headTurn, p.headTall, kind === "duck" ? 1.5 : 1.2);
+  }
+  if (!m.kind || t < 0) return;
+  const layer = LAYERS.get(b.fx);
+  const v = b.fx as VfxPool;
+  // Where the face is, how much of it we see, and how wide its eyes go.
+  let wide = 0;
+  if (kit) wide = findFace(kit);
+  else {
+    const eyes = view.anim?.face?.eyes;
+    if (eyes?.length === 2) {
+      eyes[0].getWorldPosition(P);
+      eyes[1].getWorldPosition(F);
+      wide = (P.distanceTo(F) * 128) / 50;
+      P.lerp(F, 0.5);
+    } else P.copy(view.root.position).y += (view.rig!.hover ?? 0) + view.rig!.height;
+    F.set(Math.sin(view.root.rotation.y), 0.4, Math.cos(view.root.rotation.y));
+  }
+  if (p.eyes) drawEyes(layer, p.eyes, wide);
+  if (kind === "ice" && m.held) {
+    const tall = (kit ? kit.height + (kit.mount ? 0.8 : 0) : view.rig!.height * 1.25) + 0.35;
+    const r = view.root.position;
+    // The body leans back along the view: its block stands over the middle of it.
+    layer?.ice(r.x, (view.rig?.hover ?? 0) + tall * 0.45, r.z, 0.95 + e.radius * 2, tall, Math.min(1, t / 0.12));
+  }
+  if (s.clock < m.puff || (e.radius < 0.45 && e.id % 3)) return;
+  if (kind === "soot" && t < SHAKE_AT + 0.4) {
+    const last = t >= SHAKE_AT;
+    m.puff = last ? Infinity : Math.min(s.clock + 0.42, m.at + SHAKE_AT + 0.06);
+    // A curl of smoke off the top of the head, leaning one way and then the other.
+    if (last) v.emitWorld("shot-smoke", P.x, P.y + 0.3, P.z, SHAKEN);
+    else {
+      if (kit) P.set(0, 1.1 * kit.headScale, 0).applyMatrix4(kit.bones[HEAD_BONE].matrixWorld);
+      const lean = m.puff % 0.84 < 0.42 ? 0.25 : -0.25;
+      one(v, "alpha", 0x6a6872, 1, { x: P.x, y: P.y + 0.3, z: P.z, vx: lean, vy: 1.3, size0: 0.7 * (wide || 1), size1: 1.4 * (wide || 1), life: 0.8, a0: 1, a1: 0, rot: lean, cell: CELL.WISP, push: -2.2 });
+    }
+  } else if (kind === "jolt" && m.held) {
+    m.puff = s.clock + 0.4;
+    // A soft crackle on each side of the head, coming and going slowly.
+    for (const side of [-1, 1]) one(v, "alpha", 0xaee8ff, 1, { x: P.x + side * (0.55 + e.radius * 0.5), y: P.y + 0.1, z: P.z, size0: 0.55, size1: 0.75, life: 0.38, a0: 0.9, a1: 0, rot: side * 0.5, cell: CELL.ZAG, push: -1.4 });
+  }
+}
+
+/** A beaten troop takes its mood off (its soot goes with it). */
+export function endMood(view: EntityView): void {
+  if (view.kit) undressMood(view.kit);
+  MOODS.delete(view);
+}
+
+/** A beaten figure flings its arms out for its last twirl (anim/deaths.ts). */
+export function flingArms(kit: KitUnit): void {
+  dressMood(kit, castRoster()?.moodArms("dizzy", kit.actions.idle.getClip(), kit.bones) ?? null, 1, 0, 1, 1.3);
+}
+
+/** Its eyes swirl on the way out; its puff leaves a little pennant of its side, that hops once and lies there a moment. */
+export function lastLook(view: EntityView, d: { fx: object; puffed: boolean; ax: number; ay: number; dirX: number; dirZ: number }, went: boolean, side: Side, small: boolean): void {
+  if (view.kit && !d.puffed) drawEyes(LAYERS.get(d.fx), "swirl", findFace(view.kit));
+  if (!went) return;
+  const v = d.fx as VfxPool;
+  const at = view.root.position;
+  // One round cartoon cloud with an inked edge: it shows on a pale road, where the dust alone does not.
+  const cloud = small ? 0.95 : 1.75;
+  one(v, "alpha", 0xefe3cc, 1, { x: at.x, y: at.y + (small ? 0.6 : 1.1), z: at.z, vy: 0.8, size0: cloud * 0.7, size1: cloud, life: 0.26, a0: 1, a1: 0.7, rot: v.rand() * 6, spin: 1.2, cell: CELL.POW, push: -1 });
+  if (reducedMotion() || (small && (d.ax * 7 + d.ay * 13) % 3 > 1)) return;
+  const size = small ? 0.55 : 0.85;
+  one(v, "alpha", fxTeamColor(side), 1, {
+    x: at.x, y: at.y + 0.9, z: at.z, vx: d.dirX * 0.9 + 0.5, vz: d.dirZ * 0.9, vy: 4.4, gravity: 13, drag: 0.6, life: 0.85,
+    size0: size, size1: size, rot: -0.5, spin: 5.5, a1: 0.9, cell: CELL.FLAG, mode: MODE_BOUNCE, push: -1.2,
+  });
+}

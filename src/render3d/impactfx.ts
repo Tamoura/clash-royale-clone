@@ -33,17 +33,16 @@ const BONE_CHOP = blow("cut", 1, "chop");
 const SPEAR = blow("pierce", 1, "thrust");
 
 /**
- * The swings follow the weapons' own clips (measured on the rig, see
- * notes/features/r12-hits.md): one-handed slices and two-handed cleaves
- * come from the fighter's left shoulder across to the right hip, one-handed
- * chops come down on the right, spins go right round. A Balloon drops its
+ * The swings follow the figures' own moves (cast/moves.ts): a slice sweeps
+ * level from the fighter's right to its left, chops and the great swords
+ * come over the right shoulder and end low on the left, spins go right round. A Balloon drops its
  * bomb straight down and a Giant just punches: no arc.
  */
 const BLOWS: Partial<Record<CardId, Blow>> = {
   knight: blow("cut", 2, "slice"),
   champion: blow("cut", 2, "slice"),
-  "mini-pekka": blow("cut", 3, "slice"),
-  pekka: blow("cut", 4, "slice"),
+  "mini-pekka": blow("cut", 3, "chop"),
+  pekka: blow("cut", 4, "chop"),
   valkyrie: blow("cut", 2, "spin"),
   "hog-rider": blow("crush", 3, "chop", 1.6),
   prince: blow("pierce", 3, "thrust"),

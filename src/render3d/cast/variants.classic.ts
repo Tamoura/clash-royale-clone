@@ -355,6 +355,7 @@ Object.assign(CLASSIC, {
     idle: "2H_Melee_Idle",
     walk: "Walking_A",
     attack: "2H_Melee_Attack_Spin",
+    move: "hurl",
     strike: 0.45,
     back: ["knotted leather bandana", "double axe held out past the body", "team mantle"],
   },

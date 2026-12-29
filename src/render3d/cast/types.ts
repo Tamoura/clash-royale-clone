@@ -5,6 +5,7 @@
  */
 import type * as THREE from "three";
 import type { MountSpec } from "./mounts";
+import type { MoveId } from "./moves";
 
 /** Character files packed by tools/troop-pack.mjs into public/models/troops/. */
 export const FILES = ["knight", "barbarian", "mage", "rogue", "rogue_hooded", "skeleton_minion"] as const;
@@ -80,6 +81,8 @@ export interface Variant {
   idle: string;
   walk: string;
   attack: string;
+  /** Its own attack move, where the one that stands in for `attack` (moves.ts) is not it. */
+  move?: MoveId;
   /** Where in the attack clip the blow lands (0..1). */
   strike: number;
   /** A rider: the procedural mount it sits on (idle / walk / attack then drive the upper body only; the legs keep Sit_Chair_Idle). */

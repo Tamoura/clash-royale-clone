@@ -13,7 +13,7 @@ import { DEPLOY_DELAY, distance, type BattleEvent, type Entity } from "../../../
 import { getCard } from "../../../game/cards";
 import { HOLD_SLACK, RAGE_BOOST, isRaged, moveGoal } from "../../../game/sim";
 import { reducedMotion } from "../../../ui/prefs";
-import { animateTroop, toon, type TroopRig } from "../../characters3d";
+import { animateTroop, type TroopRig } from "../../characters3d";
 import { damageLabel } from "../../popups";
 import { blobShadowScale, DUST_INTERVAL } from "../../ground";
 import { blowOf, blowTrauma, type Blow } from "../../impactfx";
@@ -24,6 +24,7 @@ import type { Battle3D } from "../../scene3d";
 import { SIM_DT, animClock, clampAlpha, pushSample, sampleTrack } from "../../anim/interp";
 import {
   TOWER_ARCHETYPE,
+  MAX_WINDUP,
   archetypeFor,
   attackSwing as swingCurve,
   newSwingPose,
@@ -62,21 +63,26 @@ import {
 import { addShake } from "../camera";
 import { landmarkLeap } from "../arena/landmarks";
 import { contactRing, damagePopup, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
-import { pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { gather, pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
+import { projectileStyle } from "../../projectiles";
+import { BONE_INDEX } from "../../cast/loader";
+import type { KitUnit } from "../../cast/unit";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
 import { fxTeamColor, rageLick } from "../fx/spells";
 import { spellLandDelay } from "../../spellTiming";
+import { beforeClips, endMood, flingArms, lastLook, moodOf, moodsOnEvent, playMood } from "./moods";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
 import { SHADOW_SLOPE } from "../sky";
 import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
-import { currentQuality, outlinesEnabled } from "../../quality";
+import { currentQuality } from "../../quality";
 
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
   cardId: Entity["cardId"];
+  side: Entity["side"];
   arch: Archetype;
   /** Rig scale as built (the size class), for gait cadence. */
   rigScale: number;
@@ -113,12 +119,11 @@ export interface TroopAnim {
   reelP: number;
   /** A melee fighter's blow (null for shooters): its swing's stroke and its weight. */
   blow: Blow | null;
+  /** A caster's light is already gathering for this spell. */
+  lit: boolean;
   /** The attack timer last frame, and whether this blow's stroke is already in the air. */
   cd: number;
   swung: boolean;
-  frozen: boolean;
-  /** Translucent ice hull, built on the first freeze. */
-  ice: THREE.Object3D[] | null;
   /** Seconds this unit waits in its deploy group's drop stagger. */
   dropDelay: number;
   landed: boolean;
@@ -148,8 +153,8 @@ const SAME_HIT = 0.12;
 /** Seconds between two licks of flame at an enraged troop's feet (they come up left and right in turn). */
 const RAGE_LICK = 0.2;
 /** Emissive tints for status poses. */
-/** Iced over, but still itself: a colder light on it, not a coat of white (a child must see whose it is). */
-const FROZEN_TINT = [0.02, 0.12, 0.22] as const;
+/** Iced over, but still itself: a breath of cold light on it (the block of ice round it says the rest: moods.ts). */
+const FROZEN_TINT = [0.01, 0.05, 0.09] as const;
 const SLOW_TINT = [0.12, 0.04, 0.17] as const;
 /** Hit flash on troops: a mix toward #FFF4E0 of at most HIT_FLASH_PEAK (art bible 6: never white, never blooms). */
 export const HIT_FLASH = [1, 0.957, 0.878] as const;
@@ -244,9 +249,11 @@ const DROP: DropPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1 };
 const POP: PopPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1, f: 0 };
 const TINT = [0, 0, 0];
 const TOWER_POSE = newSwingPose();
+const MOOD = { clock: 0, stunned: false, frozen: false, raged: false, busy: 0, move: true };
 const STRIKE = newStrikePose();
 const REEL = newReelPose();
 const WIDE = new THREE.Vector3();
+const HAND = BONE_INDEX.get("handslotr")!;
 /** A speed line over a troop falling in: its top and its foot. */
 const STREAK = new Float32Array(6);
 
@@ -289,7 +296,6 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   view.hpGroup.visible = false;
   if (view.stunSwirls) view.stunSwirls.visible = false;
   if (view.deployRing) view.deployRing.visible = false;
-  if (anim?.ice) for (const m of anim.ice) m.visible = false;
   view.root.traverse((o) => {
     if ((o as THREE.Sprite).isSprite) o.visible = false;
   });
@@ -298,8 +304,13 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
     view.glowing = false;
   }
   if (anim?.face?.head) anim.face.head.rotation.z = anim.headRoll;
-  // A cast character plays its own fall (Death_A); the KO beat then sinks it away.
-  if (view.kit) startKitDeath(view.kit);
+  endMood(view);
+  // A cast character goes with its arms flung wide, twirling (or tossed by a spell); with less motion it falls (Death_A).
+  const still = reducedMotion();
+  if (view.kit) {
+    startKitDeath(view.kit, still);
+    if (!still) flingArms(view.kit);
+  }
 
   const now = b.syncState?.time ?? 0;
   const fresh = anim && now - anim.recoilAt <= RECOIL_FRESH;
@@ -322,7 +333,9 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   const origin = toWorld(0, 0);
   // A cast body is one mesh: it never shatters into parts (it falls over instead).
   const motion = view.kit
-    ? "ko"
+    ? still
+      ? "ko"
+      : "twirl"
     : deathMotion(anim?.cardId ?? null, {
         flying: !!rig?.hover,
         hasFace: !!anim?.face,
@@ -395,6 +408,7 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
   const speed = e.speed > 0 ? e.speed : 1.1;
   const anim: TroopAnim = {
     cardId: e.cardId,
+    side: e.side,
     arch,
     rigScale,
     cadence: gaitCadence(speed, rigScale),
@@ -419,10 +433,9 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     reelT: REEL_TIME,
     reelP: 0,
     blow: e.attackRange > 1 ? null : blowOf(e.cardId),
+    lit: false,
     cd: e.cooldown,
     swung: false,
-    frozen: false,
-    ice: null,
     dropDelay: drops(view) && !popFrom ? dropDelay(index, e.deployTimer) : 0,
     landed: !drops(view),
     popFrom,
@@ -435,44 +448,6 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
 function campDoor(b: Battle3D, e: Entity): { x: number; z: number } | null {
   const door = campDoorFor(e, b.syncState.entities, sceneAnim(b).campFalls, b.syncState.time);
   return door ? toWorld(door.x, door.y) : null;
-}
-
-/** Shared translucent ice for frozen units (never disposed per unit). */
-let iceMat: THREE.MeshToonMaterial | null = null;
-
-function iceMaterial(): THREE.MeshToonMaterial {
-  if (!iceMat) {
-    iceMat = toon(0xa8ecff);
-    iceMat.map = null;
-    iceMat.transparent = true;
-    iceMat.opacity = 0.3;
-    iceMat.depthWrite = false;
-    iceMat.emissive.setRGB(0.03, 0.1, 0.15);
-    iceMat.userData.shared = true;
-  }
-  return iceMat;
-}
-
-/** A thin ice hull over the body: each sizeable part, scaled 1.06 in place. */
-function buildIceShell(rig: TroopRig): THREE.Object3D[] {
-  const parts: THREE.Mesh[] = [];
-  rig.group.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || o.name === "outline" || o.name === "ice") return;
-    const geo = mesh.geometry as THREE.BufferGeometry;
-    if (!geo.boundingSphere) geo.computeBoundingSphere();
-    const r = (geo.boundingSphere?.radius ?? 0) * Math.max(o.scale.x, o.scale.y, o.scale.z);
-    if (r >= 0.1) parts.push(mesh);
-  });
-  const mat = iceMaterial();
-  return parts.map((m) => {
-    const shell = new THREE.Mesh(m.geometry, mat);
-    shell.name = "ice";
-    shell.scale.setScalar(1.06);
-    shell.renderOrder = 2;
-    m.add(shell);
-    return shell;
-  });
 }
 
 function insideFreeze(s: SceneAnim, e: Entity, now: number): boolean {
@@ -494,17 +469,6 @@ function insideFreeze(s: SceneAnim, e: Entity, now: number): boolean {
 export function isFrozen(b: Battle3D, e: Entity): boolean {
   if (e.kind !== "troop" || e.stunTimer <= 0) return false;
   return insideFreeze(sceneAnim(b), e, b.syncState.time);
-}
-
-/** Show or hide the ice hull as `frozen` flips; a thaw bursts into shards. */
-export function setFrozen(b: Battle3D, anim: TroopAnim, rig: TroopRig, e: Entity, frozen: boolean): void {
-  if (frozen === anim.frozen) return;
-  anim.frozen = frozen;
-  // (At the lowest level a body has no ink line, and the shell alone would turn it into a pale ghost.)
-  if (frozen && !anim.ice && outlinesEnabled()) anim.ice = buildIceShell(rig);
-  if (anim.ice) for (const m of anim.ice) m.visible = frozen;
-  // Thaw: the ice cracks off in a burst of shards.
-  if (!frozen) b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
 }
 
 /**
@@ -763,7 +727,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   const stunned = e.kind === "troop" && e.stunTimer > 0;
   const frozen = isFrozen(b, e);
   const slowed = e.kind === "troop" && e.slowTimer > 0;
-  if (anim && view.rig) setFrozen(b, anim, view.rig, e, frozen);
 
   // Emissive glow chain: damage flash > frozen > rage pink > charge gold > slow.
   const raged = e.kind === "troop" && isRaged(state, e);
@@ -803,8 +766,8 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
 
   if (raged && anim && view.spawnT >= SPAWN_POP_TIME) rageLicks(b, view, e, anim, dt);
 
-  // Dizzy swirls while stunned (an iced unit is past seeing anything).
-  if (stunned && !frozen) {
+  // Swirls over a head the Tornado has turned (moods.ts).
+  if (moodOf(view) === "dizzy") {
     if (!view.stunSwirls) {
       view.stunSwirls = makeStunSprite();
       const lift = view.rig ? (view.rig.hover ?? 0) + view.rig.height : view.kit ? view.kit.height : 1.4;
@@ -892,7 +855,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     }
 
     // Layer the entrance, the strike's lunge and the hit's reel on top of the pose.
-    strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.6 * sa.move, STRIKE);
+    strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : 0.85 * sa.move, STRIKE);
     drawSwing(b, view, e, anim, target, inRange && !stunned, alpha, rig.hover ?? 0);
     layBody(rig.group, view.root.rotation.y, anim, dsx, dsy, dropY);
 
@@ -923,18 +886,22 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   } else if (view.kit) {
     // A cast character plays its real clips: the attack locked to the sim's timer, the walk to the ground speed.
     const kit = view.kit;
+    beforeClips(view);
     const target = targetOf(b, e);
     const inRange =
       !!target &&
       distance(e, target) - e.radius - target.radius <= e.attackRange + 0.05;
     const acting = e.deployTimer <= 0 && !stunned;
     const pace = (slowed ? 0.5 : 1) * (raged ? RAGE_BOOST : 1);
+    const soon = !inRange && acting && target ? firstBlowIn(e, target) : Infinity;
+    const striking = acting && (inRange || soon < MAX_WINDUP);
+    const next = inRange ? Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace) : soon;
     animateKitTroop(
       kit,
       {
         moving: !inRange && acting,
-        attacking: inRange && acting,
-        cooldown: Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace),
+        attacking: striking,
+        cooldown: next,
         hitSpeed: e.hitSpeed,
         rate: pace,
         frozen: stunned,
@@ -946,16 +913,15 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     );
     // The entrance, the strike's lunge and the hit's reel ride the model, like the rigs'.
     if (anim) {
-      swingCurve(Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace), e.hitSpeed, inRange && acting, anim.arch.attackStyle, anim.pose);
+      swingCurve(next, e.hitSpeed, striking, anim.arch.attackStyle, anim.pose);
       strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : sa.move, STRIKE);
       drawSwing(b, view, e, anim, target, inRange && acting, alpha, 0);
+      if (anim.arch.attackStyle === "cast") gatherLight(b, kit, e, anim, next);
       kit.group.position.set(0, 0, 0);
       kit.group.rotation.set(0, 0, 0);
       kit.group.scale.setScalar(kit.scale);
       layBody(kit.group, view.root.rotation.y, anim, dsx, dsy, dropY);
     }
-    // Dazed (stunned, not frozen): a slow wobble while the pose holds.
-    if (stunned && !frozen) kit.group.rotation.z += Math.sin(sa.clock * Math.PI * 3) * 0.08;
     if (!inRange && acting) {
       view.dustT = (view.dustT ?? Math.random() * DUST_INTERVAL) - dt;
       if (view.dustT <= 0) {
@@ -978,6 +944,15 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   }
   // Render-only lean toward the camera (the body only: disc, shadow and bar stay flat).
   if (view.lean) leanQuaternion(VIEW_DIR.x, VIEW_DIR.z, view.root.rotation.y, view.lean.quaternion);
+  if (anim) {
+    MOOD.clock = sa.clock;
+    MOOD.stunned = stunned;
+    MOOD.frozen = frozen;
+    MOOD.raged = raged;
+    MOOD.busy = Math.max(anim.pose.windup, anim.pose.strike);
+    MOOD.move = sa.move === 1;
+    playMood(b, view, e, MOOD);
+  }
   if (view.isTroop) sunBlob(view);
 }
 
@@ -1074,6 +1049,29 @@ function rageLicks(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, dt
   rageLick(b.fx as VfxPool, p.x + anim.lickSide * (e.radius + 0.22), p.y + (view.rig?.hover ?? 0) * 0.8, p.z, 0.85 + e.radius * 0.7);
 }
 
+/** As a caster's hand goes up, light gathers over it until the spell goes (hits.ts gather), once for each cast. */
+function gatherLight(b: Battle3D, kit: KitUnit, e: Entity, anim: TroopAnim, next: number): void {
+  const up = anim.pose.windup > 0.45;
+  if (up && !anim.lit) {
+    const hand = kit.bones[HAND];
+    hand.updateWorldMatrix(true, false);
+    WIDE.copy(kit.tip).applyMatrix4(hand.matrixWorld); // a staff's head, or the bare palm
+    gather(b.fx as VfxPool, projectileStyle(e.cardId, e.kind), WIDE.x, WIDE.y, WIDE.z, Math.max(0.1, next));
+  }
+  anim.lit = up;
+}
+
+/**
+ * Seconds until a troop on its way to `target` could land its first blow
+ * (Infinity while its arm still rests from the last one). The battle strikes
+ * the moment it is in reach, so the drawing winds up on the last steps there.
+ */
+function firstBlowIn(e: Entity, target: Entity): number {
+  if (e.cooldown > 0) return Infinity;
+  const gap = distance(e, target) - e.radius - target.radius - e.attackRange;
+  return Math.max(0.03, gap / (e.speed + (target.kind === "troop" ? target.speed : 0) || 1));
+}
+
 /** Three speed lines behind a troop falling in, cream running to its team's colour, so the eye follows it down. */
 function fallStreak(b: Battle3D, view: EntityView, e: Entity, y: number): void {
   const { x, z } = view.root.position;
@@ -1125,18 +1123,20 @@ function turnToward(
 
 /** A dying entity's motion, `f` running 0 -> 1 over its death time. */
 export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
-  if (d.anim && d.view.kit) {
-    // Death_A does the fall; the KO beat only takes the body away (no second topple). A toss carries it whole.
+  const had = d.anim?.puffed;
+  if (d.anim && d.view.kit && d.anim.motion === "ko") {
+    // Death_A does the fall; the KO beat only takes the body away (no second topple).
     stepKitDeath(d.view.kit, dt);
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
-    if (d.anim.motion === "toss") return;
     const keepYaw = d.anim.yaw;
     d.view.root.rotation.set(0, keepYaw, 0);
     d.view.root.position.y = Math.min(0, d.view.root.position.y);
     return;
   }
   if (d.anim) {
+    if (d.view.kit?.actions.death?.isRunning()) stepKitDeath(d.view.kit, dt); // less motion: it falls as it is tossed
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
+    if (d.view.anim) lastLook(d.view, d.anim, !had && d.anim.puffed, d.view.anim.side, d.anim.height < 2);
     return;
   }
   const ease = f * f;
@@ -1168,6 +1168,7 @@ function setRecoil(e: Entity, fromX: number, fromY: number, at: number): void {
 export function viewsOnEvent(b: Battle3D, ev: BattleEvent): void {
   if (!b.syncState) return;
   const now = b.syncState.time;
+  moodsOnEvent(b, ev, now, (e) => VIEW_OF.get(e));
   if (ev.type === "death" && ev.cardId === "stone-golem") {
     const s = sceneAnim(b);
     s.golemFalls = s.golemFalls.filter((f) => now - f.at <= POP_WINDOW);
