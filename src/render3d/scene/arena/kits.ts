@@ -11,6 +11,7 @@
  */
 import * as THREE from "three";
 import type { ArenaLook, BackdropKind } from "../../arenaLooks";
+import { layPiece, sceneSurf } from "../../look/surface";
 
 export const KIT_TRIANGLE_BUDGET = 2700;
 /** Kits are laid out against this back wall line (before KIT_SHIFT)... */
@@ -77,6 +78,9 @@ export class GeoBuilder {
   private readonly pos: number[] = [];
   private readonly nor: number[] = [];
   private readonly col: number[] = [];
+  /** What each piece is made of (look/surface.ts layPiece). */
+  private readonly surf: number[] = [];
+  private pieces = 0;
 
   constructor(private readonly groundShade: boolean) {}
 
@@ -114,6 +118,11 @@ export class GeoBuilder {
     }
     const p = g.getAttribute("position");
     const n = g.getAttribute("normal");
+    if (this.groundShade) {
+      const size = S.toArray();
+      const made = layPiece(geo, g, sceneSurf(geo, color, size), this.pieces++ % 12, size).array;
+      for (let i = 0; i < made.length; i++) this.surf.push(made[i]);
+    }
     const c = vivid(color);
     const start = this.vertexCount;
     for (let i = 0; i < p.count; i++) {
@@ -134,6 +143,7 @@ export class GeoBuilder {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.surf.length) g.setAttribute("aSurf", new THREE.Float32BufferAttribute(this.surf, 3));
     g.computeBoundingSphere();
     return g;
   }

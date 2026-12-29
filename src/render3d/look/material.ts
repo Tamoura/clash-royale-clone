@@ -12,6 +12,7 @@
  * characters3d.ts's gradientMap(); bloom and grade live with the light rig
  * in scene/post.ts and scene/sky.ts.
  */
+import { syncSurfaces } from "./surface";
 
 /** The three light bands of the toon ramp (shade, half-tone, lit). */
 export const TOON_RAMP = [0.62, 0.86, 1.0] as const;
@@ -32,9 +33,10 @@ export const RIM_FROM = 0.62;
  */
 export const RIM_UNIFORM = { value: 1 };
 
-/** Set the shared rim for a quality level (its rimLight flag). */
-export function syncRim(level: { rimLight: boolean }): void {
+/** Set the shared rim for a quality level (its rimLight flag), and the surfaces' detail with it. */
+export function syncRim(level: { rimLight: boolean; surfaces?: number }): void {
   RIM_UNIFORM.value = level.rimLight ? 1 : 0;
+  syncSurfaces(level.surfaces ?? 0);
 }
 
 /** Ink: #1F1A2E, 1.6 CSS px on screen at any DPR (fitInk), silhouette-only. */

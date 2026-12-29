@@ -97,6 +97,12 @@ export interface QualityLevel {
   mixerHz: 20 | 30 | 60;
   /** The light a street's lamps and signs lay on its walls and wet stones (arena/street.ts; the top three levels). */
   streetWash: boolean;
+  /**
+   * Bricks, boards and shine on what things are made of (look/surface.ts):
+   * 2 all of it, 1 a lighter version on the castles and the troops' metal
+   * only, 0 plain toon colour (the shaders are then the old ones).
+   */
+  surfaces: 0 | 1 | 2;
 }
 
 /** Set dressing tiers (see QualityLevel.dressing). */
@@ -126,6 +132,7 @@ const L0: QualityLevel = {
   tufts: true,
   mixerHz: 60,
   streetWash: true,
+  surfaces: 2,
 };
 // Art bible section 11: L1 halves bloom and keeps a static 1024 map (troops
 // fall back to blobs); L2 drops bloom, caps DPR at 1.5, freezes the crowd and
@@ -133,10 +140,10 @@ const L0: QualityLevel = {
 // the shadow map, FXAA, rim and ink and runs the mixers at 20 Hz.
 const L1: QualityLevel = { ...L0, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false };
 const L2: QualityLevel = {
-  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30,
+  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30, surfaces: 1,
 };
 const L3: QualityLevel = {
-  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, streetWash: false,
+  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, streetWash: false, surfaces: 0,
 };
 const L4: QualityLevel = {
   ...L3,

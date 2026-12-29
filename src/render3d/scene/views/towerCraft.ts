@@ -24,6 +24,7 @@ import { paintedToon } from "../../characters3d";
 import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
 import { INK_COLOR, INK_PX, litClampGlsl } from "../../look/material";
+import { BLOCK_COURSES, BLOCK_ROW, SURF, cutSurf, installSurface, layPiece, layUv, sceneSurf, surfaceOf, surfaceTier, withSurfaces } from "../../look/surface";
 import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
 import { FALL_BUCKLE, FLAG_RISE, FLAG_RISE_KING, seededRandom, type FallPiece } from "../../towerCollapse";
 import { TOWER_GOLD, TOWER_GOLD_DARK, towerFlair, type TowerBanner, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
@@ -49,6 +50,12 @@ type Shade = (x: number, y: number, z: number, ny: number, i: number) => number;
 export class Sculpt {
   private parts: THREE.BufferGeometry[] = [];
   verts = 0;
+  /**
+   * What the next pieces are made of (look/surface.ts SURF): set it before
+   * adding them. "auto" reads it off each piece's colour (surfaceOf): brown
+   * boxes are planks, yellow is brass, pale and grey is worn stone.
+   */
+  surf: number | "auto" = "auto";
   constructor(private readonly shade: Shade = () => 1) {}
 
   /** Add `geo` (consumed) in `color` at (x, y, z), turned `ry` about Y. Returns its vertex count. */
@@ -72,8 +79,8 @@ export class Sculpt {
     const out = new THREE.BufferGeometry();
     out.setAttribute("position", pos);
     if (nor) out.setAttribute("normal", nor);
-    out.setAttribute("uv", g.getAttribute("uv") ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     out.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    out.setAttribute("aSurf", layPiece(geo, g, this.surf === "auto" ? sceneSurf(geo, color) : this.surf, this.parts.length % 12));
     if (!nor) out.computeVertexNormals();
     this.parts.push(out);
     this.verts += n;
@@ -104,9 +111,9 @@ export class Sculpt {
   }
 }
 
-/** A lit, vertex-painted toon material (optionally textured). */
-export function sculptMaterial(map: THREE.Texture | null = null): THREE.MeshToonMaterial {
-  return paintedToon(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, map }));
+/** A lit, vertex-painted toon material: every piece also has the feel of what it is made of (look/surface.ts). */
+export function sculptMaterial(): THREE.MeshToonMaterial {
+  return withSurfaces(paintedToon(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true })));
 }
 
 /**
@@ -182,11 +189,38 @@ export const KEEP_STONE: Record<BrickVariant, number> = {
   bone: 0xeee0c2,
 };
 
-const stoneCache = new Map<string, THREE.CanvasTexture>();
+/** The walls' colour sheets, one per edition; `blocks`: painted for the surfaces (paintBlocks). */
+const stoneCache = new Map<boolean, { tex: THREE.CanvasTexture; blocks: boolean }>();
+/** Side of a stone sheet in px. */
+const STONE_PX = 256;
 
-/** Courses of stone in one repeat of the stone sheet, and blocks in a course. */
+/** Courses of stone in one repeat of the plain stone sheet, and blocks in a course. */
 export const STONE_COURSES = 4;
 const STONE_BLOCKS = 3;
+
+/**
+ * The walls' colour where the surfaces are drawn (look/surface.ts paints the
+ * joints, the shoulders and the chips of the same blocks): every block its
+ * own quiet tone, a little warmer or cooler than the next, and the Golden
+ * Age's courses of cream and honey.
+ */
+function paintBlocks(ctx: CanvasRenderingContext2D, golden: boolean): void {
+  const S = STONE_PX;
+  const rh = S / BLOCK_COURSES;
+  const bw = S / BLOCK_ROW;
+  const css = (rgb: readonly number[]): string => `rgb(${rgb.map((v) => Math.round(255 * Math.min(1, v))).join(",")})`;
+  const cream = [[1, 0.99, 0.96], [0.93, 0.92, 0.92], [0.98, 0.95, 0.9], [0.9, 0.91, 0.94], [0.96, 0.96, 0.94]];
+  const honey = [[0.95, 0.74, 0.52], [0.88, 0.67, 0.46], [0.93, 0.7, 0.46], [0.86, 0.68, 0.5], [0.97, 0.77, 0.55]];
+  for (let row = 0; row < BLOCK_COURSES; row++) {
+    const pal = golden && row % 2 ? honey : cream;
+    ctx.fillStyle = css(pal[1].map((v) => v * 0.86));
+    ctx.fillRect(0, row * rh, S, rh);
+    for (let k = -1; k <= BLOCK_ROW; k++) {
+      ctx.fillStyle = css(pal[(row * 3 + ((k + BLOCK_ROW) % BLOCK_ROW) * 2) % pal.length]);
+      ctx.fillRect(k * bw + (row % 2 ? bw / 2 : 0) + 2, row * rh + 2, bw - 4, rh - 4);
+    }
+  }
+}
 
 /**
  * The walls' stone as a near-white multiplier (the vertex colour carries the
@@ -196,12 +230,8 @@ const STONE_BLOCKS = 3;
  * Golden Age's courses alternate cream and honey, the striped masonry of
  * its old city walls.
  */
-export function stoneTexture(golden: boolean): THREE.CanvasTexture {
-  const key = golden ? "golden" : "classic";
-  const hit = stoneCache.get(key);
-  if (hit) return hit;
-  const S = 256;
-  const { c, ctx } = canvas(S);
+function paintPlainStone(ctx: CanvasRenderingContext2D, golden: boolean): void {
+  const S = STONE_PX;
   const rh = S / STONE_COURSES;
   const bw = S / STONE_BLOCKS;
   const css = (k: number, warm: boolean): string =>
@@ -222,13 +252,30 @@ export function stoneTexture(golden: boolean): THREE.CanvasTexture {
       ctx.fillRect(x + 2.5, y + 2.5, bw - 5, 7);
     }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  tex.userData.shared = true;
-  stoneCache.set(key, tex);
-  return tex;
+}
+
+/**
+ * The walls' colour sheet for an edition: today's drawn stone, or, where the
+ * surfaces are drawn, the blocks' own colours. A game that steps up from the
+ * lowest levels repaints it in place, so standing towers follow.
+ */
+export function stoneTexture(golden: boolean): THREE.CanvasTexture {
+  const blocks = surfaceTier() > 0;
+  let sheet = stoneCache.get(golden);
+  if (sheet && (sheet.blocks || !blocks)) return sheet.tex;
+  const paint = blocks ? paintBlocks : paintPlainStone;
+  if (!sheet) {
+    const tex = new THREE.CanvasTexture(canvas(STONE_PX).c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    tex.userData.shared = true;
+    stoneCache.set(golden, (sheet = { tex, blocks }));
+  }
+  sheet.blocks = blocks;
+  paint((sheet.tex.image as HTMLCanvasElement).getContext("2d")!, golden);
+  sheet.tex.needsUpdate = true;
+  return sheet.tex;
 }
 
 // ---- The keep: one mesh, one draw -------------------------------------------------
@@ -267,8 +314,18 @@ export const KEEP_PARTS = 8;
 /** Matrices a keep or heap material carries (a heap's pieces need the most). */
 export const POSES = 18;
 
-/** Surfaces a keep piece may have (aFlags.y). `mark` is flat paint (cracks, holes): it casts no shadow. */
-export const KEEP_TEX = { none: 0, stone: 1, mark: 2, roof: 3, band: 4 } as const;
+/** Surfaces a keep piece may have (aFlags.y; look/surface.ts SURF). `mark` is flat paint (cracks, holes): it casts no shadow. */
+export const KEEP_TEX = SURF;
+
+/** The surface of a keep piece that does not name one: by its colour (cloth and enamel in the team's colour stay plain). */
+function keepSurf(geo: THREE.BufferGeometry, color: number, o: PartOpts): number {
+  if (o.tex !== undefined) return o.tex;
+  if (o.team || o.glow || color === HOLE || color === LAMP) return SURF.none;
+  if (color === IRON) return SURF.iron;
+  if (color === WOOD || color === WOOD_LT || color === WOOD_DK || color === CEDAR) return SURF.wood;
+  if (color === VOUSSOIR_A || color === VOUSSOIR_B) return SURF.worn;
+  return cutSurf(geo, surfaceOf(color));
+}
 
 /** Damage stage no standing tower reaches: "until the end". */
 export const STAGE_END = 99;
@@ -331,10 +388,12 @@ export class KeepSculpt {
         col[i * 3 + 1] = C.g * f;
         col[i * 3 + 2] = C.b * f;
       }
+      const surf = keepSurf(geo, color, o);
       const uvSrc = g.getAttribute("uv");
-      const uv = new Float32Array(n * 2);
+      const laid = surf >= SURF.wood && surf !== SURF.dome;
+      const uv = laid ? layUv(geo, g, surf, this.parts.length % 12) : new Float32Array(n * 2);
       const [us, vs] = o.uv ?? [1, 1];
-      if (uvSrc) {
+      if (uvSrc && !laid) {
         for (let i = 0; i < n; i++) {
           uv[i * 2] = uvSrc.getX(i) * us;
           uv[i * 2 + 1] = uvSrc.getY(i) * vs;
@@ -346,7 +405,7 @@ export class KeepSculpt {
           new Float32Array(nor.array as ArrayLike<number>),
           uv,
           col,
-          [o.team ?? 0, o.tex ?? 0, 0, o.glow ?? 0],
+          [o.team ?? 0, surf, 0, o.glow ?? 0],
           stage,
         ),
       );
@@ -518,6 +577,9 @@ export interface KeepUniforms {
   uRuin: { value: THREE.Vector4 };
 }
 
+/** GLSL: how much of its stone has chipped (0..1): more at each damage stage, most in a ruin. */
+const KEEP_HURT = "(uStage > 0.5 ? 0.22 + 0.2 * min(uStage, 3.0) : 0.82 * uRuin.w)";
+
 /**
  * What going dull does (uRuin.w 1), so nobody takes a ruin for a tower: its
  * stone keeps this share of its light, and its team colour this share of
@@ -568,7 +630,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
     uRuin: { value: new THREE.Vector4(0, 0, 0, 0) }, // (a bare Vector4 has w 1)
   };
   const see = makeSeeUniforms();
-  const mat = sculptMaterial(map);
+  const mat = paintedToon(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, map }));
   // Both sides: the ink hull is an offset surface pushed back in depth, so
   // only its rim past the silhouette shows, whichever way its faces turn.
   // With back faces culled, a roof cone's grazing back faces flipped under
@@ -578,6 +640,8 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
   mat.shadowSide = THREE.BackSide;
   const toonHook = mat.onBeforeCompile.bind(mat);
   mat.onBeforeCompile = (sh, r) => {
+    for (const golden of stoneCache.keys()) stoneTexture(golden); // (repainted if the surfaces have just come on)
+    installSurface(sh, { surf: "vKeep.y", uv: "vMapUv", damage: KEEP_HURT });
     toonHook(sh, r);
     Object.assign(sh.uniforms, INK, KEEP_SHARED, uniforms, { uBandTex: { value: zelligeTexture() } });
     sh.vertexShader = sh.vertexShader
@@ -626,6 +690,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
          uniform vec3 uTowerInk;
          uniform vec4 uHit;
          uniform vec4 uRuin;
+         uniform float uStage;
          uniform sampler2D uBandTex;`,
       )
       .replace(
@@ -658,7 +723,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
       .replace("#include <dithering_fragment>", `${litClampGlsl()}\n if ( vKeep.z > 0.5 ) gl_FragColor = vec4( uTowerInk, 1.0 );\n #include <dithering_fragment>`);
     installSee(sh, see);
   };
-  mat.customProgramCacheKey = () => "tower-keep-v4";
+  mat.customProgramCacheKey = () => `tower-keep-v5-${surfaceTier()}`;
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -808,13 +873,20 @@ function tieredCone(s: KeepSculpt, rb: number, h: number, x: number, y: number, 
     // One broad tile per side of the cone (six vertices each), each its own quiet tone.
     const tile = (n: number): number => TILE_TONES[(Math.floor(n / 6) * 2 + i) % TILE_TONES.length];
     // The course: darkest right under the lip above it, lit toward its own edge.
-    s.add(new THREE.CylinderGeometry(r1, r0, y1 - y0 - lipH, seg, 1, true), 0xffffff, x, (y0 + lipH + y1) / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => (0.64 + 0.42 * smooth(y1, y0 + lipH, py)) * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
+    s.add(tileUv(new THREE.CylinderGeometry(r1, r0, y1 - y0 - lipH, seg, 1, true), seg, i, 0.1, 1), 0xffffff, x, (y0 + lipH + y1) / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => (0.64 + 0.42 * smooth(y1, y0 + lipH, py)) * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
     // Its lip: a bright rolled edge.
-    s.add(new THREE.CylinderGeometry(r0, r0 * 0.97, lipH, seg, 1, true), 0xffffff, x, y0 + lipH / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => 1.12 * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
+    s.add(tileUv(new THREE.CylinderGeometry(r0, r0 * 0.97, lipH, seg, 1, true), seg, i, 0.2, 0.4), 0xffffff, x, y0 + lipH / 2, z, i * (Math.PI / seg), (px, py, pz, ny, n) => 1.12 * tile(n) * glint(px - x, py, pz - z, ny, n), { team: 1, tex: KEEP_TEX.roof });
   }
   const pts = [new THREE.Vector2(rb + lip, -0.03)];
   for (let i = 0; i <= 3; i++) pts.push(new THREE.Vector2(i === 3 ? 0 : coneR(rb, i / 3) + (i ? lip * 0.5 : lip), (i / 3) * h + (i ? 0 : 0.01)));
   s.add(new THREE.LatheGeometry(pts, 12), 0, x, y, z, 0, null, { ink: "only" });
+}
+
+/** Lay a roof course on the tile sheet: one round tile to a side, this course's row, its height from `v0` to `v1` of a tile. */
+function tileUv(g: THREE.BufferGeometry, seg: number, row: number, v0: number, v1: number): THREE.BufferGeometry {
+  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * seg) / 4, (row + v0 + uv.getY(i) * (v1 - v0)) / 4);
+  return g;
 }
 
 /** The onion dome's profile: [radius, height] in dome radii, from its collar to its tip. */
@@ -833,13 +905,18 @@ function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, g
   const seg = DOME_LOBES * 2;
   const rows = DOME_PROFILE.length - 1;
   const pos: number[] = [];
+  const uv: number[] = [];
   const idx: number[] = [];
+  let climb = 0;
   for (let j = 0; j <= rows; j++) {
     const [pr, ph] = DOME_PROFILE[j];
+    if (j) climb += Math.hypot(pr - DOME_PROFILE[j - 1][0], ph - DOME_PROFILE[j - 1][1]);
     for (let i = 0; i <= seg; i++) {
       const a = (i / seg) * Math.PI * 2;
       const rr = pr * r * (i % 2 ? 0.89 : 1.02);
       pos.push(Math.sin(a) * rr, ph * r, Math.cos(a) * rr);
+      // Two small glazed tiles to a lobe (eight to a sheet), squarish at the dome's widest.
+      uv.push((i / seg) * (DOME_LOBES / 4), climb * 0.42);
     }
   }
   for (let j = 0; j < rows; j++) {
@@ -852,6 +929,7 @@ function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, g
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uv), 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   s.add(g, 0xffffff, x, y, z, 0, (px, py, pz, ny) => {
@@ -859,7 +937,7 @@ function ribbedDome(s: KeepSculpt, r: number, x: number, y: number, z: number, g
     const ridge = 0.5 + 0.5 * Math.cos(a * DOME_LOBES);
     const lift = smooth(0, 0.9 * r, py - y);
     return (0.62 + 0.42 * ridge) * (0.82 + 0.2 * lift) * glint(px - x, py, pz - z, ny, 0);
-  }, { team: 1, tex: KEEP_TEX.roof });
+  }, { team: 1, tex: KEEP_TEX.dome });
   s.add(new THREE.LatheGeometry(DOME_PROFILE.map(([pr, ph]) => new THREE.Vector2(pr * r * 1.01, ph * r)), 12), 0, x, y, z, 0, null, { ink: "only" });
 }
 
@@ -1082,7 +1160,7 @@ function buildBase(c: Ctx): void {
   const { s, R, plat, tr, tx, flair, stoneLt } = c;
   s.part = PART.still;
   const pw = R * 1.45;
-  s.add(frustum(pw, pw - 0.06, 0, 0.16), tone(plat, 1.04), 0, 0, 0, 0);
+  s.box(pw * 2 - 0.04, 0.16, pw * 2 - 0.04, tone(plat, 1.04), 0, 0.08, 0, 0, null, { tex: KEEP_TEX.cut });
   // Team inlay border with gold corner studs: whose tower this is, from above.
   const trimW = 0.18;
   const inlay = pw - 0.17;
@@ -1092,7 +1170,7 @@ function buildBase(c: Ctx): void {
     for (const t of [-1, 1]) s.cyl(0.13, 0.15, 0.1, GOLD, sd * inlay, 0.2, t * inlay, 10);
   }
   // One broad plinth: a shaded face under a bright top edge.
-  s.add(frustum(R * 1.23, R * 1.2, 0.16, PLINTH_Y - 0.06, 0, false), c.stoneDk, 0, 0, 0, 0, (_x, y) => 0.86 + 0.2 * ((y - 0.16) / 0.2), { ink: true });
+  s.add(frustum(R * 1.23, R * 1.2, 0.16, PLINTH_Y - 0.06, 0, false), c.stoneDk, 0, 0, 0, 0, (_x, y) => 0.86 + 0.2 * ((y - 0.16) / 0.2), { ink: true, tex: KEEP_TEX.brick });
   s.add(frustum(R * 1.215, R * 1.19, PLINTH_Y - 0.06, PLINTH_Y, 0, true), stoneLt, 0, 0, 0, 0);
   // The team course round the foot of the walls and towers.
   const trim = flair.gildedTrim ? flair.trim : 0xffffff;
@@ -1252,9 +1330,9 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
   const z = camSide * (c.R * 1.02 + 0.075);
   const face = zFace(camSide);
   // Whole banner (stages 0-1): cloth, a lighter field, swallow tails.
-  const whole: PartOpts = { team: 1, to: 2 };
+  const whole: PartOpts = { team: 1, to: 2, tex: KEEP_TEX.cloth };
   s.add(facePlaneBox(bw, bh, 0.04, face, 0, top - bh / 2, Math.abs(z)), 0xffffff, 0, 0, 0, 0, (_x, y) => 0.82 + 0.22 * smooth(top - bh, top, y), whole);
-  s.add(facePlaneBox(bw - 0.13, bh - 0.12, 0.045, face, 0, top - bh / 2 + 0.01, Math.abs(z) + 0.004), 0xffffff, 0, 0, 0, 0, null, { team: 0.8, to: 2 });
+  s.add(facePlaneBox(bw - 0.13, bh - 0.12, 0.045, face, 0, top - bh / 2 + 0.01, Math.abs(z) + 0.004), 0xffffff, 0, 0, 0, 0, null, { ...whole, team: 0.8 });
   for (const sx of [-1, 1]) {
     const tail = new THREE.ConeGeometry(bw / 3.4, 0.22, 4);
     tail.rotateX(Math.PI);
@@ -1265,7 +1343,7 @@ function buildBanner(c: Ctx, emblem: (ex: number, ey: number, ez: number, o: Par
   emblem(0, top - bh * 0.48, z + camSide * 0.035, { to: 2 });
   bannerPattern(c, bw, bh, top, z + camSide * 0.035);
   // Torn banner (stage 2): a ragged, shorter cloth hanging askew, still in full team colour.
-  const torn: PartOpts = { team: 0.92, from: 2 };
+  const torn: PartOpts = { team: 0.92, from: 2, tex: KEEP_TEX.cloth };
   const tg = facePlaneBox(bw * 0.9, bh * 0.62, 0.04, face, 0, 0, Math.abs(z));
   tg.rotateZ(0.1 * camSide);
   tg.translate(0, top - bh * 0.33, 0);

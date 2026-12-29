@@ -30,9 +30,10 @@ import {
   rimGlsl,
   toonRampGlsl,
 } from "../look/material";
+import { installMetal, isMetal, surfaceTier } from "../look/surface";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
-import { CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, TEAM_HUE_SPREAD, teamHues } from "./rules";
+import { CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, TEAM_HUE_SPREAD, bodyMetal, teamHues } from "./rules";
 import type { FileId, Paint, Swatch, Variant } from "./types";
 
 /** Kit heads are scaled up this much about the neck (art bible 1). */
@@ -240,6 +241,16 @@ function atlas(key: string, v: Variant): THREE.Texture {
   const data = ctx.getImageData(0, 0, c.width, c.height);
   files.forEach((f, i) => gradeTile(data.data, c.width, i * TILE, f, i === 0 ? v.paint : v.propPaint, skinOf(v)));
   ctx.putImageData(data, 0, 0);
+  // Which swatches came out as steel or brass (a third of the way down each: the packs' own tone).
+  const metals = new Set<string>();
+  files.forEach((_f, t) => {
+    for (let k = 0; k < 32; k++) {
+      const col = k % 8;
+      const row = k >> 3;
+      const i = (Math.floor((row + 0.33) * (TILE / 4)) * c.width + t * TILE + (col + 0.5) * (TILE / 8)) * 4;
+      if (isMetal((data.data[i] << 16) | (data.data[i + 1] << 8) | data.data[i + 2])) metals.add(`${t}:${col},${row}`);
+    }
+  });
   // Team tile: four swatch rows, each a grey ramp light at the top like the packs' own.
   for (let r = 0; r < 4; r++) {
     const g = ctx.createLinearGradient(0, r * (TILE / 4), 0, (r + 1) * (TILE / 4));
@@ -260,6 +271,7 @@ function atlas(key: string, v: Variant): THREE.Texture {
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.userData.shared = true;
+  tex.userData.metals = metals;
   textures.set(key, tex);
   return tex;
 }
@@ -299,6 +311,8 @@ interface Part {
   squeeze?: number;
   /** Grows with the head about the neck. */
   head: boolean;
+  /** Our own primitives of steel or brass: they shine whole (a palette part asks each of its swatches). */
+  metal?: boolean;
 }
 
 const baked = new Map<string, Baked>();
@@ -390,6 +404,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
       color: typeof x.color === "number" ? extraColor(x.color) : null,
       twoSided: x.open === true,
       flat: true,
+      metal: typeof x.color === "number" && !x.cloth && isMetal(x.color),
       head: bone === HEAD_BONE && !x.fixed,
     });
   }
@@ -407,6 +422,9 @@ export function bakeVariant(key: string, v: Variant): Baked {
   const uv = new Float32Array(verts * 2 * 2);
   const color = new Float32Array(verts * 2 * 3).fill(1);
   const teamA = new Float32Array(verts * 2);
+  const metal = new Float32Array(verts * 2);
+  const tex0 = atlas(key, v);
+  const metals = tex0.userData.metals as Set<string>;
   const skinIndex = new Uint16Array(verts * 2 * 4);
   const skinWeight = new Float32Array(verts * 2 * 4);
   const outlineNormal = new Float32Array(verts * 2 * 3);
@@ -497,6 +515,9 @@ export function bakeVariant(key: string, v: Variant): Baked {
         if (want && cloth.has(k)) team = want;
       }
       teamA[o] = team;
+      // Armour, helmets, shields and blades shine; a body's cloth, skin and hair never do.
+      const k = p.tile >= 0 && tex ? swatchOf(u, w) : null;
+      metal[o] = p.metal || (k && !team && metals.has(`${p.tile}:${k}`) && (!p.remap || bodyMetal(v.file, k))) ? 1 : 0;
     }
     const idx = p.geo.index;
     const count = idx ? idx.count : pos.count;
@@ -540,6 +561,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
   geometry.setAttribute("teamCode", new THREE.BufferAttribute(teamA, 1));
+  geometry.setAttribute("metal", new THREE.BufferAttribute(metal, 1));
   geometry.setAttribute("skinIndex", new THREE.BufferAttribute(skinIndex, 4));
   geometry.setAttribute("skinWeight", new THREE.BufferAttribute(skinWeight, 4));
   geometry.setAttribute("outlineNormal", new THREE.BufferAttribute(outlineNormal, 3));
@@ -549,7 +571,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
   // Posed far from the rest pose every frame: a fixed, generous sphere.
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 3.2);
   geometry.boundingBox = new THREE.Box3(new THREE.Vector3(-3, -0.5, -3), new THREE.Vector3(3, 3.6, 3));
-  const out: Baked = { geometry, top, halfWidth, bodyCount: index.length, vertices: verts, atlas: atlas(key, v) };
+  const out: Baked = { geometry, top, halfWidth, bodyCount: index.length, vertices: verts, atlas: tex0 };
   baked.set(key, out);
   return out;
 }
@@ -602,6 +624,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
   mat.onBeforeCompile = (sh) => {
+    installMetal(sh);
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
     sh.uniforms.uTeamDark = team.dark;
@@ -666,8 +689,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see);
   };
-  const key = see ? "cast-v4-see" : "cast-v4";
-  mat.customProgramCacheKey = () => key;
+  const key = see ? "cast-v5-see" : "cast-v5";
+  mat.customProgramCacheKey = () => `${key}-${surfaceTier()}`;
   return mat;
 }
 

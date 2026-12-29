@@ -20,6 +20,7 @@ import type { ArenaLook, BackdropKind } from "../../arenaLooks";
 import { toon } from "../../characters3d";
 import { CAM_HOME } from "../common";
 import { teamColor as liveTeamColor } from "../../teamColors";
+import { withSurfaces } from "../../look/surface";
 import { groundLight } from "./fieldLight";
 import { hashString } from "./groundPaint";
 import { GROUND_EDGE_Z, buildKit, type Kit, type KitLight, type KitSeat } from "./kits";
@@ -264,7 +265,7 @@ export function buildBackdrop(look: ArenaLook, glow: (color: number) => THREE.Me
   let solid: THREE.Mesh | null = null;
   const solidGeo = kit.solid.build();
   if (solidGeo) {
-    const mat = toon(0xffffff);
+    const mat = withSurfaces(toon(0xffffff));
     mat.vertexColors = true;
     solid = new THREE.Mesh(solidGeo, mat);
     solid.name = "kit";
