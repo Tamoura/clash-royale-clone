@@ -164,10 +164,13 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
       o.sxz = 1 + down * down * 0.09 * env;
       break;
     }
-    case "twirl":
-      o.yaw = Math.PI * 2 * smooth(u / 0.85);
-      o.up = Math.sin(Math.PI * Math.min(1, u / 0.85)) * 0.24;
+    case "twirl": {
+      // Her face first, once round on the spot, and her face again.
+      const w = Math.min(1, Math.max(0, (u - 0.28) / 0.5));
+      o.yaw = Math.PI * 2 * smooth(w);
+      o.up = Math.sin(Math.PI * w) * 0.24;
       break;
+    }
     case "loop":
       // A flyer goes once head over heels, up and round.
       o.nod = -Math.PI * 2 * smooth(u);
