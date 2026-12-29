@@ -54,8 +54,8 @@ nothing in `src/game`, `src/net` or `server` changed.
 
 ## Choices, and why
 
-- Three-quarters of the old souk houses were hidden by their own roofs or by
-  the next house. Rows with a fixed pitch show every door.
+- The old souk houses stood scattered and mostly showed their roofs. Rows with
+  a fixed pitch show the doors, shops and signs.
 - The stands' striped pavilions are left out where a street stands: they were
   in the same place as the houses. The stands, crowd, banners and rails stay.
 - The apron (the ground round the souk) went from brown to a dusky plum. The
@@ -78,14 +78,49 @@ that paid for the street.
 
 ## Numbers
 
-PERF_TABLE
+One frame at the top level, phone 390x844@2 (`tools/perf-budget.mjs`), as
+draw calls / triangles / textures, before -> after:
+
+| Arena | Empty court | 12-card fight |
+| --- | --- | --- |
+| Golden, Spice Souk | 100 / 260,140 / 41 -> 101 / 262,218 / 42 | 194 / 673,518 / 73 -> 193 / 675,044 / 74 |
+| Classic, Marble Run | 99 / 249,934 / 41 -> 104 / 247,048 / 42 | 179 / 633,500 / 74 -> 184 / 630,598 / 75 |
+| Golden day arena (`training-camp`) | 95 / 259,606 / 41 -> 96 / 261,086 / 42 | 187 / 672,440 / 73 -> 188 / 673,916 / 74 |
+| Classic day arena (`legendary-peak`) | 98 / 257,610 / 41 -> 98 / 251,754 / 42 | 177 / 641,034 / 74 -> 176 / 634,772 / 75 |
+
+At 1440x900, after only: souk 107 / 273,649 / 42 empty and 200 / 686,881 / 74
+in the fight; Marble Run 108 / 256,102 / 42 and 186 / 639,116 / 75. Every gate
+holds, the second fight (`newFight`) too. A whole set is 6 draws and about
+12,500 triangles.
+
+Time for one frame at 1024x768, old -> new, both builds in one browser, taking
+turns (median; then the mean of the fastest third). Software drawing on a busy
+machine, so read them to within a few per cent:
+
+| Level | Souk | Marble Run |
+| --- | --- | --- |
+| high (L0) | 342 -> 320 ms (-6.5%; -7.6%) | 356 -> 330 ms (-7.3%; -5.9%) |
+| medium (L2) | 247 -> 229 ms (-7.2%; -6.6%) | 275 -> 272 ms (-1.1%; -7.4%) |
+| low (L4) | 106 -> 108 ms (+1.7%; +1.1%) | 119 -> 116 ms (-2.2%; -0.4%) |
+
+L1 and L3 were not timed on their own: they draw the same street as L0 and L4.
+
+Battle button to the Home screen gone and frames running, built files, 4 times
+slower processor, low level, four starts each: souk 4.08-4.56 s before,
+4.16-4.63 s after; Marble Run 4.34-5.35 s before, 4.05-4.63 s after.
+
+Script, all built files, gzip: 822.8 KB -> 834.3 KB, **+11.5 KB**. This track's
+share was about 6 KB. The drawing of the sheet is about 6 KB of it and the
+street plan about 9 KB, less what the old scenery gave back.
 
 ## How it was checked
 
 - Filmed at 390x844@2 and 1024x768 (1.5 and 2), both editions, seven rounds of
-  film, look, change: the two streets, all eleven Golden Age arenas, eight
-  Classic ones; the guest's end; the lowest level; the home screen's slow
-  swing; a fight on the court.
+  film, look, change: the two streets, then all eleven arenas of each edition;
+  the guest's end; the lowest level; a phone held sideways (844x390) and a
+  1920x1080 screen; the home screen's slow swing; a fight on the court.
+- Never on a real phone or tablet: every picture and every time here comes from
+  software drawing.
 - Eight arena changes in one page: the same geometries, textures and shaders
   every time. Losing the graphics context in the middle of a battle recovers.
 - `street.test.ts`: same seed, same street; at most 6 draws and 20,000
