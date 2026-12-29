@@ -65,3 +65,17 @@ export function puddleAt(look: ArenaLook, x: number, z: number): number {
   if (v > 0) v += Math.sin(x * 1.5 + Math.sin(z * 1.7) * 1.3) * Math.sin(z * 2.3 + x * 0.6 + 1) * 0.16 * Math.min(1, v * 2);
   return Math.min(1, Math.max(0, v));
 }
+
+/**
+ * Garlands of lights strung high over the street, above the frame: a child
+ * sees them only in the water and as soft streaks on the stones. Rows [z,
+ * sag] over the whole width, a bulb every GARLAND_STEP; none over the lanes,
+ * where the fight is. GARLAND: each bulb's image on the floor [x, z].
+ */
+const ROWS = [[-14.6, 0.8], [-9.4, 1.5], [-5.9, 0.9], [-3.6, 0.8], [2.6, 0.8], [5, 0.9], [7.6, 1.5], [13.4, 0.8]] as const;
+const GARLAND_STEP = 1.45;
+export const GARLAND: ReadonlyArray<readonly [number, number]> = ROWS.flatMap(([z, sag], r) =>
+  Array.from({ length: 13 }, (_, i) => (i - 6) * GARLAND_STEP + (r % 2) * 0.5)
+    .filter((x) => Math.abs(Math.abs(x) - 5.5) > 1)
+    .map((x) => [x, z + sag * (1 - ((x / 3.2) % 1) ** 2)] as const),
+);

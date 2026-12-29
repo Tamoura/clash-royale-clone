@@ -31,6 +31,7 @@ import {
   towerSpots,
 } from "../../../game/arena";
 import { stagePalette, type ArenaLook } from "../../arenaLooks";
+import { GARLAND, puddleAt, wetness } from "./puddles";
 
 /** Pixels per arena tile, both editions. */
 export const GROUND_PX = 48;
@@ -1567,6 +1568,59 @@ function paintOcclusion(p: Paint, P: number): void {
 }
 
 /**
+ * After rain (round 13): the street arenas' puddles, painted, for the levels
+ * that draw no reflections (mirror.ts puts the live ones over them, on the
+ * same shores). A dark evening sky with soft clouds in it, the garlands'
+ * lights with their long streaks, a bright rim on the far side.
+ */
+function paintPuddles(look: ArenaLook, p: Paint, P: number, seed: number): void {
+  const wet = wetness(look);
+  if (!wet.street) return;
+  const { w, h } = p;
+  const depth = new Field(w, h, 6, (x, y) => puddleAt(look, x / P - ARENA_WIDTH / 2, y / P - ARENA_HEIGHT / 2));
+  const cloud = new NoiseField(w, h, 8, P, 1.6, seed + 91);
+  const fine = new NoiseField(w, h, 4, P, 0.4, seed + 93);
+  const glints = new Field(w, h, 3, (x, y) => vnoise(x / P / 1.3, (y / P) * 5.2, seed + 95));
+  const [low, high] = wet.sky.map((c) => mix3(hexRGB(c), [0.6, 0.62, 0.8], 0.2));
+  // The King's castle in the big puddle before him: pale walls between two roofs, much blurred.
+  const wall = mix3(hexRGB(look.tower.platformEnemy), [0.9, 0.75, 0.6], 0.4);
+  const lamps = (look.lanterns ?? [look.torch]).map(hexRGB);
+  const mean = lum3(...(parseColor(look.islamic?.plaster ?? look.floor.a).slice(0, 3) as RGB));
+  const ds = new RowOf(depth, w);
+  for (let y = 0; y < h; y++) {
+    ds.go(y);
+    for (let x = 0; x < w; x++) {
+      if (ds.at[x] < 0.36) continue;
+      const i = y * w + x;
+      const k = i * 3;
+      const rel = lum3(p.buf[k], p.buf[k + 1], p.buf[k + 2]) / mean - 1;
+      const d = ds.at[x] + (fine.at(x, y) - 0.5) * 0.12 - Math.max(-1, Math.min(1, rel)) * 0.12;
+      p.shade(i, 1 - 0.24 * smoothstep(0.36, 0.47, d));
+      const water = smoothstep(0.475, 0.525, d);
+      if (water <= 0) continue;
+      const c = mix3(low, high, 0.2 + smoothstep(0.35, 0.7, cloud.at(x, y)) * 0.75);
+      const kx = Math.abs((x + 0.5) / P - ARENA_WIDTH / 2);
+      const kz = Math.abs((y + 0.5) / P - ARENA_HEIGHT / 2);
+      const castle = (1 - smoothstep(1.2, 1.9, kx + (fine.at(x, y) - 0.5) * 0.7)) * smoothstep(6.6, 7.4, kz) * (1 - smoothstep(10.2, 11.2, kz)) * 0.42;
+      for (let q = 0; q < 3; q++) c[q] += (wall[q] - c[q]) * castle;
+      for (let n = 0; n < GARLAND.length; n++) {
+        const dx = (x + 0.5) / P - ARENA_WIDTH / 2 - GARLAND[n][0];
+        const dy = (y + 0.5) / P - ARENA_HEIGHT / 2 - GARLAND[n][1];
+        if (dx > 0.6 || dx < -0.6 || dy > 1.8 || dy < -0.9) continue;
+        const a = 0.75 * Math.exp(-dx * dx * 22 - Math.abs(dy) * (dy > 0 ? 1.7 : 3.4)) + (dx * dx + dy * dy < 0.018 ? 0.9 : 0);
+        const lamp = lamps[n % lamps.length];
+        for (let q = 0; q < 3; q++) c[q] += lamp[q] * a;
+      }
+      const rim = 1 - smoothstep(0, 0.035, Math.abs(d - 0.53));
+      const far = ds.at[x] < (y + 14 < h ? depth.at(x, y + 14) : 0) ? 1 : 0;
+      p.blend(i, c, water * (0.72 + 0.24 * smoothstep(0.5, 0.75, d)));
+      p.blend(i, [0.86, 0.9, 1], rim * far * 0.55);
+      p.blend(i, [0.86, 0.9, 1], smoothstep(0.74, 0.79, glints.at(x, y)) * smoothstep(0.56, 0.7, d) * 0.5);
+    }
+  }
+}
+
+/**
  * The painter, as an object so tests can spy on it. `paint` always paints;
  * `groundImage` below goes through the cache.
  */
@@ -1589,6 +1643,7 @@ export const groundPainter = {
       const laneHex = (Math.round(lane[0] * 255) << 16) | (Math.round(lane[1] * 255) << 8) | Math.round(lane[2] * 255);
       paintAprons(p, P, seed, mixHex(mixHex(look.tower.platformPlayer, look.tower.plinth, 0.45), laneHex, APRON_TO_LANE));
     }
+    paintPuddles(look, p, P, seed);
     paintOcclusion(p, P);
     return p.toImage(P);
   },

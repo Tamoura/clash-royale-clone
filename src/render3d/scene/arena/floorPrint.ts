@@ -51,7 +51,7 @@ export function floorPrint(parts: readonly THREE.Mesh[], tone: THREE.Color, floo
   const mesh = new THREE.Mesh(
     mergeGeometries(geos)!,
     new THREE.ShaderMaterial({
-      uniforms: { uTone: { value: new THREE.Color(ratio(tone.r, floor.r), ratio(tone.g, floor.g), ratio(tone.b, floor.b)) }, tPuddle: MIRROR_UNIFORMS.tPuddle, uWet: MIRROR_UNIFORMS.uWet },
+      uniforms: { uTone: { value: new THREE.Color(ratio(tone.r, floor.r), ratio(tone.g, floor.g), ratio(tone.b, floor.b)) }, tPuddle: MIRROR_UNIFORMS.tPuddle },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
