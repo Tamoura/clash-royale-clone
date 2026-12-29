@@ -136,12 +136,12 @@ const L0: QualityLevel = {
 // fall back to blobs); L2 drops bloom, caps DPR at 1.5, freezes the crowd and
 // halves the mixers; L3 sheds pixels, the outer ring and the tufts; L4 drops
 // the shadow map, FXAA, rim and ink and runs the mixers at 20 Hz.
-const L1: QualityLevel = { ...L0, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false, mirror: "half" };
+const L1: QualityLevel = { ...L0, pixelBudget: 1.7e6, minScale: 0.9, bloom: 0.5, shadowSize: 1024, troopShadows: false };
 const L2: QualityLevel = {
-  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30, mirror: "glow",
+  ...L1, dprCap: 1.5, pixelBudget: 1.3e6, minScale: 0.8, bloom: 0, particles: 0.75, crowdAnim: false, mixerHz: 30,
 };
 const L3: QualityLevel = {
-  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false, mirror: "paint",
+  ...L2, pixelBudget: 1e6, minScale: 0.75, shadowSize: 512, particles: 0.5, dressing: "inner", tufts: false,
 };
 const L4: QualityLevel = {
   ...L3,
@@ -156,6 +156,11 @@ const L4: QualityLevel = {
   dressing: "min",
   mixerHz: 20,
 };
+
+// Reflections (scene/arena/mirror.ts): the scene is only drawn into them on the top two levels.
+L1.mirror = "half";
+L2.mirror = "glow";
+L3.mirror = L4.mirror = "paint";
 
 /** L0 (best) .. L4 (cheapest). */
 export const QUALITY_LEVELS: readonly QualityLevel[] = [L0, L1, L2, L3, L4];

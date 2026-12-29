@@ -136,7 +136,11 @@ export const MIRROR_GLSL = /* glsl */ `
     vec2 e = smoothstep(0.5, 0.46, abs(uv - 0.5));
     return a * e.x * e.y;
   }
-  vec3 wetGlow(vec2 p) { return texture2D(tGlow, wetUv(p)).rgb; }
+  // The lamps' streaks at p; where a whole street of windows adds up they level off and keep their colours.
+  vec3 wetGlow(vec2 p) {
+    vec3 g = texture2D(tGlow, wetUv(p)).rgb;
+    return g / (1.0 + 1.6 * max(0.0, max(g.r, max(g.g, g.b)) - 0.3));
+  }
 `;
 
 /** underWater(world xz): 1 where a puddle covers what is printed on the floor (floorPrint.ts). */
