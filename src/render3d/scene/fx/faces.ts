@@ -99,7 +99,7 @@ export function paintEyes(c: CanvasRenderingContext2D, kind: EyeKind): void {
  * slanting lights. Broad and square: cut ice, never a gem or a box to lie in.
  */
 export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, golden: boolean): void {
-  const [deep, mid, pale] = golden ? ["#2a9ab0", "#8fe0e0", "#e4faf6"] : ["#3a86d8", "#9cd6ff", "#e8f6ff"];
+  const [deep, mid, pale] = golden ? ["#14607a", "#7fdce0", "#e4faf6"] : ["#1c4f9e", "#8accff", "#eaf7ff"];
   const shape = (pts: readonly (readonly [number, number])[]): void => {
     c.beginPath();
     for (const [x, y] of pts) c.lineTo(6 + x * (w - 12), 6 + y * (h - 12));
@@ -109,7 +109,7 @@ export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, gold
   const lid = [[0.15, 0], [0.88, 0.015], [0.965, 0.15], [0.035, 0.135]] as const;
   const front = [[0.035, 0.135], [0.965, 0.15], [1, 0.95], [0.94, 1], [0.05, 0.99], [0, 0.93]] as const;
   c.lineJoin = "round";
-  for (const [pts, a] of [[front, 0.26], [lid, 0.62]] as const) {
+  for (const [pts, a] of [[front, 0.12], [lid, 0.6]] as const) {
     shape(pts);
     c.globalAlpha = a;
     c.fillStyle = pts === lid ? pale : mid;
@@ -120,7 +120,7 @@ export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, gold
   c.save();
   c.clip();
   c.strokeStyle = c.fillStyle = pale;
-  for (const [lw, a] of [[56, 0.16], [36, 0.24], [18, 0.5]] as const) {
+  for (const [lw, a] of [[40, 0.14], [16, 0.55]] as const) {
     c.globalAlpha = a;
     c.lineWidth = lw;
     shape(front);
@@ -134,7 +134,7 @@ export function paintIce(c: CanvasRenderingContext2D, w: number, h: number, gold
   c.restore();
   c.globalAlpha = 0.95;
   c.strokeStyle = deep;
-  for (const [pts, lw] of [[lid, 4], [front, 7]] as const) {
+  for (const [pts, lw] of [[lid, 6], [front, 11]] as const) {
     shape(pts);
     c.lineWidth = lw;
     c.stroke();

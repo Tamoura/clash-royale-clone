@@ -11,14 +11,17 @@ import { getCard, type CardId } from "../../../game/cards";
 import type { BattleEvent, Entity } from "../../../game/battle";
 import { dressMood, undressMood, VIEW_DIR } from "../../cast/animate";
 import { castRoster, HEAD_BONE } from "../../cast/loader";
-import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type MoodKind } from "../../anim/moods";
+import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
 import type { Battle3D } from "../../scene3d";
 import { spellLandDelay } from "../../spellTiming";
 import { CELL } from "../fx/atlas";
 import { FaceLayer } from "../fx/faces";
-import { one } from "../fx/hits";
+import { one, pieces } from "../fx/hits";
+import { fxTeamColor } from "../fx/spells";
 import type { VfxPool } from "../fx/pool";
 import type { EntityView } from "../common";
+import type { Side } from "../../../game/arena";
+import type { KitUnit } from "../../cast/unit";
 
 /** What each spell leaves behind. (A Zap's jolt and a Freeze's ice follow the battle's own stun.) */
 const LEAVES: Readonly<Partial<Record<CardId, MoodKind>>> = { fireball: "soot", comet: "soot", arrows: "duck", heal: "glee", tornado: "dizzy" };
@@ -31,12 +34,13 @@ interface Mood {
   puff: number;
 }
 const MOODS = new WeakMap<EntityView, Mood>();
-const LAYERS = new WeakMap<Battle3D, FaceLayer>();
+/** By the battle's effects pool (a dying troop knows that, not its battle). */
+const LAYERS = new WeakMap<object, FaceLayer>();
 
 /** Hang the eyes and the ice on the pool's clock (once per view). */
 export function initMoods(b: Battle3D, v: VfxPool, golden: boolean): void {
   const layer = new FaceLayer(golden);
-  LAYERS.set(b, layer);
+  LAYERS.set(v, layer);
   b.scene.add(layer.mesh);
   v.parts.push(layer);
 }
@@ -82,13 +86,27 @@ export interface MoodInput {
 const POSE = newMoodPose();
 const P = new THREE.Vector3();
 const F = new THREE.Vector3();
-/** Smoke off a sooty head. */
-const SMOKE = { radius: 0.85, count: 1, color: 0x6b625c };
-const SHAKEN = { radius: 1.5, count: 3, color: 0x7d736b };
+/** The ash that flies off a sooty head when it shakes. */
+const SHAKEN = { radius: 1.8, count: 5, color: 0x7a7678 };
 
 /** Give a unit its bones back before its clips play on. */
 export function beforeClips(view: EntityView): void {
   if (view.kit) undressMood(view.kit);
+}
+
+/** A figure's face: its middle into P, the way it looks into F; returns how wide its eyes go. */
+function findFace(kit: KitUnit): number {
+  const head = kit.bones[HEAD_BONE];
+  head.updateWorldMatrix(true, false);
+  F.setFromMatrixColumn(head.matrixWorld, 2).normalize();
+  P.set(0, 0.53 * kit.headScale, 0.5 * kit.headScale).applyMatrix4(head.matrixWorld);
+  return 1.12 * kit.headScale * kit.scale;
+}
+
+/** Eyes on the face just found, as far as it looks our way. */
+function drawEyes(layer: FaceLayer | undefined, eyes: EyeKind, wide: number): void {
+  const see = -(F.x * VIEW_DIR.x + F.z * VIEW_DIR.z) + F.y * 0.5;
+  if (wide && see > 0.2) layer?.eyes(eyes, P.x, P.y, P.z, wide, Math.min(1, see / 0.65), 0);
 }
 
 /** Put this frame's mood on a troop's body: call last, over its pose, its lunge and its lean. */
@@ -125,18 +143,12 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
     dressMood(kit, arms, p.arms * (1 - s.busy), p.headTurn, p.headTall, kind === "duck" ? 1.5 : 1.2);
   }
   if (!m.kind || t < 0) return;
-  const layer = LAYERS.get(b);
+  const layer = LAYERS.get(b.fx);
   const v = b.fx as VfxPool;
   // Where the face is, how much of it we see, and how wide its eyes go.
-  let see = 0;
   let wide = 0;
-  if (kit) {
-    const head = kit.bones[HEAD_BONE];
-    head.updateWorldMatrix(true, false);
-    F.setFromMatrixColumn(head.matrixWorld, 2).normalize();
-    P.set(0, 0.53 * kit.headScale, 0.5 * kit.headScale).applyMatrix4(head.matrixWorld);
-    wide = 1.12 * kit.headScale * kit.scale;
-  } else {
+  if (kit) wide = findFace(kit);
+  else {
     const eyes = view.anim?.face?.eyes;
     if (eyes?.length === 2) {
       eyes[0].getWorldPosition(P);
@@ -146,8 +158,7 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
     } else P.copy(view.root.position).y += (view.rig!.hover ?? 0) + view.rig!.height;
     F.set(Math.sin(view.root.rotation.y), 0.4, Math.cos(view.root.rotation.y));
   }
-  see = -(F.x * VIEW_DIR.x + F.z * VIEW_DIR.z) + F.y * 0.5;
-  if (p.eyes && wide && see > 0.2) layer?.eyes(p.eyes, P.x, P.y, P.z, wide, Math.min(1, see / 0.65), 0);
+  if (p.eyes) drawEyes(layer, p.eyes, wide);
   if (kind === "ice" && m.held) {
     const tall = (kit ? kit.height + (kit.mount ? 0.8 : 0) : view.rig!.height * 1.25) + 0.35;
     const r = view.root.position;
@@ -157,8 +168,10 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
   if (s.clock < m.puff || (e.radius < 0.45 && e.id % 3)) return;
   if (kind === "soot" && t < SHAKE_AT + 0.4) {
     const last = t >= SHAKE_AT;
-    m.puff = last ? Infinity : Math.min(s.clock + 0.3, m.at + SHAKE_AT + 0.05);
-    v.emitWorld("shot-smoke", P.x, P.y + 0.45, P.z - 0.1, last ? SHAKEN : SMOKE);
+    m.puff = last ? Infinity : Math.min(s.clock + 0.42, m.at + SHAKE_AT + 0.06);
+    // A curl of smoke off the top of the head, leaning one way and then the other.
+    if (last) v.emitWorld("shot-smoke", P.x, P.y + 0.3, P.z, SHAKEN);
+    else one(v, "alpha", 0x8d8a90, 1, { x: P.x, y: P.y + 1.05, z: P.z, vy: 0.9, size0: 0.55 * wide, size1: 1.05 * wide, life: 0.75, a0: 0.95, a1: 0, cell: CELL.WISP, push: -0.9 });
   } else if (kind === "jolt" && m.held) {
     m.puff = s.clock + 0.4;
     // A soft crackle on each side of the head, coming and going slowly.
@@ -170,4 +183,18 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
 export function endMood(view: EntityView): void {
   if (view.kit) undressMood(view.kit);
   MOODS.delete(view);
+}
+
+/** A beaten figure flings its arms out for its last twirl (anim/deaths.ts). */
+export function flingArms(kit: KitUnit): void {
+  dressMood(kit, castRoster()?.moodArms("dizzy", kit.actions.idle.getClip(), kit.bones) ?? null, 1, 0, 1, 1.3);
+}
+
+/** Its eyes swirl on the way out; its puff leaves a little pennant of its side, that hops once and lies there a moment. */
+export function lastLook(view: EntityView, d: { fx: object; puffed: boolean; ax: number; ay: number; dirX: number; dirZ: number }, went: boolean, side: Side, small: boolean): void {
+  if (view.kit && !d.puffed) drawEyes(LAYERS.get(d.fx), "swirl", findFace(view.kit));
+  if (!went || (small && (d.ax * 7 + d.ay * 13) % 3 > 1)) return;
+  const v = d.fx as VfxPool;
+  const at = view.root.position;
+  pieces(v, 1, CELL.FLAG, at.x, 0.5, at.z, d.dirX * 0.6, d.dirZ * 0.6, small ? 0.6 : 0.95, [fxTeamColor(side)], 0.8);
 }

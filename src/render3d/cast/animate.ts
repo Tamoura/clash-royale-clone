@@ -226,13 +226,13 @@ export function undressMood(u: KitUnit): void {
   for (const b of HANDS) u.bones[b].scale.setScalar(1);
 }
 
-/** Start a unit's Death_A (its swarm forgets it; it poses itself from now on). */
-export function startKitDeath(u: KitUnit): void {
+/** Start a unit's death (its swarm forgets it; it poses itself from now on): `fall` plays Death_A, else it keeps the pose it has. */
+export function startKitDeath(u: KitUnit, fall = true): void {
   if (u.dying) return;
   u.dying = true;
   leaveSwarm(u);
   const death = u.actions.death;
-  if (!death) return;
+  if (!death || !fall) return;
   for (const a of [u.actions.idle, u.actions.walk, u.actions.attack, u.actions.hit, u.actions.lower]) a?.setEffectiveWeight(0);
   death.reset();
   death.setLoop(THREE.LoopOnce, 1);

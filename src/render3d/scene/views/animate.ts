@@ -68,7 +68,7 @@ import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
 import { fxTeamColor, rageLick } from "../fx/spells";
 import { spellLandDelay } from "../../spellTiming";
-import { beforeClips, endMood, moodOf, moodsOnEvent, playMood } from "./moods";
+import { beforeClips, endMood, flingArms, lastLook, moodOf, moodsOnEvent, playMood } from "./moods";
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
 import { SHADOW_SLOPE } from "../sky";
@@ -79,6 +79,7 @@ import { currentQuality, outlinesEnabled } from "../../quality";
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
   cardId: Entity["cardId"];
+  side: Entity["side"];
   arch: Archetype;
   /** Rig scale as built (the size class), for gait cadence. */
   rigScale: number;
@@ -302,8 +303,12 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   }
   if (anim?.face?.head) anim.face.head.rotation.z = anim.headRoll;
   endMood(view);
-  // A cast character plays its own fall (Death_A); the KO beat then sinks it away.
-  if (view.kit) startKitDeath(view.kit);
+  // A cast character goes with its arms flung wide, twirling (or tossed by a spell); with less motion it falls (Death_A).
+  const still = reducedMotion();
+  if (view.kit) {
+    startKitDeath(view.kit, still);
+    if (!still) flingArms(view.kit);
+  }
 
   const now = b.syncState?.time ?? 0;
   const fresh = anim && now - anim.recoilAt <= RECOIL_FRESH;
@@ -326,7 +331,9 @@ export function beginDeath(b: Battle3D, view: EntityView): void {
   const origin = toWorld(0, 0);
   // A cast body is one mesh: it never shatters into parts (it falls over instead).
   const motion = view.kit
-    ? "ko"
+    ? still
+      ? "ko"
+      : "twirl"
     : deathMotion(anim?.cardId ?? null, {
         flying: !!rig?.hover,
         hasFace: !!anim?.face,
@@ -399,6 +406,7 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
   const speed = e.speed > 0 ? e.speed : 1.1;
   const anim: TroopAnim = {
     cardId: e.cardId,
+    side: e.side,
     arch,
     rigScale,
     cadence: gaitCadence(speed, rigScale),
@@ -1151,11 +1159,11 @@ function turnToward(
 
 /** A dying entity's motion, `f` running 0 -> 1 over its death time. */
 export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
-  if (d.anim && d.view.kit) {
-    // Death_A does the fall; the KO beat only takes the body away (no second topple). A toss carries it whole.
+  const had = d.anim?.puffed;
+  if (d.anim && d.view.kit && d.anim.motion === "ko") {
+    // Death_A does the fall; the KO beat only takes the body away (no second topple).
     stepKitDeath(d.view.kit, dt);
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
-    if (d.anim.motion === "toss") return;
     const keepYaw = d.anim.yaw;
     d.view.root.rotation.set(0, keepYaw, 0);
     d.view.root.position.y = Math.min(0, d.view.root.position.y);
@@ -1163,6 +1171,7 @@ export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
   }
   if (d.anim) {
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
+    if (d.view.anim) lastLook(d.view, d.anim, !had && d.anim.puffed, d.view.anim.side, d.anim.height < 2);
     return;
   }
   const ease = f * f;

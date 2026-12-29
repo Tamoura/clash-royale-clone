@@ -1,6 +1,6 @@
 /**
- * Troop death motions (render-only): the knockout topple, the skeleton /
- * robot shatter, the flyer tumble, and the toss of whoever a spell beat. A
+ * Troop death motions (render-only): a figure's twirl, the knockout topple,
+ * the skeleton / robot shatter, the flyer tumble, and the toss of whoever a spell beat. A
  * body leaves with a quick squash inside a puff of dust: it never dwindles to
  * a doll, and never turns see-through (no sorting pops, no shader variants). Shatter pieces stay children of the view's root, so the
  * scene's normal disposal of the root frees them too.
@@ -24,6 +24,14 @@ export const KO_TIME = KO_FALL + KO_BOUNCE + KO_HOLD + EXIT_TIME;
 export const TOSS_TIME: readonly [number, number] = [0.13, 0.2];
 export const TOSS_FAR = 0.95;
 export const TOSS_HIGH = 0.55;
+/**
+ * A beaten figure's way out: arms flung wide it hops up and off the way the
+ * blow went, turning like a top, and is gone in its puff. As long as the fall
+ * was. One turn and a quarter: under three a second.
+ */
+export const TWIRL_TURNS = 1.25;
+export const TWIRL_FAR = 0.55;
+export const TWIRL_HIGH = 0.6;
 /** Bodies shorter than this (world units) are one of a swarm. */
 const SMALL_BODY = 2;
 /** Shatter: pieces fly under gravity, then shrink away. */
@@ -66,7 +74,7 @@ export interface ShatterPart {
 
 /** A dying troop's motion state, kept on its DyingView. */
 export interface DeathAnim {
-  motion: DeathMotion | "toss";
+  motion: DeathMotion | "toss" | "twirl";
   duration: number;
   /** Tossed: seconds on its feet still (the spell's picture is on its way), then in the air. */
   wait: number;
@@ -102,7 +110,7 @@ export interface DeathAnim {
   fromZ: number;
 }
 
-export function deathDuration(motion: DeathMotion, fall: number): number {
+export function deathDuration(motion: DeathMotion | "twirl", fall: number): number {
   if (motion === "shatter") return SHATTER_TIME;
   if (motion === "tumble") return tumbleTime(fall - TUMBLE_LAND) + TUMBLE_REST + EXIT_TIME;
   return KO_TIME;
@@ -249,7 +257,7 @@ function shatter(
 }
 
 export interface DeathSetup {
-  motion: DeathMotion;
+  motion: DeathMotion | "twirl";
   root: THREE.Object3D;
   /** The animated body (rig group, or the root for glTF models). */
   body: THREE.Object3D;
@@ -297,8 +305,8 @@ export function startDeath(o: DeathSetup): DeathAnim {
     fx: o.fx,
     thud: false,
     puffed: false,
-    fromX: 0,
-    fromZ: 0,
+    fromX: o.root.position.x,
+    fromZ: o.root.position.z,
   };
   if (o.motion === "shatter" && o.body !== o.root) {
     const budget = shatterCap() - o.activeParts;
@@ -314,8 +322,6 @@ export function startDeath(o: DeathSetup): DeathAnim {
     d.wait = o.tossIn;
     d.air = TOSS_TIME[0] + (TOSS_TIME[1] - TOSS_TIME[0]) * hash01(o.seed, 3);
     d.duration = d.wait + d.air + EXIT_TIME;
-    d.fromX = o.root.position.x;
-    d.fromZ = o.root.position.z;
   }
   return d;
 }
@@ -374,6 +380,15 @@ export function stepDeath(d: DeathAnim, root: THREE.Object3D, t: number, dt: num
     root.position.y = d.fall * (1 - u) + TOSS_HIGH * Math.sin(Math.PI * Math.min(1, u * 0.85)) + 0.12 * d.scale * u;
     if (u > 0) ko(d);
     go(d, root, t, TOSS_FAR);
+    return;
+  }
+  if (d.motion === "twirl") {
+    // Down a little, then up and round.
+    const u = Math.min(1, Math.max(0, t - 0.07) / (d.duration - EXIT_TIME - 0.07));
+    tip(root, d, 0.3 * u, Math.PI * 2 * TWIRL_TURNS * u * (1.25 - 0.25 * u));
+    root.position.set(d.fromX + d.dirX * TWIRL_FAR * u, TWIRL_HIGH * 4 * u * (1 - 0.72 * u) * 0.72, d.fromZ + d.dirZ * TWIRL_FAR * u);
+    go(d, root, t, TWIRL_FAR);
+    if (u === 0) root.scale.y *= 1 - 0.22 * Math.sin((Math.PI * t) / 0.14);
     return;
   }
   // Knockout.
