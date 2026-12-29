@@ -93,7 +93,7 @@ describe("who gets it", () => {
     pin("low");
     const a = shader();
     const b = shader();
-    installSurface(b, { surf: "aSurf", uv: "uv", clamp: true });
+    installSurface(b);
     installMetal(b);
     expect(b).toEqual(a);
     expect(SURFACE_UNIFORMS.uSurfTex.value).toBeNull();
@@ -116,11 +116,11 @@ describe("who gets it", () => {
   it("the medium level's shader is another one, and shorter", () => {
     pin("medium");
     const lite = shader();
-    installSurface(lite, { surf: "aSurf", uv: "uv" });
+    installSurface(lite);
     resetSurfaceTier();
     pin("high");
     const full = shader();
-    installSurface(full, { surf: "aSurf", uv: "uv", damage: "0.5" });
+    installSurface(full, { surf: "vKeep.y", uv: "vMapUv", damage: "0.5" });
     expect(lite.fragmentShader.length).toBeLessThan(full.fragmentShader.length);
     expect(lite.fragmentShader).toContain("uSurfTex");
     expect(lite.fragmentShader).not.toContain("normal = normalize(normal + bend)");
@@ -131,7 +131,7 @@ describe("the light on it", () => {
   it("stays under the bloom line: the sky and the glint come before the roll-off", () => {
     pin("high");
     const sh = shader();
-    installSurface(sh, { surf: "aSurf", uv: "uv", clamp: true });
+    installSurface(sh);
     const glint = sh.fragmentShader.indexOf("surfShine * spot");
     const clamp = sh.fragmentShader.indexOf(`exp(-(_l`);
     expect(glint).toBeGreaterThan(0);
@@ -221,6 +221,6 @@ describe("what things are made of", () => {
     s.surf = SURF.brick;
     add(() => s.box(0.3, 0.6, 0.3, 0xf0e6d0)); // a chimney
     const a = s.mesh(sculptMaterial())!.geometry.getAttribute("aSurf");
-    expect(first.map((i) => a.getX(i))).toEqual([SURF.plaster, SURF.cut, SURF.wood, SURF.none, SURF.none, SURF.brick]);
+    expect(first.map((i) => a.getZ(i))).toEqual([SURF.plaster, SURF.cut, SURF.wood, SURF.none, SURF.none, SURF.brick]);
   });
 });

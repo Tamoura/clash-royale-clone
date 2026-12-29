@@ -554,6 +554,55 @@ export function surfaceOf(hex: number): number {
   return SURF.none;
 }
 
+/** The thinnest a stone piece may be (world units) to show as cut blocks: a painted strip or a ledger line is none. */
+const CUT_MIN = 0.06;
+type Box = { width: number; height: number; depth: number };
+
+/** `geo`'s own box size when it is a plain box (a turned or moved one too), times `k`. */
+function boxOf(geo: THREE.BufferGeometry, k: readonly number[] = [1, 1, 1]): Box | null {
+  if (geo.type !== "BoxGeometry") return null;
+  const p = (geo as THREE.BoxGeometry).parameters;
+  return { width: p.width * k[0], height: p.height * k[1], depth: p.depth * k[2] };
+}
+
+/** Stone boxes are cut blocks; round stone is only worn; strips too thin for either stay plain. */
+export function cutSurf(geo: THREE.BufferGeometry, surf: number, scale?: readonly number[]): number {
+  const b = boxOf(geo, scale);
+  if (!b || surf === SURF.gold || surf === SURF.none) return surf;
+  if (Math.min(b.width, b.height, b.depth) < CUT_MIN) return surf === SURF.wood && b.height >= 0.03 ? surf : SURF.none;
+  return surf === SURF.worn ? SURF.cut : surf;
+}
+
+/**
+ * The surface a scenery piece gets by itself: only solid boxes and posts,
+ * and brass; never foliage, cloth strips or painted shadows. A pale box the
+ * size of a house is a plastered wall.
+ */
+export function sceneSurf(geo: THREE.BufferGeometry, color: number, scale?: readonly number[]): number {
+  const surf = surfaceOf(color);
+  if (surf === SURF.gold) return surf;
+  if (geo.type !== "BoxGeometry" && geo.type !== "CylinderGeometry") return SURF.none;
+  const b = boxOf(geo, scale);
+  if (b && surf === SURF.worn && b.height > 0.55 && Math.min(b.width, b.depth) > 0.6 && Math.max(b.width, b.depth) < 4) return SURF.plaster;
+  return cutSurf(geo, surf, scale);
+}
+
+/** A piece's UVs on its sheet: whole cut stones on a box, else world units (`g` is `geo` in place, unindexed). */
+export function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number, spin: number, scale?: readonly number[]): Float32Array {
+  const b = surf === SURF.cut ? boxOf(geo, scale) : null;
+  const uv = b && g.getAttribute("uv");
+  return b && uv ? blockUv(uv, b.width, b.height, b.depth, spin) : boxUv(g.getAttribute("position"), surf, spin);
+}
+
+/** The vertex attribute `aSurf` of one piece (its place on the sheet, and its SURF), for a mesh drawn withSurfaces. */
+export function layPiece(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number, spin: number, scale?: readonly number[]): THREE.BufferAttribute {
+  const n = g.getAttribute("position").count;
+  const out = new Float32Array(n * 3);
+  const uv = surf ? layUv(geo, g, surf, spin, scale) : null;
+  for (let i = 0; uv && i < n; i++) out.set([uv[i * 2], uv[i * 2 + 1], surf], i * 3);
+  return new THREE.BufferAttribute(out, 3);
+}
+
 /** Whether a colour is a troop's steel or brass, which shine; cloth, skin, hair, bone and leather do not. */
 export function isMetal(hex: number): boolean {
   C.set(hex).getHSL(HSL, THREE.SRGBColorSpace);
@@ -667,31 +716,48 @@ if (surfShine != 0.0) {
   }
 }`;
 
+/**
+ * Give a toon material the surfaces its mesh carries in `aSurf` (layPiece).
+ * A mesh without that attribute draws plain. For houses, stands, bridges:
+ * `withSurfaces(paintedToon(...))`; towerCraft.ts's sculptMaterial is that.
+ */
+export function withSurfaces<M extends THREE.MeshToonMaterial>(mat: M): M {
+  const hook = mat.onBeforeCompile.bind(mat);
+  const key = mat.customProgramCacheKey.bind(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    installSurface(sh);
+    hook(sh, r);
+  };
+  mat.customProgramCacheKey = () => `${key()}-surf${surfaceTier()}`;
+  return mat;
+}
+
 type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> };
 
 /**
- * Teach a three.js toon shader (in onBeforeCompile) the surfaces. `surf` is
- * the expression for the piece's SURF and `uv` for its place on the sheet:
- * the vertex shader's, or with `carried` the fragment shader's, where the
- * material already hands them on. `damage` (fragment, 0..1) chips stone away.
- * A no-op at tier 0. The material's cache key must carry surfaceTier().
+ * Teach a three.js toon shader (in onBeforeCompile) the surfaces. By itself
+ * it reads the vertex attribute `aSurf`; a material whose fragments already
+ * know theirs says where (`surf`, and its place `uv`). `damage` (fragment,
+ * 0..1) chips stone away. A no-op at tier 0. The material's cache key must
+ * carry surfaceTier().
  */
-export function installSurface(sh: Shader, o: { surf: string; uv: string; carried?: boolean; damage?: string; clamp?: boolean }): void {
+export function installSurface(sh: Shader, own?: { surf: string; uv: string; damage: string }): void {
   const tier = surfaceTier();
   if (tier === 0) return;
   surfaceTexture();
   Object.assign(sh.uniforms, SURFACE_UNIFORMS);
-  const hand = o.carried ? "" : "\nvarying vec3 vSurf;";
-  if (hand) {
+  const hand = own ? "" : "\nvarying vec3 vSurf;";
+  if (!own) {
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>${hand}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSurf = vec3(${o.uv}, ${o.surf});`);
+      .replace("#include <common>", `#include <common>\nattribute vec3 aSurf;${hand}`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = aSurf;");
   }
-  const [surf, uv] = o.carried ? [o.surf, o.uv] : ["vSurf.z", "vSurf.xy"];
+  const { surf, uv, damage } = own ?? { surf: "vSurf.z", uv: "vSurf.xy", damage: "0.0" };
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", `#include <common>${FRAG_PARS}\nuniform vec4 uSurfKit[${KIT.length}];${hand}`)
-    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(surf, uv, o.damage ?? "0.0", tier > 1)}`)
-    .replace("#include <dithering_fragment>", `${shineGlsl(tier > 1, "step(0.6, kit.w)")}${o.clamp ? litClampGlsl() : ""}\n#include <dithering_fragment>`);
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>${bendGlsl(surf, uv, damage, tier > 1)}`)
+    // (The keep rolls its own light off, after its other layers.)
+    .replace("#include <dithering_fragment>", `${shineGlsl(tier > 1, "step(0.6, kit.w)")}${own ? "" : litClampGlsl()}\n#include <dithering_fragment>`);
 }
 
 /**

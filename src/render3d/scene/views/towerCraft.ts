@@ -24,7 +24,7 @@ import { paintedToon } from "../../characters3d";
 import type { BrickVariant } from "../../arenaLooks";
 import { INK, OUTLINE_CSS_PX, fitInk, smoothedNormals } from "../../outlineMaterial";
 import { INK_COLOR, INK_PX, litClampGlsl } from "../../look/material";
-import { BLOCK_COURSES, BLOCK_ROW, SURF, blockUv, boxUv, installSurface, surfaceOf, surfaceTier } from "../../look/surface";
+import { BLOCK_COURSES, BLOCK_ROW, SURF, cutSurf, installSurface, layPiece, layUv, sceneSurf, surfaceOf, surfaceTier, withSurfaces } from "../../look/surface";
 import { installSee, makeSeeUniforms, type SeeUniforms } from "../../seeThroughShader";
 import { FALL_BUCKLE, FLAG_RISE, FLAG_RISE_KING, seededRandom, type FallPiece } from "../../towerCollapse";
 import { TOWER_GOLD, TOWER_GOLD_DARK, towerFlair, type TowerBanner, type TowerFlair, type TowerStyle, type YZ } from "./towerStyles";
@@ -79,10 +79,8 @@ export class Sculpt {
     const out = new THREE.BufferGeometry();
     out.setAttribute("position", pos);
     if (nor) out.setAttribute("normal", nor);
-    const surf = this.surf === "auto" ? sceneSurf(geo, color) : this.surf;
-    out.setAttribute("uv", surf ? new THREE.BufferAttribute(layUv(geo, g, surf, this.parts.length % 12), 2) : (g.getAttribute("uv") ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2)));
     out.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    out.setAttribute("aSurf", new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1));
+    out.setAttribute("aSurf", layPiece(geo, g, this.surf === "auto" ? sceneSurf(geo, color) : this.surf, this.parts.length % 12));
     if (!nor) out.computeVertexNormals();
     this.parts.push(out);
     this.verts += n;
@@ -113,55 +111,9 @@ export class Sculpt {
   }
 }
 
-/** The thinnest a stone piece may be (world units) to show as cut blocks: a painted strip or a ledger line is none. */
-const CUT_MIN = 0.06;
-
-/** `geo`'s own box size when it is a plain box (a turned or moved one too). */
-function boxOf(geo: THREE.BufferGeometry): { width: number; height: number; depth: number } | null {
-  return geo.type === "BoxGeometry" ? (geo as THREE.BoxGeometry).parameters : null;
-}
-
-/** A piece's UVs on its sheet: whole cut stones on a box, else world units (`g` is `geo` in place, unindexed). */
-function layUv(geo: THREE.BufferGeometry, g: THREE.BufferGeometry, surf: number, spin: number): Float32Array {
-  const box = surf === SURF.cut ? boxOf(geo) : null;
-  if (box) return blockUv(g.getAttribute("uv"), box.width, box.height, box.depth, spin);
-  return boxUv(g.getAttribute("position"), surf, spin);
-}
-
-/** Stone boxes are cut blocks; round stone is only worn. */
-function cutSurf(geo: THREE.BufferGeometry, surf: number): number {
-  const b = boxOf(geo);
-  if (!b || surf === SURF.gold || surf === SURF.none) return surf;
-  if (Math.min(b.width, b.height, b.depth) < CUT_MIN) return surf === SURF.wood && b.height >= 0.03 ? surf : SURF.none;
-  return surf === SURF.worn ? SURF.cut : surf;
-}
-
-/** The surface a scenery piece gets by itself: only solid boxes and posts, and brass; never foliage, cloth strips or painted shadows. */
-function sceneSurf(geo: THREE.BufferGeometry, color: number): number {
-  const surf = surfaceOf(color);
-  if (surf === SURF.gold) return surf;
-  if (geo.type !== "BoxGeometry" && geo.type !== "CylinderGeometry") return SURF.none;
-  // A box the size of a house is a plastered wall; anything longer or smaller is laid stone.
-  const b = boxOf(geo);
-  if (b && surf === SURF.worn && b.height > 0.55 && Math.min(b.width, b.depth) > 0.6 && Math.max(b.width, b.depth) < 4) return SURF.plaster;
-  return cutSurf(geo, surf);
-}
-
-/**
- * A lit, vertex-painted toon material (optionally textured). With surfaces on
- * (look/surface.ts) each piece also has the feel of what it is made of.
- */
-export function sculptMaterial(map: THREE.Texture | null = null): THREE.MeshToonMaterial {
-  const mat = paintedToon(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, map }));
-  const toonHook = mat.onBeforeCompile.bind(mat);
-  const toonKey = mat.customProgramCacheKey.bind(mat);
-  mat.onBeforeCompile = (sh, r) => {
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSurf;");
-    installSurface(sh, { surf: "aSurf", uv: "uv", clamp: true });
-    toonHook(sh, r);
-  };
-  mat.customProgramCacheKey = () => `${toonKey()}-sculpt${surfaceTier()}`;
-  return mat;
+/** A lit, vertex-painted toon material: every piece also has the feel of what it is made of (look/surface.ts). */
+export function sculptMaterial(): THREE.MeshToonMaterial {
+  return withSurfaces(paintedToon(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true })));
 }
 
 /**
@@ -685,7 +637,7 @@ export function keepMaterial(map: THREE.Texture, team: number): { material: THRE
   mat.shadowSide = THREE.BackSide;
   const toonHook = mat.onBeforeCompile.bind(mat);
   mat.onBeforeCompile = (sh, r) => {
-    installSurface(sh, { surf: "vKeep.y", uv: "vMapUv", carried: true, damage: KEEP_HURT });
+    installSurface(sh, { surf: "vKeep.y", uv: "vMapUv", damage: KEEP_HURT });
     toonHook(sh, r);
     Object.assign(sh.uniforms, INK, KEEP_SHARED, uniforms, { uBandTex: { value: zelligeTexture() } });
     sh.vertexShader = sh.vertexShader
