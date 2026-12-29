@@ -131,7 +131,7 @@ export const MIRROR_GLSL = /* glsl */ `
     if (uWet.z > 0.0) { vec4 l = textureLod(tLive, uv, soft); a = a * (1.0 - l.a) + l; }
     // Team colours are the board's: in a reflection they are quieter.
     float y = dot(a.rgb, vec3(0.3, 0.59, 0.11));
-    a.rgb = mix(vec3(y), a.rgb, 0.8);
+    a.rgb = mix(vec3(y), a.rgb, 0.7);
     vec2 e = smoothstep(0.5, 0.46, abs(uv - 0.5));
     return a * e.x * e.y;
   }
@@ -144,9 +144,10 @@ export const UNDER_WATER_GLSL = /* glsl */ `
   float underWater(vec2 p) { return smoothstep(0.45, 0.6, texture2D(tPuddle, p / vec2(${MIRROR_W}.0, ${MIRROR_H}.0) + 0.5).r); }
 `;
 
-/** Half-width (tiles) of the calm strip down each lane. */
-const LANE = 1.0;
-const laneX = toWorld(BRIDGE_XS[1], 0).x.toFixed(1);
+/** laneAt(world xz): 1 in the middle of a lane, 0 off it. Fights happen there, so it shines least. */
+const LANE_GLSL = /* glsl */ `
+  float laneAt(vec2 q) { return (1.0 - smoothstep(0.45, 1.0, abs(abs(q.x) - ${toWorld(BRIDGE_XS[1], 0).x.toFixed(1)}))) * smoothstep(9.2, 8.4, abs(q.y)); }
+`;
 
 /** The street's floor: outgoingLight in, wet stone and puddles out. */
 const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl */ `
@@ -166,8 +167,7 @@ const streetGlsl = ({ lay: [sw, sh, shift], dry }: Wetness): string => /* glsl *
     // Water stands in the joints first and leaves the high stones dry.
     float pool = texture2D(tPuddle, q / WET_SIZE + 0.5).r;
     float d = pool + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.06 - rel * 0.2;
-    float lane = 1.0 - smoothstep(0.45, ${LANE.toFixed(2)}, abs(abs(q.x) - ${laneX}));
-    lane *= smoothstep(9.2, 8.4, abs(q.y));
+    float lane = laneAt(q);
     // The thin film between the puddles: deeper colour, and every stone catches the lights its own way.
     float calm = (1.0 - 0.6 * lane) * (0.74 + 0.26 * smoothstep(3.0, 11.0, abs(q.y)));
     float face = smoothstep(-0.4, 0.0, rel);
@@ -223,7 +223,7 @@ const APRON_GLSL = /* glsl */ `
 const polishGlsl = (k: number): string => /* glsl */ `
   if (uWet.x > 0.0) {
     vec4 m = wetAt(vGround, 1.0);
-    float face = smoothstep(0.05, 0.3, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+    float face = smoothstep(0.02, 0.12, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * (1.0 - 0.7 * laneAt(vGround));
     outgoingLight = mix(outgoingLight, m.rgb / max(m.a, 0.01) * 0.92, m.a * ${k.toFixed(3)} * face);
   }
 `;
@@ -236,7 +236,7 @@ export function mirrorPatch(look: ArenaLook, paved = true): { key: string; pars:
   const w = wetness(look);
   if (!w.street && (w.polish <= 0 || !paved)) return null;
   const [key, end] = !w.street ? [`gloss${w.polish}`, polishGlsl(w.polish)] : paved ? ["wet", streetGlsl(w)] : ["damp", APRON_GLSL];
-  return { key, pars: MIRROR_GLSL, end, uniforms: MIRROR_UNIFORMS };
+  return { key, pars: MIRROR_GLSL + LANE_GLSL, end, uniforms: MIRROR_UNIFORMS };
 }
 
 // ---- Drawing the maps -----------------------------------------------------------

@@ -110,6 +110,8 @@ const RIVER_FRAG = /* glsl */ `
     float pier = 1e3;
     for (int i = 0; i < 2; i++) pier = min(pier, abs(abs(p.x - uPiers[i].x) - uPiers[i].y));
     vec3 col;
+    float shine = 0.6; // how much of what stands beside it the band mirrors
+    vec2 bend = vec2(0.0);
     float isle = length(vec2(max(abs(p.x) - 2.02, 0.0), p.y)) - 0.7;
     float near = p.y * uView;
     if (uMode < 0.5) {
@@ -132,11 +134,6 @@ const RIVER_FRAG = /* glsl */ `
         col *= 1.0 - 0.42 * max(shade, mirror * (1.0 - uWet.x));
       }
       col *= 1.0 - 0.4 * smoothstep(0.34, 0.0, isle + ripple * 0.6) * smoothstep(-0.1, 0.4, near);
-      if (uWet.x > 0.0) {
-        vec4 m = wetAt(p + vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * 0.3, 0.8);
-        col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
-      }
-      if (uWet.y > 0.0) col += wetGlow(p + (n2 - 0.5) * vec2(0.5, 0.2)) * 0.9;
       float streak = smoothstep(0.7, 0.8, gNoise(vec2(p.x * 0.5 - t * 0.5, p.y * 8.0)));
       col = mix(col, uGlint, streak * 0.22 * (1.0 - shallow));
       vec2 gp = vec2(p.x * 2.2 - t * 0.5, p.y * 5.0);
@@ -150,12 +147,15 @@ const RIVER_FRAG = /* glsl */ `
       float wash = fract(t * 0.16 + floor(p.x * 0.35) * 0.37);
       foam = max(foam, smoothstep(0.05, 0.0, abs(edge - wob - 0.1 - wash * 0.26)) * (1.0 - wash) * 0.75);
       foam *= 0.72 + 0.28 * n2;
-      col = mix(col, uFoam, clamp(foam * (0.55 + uFoamA * 0.75), 0.0, 1.0));
+      foam = clamp(foam * (0.55 + uFoamA * 0.75), 0.0, 1.0);
+      col = mix(col, uFoam, foam);
       col *= 1.0 - cloudAt(vWorld.xz) * 0.6;
       float wall = smoothstep(-uHalf * 0.8, -uHalf * 0.84, near);
       vec3 earth = mix(vec3(0.085, 0.055, 0.03), vec3(0.24, 0.16, 0.085), smoothstep(-uHalf * 0.84, -uHalf, near));
       earth *= 0.8 + 0.36 * gNoise(vec2(p.x * 5.0, p.y * 11.0));
       col = mix(col, earth, wall);
+      shine *= (1.0 - foam) * (1.0 - wall);
+      bend = vec2(n1 - 0.5, (n2 - 0.5) * 1.6) * 0.3;
     } else if (uMode < 1.5) {
       vec2 q = vec2(p.x * 0.8 - t * 0.12, p.y * 1.5);
       vec2 v = rVoronoi(q * 1.4 + gNoise(q * 1.6) * 0.5);
@@ -169,6 +169,7 @@ const RIVER_FRAG = /* glsl */ `
       crust *= 0.82 + 0.4 * smoothstep(0.5, 0.05, v.x);
       col = mix(hot, crust, cool);
       col += uShallow * smoothstep(0.1, 0.0, abs(shore - 0.07)) * 0.55;
+      shine = 0.0;
     } else if (uMode < 2.5) {
       vec2 v = rVoronoi(p * vec2(0.8, 1.3) + 3.7 + gNoise(p * 1.7) * 0.35);
       float crack = 1.0 - smoothstep(0.0, 0.035, v.y);
@@ -178,11 +179,9 @@ const RIVER_FRAG = /* glsl */ `
       col = mix(col, uSky, 0.12);
       col *= 1.0 - 0.3 * smoothstep(-uHalf * 0.1, -uHalf * 0.8, near);
       col *= 1.0 + 0.1 * (1.0 - smoothstep(0.03, 0.12, v.y)) - 0.12 * smoothstep(0.1, 0.0, abs(v.y - 0.07));
-      if (uWet.x > 0.0) {
-        vec4 m = wetAt(p + (fr - 0.5) * 0.1, 1.0);
-        col = col * (1.0 - m.a * 0.5) + m.rgb * 0.5;
-      }
       col = mix(col, vec3(1.0), crack * 0.55);
+      shine = 0.5 - crack * 0.3;
+      bend += (fr - 0.5) * 0.1;
       float bubble = smoothstep(0.16, 0.1, length(fract(p * 3.0) - 0.5 - (gHash(floor(p * 3.0)) - 0.5) * 0.5)) * step(0.8, gHash(floor(p * 3.0) + 5.0));
       col = mix(col, vec3(1.0), bubble * 0.35);
       float sweep = fract(p.x * 0.05 + p.y * 0.06 - t * 0.05);
@@ -192,11 +191,6 @@ const RIVER_FRAG = /* glsl */ `
     } else {
       col = uDeep * (0.8 + 0.25 * rFbm(p * 1.5));
       col *= 0.86 + 0.14 * (0.5 + 0.5 * sin(p.y * 36.0));
-      if (uWet.x > 0.0) {
-        vec4 m = wetAt(p, 0.5);
-        col = col * (1.0 - m.a * 0.6) + m.rgb * 0.6;
-      }
-      if (uWet.y > 0.0) col += wetGlow(p) * 0.8;
       float lane = abs(fract(p.y * 1.5) - 0.5);
       float pulse = fract(p.x * 0.08 - t * 0.25 + floor(p.y * 1.5) * 0.37);
       float line = 1.0 - smoothstep(0.0, 0.035, abs(lane - 0.45));
@@ -204,6 +198,11 @@ const RIVER_FRAG = /* glsl */ `
       col += uFoam * smoothstep(0.86, 1.0, across) * 1.3;
       col += uFoam * (1.0 - smoothstep(0.0, 0.12, pier)) * 1.2;
     }
+    if (uWet.x > 0.0 && shine > 0.0) {
+      vec4 m = wetAt(p + bend, 0.8);
+      col = col * (1.0 - m.a * shine) + m.rgb * shine;
+    }
+    if (uWet.y > 0.0) col += wetGlow(p + bend) * shine * 1.4;
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
