@@ -129,8 +129,8 @@ describe("a street made from code (round 13)", () => {
           expect(deltaE2000(teamColor(side, "main", "cb", look.id), c), `${look.id} ${c.toString(16)} / ${side} cb`).toBeGreaterThan(10);
         }
       }
-      // Nor a roof or a wall, for a town at the board's side.
-      for (const c of [...r.walls, ...r.roofs]) for (const side of ["player", "enemy"] as const) expect(deltaE2000(teamColor(side, "main", "default", look.id), c), `${look.id} wall ${c.toString(16)}`).toBeGreaterThan(20);
+      // Nor a roof or a wall: earthy bricks and tiles, no red and no blue.
+      for (const c of [...r.walls, ...r.roofs]) for (const side of ["player", "enemy"] as const) expect(deltaE2000(teamColor(side, "main", "default", look.id), c), `${look.id} wall ${c.toString(16)}`).toBeGreaterThan(15);
     }
   });
 

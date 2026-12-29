@@ -149,7 +149,7 @@ function stripes(g: G, r: () => number): void {
     for (let i = -1; i < 4; i++) {
       const x = i * 36 + (j % 2) * 18;
       box(g, x, j * h, 36, h, grey((j % 2 ? 0.96 : 0.6) + r() * 0.05));
-      box(g, x, j * h, 1.5, h, "rgba(30,15,40,.4)");
+      box(g, x, j * h + 3, 1.5, h - 4, "rgba(30,15,40,.4)");
     }
     box(g, 0, j * h, 128, 1.5, "rgba(30,15,40,.5)");
   }
