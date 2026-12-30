@@ -14,7 +14,7 @@ branches, `r14/crowds`, `r14/moves`, `r14/faces`).
   bright fists, a real spin, a bow opened wide, a musket that comes down to aim and kicks up, a rearing horse, an axe that
   flies. The burst lands beside the bodies and the number beside the heads, so the blow itself is in sight.
 - **Whoever lives through a spell shows which one it was.** Fireball and Comet: bowled back on its heels with its face up,
-  ash on hat and hair, wide eyes (everyone has their own pair), a curl of smoke, a good shake. Zap: stiff, hair on end.
+  ash on hat and hair, wide eyes for a moment (everyone has their own pair), a curl of smoke, a good shake. Zap: stiff, hair on end.
   Freeze: inside a rough lump of ice, only the eyes move. Arrows: ducked small, then a peek. Heal: pink cheeks and two
   hops. Tornado: whirled round, swirling eyes.
 - **"Look what happened to me!"** Sooty, dizzy or glad of a Heal, your own troop looks round at you with it, if it is not
@@ -57,11 +57,28 @@ a Rage, which only made friends look cross.
 | Soot turned a whole veil or hat nearly black round big white eyes | a dusting of ash that leaves every hat, veil and head of hair its colour, two thin light streaks a cheek, the face clear (test) |
 | A Fireball pushed troops out of its circle before anyone asked who was in it: no soot | who lost health and stands within the push counts as hit |
 | A zapped troop was missing for one frame as it sprang back | its last frame is rest itself (test) |
-| The hop for joy cut the winning blow short | the blow swings out first (0.26 s), then the hop |
+| The hop for joy cut the winning blow short | the blow swings out first (0.26 s), then the hop (it really did only after the last checks, below) |
 | Watch again at 2x and 4x | acts run on the battle's pace; faster than 1.5x nothing hops, glances or looks round, at 4x nothing shivers |
 | A swarm member copying its leader | takes neither the leader's act nor its mood |
 
 Codes in the one baked draw (`cast/bake.ts` `teamCode`): 0 to 3 cloth, 0.25 skin, plus 4 a cap; below zero the faces' parts.
+
+## What the last checks found, and what changed
+
+| Found | Now |
+| --- | --- |
+| The Cannon Giant greeted with the mouth of his cannon on his own eye, the Axe Bearer with the axe over his face, the Steel Guard with the sword over the visor | the first two wave, the third holds the sword up like the Knight. In a joy, whatever stands up out of the fist (pack swords, axes, staffs, the cannon: `greet.ts` armsFor) stays low and the free hand goes up. `weapons.test.ts` poses every card's real weapon on the real rig, both editions |
+| The blow that beat the last one in reach jumped back up into the air | it swings through and fades from where it was (`SWING_OUT`), also when a tower falls or the battle ends with it |
+| A battle that ended with a troop in a mood left it trembling, or in the air, until the next one | after the result the battle is drawn as it stands, and moods and that last blow run out on the drawing's own time |
+| A frozen swarm was one white heap | stuck by the feet (`SWARM_ICE`), every other one. Clearly red pixels over their swarm: 32% (live game 38%, before 2%); blue over ours: 20% (live 36%, before 9%); Golden Age 14% red (6%, 0%), 22% blue (43%, 18%) |
+| Less motion: the spinner still went round (534 degrees) and heavy blows hopped (hips 0.61 up and down) | she sweeps (140 degrees), and no feet leave the ground in a blow (0.17). Read when a troop is built: one on the field keeps its move if the setting changes in mid battle |
+| The wide sooty eyes stayed 1.7 s and the open mouth longer still, under the troop's own brows: upset, not funny | both end together after 0.9 s, with one blink |
+| Friends who beat one enemy hopped in step | one after another, 0.28 s apart, three at most |
+| A stun held a hop or a glance for as long as it lasted | the act comes home in 0.14 s, then the pose holds |
+| Bats all flew level | three heights (`MATE_HOVER` in the rig's own hover) |
+| Riders' heads turned up to 105 degrees on their chests | 89 at most (`RIDER_NECK`) |
+
+`live.test.ts` draws whole troops in a real battle, frame by frame; every fix above was undone once to see its test fail.
 
 ## Choices, and why
 
@@ -110,4 +127,5 @@ every pixel of every lone troop paid for it (about 3 percent of a frame on L4).
 - A swarm strikes in three beats, not one by one. Heal in the middle of a fight reads least, from behind.
 - Flyers, golems, beetles and the elephant are built from parts: they get the body's part of a mood and the ice, no ash.
 - Troops placed right behind a side tower greet half hidden by its roofs.
-- Not measured or seen on a real phone. No line in What's new yet.
+- Not measured or seen on a real phone.
+- A lone member of a swarm may stand in a Freeze without a lump of its own; the ice on the ground and its eyes say it.
