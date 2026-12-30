@@ -1026,6 +1026,29 @@ describe("damage numbers keep off the health bars, and only a few show", () => {
     expect(w.glyphs.live[0].dx).toBe(0);
   });
 
+  it("a number steps off a troop's head where there is room beside it, and is still shown where there is none (round 14)", async () => {
+    const { HEAD_REACH, popupSweep } = await import("./glyphs");
+    const HEAD = { x0: -0.5, x1: 0.5, y0: 0.5, y1: 2 };
+    const v = new VfxPool(host());
+    v.glyphs.keepOutSource = (_bars, heads) => {
+      heads.push({ ...HEAD });
+      return undefined;
+    };
+    v.popup(0, 0.8, 0, "600", 1.3, "#ffd23f", true, 5);
+    const [p] = v.glyphs.live;
+    const sweep = popupSweep(p.vx, p.vy + p.lift, p.w, p.h, 1);
+    expect(sweep.x1 <= HEAD.x0 || sweep.x0 >= HEAD.x1).toBe(true);
+    expect(Math.abs(p.dx!)).toBeLessThanOrEqual(HEAD_REACH);
+    // In a crowd as wide as the board it stays where it was born: the hit is never kept from the child.
+    const w = new VfxPool(host());
+    w.glyphs.keepOutSource = (_bars, heads) => {
+      heads.push({ ...HEAD, x0: -9, x1: 9 });
+      return undefined;
+    };
+    w.popup(0, 0.8, 0, "600", 1.3, "#ffd23f", true, 5);
+    expect(w.glyphs.live[0].dx).toBe(0);
+  });
+
   it("only a few show at once: a lesser number waits out, a bigger one takes the least one's place", async () => {
     const { POPUP_SHOW_CAP, POPUP_TARGET_CAP, admit } = await import("./glyphs");
     expect(POPUP_SHOW_CAP).toBeLessThanOrEqual(4);

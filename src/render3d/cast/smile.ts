@@ -67,18 +67,21 @@ export interface FacePart {
 export function faceParts(v: Variant): FacePart[] {
   const lit = hollow(v);
   const dark = lit ? LIT : DARK;
+  // A little skeleton's painted eyes are narrow and glow under a frown, and its cloak comes up to its chin:
+  // friendly eyes big enough to cover them, and the mouth clear of the cloth.
+  const [up, big] = v.file === "skeleton_minion" ? [0.08, 1.45] : [0, 1];
   const out: FacePart[] = [
-    { geo: lip(topLip, lowLip), color: dark, code: SMILE },
-    { geo: oval(0, MOUTH.y - 0.045, 0.105, 0.125, 0), color: dark, code: OH },
+    { geo: lip(topLip, lowLip).translate(0, up, 0), color: dark, code: SMILE },
+    { geo: oval(0, MOUTH.y - 0.045 + up, 0.105, 0.125, 0), color: dark, code: OH },
   ];
   for (const s of [-1, 1]) {
     if (lit) out.push({ geo: oval(s * EYE.x, EYE.y - 0.02, 0.07, 0.09, 0.02), color: LIT, code: EYES });
     else {
-      out.push({ geo: oval(s * EYE.x, EYE.y, EYE.rx, EYE.ry, 0), color: 0x1f1a24, code: EYES });
-      out.push({ geo: oval(s * EYE.x + 0.022, EYE.y + 0.042, 0.03, 0.036, 0.012), color: 0xfff6e6, code: EYES });
+      out.push({ geo: oval(s * EYE.x, EYE.y, EYE.rx * big, EYE.ry * big, 0), color: 0x1f1a24, code: EYES });
+      out.push({ geo: oval(s * EYE.x + 0.022, EYE.y + 0.042 * big, 0.03 * big, 0.036 * big, 0.012), color: 0xfff6e6, code: EYES });
     }
   }
-  if (!lit) out.push({ geo: lip((x) => topLip(x) - 0.006, (x) => Math.max(lowLip(x), topLip(x) - 0.052), 6, 0.86).translate(0, 0, 0.012), color: TEETH, code: SMILE });
+  if (!lit) out.push({ geo: lip((x) => topLip(x) - 0.006, (x) => Math.max(lowLip(x), topLip(x) - 0.052), 6, 0.86).translate(0, up, 0.012), color: TEETH, code: SMILE });
   return out;
 }
 

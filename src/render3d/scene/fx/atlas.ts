@@ -59,7 +59,7 @@ export const CELL = {
    * (a camp folding up): the rim reads on a pale floor, the cloth on a dark one.
    */
   SCRAP: 23,
-  // --- blows, shots and landings: 24 to 31 (atlasHits.ts) ---
+  // --- blows, shots and landings: 24 to 30 (atlasHits.ts) ---
   ...HIT_CELL,
   // --- the spells' cells (round 12): 32 to 47 ---
   /** A solid bar with round ends and nothing round it (a bolt's crisp strokes, tinted). */
@@ -84,7 +84,7 @@ export const CELL = {
   /** The crown a fallen tower gives, in its own golds, inked (tint white). */
   CROWN: 56,
 } as const;
-/** Every cell of the sheet may be used (20, 38 to 51, 54 and 57 on are free). */
+/** Every cell of the sheet may be used (20, 31, 38 to 51, 54 and 57 on are free). */
 export const CELL_COUNT = ATLAS_GRID * ATLAS_GRID;
 /** Ink grey the outlined cells paint their rims in (tinted cells darken to an ink line). */
 export const CELL_INK = 0.2;

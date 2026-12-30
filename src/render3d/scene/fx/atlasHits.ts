@@ -1,6 +1,6 @@
 /**
  * The particle atlas's cells for blows, shots and landings (indexes 24 to
- * 31), painted in greys like the other cells so the instance
+ * 30), painted in greys like the other cells so the instance
  * colour tints them: an ink rim, one shaded band and a light heart.
  *
  * Owner rule (atlas.ts): no star of any number of points, no crescent, no
@@ -25,8 +25,6 @@ export const HIT_CELL = {
   HOOP: 29,
   /** A short zigzag of lightning, along x. */
   ZAG: 30,
-  /** A small pennant on its stick (a beaten troop leaves one behind; tint it the team's colour). */
-  FLAG: 31,
 } as const;
 
 type Ctx = CanvasRenderingContext2D;
@@ -131,16 +129,6 @@ function hoop(b: Brush, golden: boolean): void {
   if (golden) shape(b, turn, INK, 0.026);
 }
 
-/** A pennant with one point, flying off its stick. */
-function flag(b: Brush): void {
-  const cloth: readonly P[] = [[-0.2, -0.4], [0.4, -0.2], [-0.2, 0.04]];
-  shape(b, [...cloth, cloth[0]], INK, 0.13);
-  shape(b, [[-0.24, -0.42], [-0.24, 0.42]], INK, 0.16);
-  shape(b, cloth, LIGHT);
-  shape(b, [[-0.2, -0.17], [0.4, -0.2], [-0.2, 0.04]], BRIGHT);
-  shape(b, [[-0.24, -0.41], [-0.24, 0.41]], SHADE, 0.075);
-}
-
 /** Paint this module's cells for an edition; `cell` clips to a cell and hands its centre (atlas.ts). */
 export function paintHitCells(ctx: Ctx, s: number, cell: (i: number, paint: (cx: number, cy: number) => void) => void, golden: boolean): void {
   const on = (i: number, paint: (b: Brush, golden: boolean) => void): void => cell(i, (cx, cy) => paint({ ctx, cx, cy, s }, golden));
@@ -150,7 +138,6 @@ export function paintHitCells(ctx: Ctx, s: number, cell: (i: number, paint: (cx:
   on(HIT_CELL.CHOMP, chomp);
   on(HIT_CELL.SHARD, shard);
   on(HIT_CELL.HOOP, hoop);
-  on(HIT_CELL.FLAG, flag);
   on(HIT_CELL.ZAG, (b) => {
     for (const [w, fill] of [[0.17, INK], [0.09, LIGHT]] as const) shape(b, [[-0.42, 0.1], [-0.16, -0.17], [-0.04, 0.12], [0.18, -0.14], [0.42, 0.06]], fill, w);
   });

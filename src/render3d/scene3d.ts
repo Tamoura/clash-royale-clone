@@ -107,7 +107,7 @@ import { getPrefs, reducedMotion } from "../ui/prefs";
 import type { EmoteArt } from "../ui/emoteArt";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
-import { barKeepOuts, troopBoxes } from "./scene/views/barKeepOut";
+import { barKeepOuts, headBoxes, troopBoxes } from "./scene/views/barKeepOut";
 
 /** How often the health numbers re-read the HUD chips they keep clear of (ms): the chips change rarely. */
 const HP_OBSTACLE_MS = 250;
@@ -300,8 +300,9 @@ export class Battle3D {
     frameOrtho(this);
     const fx = initFx(this); // pooled particles, decals, damage numbers (fx/pool.ts)
     // Damage numbers step aside off every health bar and tower number (fx/glyphs.ts).
-    fx.glyphs.keepOutSource = (out) => {
+    fx.glyphs.keepOutSource = (out, heads) => {
       const c = this.renderer.domElement;
+      headBoxes(this.views.values(), this.camera, heads);
       return barKeepOuts(this.views.values(), this.hpLayer.boxes(), this.camera, c.clientWidth, c.clientHeight, out);
     };
 

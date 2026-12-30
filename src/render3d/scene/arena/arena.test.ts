@@ -18,8 +18,7 @@ import { FLOOR_RECIPES, floorRecipe, openTurf } from "./groundPaint";
 import { buildClassicScenery, orientSurround } from "./scenery";
 import { buildGoldenSurround } from "./golden";
 import { sideStreet, streetRecipe } from "./street";
-import { ICE_BRIDGE, MARBLES, buildClassicBridges } from "./bridges";
-import { inTeamFamily } from "../../cast/rules";
+import { ICE_BRIDGE, buildClassicBridges } from "./bridges";
 import { buildRiver } from "./river";
 import { buildTufts } from "./tufts";
 import { makeCrowd, orientSeats, poseCrowd } from "./crowd";
@@ -617,10 +616,6 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
     }
     // The Golden Age gate stands at the middle of the deck.
     check("golden", lanternGate(), [0]);
-  });
-
-  it("the Marble Run's marbles take no side: none in a team's colour", () => {
-    for (const hex of MARBLES) expect(inTeamFamily(hex), hex.toString(16)).toBe(false);
   });
 
   it("grows tufts on the grassy floors only", () => {

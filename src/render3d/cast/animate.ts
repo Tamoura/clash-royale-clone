@@ -206,14 +206,14 @@ const HANDS = ["wristl", "wristr"].map((b) => BONE_INDEX.get(b)!);
 /** What a move makes grow: a weapon's slot, or a bare hand. */
 const HOLDS = [...HANDS, BONE_INDEX.get("handslotl")!, BONE_INDEX.get("handslotr")!];
 const TURN = new THREE.Quaternion();
-const UP = new THREE.Vector3(0, 1, 0);
+const TWIST = new THREE.Euler();
 
 /**
  * Bend a unit's arms toward a mood's own pose (`k` 0..1) and turn and stretch
  * its head, over whatever its clips did. The clips' pose is kept beside it and
  * given back before they play on (the mixer only writes what has changed).
  */
-export function dressMood(u: KitUnit, arms: readonly THREE.Quaternion[] | null, k: number, turn: number, tall: number, hands: number): void {
+export function dressMood(u: KitUnit, arms: readonly THREE.Quaternion[] | null, k: number, turn: number, up: number, tall: number, hands: number): void {
   if (u.worn) return;
   u.worn = true;
   MOOD_BONES.forEach((b, i) => {
@@ -222,7 +222,7 @@ export function dressMood(u: KitUnit, arms: readonly THREE.Quaternion[] | null, 
     if (arms && i < 4 && k > 0) q.slerp(arms[i], k);
   });
   const head = u.bones[HEAD_BONE];
-  if (turn) head.quaternion.multiply(TURN.setFromAxisAngle(UP, turn));
+  if (turn || up) head.quaternion.multiply(TURN.setFromEuler(TWIST.set(-up, turn, 0, "YXZ")));
   head.scale.set(1, tall, 1);
   if (arms && k > 0) for (const b of HANDS) u.bones[b].scale.setScalar(1 + (hands - 1) * k);
 }

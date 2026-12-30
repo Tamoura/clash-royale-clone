@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { KeepOut, ViewBounds } from "../fx/glyphs";
 import type { EntityView } from "../common";
 import type { PxBox } from "../../towerHp";
+import { LEAN, VIEW_DIR } from "../../cast/index";
 import { SHIELD_REACH, towerPlateKindOf } from "./towers";
 
 /** A tower's level shield, above and below its bar's middle (local units: it is 0.7 tall). */
@@ -45,6 +46,25 @@ export function troopBoxes(views: Iterable<EntityView>, camera: THREE.Orthograph
     n++;
   }
   return n;
+}
+
+/** Share of a troop's height, down from its crown, that is its head and its shoulders. */
+const HEAD_SHARE = 0.5;
+
+/** Where every troop's head is on screen (view space): a number steps off them where it can (fx/glyphs.ts HEAD_REACH). */
+export function headBoxes(views: Iterable<EntityView>, camera: THREE.OrthographicCamera, out: KeepOut[]): void {
+  const view = camera.matrixWorldInverse;
+  const len = Math.hypot(VIEW_DIR.x, VIEW_DIR.z) || 1;
+  for (const v of views) {
+    if (!v.isTroop || !v.root.visible) continue;
+    const p = v.root.position;
+    const lift = (v.hpGroup.userData.lift as number | undefined) ?? 1.6;
+    const half = Math.max(0.42, ((v.hpGroup.userData.half as number | undefined) ?? 0.4) * 1.1);
+    // The body leans back along the view (cast/animate.ts LEAN), its crown the farthest.
+    const back = (lift * Math.sin(LEAN)) / len;
+    P.set(p.x + VIEW_DIR.x * back, p.y + lift * Math.cos(LEAN), p.z + VIEW_DIR.z * back).applyMatrix4(view);
+    out.push({ x0: P.x - half, x1: P.x + half, y0: P.y - lift * HEAD_SHARE, y1: P.y });
+  }
 }
 
 /**

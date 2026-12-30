@@ -39,7 +39,7 @@ const HELLO: Partial<Record<CardId, Hello>> = {
   knight: "proud", "mini-pekka": "proud", digger: "proud",
   archers: "wave", musketeer: "wave", princess: "wave", "magic-archer": "wave", "kite-flyer": "wave",
   witch: "shy", "ice-wizard": "shy", "lamp-keeper": "shy",
-  skeletons: "cheer", "skeleton-army": "cheer", wizard: "cheer", "electro-wizard": "cheer", firecracker: "cheer", toymaker: "cheer", "pebble-golem": "cheer",
+  skeletons: "bounce", "skeleton-army": "bounce", wizard: "cheer", "electro-wizard": "cheer", firecracker: "cheer", toymaker: "cheer", "pebble-golem": "cheer",
   giant: "stomp", "royal-giant": "stomp", pekka: "stomp", "mega-knight": "stomp", executioner: "stomp", "stone-golem": "stomp", balloon: "shy",
   "hog-rider": "toss", prince: "toss",
   valkyrie: "twirl", "wind-up-beetle": "twirl",
@@ -53,7 +53,7 @@ export function helloOf(cardId: CardId, golden = ARABIC): Hello {
 }
 
 /** Seconds before the march in which a troop turns from you to its way. */
-export const TURN_TIME = 0.24;
+export const TURN_TIME = 0.3;
 /** Longest hello, and the shortest worth starting (a swarm's last ones land late). */
 const HELLO_LONG = 0.62;
 const HELLO_SHORT = 0.2;
@@ -61,7 +61,7 @@ const HELLO_SHORT = 0.2;
 export const STROLL = 0.42;
 const STROLL_HEAD = 0.35;
 /** The body's turn at a glance back. */
-const GLANCE_BODY = 0.95;
+const GLANCE_BODY = 1.1;
 /** Looking round in a mood it goes on for longer: more with the body and less with the neck. */
 const SHOW_BODY = 1.35;
 const SHOW_HEAD = 1.1;
@@ -70,7 +70,7 @@ const MOUTH: Readonly<Partial<Record<MoodKind, number>>> = { soot: FACE.gasp, jo
 /** A beast or a mount keeps this share of both: a long body going sideways looks lost, and fills the bridge. */
 const LONG_SHARE = 0.4;
 /** Seconds between two glances back, least and most. */
-const GLANCE_GAP = [2.2, 4.6] as const;
+const GLANCE_GAP = [1.7, 3.6] as const;
 /** One troop's joys are this far apart, and any two troops' this far (seconds). */
 export const JOY_GAP = 5;
 const JOY_RIPPLE = 0.28;
@@ -94,6 +94,8 @@ const CUT_TIME = 0.14;
 export interface Lively {
   pose: ActPose;
   hello: Hello;
+  /** Where in its hop one of a swarm starts (greet.ts helloPose). */
+  beat: number;
   /** Seconds into its hello (-1: still in the air), how long it is, and whether it is over. */
   t: number;
   len: number;
@@ -132,9 +134,9 @@ function begin(e: Entity, yaw: number, x: number, long: boolean): Lively {
   // Only a troop its own card brought greets; one a camp, a drum or a fallen golem sent out just goes.
   const sent = e.deployTimer > HELLO_SHORT && (e.sourceCardId === null || e.sourceCardId === e.cardId);
   return {
-    pose: newActPose(), hello: helloOf(e.cardId!), t: -1, len: 0, done: !sent, cut: 1,
+    pose: newActPose(), hello: twin(e) ? "cheer" : helloOf(e.cardId!), beat: crowd(e) ? (e.id % 3) / 3 : 0, t: -1, len: 0, done: !sent, cut: 1,
     stroll: 0, show: 0, side: inward(x, yaw || Math.PI, e.id), ease: long ? LONG_SHARE : 1, act: null, actT: 0,
-    nextGlance: 1.2 + 2.5 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
+    nextGlance: 0.7 + 1.9 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
   };
 }
 
@@ -193,7 +195,7 @@ function greeting(L: Lively, view: EntityView, dropped: boolean, left: number, r
     L.cut = 1;
     return;
   }
-  if (L.t >= 0 && L.len >= HELLO_SHORT) helloPose(L.hello, L.t, L.len, still, o);
+  if (L.t >= 0 && L.len >= HELLO_SHORT) helloPose(L.hello, L.t, L.len, still, o, L.beat);
   const facing = smooth(left / TURN_TIME);
   o.yaw += round * facing;
   o.face = facing > 0.5 && L.cut === 1 ? FACE.happy : FACE.own;
@@ -247,6 +249,8 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
 }
 
 const crowd = (e: Entity): boolean => e.radius <= 0.32;
+/** Of a card's two archers one waves and the other jumps for joy: twins, not one picture twice. */
+const twin = (e: Entity): boolean => e.cardId === "archers" && e.id % 2 === 1;
 
 function start(b: Battle3D, L: Lively, act: "joy" | "glance", clock: number, wait = 0): void {
   L.act = act;

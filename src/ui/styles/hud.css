@@ -2386,7 +2386,7 @@
   top: 0;
   box-sizing: border-box;
   /* HP_PLATE_PX at the Settings text size; its width is set from hpPlateWidthPx */
-  height: calc(18px * var(--text-scale));
+  height: calc(20px * var(--text-scale));
   padding: 0;
   border-radius: 6px;
   background: rgba(12, 16, 28, 0.88);
@@ -2404,7 +2404,7 @@
   font-size: calc(18px * var(--text-scale));
   font-weight: 400; /* Lilita One is a heavy face; no faux bold */
   font-synthesis: none;
-  line-height: calc(18px * var(--text-scale));
+  line-height: calc(20px * var(--text-scale));
   text-align: center;
   white-space: nowrap;
   direction: ltr;

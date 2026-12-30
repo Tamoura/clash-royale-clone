@@ -29,7 +29,7 @@ const blow = (kind: BlowKind, weight: BlowWeight, swing: SwingShape = "none", he
 };
 
 const PLAIN_BLOW = blow("crush", 1);
-const BONE_CHOP = blow("cut", 1, "chop");
+const BONE_JAB = blow("cut", 1, "thrust");
 const SPEAR = blow("pierce", 1, "thrust");
 
 /**
@@ -48,8 +48,8 @@ const BLOWS: Partial<Record<CardId, Blow>> = {
   prince: blow("pierce", 3, "thrust"),
   digger: blow("cut", 2, "chop"),
   toymaker: blow("crush", 2, "chop"),
-  skeletons: BONE_CHOP,
-  "skeleton-army": BONE_CHOP,
+  skeletons: BONE_JAB,
+  "skeleton-army": BONE_JAB,
   giant: blow("crush", 3),
   "mega-knight": blow("crush", 4, "chop"),
   "stone-golem": blow("crush", 4, "chop"),

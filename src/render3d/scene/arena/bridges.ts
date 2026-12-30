@@ -10,8 +10,8 @@
  *  - ice:    one thick glacier-blue slab (bluer and darker than snow, so it
  *            reads as a crossing on white) between blue-grey kerbs with a
  *            frost rim, low snow-capped posts, icicles down the camera face;
- *  - gate:   an open gate: four low posts with a glass marble each and a lit
- *            track along both edges of a slate deck; nothing over the deck.
+ *  - gate:   an open gate: four low gold-capped posts and a lit track along
+ *            both edges of a slate deck; nothing over the deck.
  *
  * The camera looks from the south at ~49 degrees, so detail sits on the top
  * and south faces.
@@ -122,14 +122,12 @@ function iceBridge(s: Sculpt, x: number, rand: () => number): void {
   }
 }
 
-/** The glass marbles on the Marble Run's posts, one a corner: none in a team's colour. */
-export const MARBLES = [0x35c9b0, 0xffb02e, 0xa86bf0, 0x9bd94a] as const;
-
 /**
- * The Marble Run's crossing: an open gate. Four low posts carry a big glass
- * marble each, and a lit track runs along both edges, so the crossing reads
- * from afar with nothing standing over the deck: no lintel, no tall pylon,
- * nobody's head, bar or ring hidden (arena.test.ts holds every bridge to it).
+ * The Marble Run's crossing: an open gate. Four low posts under plain gold
+ * caps, and a lit track along both edges, so the crossing reads from afar
+ * with nothing standing over the deck: no lintel, no tall pylon, nobody's
+ * head, bar or ring hidden (arena.test.ts holds every bridge to it). Quiet on
+ * purpose: bright glass balls on the posts looked like something to pick up.
  */
 function marbleGate(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
   const SLATE = 0x343a52;
@@ -141,7 +139,6 @@ function marbleGate(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
   s.box(1.7, 0.08, 2.3, 0x4a5172, x, 0.25, 0, 0, lit);
   s.box(1.15, 0.09, 1.7, 0x5c6488, x, 0.27, 0, 0, lit);
   for (const sz of [-1, 1]) s.box(1.7, 0.1, 0.05, GOLD, x, 0.26, sz * 1.15, 0, lit);
-  let i = 0;
   for (const sx of [-1, 1]) {
     // The track: a dark rail with a lit groove along its top.
     s.box(0.2, 0.2, HALF_LEN * 2 - 0.3, SLATEDK, x + sx * 0.96, 0.3, 0, 0, lit);
@@ -151,16 +148,10 @@ function marbleGate(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
       const pz = sz * (HALF_LEN - 0.02);
       s.box(0.34, 0.44, 0.34, SLATEDK, px, 0.3, pz, 0, lit);
       s.box(0.42, 0.08, 0.42, GOLD, px, 0.55, pz, 0, lit);
-      s.add(new THREE.SphereGeometry(0.21, 14, 10), MARBLES[i], px, 0.76, pz, 0, marbleLit);
-      // Its light: a small round window high on the camera's side.
-      glow.box(0.07, 0.07, 0.07, 0xffffff, px - 0.07, 0.9, pz + 0.1);
-      i++;
+      s.box(0.26, 0.07, 0.26, GOLD, px, 0.62, pz, 0, lit);
     }
   }
 }
-
-/** Glass: deep at the foot, bright at the crown. */
-const marbleLit = (_x: number, _y: number, _z: number, ny: number): number => 0.72 + 0.5 * Math.max(0, ny * 0.5 + 0.5);
 
 /**
  * Both classic bridges for `look` (not timber, which build.ts sculpts), as

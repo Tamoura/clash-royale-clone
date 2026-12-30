@@ -80,7 +80,8 @@ float seeCut() {
     float d = length(p - a.xy - ab * t);
     f = max(f, b.z * (1.0 - smoothstep(b.w, b.x, d)));
   }
-  return f;
+  // In quarters: each has one even weave of its own, where every step between them is a scatter of specks.
+  return floor(f * 4.0 + 0.5) * 0.25;
 }`;
 
 /**

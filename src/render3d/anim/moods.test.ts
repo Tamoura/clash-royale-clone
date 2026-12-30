@@ -80,6 +80,16 @@ describe("the moods a spell leaves", () => {
     expect(moodPose("dizzy", 0.2, false, false, newMoodPose()).eyes).toBe("swirl");
   });
 
+  it("sooty, the body tells it too: it rocks back on its heels with its face up and its arms out, until the shake", () => {
+    for (const move of [true, false]) {
+      const p = moodPose("soot", 0.7, false, move, newMoodPose());
+      expect(p.nod).toBeLessThan(-0.15); // back, so a face under a brim comes up to the camera
+      expect(p.headUp).toBeGreaterThan(0.25);
+      expect(p.arms).toBeGreaterThan(0.9);
+    }
+    expect(Math.abs(moodPose("soot", SHAKE_AT + 0.3, false, true, newMoodPose()).nod)).toBeLessThan(0.02);
+  });
+
   it("each is told apart by its eyes", () => {
     const seen = new Set<string>();
     for (const k of KINDS) seen.add(moodPose(k, k === "dizzy" ? 1 : 0.3, k === "jolt" || k === "ice", true, newMoodPose()).eyes!);

@@ -19,7 +19,8 @@
  * view-space lift), so "160" and "80" never print over each other.
  *
  * A number never covers a health bar: one that would (a tower's plate, a
- * troop's bar) steps sideways off it before it shows (sideStep), and only
+ * troop's bar) steps sideways off it before it shows (sideStep), off the
+ * heads of the troops round it too where there is room beside them, and only
  * a few show at once (admit: POPUP_SHOW_CAP, POPUP_TARGET_CAP per target).
  */
 import * as THREE from "three";
@@ -166,6 +167,8 @@ export const INK_HALF = 0.45;
 export const KEEP_PAD = 0.1;
 /** The farthest a number steps aside (view units, about a third of the board's width). */
 export const STEP_REACH = 6;
+/** The farthest it steps to keep off a troop's face as well (view units): past that it only minds the bars. */
+export const HEAD_REACH = 2.6;
 /** A number has started fading at this share of its life (popupAlpha). */
 const FADING = 0.65;
 
@@ -420,12 +423,15 @@ export class GlyphLayer {
   /** Numbers still on screen (merge and stack bookkeeping). */
   readonly live: LivePopup[] = [];
   /**
-   * The health bars numbers keep off, in view space: the scene fills `out`
-   * (and returns the view's edges) at most once per frame, when a number
-   * is born. None set: numbers go where they are asked.
+   * The health bars numbers keep off and the heads they would rather not
+   * cover, in view space: the scene fills `out` and `heads` (and returns the
+   * view's edges) at most once per frame, when a number is born. None set:
+   * numbers go where they are asked.
    */
-  keepOutSource: ((out: KeepOut[]) => ViewBounds | undefined) | null = null;
+  keepOutSource: ((out: KeepOut[], heads: KeepOut[]) => ViewBounds | undefined) | null = null;
   private readonly outs: KeepOut[] = [];
+  /** The bars and the heads together. */
+  private readonly all: KeepOut[] = [];
   private outsBounds: ViewBounds | undefined;
   private outsAt = NaN;
   private readonly advanceOf = (cell: number): number => this.advances[cell];
@@ -588,13 +594,14 @@ export class GlyphLayer {
       // Step aside off every health bar, then stack clear of the numbers already up.
       const outs = this.keepOuts(now);
       const pad = KEEP_PAD * h;
-      const step = sideStep(popupSweep(V.x, V.y, w, h, riseK), outs, pad, STEP_REACH, this.outsBounds);
+      const aside = (sweep: KeepOut): number | null => sideStep(sweep, this.all, pad, HEAD_REACH, this.outsBounds) ?? sideStep(sweep, outs, pad, STEP_REACH, this.outsBounds);
+      const step = aside(popupSweep(V.x, V.y, w, h, riseK));
       if (step === null) return;
       dx = step;
       lift = stackLift(this.live, V.x + dx, V.y, w, h, now, riseK);
       if (lift > 0) {
         // Lifted into a bar's rows: one more step from there, else not shown.
-        const again = sideStep(popupSweep(V.x + dx, V.y + lift, w, h, riseK), outs, pad, STEP_REACH, this.outsBounds);
+        const again = aside(popupSweep(V.x + dx, V.y + lift, w, h, riseK));
         if (again === null) return;
         dx += again;
       }
@@ -637,8 +644,9 @@ export class GlyphLayer {
   private keepOuts(now: number): readonly KeepOut[] {
     if (!this.keepOutSource) return NO_OUTS;
     if (this.outsAt !== now) {
-      this.outs.length = 0;
-      this.outsBounds = this.keepOutSource(this.outs);
+      this.outs.length = this.all.length = 0;
+      this.outsBounds = this.keepOutSource(this.outs, this.all);
+      this.all.push(...this.outs);
       this.outsAt = now;
     }
     return this.outs;

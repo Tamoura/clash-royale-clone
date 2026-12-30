@@ -480,6 +480,7 @@ export const GOLDEN: Record<string, Variant> = {
     idle: "Idle",
     walk: "Running_A",
     attack: "1H_Melee_Attack_Stab",
+    move: "jab",
     strike: 0.4,
     back: ["team-colour turban round a sand roll", "spear standing tall past the head"],
   },

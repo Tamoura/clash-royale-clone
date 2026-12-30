@@ -127,7 +127,26 @@ describe("our own attack moves", () => {
     }
   });
 
-  it("two blades never cross", () => {
+  it("a gun points up or at the one it aims at, never at a friend beside it (round 14)", () => {
+    for (let t = -0.44; t < 0.44; t += 0.02) {
+      const { tip } = weaponAt("gun", t);
+      expect(Math.abs(tip.x), t.toFixed(2)).toBeLessThan(0.45);
+    }
+    expect(weaponAt("gun", -0.05).tip.z).toBeGreaterThan(0.9); // it aims
+    expect(weaponAt("gun", 0.1).tip.y).toBeGreaterThan(0.85); // and kicks up
+  });
+
+  it("one of a swarm keeps its small weapon by itself: it never grows, swings wide or hides the face", () => {
+    for (const cast of [CLASSIC, GOLDEN]) for (const id of ["skeletons", "skeleton-army"]) expect(moveOf(cast[id])).toBe("jab");
+    for (const b of MOVES.jab.beats) {
+      expect(b.grow ?? 1).toBe(1);
+      if (b.body) expect(b.body[0]).toBeLessThanOrEqual(10); // bowed over, its cap would cover it
+    }
+    for (let t = -0.34; t < 0.34; t += 0.02) expect(Math.abs(weaponAt("jab", t).tip.x), t.toFixed(2)).toBeLessThan(0.5);
+  });
+
+  it("two blades never cross, and after the blow they do not stick out beside the one they struck", () => {
+    for (const t of [0.08, 0.2]) expect(Math.abs(weaponAt("dual", t).tip.x)).toBeLessThan(0.35);
     for (const b of MOVES.dual.beats) if (b.tip && b.tipL) {
       expect(b.tip[0]).toBeLessThan(0);
       expect(b.tipL[0]).toBeGreaterThan(0);
@@ -159,7 +178,6 @@ describe("the arms of a mood", () => {
     const duck = moodArms("duck", STANCE, bones)!;
     expect(duck).toHaveLength(ARM_BONES.length);
     expect(moodArms("duck", STANCE, bones)).toBe(duck);
-    expect(moodArms("soot", STANCE, bones)).toBeNull();
     expect(moodArms("keen", STANCE, bones)).toBeNull();
   });
 });

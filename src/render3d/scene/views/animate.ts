@@ -75,7 +75,7 @@ import { beforeClips, endMood, flingArms, lastLook, moodOf, moodsOnEvent, playMo
 import { CONTACT_SHADOW, hpBarVisible, makeStunSprite, setHpFill } from "./troops";
 import { troopShadowLevel } from "../post";
 import { SHADOW_SLOPE } from "../sky";
-import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, VIEW_DIR } from "../../cast/index";
+import { animateKitTroop, LEAN, leanQuaternion, startKitDeath, stepKitDeath, swarmLeader, VIEW_DIR } from "../../cast/index";
 import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
 import { currentQuality } from "../../quality";
 import { layAct, restAct } from "../../cast/greet";
@@ -726,7 +726,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       const lift = view.rig
         ? (view.rig.hover ?? 0) + view.rig.height
         : view.kit
-          ? view.kit.height + 0.8 // above the HP bar, which rides above the head
+          ? view.kit.height * 1.24 + 0.2 + 0.72 * label.scale // clear above the HP bar, which rides above the leaned head
           : // A building's or tower's HP plate: its top, not inside the keep (a
             // tower floats its plate toward the camera and says where it shows).
             ((view.hpGroup.userData.popupY as number | undefined) ?? view.hpGroup.position.y);
@@ -910,7 +910,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     const pace = (slowed ? 0.5 : 1) * (raged ? RAGE_BOOST : 1);
     const soon = !inRange && acting && target ? firstBlowIn(e, target) : Infinity;
     const striking = acting && (inRange || soon < MAX_WINDUP);
-    const next = inRange ? Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace) : soon;
+    const next = !inRange ? soon : e.cooldown > 0 ? Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace) : HOLD_UP;
     animateKitTroop(
       kit,
       {
@@ -937,6 +937,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       kit.group.rotation.set(0, 0, 0);
       kit.group.scale.setScalar(kit.scale);
       layBody(kit.group, view.root.rotation.y + (act?.yaw ?? 0), anim, dsx, dsy, dropY);
+      if (sa.move === 1) march(kit);
     }
     if (!inRange && acting) {
       view.dustT = (view.dustT ?? Math.random() * DUST_INTERVAL) - dt;
@@ -1034,6 +1035,18 @@ function layBody(g: THREE.Object3D, yaw: number, anim: TroopAnim, dsx: number, d
   g.rotation.z -= REEL.lean * lx;
 }
 
+/** How far a figure on the march rolls from foot to foot (radians) and bobs (tiles). */
+const MARCH_ROLL = 0.085;
+const MARCH_BOB = 0.07;
+/** A figure on the march waddles in step with its own legs: from behind that is most of what shows of its walk. A rider's beast does the walking. */
+function march(kit: KitUnit): void {
+  const { weights, actions } = swarmLeader(kit) ?? kit;
+  if (kit.mount || weights[1] < 0.01) return;
+  const a = Math.sin((actions.walk.time / actions.walk.getClip().duration) * Math.PI * 2);
+  kit.group.rotation.z += MARCH_ROLL * weights[1] * a;
+  kit.group.position.y += MARCH_BOB * weights[1] * Math.abs(a);
+}
+
 /**
  * Start a melee fighter's stroke (hits.ts swing) so its head crosses the
  * target as the blow lands: a moment before the attack timer runs out, or,
@@ -1080,6 +1093,8 @@ function gatherLight(b: Battle3D, kit: KitUnit, e: Entity, anim: TroopAnim, next
   anim.lit = up;
 }
 
+/** A first blow waits at the top of its wind-up (seconds before the blow, moves.ts), however long the last steps take: never half way down. */
+const HOLD_UP = 0.07;
 /**
  * Seconds until a troop on its way to `target` could land its first blow
  * (Infinity while its arm still rests from the last one). The battle strikes
@@ -1088,7 +1103,7 @@ function gatherLight(b: Battle3D, kit: KitUnit, e: Entity, anim: TroopAnim, next
 function firstBlowIn(e: Entity, target: Entity): number {
   if (e.cooldown > 0) return Infinity;
   const gap = distance(e, target) - e.radius - target.radius - e.attackRange;
-  return Math.max(0.03, gap / (e.speed + (target.kind === "troop" ? target.speed : 0) || 1));
+  return Math.max(HOLD_UP, gap / (e.speed + (target.kind === "troop" ? target.speed : 0) || 1));
 }
 
 /** Three speed lines behind a troop falling in, cream running to its team's colour, so the eye follows it down. */
@@ -1155,7 +1170,7 @@ export function updateTroopDeath(d: DyingView, f: number, dt: number): void {
   if (d.anim) {
     if (d.view.kit?.actions.death?.isRunning()) stepKitDeath(d.view.kit, dt); // less motion: it falls as it is tossed
     stepDeath(d.anim, d.view.root, f * d.duration, dt);
-    if (d.view.anim) lastLook(d.view, d.anim, !had && d.anim.puffed, d.view.anim.side, d.anim.height < 2);
+    if (d.view.anim) lastLook(d.view, d.anim, !had && d.anim.puffed, d.anim.height < 2);
     return;
   }
   const ease = f * f;

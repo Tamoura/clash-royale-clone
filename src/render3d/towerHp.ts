@@ -38,7 +38,7 @@ export const HP_NUMBER_FONT_PX = 18;
  * A plate's height (CSS px): the number and a sliver of plate round it. It
  * was 24 and hid the heads of troops behind your side towers (round 14).
  */
-export const HP_PLATE_PX = 18;
+export const HP_PLATE_PX = 20;
 /** CSS px between a plate and its bar (above it, or beside it). */
 export const HP_PLATE_GAP_PX = 1;
 /** CSS px a plate keeps from the scoreboard and the screen's top. */
@@ -64,7 +64,7 @@ export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
  * with it like the rest of the game's text.
  */
 export function hpPlateWidthPx(chars: number, arabic: boolean = ARABIC, scale = 1): number {
-  return ((arabicDigits(arabic) ? 9 : 12) * chars + 8) * scale;
+  return ((arabicDigits(arabic) ? 9 : 12) * chars + 12) * scale;
 }
 
 /** A plate's height (CSS px) at the Settings text size `scale`. */

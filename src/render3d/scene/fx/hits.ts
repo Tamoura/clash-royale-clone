@@ -37,7 +37,7 @@ const CREAM = 0xfff0c8;
  * ones look heavy. Since the bodies tell a blow by themselves (cast/moves.ts)
  * a pop marks the spot and leaves both fighters in sight.
  */
-export const POP_SIZE = [0, 0.62, 0.86, 1.08, 1.3] as const;
+export const POP_SIZE = [0, 0.6, 0.8, 0.96, 1.1] as const;
 /** Seconds a pop's biggest shape is on screen: far under a quarter second. */
 export const POP_LIFE = 0.16;
 /**
@@ -157,8 +157,11 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const m = b.camera?.matrixWorldInverse.elements;
   const away = m ? Math.max(0, -(m[2] * dx + m[10] * dz)) : 0;
   const back = Math.min(d * 0.45, (target?.radius ?? 0.5) * 0.75) * (1 - away);
-  const x = w.x - dx * back;
-  const z = w.z - dz * back;
+  // And to the side the weapon comes from (the attacker's right hand): beside the body, so both faces
+  // and the swing itself stay in sight.
+  const aside = target?.kind === "troop" ? 0.16 + target.radius * 0.8 : 0;
+  const x = w.x - dx * back - dz * aside;
+  const z = w.z - dz * back + dx * aside;
   const y = contactHeight(target) + (target?.kind === "troop" ? 0.7 : 0.35) * away;
   const size = POP_SIZE[weight];
   v.layered(8);

@@ -256,6 +256,8 @@ export function projectile(b: Battle3D, ev: Extract<BattleEvent, { type: "attack
   shotFlash(b, V(b), style, w.x + (dx / d) * out, launchHeight(b, ev.kind, ev.x, ev.y), w.z + (dz / d) * out, dx / d, dz / d);
 }
 
+/** A troop of yours shoots away from you: its shot leaves over its shoulder, where you see it, and not out of the middle of its back. */
+const OVER_SHOULDER = 0.75;
 /** The height a shot starts from: a tower's archer on her roof, a flyer in the air, a hand or a bow. */
 function launchHeight(b: Battle3D, kind: Entity["kind"], ax: number, ay: number): number {
   const from = whoStands(b, ax, ay, 0.7);
@@ -263,7 +265,8 @@ function launchHeight(b: Battle3D, kind: Entity["kind"], ax: number, ay: number)
     const roof = (from && b.towerRoofOf(from.id)) ?? ROOF_FALLBACK[kind === "king-tower" ? "king" : "princess"];
     return roof.deck + 0.75;
   }
-  return from?.flying ? 1.85 : 1.05;
+  if (from?.flying) return 1.85;
+  return 1.05 + (from?.kind === "troop" && from.side === viewSide ? OVER_SHOULDER : 0);
 }
 
 // --- sim projectiles: cached geometry/materials, pooled objects -----------

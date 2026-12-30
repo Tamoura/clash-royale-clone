@@ -715,7 +715,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
            float _sat = max(_tx.r, max(_tx.g, _tx.b)) - min(_tx.r, min(_tx.g, _tx.b));
            if (_sat < 0.06) {
              vec3 _base = vTeam > 2.5 ? mix(uTeamMain, vec3(1.0), ${TEAM_LIGHT.toFixed(2)}) : vTeam > 1.5 ? uTeamDark : uTeamMain;
-             _base = uMate.x > 0.0 ? mix(_base, vec3(1.0), uMate.x * step(vTeam, 2.5)) : _base * (1.0 + uMate.x);
+             _base = uMate.x > 0.0 ? pow(_base, vec3(1.0 - uMate.x * step(vTeam, 2.5))) : _base * (1.0 + uMate.x);
              float _t = clamp((_tx.g - 0.25) / 0.75, 0.0, 1.0);
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
@@ -742,7 +742,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see, "vInk");
   };
-  const key = see ? "cast-v7-see" : "cast-v7";
+  const key = see ? "cast-v8-see" : "cast-v8";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }

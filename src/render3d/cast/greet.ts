@@ -16,7 +16,7 @@ import { FACE } from "./smile";
 import type { KitUnit } from "./unit";
 
 /** How a troop says hello. One handful, shared by character. */
-export type Hello = "wave" | "cheer" | "proud" | "shy" | "stomp" | "twirl" | "loop" | "toss";
+export type Hello = "wave" | "cheer" | "bounce" | "proud" | "shy" | "stomp" | "twirl" | "loop" | "toss";
 /** What a troop is up to. */
 export type Act = Hello | "joy" | "glance";
 
@@ -102,6 +102,8 @@ export const ARMS: Partial<Record<Act, Key[]>> = {
   shy: keys(oneArm(98), oneArm(70), oneArm(98), oneArm(70)),
   toss: keys(oneArm(72), oneArm(40), oneArm(72), oneArm(40)),
   cheer: keys(OUT, UP, OUT, UP, OUT),
+  // One of a swarm: the free hand up, the weapon low at its side, clear of the faces round it.
+  bounce: keys(...[70, 25, 70, 25].map((out) => ({ aim: { ...oneArm(out).aim, upperarmr: [-0.55, -0.85, 0.05], lowerarmr: [-0.35, -0.9, 0.25] } }) as Omit<Key, "t">)),
   joy: keys(OUT, UP, UP, OUT),
   stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2])),
   twirl: keys(both([1, 0.1, 0], [1, 0.25, 0]), both([1, 0.25, 0], [1, 0.45, 0])),
@@ -118,8 +120,10 @@ const HOP = 0.29;
  * The hello's body, `t` seconds after the troop is on its feet, `len` long.
  * It faces the player all the while (hello.ts turns it there and back).
  * `still` (reduced motion): it only turns, smiles and holds its arm up.
+ * `beat` (0..1) is how far into its hop one of a swarm begins: heads pop up
+ * one after another, so they can be counted.
  */
-export function helloPose(kind: Hello, t: number, len: number, still: boolean, o: ActPose): ActPose {
+export function helloPose(kind: Hello, t: number, len: number, still: boolean, o: ActPose, beat = 0): ActPose {
   const env = smooth(t / 0.1) * smooth((len - t) / 0.12);
   const u = Math.min(1, Math.max(0, t / len));
   o.face = FACE.happy;
@@ -131,7 +135,7 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
   }
   if (still) return o;
   const grow = 1 + PUFF * env;
-  const hop = Math.abs(Math.sin((Math.PI * t) / HOP));
+  const hop = Math.abs(Math.sin(Math.PI * (t / HOP + beat)));
   switch (kind) {
     case "wave":
       o.roll = Math.sin(u * Math.PI * 3) * 0.14 * env;
@@ -143,8 +147,9 @@ export function helloPose(kind: Hello, t: number, len: number, still: boolean, o
       o.headTilt = 0.26 * env;
       o.sy = 1 - 0.05 * env;
       break;
+    case "bounce":
     case "cheer":
-      o.up = hop * 0.42 * env;
+      o.up = hop * (kind === "cheer" ? 0.42 : 0.5) * env;
       o.sy = 1 + (hop - 0.5) * 0.14 * env;
       o.sxz = 1 - (hop - 0.5) * 0.08 * env;
       break;
@@ -206,16 +211,16 @@ export function joyPose(t: number, round: number, o: ActPose): ActPose {
 }
 
 /** Seconds of a glance back over the shoulder. */
-export const GLANCE_LEN = 1.15;
+export const GLANCE_LEN = 1.5;
 /** The most a head turns on its shoulders (radians). */
 export const NECK = 1.55;
 /** A glance back: the body turns `round` and the head the rest, holds, and home. `side` is the way it turns. */
 export function glancePose(t: number, round: number, side: number, o: ActPose): ActPose {
   const u = Math.min(1, Math.max(0, t / GLANCE_LEN));
-  const k = smooth(u / 0.22) * smooth((1 - u) / 0.22);
+  const k = smooth(u / 0.17) * smooth((1 - u) / 0.17);
   o.yaw += (round - o.yaw) * k;
   o.headYaw += (side * NECK - o.headYaw) * k;
-  o.headUp = 0.22 * k;
+  o.headUp = 0.3 * k;
   o.face = k > 0.5 ? FACE.happy : FACE.own;
   return o;
 }

@@ -22,7 +22,7 @@ import { BONES, BONE_INDEX, LOWER_BODY } from "./loader";
 import type { Variant } from "./types";
 
 /** The kinds of blow. */
-export type MoveId = "slice" | "chop" | "cleave" | "smash" | "thrust" | "whirl" | "bow" | "gun" | "cast" | "hurl" | "dual";
+export type MoveId = "slice" | "chop" | "cleave" | "smash" | "thrust" | "whirl" | "bow" | "gun" | "cast" | "hurl" | "dual" | "jab";
 
 /** A direction in the character's frame: x to its LEFT hand, y up, z ahead. */
 type Dir = readonly [number, number, number];
@@ -168,15 +168,16 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0.18, body: [-10, 4, 0], up: 0, grow: 1.4 },
     ],
   },
-  // The long barrel, held out to the right, swings ahead and levels; the shot throws it back out and the body with it.
+  // The long barrel stands upright by the right shoulder, comes down to point at the one it aims at, and the shot
+  // kicks it up again and the body back. It never swings to the side: there it pointed at a friend's head.
   gun: {
     end: 0.44,
     beats: [
-      { t: -0.46, body: [0, -30, 0], r: [[-0.7, -0.6, 0.2], [-0.4, 0, 0.9]], l: [[0.3, -0.5, 0.8], [-0.6, 0.1, 0.8]], tip: [-0.95, 0.2, 0.3], flat: UP },
-      { t: -0.2, body: [2, -44, 0], head: [0, 34, 0], up: -0.08, r: [[-0.85, 0, 0.4], [-0.35, 0.2, 0.9]], l: [[-0.1, 0, 1], [-0.7, 0.1, 0.7]], tip: [-0.12, 0.15, 1], grow: 1.3 },
-      { t: -0.01, body: [5, -44, 0], grow: 1.35 },
-      { t: 0.035, body: [-30, -40, 0], up: 0.14, r: [[-0.9, 0.3, 0], [-0.8, 0.6, 0]], l: [[0.9, 0.1, 0.4], [0.9, 0.3, 0.3]], tip: [-0.9, 0.62, -0.25], grow: 1.5 },
-      { t: 0.2, body: [-22, -38, 0], up: 0, tip: [-0.95, 0.5, 0] },
+      { t: -0.46, body: [0, -14, 0], r: [[-0.85, -0.5, 0.15], [-0.35, 0.15, 0.9]], l: [[0.2, -0.5, 0.85], [-0.65, 0.1, 0.75]], tip: [-0.3, 0.9, 0.35], flat: UP },
+      { t: -0.2, body: [2, -28, 0], head: [0, 20, 0], up: -0.08, r: [[-1, 0.05, 0.2], [-0.25, 0.25, 0.95]], l: [[-0.05, 0.05, 1], [-0.8, 0.15, 0.6]], tip: [-0.12, 0.2, 1], grow: 1.35 },
+      { t: -0.01, body: [6, -28, 0], grow: 1.4 },
+      { t: 0.035, body: [-28, -22, 0], up: 0.14, r: [[-1, 0.3, 0], [-0.45, 0.85, 0.1]], l: [[0.9, 0.1, 0.4], [0.9, 0.3, 0.3]], tip: [-0.35, 1, 0.15], grow: 1.5 },
+      { t: 0.2, body: [-18, -18, 0], up: 0, tip: [-0.35, 1, 0.3], grow: 1.35 },
     ],
   },
   // On its toes, the staff (or the open hand) high out to the right with its light growing; flung forward from there.
@@ -204,16 +205,29 @@ export const MOVES: Readonly<Record<MoveId, Move>> = {
       { t: 0.5, body: [16, 32, 0] },
     ],
   },
-  // A blade in each hand: both high like a V, both down in front, both out low (they never cross, nor lie level).
+  // One of a swarm: a hop up with its small weapon close beside its head, and a poke. Nothing grows and nothing swings
+  // wide: fifteen blades side by side were one striped fan that hid their owners. The face stays up.
+  jab: {
+    end: 0.34,
+    beats: [
+      { t: -0.36, r: [[-0.7, -0.65, 0.2], [-0.35, 0.1, 0.9]], l: LOOSE, tip: [-0.3, 0.9, 0.25], flat: [1, 0, 0] },
+      { t: -0.15, body: [-12, -16, 0], up: 0.1, r: [[-0.85, 0.1, -0.1], [-0.35, 0.9, 0]], l: [[0.85, -0.1, 0.3], [0.7, 0.4, 0.4]], tip: [-0.3, 1, -0.15] },
+      { t: -0.06, body: [-16, -18, 0], up: 0.26, tip: [-0.32, 1, -0.2] },
+      { t: 0, body: [8, 6, 0], up: 0.04, r: [[-0.4, 0, 0.9], [-0.1, -0.05, 1]], tip: [-0.1, 0.05, 1] },
+      { t: 0.05, body: [10, 10, 0], up: 0 },
+      { t: 0.14, body: [8, 8, 0], tip: [-0.12, 0.2, 1] },
+    ],
+  },
+  // A blade in each hand: both high like a V, both down in front and through (they never cross, nor lie level).
   dual: {
     end: 0.46,
     beats: [
-      { t: -0.42, ...arms([0.6, -0.7, 0.2], [0.4, 0, 0.8]), tip: [-0.7, 0.6, 0.5], tipL: [0.7, 0.6, 0.5], flat: UP },
+      { t: -0.42, ...arms([0.6, -0.7, 0.15], [0.35, -0.45, 0.8]), tip: [-0.35, -0.25, 1], tipL: [0.35, -0.25, 1], flat: UP },
       { t: -0.17, body: [-16, 0, 0], up: 0.1, ...arms([0.95, 0.3, -0.2], [1, 0.3, -0.2]), tip: [-0.8, 0.95, 0.1], tipL: [0.8, 0.95, 0.1], grow: 1.3 },
       { t: -0.06, body: [-20, 0, 0], up: 0.16, tip: [-0.85, 1, 0], tipL: [0.85, 1, 0] },
       { t: 0, body: [20, 0, 0], up: 0, ...arms([0.4, 0, 0.9], [0.1, 0, 1]), tip: [-0.08, 0, 1], tipL: [0.08, 0, 1], grow: 1.5 },
-      { t: 0.06, body: [28, 0, 0], ...arms([0.6, -0.4, 0.7], [0.85, -0.5, 0.3]), tip: [-0.75, -0.85, 0.1], tipL: [0.75, -0.85, 0.1] },
-      { t: 0.25, body: [25, 0, 0], tip: [-0.78, -0.9, 0], tipL: [0.78, -0.9, 0], grow: 1.35 },
+      { t: 0.06, body: [26, 0, 0], ...arms([0.45, -0.5, 0.75], [0.3, -0.7, 0.6]), tip: [-0.2, -0.85, 0.5], tipL: [0.2, -0.85, 0.5], grow: 1.25 },
+      { t: 0.22, body: [22, 0, 0], tip: [-0.22, -0.9, 0.35], tipL: [0.22, -0.9, 0.35], grow: 1.1 },
     ],
   },
 };
@@ -398,6 +412,8 @@ const MOOD_ARMS: Readonly<Partial<Record<MoodKind, Pick<Beat, "l" | "r">>>> = {
   ice: arms([0.75, -0.6, 0.5], [-0.75, 0.15, 0.75]),
   // Elbows out, hands up beside the head.
   glee: arms([0.85, 0.4, -0.25], [0.55, 0.85, -0.2]),
+  // Hanging out from the body, limp.
+  soot: arms([0.8, -0.6, 0.05], [0.7, -0.6, 0.3]),
   // Out for balance.
   dizzy: arms([0.9, -0.5, 0], [0.95, -0.25, 0]),
 };

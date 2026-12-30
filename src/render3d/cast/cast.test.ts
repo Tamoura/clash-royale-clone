@@ -271,7 +271,7 @@ describe("swarm mates (a crowd of fifteen, not one lump; round 14)", () => {
         const h0 = main.getHSL(hsl, THREE.SRGBColorSpace).h * 360;
         for (const s of MATE_SHADES) {
           const c = main.clone();
-          if (s > 0) c.lerp(new THREE.Color(1, 1, 1), s);
+          if (s > 0) c.setRGB(c.r ** (1 - s), c.g ** (1 - s), c.b ** (1 - s));
           else c.multiplyScalar(1 + s);
           expect(Math.abs(((c.getHSL(hsl, THREE.SRGBColorSpace).h * 360 - h0 + 540) % 360) - 180), `${palette} ${side} ${s}`).toBeLessThan(12);
           expect(hsl.s, `${palette} ${side} ${s}`).toBeGreaterThan(0.45);

@@ -2,8 +2,8 @@
  * MOODS: what a spell leaves on whoever lives through it, for a second or
  * two, each spell its own and all of them gentle:
  *
- * - soot (Fireball, Comet): ash on the hat and the hair, smudges on the
- *   cheeks, wide eyes blinking and a thread of smoke, then a good shake;
+ * - soot (Fireball, Comet): bowled back on its heels, ash on the hat and the
+ *   hair, smudges on the cheeks, wide eyes blinking and a thread of smoke, then a good shake;
  * - jolt (Zap, and any stun): stiff as a board, hair and hat standing on end;
  * - ice (Freeze): inside a block of ice, only the eyes move; a shiver when it thaws;
  * - duck (Arrows): down small with both arms over the head, then a peek;
@@ -20,7 +20,7 @@
 
 export type MoodKind = "soot" | "jolt" | "ice" | "duck" | "glee" | "dizzy" | "keen";
 /** The eyes drawn over a face (scene/fx/faces.ts paints them). */
-export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | "keen" | "soot" | "sootShut";
+export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | "keen" | "soot" | "sootShut" | "wideOdd" | "sootOdd";
 
 /** Seconds each mood lasts. The jolt and the ice hold for as long as the battle says; this is what follows. */
 export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1, keen: 0 };
@@ -42,8 +42,9 @@ export interface MoodPose {
   turn: number;
   sxz: number;
   sy: number;
-  /** The head's own turn (radians), and how far it stands on end (1 as built). */
+  /** The head's own turn and how far it looks up (radians), and how far it stands on end (1 as built). */
   headTurn: number;
+  headUp: number;
   headTall: number;
   /** 0..1: how sooty the hat and the hair are, how far the arms are in the mood's own pose. */
   soot: number;
@@ -52,7 +53,7 @@ export interface MoodPose {
 }
 
 export function newMoodPose(): MoodPose {
-  return { x: 0, up: 0, nod: 0, tilt: 0, turn: 0, sxz: 1, sy: 1, headTurn: 0, headTall: 1, soot: 0, arms: 0, eyes: null };
+  return { x: 0, up: 0, nod: 0, tilt: 0, turn: 0, sxz: 1, sy: 1, headTurn: 0, headUp: 0, headTall: 1, soot: 0, arms: 0, eyes: null };
 }
 
 const smooth = (t: number): number => {
@@ -77,9 +78,14 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       if (t >= end) return out;
       const shake = move ? hold(t - SHAKE_AT, 0.1, 0.15, 0.6) : 0;
       out.soot = smooth(t / 0.06) * smooth((SHAKE_AT + 0.5 - t) / 0.35);
+      // Bowled back on its heels, arms hanging out, the face up from under its hat: it sways there until the shake.
+      const back = smooth(t / 0.09) * smooth((SHAKE_AT + 0.05 - t) / 0.25);
+      out.nod = -0.2 * back;
+      out.headUp = 0.34 * back;
+      out.arms = back;
       // Three wags a second, the body a little after the head.
       out.headTurn = 0.85 * shake * Math.sin(TAU * 3 * (t - SHAKE_AT));
-      out.tilt = 0.12 * shake * Math.sin(TAU * 3 * (t - SHAKE_AT) - 0.9);
+      out.tilt = 0.12 * shake * Math.sin(TAU * 3 * (t - SHAKE_AT) - 0.9) + (move ? 0.1 * back * Math.sin(TAU * 0.95 * t) : 0);
       const blink = (t > 0.42 && t < 0.54) || (t > 0.92 && t < 1.04);
       if (t < SHAKE_AT + 0.3) out.eyes = blink || (move && t > SHAKE_AT) ? "sootShut" : "soot";
       return out;
@@ -94,7 +100,8 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       out.sxz = 1 - 0.05 * k + 0.1 * spring;
       out.up = move ? 0.12 * k : 0;
       out.arms = k;
-      if (held || t < 0.3) out.eyes = "wide";
+      out.headUp = 0.16 * k;
+      if (held || t < 0.12) out.eyes = "wide";
       return out;
     }
     case "ice": {

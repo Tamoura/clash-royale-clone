@@ -118,9 +118,8 @@ describe("every melee card's blow", () => {
     }
     expect(blowOf("valkyrie").swing).toBe("spin");
     expect(blowOf("bats").kind).toBe("claw");
-    // The Golden Age's foot soldiers thrust spears; Classic's skeletons chop.
-    expect(blowOf("skeletons", true).swing).toBe("thrust");
-    expect(blowOf("skeletons", false).swing).toBe("chop");
+    // The Golden Age's foot soldiers thrust spears; Classic's skeletons poke with their small blades (moves.ts jab).
+    for (const golden of [false, true]) expect(blowOf("skeletons", golden).swing).toBe("thrust");
   });
 
   it("lands on the frame the battle says: every melee clip's contact moment is measured, not guessed", () => {

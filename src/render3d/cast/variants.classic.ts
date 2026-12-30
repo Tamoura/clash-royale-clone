@@ -212,6 +212,7 @@ export const CLASSIC: Record<string, Variant> = {
     idle: "Idle",
     walk: "Running_A",
     attack: "1H_Melee_Attack_Chop",
+    move: "jab",
     strike: 0.4,
     back: ["team hood with a knot on top", "bone blade held out", "ragged team hood-cloak"],
   },
@@ -438,6 +439,9 @@ Object.assign(CLASSIC, {
       x("chest", 0xd8e2ec, () => cone(0.08, 0.28, 0.72, 1.86, 0, -0.6, 0, 6)),
       x("chest", 0xd8e2ec, () => cone(0.08, 0.28, -0.72, 1.86, 0, 0.6, 0, 6)),
       x("chest", 0xe2b23c, () => box(0.5, 0.12, 0.06, 0, 1.25, 0.46)),
+      // Bright steel gauntlets: he strikes with his fists, and dark ones were lost on his dark plate.
+      inHand(0xd8e2ec, () => ball(0.2, 0, 0.1, 0, 1, 1, 1, 10)),
+      inHand(0xd8e2ec, () => ball(0.2, 0, 0.1, 0, 1, 1, 1, 10), true),
     ],
     idle: "Unarmed_Idle",
     walk: "Walking_A",

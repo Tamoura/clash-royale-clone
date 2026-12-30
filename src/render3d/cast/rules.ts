@@ -70,10 +70,10 @@ export const HAIR_SWATCH: Partial<Record<FileId, Swatch>> = {
  * looked like the domes of their own castle). A swarm card's headgear now
  * comes in three cuts, each with a pale mark on the crown ("teamLight") that
  * the shader rings with a dark edge, and each member wears one of them in one
- * of three close shades (mates.ts). 0.85 (it was 0.9) leaves a little more air
+ * of three close shades (mates.ts). 0.8 (it was 0.9) leaves a little more air
  * between packed heads.
  */
-export const SWARM_HEAD_SCALE = 0.85;
+export const SWARM_HEAD_SCALE = 0.8;
 
 /*
  * TOP-THIRD RULE (Golden Age). The battle camera sees mostly heads and
