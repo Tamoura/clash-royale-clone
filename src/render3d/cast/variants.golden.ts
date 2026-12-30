@@ -500,8 +500,8 @@ export const GOLDEN: Record<string, Variant> = {
       x("handslotr", GOLD, () => cyl(0.27, 0.27, 0.12, 0, 1.12, 0, 14), { local: true }),
       x("handslotr", GOLD, () => cyl(0.24, 0.24, 0.08, 0, 0.6, 0, 14), { local: true }),
     ],
-    idle: "2H_Ranged_Aiming",
-    walk: "Walking_A",
+    idle: "Idle", // not the aiming clip: that one lays the cannon to his cheek
+    walk: "Walking_B",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
     back: ["white turban with a team band on a big head", "bronze bombard out past the body", "team mantle"],

@@ -373,8 +373,8 @@ Object.assign(CLASSIC, {
       x("handslotr", 0x39404d, () => cyl(0.18, 0.22, 1.2, 0, 0.52, 0, 12), { local: true }),
       x("handslotr", 0xe2b23c, () => cyl(0.24, 0.24, 0.14, 0, 1.08, 0, 12), { local: true }),
     ],
-    idle: "2H_Ranged_Aiming",
-    walk: "Walking_A",
+    idle: "Idle", // not the aiming clip: that one lays the cannon to his cheek
+    walk: "Walking_B",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
     back: ["gold crown on a bald head", "cannon barrel out past the body", "broad shoulders under a team mantle"],

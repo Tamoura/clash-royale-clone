@@ -137,6 +137,29 @@ describe("no weapon comes before a face, or near a head, in a hello or a joy", (
     });
   }
 
+  for (const [edition, cast] of [["classic", CLASSIC], ["golden", GOLDEN]] as const) {
+    it(`${edition}: every card, standing and on its way`, () => {
+      for (const [id, v] of Object.entries(cast)) {
+        if (!(id in CARDS)) continue;
+        const tip = tipOf(v);
+        if (tip.length() < 0.35) continue;
+        // At rest its far end keeps well off (the Cannon Giant used to stand with the mouth of his
+        // cannon at his temple, 0.57); on its way the arm swings it a little nearer.
+        for (const [clip, far] of [[clips.get(v.idle)!, 0.85], [clips.get(v.walk)!, 0.7]] as const) {
+          const bones = bonesOf(v);
+          const mixer = new THREE.AnimationMixer(bones[0]);
+          mixer.clipAction(clip).play();
+          for (let t = 0; t < clip.duration; t += 1 / 30) {
+            mixer.setTime(t);
+            const n = near(bones, tip, v.headScale ?? HEAD_SCALE);
+            expect(n.tip, `${id} ${clip.name} at ${t.toFixed(2)}: the far end from the head`).toBeGreaterThan(far);
+            expect(n.face, `${id} ${clip.name} at ${t.toFixed(2)}: before the face`).toBeGreaterThan(0.4);
+          }
+        }
+      }
+    });
+  }
+
   it("a weapon that stands up out of the fist stays low in a joy; anything else goes up with the arm", () => {
     const up = (v: Variant): string => armsFor({ tip: tipOf(v) }, "joy");
     for (const id of ["royal-giant", "executioner", "pekka", "mini-pekka", "valkyrie", "knight", "witch"]) expect(up(CLASSIC[id]), id).toBe("joyLow");
