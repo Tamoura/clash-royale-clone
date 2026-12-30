@@ -69,7 +69,7 @@ export function faceParts(v: Variant): FacePart[] {
   const dark = lit ? LIT : DARK;
   // A little skeleton's painted eyes are narrow and glow under a frown, and its cloak comes up to its chin:
   // friendly eyes big enough to cover them, and the mouth clear of the cloth.
-  const [up, big] = v.file === "skeleton_minion" ? [0.08, 1.45] : [0, 1];
+  const [up, big] = v.file === "skeleton_minion" ? [0.08, 1.3] : [0, 1];
   const out: FacePart[] = [
     { geo: lip(topLip, lowLip).translate(0, up, 0), color: dark, code: SMILE },
     { geo: oval(0, MOUTH.y - 0.045 + up, 0.105, 0.125, 0), color: dark, code: OH },

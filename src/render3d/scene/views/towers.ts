@@ -83,7 +83,7 @@ import type { CrewOutfit } from "../../cast/outfits";
 import type { CrewPose } from "../../cast/poses";
 import { crewMoment, type MomentCrew } from "../celebrate";
 import { towerDome } from "../arena/build";
-import { addShake, raiseShake, startKoZoom } from "../camera";
+import { addShake, raiseShake, restingCamera, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst } from "../fx/effects";
@@ -854,7 +854,8 @@ const V = new THREE.Vector3();
  * near plate the tray's ornament (plateFloor).
  */
 function updatePlate(b: Battle3D, rig: TowerRig, root: THREE.Object3D): void {
-  const cam = b.camera;
+  // The camera at rest: a shake used to push the King's plate off a tablet's edge and flip it over his roof for one frame.
+  const cam = restingCamera(b);
   const h = b.renderer.domElement.clientHeight || 1;
   const viewH = (cam.top - cam.bottom) / cam.zoom;
   const ppu = (h / viewH) * TOWER_SCALE; // CSS px per local unit

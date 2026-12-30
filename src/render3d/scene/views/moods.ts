@@ -49,7 +49,8 @@ function begin(view: EntityView, kind: MoodKind | null, at: number, held = false
   let m = MOODS.get(view);
   if (!m) MOODS.set(view, (m = { kind, at, held, puff: at, arms: null }));
   const { kit } = view;
-  const arms = kind && kit ? (castRoster()?.moodArms(kind, kit.actions.idle.getClip(), kit.bones) ?? null) : null;
+  // (One of a swarm keeps its arms, and the blade in one of them, to itself: fifteen flung up are a fence.)
+  const arms = kind && kit && !kit.swarmKey ? (castRoster()?.moodArms(kind, kit.actions.idle.getClip(), kit.bones) ?? null) : null;
   return Object.assign(m, { kind, at, held, puff: at + 0.12, arms });
 }
 
