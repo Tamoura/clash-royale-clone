@@ -10,7 +10,9 @@
 import * as THREE from "three";
 import { QUALITY_LEVELS, currentQuality } from "../quality";
 import type { KitUnit } from "./unit";
-import { castRoster } from "./loader";
+import { BONE_INDEX, HEAD_BONE, castRoster } from "./loader";
+import { FACE } from "./smile";
+import { copyPose, dropAct, layBones, wearFace, type ActPose } from "./greet";
 
 /** Characters lean this far toward the camera (render-only, pivot at the feet). */
 export const LEAN_DEG = 14;
@@ -81,6 +83,8 @@ export interface KitPose {
   hit?: boolean;
   /** Fully charged (the Prince): the weapon is couched at its strike pose. */
   charging?: boolean;
+  /** The small act it is in (greet.ts): a hello, a glance back, a happy hop. */
+  act?: ActPose;
 }
 
 // ---------------------------------------------------------------- swarms
@@ -105,12 +109,14 @@ export function leaveSwarm(u: KitUnit): void {
   if (list.length === 0) swarms.delete(u.swarmKey);
 }
 
-/** The unit whose pose this one copies, or null when it animates itself. */
+/** The unit whose pose this one copies (the first of its swarm on its beat), or null when it animates itself. */
 export function swarmLeader(u: KitUnit): KitUnit | null {
   if (!u.swarmKey) return null;
   const list = swarms.get(u.swarmKey);
-  if (!list || list.length < SWARM_SHARE || list[0] === u) return null;
-  return list[0];
+  if (!list || list.length < SWARM_SHARE) return null;
+  // The first of its own beat, so a swarm steps in a few beats and not as one (mates.ts).
+  for (const o of list) if (o.beat === u.beat) return o === u ? null : o;
+  return null;
 }
 
 /** For tests. */
@@ -133,17 +139,22 @@ function stepMixer(u: KitUnit, dt: number): void {
 export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   if (u.dying) return;
   if (s.hit) u.hitT = HIT_REACT_TIME;
+  wearFace(u, s.act?.face ?? FACE.own);
   if (s.frozen) return; // frozen or stunned: the whole body holds its pose
   u.clock += dt;
-  if (u.mount) castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+  if (u.mount) {
+    castRoster()?.animateMount(u.mount, s.moving, s.speed ?? 1.2, dt, u.clock); // a mount exists only once the roster is in
+    if (s.act?.toss) u.mount.bones[1].rotation.x -= s.act.toss;
+  }
+  dropAct(u);
 
   const leader = swarmLeader(u);
   if (leader) {
     // A swarm member wears its leader's pose (23 bone rotations), not its own mixer.
-    for (let i = 0; i < u.bones.length; i++) {
-      u.bones[i].quaternion.copy(leader.bones[i].quaternion);
-      u.bones[i].position.copy(leader.bones[i].position);
-    }
+    copyPose(u, leader);
+    // The blade that grows through a blow is the whole swarm's.
+    for (const b of HOLDS) u.bones[b].scale.copy(leader.bones[b].scale);
+    layBones(u, s.act);
     return;
   }
 
@@ -182,18 +193,59 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
   else if (s.attacking) {
     if (s.cooldown <= pre) t = u.strike * d - s.cooldown * speed;
     else if (since <= post) t = u.strike * d + since * speed;
+    if (since >= 0 && since < dt) u.acc = 1; // the blow shows on its own frame, however seldom the mixer steps
   }
-  attack.time = Math.max(0, Math.min(d - 1e-3, t));
+  // A blow left half way fades from where it was: jumping to its first beat would throw the weapon up again.
+  if (want === 2 || u.weights[2] < 0.02) attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);
+  layBones(u, s.act);
 }
 
-/** Start a unit's Death_A (its swarm forgets it; it poses itself from now on). */
-export function startKitDeath(u: KitUnit): void {
+/** The bones a mood bends (anim/moods.ts): the arms, in the order of moves.ts ARM_BONES, and the head. */
+export const MOOD_BONES: readonly number[] = [...["upperarml", "lowerarml", "upperarmr", "lowerarmr"].map((b) => BONE_INDEX.get(b)!), HEAD_BONE];
+const HANDS = ["wristl", "wristr"].map((b) => BONE_INDEX.get(b)!);
+/** What a move makes grow: a weapon's slot, or a bare hand. */
+const HOLDS = [...HANDS, BONE_INDEX.get("handslotl")!, BONE_INDEX.get("handslotr")!];
+const TURN = new THREE.Quaternion();
+const TWIST = new THREE.Euler();
+
+/**
+ * Bend a unit's arms toward a mood's own pose (`k` 0..1) and turn and stretch
+ * its head, over whatever its clips did. The clips' pose is kept beside it and
+ * given back before they play on (the mixer only writes what has changed).
+ */
+export function dressMood(u: KitUnit, arms: readonly THREE.Quaternion[] | null, k: number, turn: number, up: number, tall: number, hands: number): void {
+  if (u.worn) return;
+  u.worn = true;
+  MOOD_BONES.forEach((b, i) => {
+    const q = u.bones[b].quaternion;
+    (u.kept[i] ??= new THREE.Quaternion()).copy(q);
+    if (arms && i < 4 && k > 0) q.slerp(arms[i], k);
+  });
+  const head = u.bones[HEAD_BONE];
+  if (turn || up) head.quaternion.multiply(TURN.setFromEuler(TWIST.set(-up, turn, 0, "YXZ")));
+  head.scale.set(1, tall, 1);
+  if (arms && k > 0) for (const b of HANDS) u.bones[b].scale.setScalar(1 + (hands - 1) * k);
+}
+
+/** Take a mood off again (see dressMood). */
+export function undressMood(u: KitUnit): void {
+  if (!u.worn) return;
+  u.worn = false;
+  MOOD_BONES.forEach((b, i) => u.bones[b].quaternion.copy(u.kept[i]));
+  u.bones[HEAD_BONE].scale.setScalar(1);
+  for (const b of HANDS) u.bones[b].scale.setScalar(1);
+}
+
+/** Start a unit's death (its swarm forgets it; it poses itself from now on): `fall` plays Death_A, else it keeps the pose it has. */
+export function startKitDeath(u: KitUnit, fall = true): void {
   if (u.dying) return;
   u.dying = true;
+  dropAct(u);
+  wearFace(u, FACE.own);
   leaveSwarm(u);
   const death = u.actions.death;
-  if (!death) return;
+  if (!death || !fall) return;
   for (const a of [u.actions.idle, u.actions.walk, u.actions.attack, u.actions.hit, u.actions.lower]) a?.setEffectiveWeight(0);
   death.reset();
   death.setLoop(THREE.LoopOnce, 1);

@@ -83,7 +83,7 @@ import type { CrewOutfit } from "../../cast/outfits";
 import type { CrewPose } from "../../cast/poses";
 import { crewMoment, type MomentCrew } from "../celebrate";
 import { towerDome } from "../arena/build";
-import { addShake, raiseShake, startKoZoom } from "../camera";
+import { addShake, raiseShake, restingCamera, startKoZoom } from "../camera";
 import { PLATE_GAP_PX } from "../fit";
 import { markShadowsDirty, registerTroopCaster } from "../post";
 import { campFold, contactRing, crownPop, emitSparks, kingWakeBurst } from "../fx/effects";
@@ -117,12 +117,26 @@ export interface TowerTeamColors {
 }
 
 /**
+ * Blue before blue: a castle wears its team's colour this much deeper (a
+ * share of its light) than its troops do, so your blue crowd stays clear of
+ * your blue King's roofs, and theirs of theirs, wherever they stand and with
+ * nothing changing on the way. Same hue, so whose castle it is reads as ever.
+ */
+export const CASTLE_SHADE = 0.58;
+const ROOF = new THREE.Color();
+
+/** The keep roof colour for a viewer team in a palette. */
+export function roofColor(team: Side, palette: TeamPalette): number {
+  return ROOF.setHex(teamColor(team, "main", palette)).multiplyScalar(CASTLE_SHADE).getHex();
+}
+
+/**
  * Team colours for a tower of sim side `side` under the current viewpoint,
  * in the team palette pref (colour-blind pair included).
  */
 export function towerTeamColors(side: Side, palette: TeamPalette = teamPalette()): TowerTeamColors {
   const team = teamSide(side);
-  return { team, cloth: teamColor(team, "main", palette), hp: unitHpColor(team, palette) };
+  return { team, cloth: roofColor(team, palette), hp: unitHpColor(team, palette) };
 }
 
 /**
@@ -388,11 +402,6 @@ interface TeamLive {
 const teamLive = new Set<TeamLive>();
 let livePalette: TeamPalette | null = null;
 
-/** The keep roof colour for a viewer team in a palette. */
-function roofColor(team: Side, palette: TeamPalette): number {
-  return teamColor(team, "main", palette);
-}
-
 /** Repaint every live tower and ruin for a palette (roofs, trim, banner, flag, HP fill). */
 export function repaintTowers(palette: TeamPalette): void {
   for (const t of teamLive) {
@@ -642,7 +651,7 @@ export function buildTowerMesh(e: Entity): EntityView {
     b: null,
     falling: false,
     crewYaw: 0,
-    see: far ? null : towerSee(root, keep, crew, camSide),
+    see: far ? null : towerSee(root, keep, crew, camSide, king),
     motion: new TowerMotion(keep.uniforms.uPose.value, keep.pivots, camSide, e.id * 1.7),
     lastHp: e.hp,
     lastCooldown: e.cooldown ?? 0,
@@ -681,12 +690,13 @@ function bodySoup(g: THREE.BufferGeometry, dx = 0, dy = 0, dz = 0): Float32Array
  * a box where the crew stands) and the windows of the keep's material (the
  * cannon shares it) and of a provider's crew.
  */
-function towerSee(root: THREE.Group, keep: KeepBuild, crew: Crew, camSide: number): SeeTower {
+function towerSee(root: THREE.Group, keep: KeepBuild, crew: Crew, camSide: number, king: boolean): SeeTower {
   const soups = [bodySoup(keep.mesh.geometry)];
   if (keep.gunMesh) soups.push(bodySoup(keep.gunMesh.geometry, keep.gunAt.x, keep.gunAt.y, keep.gunAt.z));
   soups.push(boxSoup(keep.crew.x, keep.crew.y, keep.crew.z, CREW_HALF, crew.height, CREW_HALF));
   const windows = [keep.see];
-  if (crew.kind === "provider") {
+  // (Your King's own figure stays whole: his face is worth more than a pair of boots behind it.)
+  if (crew.kind === "provider" && !king) {
     crew.unit.group.traverse((o) => {
       const w = (o as THREE.Mesh).isMesh ? materialSee((o as THREE.Mesh).material) : null;
       if (w && !windows.includes(w)) windows.push(w);
@@ -844,7 +854,8 @@ const V = new THREE.Vector3();
  * near plate the tray's ornament (plateFloor).
  */
 function updatePlate(b: Battle3D, rig: TowerRig, root: THREE.Object3D): void {
-  const cam = b.camera;
+  // The camera at rest: a shake used to push the King's plate off a tablet's edge and flip it over his roof for one frame.
+  const cam = restingCamera(b);
   const h = b.renderer.domElement.clientHeight || 1;
   const viewH = (cam.top - cam.bottom) / cam.zoom;
   const ppu = (h / viewH) * TOWER_SCALE; // CSS px per local unit
@@ -1289,7 +1300,7 @@ export function dropRubble(b: Battle3D, ax: number, ay: number, king: boolean, s
   const { stump, heap, flights } = craftRuin({
     king,
     radius: king ? KING_RADIUS : PRINCESS_RADIUS,
-    team: teamColor(team, "main", teamPalette()),
+    team: roofColor(team, teamPalette()),
     enemyTeam: team === "enemy",
     camSide: viewSide === "player" ? 1 : -1,
     style: towerStyle(LOOK, arabic ? "golden" : "classic"),

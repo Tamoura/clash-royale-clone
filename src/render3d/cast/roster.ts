@@ -21,6 +21,7 @@ import type { Edition, Variant } from "./types";
 
 export { setCastPalette } from "./bake";
 export { animateMount } from "./mounts";
+export { moodArms } from "./moves";
 
 /** The edition this page runs (the cast can still be asked for the other, e.g. by the contact sheet). */
 export function currentEdition(): Edition {

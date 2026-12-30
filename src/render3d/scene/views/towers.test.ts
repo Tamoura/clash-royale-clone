@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import type { Side } from "../../../game/arena";
 import type { Entity } from "../../../game/battle";
-import { TEAM, teamColor } from "../../teamColors";
-import { CAM_HOME, HP_COLOR, cameraZForView, setViewSide, toWorld } from "../common";
+import { LOOK_TEAM_BLUE, TEAM, setTeamLook, teamColor } from "../../teamColors";
+import { deltaE2000 } from "../../colorCheck.testkit";
+import { CAM_HOME, HP_COLOR, cameraZForView, setViewSide, toWorld, type EntityView } from "../common";
 import { ARABIC } from "../../theme";
 import {
   PLATE_HALF,
@@ -13,6 +14,7 @@ import {
   crewKindOf,
   kingSlumpTilt,
   repaintTowers,
+  roofColor,
   setTowerCrewProvider,
   towerKeepUniforms,
   towerPlateInfo,
@@ -26,7 +28,7 @@ import {
   type TowerCrewProvider,
 } from "./towers";
 import { segmentStops } from "../../towerHp";
-import { barKeepOuts } from "./barKeepOut";
+import { barKeepOuts, headBoxes } from "./barKeepOut";
 import { hpBarWidth } from "./animate";
 import { setHpFill } from "./troops";
 import type { KeepOut } from "../fx/glyphs";
@@ -72,33 +74,33 @@ afterEach(() => {
 
 describe("tower team colours follow the viewer (online guest)", () => {
   it("the default (host) view keeps the sim sides' colours", () => {
-    expect(towerTeamColors("player")).toEqual({ team: "player", cloth: teamColor("player"), hp: HP_COLOR.player });
-    expect(towerTeamColors("enemy")).toEqual({ team: "enemy", cloth: teamColor("enemy"), hp: HP_COLOR.enemy });
-    expect(built("player")).toEqual({ cloth: teamColor("player"), hp: HP_COLOR.player });
-    expect(built("enemy")).toEqual({ cloth: teamColor("enemy"), hp: HP_COLOR.enemy });
+    expect(towerTeamColors("player")).toEqual({ team: "player", cloth: roofColor("player", "default"), hp: HP_COLOR.player });
+    expect(towerTeamColors("enemy")).toEqual({ team: "enemy", cloth: roofColor("enemy", "default"), hp: HP_COLOR.enemy });
+    expect(built("player")).toEqual({ cloth: roofColor("player", "default"), hp: HP_COLOR.player });
+    expect(built("enemy")).toEqual({ cloth: roofColor("enemy", "default"), hp: HP_COLOR.enemy });
   });
 
   it("the guest's own towers (sim 'enemy') wear the player team, the host's the enemy team", () => {
     setViewSide("enemy");
-    expect(towerTeamColors("enemy")).toEqual({ team: "player", cloth: teamColor("player"), hp: HP_COLOR.player });
-    expect(towerTeamColors("player")).toEqual({ team: "enemy", cloth: teamColor("enemy"), hp: HP_COLOR.enemy });
-    expect(built("enemy")).toEqual({ cloth: teamColor("player"), hp: HP_COLOR.player });
-    expect(built("player")).toEqual({ cloth: teamColor("enemy"), hp: HP_COLOR.enemy });
+    expect(towerTeamColors("enemy")).toEqual({ team: "player", cloth: roofColor("player", "default"), hp: HP_COLOR.player });
+    expect(towerTeamColors("player")).toEqual({ team: "enemy", cloth: roofColor("enemy", "default"), hp: HP_COLOR.enemy });
+    expect(built("enemy")).toEqual({ cloth: roofColor("player", "default"), hp: HP_COLOR.player });
+    expect(built("player")).toEqual({ cloth: roofColor("enemy", "default"), hp: HP_COLOR.enemy });
   });
 
   it("a king tower follows the same rule", () => {
     setViewSide("enemy");
     const v = buildTowerMesh(tower("enemy", "king-tower"));
     expect((v.hpFill.material as THREE.MeshBasicMaterial).color.getHex()).toBe(HP_COLOR.player);
-    expect(towerKeepUniforms(v)!.uTeam.value.getHex()).toBe(teamColor("player"));
+    expect(towerKeepUniforms(v)!.uTeam.value.getHex()).toBe(roofColor("player", "default"));
   });
 
   it("roofs and HP bars honour the colour-blind palette, by team", () => {
-    expect(towerTeamColors("player", "cb")).toMatchObject({ cloth: TEAM.cb.player.main, hp: TEAM.cb.player.main });
-    expect(towerTeamColors("enemy", "cb")).toMatchObject({ cloth: TEAM.cb.enemy.main, hp: TEAM.cb.enemy.main });
+    expect(towerTeamColors("player", "cb")).toMatchObject({ cloth: roofColor("player", "cb"), hp: TEAM.cb.player.main });
+    expect(towerTeamColors("enemy", "cb")).toMatchObject({ cloth: roofColor("enemy", "cb"), hp: TEAM.cb.enemy.main });
     setViewSide("enemy");
-    expect(towerTeamColors("enemy", "cb").cloth).toBe(TEAM.cb.player.main);
-    expect(towerTeamColors("player", "cb").cloth).toBe(TEAM.cb.enemy.main);
+    expect(towerTeamColors("enemy", "cb").cloth).toBe(roofColor("player", "cb"));
+    expect(towerTeamColors("player", "cb").cloth).toBe(roofColor("enemy", "cb"));
   });
 
   it("repaints standing towers live when the palette changes", () => {
@@ -107,11 +109,11 @@ describe("tower team colours follow the viewer (online guest)", () => {
     const mine = buildTowerMesh(tower("player", "king-tower"));
     scene.add(enemy.root, mine.root);
     repaintTowers("cb");
-    expect(towerKeepUniforms(enemy)!.uTeam.value.getHex()).toBe(TEAM.cb.enemy.main);
-    expect(towerKeepUniforms(mine)!.uTeam.value.getHex()).toBe(TEAM.cb.player.main);
+    expect(towerKeepUniforms(enemy)!.uTeam.value.getHex()).toBe(roofColor("enemy", "cb"));
+    expect(towerKeepUniforms(mine)!.uTeam.value.getHex()).toBe(roofColor("player", "cb"));
     expect((enemy.hpFill.material as THREE.MeshBasicMaterial).color.getHex()).toBe(TEAM.cb.enemy.main);
     repaintTowers("default");
-    expect(towerKeepUniforms(enemy)!.uTeam.value.getHex()).toBe(TEAM.default.enemy.main);
+    expect(towerKeepUniforms(enemy)!.uTeam.value.getHex()).toBe(roofColor("enemy", "default"));
   });
 
   it("every team cue in towers.ts goes through towerTeamColors or the viewer team (no raw sim-side colour)", () => {
@@ -119,6 +121,34 @@ describe("tower team colours follow the viewer (online guest)", () => {
     expect(towersSource).not.toMatch(/HP_COLOR\[/);
     // The baked hand-built crew is cached per viewer team, not per sim side.
     expect(towersSource).toMatch(/bakeRig\(rig, `[^`]*\$\{team\}/);
+  });
+
+  it("blue before blue: a castle wears its team's hue in a deeper shade than its troops, in every look and palette (round 14)", () => {
+    const hsl = { h: 0, s: 0, l: 0 };
+    const lum = (hex: number): number => {
+      const c = new THREE.Color(hex);
+      return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    };
+    const hue = (hex: number): number => new THREE.Color(hex).getHSL(hsl, THREE.SRGBColorSpace).h * 360;
+    try {
+      for (const look of [null, ...Object.keys(LOOK_TEAM_BLUE)]) {
+        setTeamLook(look);
+        for (const palette of ["default", "cb"] as const) {
+          for (const side of ["player", "enemy"] as const) {
+            const troop = teamColor(side, "main", palette);
+            const roof = roofColor(side, palette);
+            const at = `${look} ${palette} ${side}`;
+            expect(Math.abs(((hue(roof) - hue(troop) + 540) % 360) - 180), at).toBeLessThan(6);
+            expect(lum(roof), at).toBeLessThan(lum(troop) * 0.6);
+            expect(deltaE2000(roof, troop), at).toBeGreaterThan(8);
+          }
+          // Whose castle it is reads as plainly as before.
+          expect(deltaE2000(roofColor("player", palette), roofColor("enemy", palette)), `${look} ${palette}`).toBeGreaterThan(35);
+        }
+      }
+    } finally {
+      setTeamLook(null);
+    }
   });
 });
 
@@ -291,6 +321,28 @@ describe("tower HP plates", () => {
     king.hpGroup.visible = false;
     out.length = 0;
     barKeepOuts([king], [], cam, 390, 720, out);
+    expect(out).toHaveLength(0);
+  });
+
+  it("and off the heads of the troops on stage: from the leaned crown down to the shoulders, never a tower's (round 14)", () => {
+    const cam = battleCamera();
+    const root = new THREE.Group();
+    root.position.set(2, 0, 3);
+    const hpGroup = new THREE.Group();
+    Object.assign(hpGroup.userData, { lift: 1.8, half: 0.5 });
+    const troop = { root, hpGroup, isTroop: true } as unknown as EntityView;
+    const out: KeepOut[] = [];
+    headBoxes([troop, placed("enemy", "king-tower")], cam, out);
+    expect(out).toHaveLength(1);
+    const [head] = out;
+    const at = (y: number): THREE.Vector3 => P.set(2, y, 3).applyMatrix4(cam.matrixWorldInverse);
+    expect((head.x0 + head.x1) / 2).toBeCloseTo(at(0).x, 5);
+    expect(head.x1 - head.x0).toBeGreaterThan(0.9);
+    expect(head.y1).toBeGreaterThan(at(1.8).y); // it leans back: its crown stands higher on the screen than an upright one's
+    expect(head.y0).toBeGreaterThan(at(0.4).y); // its body and feet are not in the way
+    root.visible = false;
+    out.length = 0;
+    headBoxes([troop], cam, out);
     expect(out).toHaveLength(0);
   });
 

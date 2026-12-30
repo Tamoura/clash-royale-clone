@@ -34,10 +34,13 @@ export function towerPlateKind(king: boolean, far: boolean): PlateKind {
  * extra bold; the zero is a dot). Measured in the browser.
  */
 export const HP_NUMBER_FONT_PX = 18;
-/** A plate's height (CSS px): the number, its padding and border. */
-export const HP_PLATE_PX = 24;
+/**
+ * A plate's height (CSS px): the number and a sliver of plate round it. It
+ * was 24 and hid the heads of troops behind your side towers (round 14).
+ */
+export const HP_PLATE_PX = 20;
 /** CSS px between a plate and its bar (above it, or beside it). */
-export const HP_PLATE_GAP_PX = 2;
+export const HP_PLATE_GAP_PX = 1;
 /** CSS px a plate keeps from the scoreboard and the screen's top. */
 export const HP_PLATE_CLEAR_PX = 2;
 /** Segments in a far side tower's bar (a fifth of its health each). */
@@ -61,7 +64,7 @@ export function hpPlateLabel(value: number, arabic: boolean = ARABIC): string {
  * with it like the rest of the game's text.
  */
 export function hpPlateWidthPx(chars: number, arabic: boolean = ARABIC, scale = 1): number {
-  return ((arabicDigits(arabic) ? 9 : 12) * chars + 16) * scale;
+  return ((arabicDigits(arabic) ? 9 : 12) * chars + 12) * scale;
 }
 
 /** A plate's height (CSS px) at the Settings text size `scale`. */
@@ -202,6 +205,9 @@ export const PLATE_SIDE_SETTLE_MS = 300;
  */
 export const PLATE_KEEP_SLACK_PX = 6;
 
+/** A plate that has gone glassy over a troop stays so until the troop is this far (CSS px) clear of it. */
+export const PLATE_GLASS_SLACK_PX = 5;
+
 /** The segment boundaries along a bar, as fractions of its fill. */
 export function segmentStops(n: number = HP_SEGMENTS): number[] {
   return Array.from({ length: Math.max(0, n - 1) }, (_, i) => (i + 1) / n);
@@ -225,6 +231,8 @@ interface Plate {
   /** The better side it is waiting to move to, and since when (ms). */
   wantSide: PlateSide | null;
   wantSince: number;
+  /** A troop stands behind it: its plate has thinned to glass (thin). */
+  glass: boolean;
   /** Its side was clear when it went there (else it stands on the fallback, left of the shield, with nothing clear). */
   sideClear: boolean;
 }
@@ -303,6 +311,7 @@ export class TowerHpLayer {
           placedOnce: false,
           wantSide: null,
           wantSince: 0,
+          glass: false,
           sideClear: true,
         };
         this.plates.set(s.id, p);
@@ -370,6 +379,27 @@ export class TowerHpLayer {
       if (seen.has(id)) continue;
       p.el.remove();
       this.plates.delete(id);
+    }
+  }
+
+  /**
+   * Thin to glass each plate that lies over one of `troops` (CSS px, the
+   * first `n` of the list), so the figure shows behind the number; the digits
+   * keep their full strength and their dark edge. The style sheet fades it.
+   */
+  thin(troops: readonly PxBox[], n: number = troops.length): void {
+    for (const p of this.plates.values()) {
+      const b = p.box;
+      const m = p.glass ? PLATE_GLASS_SLACK_PX : 0; // a troop at the edge never makes it blink
+      let over = false;
+      for (let i = 0; i < n && !over; i++) {
+        const t = troops[i];
+        over = t.x0 < b.x1 + m && t.x1 > b.x0 - m && t.y0 < b.y1 + m && t.y1 > b.y0 - m;
+      }
+      if (over === p.glass) continue;
+      p.glass = over;
+      if (over) p.el.dataset.glass = "";
+      else delete p.el.dataset.glass;
     }
   }
 

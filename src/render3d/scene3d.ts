@@ -107,7 +107,7 @@ import { getPrefs, reducedMotion } from "../ui/prefs";
 import type { EmoteArt } from "../ui/emoteArt";
 import { CLAP_SEC, GUST_SEC, LANTERN_FLARE_SEC } from "./scene/arena/flourish";
 import { TowerHpLayer, type HpNumberSpot, type PxBox } from "./towerHp";
-import { barKeepOuts } from "./scene/views/barKeepOut";
+import { barKeepOuts, headBoxes, troopBoxes } from "./scene/views/barKeepOut";
 
 /** How often the health numbers re-read the HUD chips they keep clear of (ms): the chips change rarely. */
 const HP_OBSTACLE_MS = 250;
@@ -257,6 +257,8 @@ export class Battle3D {
   /** The towers' health numbers, over the canvas (towerHp.ts). */
   private readonly hpLayer: TowerHpLayer;
   private readonly hpSpots: HpNumberSpot[] = [];
+  /** Troops on screen, for the plates over them to thin (reused every frame). */
+  private readonly underPlates: PxBox[] = [];
   /**
    * @internal Your troops behind your own towers show through them
    * (scene/views/seeThrough.ts). Staging and tests can switch it off.
@@ -298,8 +300,9 @@ export class Battle3D {
     frameOrtho(this);
     const fx = initFx(this); // pooled particles, decals, damage numbers (fx/pool.ts)
     // Damage numbers step aside off every health bar and tower number (fx/glyphs.ts).
-    fx.glyphs.keepOutSource = (out) => {
+    fx.glyphs.keepOutSource = (out, heads) => {
       const c = this.renderer.domElement;
+      headBoxes(this.views.values(), this.camera, heads);
       return barKeepOuts(this.views.values(), this.hpLayer.boxes(), this.camera, c.clientWidth, c.clientHeight, out);
     };
 
@@ -790,6 +793,8 @@ export class Battle3D {
       ]);
     }
     this.syncState = state;
+    // A battle that has its result takes no more steps: drawn as it stands, not swinging to and fro within its last one.
+    if (state.result) alpha = 1;
     // The cast leans toward THIS frame's camera (the guest's flipped view
     // included) before any unit or tower crew is built or posed.
     setLeanCamera(this.camera);
@@ -992,6 +997,7 @@ export class Battle3D {
       getPrefs().textScale,
       this.hpClockMs,
     );
+    this.hpLayer.thin(this.underPlates, troopBoxes(this.views.values(), restingCamera(this), c.clientWidth, c.clientHeight, this.underPlates));
   }
 
   /**

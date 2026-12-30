@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { THEME } from "../theme";
-import { ball, beard, box, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, helmWrap, inHand, musket, pack, quiver, scimitar, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
+import { ball, beard, box, cap, capelet, cone, crown, cyl, dressTeamFront, drape, headband, helmWrap, inHand, musket, pack, quiver, scimitar, swarmTurban, tabard, teamFront, torus, turban, turbanHelmet, x, HEAD_TOP, HEAD_Y } from "./props";
 import { SWARM_HEAD_SCALE } from "./rules";
 import type { Paint, Variant } from "./types";
 
@@ -256,6 +256,7 @@ export const GOLDEN: Record<string, Variant> = {
     idle: "2H_Melee_Idle",
     walk: "Walking_A",
     attack: "2H_Melee_Attack_Spin",
+    move: "hurl",
     strike: 0.45,
     back: ["dark wound turban with a team band", "double axe held out"],
   },
@@ -472,13 +473,14 @@ export const GOLDEN: Record<string, Variant> = {
     paint: { "1,0": 0x4a3020, "0,1": SAND, "1,1": "team" },
     headScale: SWARM_HEAD_SCALE,
     extras: [
-      ...turban("team", SAND, HEAD_TOP - 0.18, 0.5),
+      ...swarmTurban(SAND),
       inHand(0x8a5a2e, () => cyl(0.045, 0.05, 2.0, 0, 0.55, 0, 6)),
       inHand(0xd8e2ec, () => cone(0.09, 0.3, 0, 1.68, 0, 0, 0, 6)),
     ],
     idle: "Idle",
     walk: "Running_A",
     attack: "1H_Melee_Attack_Stab",
+    move: "jab",
     strike: 0.4,
     back: ["team-colour turban round a sand roll", "spear standing tall past the head"],
   },
@@ -498,8 +500,8 @@ export const GOLDEN: Record<string, Variant> = {
       x("handslotr", GOLD, () => cyl(0.27, 0.27, 0.12, 0, 1.12, 0, 14), { local: true }),
       x("handslotr", GOLD, () => cyl(0.24, 0.24, 0.08, 0, 0.6, 0, 14), { local: true }),
     ],
-    idle: "2H_Ranged_Aiming",
-    walk: "Walking_A",
+    idle: "Idle", // not the aiming clip: that one lays the cannon to his cheek
+    walk: "Walking_B",
     attack: "2H_Ranged_Shoot",
     strike: 0.3,
     back: ["white turban with a team band on a big head", "bronze bombard out past the body", "team mantle"],

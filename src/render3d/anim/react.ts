@@ -61,14 +61,14 @@ export function strikePose(windup: number, since: number, style: AttackStyle, we
     const out01 = since < LUNGE_OUT;
     const k = (out01 ? 0.45 + 0.55 * smooth(since / LUNGE_OUT) : 1 - smooth((since - LUNGE_OUT) / LUNGE_BACK)) * (style === "spin" ? 0.35 : 1);
     fwd = LUNGE[weight] * k;
-    nod = 0.23 * k;
+    nod = 0.14 * k;
     tall = out01 ? 0 : (slam ? -0.16 : -0.09) * k;
   } else {
-    // Gather: lean back and sink a little; a heavy arm goes up on its toes.
+    // Gather: lean back and sink a little; a heavy arm goes up on its toes, a lance's horse rears.
     const g = windup * windup;
     fwd = -0.16 * g;
-    nod = -0.17 * g;
-    up = (slam ? 0.14 : 0.03) * g;
+    nod = (style === "thrust" ? -0.3 : -0.17) * g;
+    up = (slam || style === "thrust" ? 0.14 : 0.03) * g;
     tall = (slam ? 0.07 : -0.05) * g;
   }
   out.fwd = amount * fwd;

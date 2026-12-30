@@ -38,6 +38,7 @@ export {
   leanQuaternion,
   setLeanCamera,
   startKitDeath,
+  swarmLeader,
   stepKitDeath,
   LEAN,
   LEAN_DEG,

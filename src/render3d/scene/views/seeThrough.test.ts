@@ -256,6 +256,8 @@ describe("only YOUR towers and YOUR troops take part", () => {
   });
 });
 
+const toV = (p: TroopPlace): THREE.Vector3 => new THREE.Vector3(p.x, (p.foot + p.head) / 2, p.z);
+
 describe("the windows open, fade and close", () => {
   function setup(): { cam: THREE.OrthographicCamera; tower: SeeTower; troop: SeeTroop } {
     const tower = seeTowerOf(placedTower(towerEntity(1, "player", "princess-tower", 3.5, 25.5)))!;
@@ -293,9 +295,45 @@ describe("the windows open, fade and close", () => {
 
   it("shows at most SEE_SLOTS troops through one tower", () => {
     const { cam, tower } = setup();
-    const many: SeeTroop[] = [2.9, 3.2, 3.5, 3.8, 4.1, 4.4].map((x) => ({ key: {}, place: troopAt(x, 23, 1.9, 0.3) }));
+    const many: SeeTroop[] = [2.9, 3.2, 3.5, 3.8, 4.1, 4.4].map((x) => ({ key: {}, place: troopAt(x, 23, 1.9, 0.5) }));
     updateSeeThrough(cam, 390, 844, [tower], many, 1, true);
     expect(tower.windows[0].uSeeN.value).toBe(SEE_SLOTS);
+  });
+
+  it("shows a whole swarm through one window as wide as the pack, and one more for the Knight beside it", () => {
+    const { cam, tower, troop } = setup();
+    const xs = [2.9, 3.2, 3.5, 3.8, 4.1, 4.4];
+    const pack: SeeTroop[] = xs.map((x) => ({ key: {}, place: troopAt(x, 23, 1.9, 0.3) }));
+    const w = tower.windows[0];
+    updateSeeThrough(cam, 390, 844, [tower], pack, 1, true);
+    expect(w.uSeeN.value).toBe(1);
+    // Every member's middle is inside the part that is fully open or on its soft edge.
+    const v = new THREE.Vector3();
+    const [a, b] = [w.uSeeA.value[0], w.uSeeB.value[0]];
+    for (const q of pack) {
+      v.set(q.place.x, (q.place.foot + q.place.head) / 2, q.place.z).project(cam);
+      expect(Math.abs((v.x * 390) / 2 - a.x)).toBeLessThan(b.x);
+      expect(v.z).toBeLessThan(1);
+    }
+    expect(b.w).toBeGreaterThan(b.x * 0.5);
+    updateSeeThrough(cam, 390, 844, [tower], [...pack, troop], 1, true);
+    expect(w.uSeeN.value).toBe(2);
+  });
+
+  it("a swarm that has parted round the tower opens a window each side and leaves what stands between them whole", () => {
+    const { cam, tower } = setup();
+    const at = (gap: number): SeeTroop[] => [-0.3, -0.15, 0, gap, gap + 0.15, gap + 0.3].map((x) => ({ key: {}, place: troopAt(3.5 - gap / 2 + x, 23, 1.9, 0.3) }));
+    const w = tower.windows[0];
+    const inner = (): number => Math.min(...[0, 1].map((i) => Math.abs(w.uSeeA.value[i].x - mid) - w.uSeeB.value[i].x));
+    const mid = (toV(troopAt(3.5, 23)).project(cam).x * 390) / 2;
+    // Just parted: the two windows still meet in the middle, so nothing jumps.
+    updateSeeThrough(cam, 390, 844, [tower], at(0.76), 1, true);
+    expect(w.uSeeN.value).toBe(2);
+    expect(inner()).toBeLessThan(0.5);
+    const pack = at(1.8);
+    updateSeeThrough(cam, 390, 844, [tower], pack, 1, true);
+    expect(w.uSeeN.value).toBe(2);
+    expect(inner()).toBeGreaterThan(3);
   });
 
   it("a tower that is no longer passed (it fell) drops the troop's window", () => {

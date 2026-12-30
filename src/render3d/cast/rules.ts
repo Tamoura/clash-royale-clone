@@ -1,7 +1,8 @@
 /**
  * TEAM RULE of the cast (art bible 6), as data the bake and the tests share:
  *
- * - team colour goes ONLY on the largest back-visible cloth (cape, mantle,
+ * - team colour ("team", "teamDark", or the pale "teamLight" mark of a swarm
+ *   hood) goes ONLY on the largest back-visible cloth (cape, mantle,
  *   hood or tabard), plus the team disc, on a swarm member's headgear
  *   (SWARM RULE below) and on a Golden Age troop's top-third cloth
  *   (TOP-THIRD RULE below);
@@ -64,8 +65,15 @@ export const HAIR_SWATCH: Partial<Record<FileId, Swatch>> = {
  * smaller head than the cast's HEAD_SCALE, and a packed swarm reads as many
  * small soldiers of one side. Drawing only: where they stand and what they
  * hit never change.
+ *
+ * Round 14: fifteen alike heads were still one flat patch of team colour (and
+ * looked like the domes of their own castle). A swarm card's headgear now
+ * comes in three cuts, each with a pale mark on the crown ("teamLight") that
+ * the shader rings with a dark edge, and each member wears one of them in one
+ * of three close shades (mates.ts). 0.8 (it was 0.9) leaves a little more air
+ * between packed heads.
  */
-export const SWARM_HEAD_SCALE = 0.9;
+export const SWARM_HEAD_SCALE = 0.8;
 
 /*
  * TOP-THIRD RULE (Golden Age). The battle camera sees mostly heads and
@@ -111,7 +119,7 @@ export function teamRuleViolations(id: string, v: Variant): string[] {
   const out: string[] = [];
   const hues = teamHues();
   const cloth = new Set(CLOTH_SWATCHES[v.file] ?? []);
-  const isTeam = (p: Paint | undefined): boolean => p === "team" || p === "teamDark";
+  const isTeam = (p: Paint | undefined): boolean => typeof p === "string";
   if (v.team && !CLOTH_MESH.test(v.team.source)) out.push(`${id}: team mesh test ${v.team} is not cloth`);
   for (const [k, p] of Object.entries(v.paint ?? {})) {
     if (isTeam(p as Paint) && !cloth.has(k as Swatch)) out.push(`${id}: team paint on non-cloth swatch ${k}`);

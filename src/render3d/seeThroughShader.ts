@@ -16,7 +16,7 @@ import * as THREE from "three";
 /** Troops one material can show through it at once. */
 export const SEE_SLOTS = 4;
 
-/** One material's windows: A = foot.xy, head.xy (CSS px from the canvas centre); B = radius px, view z, strength 0..1, unused. */
+/** One material's windows: A = foot.xy, head.xy (CSS px from the canvas centre); B = radius px, view z, strength 0..1, the radius up to which the window is fully open. */
 export interface SeeUniforms {
   uSeeA: { value: THREE.Vector4[] };
   uSeeB: { value: THREE.Vector4[] };
@@ -52,6 +52,7 @@ varying vec3 vSeeP;`;
 const VERT_MAIN = /* glsl */ `
 vSeeP = vec3(gl_Position.xy / gl_Position.w, mvPosition.z);`;
 
+// (seeCut answers in quarters: each has one even weave of its own, where every step between them is a scatter of specks.)
 const FRAG_PARS = /* glsl */ `
 #define SEE_SLOTS ${SEE_SLOTS}
 uniform vec4 uSeeA[SEE_SLOTS];
@@ -78,9 +79,9 @@ float seeCut() {
     vec2 ab = a.zw - a.xy;
     float t = clamp(dot(p - a.xy, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
     float d = length(p - a.xy - ab * t);
-    f = max(f, b.z * (1.0 - smoothstep(b.x * 0.55, b.x, d)));
+    f = max(f, b.z * (1.0 - smoothstep(b.w, b.x, d)));
   }
-  return f;
+  return floor(f * 4.0 + 0.5) * 0.25;
 }`;
 
 /**
@@ -89,21 +90,25 @@ float seeCut() {
  */
 const FRAG_MAIN = /* glsl */ `
 if (seeCut() > seeBayer(gl_FragCoord.xy)) discard;`;
+/** The same, with the ink (0..1 in the GLSL float `ink`) gone almost whole: dark specks over a troop are what hid it. */
+const fragInk = (ink: string): string => /* glsl */ `
+if (seeCut() > seeBayer(gl_FragCoord.xy) * (1.0 - 0.9 * ${ink})) discard;`;
 
 /**
  * Teach a three.js shader (in onBeforeCompile) the see-through window, with
  * this material's own windows `u`. The vertex part goes after the vertex
  * shader's last chunk (`fog_vertex`), so any earlier change to gl_Position
- * (an ink hull's push) is the one it reads.
+ * (an ink hull's push) is the one it reads. `ink`: a float varying that is 1
+ * on the material's ink.
  */
-export function installSee(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }, u: SeeUniforms): void {
+export function installSee(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }, u: SeeUniforms, ink?: string): void {
   Object.assign(shader.uniforms, SEE_SHARED, u);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", `#include <common>${VERT_PARS}`)
     .replace("#include <fog_vertex>", `#include <fog_vertex>${VERT_MAIN}`);
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", `#include <common>${FRAG_PARS}`)
-    .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${FRAG_MAIN}`);
+    .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${ink ? fragInk(ink) : FRAG_MAIN}`);
 }
 
 /** The same 4x4 threshold on the CPU (tests): pixel (x, y) → (0, 1). */

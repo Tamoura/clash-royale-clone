@@ -5,6 +5,7 @@
  */
 import type * as THREE from "three";
 import type { MountSpec } from "./mounts";
+import type { MoveId } from "./moves";
 
 /** Character files packed by tools/troop-pack.mjs into public/models/troops/. */
 export const FILES = ["knight", "barbarian", "mage", "rogue", "rogue_hooded", "skeleton_minion"] as const;
@@ -18,9 +19,9 @@ export type Swatch = `${number},${number}`;
 
 /**
  * What a swatch, mesh or primitive is painted with: a fixed signature
- * colour, or the unit's team shade (cloth only, see TEAM RULE in rules.ts).
+ * colour, or one of the unit's team shades (cloth only, see TEAM RULE in rules.ts).
  */
-export type Paint = number | "team" | "teamDark";
+export type Paint = number | "team" | "teamDark" | "teamLight";
 
 /** A primitive prop of our own, skinned rigidly to one bone. */
 export interface Extra {
@@ -34,6 +35,8 @@ export interface Extra {
   open?: boolean;
   /** Team paint is only allowed on cloth (a sash, tabard or mantle): say so. */
   cloth?: boolean;
+  /** Worn only by a swarm mate in this cap (1 to mates.ts MATE_CAPS); left out: worn by all. */
+  mate?: number;
   /** Not scaled with the head even when riding the head bone (default: head extras grow with the head). */
   fixed?: boolean;
 }
@@ -78,6 +81,8 @@ export interface Variant {
   idle: string;
   walk: string;
   attack: string;
+  /** Its own attack move, where the one that stands in for `attack` (moves.ts) is not it. */
+  move?: MoveId;
   /** Where in the attack clip the blow lands (0..1). */
   strike: number;
   /** A rider: the procedural mount it sits on (idle / walk / attack then drive the upper body only; the legs keep Sit_Chair_Idle). */

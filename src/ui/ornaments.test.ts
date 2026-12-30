@@ -25,7 +25,7 @@ import { buildTowerMesh } from "../render3d/scene/views/towers";
 import { craftKeep } from "../render3d/scene/views/towerCraft";
 import { towerFlair, towerStyle, trimFlair } from "../render3d/scene/views/towerStyles";
 import { ARABIC_LOOK } from "../render3d/arenaLooks";
-import { archGateway, brassFinial, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
+import { brassFinial, lanternGate, makeLantern, onionDome, towerDome } from "../render3d/scene/arena/build";
 import { toon } from "../render3d/characters3d";
 import { THEME } from "../render3d/theme";
 import { crestPatternArt, eidCrestArt, lanternStringArt, rosetteArt } from "./crestArt";
@@ -42,6 +42,8 @@ import { helperCrestArt } from "./helperArt";
 import { DIZZY_SWIRL_SVG } from "./whatsNew";
 import { ATLAS_GRID, ATLAS_SIZE, CELL, DECAL_COLS, paintDecalAtlas, paintParticleAtlas } from "../render3d/scene/fx/atlas";
 import { paintGlyphs } from "../render3d/scene/fx/glyphs";
+import { FACE_CELLS, SMUDGE, SMUDGES, paintEyes, paintIce } from "../render3d/scene/fx/faces";
+import { ASH, ASH_LEAVES } from "../render3d/cast/bake";
 import { paintStunSwirls } from "../render3d/scene/views/troops";
 import { STONE_COURSES, STONE_PX, paintStone, paintZelligeBand } from "../render3d/scene/views/towerCraft";
 import { bandMotif, GROUND_PX, ZELLIGE_BAND } from "../render3d/scene/arena/groundPaint";
@@ -298,17 +300,15 @@ describe("no crescent on a tower that is smashed in battle", () => {
 
 /**
  * Owner rule: no crescent is drawn anywhere, so the arena's fixed pieces
- * carry brass tops too (S06, round 9): the bridges' horseshoe gateways and
- * the domes on their posts.
+ * carry brass tops too (S06, round 9): the bridges' lantern gates and the
+ * domes on their posts.
  */
 describe("no crescent on the Golden Age bridges", () => {
-  it("the gateway and the post domes carry brass tops", () => {
-    // The gateway's only part rings are its semicircular arch and the arch's
-    // gold trim (exactly half a ring, standing over the deck); the crescent
-    // it carried on top (1.35 of a half ring) is gone.
-    expect(crescentsIn(() => archGateway())).toEqual({ partRings: 2, lunes: 0, keeps: 0 });
-    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([Math.PI, Math.PI]);
-    expect(archGateway().getObjectByName("brass-finial")).toBeDefined();
+  it("the lantern gate and the post domes carry no ring, lune or crescent, and the domes brass tops", () => {
+    // The gate was a horseshoe arch (two half rings) until round 14; it is two
+    // posts with a lantern each now, and no part of a ring is left on it.
+    expect(crescentsIn(() => lanternGate())).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
+    expect(seen.arcs.filter((a) => a < Math.PI * 2 - 1e-6)).toEqual([]);
     expect(crescentsIn(() => onionDome(0.16, THEME.teal))).toEqual({ partRings: 0, lunes: 0, keeps: 0 });
     expect(onionDome(0.16, THEME.teal).children[3].name).toBe("brass-finial");
   });
@@ -1447,6 +1447,37 @@ describe("no star, sparkle or cross painted on a canvas (round 10)", () => {
       expect(r.texts.join("")).not.toContain("*");
       for (const t of r.texts) expect(marksTyped(t), t).toEqual([]);
     }
+  });
+
+  it("the eyes and the ice block a spell leaves on a troop, in both editions", () => {
+    for (const kind of FACE_CELLS) {
+      const r = recordingCanvas();
+      paintEyes(r.ctx, kind);
+      expect(r.pieces.length, kind).toBeGreaterThan(0);
+      expect(marksDrawn(r.pieces), kind).toEqual([]);
+    }
+    for (const golden of [false, true]) {
+      const r = recordingCanvas();
+      paintIce(r.ctx, 256, 256, golden);
+      expect(r.pieces.length).toBeGreaterThan(0);
+      expect(marksDrawn(r.pieces)).toEqual([]);
+    }
+  });
+
+  it("a troop caught by a Fireball is dusted with ash, never blackened: its hat keeps its colour and its face stays clear", () => {
+    // Over a hat or a veil: a mid grey at the darkest, and a good part of the cloth's own colour with it.
+    expect(Math.min(...ASH)).toBeGreaterThan(0.07);
+    expect(ASH_LEAVES).toBeGreaterThanOrEqual(0.3);
+    // On the face: light streaks, on the cheeks only (below the eyes, out to the sides), a small part of it.
+    const n = parseInt(SMUDGE.slice(1), 16);
+    expect(Math.min(n >> 16, (n >> 8) & 255, n & 255)).toBeGreaterThan(0x80);
+    let area = 0;
+    for (const [x, y, dx, dy, w] of SMUDGES) {
+      area += (Math.hypot(dx, dy) + w) * w;
+      expect(y).toBeGreaterThan(24);
+      expect(Math.min(Math.abs(x), Math.abs(x + dx))).toBeGreaterThan(30);
+    }
+    expect(area).toBeLessThan(0.08 * 100 * 90);
   });
 
   it("a stunned troop's swirls, the towers' tile band and the legendary cards' gold beads", () => {

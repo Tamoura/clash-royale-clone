@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ARENA_HEIGHT, ARENA_WIDTH, towerSpots } from "../../../game/arena";
+import { ARENA_HEIGHT, ARENA_WIDTH, BRIDGE_XS, RIVER_Y, towerSpots } from "../../../game/arena";
 import { BACKDROP_KINDS, ISLAMIC_LOOKS, LOOKS, lookForArena, stagePalette, type ArenaLook } from "../../arenaLooks";
 import { ARENAS } from "../../../meta/arenas";
 import { deltaE2000 } from "../../colorCheck.testkit";
@@ -25,8 +25,8 @@ import { makeCrowd, orientSeats, poseCrowd } from "./crowd";
 import { LightPools, NIGHT_NATIVE_FLOOR, poolIntensity } from "./lightPools";
 import { toon } from "../../characters3d";
 import { FAR_EDGE } from "../fit";
-import { END_STRING_Y, FestoonCurve, LANTERN_X } from "./build";
-import { setViewSide } from "../common";
+import { END_STRING_Y, FestoonCurve, LANTERN_X, lanternGate } from "./build";
+import { setViewSide, toWorld } from "../common";
 import { tone } from "../views/towerCraft";
 import { towerTeamColors } from "../views/towers";
 import { teamColor } from "../../teamColors";
@@ -583,6 +583,41 @@ const label = `${look.id} (${c === cool ? "shade" : "sun"})`;
     expect(meshes.map((m) => m.name)).toEqual(["ice-bridges"]);
   });
 
+  it("no bridge of either edition stands over its own deck: nobody crossing is hidden (round 14)", () => {
+    // The middle of the deck (a troop's body keeps to it) is clear from ankle height up, and the posts beside it stay under a head.
+    const DECK = 0.42;
+    const POST = 1.75;
+    const v = new THREE.Vector3();
+    const check = (at: string, root: THREE.Object3D, xs: readonly number[]): void => {
+      let seen = 0;
+      root.updateMatrixWorld(true);
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const pos = m.geometry.getAttribute("position");
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+          for (const bx of xs) {
+            if (Math.abs(v.x - bx) > 1.5) continue;
+            seen++;
+            if (Math.abs(v.x - bx) < 0.72) expect(v.y, `${at}: over the deck`).toBeLessThan(DECK);
+            else expect(v.y, `${at}: a post`).toBeLessThan(POST);
+          }
+        }
+      });
+      expect(seen, at).toBeGreaterThan(100);
+    };
+    const xs = BRIDGE_XS.map((x) => toWorld(x, RIVER_Y).x);
+    for (const look of classic) {
+      const parent = new THREE.Group();
+      if (look.band.bridge === "timber") continue; // open rails, posts of 0.87 (build.ts)
+      buildClassicBridges(parent, look, glow);
+      check(look.id, parent, xs);
+    }
+    // The Golden Age gate stands at the middle of the deck.
+    check("golden", lanternGate(), [0]);
+  });
+
   it("grows tufts on the grassy floors only", () => {
     expect(buildTufts(LOOKS.meadow)!.count).toBeGreaterThan(200);
     expect(buildTufts(LOOKS.forge)).toBeNull();
@@ -623,8 +658,9 @@ describe("the ring wears the viewer's colours (online guest, ?viewpoint=enemy)",
   };
   /** Team-toned vertices of every sculpt under `root`, per end of the court (far/near from `view`'s camera). */
   const census = (root: THREE.Object3D, view: Side): Record<"far" | "near", Record<"opp" | "own", number>> => {
-    const farKing = towerTeamColors(view === "player" ? "enemy" : "player").cloth;
-    const nearKing = towerTeamColors(view).cloth;
+    // (The stands wear the team's own shade; the castles a deeper one of the same hue, towers.ts CASTLE_SHADE.)
+    const farKing = teamColor(towerTeamColors(view === "player" ? "enemy" : "player").team);
+    const nearKing = teamColor(towerTeamColors(view).team);
     const opp = tones(farKing);
     const own = tones(nearKing);
     const out = { far: { opp: 0, own: 0 }, near: { opp: 0, own: 0 } };

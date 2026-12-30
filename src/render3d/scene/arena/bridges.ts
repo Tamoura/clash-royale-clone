@@ -10,8 +10,8 @@
  *  - ice:    one thick glacier-blue slab (bluer and darker than snow, so it
  *            reads as a crossing on white) between blue-grey kerbs with a
  *            frost rim, low snow-capped posts, icicles down the camera face;
- *  - gate:   a small gatehouse: two pylons with a high lintel (clear of the
- *            troops crossing under it) on a slate deck with the gold buckle.
+ *  - gate:   an open gate: four low gold-capped posts and a lit track along
+ *            both edges of a slate deck; nothing over the deck.
  *
  * The camera looks from the south at ~49 degrees, so detail sits on the top
  * and south faces.
@@ -122,51 +122,40 @@ function iceBridge(s: Sculpt, x: number, rand: () => number): void {
   }
 }
 
-function gatehouse(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
+/**
+ * The Marble Run's crossing: an open gate. Four low posts under plain gold
+ * caps, and a lit track along both edges, so the crossing reads from afar
+ * with nothing standing over the deck: no lintel, no tall pylon, nobody's
+ * head, bar or ring hidden (arena.test.ts holds every bridge to it). Quiet on
+ * purpose: bright glass balls on the posts looked like something to pick up.
+ */
+function marbleGate(s: Sculpt, x: number, glow: Sculpt, look: ArenaLook): void {
   const SLATE = 0x343a52;
   const SLATEDK = 0x23283c;
   const GOLD = 0xd9a93f;
-  const GOLDLT = 0xf2c14e;
   s.box(2.1, 0.24, HALF_LEN * 2, SLATE, x, 0.1, 0, 0, lit);
   // A tiled slate deck framed in thin gold strips (two flat gold slabs
   // read as yellow UI squares in black frames).
-  s.box(1.7, 0.08, 2.0, 0x4a5172, x, 0.25, 0, 0, lit);
-  s.box(1.15, 0.09, 1.3, 0x5c6488, x, 0.27, 0, 0, lit);
-  for (const sx of [-1, 1]) s.box(0.06, 0.1, 2.0, GOLD, x + sx * 0.85, 0.26, 0, 0, lit);
-  for (const sz of [-1, 1]) s.box(1.15, 0.1, 0.05, GOLDLT, x, 0.28, sz * 0.65, 0, lit);
-  for (const sz of [-1, 1]) {
-    for (const dx of [-0.38, 0, 0.38]) {
-      const g = new THREE.ConeGeometry(0.14, 0.3, 4);
-      g.rotateY(Math.PI / 4);
-      s.add(g, GOLDLT, x + dx, 0.32, sz * 0.85, 0, lit);
+  s.box(1.7, 0.08, 2.3, 0x4a5172, x, 0.25, 0, 0, lit);
+  s.box(1.15, 0.09, 1.7, 0x5c6488, x, 0.27, 0, 0, lit);
+  for (const sz of [-1, 1]) s.box(1.7, 0.1, 0.05, GOLD, x, 0.26, sz * 1.15, 0, lit);
+  for (const sx of [-1, 1]) {
+    // The track: a dark rail with a lit groove along its top.
+    s.box(0.2, 0.2, HALF_LEN * 2 - 0.3, SLATEDK, x + sx * 0.96, 0.3, 0, 0, lit);
+    glow.box(0.07, 0.03, HALF_LEN * 2 - 0.4, look.torch, x + sx * 0.96, 0.41, 0);
+    for (const sz of [-1, 1]) {
+      const px = x + sx * 1.0;
+      const pz = sz * (HALF_LEN - 0.02);
+      s.box(0.34, 0.44, 0.34, SLATEDK, px, 0.3, pz, 0, lit);
+      s.box(0.42, 0.08, 0.42, GOLD, px, 0.55, pz, 0, lit);
+      s.box(0.26, 0.07, 0.26, GOLD, px, 0.62, pz, 0, lit);
     }
-  }
-  // Two pylons at the far end and a high lintel: the gatehouse frames the
-  // crossing without hiding the troops on it.
-  const pz = -HALF_LEN + 0.15;
-  for (const sx of [-1, 1]) {
-    const px = x + sx * 1.08;
-    s.box(0.36, 2.5, 0.42, SLATEDK, px, 1.25, pz, 0, lit);
-    s.box(0.46, 0.12, 0.52, GOLD, px, 2.56, pz, 0, lit);
-    s.box(0.44, 0.1, 0.5, GOLD, px, 0.08, pz, 0, lit);
-    glow.box(0.05, 2.1, 0.05, look.neon ? look.neon.enemy : 0xff4fd8, px - sx * 0.19, 1.3, pz + 0.2);
-  }
-  s.box(2.6, 0.26, 0.4, SLATEDK, x, 2.72, pz, 0, lit);
-  s.box(2.7, 0.08, 0.46, GOLD, x, 2.89, pz, 0, lit);
-  const crest = new THREE.OctahedronGeometry(0.22);
-  crest.scale(1, 1.2, 0.3);
-  s.add(crest, GOLDLT, x, 3.15, pz, 0, lit);
-  glow.box(2.4, 0.05, 0.05, look.neon ? look.neon.player : 0x4f8aff, x, 2.6, pz + 0.21);
-  // The near-end posts stay low.
-  for (const sx of [-1, 1]) {
-    s.box(0.34, 0.5, 0.34, SLATEDK, x + sx * 1.0, 0.3, HALF_LEN - 0.1, 0, lit);
-    s.box(0.4, 0.09, 0.4, GOLD, x + sx * 1.0, 0.58, HALF_LEN - 0.1, 0, lit);
   }
 }
 
 /**
  * Both classic bridges for `look` (not timber, which build.ts sculpts), as
- * one lit mesh plus, for the gatehouse, one glow mesh (`glow` makes the
+ * one lit mesh plus, for the open gate, one glow mesh (`glow` makes the
  * dimmable material). Returns the meshes it added.
  */
 export function buildClassicBridges(parent: THREE.Object3D, look: ArenaLook, glow: (c: number) => THREE.Material): THREE.Mesh[] {
@@ -178,7 +167,7 @@ export function buildClassicBridges(parent: THREE.Object3D, look: ArenaLook, glo
   for (const bx of BRIDGE_XS) {
     const w = toWorld(bx, RIVER_Y);
     if (style === "ice") iceBridge(s, w.x, rand);
-    else if (style === "gate") gatehouse(s, w.x, g, look);
+    else if (style === "gate") marbleGate(s, w.x, g, look);
     else stoneBridge(s, w.x, look, rand);
   }
   const out: THREE.Mesh[] = [];

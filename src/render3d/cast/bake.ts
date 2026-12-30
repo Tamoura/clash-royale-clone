@@ -30,9 +30,11 @@ import {
   rimGlsl,
   toonRampGlsl,
 } from "../look/material";
+import { FACE_VERTEX, faceParts, onFace } from "./smile";
 import { installMetal, isMetal, metalShaders } from "../look/metal";
 import { teamColor, teamPalette } from "../teamColors";
 import { BONE_INDEX, HEAD_BONE, sources, type Source } from "./loader";
+import { MATE_KEY } from "./mates";
 import { CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, TEAM_HUE_SPREAD, bodyMetal, teamHues } from "./rules";
 import type { FileId, Paint, Swatch, Variant } from "./types";
 
@@ -148,9 +150,9 @@ export function swatchOf(u: number, v: number): Swatch {
   return `${Math.min(7, Math.max(0, Math.floor(u * 8)))},${Math.min(3, Math.max(0, Math.floor(v * 4)))}`;
 }
 
-/** 0 none, 1 team main, 2 team dark: what a paint asks of the team uniforms. */
+/** 0 none, 1 team main, 2 team dark, 3 team light: what a paint asks of the team uniforms. */
 function teamCode(p: Paint | undefined): number {
-  return p === "team" ? 1 : p === "teamDark" ? 2 : 0;
+  return p === "team" ? 1 : p === "teamDark" ? 2 : p === "teamLight" ? 3 : 0;
 }
 
 /**
@@ -284,6 +286,8 @@ export interface Baked {
   bodyCount: number;
   /** The same buffers without the shell, for the see-through deploy ghost. */
   ghost?: THREE.BufferGeometry;
+  /** The far end of what the right hand holds, in its slot's own space (unit.ts; the origin for a bare hand). */
+  tip?: THREE.Vector3;
   /** Top of the model in rig units (before the variant scale). */
   top: number;
   /** Half-width of the model in rig units (before the variant scale). */
@@ -311,8 +315,12 @@ interface Part {
   squeeze?: number;
   /** Grows with the head about the neck. */
   head: boolean;
+  /** The cap of a swarm it belongs to (0: worn by all). */
+  mate?: number;
   /** Our own primitives of steel or brass: they shine whole (a palette part asks each of its swatches). */
   metal?: boolean;
+  /** A part of its smile or its "oh!" (smile.ts): laid on the front of the finished head, no ink, folded away until asked for. */
+  smile?: boolean;
 }
 
 const baked = new Map<string, Baked>();
@@ -406,7 +414,12 @@ export function bakeVariant(key: string, v: Variant): Baked {
       flat: true,
       metal: typeof x.color === "number" && !x.cloth && isMetal(x.color),
       head: bone === HEAD_BONE && !x.fixed,
+      mate: x.mate,
     });
+  }
+
+  for (const f of faceParts(v)) {
+    parts.push({ geo: f.geo, matrix: null, bone: HEAD_BONE, remap: null, tile: -2, team: f.code, color: new THREE.Color(f.color), twoSided: false, flat: true, head: true, smile: true });
   }
 
   // The head grows about the neck: the head bone's rest position in skin space.
@@ -492,6 +505,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
         // Taller below the neck; the head (and everything above the neck) rides up rigidly.
         V3.y = V3.y <= PIVOT.y ? V3.y * v.stretch : V3.y + PIVOT.y * (v.stretch - 1);
       }
+      if (p.smile) onFace(V3, position, skinIndex, index, HEAD_BONE);
       position.set([V3.x, V3.y, V3.z], o * 3);
       normal.set([N3.x, N3.y, N3.z], o * 3);
       top = Math.max(top, V3.y);
@@ -514,7 +528,11 @@ export function bakeVariant(key: string, v: Variant): Baked {
         const want = teamCode(v.paint?.[k]);
         if (want && cloth.has(k)) team = want;
       }
-      teamA[o] = team;
+      // A face's skin says so: soot never colours it (castMaterial).
+      if (!team && p.tile === 0 && tex && SKIN_SWATCHES[v.file]?.includes(swatchOf(u, w))) team = SKIN_CODE;
+      // (A swarm's cap rides in the same number, four a cap, and its ink with it.)
+      teamA[o] = team + 4 * (p.mate ?? 0);
+      teamA[o + verts] = 4 * (p.mate ?? 0);
       // Armour, helmets, shields and blades shine; a body's cloth, skin and hair never do.
       const k = p.tile >= 0 && tex ? swatchOf(u, w) : null;
       metal[o] = p.metal || (k && !team && metals.has(`${p.tile}:${k}`) && (!p.remap || bodyMetal(v.file, k))) ? 1 : 0;
@@ -528,7 +546,7 @@ export function bakeVariant(key: string, v: Variant): Baked {
       index.push(a, b, c);
       // A cape is one sheet: its back face is drawn too (the shell rules out a double-sided material).
       if (p.twoSided) index.push(a, c, b);
-      else hull.push(a + verts, c + verts, b + verts);
+      else if (!p.smile) hull.push(a + verts, c + verts, b + verts);
     }
     at += pos.count;
   }
@@ -608,6 +626,15 @@ export function clearBakes(): void {
 
 // --------------------------------------------------------------- material
 
+/** How far "teamLight" (the mark on a swarm hood) is mixed from the team's colour toward white. */
+export const TEAM_LIGHT = 0.3;
+/** The dark edge painted round a swarm mate (its pale mark stays whole): what it leaves of the light, and where it starts and is full (1 - the normal toward the camera). */
+export const MATE_EDGE = "0.40, 0.36, 0.50";
+export const MATE_EDGE_FROM = 0.28;
+/** A mate's ink sits closer behind it than CAST_INK_DEPTH, so it also draws on the mates just behind: a line round every head, not only round the pack. */
+export const MATE_INK_DEPTH = 0.2;
+export const MATE_EDGE_TO = 0.78;
+
 /**
  * A unit's own toon material over its variant's atlas (own instance for
  * the hit and status tints; every field unit shares one compiled program).
@@ -621,17 +648,39 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
   castPalette(); // fill the team uniforms on first use
   const mat = new THREE.MeshToonMaterial({ map, color: 0xffffff, vertexColors: true });
   const team = TEAM_UNIFORMS[side];
+  // A swarm mate's shade, cap and edge (mates.ts); a lone troop wears the first cap and no dark edge.
+  const mate = { value: new THREE.Vector4(0, 1, 0, 0) };
+  mat.userData[MATE_KEY] = mate;
   const see = opts.see ? makeSeeUniforms() : null;
   if (see) mat.userData[SEE_KEY] = see;
+  const soot = (mat.userData.soot = { value: 0 });
+  const face = (mat.userData.face = { value: 0 }); // which face it wears (smile.ts FACE), set by greet.ts
   mat.onBeforeCompile = (sh) => {
     installMetal(sh);
+    sh.uniforms.uSoot = soot;
     installInk(sh);
     sh.uniforms.uTeamMain = team.main;
     sh.uniforms.uTeamDark = team.dark;
     sh.uniforms.uRim = RIM_UNIFORM;
+    sh.uniforms.uMate = mate;
+    sh.uniforms.uFace = face;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nvarying float vTeam;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTeam = teamCode;")
+      .replace("#include <common>", "#include <common>\nattribute float teamCode;\nuniform vec4 uMate;\nuniform float uFace;\nuniform float uSoot;\nvarying float vTeam;")
+      // Soot settles on the hat, the helmet and the hair, never on team cloth and never on skin
+      // (a sooty face wears drawn smudges, fx/faces.ts): patchy, a little lighter here and there.
+      // vTeam below zero says how sooty: one number the less to carry to every pixel.
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         float _cap = floor(max(teamCode, 0.0) * 0.25 + 0.01);
+         vTeam = max(0.0, teamCode - 4.0 * _cap);
+         ${FACE_VERTEX}
+         #ifdef USE_SKINNING
+           if (uSoot > 0.0 && abs(teamCode - 4.0 * _cap) < 0.1) vTeam = -uSoot * dot(skinWeight, step(abs(skinIndex - ${HEAD_BONE.toFixed(1)}), vec4(0.5))) * (0.72 + 0.28 * sin(position.x * 9.0 + position.y * 7.0));
+         #endif`,
+      )
+      // A swarm's caps share one geometry: the ones this mate does not wear are left out.
+      .replace("#include <fog_vertex>", "#include <fog_vertex>\nif (_cap > 0.5 && abs(_cap - uMate.y) > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);")
       // The shell rides the bones too: skin its normal before pushing it out.
       .replace(
         "vec3 nView = normalize(normalMatrix * outlineNormal);",
@@ -645,7 +694,8 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       // (straight back for the battle's orthographic camera, along the ray for a portrait's).
       .replace(
         "vec3 nView = normalize(normalMatrix",
-        `vec3 _back = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -${CAST_INK_DEPTH.toFixed(3)}) : normalize(mvPosition.xyz) * ${CAST_INK_DEPTH.toFixed(3)};
+        `float _d = mix(${CAST_INK_DEPTH.toFixed(3)}, ${MATE_INK_DEPTH.toFixed(3)}, uMate.z);
+         vec3 _back = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -_d) : normalize(mvPosition.xyz) * _d;
          gl_Position = projectionMatrix * vec4(mvPosition.xyz + _back, 1.0);
          vec3 nView = normalize(normalMatrix`,
       );
@@ -653,9 +703,10 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nvarying float vTeam;",
+        "#include <common>\nuniform vec3 uTeamMain;\nuniform vec3 uTeamDark;\nuniform float uRim;\nuniform vec4 uMate;\nvarying float vTeam;",
       )
-      // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour.
+      // Team cloth: the atlas holds a grey ramp there; tint it with the side's colour, in a swarm mate's own shade
+      // (a pale mark takes no lighter shade on top: no head goes white).
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -663,12 +714,14 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
            vec4 _tx = texture2D(map, vMapUv);
            float _sat = max(_tx.r, max(_tx.g, _tx.b)) - min(_tx.r, min(_tx.g, _tx.b));
            if (_sat < 0.06) {
-             vec3 _base = vTeam > 1.5 ? uTeamDark : uTeamMain;
+             vec3 _base = vTeam > 2.5 ? mix(uTeamMain, vec3(1.0), ${TEAM_LIGHT.toFixed(2)}) : vTeam > 1.5 ? uTeamDark : uTeamMain;
+             float _up = uMate.x * step(vTeam, 2.5);
+             _base = uMate.x > 0.0 ? mix(mix(_base, sqrt(_base), 1.7 * _up), vec3(1.0), 0.3 * _up) : _base * (1.0 + uMate.x);
              float _t = clamp((_tx.g - 0.25) / 0.75, 0.0, 1.0);
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
            }
-         }`,
+         } else if (vTeam < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${ASH.join(", ")}) + diffuseColor.rgb * ${ASH_LEAVES.toFixed(2)}, min(1.0, -vTeam));`,
       )
       // Statuses and hit flashes MIX toward their colour (magnitude = amount): never additive light.
       .replace(
@@ -680,16 +733,17 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       .replace(
         "#include <dithering_fragment>",
         `${INK_FRAGMENT}
-           ${rimGlsl("uRim")}
+           ${rimGlsl("(uRim * (1.0 - uMate.z))")}
+           if (uMate.z > 0.0) gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * step(vTeam, 2.5) * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
            float _k = max(_tint.r, max(_tint.g, _tint.b));
            if (_k > 0.001) gl_FragColor.rgb = mix(gl_FragColor.rgb, _tint / _k, min(_k, ${TINT_MAX.toFixed(2)}));
            ${litClampGlsl()}
          }
          #include <dithering_fragment>`,
       );
-    if (see) installSee(sh, see);
+    if (see) installSee(sh, see, "vInk");
   };
-  const key = see ? "cast-v5-see" : "cast-v5";
+  const key = see ? "cast-v9-see" : "cast-v9";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }
@@ -701,6 +755,17 @@ export function bakedSize(b: Baked, scale: number): { height: number; width: num
 
 /** Render hook shared by every cast mesh: keep the ink width in step with the canvas. */
 export const castBeforeRender = fitInk;
+
+/**
+ * Soot is a dusting of ash (linear), never black paint: it leaves this much
+ * of what lies under it, so a hat, a veil or a head of hair keeps its own
+ * colour, and no head goes dark round the big eyes.
+ */
+export const ASH = [0.085, 0.085, 0.095] as const;
+export const ASH_LEAVES = 0.34;
+
+/** The code of a face's skin: far under the first cloth (1), so it is never tinted; soot asks for it by name. */
+const SKIN_CODE = 0.25;
 
 /** Team code helpers for tests. */
 export const TEAM_CODE = { none: 0, main: 1, dark: 2 } as const;

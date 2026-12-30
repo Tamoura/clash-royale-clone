@@ -6,9 +6,11 @@
  */
 import * as THREE from "three";
 import type { Side } from "../../game/arena";
-import { atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
+import { reducedMotion } from "../../ui/prefs";
+import { HEAD_SCALE, atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
 import { BONE_INDEX, bodyClip, clipSpeed, clips, sitHipY, type Source } from "./loader";
 import { makeMount, type Mount } from "./mounts";
+import { moveClip, moveContact, moveOf } from "./moves";
 import type { Variant } from "./types";
 
 export interface KitUnit {
@@ -48,11 +50,23 @@ export interface KitUnit {
   swarmKey: string;
   side: Side;
   cardId: string;
+  /** The far end of its weapon, in the right hand slot's own space. */
+  tip: THREE.Vector3;
+  /** Its head's size about the neck, and how sooty it is (0..1, a live uniform: bake.ts). */
+  headScale: number;
+  soot: { value: number };
+  /** A mood bends its arms and head right now, and the clips' own pose of those bones (animate.ts dressMood). */
+  worn: boolean;
+  kept: THREE.Quaternion[];
   /** Seconds left of the hit react. */
   hitT: number;
   /** Seconds accumulated since the mixer last stepped. */
   acc: number;
+  /** Which beat of its swarm it steps to (mates.ts). */
+  beat: number;
   dying: boolean;
+  /** What a small act laid over the clips' pose (greet.ts): on this frame, and the bones as the clips had them. */
+  over?: { on: boolean; was: Float32Array };
 }
 
 /**
@@ -71,6 +85,20 @@ export const CLIP_CONTACT: Readonly<Record<string, number>> = {
   Unarmed_Melee_Attack_Punch_A: 0.35,
   Throw: 0.54,
 };
+
+const HAND = BONE_INDEX.get("handslotr")!;
+/** The far end of what a variant's right hand holds, in the hand slot's space: found once a bake. */
+function tipOf(b: Baked, inverse: THREE.Matrix4): THREE.Vector3 {
+  if (b.tip) return b.tip;
+  const tip = (b.tip = new THREE.Vector3());
+  const at = b.geometry.getAttribute("position");
+  const bone = b.geometry.getAttribute("skinIndex");
+  const p = new THREE.Vector3();
+  for (let i = 0; i < b.vertices; i++) {
+    if (bone.getX(i) === HAND && p.fromBufferAttribute(at, i).applyMatrix4(inverse).lengthSq() > tip.lengthSq()) tip.copy(p);
+  }
+  return tip;
+}
 
 /** Assemble a unit of a baked variant for a (viewer-relative) side. */
 export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side: Side, swarmKey: string, crew = false): KitUnit {
@@ -119,8 +147,8 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
 
   const mixer = new THREE.AnimationMixer(group);
   const used = new Set<string>();
-  const action = (name: string, play = true): THREE.AnimationAction => {
-    let clip = v.mount && name !== "Death_A" ? bodyClip(name, "upper") : (clips.get(name) ?? clips.get("Idle")!);
+  const action = (name: string, play = true, own?: THREE.AnimationClip): THREE.AnimationAction => {
+    let clip = own ? own : v.mount && name !== "Death_A" ? bodyClip(name, "upper") : (clips.get(name) ?? clips.get("Idle")!);
     // Two roles on one clip (a rider's idle and walk) need two actions: the mixer keeps one per clip.
     if (used.has(clip.name)) clip = roleCopy(clip, used.size);
     used.add(clip.name);
@@ -128,7 +156,12 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     if (play) a.play();
     return a;
   };
-  const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack) };
+  // Our own move over the stance it stands in, or the pack's clip.
+  const tip = tipOf(b, src.inverses[HAND]);
+  const calm = reducedMotion();
+  const move = crew ? undefined : moveOf(v, calm);
+  const own = move && moveClip(move, { tip, rider: v.mount !== undefined, calm }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
+  const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack, true, own) };
   if (v.mount) {
     actions.lower = mixer.clipAction(bodyClip("Sit_Chair_Idle", "lower"));
     actions.lower.play();
@@ -152,7 +185,7 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     actions,
     weights: [1, 0, 0],
     height: (b.top + seatY) * v.scale,
-    strike: CLIP_CONTACT[v.attack] ?? v.strike,
+    strike: move ? moveContact(move) : (CLIP_CONTACT[v.attack] ?? v.strike),
     pace: 1,
     scale: v.scale,
     skeleton,
@@ -161,8 +194,14 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
     swarmKey,
     side,
     cardId,
+    tip,
+    headScale: v.headScale ?? HEAD_SCALE,
+    soot: material.userData.soot as { value: number },
+    worn: false,
+    kept: [],
     hitT: 0,
     acc: 0,
+    beat: 0,
     dying: false,
     mount,
     caster: mount ? mount.mesh : mesh,

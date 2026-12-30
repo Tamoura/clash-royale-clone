@@ -32,8 +32,12 @@ const WHITE = new THREE.Color(0xffffff);
 /** Claw marks, a bowstring's twang. */
 const CREAM = 0xfff0c8;
 
-/** Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy ones look heavy. */
-export const POP_SIZE = [0, 0.78, 1.18, 1.52, 1.85] as const;
+/**
+ * Contact size (tiles) by weight class 1 to 4: light pops stay small, heavy
+ * ones look heavy. Since the bodies tell a blow by themselves (cast/moves.ts)
+ * a pop marks the spot and leaves both fighters in sight.
+ */
+export const POP_SIZE = [0, 0.6, 0.8, 0.96, 1.1] as const;
 /** Seconds a pop's biggest shape is on screen: far under a quarter second. */
 export const POP_LIFE = 0.16;
 /**
@@ -153,13 +157,16 @@ export function contact(b: Battle3D, v: VfxPool, blow: Pick<Blow, "kind" | "weig
   const m = b.camera?.matrixWorldInverse.elements;
   const away = m ? Math.max(0, -(m[2] * dx + m[10] * dz)) : 0;
   const back = Math.min(d * 0.45, (target?.radius ?? 0.5) * 0.75) * (1 - away);
-  const x = w.x - dx * back;
-  const z = w.z - dz * back;
+  // And to the side the weapon comes from (the attacker's right hand): beside the body, so both faces
+  // and the swing itself stay in sight.
+  const aside = target?.kind === "troop" ? 0.16 + target.radius * 0.8 : 0;
+  const x = w.x - dx * back - dz * aside;
+  const z = w.z - dz * back + dx * aside;
   const y = contactHeight(target) + (target?.kind === "troop" ? 0.7 : 0.35) * away;
   const size = POP_SIZE[weight];
   v.layered(8);
-  // Along the swing: from the attacker's left shoulder down to the right.
-  const along = viewAngle(b, -dz, -0.5, dx);
+  // Along the swing: from the attacker's right shoulder down to the left.
+  const along = viewAngle(b, dz, -0.4, -dx);
   if (kind === "claw") quad(v, CELL.CLAW, x, y, z, size, size * 1.5, POP_LIFE, CREAM, 0.6, along);
   // The teeth close: the quad shrinks as it bites.
   else if (kind === "bite") quad(v, CELL.CHOMP, x, y, z, size * 1.6, size, POP_LIFE, CREAM);
@@ -189,16 +196,16 @@ const swingTime = (blow: Blow): number => (0.08 + 0.02 * blow.weight) * (blow.sw
 
 /**
  * How the weapon travels: the curve's other axis (toward the attacker's
- * right hand, and up) and its angles from the front. A slice goes from high
- * on the left to low on the right; a chop from over the right shoulder down
+ * right hand, and up) and its angles from the front, as the figures' own moves
+ * go (cast/moves.ts). A slice goes level from far right to far left; a chop from over the right shoulder down
  * across the front (leaned out to the side: straight down the middle the
  * stroke would fold up on itself); a spin right round; a thrust straight
  * out (a0 and a1 are shares of its reach).
  */
 const PATHS = {
-  slice: [-0.93, 0.38, 1.75, -1.45],
+  slice: [0.97, 0.2, 1.8, -1.6],
   chop: [0.86, 0.55, 1.85, -1],
-  spin: [-1, 0, 3.9, -3],
+  spin: [1, 0, 3.9, -3],
   thrust: [0, 0, 0.1, 1],
 } as const;
 
@@ -228,17 +235,17 @@ export function swing(b: Battle3D, blow: Blow, side: Side, x: number, z: number,
 type Hit = readonly [size: number, hex: number, heart: number, cell: number, n: number, piece: number, tints: readonly number[]];
 const { pop: GOLD, heart: WARM, shards: SHARDS } = BLOW_TINT;
 export const SHOT_HIT: Readonly<Record<ShotKind, Hit>> = {
-  arrow: [0.7, GOLD, WARM, CELL.SHARD, 1, 0.24, SHARDS],
-  bullet: [0.95, 0xffa83a, WARM, CELL.SHARD, 2, 0.26, SHARDS],
-  ball: [1.35, 0xe8a85a, WARM, CELL.SHARD, 3, 0.3, SHARDS],
-  axe: [1.1, GOLD, WARM, CELL.SHARD, 2, 0.3, SHARDS],
-  bone: [0.75, GOLD, WARM, CELL.BONE, 1, 0.42, [0xf2ead4]],
-  fire: [1.45, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
-  frost: [1.15, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
-  spark: [0.85, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
-  magic: [0.95, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
-  beam: [0.85, 0xf0b840, WARM, CELL.SPARK, 1, 0.24, [0xffe08a]],
-  wing: [0.8, GOLD, WARM, CELL.PETAL, 3, 0.34, SHARDS],
+  arrow: [0.6, GOLD, WARM, CELL.SHARD, 1, 0.24, SHARDS],
+  bullet: [0.75, 0xffa83a, WARM, CELL.SHARD, 2, 0.26, SHARDS],
+  ball: [1.0, 0xe8a85a, WARM, CELL.SHARD, 3, 0.3, SHARDS],
+  axe: [0.82, GOLD, WARM, CELL.SHARD, 2, 0.3, SHARDS],
+  bone: [0.65, GOLD, WARM, CELL.BONE, 1, 0.42, [0xf2ead4]],
+  fire: [1.02, 0xff8a2a, 0xffe08a, CELL.SPARK, 2, 0.24, [0xff9a2e, 0xffc24a]],
+  frost: [0.9, 0x7cc4f0, 0xdcf1fc, CELL.SHARD, 3, 0.3, [0xd8f4ff, 0x9fdcfa]],
+  spark: [0.72, 0x4ab8f0, 0xdaf2fc, CELL.ZAG, 3, 0.55, [0xbdf0ff]],
+  magic: [0.8, 0x9a5ae0, 0xf1e4ff, CELL.SPARK, 3, 0.3, [0xb98bff]],
+  beam: [0.7, 0xf0b840, WARM, CELL.SPARK, 1, 0.24, [0xffe08a]],
+  wing: [0.68, GOLD, WARM, CELL.PETAL, 3, 0.34, SHARDS],
 };
 
 /**

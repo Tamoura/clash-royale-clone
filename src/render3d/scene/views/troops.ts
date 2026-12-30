@@ -22,6 +22,7 @@ import { arabicDigits, formatInt } from "../../../ui/i18n";
 import { ARABIC } from "../../theme";
 import { registerTroopCaster } from "../post";
 import { castActiveForBattle, hasKitTroop, kitTroopCards, loadKitTroops, makeKitGhost, makeKitTroop, setCastPalette } from "../../cast/index";
+import { MATE_HOVER, dressMate } from "../../cast/mates";
 import { invalidatePortrait } from "../../cardportraits";
 import { emit } from "../../../app/hooks";
 import {
@@ -616,6 +617,7 @@ export function buildTroopMesh(e: Entity): EntityView {
   let lift: number;
   let lean: THREE.Group;
   if (kitUnit) {
+    if (isSwarmSized(e)) dressMate(kitUnit, e.id);
     lean = leanNode(root, kitUnit.group, 0);
     lift = kitUnit.height;
   } else {
@@ -632,6 +634,8 @@ export function buildTroopMesh(e: Entity): EntityView {
       : e.radius <= 0.32 ? 1.08 // skeletons, bats, minions — spindly packs
       : 1.25) * TROOP_POP;
     rig.group.scale.setScalar(scale);
+    // Flyers of a swarm at three heights (its own hover height: every frame's pose is built on that).
+    if (rig.hover && isSwarmSized(e)) rig.hover += MATE_HOVER[e.id % MATE_HOVER.length];
     lean = leanNode(root, rig.group, rig.hover ?? 0);
     lift = (rig.hover ?? 0) + rig.height * scale;
   }
@@ -699,6 +703,7 @@ export function buildTroopMesh(e: Entity): EntityView {
   // HP bar clear of the head (the lean tips the head toward the camera, away from the bar).
   const bar = makeTroopHpBar(team, lift + 0.42);
   bar.group.userData.lift = lift; // animate.ts keeps it above the LEANED head
+  bar.group.userData.half = e.radius;
   bar.group.visible = false; // only once hurt (hpBarVisible)
   root.add(bar.group);
   trackTeam({ root, side: team, disc, hpFill: bar.fill });

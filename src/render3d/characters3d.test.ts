@@ -812,7 +812,8 @@ const CREATURE_SLOTS: Record<"classic" | "islamic", Partial<Record<CardId, strin
   classic: {
     "baby-dragon": "scarf",
     balloon: "envelope-stripe",
-    bats: "collar",
+    // Round 14: the cap on top in both editions, so a pack of bats shows whose it is.
+    bats: ["collar", "bat-cap"],
     minions: "bandana",
     gargoyles: "collar",
     "stone-golem": "chest-crystal",
@@ -858,7 +859,7 @@ const BIG_SURFACE = 0.3;
 
 for (const edition of ["classic", "islamic"] as const) {
   describe(`creatures (${edition} edition)`, () => {
-    it("each creature wears its team colour on ONE slot (a second, up top, on the pale Golden Age ones), on one node", async () => {
+    it("each creature wears its team colour on ONE slot (a second, up top, on the pale Golden Age ones and the bats), on one node", async () => {
       const build = await editionBuilder(edition);
       for (const [id, slot] of Object.entries(CREATURE_SLOTS[edition]) as [CardId, string | string[]][]) {
         const { slots, parents } = teamSlots(build(id, "enemy").group);
