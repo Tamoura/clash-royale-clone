@@ -634,13 +634,10 @@ export function buildTroopMesh(e: Entity): EntityView {
       : e.radius <= 0.32 ? 1.08 // skeletons, bats, minions — spindly packs
       : 1.25) * TROOP_POP;
     rig.group.scale.setScalar(scale);
+    // Flyers of a swarm at three heights (its own hover height: every frame's pose is built on that).
+    if (rig.hover && isSwarmSized(e)) rig.hover += MATE_HOVER[e.id % MATE_HOVER.length];
     lean = leanNode(root, rig.group, rig.hover ?? 0);
     lift = (rig.hover ?? 0) + rig.height * scale;
-    if (rig.hover && isSwarmSized(e)) {
-      const up = MATE_HOVER[e.id % MATE_HOVER.length];
-      lean.position.y += up;
-      lift += up;
-    }
   }
 
   // Bold team disc: at phone size this is the primary "whose unit is

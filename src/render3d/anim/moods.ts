@@ -3,7 +3,7 @@
  * two, each spell its own and all of them gentle:
  *
  * - soot (Fireball, Comet): bowled back on its heels, ash on the hat and the
- *   hair, smudges on the cheeks, wide eyes blinking and a thread of smoke, then a good shake;
+ *   hair, a wide-eyed blink with smudges on the cheeks, a thread of smoke, then a good shake;
  * - jolt (Zap, and any stun): stiff as a board, hair and hat standing on end;
  * - ice (Freeze): inside a block of ice, only the eyes move; a shiver when it thaws;
  * - duck (Arrows): down small with both arms over the head, then a peek;
@@ -24,6 +24,8 @@ export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | 
 
 /** Seconds each mood lasts. The jolt and the ice hold for as long as the battle says; this is what follows. */
 export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1 };
+/** Seconds a sooty face stares wide-eyed, with its mouth open: a surprise, over before the joke is. */
+export const STARE_TIME = 0.9;
 /** Seconds into the soot at which the shake begins. */
 export const SHAKE_AT = 1.4;
 /** From when to when (seconds) a troop on its way looks round at its own player in a mood: see what happened to me! (scene/views/hello.ts) */
@@ -86,8 +88,7 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       // Three wags a second, the body a little after the head.
       out.headTurn = 0.85 * shake * Math.sin(TAU * 3 * (t - SHAKE_AT));
       out.tilt = 0.12 * shake * Math.sin(TAU * 3 * (t - SHAKE_AT) - 0.9) + (move ? 0.1 * back * Math.sin(TAU * 0.95 * t) : 0);
-      const blink = (t > 0.42 && t < 0.54) || (t > 0.92 && t < 1.04);
-      if (t < SHAKE_AT + 0.3) out.eyes = blink || (move && t > SHAKE_AT) ? "sootShut" : "soot";
+      if (t < STARE_TIME) out.eyes = t > 0.42 && t < 0.54 ? "sootShut" : "soot";
       return out;
     }
     case "jolt": {

@@ -11,7 +11,7 @@ import { getCard, type CardId } from "../../../game/cards";
 import type { BattleEvent, Entity } from "../../../game/battle";
 import { dressMood, undressMood, VIEW_DIR } from "../../cast/animate";
 import { castRoster, HEAD_BONE } from "../../cast/loader";
-import { MOOD_TIME, SHAKE_AT, SHOWS, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
+import { MOOD_TIME, SHAKE_AT, SHOWS, STARE_TIME, moodPose, newMoodPose, type EyeKind, type MoodKind } from "../../anim/moods";
 import type { Battle3D } from "../../scene3d";
 import { spellLandDelay } from "../../spellTiming";
 import { CELL } from "../fx/atlas";
@@ -63,6 +63,11 @@ export function moodNow(view: EntityView, clock: number): MoodKind | null {
   const m = MOODS.get(view);
   return m?.kind && clock >= m.at ? m.kind : null;
 }
+/** Whether its mouth still goes with that mood: a sooty one shuts with its wide eyes, or the open mouth under its own brows looks upset. */
+export function moodSpeaks(view: EntityView, clock: number): boolean {
+  const m = MOODS.get(view);
+  return !!m && (m.kind !== "soot" || clock - m.at < STARE_TIME);
+}
 export function moodShows(view: EntityView, clock: number): boolean {
   const m = MOODS.get(view);
   const when = m?.kind ? SHOWS[m.kind] : undefined;
@@ -103,6 +108,11 @@ export interface MoodInput {
 const POSE = newMoodPose();
 const P = new THREE.Vector3();
 const F = new THREE.Vector3();
+/**
+ * One of a swarm is only stuck by its feet, in a lump this high (tiles), and only every other one: fifteen
+ * whole blocks were one white heap, and nobody could see whose they were or how many.
+ */
+export const SWARM_ICE = 0.95;
 /** The ash that flies off a sooty head when it shakes. */
 const SHAKEN = { radius: 1.8, count: 5, color: 0x7a7678 };
 
@@ -198,8 +208,9 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
     } else P.copy(view.root.position).y += (view.rig!.hover ?? 0) + view.rig!.height;
     F.set(Math.sin(view.root.rotation.y), 0.4, Math.cos(view.root.rotation.y));
   }
-  if (kind === "ice" && m.held) {
-    const tall = (kit ? kit.height + (kit.mount ? 0.8 : 0) : view.rig!.height * 1.25) + 0.6;
+  const small = isSwarmSized(e);
+  if (kind === "ice" && m.held && (!small || e.id % 2)) {
+    const tall = small ? SWARM_ICE : (kit ? kit.height + (kit.mount ? 0.8 : 0) : view.rig!.height * 1.25) + 0.6;
     const r = view.root.position;
     // The body leans back along the view: its block stands over the middle of it.
     layer?.ice(r.x, (view.rig?.hover ?? 0) + tall * 0.47, r.z, 1 + e.radius * 2, tall, Math.min(1, t / 0.12));

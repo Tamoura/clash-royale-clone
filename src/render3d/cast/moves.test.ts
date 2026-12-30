@@ -102,6 +102,22 @@ describe("our own attack moves", () => {
     expect(swept / 360 / 1.5).toBeLessThan(3); // one move every 1.5 s (the swordswoman's hit speed)
   });
 
+  it("with less motion nobody goes round and nobody hops in its own blow", () => {
+    for (const cast of [CLASSIC, GOLDEN]) for (const [id, v] of Object.entries(cast)) {
+      const move = moveOf(v, true)!;
+      expect(move, id).not.toBe("whirl");
+      expect(move === moveOf(v) || moveOf(v) === "whirl", id).toBe(true);
+    }
+    for (const id of ids) {
+      const hips = (calm: boolean): number[] => {
+        const { times, values } = moveClip(id, { ...SWORD, calm }, STANCE, rig()).tracks.find((t) => t.name === "hips.position") ?? { times: [0], values: [0, 0, 0] };
+        return Array.from(times, (_, i) => values[i * 3 + 1]);
+      };
+      expect(Math.max(...hips(true)) - Math.min(...hips(true)), id).toBe(0);
+      if (id === "cleave" || id === "smash") expect(Math.max(...hips(false)) - Math.min(...hips(false)), id).toBeGreaterThan(0.3);
+    }
+  });
+
   it("a rider's legs stay on its mount; everyone else's whole body turns", () => {
     const rider = moveClip("thrust", { ...SWORD, rider: true }, STANCE, rig());
     expect(rider.tracks.some((t) => /^(root|hips|upperleg)/.test(t.name))).toBe(false);

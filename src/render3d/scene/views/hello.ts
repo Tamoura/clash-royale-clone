@@ -25,14 +25,14 @@ import type { CardId } from "../../../game/cards";
 import { archetypeFor } from "../../anim/archetypes";
 import { hash01 } from "../../anim/hash";
 import { SIM_DT, clampAlpha } from "../../anim/interp";
-import { GLANCE_LEN, JOY_LEN, fadeAct, glancePose, helloPose, joyPose, newActPose, restAct, smooth, type ActPose, type Hello } from "../../cast/greet";
+import { GLANCE_LEN, JOY_LEN, NECK, RIDER_NECK, fadeAct, glancePose, helloPose, joyPose, newActPose, restAct, smooth, type ActPose, type Hello } from "../../cast/greet";
 import { VIEW_DIR } from "../../cast/index";
 import { FACE } from "../../cast/smile";
 import type { Battle3D } from "../../scene3d";
 import { ARABIC } from "../../theme";
 import type { MoodKind } from "../../anim/moods";
 import { SPAWN_POP_TIME, targetOf, viewSide, type EntityView } from "../common";
-import { moodNow, moodShows } from "./moods";
+import { moodNow, moodShows, moodSpeaks } from "./moods";
 
 /** Each kind's own hello. A card without one greets by its weight, a flyer with a loop. */
 const HELLO: Partial<Record<CardId, Hello>> = {
@@ -120,7 +120,7 @@ export interface Lively {
   joyAt: number;
 }
 
-/** Drawing time at which a side's last happy hop began (per battle view). */
+/** Drawing time at which the last happy hop leaves the ground (per battle view): a moment ahead of the win it is for. */
 const LAST_JOY = new WeakMap<Battle3D, number>();
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -169,11 +169,11 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
       L.nextGlance = Math.max(L.nextGlance, GLANCE_GAP[0]);
       if (L.act === "glance" && L.cut === 1) L.cut = 0.99;
     }
-    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o, mood !== null, moodShows(view, battle));
+    onTheWay(b, L, e, yaw, stunned, dt, still, clock, o, mood !== null, moodShows(view, battle));
   }
   // A heavy blow or a stun: "oh!", big eyes and a round mouth, on both sides (a surprise, never a hurt).
   // In a mood its eyes are drawn (moods.ts), so only its mouth joins in.
-  if (mood && MOUTH[mood]) o.face = MOUTH[mood];
+  if (mood && MOUTH[mood] && moodSpeaks(view, battle)) o.face = MOUTH[mood];
   else if (stunned || (anim.reelT < OH_TIME && anim.reelP > OH_POWER)) o.face = FACE.oh;
   return under(o, mood);
 }
@@ -204,18 +204,22 @@ function greeting(L: Lively, view: EntityView, dropped: boolean, left: number, r
   if (L.cut < 1) fadeAct(o, smooth(L.cut));
 }
 
-/** Your own troop on its way: the stroll, the glance back, the joy, and the look round in a mood (`moody`, and `shows` while it does). */
+/**
+ * Your own troop on its way: the stroll, the glance back, the joy, and the look round in a mood (`moody`, and `shows`
+ * while it does). A stun holds all of it still, but an act it was in comes home first: no one hangs in the air in a block of ice.
+ */
 function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boolean, dt: number, still: boolean, clock: number, o: ActPose, moody: boolean, shows: boolean): void {
   const target = targetOf(b, e);
   const gap = target ? distance(e, target) - e.radius - target.radius - e.attackRange : Infinity;
   const fighting = gap <= 0.05;
   // Straight ahead for a fight, and a moment before it.
   const free = !fighting && gap > 1.2;
-  L.stroll += ((free ? 1 : 0) - L.stroll) * Math.min(1, dt * 7);
+  const run = stunned ? 0 : dt;
+  L.stroll += ((free ? 1 : 0) - L.stroll) * Math.min(1, run * 7);
   o.yaw = L.side * STROLL * L.ease * L.stroll;
   o.headYaw = L.side * STROLL_HEAD * L.stroll;
   if (still) return;
-  L.show += ((free && shows ? 1 : 0) - L.show) * Math.min(1, dt * 9);
+  L.show += ((free && shows ? 1 : 0) - L.show) * Math.min(1, run * 9);
   if (L.show > 0.01) {
     o.yaw += (L.side * SHOW_BODY * L.ease - o.yaw) * L.show;
     o.headYaw += (L.side * SHOW_HEAD - o.headYaw) * L.show;
@@ -229,20 +233,21 @@ function onTheWay(b: Battle3D, L: Lively, e: Entity, yaw: number, stunned: boole
   if (fighting) L.foe = target!.id;
   else if (L.foe && !b.byId.has(L.foe)) {
     L.foe = 0;
-    if (!moody && glad(b, L, e, clock)) start(b, L, "joy", clock, JOY_AFTER);
+    const wait = nextHop(b, clock);
+    if (!moody && wait >= 0 && glad(b, L, e, clock)) start(b, L, "joy", clock, wait);
   }
   if (L.act) {
     // The fight comes first: whatever it was at, it is over in a moment.
-    if ((!stunned && (fighting || (L.act === "glance" && !free))) || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
+    if (stunned || fighting || (L.act === "glance" && !free) || L.cut < 1) L.cut = Math.max(0, L.cut - dt / CUT_TIME);
     else L.actT += dt;
     const y = o.yaw;
     const h = o.headYaw;
-    if (L.act === "glance") glancePose(L.actT, L.side * GLANCE_BODY * L.ease, L.side, o);
+    if (L.act === "glance") glancePose(L.actT, L.side * GLANCE_BODY * L.ease, L.side, o, L.ease < 1 ? RIDER_NECK : NECK);
     else if (L.actT >= 0) joyPose(L.actT, toPlayer(yaw, L.side) * 0.86, o);
     if (L.cut < 1) fadeAct(o, smooth(L.cut), y, h);
     if (L.cut <= 0 || L.actT >= (L.act === "joy" ? JOY_LEN : GLANCE_LEN)) L.act = null;
   } else if (free && gap > 3) {
-    L.nextGlance -= dt;
+    L.nextGlance -= run;
     if (L.nextGlance <= 0) {
       L.nextGlance = GLANCE_GAP[0] + (GLANCE_GAP[1] - GLANCE_GAP[0]) * hash01(e.id, ++L.glances);
       if (!crowd(e) || e.id % 4 === 0) start(b, L, "glance", clock);
@@ -264,10 +269,16 @@ function start(b: Battle3D, L: Lively, act: "joy" | "glance", clock: number, wai
   }
 }
 
+/** Seconds until the next hop of a win now: friends who beat one enemy together hop one after another, three at most (then -1). */
+function nextHop(b: Battle3D, clock: number): number {
+  const wait = Math.max(JOY_AFTER, (LAST_JOY.get(b) ?? -Infinity) + JOY_RIPPLE - clock);
+  if (wait > 2) return JOY_AFTER; // that hop was in a battle before this one, whose clock ran further
+  return wait > JOY_AFTER + JOY_RIPPLE * 2.01 ? -1 : wait;
+}
+
 /** Whether a troop may jump for joy now: not twice in a while, not in a crowd's chorus, and no enemy troop near. */
 function glad(b: Battle3D, L: Lively, e: Entity, clock: number): boolean {
-  const last = LAST_JOY.get(b) ?? -Infinity;
-  if (clock - L.joyAt < JOY_GAP || (clock >= last && clock - last < JOY_RIPPLE) || (crowd(e) && e.id % 4 !== 0)) return false;
+  if (clock - L.joyAt < JOY_GAP || (crowd(e) && e.id % 4 !== 0)) return false;
   for (const f of b.byId.values()) {
     if (f.side !== e.side && f.kind === "troop" && distance(e, f) - e.radius - f.radius < e.attackRange + JOY_CLEAR) return false;
   }

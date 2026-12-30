@@ -253,8 +253,14 @@ const FOR_CLIP: Readonly<Record<string, MoveId>> = {
   Spellcast_Shoot: "cast",
   Spellcast_Raise: "cast",
 };
-/** How a figure on the field fights (a tower's crew keeps the pack's own clip: it stands among battlements). */
-export const moveOf = (v: Pick<Variant, "attack" | "move">): MoveId | undefined => v.move ?? FOR_CLIP[v.attack];
+/**
+ * How a figure on the field fights (a tower's crew keeps the pack's own clip: it stands among battlements).
+ * `calm` (less motion): the spinner sweeps instead of going round.
+ */
+export function moveOf(v: Pick<Variant, "attack" | "move">, calm = false): MoveId | undefined {
+  const id = v.move ?? FOR_CLIP[v.attack];
+  return calm && id === "whirl" ? "slice" : id;
+}
 
 const DEG = Math.PI / 180;
 const E = new THREE.Euler();
@@ -293,6 +299,8 @@ const GRIPS: Readonly<Record<Grip, readonly [Dir, Dir]>> = {
 export interface Fighter {
   tip: THREE.Vector3;
   rider: boolean;
+  /** Less motion: its feet stay on the ground, no hop goes with the blow. */
+  calm?: boolean;
 }
 
 /** The grip a weapon is held in: the axis its far end lies nearest to. */
@@ -355,7 +363,7 @@ function solve({ parent, local, bones }: Stance, beat: Beat, slot: readonly THRE
 const made = new Map<string, THREE.AnimationClip>();
 
 /** A move's clip for a figure over the stance clip it fights from, `bones` the rig's rest. */
-export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): THREE.AnimationClip {
+export function moveClip(id: MoveId, { tip, rider, calm }: Fighter, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): THREE.AnimationClip {
   const grip = gripOf(tip);
   const { beats: way, end, turns: spun, fists } = MOVES[id];
   // Home again by the way it stood (a spinner on round to where it looked).
@@ -363,7 +371,7 @@ export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.Anim
   const beats = [...way, home];
   // A gauntlet or an orb in the palm grows with the hand; anything longer by itself.
   const grows = fists && tip.length() < 0.5 ? "wrist" : "handslot";
-  const key = `${id}:${grip}:${grows}:${rider ? "rider" : "foot"}:${stance.name}`;
+  const key = `${id}:${grip}:${grows}:${rider ? "rider" : calm ? "calm" : "foot"}:${stance.name}`;
   const hit = made.get(key);
   if (hit) return hit;
   const st = stanceOf(stance, bones);
@@ -378,7 +386,7 @@ export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.Anim
     Object.assign(now, beat);
     const g = now.grow ?? 1;
     grown.push(g, g, g);
-    height.push(hips[0], hips[1] + (now.up ?? 0), hips[2]);
+    height.push(hips[0], hips[1] + (calm ? 0 : (now.up ?? 0)), hips[2]);
     solve(st, now, slot, rider, spun).forEach((q, i) => {
       // The short way round from the key before.
       const out = turned[i];

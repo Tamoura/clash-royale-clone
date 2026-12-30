@@ -106,7 +106,7 @@ export const ARMS: Partial<Record<Act, Key[]>> = {
   toss: keys(oneArm(72), oneArm(40), oneArm(72), oneArm(40)),
   cheer: keys(OUT, UP, OUT, UP, OUT),
   // One of a swarm: the free hand up, the weapon low at its side, clear of the faces round it.
-  bounce: keys(...[70, 25, 70, 25].map((out) => ({ aim: { ...oneArm(out).aim, upperarmr: [-0.55, -0.85, 0.05], lowerarmr: [-0.35, -0.9, 0.25] } }) as Omit<Key, "t">)),
+  bounce: keys(...[70, 25, 70, 25].map((out) => low(oneArm(out)))),
   joy: keys(OUT, UP, UP, OUT),
   joyLow: keys(...[OUT, UP, UP, OUT].map(low)),
   stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2])),
@@ -218,12 +218,14 @@ export function joyPose(t: number, round: number, o: ActPose): ActPose {
 export const GLANCE_LEN = 1.5;
 /** The most a head turns on its shoulders (radians). */
 export const NECK = 1.55;
-/** A glance back: the body turns `round` and the head the rest, holds, and home. `side` is the way it turns. */
-export function glancePose(t: number, round: number, side: number, o: ActPose): ActPose {
+/** A rider's: its own chest already sways with the beast under it. */
+export const RIDER_NECK = 1.3;
+/** A glance back: the body turns `round` and the head the rest (`neck`), holds, and home. `side` is the way it turns. */
+export function glancePose(t: number, round: number, side: number, o: ActPose, neck = NECK): ActPose {
   const u = Math.min(1, Math.max(0, t / GLANCE_LEN));
   const k = smooth(u / 0.17) * smooth((1 - u) / 0.17);
   o.yaw += (round - o.yaw) * k;
-  o.headYaw += (side * NECK - o.headYaw) * k;
+  o.headYaw += (side * neck - o.headYaw) * k;
   o.headUp = 0.3 * k;
   o.face = k > 0.5 ? FACE.happy : FACE.own;
   return o;
@@ -247,8 +249,6 @@ const OVER = ["upperarml", "lowerarml", "upperarmr", "lowerarmr", "head"].map((n
 const HEAD_AT = OVER.length - 1;
 const lined = new Map<Act, WeakMap<THREE.AnimationClip, number[][]>>();
 
-/** An act's arms over this unit's idle: for each of the four limbs, one rotation a key. */
-function armsOf(u: KitUnit, act: Act): number[][] | null {
 /**
  * A blade, an axe, a staff or a cannon that stands up out of its fist lies
  * across its owner's own face when that arm goes up beside the head (a gun's
@@ -257,6 +257,8 @@ function armsOf(u: KitUnit, act: Act): number[][] | null {
  */
 export const armsFor = (u: Pick<KitUnit, "tip">, act: Act): Act => (act === "joy" && u.tip.y > 0.5 ? "joyLow" : act);
 
+/** An act's arms over this unit's idle: for each of the four limbs, one rotation a key. */
+function armsOf(u: KitUnit, act: Act): number[][] | null {
   const k = ARMS[act];
   if (!k) return null;
   const idle = u.actions.idle.getClip();

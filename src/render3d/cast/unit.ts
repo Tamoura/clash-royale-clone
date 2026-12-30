@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import type { Side } from "../../game/arena";
+import { reducedMotion } from "../../ui/prefs";
 import { HEAD_SCALE, atlasFiles, castBeforeRender, castMaterial, type Baked } from "./bake";
 import { BONE_INDEX, bodyClip, clipSpeed, clips, sitHipY, type Source } from "./loader";
 import { makeMount, type Mount } from "./mounts";
@@ -157,8 +158,9 @@ export function makeUnit(cardId: string, v: Variant, b: Baked, src: Source, side
   };
   // Our own move over the stance it stands in, or the pack's clip.
   const tip = tipOf(b, src.inverses[HAND]);
-  const move = crew ? undefined : moveOf(v);
-  const own = move && moveClip(move, { tip, rider: v.mount !== undefined }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
+  const calm = reducedMotion();
+  const move = crew ? undefined : moveOf(v, calm);
+  const own = move && moveClip(move, { tip, rider: v.mount !== undefined, calm }, clips.get(v.idle) ?? clips.get("Idle")!, src.bones);
   const actions: KitUnit["actions"] = { idle: action(v.idle), walk: action(v.walk), attack: action(v.attack, true, own) };
   if (v.mount) {
     actions.lower = mixer.clipAction(bodyClip("Sit_Chair_Idle", "lower"));

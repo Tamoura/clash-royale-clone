@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type MoodKind } from "./moods";
+import { MOOD_TIME, SHAKE_AT, STARE_TIME, moodPose, newMoodPose, type MoodKind } from "./moods";
 
 const KINDS = ["soot", "jolt", "ice", "duck", "glee", "dizzy"] as const satisfies readonly MoodKind[];
 const DT = 1 / 120;
@@ -85,6 +85,20 @@ describe("the moods a spell leaves", () => {
       expect(p.arms).toBeGreaterThan(0.9);
     }
     expect(Math.abs(moodPose("soot", SHAKE_AT + 0.3, false, true, newMoodPose()).nod)).toBeLessThan(0.02);
+  });
+
+  it("a sooty stare is short, with one blink in it, and the ash stays on longer than the eyes", () => {
+    for (const move of [true, false]) {
+      const seen: (string | null)[] = [];
+      for (let t = 0.01; t < MOOD_TIME.soot; t += DT) {
+        const { eyes } = moodPose("soot", t, false, move, newMoodPose());
+        if (eyes !== seen[seen.length - 1]) seen.push(eyes);
+        if (t > STARE_TIME) expect(eyes).toBeNull();
+      }
+      expect(seen).toEqual(["soot", "sootShut", "soot", null]);
+    }
+    expect(STARE_TIME).toBeLessThanOrEqual(1);
+    expect(moodPose("soot", STARE_TIME + 0.3, false, true, newMoodPose()).soot).toBe(1);
   });
 
   it("each is told apart by its eyes", () => {

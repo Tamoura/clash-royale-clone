@@ -3,11 +3,12 @@ import type { BattleEvent, Entity } from "../../../game/battle";
 import { CARDS } from "../../../game/cards";
 import { VIEW_DIR } from "../../cast/index";
 import { FACE } from "../../cast/smile";
-import type { ActPose } from "../../cast/greet";
+import { RIDER_NECK, type ActPose } from "../../cast/greet";
+import { STARE_TIME } from "../../anim/moods";
 import type { Battle3D } from "../../scene3d";
 import { setViewSide, type EntityView } from "../common";
-import { JOY_GAP, STROLL, helloOf, liven, livenOnEvent, type Lively } from "./hello";
-import { moodsOnEvent } from "./moods";
+import { JOY_AFTER, JOY_GAP, STROLL, helloOf, liven, livenOnEvent, type Lively } from "./hello";
+import { moodNow, moodSpeaks, moodsOnEvent } from "./moods";
 
 const prefs = { still: false };
 
@@ -179,6 +180,8 @@ describe("on the way", () => {
     const fs = walk(battle(e), v, e, 12);
     expect(Math.max(...fs.map((o) => Math.abs(o.yaw)))).toBeLessThan(0.45);
     expect(Math.max(...fs.map((o) => Math.abs(o.head)))).toBeGreaterThan(1);
+    // Its chest sways with the beast, so its neck turns less than a walker's.
+    expect(Math.max(...fs.map((o) => Math.abs(o.head)))).toBeLessThanOrEqual(RIDER_NECK + 1e-9);
   });
 
   it("goes straight at the one it fights", () => {
@@ -237,6 +240,26 @@ describe("the joy", () => {
     expect(most).toBeLessThanOrEqual(3);
   });
 
+  it("friends who beat one enemy together hop one after another, three at most, in every battle", () => {
+    const foe = troop("enemy", { x: 3.5, y: 22.6 });
+    const pals = [2.6, 3.2, 3.8, 4.4].map((x) => troop("player", { x, y: 24 }));
+    // The same field for two battles: the second one's clock starts over.
+    const b = battle(...pals, foe);
+    for (const from of [40, 0]) {
+      const views = pals.map(view);
+      b.byId.set(foe.id, foe);
+      for (let f = 0; f < 6; f++) pals.forEach((e, i) => liven(b, views[i], { ...e, targetId: foe.id }, DT, 0, false, from + f * DT));
+      b.byId.delete(foe.id);
+      const off: number[] = [];
+      for (let f = 6; f < 60; f++) pals.forEach((e, i) => liven(b, views[i], e, DT, 0, false, from + f * DT)!.up > 0 && (off[i] ??= f * DT));
+      const times = off.filter((t) => t !== undefined).sort((p, q) => p - q);
+      expect(times, `from ${from}`).toHaveLength(3);
+      for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThan(0.24);
+      // The blow swings out before the first of them.
+      expect(times[0] - 6 * DT).toBeGreaterThan(0.2);
+    }
+  });
+
   it("a tower of theirs that falls gladdens the nearest few; one of yours nobody", () => {
     const near = [0, 1, 2, 3, 4].map((i) => troop("player", { x: 3 + i * 0.6, y: 9 }));
     const far = troop("player", { x: 14, y: 28 });
@@ -253,6 +276,8 @@ describe("the joy", () => {
     expect(glad).not.toContain(far);
     // One after another, never in step.
     expect(new Set(glad.map((e) => live(views.get(e)!).actT)).size).toBe(3);
+    // The blow that felled it swings out first.
+    expect(Math.max(...glad.map((e) => live(views.get(e)!).actT))).toBe(-JOY_AFTER);
   });
 
   it("under reduced motion nobody hops or glances", () => {
@@ -304,6 +329,45 @@ describe("a spell and a hello, a glance or a joy on the same troop", () => {
         }
       }
     }
+  });
+
+  it("a stun in the middle of a hop or a glance brings it home: nobody hangs in the air for as long as the ice holds", () => {
+    const hop = troop("player");
+    const v = view(hop);
+    const foe = troop("enemy", { x: hop.x, y: hop.y - 1.4 });
+    walk(battle(hop, foe), v, { ...hop, targetId: foe.id }, 0.5);
+    const b = battle(hop);
+    const up = walk(b, v, hop, 0.55, 0.5);
+    expect(up[up.length - 1].up).toBeGreaterThan(0.4);
+    const back = troop("player");
+    const w = view(back);
+    let f = 0;
+    for (; f < 200 && !(live(w)?.act === "glance" && live(w).actT > 0.6); f++) liven(battle(back), w, back, DT, 0, false, f * DT);
+    expect(live(w).act).toBe("glance");
+    for (const [e, view_, from] of [[hop, v, 1.05], [back, w, f * DT]] as const) {
+      const held = walk(battle(e), view_, { ...e, stunTimer: 4 }, 4, from);
+      for (const o of held.slice(6)) {
+        expect(o.up).toBe(0);
+        expect(Math.abs(o.head)).toBeLessThan(0.5);
+      }
+      expect(live(view_).act).toBeNull();
+    }
+  });
+
+  it("a sooty mouth shuts with the wide eyes: no open mouth is left under its own brows", () => {
+    const e = troop("enemy");
+    const v = view(e);
+    const b = battle(e);
+    moodsOnEvent(b, spell("fireball", e), 0, () => v);
+    let gasped = 0;
+    for (let t = 0; t < 3; t += DT) {
+      const { face } = liven(b, v, e, DT, 0, false, t)!;
+      if (face === FACE.gasp) gasped = t;
+      if (moodNow(v, t) === "soot" && !moodSpeaks(v, t)) expect(face, t.toFixed(2)).toBe(FACE.own);
+    }
+    // (Its eyes begin as the ball bursts, a third of a second after it is cast.)
+    expect(gasped).toBeGreaterThan(STARE_TIME);
+    expect(gasped).toBeLessThan(STARE_TIME + 0.5);
   });
 
   it("sooty, dizzy or healed on its way, a troop of yours looks round at you; in a fight it does not, and theirs never need to", () => {

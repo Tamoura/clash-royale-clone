@@ -5,7 +5,7 @@ import { GOLDEN } from "./variants.golden";
 import { CLOTH_MESH, CLOTH_SWATCHES, HAIR_SWATCH, SKIN_SWATCHES, SWARM_HEAD_SCALE, inTeamFamily, teamHues, teamRuleViolations } from "./rules";
 import { MESH_SWATCHES, MESH_VERTS, SWATCH_HEX } from "./palettes";
 import { BONES, BONE_INDEX, clips, type Source } from "./loader";
-import { LEAN, LEAN_DEG, SWARM_SHARE, VIEW_DIR, joinSwarm, leanQuaternion, mixerHz, setLeanCamera, swarmLeader, swarmSize } from "./animate";
+import { LEAN, LEAN_DEG, SWARM_SHARE, VIEW_DIR, dressMood, joinSwarm, leanQuaternion, mixerHz, setLeanCamera, swarmLeader, swarmSize, undressMood } from "./animate";
 import { championVariant, signatureSafe } from "./champion";
 import { makeUnit } from "./unit";
 import { materialSee } from "../seeThroughShader";
@@ -458,6 +458,29 @@ describe("cast units", () => {
     expect(disposed).toBe(true);
     expect(u.skeleton.boneTexture).toBeNull();
     expect(swarmSize("test:knight:player")).toBe(0);
+  });
+
+  it("a mood bends the arms and stretches the head, and gives all of it back", () => {
+    const u = fakeUnit("knight", "");
+    const was = u.bones.map((b) => [...b.quaternion.toArray(), ...b.scale.toArray()]);
+    const arms = [1, 2, 3, 4].map((k) => new THREE.Quaternion().setFromEuler(new THREE.Euler(k * 0.3, 0.2, 0)));
+    dressMood(u, arms, 1, 0.4, 0.2, 1.42, 1.2);
+    expect(u.bones[BONE_INDEX.get("head")!].scale.y).toBeCloseTo(1.42, 5); // a Zap: hair and hat on end
+    undressMood(u);
+    u.bones.forEach((b, i) => [...b.quaternion.toArray(), ...b.scale.toArray()].forEach((x, k) => expect(x, `${b.name} ${k}`).toBeCloseTo(was[i][k], 6)));
+  });
+
+  it("a mate's caps share one geometry: the shader leaves out every cap but its own", () => {
+    const u = fakeUnit("skeletons", "");
+    dressMate(u, 4);
+    const mat = u.mesh.material as THREE.Material;
+    const sh = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.toon.vertexShader, fragmentShader: THREE.ShaderLib.toon.fragmentShader };
+    mat.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    expect((sh.uniforms.uMate.value as THREE.Vector4).y).toBe(mateOf(4).cap);
+    // The shader's own rule, run as it is written: which cap codes it drops (moves out of sight).
+    const rule = /if \((_cap[^;]*)\) gl_Position = vec4\(2\.0/.exec(sh.vertexShader)![1];
+    const drops = new Function("_cap", "uMate", `const abs = Math.abs; return ${rule};`) as (cap: number, m: { y: number }) => boolean;
+    for (let own = 1; own <= MATE_CAPS; own++) for (let cap = 0; cap <= MATE_CAPS; cap++) expect(drops(cap, { y: own }), `cap ${cap} on ${own}`).toBe(cap > 0 && cap !== own);
   });
 
   it("shares one pose per card and side once a swarm reaches six", () => {
