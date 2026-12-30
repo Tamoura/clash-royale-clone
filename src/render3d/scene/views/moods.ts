@@ -20,6 +20,7 @@ import { one } from "../fx/hits";
 import type { VfxPool } from "../fx/pool";
 import type { EntityView } from "../common";
 import type { KitUnit } from "../../cast/unit";
+import { isSwarmSized } from "./troops";
 
 /** What each spell leaves behind. (A Zap's jolt and a Freeze's ice follow the battle's own stun.) */
 const LEAVES: Readonly<Partial<Record<CardId, MoodKind>>> = { fireball: "soot", comet: "soot", arrows: "duck", heal: "glee", tornado: "dizzy" };
@@ -45,12 +46,12 @@ export function initMoods(b: Battle3D, v: VfxPool, golden: boolean): void {
   v.parts.push(layer);
 }
 
-function begin(view: EntityView, kind: MoodKind | null, at: number, held = false): Mood {
+function begin(view: EntityView, e: Entity, kind: MoodKind, at: number, held = false): Mood {
   let m = MOODS.get(view);
   if (!m) MOODS.set(view, (m = { kind, at, held, puff: at, arms: null }));
   const { kit } = view;
   // (One of a swarm keeps its arms, and the blade in one of them, to itself: fifteen flung up are a fence.)
-  const arms = kind && kit && !kit.swarmKey ? (castRoster()?.moodArms(kind, kit.actions.idle.getClip(), kit.bones) ?? null) : null;
+  const arms = kit && !isSwarmSized(e) ? (castRoster()?.moodArms(kind, kit.actions.idle.getClip(), kit.bones) ?? null) : null;
   return Object.assign(m, { kind, at, held, puff: at + 0.12, arms });
 }
 
@@ -83,7 +84,7 @@ export function moodsOnEvent(b: Battle3D, ev: BattleEvent, now: number, viewOf: 
     if (past > 0 && !(view && view.lastHp - e.hp > 0.5)) continue;
     // Ice holds whatever comes.
     if (!view || (moodOf(view) === "ice" && MOODS.get(view)!.held)) continue;
-    begin(view, kind, now + (ev.type === "spell" ? spellLandDelay(ev.cardId) : 0) + (kind === "dizzy" ? 0 : (e.id % 5) * 0.03));
+    begin(view, e, kind, now + (ev.type === "spell" ? spellLandDelay(ev.cardId) : 0) + (kind === "dizzy" ? 0 : (e.id % 5) * 0.03));
   }
 }
 
@@ -156,10 +157,10 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
   let m = MOODS.get(view);
   // The battle's own hold comes first: ice, then a stun; let go, the mood runs out from there.
   const held: MoodKind | null = s.frozen ? "ice" : s.stunned ? "jolt" : null;
-  if (held && !(m?.held && m.kind === held)) m = begin(view, held, s.clock, true);
+  if (held && !(m?.held && m.kind === held)) m = begin(view, e, held, s.clock, true);
   else if (!held && m?.held) {
     if (m.kind === "ice") b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
-    begin(view, m.kind, s.clock);
+    begin(view, e, m.kind!, s.clock);
   }
   if (!m?.kind) return;
   const { kind } = m;
