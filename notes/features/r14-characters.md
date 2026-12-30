@@ -68,10 +68,38 @@ Codes in the one baked draw (`cast/bake.ts` `teamCode`): 0 to 3 cloth, 0.25 skin
 - Their troops do not turn to their own player: from our end that showed only backs, and hid which card had come.
 - At 45 pixels only the mouth and the size of the eyes change a face; brows and lids are a pixel.
 - No salute, no prayer, no single raised fist, no arms or blades that cross; nobody cheers at a child who just lost a troop.
-- Tried and left out: soot over the face, a tall ice block (it looked like a coffin), an ice arch, a hat left spinning, a
+- Tried and left out: soot over the face, a tall ice block (it looked like a coffin), a clean cube, a hat left spinning, a
   castle that pales behind its own troops, pompoms, a stripe on the caps, a gate that turns to glass, pennants, marbles.
 
-NUMBERS_HERE
+## Numbers
+
+Frame time against the live build (be3b2f5): the same fight on the Marble Run, one page of each, frames taking turns, median
+of the pairs, software drawing on a quiet four-core machine (one run is good to about 2 percent):
+
+| | this, each run | limit |
+| --- | --- | --- |
+| L4 (lowest) | +2.1%, +3.1%, +1.8%, +2.3%, +2.3% | 3% |
+| L3 | +1.5%, +2.3%, +1.4% | 3% |
+| L2 | +2.6%, +2.3% | 8% |
+| L0 (highest) | +1.9%, +3.5%, +1.7% | 15% |
+
+12-card fight, 390x844@2, L0 (gates 450 calls, 850,000 triangles, 110 textures): Spice Souk (Golden Age) 194 / 681,580 / 74,
+Marble Run (Classic) 186 / 635,518 / 75. The eyes and the ice are one draw and one small picture, off while no one is in a mood.
+
+Script, whole game, gzip -9: 840,184 to 855,901 bytes (+15.7 KB, for a budget of about 15 KB).
+
+The dark edge round the heads of a swarm stands behind `if (uMate.z > 0.0)` in the shared cast shader: without that branch
+every pixel of every lone troop paid for it (about 3 percent of a frame on L4).
+
+## How it was checked
+
+- The strips of the second blind test show the same scenes and frames as the first, so the two can be compared.
+- The five scenes (hello, duel, crowd, spells, fight) and spells on our own troops filmed in both editions on a clock stepped
+  by hand; then a tablet held upright, the guest's end, the lowest level and less motion.
+- Before the tuning: a falling tower, the champion, a golem and buildings; Watch again at 2x and 4x; the card pictures.
+- On the last code: the whole suite; the built game played in both editions (highest and lowest level) with no page or shader
+  error; a soak with up to 37 troops at once, 600 frames an edition, every body whole in every frame; three battles in one
+  page, the third starting with the same geometries, textures and programs as the second.
 
 ## What is left
 
