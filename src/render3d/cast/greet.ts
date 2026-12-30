@@ -17,8 +17,8 @@ import type { KitUnit } from "./unit";
 
 /** How a troop says hello. One handful, shared by character. */
 export type Hello = "wave" | "cheer" | "bounce" | "proud" | "shy" | "stomp" | "twirl" | "loop" | "toss";
-/** What a troop is up to. */
-export type Act = Hello | "joy" | "glance";
+/** What a troop is up to ("joyLow": the same joy with the weapon kept down, armsFor). */
+export type Act = Hello | "joy" | "joyLow" | "glance";
 
 /** One frame of an act. Turns are radians, heights tiles; everything at rest is 0 (scales 1). */
 export interface ActPose {
@@ -97,6 +97,9 @@ const proud = (upperarmr: Dir, lowerarmr: Dir): Omit<Key, "t"> => ({ aim: { uppe
  */
 const UP = both([0.75, 0.6, -0.15], [0.55, 0.85, -0.1]);
 const OUT = both([0.95, 0.05, -0.1], [0.75, 0.65, 0]);
+/** The weapon arm kept low at its side, clear of every face. */
+const LOW = { upperarmr: [-0.55, -0.85, 0.05], lowerarmr: [-0.35, -0.9, 0.25] } as const satisfies Key["aim"];
+const low = (k: Omit<Key, "t">): Omit<Key, "t"> => ({ aim: { ...k.aim, ...LOW } });
 export const ARMS: Partial<Record<Act, Key[]>> = {
   wave: keys(oneArm(80), oneArm(30), oneArm(80), oneArm(30)),
   shy: keys(oneArm(98), oneArm(70), oneArm(98), oneArm(70)),
@@ -105,6 +108,7 @@ export const ARMS: Partial<Record<Act, Key[]>> = {
   // One of a swarm: the free hand up, the weapon low at its side, clear of the faces round it.
   bounce: keys(...[70, 25, 70, 25].map((out) => ({ aim: { ...oneArm(out).aim, upperarmr: [-0.55, -0.85, 0.05], lowerarmr: [-0.35, -0.9, 0.25] } }) as Omit<Key, "t">)),
   joy: keys(OUT, UP, UP, OUT),
+  joyLow: keys(...[OUT, UP, UP, OUT].map(low)),
   stomp: keys(OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2]), OUT, both([0.9, -0.3, 0], [0.85, 0.35, 0.2])),
   twirl: keys(both([1, 0.1, 0], [1, 0.25, 0]), both([1, 0.25, 0], [1, 0.45, 0])),
   // The weapon swings up from the side and stays there, the elbow bent.
@@ -245,6 +249,14 @@ const lined = new Map<Act, WeakMap<THREE.AnimationClip, number[][]>>();
 
 /** An act's arms over this unit's idle: for each of the four limbs, one rotation a key. */
 function armsOf(u: KitUnit, act: Act): number[][] | null {
+/**
+ * A blade, an axe, a staff or a cannon that stands up out of its fist lies
+ * across its owner's own face when that arm goes up beside the head (a gun's
+ * mouth came to rest on an eye): in a joy it stays low, and the free hand
+ * says it all. What is held tipped forward is clear of the face.
+ */
+export const armsFor = (u: Pick<KitUnit, "tip">, act: Act): Act => (act === "joy" && u.tip.y > 0.5 ? "joyLow" : act);
+
   const k = ARMS[act];
   if (!k) return null;
   const idle = u.actions.idle.getClip();
@@ -290,7 +302,7 @@ export function layBones(u: KitUnit, o: ActPose | undefined): void {
   const over = (u.over ??= { on: false, was: new Float32Array(OVER.length * 4) });
   over.on = true;
   for (let i = 0; i < OVER.length; i++) u.bones[OVER[i]].quaternion.toArray(over.was, i * 4);
-  const arms = o.arms && o.armK > 0 ? armsOf(u, o.arms) : null;
+  const arms = o.arms && o.armK > 0 ? armsOf(u, armsFor(u, o.arms)) : null;
   if (arms) {
     const n = arms[0].length / 4;
     const at = Math.min(1, Math.max(0, o.armAt)) * (n - 1);

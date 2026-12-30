@@ -36,11 +36,13 @@ import { moodNow, moodShows } from "./moods";
 
 /** Each kind's own hello. A card without one greets by its weight, a flyer with a loop. */
 const HELLO: Partial<Record<CardId, Hello>> = {
-  knight: "proud", "mini-pekka": "proud", digger: "proud",
+  knight: "proud", "mini-pekka": "proud", digger: "proud", pekka: "proud",
   archers: "wave", musketeer: "wave", princess: "wave", "magic-archer": "wave", "kite-flyer": "wave",
+  // (Arms out in a stomp, the cannon's mouth lay on its owner's eye and the axe across his face.)
+  "royal-giant": "wave", executioner: "wave",
   witch: "shy", "ice-wizard": "shy", "lamp-keeper": "shy",
   skeletons: "bounce", "skeleton-army": "bounce", wizard: "cheer", "electro-wizard": "cheer", firecracker: "cheer", toymaker: "cheer", "pebble-golem": "cheer",
-  giant: "stomp", "royal-giant": "stomp", pekka: "stomp", "mega-knight": "stomp", executioner: "stomp", "stone-golem": "stomp", balloon: "shy",
+  giant: "stomp", "mega-knight": "stomp", "stone-golem": "stomp", balloon: "shy",
   "hog-rider": "toss", prince: "toss",
   valkyrie: "twirl", "wind-up-beetle": "twirl",
   "baby-dragon": "loop", bats: "loop", minions: "loop", gargoyles: "loop",

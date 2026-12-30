@@ -115,7 +115,7 @@ function unit(): KitUnit {
   for (const b of bones) if (parent[b.name]) bones[BONE_INDEX.get(parent[b.name]!)!].add(b);
   const material = new THREE.MeshToonMaterial();
   material.userData.face = { value: 0 };
-  return { bones, mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), actions: { idle: { getClip: () => new THREE.AnimationClip("TestIdle", 1, []) } } } as unknown as KitUnit;
+  return { bones, tip: new THREE.Vector3(0, 1.4, 0), mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), actions: { idle: { getClip: () => new THREE.AnimationClip("TestIdle", 1, []) } } } as unknown as KitUnit;
 }
 
 describe("an act laid over the clips", () => {
