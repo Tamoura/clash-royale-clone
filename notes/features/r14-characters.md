@@ -31,6 +31,8 @@ branches, `r14/crowds`, `r14/moves`, `r14/faces`).
 | Soot turned a whole veil or hat nearly black round big white eyes | a dusting of ash that leaves every hat, veil and head of hair its colour, two thin light streaks a cheek, the face clear (test) |
 | A Fireball pushed troops out of its circle before anyone asked who was in it: no soot | who lost health and stands within the push counts as hit |
 | A zapped troop was missing for one frame as it sprang back | its last frame is rest itself (test) |
+| The drawn eyes of a troop standing side-on hung half off its face | they narrow with the turn and sit further in |
+| The hop for joy cut the winning blow short | the blow swings out first (0.26 s), then the hop |
 | Watch again at 2x and 4x | acts run on the battle's pace; faster than 1.5x nothing hops, glances or looks round, at 4x nothing shivers |
 | A swarm member copying its leader | takes neither the leader's act nor its mood |
 
@@ -46,17 +48,35 @@ Codes in the one baked draw (`cast/bake.ts` `teamCode`): 0 to 3 cloth, 0.25 skin
 
 ## Numbers
 
-@@NUMBERS@@
+Frame time against the live build (be3b2f5): the same fight on the Marble Run, one page of each, frames taking turns, median
+of the pairs, software drawing on a quiet four-core machine (one run is good to about 2 percent):
+
+| | this | limit |
+| --- | --- | --- |
+| L4 (lowest) | +2.4%, +1.4%, +4.1%, -1.2%, +0.9% | 3% |
+| L3 | +1.4%, +1.8% | 3% |
+| L2 | +3.5%, +7.0%, +7.3% | 8% |
+| L0 (highest) | +1.5%, +1.4%, +4.7% | 15% |
+
+About half of it is the swarms (three caps in one draw, three leaders posed where one was), half everyone else's faces and moves.
+
+12-card fight, 390x844@2, L0 (gates 450 calls, 850,000 triangles, 110 textures): Spice Souk (Golden Age) 194 / 681,592 / 74,
+Marble Run (Classic) 186 / 639,446 / 75. The eyes and the ice are one draw and one small picture, off while no one is in a mood.
+
+Script, whole game, gzip: 840,184 to 855,583 bytes (+15.4 KB, for a budget of about 15 KB): moves and moods 9, faces 4, crowds 1.6,
+the join under 1.
 
 ## How it was checked
 
-- The five scenes (hello, duel, crowd, spells, fight) and four more (spells on our own troops, a falling tower, the guest's
-  end, the champion with golem and buildings at the lowest level) filmed in both editions on a clock stepped by hand.
-- A soak: every troop card and every spell on both sides, up to 41 troops at once, 900 frames an edition; every body whole in
-  every frame, also while the graphics step through all five levels in the middle of the fight, from the guest's end, and
-  with less motion (then no hop, no puff, scale 1 throughout).
+- The five scenes (hello, duel, crowd, spells, fight) and spells on our own troops filmed in both editions on a clock stepped
+  by hand; a falling tower and the guest's end in Classic; the champion, a golem and buildings at the lowest level in the
+  Golden Age. The built game played in both editions, highest and lowest level: no error.
+- A soak: every troop card and every spell on both sides, up to 41 troops at once, 900 frames an edition (500 again on the last
+  code); every body whole in every frame, also while the graphics step through all five levels in the middle of a fight
+  (Classic), and from the guest's end with less motion at the lowest level (Golden Age: no hop, no puff).
 - Three battles in one page, both editions: the second and third start with the same geometries, textures and programs.
-- Watch again at 2x and 4x in the browser: no hop, no error. Card pictures: the same, but for the Bone Swarm's ear hood.
+- Watch again at 2x and 4x in the browser: no hop, no error. The first deck's card pictures: the same in both editions
+  (the Bone Swarm's card has its new ear hood).
 
 ## What is left
 
