@@ -118,6 +118,18 @@ describe("the hello", () => {
     });
   });
 
+  it("a pair of archers are twins, not one picture twice; a swarm's heads pop up one after another", () => {
+    const start = (id: number, over: Partial<Entity>): Lively => {
+      const e = troop("player", { id, deployTimer: 1, ...over });
+      const v = view(e);
+      liven(battle(e), v, e, DT, 0, false, 0);
+      return live(v);
+    };
+    expect(new Set([1, 2].map((id) => start(id, { cardId: "archers" }).hello)).size).toBe(2);
+    const beats = new Set([1, 2, 3].map((id) => start(id, { cardId: "skeletons", radius: 0.3 }).beat));
+    expect(beats.size).toBe(3);
+  });
+
   it("every troop card has one, and the kinds are shared by at most a third of the cards", () => {
     const n: Record<string, number> = {};
     let all = 0;

@@ -16,7 +16,7 @@ export const FACE_CAP = 96;
 /** One pair of eyes in the picture (px), four in a row; the ice block stands under them. */
 const EW = 128;
 const EH = 96;
-export const FACE_CELLS: readonly EyeKind[] = ["wide", "tight", "happy", "swirl", "left", "right", "keen", "soot", "sootShut", "wideOdd", "sootOdd"];
+export const FACE_CELLS: readonly EyeKind[] = ["wide", "tight", "happy", "swirl", "left", "right", "soot", "sootShut", "wideOdd", "sootOdd"];
 const ICE = { x: 0, y: EH * 3, w: 256, h: 256 } as const;
 const SIZE = { w: EW * 4, h: EH * 3 + ICE.h } as const;
 
@@ -94,9 +94,7 @@ export function paintEyes(c: CanvasRenderingContext2D, kind: EyeKind): void {
   } else {
     both(ball);
     const look = kind === "left" ? -9 : kind === "right" ? 9 : 0;
-    both((x, s) => disc(x + look - (kind === "keen" ? 4 * s : 0), kind === "keen" ? 4 : 0, kind === "wide" || odd || sooty ? 7 : 10, ink));
-    // Determined: two thick brows down toward the middle, over the tops of the eyes.
-    if (kind === "keen") both((x, s) => line(() => (c.moveTo(x + 24 * s, -24), c.lineTo(x - 17 * s, -10)), 12));
+    both((x) => disc(x + look, 0, look ? 10 : 7, ink));
   }
 }
 

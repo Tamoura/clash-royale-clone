@@ -9,7 +9,7 @@
  * - duck (Arrows): down small with both arms over the head, then a peek;
  * - glee (Heal): pink cheeks, closed happy eyes and a hop;
  * - dizzy (Tornado): whirled round, then swaying with swirling eyes;
- * - keen (Rage): leaning into every step under determined brows.
+ * Rage leaves none: its flames say it, and brows for that made friends look cross.
  *
  * Pure numbers from the time since the spell reached the troop. The scene
  * (scene/views/moods.ts) puts them on the BODY only: the disc, the shadow and
@@ -18,12 +18,12 @@
  * eyes, the ice and a still pose stay.
  */
 
-export type MoodKind = "soot" | "jolt" | "ice" | "duck" | "glee" | "dizzy" | "keen";
+export type MoodKind = "soot" | "jolt" | "ice" | "duck" | "glee" | "dizzy";
 /** The eyes drawn over a face (scene/fx/faces.ts paints them). */
-export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | "keen" | "soot" | "sootShut" | "wideOdd" | "sootOdd";
+export type EyeKind = "wide" | "tight" | "happy" | "swirl" | "left" | "right" | "soot" | "sootShut" | "wideOdd" | "sootOdd";
 
 /** Seconds each mood lasts. The jolt and the ice hold for as long as the battle says; this is what follows. */
-export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1, keen: 0 };
+export const MOOD_TIME: Readonly<Record<MoodKind, number>> = { soot: 2.1, jolt: 0.45, ice: 0.9, duck: 1.05, glee: 1.4, dizzy: 2.1 };
 /** Seconds into the soot at which the shake begins. */
 export const SHAKE_AT = 1.4;
 /** From when to when (seconds) a troop on its way looks round at its own player in a mood: see what happened to me! (scene/views/hello.ts) */
@@ -160,10 +160,6 @@ export function moodPose(kind: MoodKind, t: number, held: boolean, move: boolean
       if (t > WHIRL_TIME * 0.8 || !move) out.eyes = "swirl";
       return out;
     }
-    default:
-      out.nod = 0.13;
-      out.eyes = "keen";
-      return out;
   }
 }
 const REST: Readonly<MoodPose> = newMoodPose();

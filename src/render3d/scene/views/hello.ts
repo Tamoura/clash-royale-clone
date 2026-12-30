@@ -136,7 +136,7 @@ function begin(e: Entity, yaw: number, x: number, long: boolean): Lively {
   return {
     pose: newActPose(), hello: twin(e) ? "cheer" : helloOf(e.cardId!), beat: crowd(e) ? (e.id % 3) / 3 : 0, t: -1, len: 0, done: !sent, cut: 1,
     stroll: 0, show: 0, side: inward(x, yaw || Math.PI, e.id), ease: long ? LONG_SHARE : 1, act: null, actT: 0,
-    nextGlance: 0.7 + 1.9 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
+    nextGlance: 0.45 + 1.6 * hash01(e.id, 77), glances: 0, foe: 0, joyAt: -Infinity,
   };
 }
 
@@ -158,7 +158,7 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
   const stunned = e.stunTimer > 0;
   const mood = moodNow(view, battle);
   if (!L.done) {
-    greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt * Math.max(1, rush), hurt || stunned || (mood !== null && mood !== "keen"), still, o);
+    greeting(L, view, anim.landed, e.deployTimer - clampAlpha(alpha) * SIM_DT, own ? toPlayer(yaw, L.side) : 0, dt * Math.max(1, rush), hurt || stunned || mood !== null, still, o);
     if (!L.done) return under(o, mood);
   }
   if (own) {
@@ -167,7 +167,7 @@ export function liven(b: Battle3D, view: EntityView, e: Entity, dt: number, alph
       L.nextGlance = Math.max(L.nextGlance, GLANCE_GAP[0]);
       if (L.act === "glance" && L.cut === 1) L.cut = 0.99;
     }
-    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o, mood !== null && mood !== "keen", moodShows(view, battle));
+    onTheWay(b, L, e, yaw, stunned, stunned ? 0 : dt, still, clock, o, mood !== null, moodShows(view, battle));
   }
   // A heavy blow or a stun: "oh!", big eyes and a round mouth, on both sides (a surprise, never a hurt).
   // In a mood its eyes are drawn (moods.ts), so only its mouth joins in.

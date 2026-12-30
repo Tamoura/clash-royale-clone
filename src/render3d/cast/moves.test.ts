@@ -174,10 +174,9 @@ describe("the arms of a mood", () => {
   beforeAll(() => {
     bones = rig();
   });
-  it("one turn for each arm bone, made once; none where the clips keep the arms", () => {
+  it("one turn for each arm bone, made once", () => {
     const duck = moodArms("duck", STANCE, bones)!;
     expect(duck).toHaveLength(ARM_BONES.length);
     expect(moodArms("duck", STANCE, bones)).toBe(duck);
-    expect(moodArms("keen", STANCE, bones)).toBeNull();
   });
 });

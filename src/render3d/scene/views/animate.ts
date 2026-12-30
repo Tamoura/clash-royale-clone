@@ -63,9 +63,7 @@ import {
 import { addShake } from "../camera";
 import { landmarkLeap } from "../arena/landmarks";
 import { contactRing, damagePopup, megaSlam, swarmPuff, swarmSized } from "../fx/effects";
-import { gather, pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
-import { projectileStyle } from "../../projectiles";
-import { BONE_INDEX } from "../../cast/loader";
+import { pieces, ribbonsOf, swing, swingLead } from "../fx/hits";
 import type { KitUnit } from "../../cast/unit";
 import { CELL } from "../fx/atlas";
 import type { VfxPool } from "../fx/pool";
@@ -122,8 +120,6 @@ export interface TroopAnim {
   reelP: number;
   /** A melee fighter's blow (null for shooters): its swing's stroke and its weight. */
   blow: Blow | null;
-  /** A caster's light is already gathering for this spell. */
-  lit: boolean;
   /** The attack timer last frame, and whether this blow's stroke is already in the air. */
   cd: number;
   swung: boolean;
@@ -256,11 +252,10 @@ const DROP: DropPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1 };
 const POP: PopPose = { visible: true, y: 0, sx: 1, sy: 1, sz: 1, f: 0 };
 const TINT = [0, 0, 0];
 const TOWER_POSE = newSwingPose();
-const MOOD = { clock: 0, stunned: false, frozen: false, raged: false, busy: 0, move: true };
+const MOOD = { clock: 0, stunned: false, frozen: false, busy: 0, move: true };
 const STRIKE = newStrikePose();
 const REEL = newReelPose();
 const WIDE = new THREE.Vector3();
-const HAND = BONE_INDEX.get("handslotr")!;
 /** A speed line over a troop falling in: its top and its foot. */
 const STREAK = new Float32Array(6);
 
@@ -442,7 +437,6 @@ function initTroopAnim(b: Battle3D, view: EntityView, e: Entity): TroopAnim {
     reelT: REEL_TIME,
     reelP: 0,
     blow: e.attackRange > 1 ? null : blowOf(e.cardId),
-    lit: false,
     cd: e.cooldown,
     swung: false,
     dropDelay: drops(view) && !popFrom ? dropDelay(index, e.deployTimer) : 0,
@@ -932,7 +926,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       swingCurve(next, e.hitSpeed, striking, anim.arch.attackStyle, anim.pose);
       strikePose(anim.pose.windup, anim.pose.since, anim.arch.attackStyle, anim.arch.weight, stunned ? 0 : sa.move, STRIKE);
       drawSwing(b, view, e, anim, target, inRange && acting, alpha, 0);
-      if (anim.arch.attackStyle === "cast") gatherLight(b, kit, e, anim, next);
       kit.group.position.set(0, 0, 0);
       kit.group.rotation.set(0, 0, 0);
       kit.group.scale.setScalar(kit.scale);
@@ -968,7 +961,6 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
     MOOD.clock = sa.clock;
     MOOD.stunned = stunned;
     MOOD.frozen = frozen;
-    MOOD.raged = raged;
     MOOD.busy = Math.max(anim.pose.windup, anim.pose.strike);
     MOOD.move = sa.move === 1 && sa.rush < 3; // at four times the speed a shiver would be a flicker
     playMood(b, view, e, MOOD);
@@ -1079,18 +1071,6 @@ function rageLicks(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, dt
   anim.lickSide = -anim.lickSide;
   const p = view.root.position;
   rageLick(b.fx as VfxPool, p.x + anim.lickSide * (e.radius + 0.22), p.y + (view.rig?.hover ?? 0) * 0.8, p.z, 0.85 + e.radius * 0.7);
-}
-
-/** As a caster's hand goes up, light gathers over it until the spell goes (hits.ts gather), once for each cast. */
-function gatherLight(b: Battle3D, kit: KitUnit, e: Entity, anim: TroopAnim, next: number): void {
-  const up = anim.pose.windup > 0.45;
-  if (up && !anim.lit) {
-    const hand = kit.bones[HAND];
-    hand.updateWorldMatrix(true, false);
-    WIDE.copy(kit.tip).applyMatrix4(hand.matrixWorld); // a staff's head, or the bare palm
-    gather(b.fx as VfxPool, projectileStyle(e.cardId, e.kind), WIDE.x, WIDE.y, WIDE.z, Math.max(0.1, next));
-  }
-  anim.lit = up;
 }
 
 /** A first blow waits at the top of its wind-up (seconds before the blow, moves.ts), however long the last steps take: never half way down. */

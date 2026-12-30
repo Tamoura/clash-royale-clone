@@ -92,7 +92,6 @@ export interface MoodInput {
   clock: number;
   stunned: boolean;
   frozen: boolean;
-  raged: boolean;
   /** 0..1: how busy the arms are with a blow. */
   busy: number;
   /** False under less motion. */
@@ -161,13 +160,11 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
     if (m.kind === "ice") b.fx.emit("chips", e.x, e.y, { count: 6, color: 0xcff4ff, radius: 0.45 });
     begin(view, m.kind, s.clock);
   }
-  if (s.raged && (!m || !m.kind)) m = begin(view, "keen", s.clock);
   if (!m?.kind) return;
   const { kind } = m;
   const t = s.clock - m.at;
-  if (!m.held && (kind === "keen" ? !s.raged : t >= MOOD_TIME[kind])) m.kind = null;
+  if (!m.held && t >= MOOD_TIME[kind]) m.kind = null;
   const p = moodPose(m.kind ?? kind, m.kind ? t : Infinity, m.held, s.move, POSE);
-  if (!m.kind) p.nod = 0;
   const kit = view.kit;
   const g = view.rig?.group ?? kit?.group;
   if (!g) return;
@@ -218,10 +215,6 @@ export function playMood(b: Battle3D, view: EntityView, e: Entity, s: MoodInput)
       const lean = m.puff % 0.84 < 0.42 ? 0.25 : -0.25;
       one(v, "alpha", 0x6a6872, 1, { x: P.x, y: P.y + 0.3, z: P.z, vx: lean, vy: 1.3, size0: 0.7 * (wide || 1), size1: 1.4 * (wide || 1), life: 0.8, a0: 1, a1: 0, rot: lean, cell: CELL.WISP, push: -2.2 });
     }
-  } else if (kind === "jolt" && m.held) {
-    m.puff = s.clock + 0.4;
-    // A soft crackle on each side of the head, coming and going slowly.
-    for (const side of [-1, 1]) one(v, "alpha", 0xaee8ff, 1, { x: P.x + side * (0.55 + e.radius * 0.5), y: P.y + 0.1, z: P.z, size0: 0.55, size1: 0.75, life: 0.38, a0: 0.9, a1: 0, rot: side * 0.5, cell: CELL.ZAG, push: -1.4 });
   }
 }
 

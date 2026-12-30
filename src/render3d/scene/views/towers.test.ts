@@ -4,7 +4,7 @@ import type { Side } from "../../../game/arena";
 import type { Entity } from "../../../game/battle";
 import { LOOK_TEAM_BLUE, TEAM, setTeamLook, teamColor } from "../../teamColors";
 import { deltaE2000 } from "../../colorCheck.testkit";
-import { CAM_HOME, HP_COLOR, cameraZForView, setViewSide, toWorld } from "../common";
+import { CAM_HOME, HP_COLOR, cameraZForView, setViewSide, toWorld, type EntityView } from "../common";
 import { ARABIC } from "../../theme";
 import {
   PLATE_HALF,
@@ -28,7 +28,7 @@ import {
   type TowerCrewProvider,
 } from "./towers";
 import { segmentStops } from "../../towerHp";
-import { barKeepOuts } from "./barKeepOut";
+import { barKeepOuts, headBoxes } from "./barKeepOut";
 import { hpBarWidth } from "./animate";
 import { setHpFill } from "./troops";
 import type { KeepOut } from "../fx/glyphs";
@@ -321,6 +321,28 @@ describe("tower HP plates", () => {
     king.hpGroup.visible = false;
     out.length = 0;
     barKeepOuts([king], [], cam, 390, 720, out);
+    expect(out).toHaveLength(0);
+  });
+
+  it("and off the heads of the troops on stage: from the leaned crown down to the shoulders, never a tower's (round 14)", () => {
+    const cam = battleCamera();
+    const root = new THREE.Group();
+    root.position.set(2, 0, 3);
+    const hpGroup = new THREE.Group();
+    Object.assign(hpGroup.userData, { lift: 1.8, half: 0.5 });
+    const troop = { root, hpGroup, isTroop: true } as unknown as EntityView;
+    const out: KeepOut[] = [];
+    headBoxes([troop, placed("enemy", "king-tower")], cam, out);
+    expect(out).toHaveLength(1);
+    const [head] = out;
+    const at = (y: number): THREE.Vector3 => P.set(2, y, 3).applyMatrix4(cam.matrixWorldInverse);
+    expect((head.x0 + head.x1) / 2).toBeCloseTo(at(0).x, 5);
+    expect(head.x1 - head.x0).toBeGreaterThan(0.9);
+    expect(head.y1).toBeGreaterThan(at(1.8).y); // it leans back: its crown stands higher on the screen than an upright one's
+    expect(head.y0).toBeGreaterThan(at(0.4).y); // its body and feet are not in the way
+    root.visible = false;
+    out.length = 0;
+    headBoxes([troop], cam, out);
     expect(out).toHaveLength(0);
   });
 

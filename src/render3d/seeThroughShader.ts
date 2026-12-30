@@ -52,6 +52,7 @@ varying vec3 vSeeP;`;
 const VERT_MAIN = /* glsl */ `
 vSeeP = vec3(gl_Position.xy / gl_Position.w, mvPosition.z);`;
 
+// (seeCut answers in quarters: each has one even weave of its own, where every step between them is a scatter of specks.)
 const FRAG_PARS = /* glsl */ `
 #define SEE_SLOTS ${SEE_SLOTS}
 uniform vec4 uSeeA[SEE_SLOTS];
@@ -80,7 +81,6 @@ float seeCut() {
     float d = length(p - a.xy - ab * t);
     f = max(f, b.z * (1.0 - smoothstep(b.w, b.x, d)));
   }
-  // In quarters: each has one even weave of its own, where every step between them is a scatter of specks.
   return floor(f * 4.0 + 0.5) * 0.25;
 }`;
 

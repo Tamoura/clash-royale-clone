@@ -50,7 +50,7 @@ function frame(b: Battle3D, view: EntityView, e: Entity, clock = b.syncState.tim
   const frozen = isFrozen(b, e);
   view.rig!.group.position.set(0, 0, 0);
   view.rig!.group.rotation.set(0, 0, 0);
-  playMood(b, view, e, { clock, stunned: e.stunTimer > 0, frozen, raged: false, busy: 0, move: true });
+  playMood(b, view, e, { clock, stunned: e.stunTimer > 0, frozen, busy: 0, move: true });
   const layer = (b.fx as unknown as { parts: FaceLayer[] }).parts[0];
   layer.flush();
   return { frozen, mood: moodOf(view), drawn: layer.mesh.visible ? (layer.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0 };

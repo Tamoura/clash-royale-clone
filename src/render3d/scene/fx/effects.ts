@@ -257,7 +257,7 @@ export function projectile(b: Battle3D, ev: Extract<BattleEvent, { type: "attack
 }
 
 /** A troop of yours shoots away from you: its shot leaves over its shoulder, where you see it, and not out of the middle of its back. */
-const OVER_SHOULDER = 0.75;
+const OVER_SHOULDER = 1.05;
 /** The height a shot starts from: a tower's archer on her roof, a flyer in the air, a hand or a bow. */
 function launchHeight(b: Battle3D, kind: Entity["kind"], ax: number, ay: number): number {
   const from = whoStands(b, ax, ay, 0.7);

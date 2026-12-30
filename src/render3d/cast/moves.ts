@@ -402,8 +402,8 @@ export function moveClip(id: MoveId, { tip, rider }: Fighter, stance: THREE.Anim
   return clip;
 }
 
-/** What the arms do in a mood (anim/moods.ts); a mood that is not here leaves them to the clips. */
-const MOOD_ARMS: Readonly<Partial<Record<MoodKind, Pick<Beat, "l" | "r">>>> = {
+/** What the arms do in a mood (anim/moods.ts). */
+const MOOD_ARMS: Readonly<Record<MoodKind, Pick<Beat, "l" | "r">>> = {
   // Hands over the ears, elbows out.
   duck: arms([0.9, 0.5, 0.1], [-0.15, 1, 0.1]),
   // Stiff, out and up: a Y, never a level T (a cross).
@@ -419,16 +419,15 @@ const MOOD_ARMS: Readonly<Partial<Record<MoodKind, Pick<Beat, "l" | "r">>>> = {
 };
 /** The arm bones of MOOD_ARMS, by BONES index. */
 export const ARM_BONES: readonly number[] = Object.keys(ARM).map((b) => BONE_INDEX.get(b)!);
-const armPoses = new Map<string, readonly THREE.Quaternion[] | null>();
+const armPoses = new Map<string, readonly THREE.Quaternion[]>();
 
-/** The arms of a mood for a figure that stands in `stance`: a rotation for each of ARM_BONES, or null. */
-export function moodArms(kind: MoodKind, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): readonly THREE.Quaternion[] | null {
+/** The arms of a mood for a figure that stands in `stance`: a rotation for each of ARM_BONES. */
+export function moodArms(kind: MoodKind, stance: THREE.AnimationClip, bones: readonly THREE.Bone[]): readonly THREE.Quaternion[] {
   const key = `${kind}:${stance.name}`;
   let pose = armPoses.get(key);
-  if (pose === undefined) {
-    const beat = MOOD_ARMS[kind];
-    const all = beat && solve(stanceOf(stance, bones), { t: 0, ...beat }, [], false);
-    armPoses.set(key, (pose = all ? ARM_BONES.map((i) => all[i]) : null));
+  if (!pose) {
+    const all = solve(stanceOf(stance, bones), { t: 0, ...MOOD_ARMS[kind] }, [], false);
+    armPoses.set(key, (pose = ARM_BONES.map((i) => all[i])));
   }
   return pose;
 }

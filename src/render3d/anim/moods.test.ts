@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MOOD_TIME, SHAKE_AT, moodPose, newMoodPose, type MoodKind } from "./moods";
 
-const KINDS = ["soot", "jolt", "ice", "duck", "glee", "dizzy", "keen"] as const satisfies readonly MoodKind[];
+const KINDS = ["soot", "jolt", "ice", "duck", "glee", "dizzy"] as const satisfies readonly MoodKind[];
 const DT = 1 / 120;
 
 /** One channel over a mood, sampled. */
@@ -22,7 +22,6 @@ describe("the moods a spell leaves", () => {
   it("every one ends at rest, within two seconds or so", () => {
     const p = newMoodPose();
     for (const k of KINDS) {
-      if (k === "keen") continue; // as long as the rage
       expect(MOOD_TIME[k], k).toBeLessThanOrEqual(2.2);
       moodPose(k, MOOD_TIME[k], false, true, p);
       expect(Math.abs(p.x) + Math.abs(p.up) + Math.abs(p.tilt) + Math.abs(p.headTurn) + p.soot + p.arms, k).toBeLessThan(0.02);
@@ -34,10 +33,8 @@ describe("the moods a spell leaves", () => {
 
   it("its last frame is rest itself, whenever it comes: no troop is missing for a frame when a mood is over", () => {
     for (const k of KINDS) for (const t of [MOOD_TIME[k] + 0.001, 60, Infinity]) {
-      if (k === "keen") continue;
       expect(moodPose(k, t, false, true, newMoodPose()), `${k} ${t}`).toEqual(newMoodPose());
     }
-    for (const v of Object.values(moodPose("keen", Infinity, false, true, newMoodPose()))) if (typeof v === "number") expect(Number.isFinite(v)).toBe(true);
   });
 
   it("never carries a body off its spot, nor squashes it out of shape", () => {
