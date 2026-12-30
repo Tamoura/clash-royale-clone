@@ -716,7 +716,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
            if (_sat < 0.06) {
              vec3 _base = vTeam > 2.5 ? mix(uTeamMain, vec3(1.0), ${TEAM_LIGHT.toFixed(2)}) : vTeam > 1.5 ? uTeamDark : uTeamMain;
              float _up = uMate.x * step(vTeam, 2.5);
-             _base = uMate.x > 0.0 ? mix(pow(_base, vec3(1.0 - _up)), vec3(1.0), 0.3 * _up) : _base * (1.0 + uMate.x);
+             _base = uMate.x > 0.0 ? mix(mix(_base, sqrt(_base), 1.7 * _up), vec3(1.0), 0.3 * _up) : _base * (1.0 + uMate.x);
              float _t = clamp((_tx.g - 0.25) / 0.75, 0.0, 1.0);
              vec3 _c = mix(_base * 0.8, mix(_base, vec3(1.0), 0.08), _t);
              diffuseColor.rgb = _c * vec3(vColor);
@@ -734,7 +734,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
         "#include <dithering_fragment>",
         `${INK_FRAGMENT}
            ${rimGlsl("(uRim * (1.0 - uMate.z))")}
-           gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * step(vTeam, 2.5) * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
+           if (uMate.z > 0.0) gl_FragColor.rgb *= mix(vec3(1.0), vec3(${MATE_EDGE}), uMate.z * step(vTeam, 2.5) * smoothstep(${MATE_EDGE_FROM.toFixed(2)}, ${MATE_EDGE_TO.toFixed(2)}, 1.0 - normal.z));
            float _k = max(_tint.r, max(_tint.g, _tint.b));
            if (_k > 0.001) gl_FragColor.rgb = mix(gl_FragColor.rgb, _tint / _k, min(_k, ${TINT_MAX.toFixed(2)}));
            ${litClampGlsl()}
@@ -743,7 +743,7 @@ export function castMaterial(map: THREE.Texture, side: Side, opts: { see?: boole
       );
     if (see) installSee(sh, see, "vInk");
   };
-  const key = see ? "cast-v8-see" : "cast-v8";
+  const key = see ? "cast-v9-see" : "cast-v9";
   mat.customProgramCacheKey = () => `${key}-${metalShaders()}`;
   return mat;
 }

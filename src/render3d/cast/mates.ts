@@ -18,7 +18,7 @@
 import type { Vector4 } from "three";
 import type { KitUnit } from "./unit";
 
-/** The three shades: a lighter one (over 0: each channel to the power 1 - it, then a third of it toward white, so it stays a strong colour and never goes chalky) or a darker one (under 0). */
+/** The three shades: a lighter one (over 0: each channel 1.7 times it toward its square root, then a third of it toward white, so it stays a strong colour and never goes chalky) or a darker one (under 0). */
 export const MATE_SHADES: readonly number[] = [0, 0.3, -0.24];
 /** The three sizes, as a share of the card's own: packed bodies leave a little air between them. */
 export const MATE_SIZES: readonly number[] = [0.96, 0.9, 1.0];
