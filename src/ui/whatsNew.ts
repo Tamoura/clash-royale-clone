@@ -115,7 +115,9 @@ export type NewsPic =
   // Round 12 (both editions): battles drawn anew (one of the new castles, hit).
   | "battlelook"
   // Round 13 (both editions): the lit street of the night arenas.
-  | "nightstreet";
+  | "nightstreet"
+  // Round 14 (both editions): a troop that greets its player.
+  | "hello";
 
 export interface NewsItem {
   pic: NewsPic;
@@ -380,6 +382,18 @@ export const NEWS: readonly NewsUpdate[] = Object.freeze([
         pic: "nightstreet",
         title: ["Lights on!", "أُضيئت الأنوار!"],
         line: ["Lit streets, shiny castles and prettier arenas.", "شوارع مضيئة وقلاع لامعة وساحات أجمل."],
+      },
+    ],
+  },
+  {
+    // Round 14: your own troops turn round and greet you, and spells leave
+    // them with funny faces. Nothing to learn, so one line again.
+    id: "2026-12-round-14",
+    items: [
+      {
+        pic: "hello",
+        title: ["Your troops say hello!", "جنودك يلقون عليك التحية!"],
+        line: ["They wave, smile and pull funny faces.", "يلوّحون ويبتسمون ولهم وجوه مضحكة."],
       },
     ],
   },
@@ -648,6 +662,30 @@ const streetSvg = (golden: boolean): string => {
   );
 };
 
+/**
+ * Round 14's greeting: a smiling troop of this edition in your team's colour
+ * (Classic: a round helmet; the Golden Age: a rolled turban) with one arm up,
+ * two short strokes beside the waving hand.
+ */
+const helloSvg = (golden: boolean): string => {
+  const ink = 'stroke="#1a1030" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
+  const team = "var(--wn-team, #3b82f6)";
+  const skin = golden ? "#c98a5a" : "#f0c39a";
+  const hat = golden
+    ? `<path ${ink} fill="${team}" d="M14.4 13C14.4 6.6 18.6 4.4 23 4.4S31.6 6.6 31.6 13z"/><path ${ink} fill="#f3e6c8" d="M12.6 14.6C12.6 11.4 16 11 23 11S33.4 11.4 33.4 14.6C33.4 16.8 29 16.4 23 16.4S12.6 16.8 12.6 14.6z"/>`
+    : `<path ${ink} fill="#c9cfdc" d="M12.8 15.4C12.8 8 17.4 4.6 23 4.6S33.2 8 33.2 15.4z"/><path ${ink} fill="#ffce5a" d="M12.2 14.2h21.6v2.6H12.2z"/>`;
+  return (
+    '<svg class="ui-icon" viewBox="0 0 48 40" aria-hidden="true" focusable="false">' +
+    `<rect width="48" height="40" fill="${golden ? "#d3b27a" : "#79bf46"}"/><path fill="${golden ? "#bd985f" : "#5ba338"}" d="M0 34h48v6H0z"/>` +
+    `<path fill="none" stroke="#1a1030" stroke-width="6" stroke-linecap="round" d="M31 30L38.6 18"/><path fill="none" stroke="${team}" stroke-width="3.6" stroke-linecap="round" d="M31 30L38.6 18"/>` +
+    `<path ${ink} fill="${team}" d="M13.4 38C13.4 30 17 27 23 27S32.6 30 32.6 38z"/><circle ${ink} fill="${skin}" cx="39.6" cy="15.6" r="3.4"/>` +
+    `<circle ${ink} fill="${skin}" cx="23" cy="18.6" r="9.4"/>` + hat +
+    '<circle fill="#1a1030" cx="19.4" cy="20" r="1.7"/><circle fill="#1a1030" cx="26.6" cy="20" r="1.7"/><path fill="#7a2a2a" stroke="#1a1030" stroke-width="1" stroke-linejoin="round" d="M19.6 23h6.8C26.2 26.2 19.8 26.2 19.6 23z"/>' +
+    '<path fill="none" stroke="#fff4d8" stroke-width="1.8" stroke-linecap="round" d="M44.4 12.4L46 10.4M35.6 10.6L34.8 8.2"/>' +
+    "</svg>"
+  );
+};
+
 /** How long a picture of the modelled characters waits for them before it shows the simpler figures (ms). */
 export const CAST_PICTURE_WAIT_MS = 2500;
 
@@ -834,6 +872,8 @@ function newsPic(pic: NewsPic, portrait: (id: CardId, size: number) => HTMLEleme
     box.innerHTML = `<i class="wn-landmark">${castleSvg(ARABIC)}</i>`;
   } else if (pic === "nightstreet") {
     box.innerHTML = `<i class="wn-landmark">${streetSvg(ARABIC)}</i>`;
+  } else if (pic === "hello") {
+    box.innerHTML = `<i class="wn-landmark">${helloSvg(ARABIC)}</i>`;
   } else if (pic === "corner") {
     // The Load a save picture with the Grown-ups corner's lock on it.
     box.innerHTML = `<i class="wn-big">${LOAD_ICON}</i><i class="wn-lockbadge">${icon("lock")}</i>`;
