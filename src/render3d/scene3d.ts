@@ -793,6 +793,8 @@ export class Battle3D {
       ]);
     }
     this.syncState = state;
+    // A battle that has its result takes no more steps: drawn as it stands, not swinging to and fro within its last one.
+    if (state.result) alpha = 1;
     // The cast leans toward THIS frame's camera (the guest's flipped view
     // included) before any unit or tower crew is built or posed.
     setLeanCamera(this.camera);

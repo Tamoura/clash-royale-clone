@@ -195,7 +195,8 @@ export function animateKitTroop(u: KitUnit, s: KitPose, dt: number): void {
     else if (since <= post) t = u.strike * d + since * speed;
     if (since >= 0 && since < dt) u.acc = 1; // the blow shows on its own frame, however seldom the mixer steps
   }
-  attack.time = Math.max(0, Math.min(d - 1e-3, t));
+  // A blow left half way fades from where it was: jumping to its first beat would throw the weapon up again.
+  if (want === 2 || u.weights[2] < 0.02) attack.time = Math.max(0, Math.min(d - 1e-3, t));
   stepMixer(u, dt);
   layBones(u, s.act);
 }

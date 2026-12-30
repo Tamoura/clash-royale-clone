@@ -78,7 +78,7 @@ import { TOWER_FLASH_MAX, TROOP_FLASH_MAX, syncRim } from "../../look/material";
 import { currentQuality } from "../../quality";
 import { layAct, restAct } from "../../cast/greet";
 import { FACE } from "../../cast/smile";
-import { liven, livenOnEvent, type Lively } from "./hello";
+import { JOY_AFTER, liven, livenOnEvent, type Lively } from "./hello";
 
 /** A troop view's animation state (created on its first frame). */
 export interface TroopAnim {
@@ -230,6 +230,8 @@ interface SceneAnim {
   moveAt: number;
   /** How much faster than the drawing clock the battle runs: 1, or 2 and 4 in Watch again. */
   rush: number;
+  /** Seconds drawn since the battle had its result (0 while it runs). */
+  over: number;
 }
 
 const SCENES = new WeakMap<Battle3D, SceneAnim>();
@@ -239,7 +241,7 @@ const VIEW_OF = new WeakMap<Entity, EntityView>();
 function sceneAnim(b: Battle3D): SceneAnim {
   let s = SCENES.get(b);
   if (!s) {
-    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [], move: 1, moveAt: NaN, rush: 1 };
+    s = { clock: 0, freezes: [], golemFalls: [], campFalls: [], move: 1, moveAt: NaN, rush: 1, over: 0 };
     SCENES.set(b, s);
   }
   return s;
@@ -520,10 +522,19 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
   const state = b.syncState;
   const sa = sceneAnim(b);
   const before = sa.clock;
-  sa.clock = animClock(before, state.time, alpha, b.hitStop.active);
+  if (!state.result) {
+    sa.clock = animClock(before, state.time, alpha, b.hitStop.active);
+    sa.over = 0;
+  }
   const drawn = (b.fx as { now?: number }).now ?? sa.clock;
   if (sa.moveAt !== drawn) {
     sa.moveAt = drawn;
+    // At its result the battle stands still, and its clock with it. Whoever is left on the field
+    // does not: a mood runs out and the winning blow swings through, on the drawing's own time.
+    if (state.result && !b.hitStop.active) {
+      sa.clock += dt;
+      sa.over += dt;
+    }
     sa.move = reducedMotion() ? STILL_SHARE : 1;
     if (dt > 0) sa.rush += (Math.min(5, Math.max(0, (sa.clock - before) / dt)) - sa.rush) * 0.2;
   }
@@ -825,7 +836,7 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       const pace = (slowed ? 0.5 : 1) * (raged ? RAGE_BOOST : 1);
       if (walking) anim.stride += step * anim.cadence * pace;
       // Blend the attack timer forward by alpha so the swing is 60 Hz smooth.
-      const cd = e.cooldown - clampAlpha(alpha) * SIM_DT * pace;
+      const cd = e.cooldown - clampAlpha(alpha) * SIM_DT * pace - (inRange ? 0 : sa.over);
       swingCurve(cd, e.hitSpeed, inRange && e.deployTimer <= 0, anim.arch.attackStyle, anim.pose);
       anim.squintT = Math.max(0, anim.squintT - dt);
     }
@@ -902,9 +913,12 @@ export function updateTroop(b: Battle3D, view: EntityView, e: Entity, dt: number
       distance(e, target) - e.radius - target.radius <= e.attackRange + 0.05;
     const acting = e.deployTimer <= 0 && !stunned;
     const pace = (slowed ? 0.5 : 1) * (raged ? RAGE_BOOST : 1);
+    const left = e.cooldown > 0 ? Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace) : HOLD_UP;
+    // The blow that beats the last one in reach swings out all the same, with nobody left to aim at.
+    const through = !inRange && acting && e.cooldown > 0 && e.hitSpeed - left + sa.over < SWING_OUT;
     const soon = !inRange && acting && target ? firstBlowIn(e, target) : Infinity;
-    const striking = acting && (inRange || soon < MAX_WINDUP);
-    const next = !inRange ? soon : e.cooldown > 0 ? Math.max(0, e.cooldown - clampAlpha(alpha) * SIM_DT * pace) : HOLD_UP;
+    const striking = acting && (inRange || through || soon < MAX_WINDUP);
+    const next = inRange ? left : through ? left - sa.over : soon;
     animateKitTroop(
       kit,
       {
@@ -1073,6 +1087,8 @@ function rageLicks(b: Battle3D, view: EntityView, e: Entity, anim: TroopAnim, dt
   rageLick(b.fx as VfxPool, p.x + anim.lickSide * (e.radius + 0.22), p.y + (view.rig?.hover ?? 0) * 0.8, p.z, 0.85 + e.radius * 0.7);
 }
 
+/** Seconds a blow swings on when the one it landed on is gone (hello.ts: then the hop for joy). */
+const SWING_OUT = JOY_AFTER;
 /** A first blow waits at the top of its wind-up (seconds before the blow, moves.ts), however long the last steps take: never half way down. */
 const HOLD_UP = 0.07;
 /**

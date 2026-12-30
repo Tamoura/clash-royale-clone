@@ -77,7 +77,7 @@ const GLANCE_GAP = [1.7, 3.6] as const;
 export const JOY_GAP = 5;
 const JOY_RIPPLE = 0.28;
 /** The winning blow swings out first (seconds), then the hop. */
-const JOY_AFTER = 0.26;
+export const JOY_AFTER = 0.26;
 /** No joy with an enemy troop this near (tiles past its own reach). */
 const JOY_CLEAR = 2.2;
 /** A tower's fall gladdens this many troops within this many tiles. */
@@ -285,6 +285,6 @@ export function livenOnEvent(b: Battle3D, ev: BattleEvent, clock: number, liveOf
     const L = liveOf(e);
     if (n >= TOWER_JOYS || !L?.done || clock - L.joyAt < JOY_GAP) continue;
     L.foe = 0;
-    start(b, L, "joy", clock, 0.15 + n++ * JOY_RIPPLE);
+    start(b, L, "joy", clock, JOY_AFTER + n++ * JOY_RIPPLE);
   }
 }
